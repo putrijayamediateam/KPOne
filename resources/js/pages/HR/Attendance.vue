@@ -232,421 +232,469 @@ const {
             </ul>
 
             <div
-                class="grid gap-4 rounded-xl border bg-card p-4 sm:p-5"
-                :class="
-                    clockNotes
-                        ? 'lg:grid-cols-[minmax(0,26rem)_1fr]'
-                        : 'lg:max-w-[28rem]'
-                "
-                data-test="clock-card"
+                class="grid gap-4 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start"
             >
-                <div class="flex flex-col gap-3">
-                    <p class="text-sm text-muted-foreground">
-                        {{ serverDate }}
-                        <span v-if="attendance.my.branch">
-                            · {{ attendance.my.branch.name }}</span
-                        >
-                    </p>
-                    <p
-                        v-if="
-                            attendance.my.state === 'in' &&
-                            attendance.my.clockedInLabel
-                        "
-                        class="text-base font-semibold"
-                        data-test="clocked-in"
-                    >
-                        {{ attendance.my.clockedInLabel }}
-                    </p>
-                    <p
-                        v-if="attendance.my.state === 'done'"
-                        class="text-base font-semibold"
-                        data-test="done-today"
-                    >
-                        {{ attendance.my.doneLabel }}
-                    </p>
-                    <!-- Undo clock-out (owner, 16 Nov 2026): for 15 minutes after the person's own clock-out. -->
+                <div class="flex min-w-0 flex-col gap-4">
                     <div
-                        v-if="attendance.my.undo"
-                        class="flex flex-col gap-1"
-                        data-test="undo-clock-out"
+                        class="grid gap-4 rounded-xl border bg-card p-4 sm:p-5"
+                        data-test="clock-card"
                     >
-                        <Button
-                            variant="outline"
-                            class="min-h-11 self-start"
-                            data-test="undo-clock-out-button"
-                            @click="openUndo"
-                        >
-                            Undo clock-out
-                        </Button>
-                        <p class="text-xs text-muted-foreground">
-                            Clocked out by mistake? You can undo this until
-                            {{ attendance.my.undo.until }}.
-                        </p>
-                    </div>
-                    <!-- One Clock in (owner, 18 Nov 2026): every press is on Me, with the photo and any location check. An
-                         outline link with a 44 px target, shown only when a press is possible (Daniel). -->
-                    <Button
-                        v-if="
-                            attendance.my.state === 'out' &&
-                            attendance.my.canPress
-                        "
-                        as-child
-                        variant="outline"
-                        class="min-h-11 w-full sm:w-auto sm:self-start"
-                    >
-                        <Link :href="clockOnMe" data-test="clock-in-on-me"
-                            >Clock in on Me
-                            <ArrowRight class="size-4" aria-hidden="true"
-                        /></Link>
-                    </Button>
-                    <Button
-                        v-else-if="
-                            attendance.my.state === 'in' && attendance.my.branch
-                        "
-                        as-child
-                        variant="outline"
-                        class="min-h-11 w-full sm:w-auto sm:self-start"
-                    >
-                        <Link :href="clockOnMe" data-test="clock-out-on-me"
-                            >Clock out on Me
-                            <ArrowRight class="size-4" aria-hidden="true"
-                        /></Link>
-                    </Button>
-                    <!-- Me shows no clock without an active branch, so a person still clocked in with none is pointed to a
-                         correction instead of a link that leads nowhere (Suresh, m1). -->
-                    <p
-                        v-else-if="attendance.my.state === 'in'"
-                        class="text-sm text-muted-foreground"
-                        data-test="clock-out-no-branch"
-                    >
-                        You are clocked in, but you have no branch to work at
-                        now, so Me cannot clock you out. Ask HR to add your
-                        clock-out time as a correction.
-                    </p>
-                    <InputError :message="errors.clock" />
-                    <p
-                        v-if="attendance.my.location"
-                        class="text-sm text-muted-foreground"
-                        data-test="location-note"
-                    >
-                        This branch checks your location when you press. Only
-                        inside, outside or not available is kept, never where
-                        you are.
-                    </p>
-                    <p
-                        v-if="attendance.my.location?.lastResult"
-                        class="text-sm text-muted-foreground"
-                        data-test="location-last"
-                    >
-                        {{ attendance.my.location.lastResult }}
-                    </p>
-                    <p
-                        v-if="
-                            attendance.my.state === 'out' &&
-                            attendance.my.refusal &&
-                            !errors.clock
-                        "
-                        class="text-sm text-muted-foreground"
-                        data-test="clock-refusal"
-                    >
-                        {{ attendance.my.refusal }}
-                    </p>
-                    <p class="text-sm tabular-nums" data-test="server-time">
-                        Server time {{ serverTime }}
-                    </p>
-                    <p v-if="attendance.my.todayShift" class="text-sm">
-                        Today: {{ attendance.my.todayShift }}
-                    </p>
-                    <p v-else class="text-sm text-muted-foreground">
-                        No approved shift today.
-                    </p>
-                    <!-- HR-PHOTO: shown at every branch, beside the location note where the branch checks location. -->
-                    <p
-                        class="text-xs text-muted-foreground"
-                        data-test="privacy-line"
-                    >
-                        KPOne records the time and a photo of you at each press.
-                        HR can see it. Kept for 7 years (to confirm).
-                    </p>
-                    <!-- HR month dry run S1 (owner, 16 Nov 2026): the break comes off the worked time, so nobody clocks out for it. -->
-                    <p
-                        v-if="attendance.my.todayHasBreak"
-                        class="text-xs text-muted-foreground"
-                        data-test="break-line"
-                    >
-                        Stay clocked in for your break; KPOne takes the rostered
-                        break off.
-                    </p>
-                    <button
-                        type="button"
-                        class="self-start text-xs font-medium text-link underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        data-test="clock-photo-about"
-                        @click="aboutPhotos = true"
-                    >
-                        About clock-in photos
-                    </button>
-                    <p
-                        v-if="
-                            attendance.my.state !== 'out' ||
-                            attendance.my.doneLabel
-                        "
-                        class="text-xs text-muted-foreground"
-                    >
-                        Signed in as
-                        {{ userName }}. Sign out if this is a shared computer.
-                    </p>
-                </div>
-                <div v-if="clockNotes" class="flex flex-col gap-3">
-                    <p
-                        v-if="!attendance.my.settingsReady"
-                        class="text-sm text-muted-foreground"
-                    >
-                        Attendance is not set up yet. Your times are still
-                        recorded; late and early flags start once HR saves the
-                        settings.
-                    </p>
-                    <p
-                        v-if="attendance.my.staleLabel"
-                        class="text-sm"
-                        data-test="stale"
-                    >
-                        {{ attendance.my.staleLabel }}
-                    </p>
-                </div>
-            </div>
-
-            <!-- Earlier days that need a clock-out time -->
-            <div
-                v-if="attendance.my.attention.length > 0"
-                class="rounded-xl border bg-card p-4"
-                data-test="attention"
-            >
-                <h3 class="text-sm font-semibold">Needs your clock-out time</h3>
-                <ul class="mt-2 flex flex-col gap-2">
-                    <li
-                        v-for="r in attendance.my.attention"
-                        :key="r.key"
-                        class="flex flex-wrap items-center justify-between gap-2 text-sm"
-                    >
-                        <span
-                            >{{ r.dateLabel }} · Clocked in at
-                            {{ r.session?.in }}</span
-                        >
-                        <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-8"
-                            @click="openCorrection(r)"
-                        >
-                            Add clock-out time<span class="sr-only">
-                                for {{ r.dateLabel }}</span
-                            >
-                        </Button>
-                    </li>
-                </ul>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-col gap-1">
-                    <h3 class="text-base font-semibold">
-                        This week
-                        <span
-                            class="text-sm font-normal text-muted-foreground"
-                            >{{ attendance.my.weekLabel }}</span
-                        >
-                    </h3>
-                    <p
-                        class="flex flex-wrap items-center gap-2 text-sm"
-                        data-test="week-hours"
-                    >
-                        <span class="tabular-nums"
-                            >{{ attendance.my.overtime.weekHours.label }} this
-                            week</span
-                        >
-                        <StatusBadge
-                            v-if="attendance.my.overtime.weekHours.chip"
-                            status="week"
-                            :label="attendance.my.overtime.weekHours.chip"
-                            :tone="
-                                weekTone(attendance.my.overtime.weekHours.level)
-                            "
-                        />
-                    </p>
-                </div>
-                <Button
-                    v-if="attendance.my.settingsReady && attendance.my.branch"
-                    variant="outline"
-                    class="min-h-11 sm:min-h-9"
-                    data-test="add-day"
-                    @click="openForgottenDay(false)"
-                >
-                    Add a day I forgot to clock
-                </Button>
-            </div>
-            <EmptyState
-                v-if="attendance.my.week.length === 0"
-                title="No shifts or clock times this week yet."
-                description="Your approved shifts and clock times appear here."
-            />
-            <ul v-else class="flex flex-col gap-2" data-test="my-week">
-                <li
-                    v-for="r in attendance.my.week"
-                    :key="r.key"
-                    class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[8rem_1fr_auto] md:items-center"
-                >
-                    <h4 class="text-sm font-semibold">{{ r.dateLabel }}</h4>
-                    <div class="flex min-w-0 flex-col gap-1 text-sm">
-                        <p v-if="r.shift">
-                            Shift: {{ r.shift.label
-                            }}<span v-if="r.shift.branch">
-                                · {{ r.shift.branch }}</span
-                            >
-                        </p>
-                        <p v-else class="text-muted-foreground">No shift</p>
-                        <p v-if="r.session" class="tabular-nums">
-                            In {{ r.session.in }} · Out {{ r.session.out ?? '–'
-                            }}<span v-if="r.worked">
-                                · Worked {{ r.worked }}</span
-                            >
-                        </p>
-                        <div
-                            v-if="r.photos?.in || r.photos?.out"
-                            class="flex flex-wrap items-center gap-3"
-                            data-test="my-photos"
-                        >
-                            <ClockPhotoThumb
-                                v-if="r.photos?.in"
-                                :photo="r.photos.in"
-                                :name="`Your clock-in photo, ${r.dateLabel}`"
-                            />
-                            <ClockPhotoThumb
-                                v-if="r.photos?.out"
-                                :photo="r.photos.out"
-                                :name="`Your clock-out photo, ${r.dateLabel}`"
-                            />
-                        </div>
-                        <div
-                            v-if="r.flags.length > 0 || r.correctionWaiting"
-                            class="flex flex-wrap gap-1"
-                        >
-                            <StatusBadge
-                                v-for="f in r.flags"
-                                :key="f.code"
-                                status="flag"
-                                :label="f.label"
-                                tone="warning"
-                            />
-                            <StatusBadge
-                                v-if="r.correctionWaiting"
-                                status="waiting"
-                                label="Correction waiting"
-                                tone="neutral"
-                            />
-                        </div>
-                    </div>
-                    <div
-                        v-if="
-                            r.session &&
-                            !r.correctionWaiting &&
-                            attendance.my.settingsReady
-                        "
-                        class="flex flex-col gap-2 sm:flex-row"
-                    >
-                        <Button
-                            v-if="choiceFor(r)"
-                            variant="outline"
-                            class="min-h-11 w-full sm:min-h-8 sm:w-auto"
-                            data-test="ask-overtime"
-                            @click="openAsk(r.session.publicId)"
-                        >
-                            Ask for overtime<span class="sr-only">
-                                for {{ r.dateLabel }}</span
-                            >
-                        </Button>
-                        <Button
-                            variant="outline"
-                            class="min-h-11 w-full sm:min-h-8 sm:w-auto"
-                            @click="openCorrection(r)"
-                        >
-                            {{
-                                r.needsClockOut
-                                    ? 'Add clock-out time'
-                                    : 'Correct'
-                            }}<span class="sr-only">
-                                for {{ r.dateLabel }}</span
-                            >
-                        </Button>
-                    </div>
-                </li>
-            </ul>
-
-            <div
-                v-if="attendance.my.corrections.length > 0"
-                class="flex flex-col gap-2"
-            >
-                <h3 class="text-base font-semibold">My corrections</h3>
-                <ul class="flex flex-col gap-2" data-test="my-corrections">
-                    <li
-                        v-for="c in attendance.my.corrections"
-                        :key="c.publicId"
-                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm"
-                    >
-                        <div class="flex min-w-0 flex-col gap-1">
-                            <span class="font-medium"
-                                >{{ c.dayLabel }} · {{ c.kindLabel }}</span
-                            >
-                            <span class="text-muted-foreground tabular-nums"
-                                >{{ c.compare }} · {{ c.reason }}</span
-                            >
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <StatusBadge
-                                :status="c.status"
-                                :label="c.statusLabel"
-                                :tone="correctionStatusTone(c.status)"
-                            />
-                            <Button
-                                v-if="c.canCancel"
-                                variant="ghost"
-                                class="min-h-11 sm:min-h-8"
-                                :disabled="withdrawing !== ''"
-                                @click="cancelCorrection(c)"
-                            >
-                                Withdraw<span class="sr-only">
-                                    correction for {{ c.dayLabel }}</span
+                        <div class="flex flex-col gap-3">
+                            <p class="text-sm text-muted-foreground">
+                                {{ serverDate }}
+                                <span v-if="attendance.my.branch">
+                                    · {{ attendance.my.branch.name }}</span
                                 >
+                            </p>
+                            <p
+                                v-if="
+                                    attendance.my.state === 'in' &&
+                                    attendance.my.clockedInLabel
+                                "
+                                class="text-base font-semibold"
+                                data-test="clocked-in"
+                            >
+                                {{ attendance.my.clockedInLabel }}
+                            </p>
+                            <p
+                                v-if="attendance.my.state === 'done'"
+                                class="text-base font-semibold"
+                                data-test="done-today"
+                            >
+                                {{ attendance.my.doneLabel }}
+                            </p>
+                            <!-- Undo clock-out (owner, 16 Nov 2026): for 15 minutes after the person's own clock-out. -->
+                            <div
+                                v-if="attendance.my.undo"
+                                class="flex flex-col gap-1"
+                                data-test="undo-clock-out"
+                            >
+                                <Button
+                                    variant="outline"
+                                    class="min-h-11 self-start"
+                                    data-test="undo-clock-out-button"
+                                    @click="openUndo"
+                                >
+                                    Undo clock-out
+                                </Button>
+                                <p class="text-xs text-muted-foreground">
+                                    Clocked out by mistake? You can undo this
+                                    until
+                                    {{ attendance.my.undo.until }}.
+                                </p>
+                            </div>
+                            <!-- One Clock in (owner, 18 Nov 2026): every press is on Me, with the photo and any location check. An
+                             outline link with a 44 px target, shown only when a press is possible (Daniel). -->
+                            <Button
+                                v-if="
+                                    attendance.my.state === 'out' &&
+                                    attendance.my.canPress
+                                "
+                                as-child
+                                variant="outline"
+                                class="min-h-11 w-full sm:w-auto sm:self-start"
+                            >
+                                <Link
+                                    :href="clockOnMe"
+                                    data-test="clock-in-on-me"
+                                    >Clock in on Me
+                                    <ArrowRight
+                                        class="size-4"
+                                        aria-hidden="true"
+                                /></Link>
                             </Button>
+                            <Button
+                                v-else-if="
+                                    attendance.my.state === 'in' &&
+                                    attendance.my.branch
+                                "
+                                as-child
+                                variant="outline"
+                                class="min-h-11 w-full sm:w-auto sm:self-start"
+                            >
+                                <Link
+                                    :href="clockOnMe"
+                                    data-test="clock-out-on-me"
+                                    >Clock out on Me
+                                    <ArrowRight
+                                        class="size-4"
+                                        aria-hidden="true"
+                                /></Link>
+                            </Button>
+                            <!-- Me shows no clock without an active branch, so a person still clocked in with none is pointed to a
+                             correction instead of a link that leads nowhere (Suresh, m1). -->
+                            <p
+                                v-else-if="attendance.my.state === 'in'"
+                                class="text-sm text-muted-foreground"
+                                data-test="clock-out-no-branch"
+                            >
+                                You are clocked in, but you have no branch to
+                                work at now, so Me cannot clock you out. Ask HR
+                                to add your clock-out time as a correction.
+                            </p>
+                            <InputError :message="errors.clock" />
+                            <p
+                                v-if="attendance.my.location"
+                                class="text-sm text-muted-foreground"
+                                data-test="location-note"
+                            >
+                                This branch checks your location when you press.
+                                Only inside, outside or not available is kept,
+                                never where you are.
+                            </p>
+                            <p
+                                v-if="attendance.my.location?.lastResult"
+                                class="text-sm text-muted-foreground"
+                                data-test="location-last"
+                            >
+                                {{ attendance.my.location.lastResult }}
+                            </p>
+                            <p
+                                v-if="
+                                    attendance.my.state === 'out' &&
+                                    attendance.my.refusal &&
+                                    !errors.clock
+                                "
+                                class="text-sm text-muted-foreground"
+                                data-test="clock-refusal"
+                            >
+                                {{ attendance.my.refusal }}
+                            </p>
+                            <p
+                                class="text-sm tabular-nums"
+                                data-test="server-time"
+                            >
+                                Server time {{ serverTime }}
+                            </p>
+                            <p v-if="attendance.my.todayShift" class="text-sm">
+                                Today: {{ attendance.my.todayShift }}
+                            </p>
+                            <p v-else class="text-sm text-muted-foreground">
+                                No approved shift today.
+                            </p>
+                            <!-- HR-PHOTO: shown at every branch, beside the location note where the branch checks location. -->
+                            <p
+                                class="text-xs text-muted-foreground"
+                                data-test="privacy-line"
+                            >
+                                KPOne records the time and a photo of you at
+                                each press. HR can see it. Kept for 7 years (to
+                                confirm).
+                            </p>
+                            <!-- HR month dry run S1 (owner, 16 Nov 2026): the break comes off the worked time, so nobody clocks out for it. -->
+                            <p
+                                v-if="attendance.my.todayHasBreak"
+                                class="text-xs text-muted-foreground"
+                                data-test="break-line"
+                            >
+                                Stay clocked in for your break; KPOne takes the
+                                rostered break off.
+                            </p>
+                            <button
+                                type="button"
+                                class="self-start text-xs font-medium text-link underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                data-test="clock-photo-about"
+                                @click="aboutPhotos = true"
+                            >
+                                About clock-in photos
+                            </button>
+                            <p
+                                v-if="
+                                    attendance.my.state !== 'out' ||
+                                    attendance.my.doneLabel
+                                "
+                                class="text-xs text-muted-foreground"
+                            >
+                                Signed in as
+                                {{ userName }}. Sign out if this is a shared
+                                computer.
+                            </p>
                         </div>
-                    </li>
-                </ul>
-            </div>
+                        <div v-if="clockNotes" class="flex flex-col gap-3">
+                            <p
+                                v-if="!attendance.my.settingsReady"
+                                class="text-sm text-muted-foreground"
+                            >
+                                Attendance is not set up yet. Your times are
+                                still recorded; late and early flags start once
+                                HR saves the settings.
+                            </p>
+                            <p
+                                v-if="attendance.my.staleLabel"
+                                class="text-sm"
+                                data-test="stale"
+                            >
+                                {{ attendance.my.staleLabel }}
+                            </p>
+                        </div>
+                    </div>
 
-            <div
-                v-if="
-                    attendance.my.overtime.eligible &&
-                    attendance.my.overtime.choices.length > 0
-                "
-                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 text-sm"
-                data-test="overtime-days"
-            >
-                <span
-                    >{{
-                        attendance.my.overtime.choices.length === 1
-                            ? '1 day'
-                            : `${attendance.my.overtime.choices.length} days`
-                    }}
-                    with time beyond your roster can still be asked for.</span
-                >
-                <Button
-                    variant="outline"
-                    class="min-h-11 sm:min-h-9"
-                    @click="
-                        openAsk(attendance.my.overtime.choices[0].sessionId)
-                    "
-                >
-                    Ask for overtime
-                </Button>
+                    <!-- Earlier days that need a clock-out time -->
+                    <div
+                        v-if="attendance.my.attention.length > 0"
+                        class="rounded-xl border bg-card p-4"
+                        data-test="attention"
+                    >
+                        <h3 class="text-sm font-semibold">
+                            Needs your clock-out time
+                        </h3>
+                        <ul class="mt-2 flex flex-col gap-2">
+                            <li
+                                v-for="r in attendance.my.attention"
+                                :key="r.key"
+                                class="flex flex-wrap items-center justify-between gap-2 text-sm"
+                            >
+                                <span
+                                    >{{ r.dateLabel }} · Clocked in at
+                                    {{ r.session?.in }}</span
+                                >
+                                <Button
+                                    variant="outline"
+                                    class="min-h-11 sm:min-h-8"
+                                    @click="openCorrection(r)"
+                                >
+                                    Add clock-out time<span class="sr-only">
+                                        for {{ r.dateLabel }}</span
+                                    >
+                                </Button>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="flex min-w-0 flex-col gap-4">
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
+                    >
+                        <div class="flex flex-col gap-1">
+                            <h3 class="text-base font-semibold">
+                                This week
+                                <span
+                                    class="text-sm font-normal text-muted-foreground"
+                                    >{{ attendance.my.weekLabel }}</span
+                                >
+                            </h3>
+                            <p
+                                class="flex flex-wrap items-center gap-2 text-sm"
+                                data-test="week-hours"
+                            >
+                                <span class="tabular-nums"
+                                    >{{
+                                        attendance.my.overtime.weekHours.label
+                                    }}
+                                    this week</span
+                                >
+                                <StatusBadge
+                                    v-if="attendance.my.overtime.weekHours.chip"
+                                    status="week"
+                                    :label="
+                                        attendance.my.overtime.weekHours.chip
+                                    "
+                                    :tone="
+                                        weekTone(
+                                            attendance.my.overtime.weekHours
+                                                .level,
+                                        )
+                                    "
+                                />
+                            </p>
+                        </div>
+                        <Button
+                            v-if="
+                                attendance.my.settingsReady &&
+                                attendance.my.branch
+                            "
+                            variant="outline"
+                            class="min-h-11 sm:min-h-9"
+                            data-test="add-day"
+                            @click="openForgottenDay(false)"
+                        >
+                            Add a day I forgot to clock
+                        </Button>
+                    </div>
+                    <EmptyState
+                        v-if="attendance.my.week.length === 0"
+                        title="No shifts or clock times this week yet."
+                        description="Your approved shifts and clock times appear here."
+                    />
+                    <ul v-else class="flex flex-col gap-2" data-test="my-week">
+                        <li
+                            v-for="r in attendance.my.week"
+                            :key="r.key"
+                            class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[8rem_1fr_auto] md:items-center"
+                        >
+                            <h4 class="text-sm font-semibold">
+                                {{ r.dateLabel }}
+                            </h4>
+                            <div class="flex min-w-0 flex-col gap-1 text-sm">
+                                <p v-if="r.shift">
+                                    Shift: {{ r.shift.label
+                                    }}<span v-if="r.shift.branch">
+                                        · {{ r.shift.branch }}</span
+                                    >
+                                </p>
+                                <p v-else class="text-muted-foreground">
+                                    No shift
+                                </p>
+                                <p v-if="r.session" class="tabular-nums">
+                                    In {{ r.session.in }} · Out
+                                    {{ r.session.out ?? '–'
+                                    }}<span v-if="r.worked">
+                                        · Worked {{ r.worked }}</span
+                                    >
+                                </p>
+                                <div
+                                    v-if="r.photos?.in || r.photos?.out"
+                                    class="flex flex-wrap items-center gap-3"
+                                    data-test="my-photos"
+                                >
+                                    <ClockPhotoThumb
+                                        v-if="r.photos?.in"
+                                        :photo="r.photos.in"
+                                        :name="`Your clock-in photo, ${r.dateLabel}`"
+                                    />
+                                    <ClockPhotoThumb
+                                        v-if="r.photos?.out"
+                                        :photo="r.photos.out"
+                                        :name="`Your clock-out photo, ${r.dateLabel}`"
+                                    />
+                                </div>
+                                <div
+                                    v-if="
+                                        r.flags.length > 0 ||
+                                        r.correctionWaiting
+                                    "
+                                    class="flex flex-wrap gap-1"
+                                >
+                                    <StatusBadge
+                                        v-for="f in r.flags"
+                                        :key="f.code"
+                                        status="flag"
+                                        :label="f.label"
+                                        tone="warning"
+                                    />
+                                    <StatusBadge
+                                        v-if="r.correctionWaiting"
+                                        status="waiting"
+                                        label="Correction waiting"
+                                        tone="neutral"
+                                    />
+                                </div>
+                            </div>
+                            <div
+                                v-if="
+                                    r.session &&
+                                    !r.correctionWaiting &&
+                                    attendance.my.settingsReady
+                                "
+                                class="flex flex-col gap-2 sm:flex-row"
+                            >
+                                <Button
+                                    v-if="choiceFor(r)"
+                                    variant="outline"
+                                    class="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                                    data-test="ask-overtime"
+                                    @click="openAsk(r.session.publicId)"
+                                >
+                                    Ask for overtime<span class="sr-only">
+                                        for {{ r.dateLabel }}</span
+                                    >
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    class="min-h-11 w-full sm:min-h-8 sm:w-auto"
+                                    @click="openCorrection(r)"
+                                >
+                                    {{
+                                        r.needsClockOut
+                                            ? 'Add clock-out time'
+                                            : 'Correct'
+                                    }}<span class="sr-only">
+                                        for {{ r.dateLabel }}</span
+                                    >
+                                </Button>
+                            </div>
+                        </li>
+                    </ul>
+
+                    <div
+                        v-if="attendance.my.corrections.length > 0"
+                        class="flex flex-col gap-2"
+                    >
+                        <h3 class="text-base font-semibold">My corrections</h3>
+                        <ul
+                            class="flex flex-col gap-2"
+                            data-test="my-corrections"
+                        >
+                            <li
+                                v-for="c in attendance.my.corrections"
+                                :key="c.publicId"
+                                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm"
+                            >
+                                <div class="flex min-w-0 flex-col gap-1">
+                                    <span class="font-medium"
+                                        >{{ c.dayLabel }} ·
+                                        {{ c.kindLabel }}</span
+                                    >
+                                    <span
+                                        class="text-muted-foreground tabular-nums"
+                                        >{{ c.compare }} · {{ c.reason }}</span
+                                    >
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <StatusBadge
+                                        :status="c.status"
+                                        :label="c.statusLabel"
+                                        :tone="correctionStatusTone(c.status)"
+                                    />
+                                    <Button
+                                        v-if="c.canCancel"
+                                        variant="ghost"
+                                        class="min-h-11 sm:min-h-8"
+                                        :disabled="withdrawing !== ''"
+                                        @click="cancelCorrection(c)"
+                                    >
+                                        Withdraw<span class="sr-only">
+                                            correction for
+                                            {{ c.dayLabel }}</span
+                                        >
+                                    </Button>
+                                </div>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div
+                        v-if="
+                            attendance.my.overtime.eligible &&
+                            attendance.my.overtime.choices.length > 0
+                        "
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 text-sm"
+                        data-test="overtime-days"
+                    >
+                        <span
+                            >{{
+                                attendance.my.overtime.choices.length === 1
+                                    ? '1 day'
+                                    : `${attendance.my.overtime.choices.length} days`
+                            }}
+                            with time beyond your roster can still be asked
+                            for.</span
+                        >
+                        <Button
+                            variant="outline"
+                            class="min-h-11 sm:min-h-9"
+                            @click="
+                                openAsk(
+                                    attendance.my.overtime.choices[0].sessionId,
+                                )
+                            "
+                        >
+                            Ask for overtime
+                        </Button>
+                    </div>
+                    <MyOvertimeSection :data="attendance.my.overtime" />
+                </div>
             </div>
-            <MyOvertimeSection :data="attendance.my.overtime" />
         </section>
 
         <!-- Review -->
