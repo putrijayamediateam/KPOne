@@ -1028,14 +1028,19 @@ const relatedPages = computed(() =>
                     <InputError :message="error" />
                 </form>
 
-                <!-- The status pills: the board's existing tabs and server counts. -->
-                <OperationalTabs
-                    class="min-w-0"
-                    :model-value="activeTab"
-                    label="Patient board status"
-                    :tabs="statusTabs"
-                    @update:model-value="selectOperationalTab"
-                />
+                <!-- The status pills: the board's existing tabs and server counts. On phones the strip scrolls sideways,
+                     so its right edge fades to show there is more. -->
+                <div
+                    class="min-w-0 max-sm:[mask-image:linear-gradient(to_right,#000_70%,transparent)]"
+                >
+                    <OperationalTabs
+                        class="min-w-0"
+                        :model-value="activeTab"
+                        label="Patient board status"
+                        :tabs="statusTabs"
+                        @update:model-value="selectOperationalTab"
+                    />
+                </div>
 
                 <p
                     v-if="liveRefreshNotice"
