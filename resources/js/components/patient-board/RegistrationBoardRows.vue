@@ -131,13 +131,37 @@ const isNextStep = (row: PatientBoardRow) => {
         ? action.event === 'sendToWaiting' || action.event === 'call'
         : action.label === 'Open billing';
 };
-// CL3 follow-up (Daniel, 28 Nov): only the first row with a next step is the filled button, so a long list of
-// Registered rows does not turn into a column of filled buttons. The other rows keep the same action, outlined.
-const firstNextStepKey = computed(
-    () => props.rows.find((row) => isNextStep(row))?.key ?? null,
-);
-const mainIsPrimary = (row: PatientBoardRow) =>
-    row.key === firstNextStepKey.value;
+// CL3 follow-up (Daniel, 28 Nov): only one row with a next step is the filled button, so a long list of Registered rows
+// does not turn into a column of filled buttons. It is the patient who arrived first (the next one to send), whatever the
+// list order; the other rows keep the same action, outlined. Arrival is the visit's registration date and time.
+const arrivalOf = (row: PatientBoardRow) => {
+    const visit = row.source as
+        { registeredAtDate?: string; registeredAt?: string } | undefined;
+
+    return visit?.registeredAtDate && visit.registeredAt
+        ? `${visit.registeredAtDate} ${visit.registeredAt.padStart(5, '0')}`
+        : null;
+};
+const nextStepKey = computed(() => {
+    const candidates = props.rows.filter((row) => isNextStep(row));
+    let chosen: PatientBoardRow | null = null;
+
+    for (const row of candidates) {
+        const arrival = arrivalOf(row);
+        const best = chosen ? arrivalOf(chosen) : null;
+
+        // Earliest arrival wins; on a tie or a missing time, the later row in the list (the board lists newest first).
+        if (
+            !chosen ||
+            (arrival !== null && (best === null || arrival <= best))
+        ) {
+            chosen = row;
+        }
+    }
+
+    return chosen?.key ?? null;
+});
+const mainIsPrimary = (row: PatientBoardRow) => row.key === nextStepKey.value;
 const runMain = (row: PatientBoardRow) => {
     const action = mainAction(row);
 
