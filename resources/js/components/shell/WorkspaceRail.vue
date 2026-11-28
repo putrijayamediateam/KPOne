@@ -88,13 +88,29 @@ const linkActive = (href: string) => {
     );
 };
 // Use the longest matching menu link; visit billing also belongs to the visible Billing area.
+// CL3 (Daniel, 28 Nov): a visit's own page, its edit page and its triage page (/visits/{n}, /visits/{n}/edit,
+// /visits/{n}/triage) belong to the area holding the Registration board, so the rail no longer falls back to Home there.
+const VISIT_FRONT_DESK_PAGE = /^\/visits\/[^/]+(?:\/(?:edit|triage))?\/?$/;
+const registrationAreaKey = computed(
+    () =>
+        areas.value.find((area) =>
+            area.sections.some((section) =>
+                section.links.some(
+                    (link) => link.href.split('?')[0] === '/registration',
+                ),
+            ),
+        )?.key ?? null,
+);
 const currentKey = computed(() => {
     const visitBilling = /^\/visits\/[^/]+\/billing(?:\/|$)/.test(path.value);
+    const visitFrontDesk = VISIT_FRONT_DESK_PAGE.test(path.value);
     let best = {
         key:
             visitBilling && areas.value.some((area) => area.key === 'billing')
                 ? 'billing'
-                : 'today',
+                : visitFrontDesk && registrationAreaKey.value
+                  ? registrationAreaKey.value
+                  : 'today',
         length: 0,
     };
 
