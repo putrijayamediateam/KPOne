@@ -39,6 +39,19 @@ const canViewMedicalCertificates = computed(
             'medical_certificates.view.branch',
         ) && props.visit.visitType === 'consultation',
 );
+// CL3: the Documents card shows only when it has something to show (the same rules as the links inside it).
+const showDocuments = computed(
+    () =>
+        canViewMedicalCertificates.value ||
+        (!attendanceBranchChanged.value &&
+            (props.attendanceCopies?.length ?? 0) > 0 &&
+            page.props.auth.permissions.includes(
+                'attendance_documents.view.branch',
+            ) &&
+            page.props.auth.permissions.includes(
+                'attendance_documents.print.branch',
+            )),
+);
 const cancelling = ref(false);
 const cancelForm = useForm({
     expected_branch_id: page.props.branchContext?.active?.id ?? 0,
@@ -77,53 +90,8 @@ const dispensaryStatusLabel: Record<string, string> = {
 <template>
     <Head :title="visit.visitNumber" />
     <main
-        class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 md:p-6"
+        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
-        <template
-            v-if="
-                !attendanceBranchChanged &&
-                page.props.auth.permissions.includes(
-                    'attendance_documents.view.branch',
-                ) &&
-                page.props.auth.permissions.includes(
-                    'attendance_documents.print.branch',
-                )
-            "
-        >
-            <a
-                v-for="copy in attendanceCopies"
-                :key="copy.id"
-                :href="`/visits/${visit.visitNumber}/attendance/${copy.id}`"
-                target="_blank"
-                rel="noopener"
-                class="rounded-md border px-3 py-2 text-sm underline"
-                >Attendance confirmation — {{ copy.number }} — Open COPY /
-                print</a
-            >
-        </template>
-        <template v-if="canViewMedicalCertificates">
-            <Link
-                v-if="visit.hasConsultation"
-                :href="`/visits/${visit.visitNumber}/medical-certificates`"
-                class="text-sm underline"
-                >Medical certificates</Link
-            >
-            <p
-                v-else-if="visit.status === 'cancelled'"
-                class="text-sm text-muted-foreground"
-                data-testid="mc-unavailable"
-            >
-                No medical certificate: this visit was cancelled.
-            </p>
-            <p
-                v-else
-                class="text-sm text-muted-foreground"
-                data-testid="mc-unavailable"
-            >
-                Medical certificates are available after the doctor starts the
-                consultation.
-            </p>
-        </template>
         <div
             class="flex flex-col justify-between gap-3 md:flex-row md:items-start"
         >
@@ -181,244 +149,322 @@ const dispensaryStatusLabel: Record<string, string> = {
                 </Button>
             </div>
         </div>
-        <section class="grid gap-4 md:grid-cols-3">
-            <div class="rounded-lg border bg-card p-4 md:col-span-2">
-                <div
-                    class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+        <!-- CL3 (demo Visit details): the visit in the main column; documents and Cancel Visit beside it. -->
+        <div class="flex flex-wrap items-start gap-4">
+            <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
+                <section class="grid gap-4 md:grid-cols-3">
+                    <div class="rounded-lg border bg-card p-4 md:col-span-2">
+                        <div
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Patient
+                        </div>
+                        <div class="mt-2 text-lg font-semibold">
+                            {{ visit.patient.fullName }}
+                        </div>
+                        <div class="font-mono text-sm text-muted-foreground">
+                            {{ visit.patient.patientNumber }}
+                        </div>
+                        <div class="mt-2 text-sm">
+                            {{
+                                visit.patient.dateOfBirth ?? 'DOB not recorded'
+                            }}
+                            ·
+                            {{ visit.patient.sex }}
+                        </div>
+                    </div>
+                    <div class="rounded-lg border bg-card p-4">
+                        <div
+                            class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                        >
+                            Visit
+                        </div>
+                        <dl class="mt-2 space-y-2 text-sm">
+                            <div class="flex justify-between gap-3">
+                                <dt>Type</dt>
+                                <dd
+                                    class="min-w-0 font-medium break-words capitalize"
+                                >
+                                    {{ visit.visitType }}
+                                </dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt>Doctor</dt>
+                                <dd
+                                    class="min-w-0 text-right font-medium break-words"
+                                >
+                                    {{ visit.doctor?.name ?? 'None' }}
+                                </dd>
+                            </div>
+                            <div class="flex justify-between gap-3">
+                                <dt>Coverage</dt>
+                                <dd
+                                    class="min-w-0 text-right font-medium break-words"
+                                >
+                                    {{ visit.coverage.panelName ?? 'Self-pay' }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </div>
+                </section>
+                <section
+                    v-if="visit.queue"
+                    class="flex items-center justify-between rounded-lg border border-success/25 bg-success-wash p-4"
                 >
-                    Patient
-                </div>
-                <div class="mt-2 text-lg font-semibold">
-                    {{ visit.patient.fullName }}
-                </div>
-                <div class="font-mono text-sm text-muted-foreground">
-                    {{ visit.patient.patientNumber }}
-                </div>
-                <div class="mt-2 text-sm">
-                    {{ visit.patient.dateOfBirth ?? 'DOB not recorded' }} ·
-                    {{ visit.patient.sex }}
-                </div>
-            </div>
-            <div class="rounded-lg border bg-card p-4">
-                <div
-                    class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-                >
-                    Visit
-                </div>
-                <dl class="mt-2 space-y-2 text-sm">
-                    <div class="flex justify-between gap-3">
-                        <dt>Type</dt>
-                        <dd class="min-w-0 font-medium break-words capitalize">
-                            {{ visit.visitType }}
-                        </dd>
+                    <div class="flex items-center gap-3">
+                        <ListOrdered class="size-5 text-success" />
+                        <div>
+                            <div
+                                class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                            >
+                                Consultation Queue
+                            </div>
+                            <div class="font-mono text-2xl font-bold">
+                                {{ visit.queue.queueNumber }}
+                            </div>
+                            <div class="text-xs text-muted-foreground">
+                                {{ formatDate(visit.queue.operationalDate) }} ·
+                                <StatusBadge
+                                    :status="visit.queue.status"
+                                    :label="
+                                        queuePresentationLabel({
+                                            status: visit.queue.status,
+                                            visitStatus: visit.status,
+                                        })
+                                    "
+                                />
+                            </div>
+                        </div>
                     </div>
-                    <div class="flex justify-between gap-3">
-                        <dt>Doctor</dt>
-                        <dd class="min-w-0 text-right font-medium break-words">
-                            {{ visit.doctor?.name ?? 'None' }}
-                        </dd>
-                    </div>
-                    <div class="flex justify-between gap-3">
-                        <dt>Coverage</dt>
-                        <dd class="min-w-0 text-right font-medium break-words">
-                            {{ visit.coverage.panelName ?? 'Self-pay' }}
-                        </dd>
-                    </div>
-                </dl>
-            </div>
-        </section>
-        <section
-            v-if="visit.queue"
-            class="flex items-center justify-between rounded-lg border border-success/25 bg-success-wash p-4"
-        >
-            <div class="flex items-center gap-3">
-                <ListOrdered class="size-5 text-success" />
-                <div>
-                    <div
-                        class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                    <Button variant="outline" as-child
+                        ><Link href="/queue">Open Queue</Link></Button
                     >
-                        Consultation Queue
-                    </div>
-                    <div class="font-mono text-2xl font-bold">
-                        {{ visit.queue.queueNumber }}
-                    </div>
-                    <div class="text-xs text-muted-foreground">
-                        {{ formatDate(visit.queue.operationalDate) }} ·
-                        <StatusBadge
-                            :status="visit.queue.status"
-                            :label="
-                                queuePresentationLabel({
-                                    status: visit.queue.status,
-                                    visitStatus: visit.status,
-                                })
-                            "
-                        />
-                    </div>
-                </div>
-            </div>
-            <Button variant="outline" as-child
-                ><Link href="/queue">Open Queue</Link></Button
-            >
-        </section>
-        <InputError
-            :message="
-                queueError('visit_lock_version') ||
-                queueError('expected_branch_id') ||
-                queueError('queue')
-            "
-        />
-        <section class="rounded-lg border bg-card p-4 shadow-card">
-            <h2 class="font-semibold">Visit Reason</h2>
-            <template v-if="visit.visitReasons.primary">
-                <p class="mt-2 text-sm">
-                    <span class="font-medium">Primary:</span>
-                    {{ visit.visitReasons.primary }}
-                </p>
-                <p
-                    v-if="visit.visitReasons.additional.length"
-                    class="mt-1 text-sm text-muted-foreground"
-                >
-                    <span class="font-medium text-foreground">Additional:</span>
-                    {{ visit.visitReasons.additional.join(' · ') }}
-                </p>
-            </template>
-            <p v-else class="mt-2 text-sm break-words whitespace-pre-wrap">
-                {{ visit.visitReasons.legacy ?? 'Not recorded.' }}
-            </p>
-        </section>
-        <!-- The Director's read-only consultation, in its own card beside the Dispensary one. A plain link, so nothing
-             prefetches it; every open is recorded. -->
-        <section
-            v-if="visit.consultationReview"
-            class="rounded-lg border bg-card p-4"
-            aria-labelledby="consultation-review-heading"
-            data-testid="consultation-review-card"
-        >
-            <h2 id="consultation-review-heading" class="font-semibold">
-                Consultation
-            </h2>
-            <p class="mt-2 flex items-center gap-2 text-sm">
-                <span
-                    class="size-2 rounded-full bg-foreground/60"
-                    aria-hidden="true"
-                />
-                {{
-                    visit.consultationReview.status === 'in_progress'
-                        ? 'In progress'
-                        : visit.consultationReview.status
-                }}
-            </p>
-            <a
-                :href="visit.consultationReview.url"
-                class="mt-3 inline-flex h-11 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
-                data-testid="consultation-review-link"
-                >Open consultation (read only)</a
-            >
-        </section>
-        <!-- DSP-25 (Daniel): the Director's read-only dispensary case, in its own card under Visit Reason. A plain link, so
-             nothing prefetches it; every open is recorded. -->
-        <section
-            v-if="visit.dispensaryReview"
-            class="rounded-lg border bg-card p-4"
-            aria-labelledby="dispensary-review-heading"
-            data-testid="dispensary-review-card"
-        >
-            <h2 id="dispensary-review-heading" class="font-semibold">
-                Dispensary
-            </h2>
-            <p class="mt-2 flex items-center gap-2 text-sm">
-                <span
-                    class="size-2 rounded-full bg-foreground/60"
-                    aria-hidden="true"
-                />
-                {{
-                    dispensaryStatusLabel[visit.dispensaryReview.status] ??
-                    visit.dispensaryReview.status
-                }}
-            </p>
-            <a
-                :href="visit.dispensaryReview.url"
-                class="mt-3 inline-flex h-11 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
-                data-testid="dispensary-review-link"
-                >Open dispensary case (read only)</a
-            >
-        </section>
-        <section
-            v-if="visit.coverage.type === 'panel'"
-            class="rounded-lg border bg-card p-4"
-        >
-            <h2 class="font-semibold">Provisional Panel coverage</h2>
-            <p class="mt-2 text-sm break-words">
-                {{ visit.coverage.panelName }}
-            </p>
-            <p
-                v-if="visit.coverage.memberReference"
-                class="text-sm break-words text-muted-foreground"
-            >
-                Reference: {{ visit.coverage.memberReference }}
-            </p>
-        </section>
-        <section
-            v-if="visit.status === 'cancelled'"
-            class="rounded-lg border border-muted bg-muted/20 p-4"
-        >
-            <h2 class="font-semibold">Cancelled</h2>
-            <p class="mt-1 text-sm text-muted-foreground">
-                {{ formatDateTime(visit.cancelledAt, visit.branch.timezone) }}
-            </p>
-            <p class="mt-2 text-sm break-words whitespace-pre-wrap">
-                {{ visit.cancellationReason }}
-            </p>
-        </section>
-        <section
-            v-if="visit.can.cancel"
-            class="rounded-lg border border-destructive/25 bg-card"
-        >
-            <button
-                type="button"
-                class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 text-left"
-                @click="cancelling = !cancelling"
-            >
-                <span
-                    ><span class="font-semibold text-destructive"
-                        >Cancel Visit</span
-                    ><span class="block text-xs text-muted-foreground"
-                        >Cancellation is final. A cancelled Visit cannot be
-                        edited or reopened.</span
-                    ></span
-                ><Ban class="size-4 shrink-0 text-destructive" />
-            </button>
-            <form
-                v-if="cancelling"
-                class="space-y-3 border-t p-4"
-                @submit.prevent="submitCancel"
-            >
-                <textarea
-                    v-model="cancelForm.cancellation_reason"
-                    aria-label="Cancellation reason"
-                    maxlength="500"
-                    rows="3"
-                    autocomplete="off"
-                    class="w-full rounded-md border bg-background px-3 py-2 text-sm"
-                    placeholder="Cancellation reason"
-                /><InputError
+                </section>
+                <InputError
                     :message="
-                        cancelError('cancellation_reason') ||
-                        cancelError('expected_branch_id') ||
-                        cancelError('lock_version') ||
-                        cancelError('queue_lock_version') ||
-                        cancelError('queue')
+                        queueError('visit_lock_version') ||
+                        queueError('expected_branch_id') ||
+                        queueError('queue')
                     "
                 />
-                <div class="flex justify-end">
-                    <Button
-                        type="submit"
-                        variant="destructive"
-                        :disabled="cancelForm.processing"
-                        >Confirm cancellation</Button
+                <section class="rounded-lg border bg-card p-4 shadow-card">
+                    <h2 class="font-semibold">Visit Reason</h2>
+                    <template v-if="visit.visitReasons.primary">
+                        <p class="mt-2 text-sm">
+                            <span class="font-medium">Primary:</span>
+                            {{ visit.visitReasons.primary }}
+                        </p>
+                        <p
+                            v-if="visit.visitReasons.additional.length"
+                            class="mt-1 text-sm text-muted-foreground"
+                        >
+                            <span class="font-medium text-foreground"
+                                >Additional:</span
+                            >
+                            {{ visit.visitReasons.additional.join(' · ') }}
+                        </p>
+                    </template>
+                    <p
+                        v-else
+                        class="mt-2 text-sm break-words whitespace-pre-wrap"
                     >
-                </div>
-            </form>
-        </section>
+                        {{ visit.visitReasons.legacy ?? 'Not recorded.' }}
+                    </p>
+                </section>
+                <!-- The Director's read-only consultation, in its own card beside the Dispensary one. A plain link, so nothing
+                     prefetches it; every open is recorded. -->
+                <section
+                    v-if="visit.consultationReview"
+                    class="rounded-lg border bg-card p-4"
+                    aria-labelledby="consultation-review-heading"
+                    data-testid="consultation-review-card"
+                >
+                    <h2 id="consultation-review-heading" class="font-semibold">
+                        Consultation
+                    </h2>
+                    <p class="mt-2 flex items-center gap-2 text-sm">
+                        <span
+                            class="size-2 rounded-full bg-foreground/60"
+                            aria-hidden="true"
+                        />
+                        {{
+                            visit.consultationReview.status === 'in_progress'
+                                ? 'In progress'
+                                : visit.consultationReview.status
+                        }}
+                    </p>
+                    <a
+                        :href="visit.consultationReview.url"
+                        class="mt-3 inline-flex h-11 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
+                        data-testid="consultation-review-link"
+                        >Open consultation (read only)</a
+                    >
+                </section>
+                <!-- DSP-25 (Daniel): the Director's read-only dispensary case, in its own card under Visit Reason. A plain link, so
+                     nothing prefetches it; every open is recorded. -->
+                <section
+                    v-if="visit.dispensaryReview"
+                    class="rounded-lg border bg-card p-4"
+                    aria-labelledby="dispensary-review-heading"
+                    data-testid="dispensary-review-card"
+                >
+                    <h2 id="dispensary-review-heading" class="font-semibold">
+                        Dispensary
+                    </h2>
+                    <!-- prettier-ignore -->
+                    <p class="mt-2 flex items-center gap-2 text-sm">
+                        <span class="size-2 rounded-full bg-foreground/60" aria-hidden="true" />
+                        {{ dispensaryStatusLabel[visit.dispensaryReview.status] ?? visit.dispensaryReview.status }}
+                    </p>
+                    <a
+                        :href="visit.dispensaryReview.url"
+                        class="mt-3 inline-flex h-11 items-center justify-center rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
+                        data-testid="dispensary-review-link"
+                        >Open dispensary case (read only)</a
+                    >
+                </section>
+                <section
+                    v-if="visit.coverage.type === 'panel'"
+                    class="rounded-lg border bg-card p-4"
+                >
+                    <h2 class="font-semibold">Provisional Panel coverage</h2>
+                    <p class="mt-2 text-sm break-words">
+                        {{ visit.coverage.panelName }}
+                    </p>
+                    <p
+                        v-if="visit.coverage.memberReference"
+                        class="text-sm break-words text-muted-foreground"
+                    >
+                        Reference: {{ visit.coverage.memberReference }}
+                    </p>
+                </section>
+                <section
+                    v-if="visit.status === 'cancelled'"
+                    class="rounded-lg border border-muted bg-muted/20 p-4"
+                >
+                    <h2 class="font-semibold">Cancelled</h2>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        {{
+                            formatDateTime(
+                                visit.cancelledAt,
+                                visit.branch.timezone,
+                            )
+                        }}
+                    </p>
+                    <p class="mt-2 text-sm break-words whitespace-pre-wrap">
+                        {{ visit.cancellationReason }}
+                    </p>
+                </section>
+            </div>
+            <aside
+                aria-label="Documents and actions"
+                class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-4 lg:max-w-[320px]"
+            >
+                <section
+                    v-if="showDocuments"
+                    class="flex flex-col gap-2 rounded-lg border bg-card p-4"
+                    aria-labelledby="visit-documents-heading"
+                >
+                    <h2 id="visit-documents-heading" class="font-semibold">
+                        Documents
+                    </h2>
+                    <template
+                        v-if="
+                            !attendanceBranchChanged &&
+                            page.props.auth.permissions.includes(
+                                'attendance_documents.view.branch',
+                            ) &&
+                            page.props.auth.permissions.includes(
+                                'attendance_documents.print.branch',
+                            )
+                        "
+                    >
+                        <a
+                            v-for="copy in attendanceCopies"
+                            :key="copy.id"
+                            :href="`/visits/${visit.visitNumber}/attendance/${copy.id}`"
+                            target="_blank"
+                            rel="noopener"
+                            class="block rounded-md border px-3 py-2 text-sm underline"
+                            >Attendance confirmation — {{ copy.number }} — Open
+                            COPY / print</a
+                        >
+                    </template>
+                    <template v-if="canViewMedicalCertificates">
+                        <Link
+                            v-if="visit.hasConsultation"
+                            :href="`/visits/${visit.visitNumber}/medical-certificates`"
+                            class="text-sm underline"
+                            >Medical certificates</Link
+                        >
+                        <p
+                            v-else-if="visit.status === 'cancelled'"
+                            class="text-sm text-muted-foreground"
+                            data-testid="mc-unavailable"
+                        >
+                            No medical certificate: this visit was cancelled.
+                        </p>
+                        <p
+                            v-else
+                            class="text-sm text-muted-foreground"
+                            data-testid="mc-unavailable"
+                        >
+                            Medical certificates are available after the doctor
+                            starts the consultation.
+                        </p>
+                    </template>
+                </section>
+                <section
+                    v-if="visit.can.cancel"
+                    class="rounded-lg border border-destructive/25 bg-card"
+                >
+                    <button
+                        type="button"
+                        class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 text-left"
+                        @click="cancelling = !cancelling"
+                    >
+                        <span
+                            ><span class="font-semibold text-destructive"
+                                >Cancel Visit</span
+                            ><span class="block text-xs text-muted-foreground"
+                                >Cancellation is final. A cancelled Visit cannot
+                                be edited or reopened.</span
+                            ></span
+                        ><Ban class="size-4 shrink-0 text-destructive" />
+                    </button>
+                    <form
+                        v-if="cancelling"
+                        class="space-y-3 border-t p-4"
+                        @submit.prevent="submitCancel"
+                    >
+                        <textarea
+                            v-model="cancelForm.cancellation_reason"
+                            aria-label="Cancellation reason"
+                            maxlength="500"
+                            rows="3"
+                            autocomplete="off"
+                            class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                            placeholder="Cancellation reason"
+                        /><InputError
+                            :message="
+                                cancelError('cancellation_reason') ||
+                                cancelError('expected_branch_id') ||
+                                cancelError('lock_version') ||
+                                cancelError('queue_lock_version') ||
+                                cancelError('queue')
+                            "
+                        />
+                        <div class="flex justify-end">
+                            <Button
+                                type="submit"
+                                variant="destructive"
+                                :disabled="cancelForm.processing"
+                                >Confirm cancellation</Button
+                            >
+                        </div>
+                    </form>
+                </section>
+            </aside>
+        </div>
     </main>
 </template>
