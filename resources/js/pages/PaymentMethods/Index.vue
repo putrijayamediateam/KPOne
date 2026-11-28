@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { nextTick, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -21,7 +21,15 @@ type PaymentMethodRow = {
     lockVersion: number;
 };
 
-defineProps<{ methods: PaymentMethodRow[] }>();
+const props = defineProps<{ methods: PaymentMethodRow[] }>();
+
+// The demo's "+ Add payment method" button opens the same form. It starts open when nothing is configured yet.
+const showAdd = ref(props.methods.length === 0);
+const openAdd = async () => {
+    showAdd.value = true;
+    await nextTick();
+    document.getElementById('payment-method-code')?.focus();
+};
 
 const createForm = useForm({
     code: '',
@@ -126,6 +134,8 @@ const changeStatus = (method: PaymentMethodRow) => {
         </p>
         <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <section
+                id="add-payment-method"
+                :class="showAdd ? '' : 'hidden xl:block'"
                 class="rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
             >
                 <h2 class="text-[15px] font-semibold">Add Payment Method</h2>
@@ -140,6 +150,7 @@ const changeStatus = (method: PaymentMethodRow) => {
                     <label class="grid gap-1 text-xs">
                         Code
                         <Input
+                            id="payment-method-code"
                             v-model="createForm.code"
                             autocomplete="off"
                             maxlength="40"
@@ -195,9 +206,20 @@ const changeStatus = (method: PaymentMethodRow) => {
             <section
                 class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-1 xl:row-start-1"
             >
-                <h2 class="text-[17px] font-semibold">
-                    Organisation Payment Methods
-                </h2>
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <h2 class="text-[17px] font-semibold">
+                        Organisation Payment Methods
+                    </h2>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-controls="add-payment-method"
+                        :aria-expanded="showAdd"
+                        @click="openAdd"
+                        >+ Add payment method</Button
+                    >
+                </div>
                 <div
                     v-if="methods.length === 0"
                     class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
