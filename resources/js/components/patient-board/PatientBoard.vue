@@ -93,9 +93,23 @@ const emitAction = (
 const showDetailsDialog = (row: PatientBoardRow) =>
     !!row.triage && props.from === 'queue';
 
+// Daniel (28 Nov): as in the demo, only the first row that can be called in has a filled Call In; the rest are
+// outline buttons, so the next patient stands out.
+const firstCallKey = computed(
+    () => props.rows.find((row) => row.can.call)?.key ?? null,
+);
 const actions = computed(() =>
     Object.fromEntries(
-        props.rows.map((row) => [row.key, mainAction(row, emitAction)]),
+        props.rows.map((row) => {
+            const action = mainAction(row, emitAction);
+
+            return [
+                row.key,
+                action && row.can.call
+                    ? { ...action, primary: row.key === firstCallKey.value }
+                    : action,
+            ];
+        }),
     ),
 );
 
@@ -257,7 +271,7 @@ const triageTextClass = (zone: TriageZone | null) =>
     />
     <div v-else class="patient-board overflow-x-auto">
         <table
-            class="w-full table-fixed text-left text-[13px] leading-5 md:min-w-[1040px]"
+            class="w-full table-fixed text-left text-[13px] leading-5 md:min-w-[1160px]"
         >
             <thead
                 class="border-y bg-card-quiet text-[13px] font-semibold text-muted-foreground"
@@ -271,7 +285,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                     <th class="w-[12%] px-3 py-2">Payment</th>
                     <th class="w-[15%] px-3 py-2">Duration</th>
                     <th class="w-[15%] px-3 py-2">Status</th>
-                    <th class="w-[236px] px-3 py-2 text-right">Actions</th>
+                    <th class="w-[300px] px-3 py-2 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -286,7 +300,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                     <td class="px-3 py-2.5 align-middle" data-label="Patient">
                         <div class="flex min-w-0 items-center gap-2.5">
                             <span
-                                class="grid size-8 shrink-0 place-items-center rounded-full bg-muted/75 text-muted-foreground max-xl:hidden"
+                                class="grid size-8 shrink-0 place-items-center rounded-full bg-muted/75 text-muted-foreground max-2xl:hidden"
                                 aria-hidden="true"
                             >
                                 <UserRound class="size-3.5" />
@@ -536,11 +550,11 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </div>
                     </td>
                     <td
-                        class="px-3 py-2 text-right align-middle"
+                        class="py-2 pr-3 pl-5 text-right align-middle"
                         data-label="Actions"
                     >
                         <div
-                            class="flex min-h-11 items-center justify-end gap-1"
+                            class="flex min-h-11 items-center justify-end gap-1.5 max-md:justify-start"
                         >
                             <template v-if="actions[row.key]">
                                 <Button
@@ -550,7 +564,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     :variant="
                                         actions[row.key]!.primary
                                             ? 'default'
-                                            : 'secondary'
+                                            : 'outline'
                                     "
                                     class="rounded-full whitespace-nowrap max-md:h-11"
                                     data-testid="board-main-action"
@@ -565,7 +579,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     :variant="
                                         actions[row.key]!.primary
                                             ? 'default'
-                                            : 'secondary'
+                                            : 'outline'
                                     "
                                     class="rounded-full whitespace-nowrap max-md:h-11"
                                     :disabled="
@@ -582,7 +596,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 v-if="showDetailsDialog(row)"
                                 type="button"
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
                                 class="rounded-full max-md:h-11"
                                 data-testid="board-details"
                                 @click="emit('showDetails', row)"
@@ -592,7 +606,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 v-else
                                 as-child
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
                                 class="rounded-full max-md:h-11"
                                 data-testid="board-details"
                                 ><Link :href="visitHref(row.visitNumber)"
