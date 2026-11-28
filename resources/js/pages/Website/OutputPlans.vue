@@ -3,7 +3,9 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import ReleaseStructuredValue from '@/components/website/ReleaseStructuredValue.vue';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type { OutputPlanPage } from '@/types/website-output-plans';
 const props = defineProps<{ outputPlans: OutputPlanPage }>();
 defineOptions({
@@ -95,6 +97,7 @@ const inputClass =
             >Website releases</Link
         >
         <PageHeader title="Website output plans" />
+        <WebsiteSectionNav current="releases" />
         <p class="rounded-[14px] bg-card-quiet p-4">
             Nothing is public. This does not build a website. A plan freezes
             site-level inputs only; no HTML output, artifact or deployment is
@@ -135,8 +138,18 @@ const inputClass =
                         v-for="plan in page.plans"
                         :key="plan.id"
                         :href="`/website/releases/output-plans/${plan.id}`"
-                        class="min-w-0 rounded-[10px] border bg-card-quiet p-4 wrap-anywhere"
-                        ><strong>{{ plan.number }}</strong> · {{ plan.state }}
+                        class="min-w-0 rounded-[14px] border bg-card p-4 wrap-anywhere hover:bg-muted"
+                        ><strong>{{ plan.number }}</strong> ·
+                        <StatusBadge
+                            :status="plan.state"
+                            :tone="
+                                plan.state === 'approved'
+                                    ? 'success'
+                                    : plan.state === 'prepared'
+                                      ? 'warning'
+                                      : 'neutral'
+                            "
+                        />
                         <p>{{ plan.releaseNumber }}</p>
                         <p>
                             Prepared by {{ plan.creator }} · Approver:
