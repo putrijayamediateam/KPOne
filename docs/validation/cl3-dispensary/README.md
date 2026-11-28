@@ -1,0 +1,23 @@
+# Clean Look Stage 3: Dispensary case page (synthetic data)
+
+Code head: `f558ca49` on `feature/cl3-dispensary-case`. Evidence only; not for merge. 1440 light, 1440 dark and 390
+light, deviceScaleFactor 2. Task-owned PostgreSQL 18.7 database `kpone_cl3_shots`, seeded through the real services
+(consultation case with five medicines: saved, edited by the CA, unsaved, and added by the CA; a second case waiting
+for the doctor's check).
+
+- `case-ca-*`: the CA's case page (dispensing).
+- `case-doctor-view-*`: the Resident Doctor's view-only case page.
+
+Demo page to compare: `project/PharmacyCase.dc.html` in demo artifact `KUkn7hc8xW9k2REtRUCFbG`.
+
+Matched to the demo: back link and status pill in the header; patient card with round initials and divided rows;
+the prominent scan bar with the checked count; the Medicines card with its own header and add action; the Services
+header with its add action; Start or Complete as the one filled button below the actions card.
+
+Demo-only (owner kept the current wording, 28 Nov): title "Dispensary case" (ours "Dispensary") and the "Case · queue
+name" subtitle; "Summary" (ours "This dispensary"); a "Patient" actions card (ours "Actions"); "Print labels (n)" in
+the actions card (ours "Print all labels" in the header); "Complete dispensing" (ours "Complete Dispensary"); the
+demo's "Doctor ordered beside what you give" subtitle; the demo's age and Pays facts (not in the page data); the
+"Helpful info" panel.
+
+Overflow 0 px and no console errors at every width (measurements.txt).

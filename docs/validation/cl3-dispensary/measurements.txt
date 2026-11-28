@@ -1,0 +1,6 @@
+case-ca-1440-light: overflow 0px; errors none
+case-ca-1440-dark: overflow 0px; errors none
+case-ca-390-light: overflow 0px; errors none
+case-doctor-view-1440-light: overflow 0px; errors none
+case-doctor-view-1440-dark: overflow 0px; errors none
+case-doctor-view-390-light: overflow 0px; errors none
