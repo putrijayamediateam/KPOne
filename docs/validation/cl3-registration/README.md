@@ -26,3 +26,8 @@ Added for the coordinator's checks (from c360a75de):
   is pinned to the top of the screen, so section 4 and its summary are fully visible.
 - `registration-create-1440-panel.png`: Panel coverage chosen (Panel, member reference and Panel note shown; the
   summary reads Coverage: Panel).
+
+## Visit details (show)
+
+From `feature/cl3-registration-show`, a registered synthetic consultation visit, signed in as the demo CA:
+`registration-show-1440-light.png`, `registration-show-1440-dark.png`, `registration-show-390-light.png`.
