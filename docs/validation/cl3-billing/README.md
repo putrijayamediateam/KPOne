@@ -30,3 +30,11 @@ Populated states (synthetic `.test` data, 28 Nov 2026):
   - `manage-add-disabled-*.png`: Record new payment opened, with no method chosen; Add Payment is disabled and its hint shown.
   - `manage-add-enabled-*.png`: Cash chosen and RM 30.00 entered; Add Payment is enabled.
   - `manage-pay-later-*.png`: a completed visit with an approved pay later row (RM 90.00, due 12 Dec 2026).
+
+Terminal Reconciliation (`/payment-reconciliations`, `feature/cl3-billing-terminal` @ `7f2d3e7c2`), laid out like the demo page TerminalCheck:
+
+- `terminal-empty-*.png`: a day with no close.
+- `terminal-history-*.png`: two card close revisions, with a difference and its explanation.
+- `terminal-difference-*.png`: card figures typed in, showing the estimated sales difference.
+
+Synthetic data.
