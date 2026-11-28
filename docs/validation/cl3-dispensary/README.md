@@ -42,3 +42,9 @@ Overflow 0 px and no console errors at every width (measurements.txt).
 - `completed-ca-*`: the CA's completed case with five returnable lines; `completed-doctor-view-*`: the Resident Doctor's view-only page. Each at 1440 light, 1440 dark and 390 light.
 - No horizontal overflow and no page errors (`completed-measurements.txt`).
 - Demo page: `project/PharmacyCompleted.dc.html`. Demo-only, not built: the dialog-over-the-list frame, the side panels (What the check does, Labels, the Follow-up proposal) and the actions moved to a footer (they stay in the header, which the doctor's back link relies on).
+
+## Returns to check (feature/cl3-dispensary-returns-to-check)
+
+- `returns-waiting-*` (1440 light, 1440 dark, 390 light): two synthetic returns waiting; `returns-checked-*` (1440 and 390 light): one disposed return.
+- No horizontal overflow and no page errors (`returns-measurements.txt`).
+- Demo page: `project/ReturnsToCheck.dc.html`. Demo-only, not built: the master-detail layout with the inline outcome picker (in KPOne the check happens on the case page, so it would be a behaviour change).
