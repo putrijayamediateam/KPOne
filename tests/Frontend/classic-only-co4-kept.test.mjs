@@ -278,7 +278,7 @@ test('Classic Patient directory keeps its search request and search types', () =
         'issuing_country_code',
         "'Search could not be completed.'",
         'meta[name="csrf-token"]',
-        'OperationalSelect',
+        'role="radiogroup"',
     ]) {
         assert.ok(page.includes(piece), `Classic lacks ${piece}`);
     }

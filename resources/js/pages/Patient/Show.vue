@@ -109,7 +109,7 @@ const formatTime = (value: string) =>
 
 <template>
     <Head :title="patient.patientNumber" />
-    <PageFrame>
+    <PageFrame width="wide">
         <PageHeader
             :title="patient.identity.fullName"
             :eyebrow="patient.patientNumber"

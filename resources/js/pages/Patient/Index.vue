@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Plus, Search } from '@lucide/vue';
-import { reactive, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import MergedFromNote from '@/components/patient/MergedFromNote.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
-import { OperationalSelect } from '@/components/ui/select';
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Patients', href: '/patients' }] },
@@ -38,6 +37,29 @@ const searchTypeOptions = [
     { value: 'phone', label: 'Phone' },
 ];
 const results = ref<Result[]>([]);
+// CL3: the demo's sort chips, applied in the browser to the page of results already received.
+const sortOptions = [
+    { value: 'relevance', label: 'Best match' },
+    { value: 'name', label: 'Name' },
+    { value: 'patient_number', label: 'Patient number' },
+    { value: 'dob', label: 'Date of birth' },
+] as const;
+const sortBy = ref<(typeof sortOptions)[number]['value']>('relevance');
+const sortedResults = computed(() => {
+    const rows = [...results.value];
+
+    if (sortBy.value === 'name') {
+        rows.sort((a, b) => a.fullName.localeCompare(b.fullName));
+    } else if (sortBy.value === 'patient_number') {
+        rows.sort((a, b) => a.patientNumber.localeCompare(b.patientNumber));
+    } else if (sortBy.value === 'dob') {
+        rows.sort((a, b) =>
+            (a.dateOfBirth ?? '9999').localeCompare(b.dateOfBirth ?? '9999'),
+        );
+    }
+
+    return rows;
+});
 const total = ref(0);
 const currentPage = ref(1);
 const lastPage = ref(1);
@@ -126,16 +148,32 @@ const identifierLabel = (result: Result) =>
                 </p>
             </div>
             <form
-                class="grid gap-3 p-5 md:grid-cols-[170px_1fr] lg:grid-cols-[170px_1fr_110px_auto]"
+                class="grid gap-3 p-5 md:grid-cols-[1fr_auto] lg:grid-cols-[1fr_110px_auto]"
                 @submit.prevent="search(1)"
             >
-                <OperationalSelect
+                <div
                     id="patient-search-type"
-                    v-model="form.search_type"
-                    label="Search type"
-                    :options="searchTypeOptions"
-                    trigger-class="h-10"
-                />
+                    role="radiogroup"
+                    aria-label="Search type"
+                    class="flex flex-wrap items-center gap-1 rounded-full bg-muted p-[3px] md:col-span-2 lg:col-span-4"
+                >
+                    <button
+                        v-for="option in searchTypeOptions"
+                        :key="option.value"
+                        type="button"
+                        role="radio"
+                        :aria-checked="form.search_type === option.value"
+                        class="min-h-11 rounded-full px-4 text-sm font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        :class="
+                            form.search_type === option.value
+                                ? 'bg-card shadow-card'
+                                : 'hover:bg-card/60'
+                        "
+                        @click="form.search_type = option.value"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
                 <label class="relative"
                     ><span class="sr-only">Search patients</span
                     ><Search
@@ -159,7 +197,7 @@ const identifierLabel = (result: Result) =>
                 }}</Button>
                 <InputError
                     v-if="error"
-                    class="md:col-span-2 lg:col-span-4"
+                    class="md:col-span-2 lg:col-span-3"
                     :message="error"
                 />
             </form>
@@ -169,8 +207,37 @@ const identifierLabel = (result: Result) =>
             v-if="searched"
             class="overflow-hidden rounded-[14px] border bg-card shadow-card"
         >
-            <div class="border-b px-5 py-3 text-sm text-muted-foreground">
-                {{ total }} matching record{{ total === 1 ? '' : 's' }}
+            <div
+                class="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3 text-sm text-muted-foreground"
+            >
+                <span
+                    >{{ total }} matching record{{
+                        total === 1 ? '' : 's'
+                    }}</span
+                >
+                <div
+                    v-if="results.length > 1"
+                    role="radiogroup"
+                    aria-label="Sort this page by"
+                    class="flex flex-wrap items-center gap-1 rounded-full bg-muted p-[3px]"
+                >
+                    <button
+                        v-for="option in sortOptions"
+                        :key="option.value"
+                        type="button"
+                        role="radio"
+                        :aria-checked="sortBy === option.value"
+                        class="min-h-11 rounded-full px-3 text-[13px] font-medium text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            sortBy === option.value
+                                ? 'bg-card shadow-card'
+                                : 'hover:bg-card/60'
+                        "
+                        @click="sortBy = option.value"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
             </div>
             <div v-if="results.length" class="overflow-x-auto">
                 <table class="block w-full text-left text-sm md:table">
@@ -186,7 +253,7 @@ const identifierLabel = (result: Result) =>
                     </thead>
                     <tbody class="block divide-y md:table-row-group">
                         <tr
-                            v-for="patient in results"
+                            v-for="patient in sortedResults"
                             :key="patient.patientNumber"
                             class="grid grid-cols-[minmax(0,1fr)_auto] md:table-row"
                         >

@@ -16,7 +16,7 @@ const registerVisit = read('resources/js/pages/Registration/Create.vue');
 test('approved Patient controls use OperationalSelect without changing submitted values', () => {
     assert.match(
         patientDirectory,
-        /<OperationalSelect[\s\S]*v-model="form\.search_type"/,
+        /role="radiogroup"[\s\S]*form\.search_type = option\.value/,
     );
     assert.doesNotMatch(patientDirectory, /<select\b/);
 
@@ -53,7 +53,7 @@ test('approved Patient controls use OperationalSelect without changing submitted
 
 test('Patient custom selects retain explicit and unique accessible labels', () => {
     assert.match(patientDirectory, /id="patient-search-type"/);
-    assert.match(patientDirectory, /label="Search type"/);
+    assert.match(patientDirectory, /aria-label="Search type"/);
     assert.match(patientFields, /id="patient-gender"/);
     assert.match(patientFields, /id="patient-gender-label"/);
     assert.match(patientCreate, /'patient-identifier-type-' \+ index/);

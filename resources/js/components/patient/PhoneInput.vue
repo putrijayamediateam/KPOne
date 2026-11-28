@@ -69,7 +69,7 @@ const countryOptions = countries.map((option) => ({
                 :required="required"
                 :aria-invalid="!!message"
                 :aria-describedby="message ? id + '-error' : undefined"
-                class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm sm:flex-1"
+                class="h-10 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm sm:flex-1"
                 @input="
                     emit(
                         'update:modelValue',

@@ -81,7 +81,7 @@ const submit = () => {
 
 <template>
     <Head :title="'Edit ' + patient.patientNumber" />
-    <PageFrame width="narrow">
+    <PageFrame>
         <PageHeader
             title="Edit Patient Master"
             :eyebrow="patient.patientNumber"

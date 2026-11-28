@@ -88,7 +88,7 @@ const required = (field: keyof RegistrationContactValues) =>
                 "
                 :placeholder="field === 'country_code' ? 'MY' : undefined"
                 autocomplete="off"
-                class="min-w-0 rounded-md border bg-background px-3 text-sm"
+                class="min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm"
                 :class="publicForm ? 'min-h-12 rounded-xl' : 'h-10'"
             />
             <InputError
