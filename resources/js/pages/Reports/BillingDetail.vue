@@ -8,6 +8,7 @@ import {
 } from 'reka-ui';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
+import ReportNav from '@/components/reports/ReportNav.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
@@ -253,278 +254,335 @@ function applyTime() {
         <PageHeader
             title="Billing Detail"
             :description="`${branch.name} · ${branch.timezone} · MYR`"
-        >
-            <template #actions>
-                <Button
-                    v-if="canExport"
-                    :disabled="busy || !data || dirty"
-                    @click="perform(true)"
-                    >Download CSV</Button
+        />
+        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+            <ReportNav />
+            <div class="flex min-w-0 flex-1 flex-col gap-4">
+                <section
+                    aria-label="Report filters"
+                    class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card md:p-5"
                 >
-            </template>
-        </PageHeader>
-        <p class="max-w-5xl text-[13px] text-muted-foreground">{{ basis }}</p>
-        <section
-            aria-label="Report filters"
-            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card md:p-5"
-        >
-            <div class="flex flex-wrap items-end gap-3">
-                <label class="min-w-0 text-sm max-sm:w-full"
-                    >From<DateField
-                        v-model="draft.from"
-                        :disabled="busy"
-                        :echo="false" /></label
-                ><label class="min-w-0 text-sm max-sm:w-full"
-                    >To<DateField
-                        v-model="draft.to"
-                        :disabled="busy"
-                        :echo="false" /></label
-                ><Button :disabled="busy" @click="perform()">{{
-                    busy ? 'Preparing…' : 'Run report'
-                }}</Button>
-            </div>
-            <p class="text-xs text-muted-foreground">
-                Maximum 31 local dates. Change branch using the workspace
-                selector. Download uses applied filters and current records at
-                its own generation time.
-            </p>
-            <div class="flex flex-wrap gap-2">
-                <MultiSelectFilterChip
-                    label="Doctor"
-                    :model-value="draft.doctors"
-                    :options="options.doctors"
-                    :disabled="busy"
-                    @update:model-value="applySelection('doctors', $event)"
-                    @pending="pending.doctors = $event"
-                />
-                <MultiSelectFilterChip
-                    label="Payment method"
-                    :model-value="draft.methods"
-                    :options="options.methods"
-                    :disabled="busy"
-                    @update:model-value="applySelection('methods', $event)"
-                    @pending="pending.methods = $event"
-                />
-                <MultiSelectFilterChip
-                    label="Visit type"
-                    :model-value="draft.visit_types"
-                    :options="options.visit_types"
-                    :disabled="busy"
-                    @update:model-value="applySelection('visit_types', $event)"
-                    @pending="pending.visit_types = $event"
-                />
-                <PopoverRoot
-                    v-model:open="timeOpen"
-                    @update:open="
-                        times = { from: draft.time_from, to: draft.time_to }
-                    "
-                    ><PopoverTrigger as-child
-                        ><Button
-                            variant="outline"
-                            size="sm"
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label
+                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            >From<DateField
+                                v-model="draft.from"
+                                :disabled="busy"
+                                :echo="false" /></label
+                        ><label
+                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            >To<DateField
+                                v-model="draft.to"
+                                :disabled="busy"
+                                :echo="false" /></label
+                        ><Button :disabled="busy" @click="perform()">{{
+                            busy ? 'Preparing…' : 'Run report'
+                        }}</Button>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        Maximum 31 local dates. Change branch using the
+                        workspace selector. Download uses applied filters and
+                        current records at its own generation time.
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <MultiSelectFilterChip
+                            label="Doctor"
+                            :model-value="draft.doctors"
+                            :options="options.doctors"
                             :disabled="busy"
-                            class="rounded-full border-dashed"
-                            >Time · {{ draft.time_from }}–{{
-                                draft.time_to
-                            }}</Button
-                        ></PopoverTrigger
-                    ><PopoverPortal
-                        ><PopoverContent
-                            class="z-50 w-64 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg"
-                            :side-offset="8"
-                            align="start"
-                            ><p class="mb-3 text-sm">
-                                Local time · {{ branch.timezone }}
-                            </p>
-                            <label class="text-sm"
-                                >From<Input
-                                    v-model="times.from"
-                                    type="time" /></label
-                            ><label class="text-sm"
-                                >To<Input v-model="times.to" type="time"
-                            /></label>
-                            <div class="mt-3 flex justify-between">
-                                <Button
-                                    variant="ghost"
+                            @update:model-value="
+                                applySelection('doctors', $event)
+                            "
+                            @pending="pending.doctors = $event"
+                        />
+                        <MultiSelectFilterChip
+                            label="Payment method"
+                            :model-value="draft.methods"
+                            :options="options.methods"
+                            :disabled="busy"
+                            @update:model-value="
+                                applySelection('methods', $event)
+                            "
+                            @pending="pending.methods = $event"
+                        />
+                        <MultiSelectFilterChip
+                            label="Visit type"
+                            :model-value="draft.visit_types"
+                            :options="options.visit_types"
+                            :disabled="busy"
+                            @update:model-value="
+                                applySelection('visit_types', $event)
+                            "
+                            @pending="pending.visit_types = $event"
+                        />
+                        <PopoverRoot
+                            v-model:open="timeOpen"
+                            @update:open="
+                                times = {
+                                    from: draft.time_from,
+                                    to: draft.time_to,
+                                }
+                            "
+                            ><PopoverTrigger as-child
+                                ><Button
+                                    variant="outline"
                                     size="sm"
-                                    @click="timeOpen = false"
-                                    >Cancel</Button
-                                ><Button size="sm" @click="applyTime"
-                                    >Apply</Button
-                                >
-                            </div></PopoverContent
-                        ></PopoverPortal
-                    ></PopoverRoot
+                                    :disabled="busy"
+                                    class="rounded-full border-dashed"
+                                    >Time · {{ draft.time_from }}–{{
+                                        draft.time_to
+                                    }}</Button
+                                ></PopoverTrigger
+                            ><PopoverPortal
+                                ><PopoverContent
+                                    class="z-50 w-64 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg"
+                                    :side-offset="8"
+                                    align="start"
+                                    ><p class="mb-3 text-sm">
+                                        Local time · {{ branch.timezone }}
+                                    </p>
+                                    <label class="text-sm"
+                                        >From<Input
+                                            v-model="times.from"
+                                            type="time" /></label
+                                    ><label class="text-sm"
+                                        >To<Input
+                                            v-model="times.to"
+                                            type="time"
+                                    /></label>
+                                    <div class="mt-3 flex justify-between">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            @click="timeOpen = false"
+                                            >Cancel</Button
+                                        ><Button size="sm" @click="applyTime"
+                                            >Apply</Button
+                                        >
+                                    </div></PopoverContent
+                                ></PopoverPortal
+                            ></PopoverRoot
+                        >
+                    </div>
+                    <p v-if="dirty" class="text-sm text-muted-foreground">
+                        Unapplied changes. Apply selections or run the report
+                        before downloading.
+                    </p>
+                </section>
+                <p
+                    v-if="error"
+                    role="alert"
+                    class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
                 >
-            </div>
-            <p v-if="dirty" class="text-sm text-muted-foreground">
-                Unapplied changes. Apply selections or run the report before
-                downloading.
-            </p>
-        </section>
-        <p
-            v-if="error"
-            role="alert"
-            class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
-        >
-            {{ error }}
-        </p>
-        <template v-if="data">
-            <div class="space-y-1 text-sm">
-                <p>
-                    {{ data.count }}
-                    {{ data.count === 1 ? 'invoice' : 'invoices' }} · Generated
-                    <time :datetime="data.generatedAt">{{
-                        formatDateTime(data.generatedAt, branch.timezone)
-                    }}</time>
-                    ({{ branch.timezone }})
+                    {{ error }}
                 </p>
-                <p class="text-muted-foreground">
-                    Results and totals use the applied filters, across every
-                    page. A later download can differ if records change.
-                </p>
-            </div>
-            <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                <div
-                    v-for="column in columns"
-                    :key="column.key"
-                    class="rounded-[14px] border bg-card p-4 shadow-card"
-                >
-                    <dt class="text-xs text-muted-foreground">
-                        {{ column.label }} (MYR)
-                    </dt>
-                    <dd
-                        class="mt-1 text-xl font-semibold tracking-[-0.02em] tabular-nums"
-                    >
-                        {{ shown(column.key, data.totals[column.key]) }}
-                    </dd>
-                </div>
-            </dl>
-            <section
-                aria-label="Filtered payment method totals"
-                class="rounded-[14px] border bg-card p-4 shadow-card"
-            >
-                <h2 class="mb-2 text-sm font-medium">
-                    Net allocated receipts by method (MYR)
-                </h2>
-                <ul class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-                    <li
-                        v-for="method in data.methods"
-                        :key="method.id"
-                        class="break-words"
-                    >
-                        {{ method.name }}:
-                        <strong class="tabular-nums">{{
-                            money(method.amountSen)
-                        }}</strong>
-                    </li>
-                    <li v-if="!data.methods.length">No linked receipts.</li>
-                </ul>
-            </section>
-            <div
-                class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
-                tabindex="0"
-                aria-label="Billing Detail table; scroll horizontally for settlement columns"
-            >
-                <table class="w-full min-w-[1200px] text-left text-sm">
-                    <thead
-                        class="bg-card-quiet text-[13px] font-semibold text-muted-foreground"
-                    >
-                        <tr>
-                            <th class="p-3">#</th>
-                            <th class="p-3">Local finalisation</th>
-                            <th class="p-3">Patient</th>
-                            <th class="p-3">Visit / Invoice</th>
-                            <th class="p-3">Payment methods (net MYR)</th>
-                            <th
-                                v-for="column in columns"
-                                :key="column.key"
-                                class="p-3 text-right"
+                <template v-if="data">
+                    <dl class="flex flex-wrap gap-3">
+                        <div
+                            v-for="column in columns"
+                            :key="column.key"
+                            class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                        >
+                            <dd
+                                class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
+                            >
+                                {{ shown(column.key, data.totals[column.key]) }}
+                            </dd>
+                            <dt
+                                class="order-2 text-[12.5px] text-muted-foreground"
                             >
                                 {{ column.label }} (MYR)
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody class="bg-card">
-                        <tr
-                            v-for="row in data.rows"
-                            :key="row.invoiceNumber"
-                            class="border-t"
+                            </dt>
+                        </div>
+                    </dl>
+                    <section
+                        aria-label="Filtered payment method totals"
+                        class="rounded-[14px] border bg-card p-4 shadow-card"
+                    >
+                        <h2 class="mb-2 text-sm font-medium">
+                            Net allocated receipts by method (MYR)
+                        </h2>
+                        <ul class="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                            <li
+                                v-for="method in data.methods"
+                                :key="method.id"
+                                class="break-words"
+                            >
+                                {{ method.name }}:
+                                <strong class="tabular-nums">{{
+                                    money(method.amountSen)
+                                }}</strong>
+                            </li>
+                            <li v-if="!data.methods.length">
+                                No linked receipts.
+                            </li>
+                        </ul>
+                    </section>
+                    <section
+                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                    >
+                        <div class="flex flex-wrap items-center gap-3">
+                            <h2
+                                class="text-lg font-semibold tracking-[-0.015em]"
+                            >
+                                Billing Detail
+                            </h2>
+                            <Button
+                                v-if="canExport"
+                                class="ml-auto"
+                                variant="outline"
+                                :disabled="busy || !data || dirty"
+                                @click="perform(true)"
+                                >Download CSV</Button
+                            >
+                        </div>
+                        <div class="space-y-1 text-sm">
+                            <p>
+                                {{ data.count }}
+                                {{ data.count === 1 ? 'invoice' : 'invoices' }}
+                                · Generated
+                                <time :datetime="data.generatedAt">{{
+                                    formatDateTime(
+                                        data.generatedAt,
+                                        branch.timezone,
+                                    )
+                                }}</time>
+                                ({{ branch.timezone }})
+                            </p>
+                            <p class="text-muted-foreground">
+                                Results and totals use the applied filters,
+                                across every page. A later download can differ
+                                if records change.
+                            </p>
+                        </div>
+                        <div
+                            class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
+                            tabindex="0"
+                            aria-label="Billing Detail table; scroll horizontally for settlement columns"
                         >
-                            <td class="p-3">{{ row.number }}</td>
-                            <td class="p-3 whitespace-nowrap">
-                                {{ row.finalizedAt }}
-                            </td>
-                            <td class="p-3">
-                                <span class="block font-medium">{{
-                                    row.patientName
-                                }}</span
-                                ><span class="text-xs text-muted-foreground">{{
-                                    row.patientNumber
-                                }}</span>
-                            </td>
-                            <td class="p-3">
-                                <span class="block">{{
-                                    row.invoiceNumber
-                                }}</span
-                                ><span class="text-xs text-muted-foreground">{{
-                                    row.visitNumber
-                                }}</span>
-                            </td>
-                            <td class="p-3">
-                                <p
-                                    v-for="method in row.methods"
-                                    :key="method.id"
+                            <table
+                                class="w-full min-w-[1200px] text-left text-sm"
+                            >
+                                <thead
+                                    class="bg-card-quiet text-[13px] font-semibold text-muted-foreground"
                                 >
-                                    {{ method.name }}:
-                                    {{ money(method.amountSen) }}
-                                </p>
-                                <span v-if="!row.methods.length">—</span>
-                            </td>
-                            <td
-                                v-for="column in columns"
-                                :key="column.key"
-                                class="p-3 text-right tabular-nums"
+                                    <tr>
+                                        <th class="p-3">#</th>
+                                        <th class="p-3">Local finalisation</th>
+                                        <th class="p-3">Patient</th>
+                                        <th class="p-3">Visit / Invoice</th>
+                                        <th class="p-3">
+                                            Payment methods (net MYR)
+                                        </th>
+                                        <th
+                                            v-for="column in columns"
+                                            :key="column.key"
+                                            class="p-3 text-right"
+                                        >
+                                            {{ column.label }} (MYR)
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody class="bg-card">
+                                    <tr
+                                        v-for="row in data.rows"
+                                        :key="row.invoiceNumber"
+                                        class="border-t"
+                                    >
+                                        <td class="p-3">{{ row.number }}</td>
+                                        <td class="p-3 whitespace-nowrap">
+                                            {{ row.finalizedAt }}
+                                        </td>
+                                        <td class="p-3">
+                                            <span class="block font-medium">{{
+                                                row.patientName
+                                            }}</span
+                                            ><span
+                                                class="text-xs text-muted-foreground"
+                                                >{{ row.patientNumber }}</span
+                                            >
+                                        </td>
+                                        <td class="p-3">
+                                            <span class="block">{{
+                                                row.invoiceNumber
+                                            }}</span
+                                            ><span
+                                                class="text-xs text-muted-foreground"
+                                                >{{ row.visitNumber }}</span
+                                            >
+                                        </td>
+                                        <td class="p-3">
+                                            <p
+                                                v-for="method in row.methods"
+                                                :key="method.id"
+                                            >
+                                                {{ method.name }}:
+                                                {{ money(method.amountSen) }}
+                                            </p>
+                                            <span v-if="!row.methods.length"
+                                                >—</span
+                                            >
+                                        </td>
+                                        <td
+                                            v-for="column in columns"
+                                            :key="column.key"
+                                            class="p-3 text-right tabular-nums"
+                                        >
+                                            {{
+                                                shown(
+                                                    column.key,
+                                                    row[column.key],
+                                                )
+                                            }}
+                                        </td>
+                                    </tr>
+                                    <tr v-if="!data.rows.length">
+                                        <td
+                                            colspan="10"
+                                            class="p-6 text-center text-muted-foreground"
+                                        >
+                                            No finalised invoices match these
+                                            filters.
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <nav
+                            aria-label="Report pages"
+                            class="flex flex-wrap items-center justify-between gap-3"
+                        >
+                            <Button
+                                variant="outline"
+                                :disabled="busy || dirty || data.page <= 1"
+                                @click="perform(false, data.page - 1)"
+                                >Previous</Button
+                            ><span class="text-sm"
+                                >Page {{ data.page }} of {{ data.pages }}</span
+                            ><Button
+                                variant="outline"
+                                :disabled="
+                                    busy || dirty || data.page >= data.pages
+                                "
+                                @click="perform(false, data.page + 1)"
+                                >Next</Button
                             >
-                                {{ shown(column.key, row[column.key]) }}
-                            </td>
-                        </tr>
-                        <tr v-if="!data.rows.length">
-                            <td
-                                colspan="10"
-                                class="p-6 text-center text-muted-foreground"
-                            >
-                                No finalised invoices match these filters.
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <nav
-                aria-label="Report pages"
-                class="flex flex-wrap items-center justify-between gap-3"
-            >
-                <Button
-                    variant="outline"
-                    :disabled="busy || dirty || data.page <= 1"
-                    @click="perform(false, data.page - 1)"
-                    >Previous</Button
-                ><span class="text-sm"
-                    >Page {{ data.page }} of {{ data.pages }}</span
-                ><Button
-                    variant="outline"
-                    :disabled="busy || dirty || data.page >= data.pages"
-                    @click="perform(false, data.page + 1)"
-                    >Next</Button
+                        </nav>
+                    </section>
+                </template>
+                <p
+                    v-else-if="!busy && !error"
+                    class="rounded-[14px] bg-card p-6 text-center text-muted-foreground shadow-card"
                 >
-            </nav>
-        </template>
-        <p
-            v-else-if="!busy && !error"
-            class="rounded-[14px] bg-card p-6 text-center text-muted-foreground shadow-card"
-        >
-            Choose a period and run the report. Patient rows are not loaded
-            automatically.
-        </p>
+                    Choose a period and run the report. Patient rows are not
+                    loaded automatically.
+                </p>
+                <section
+                    class="rounded-[14px] border bg-card px-4 py-3 text-[13px] text-muted-foreground shadow-card"
+                >
+                    {{ basis }}
+                </section>
+            </div>
+        </div>
     </PageFrame>
 </template>
