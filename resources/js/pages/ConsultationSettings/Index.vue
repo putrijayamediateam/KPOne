@@ -228,7 +228,7 @@ const presetEmptyDescription = computed(() =>
                 class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]"
             >
                 <section
-                    class="order-2 min-w-0 space-y-4 rounded-[14px] border bg-card p-4 md:p-5 xl:order-1"
+                    class="min-w-0 space-y-4 rounded-[14px] border bg-card p-4 md:p-5"
                 >
                     <div>
                         <h2 class="text-[17px] font-semibold">
@@ -554,7 +554,7 @@ const presetEmptyDescription = computed(() =>
                     />
                 </section>
                 <aside
-                    class="order-1 space-y-4 rounded-[14px] border bg-card p-4 md:p-5 xl:order-2"
+                    class="space-y-4 rounded-[14px] border bg-card p-4 md:p-5"
                 >
                     <div>
                         <h2 class="text-[17px] font-semibold">
