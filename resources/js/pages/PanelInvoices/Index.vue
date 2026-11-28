@@ -114,30 +114,31 @@ const canDownload = computed(() => props.ready && props.total > 0);
         <PageHeader
             title="Panel invoices"
             description="Invoices billed to a Panel at this branch. Choose a Panel and a date range, then download the list as a CSV file."
-        />
-        <div
-            v-if="can.recordRemittances || can.reversePayments"
-            class="flex flex-wrap gap-2"
         >
-            <Button
-                v-if="can.recordRemittances"
-                as-child
-                variant="outline"
-                size="sm"
+            <template
+                v-if="can.recordRemittances || can.reversePayments"
+                #actions
             >
-                <Link href="/panel-remittances">Record Panel payment</Link>
-            </Button>
-            <Button
-                v-if="can.reversePayments"
-                as-child
-                variant="outline"
-                size="sm"
-            >
-                <Link href="/panel-payment-corrections"
-                    >Correct a Panel payment</Link
+                <Button
+                    v-if="can.recordRemittances"
+                    as-child
+                    variant="outline"
+                    size="sm"
                 >
-            </Button>
-        </div>
+                    <Link href="/panel-remittances">Record Panel payment</Link>
+                </Button>
+                <Button
+                    v-if="can.reversePayments"
+                    as-child
+                    variant="outline"
+                    size="sm"
+                >
+                    <Link href="/panel-payment-corrections"
+                        >Correct a Panel payment</Link
+                    >
+                </Button>
+            </template>
+        </PageHeader>
 
         <form
             class="grid grid-cols-1 gap-3 rounded-[14px] border bg-card p-4 shadow-card md:grid-cols-4"
