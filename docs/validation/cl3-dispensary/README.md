@@ -54,3 +54,4 @@ Overflow 0 px and no console errors at every width (measurements.txt).
 - `labels-1440-light.png`, `labels-1440-dark.png`, `labels-390-light.png`: the screen preview with the instructions in a card; `labels-1440-light-print.png`: print media emulated, showing the same labels and no panels.
 - Five synthetic labels; no horizontal overflow and no page errors (`labels-measurements.txt`).
 - Demo page: `project/DrugLabel.dc.html`. Demo-only, not built: the dialog over the case, the left line list and the Label limits / Print log side panels (new wording, and a rebuilt print page would put the approved 100 × 62 mm label at risk).
+- `labels-controlled-1440-light.png` (screen) and `labels-controlled-1440-light-print.png` (print media): one synthetic medicine flagged controlled in the task database, showing "Ubat Terkawal/Controlled Medicine" below the border on the PR #1410 build.

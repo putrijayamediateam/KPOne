@@ -2,3 +2,5 @@ labels-1440-light: labels 5; overflow 0px; errors none
 labels-1440-dark: labels 5; overflow 0px; errors none
 labels-390-light: labels 5; overflow 0px; errors none
 labels-1440-light-print: labels 5; overflow 0px; errors none
+labels-controlled-screen: markers 1 "Ubat Terkawal/Controlled Medicine"; errors none
+labels-controlled-print: markers 1 "Ubat Terkawal/Controlled Medicine"; errors none
