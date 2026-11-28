@@ -12,8 +12,8 @@ Supervisor), a batch expiring in 60 days with an unsigned opening balance and a 
 | `holds-*`, `holds-populated-*` (Finance Officer, one held batch) | Batch holds | #1360 | `project/BatchHolds.dc.html` |
 | `recalls-*` (two active recalls) | Recalls | #1370 | `project/Recalls.dc.html` |
 | `usage-*`, `usage-populated-*` (second CA Supervisor: one entry with Reverse), `usage-record-form-*` (the record dialog) | Treatment room usage | #1374 | `project/TreatmentUsage.dc.html` |
-| `controlled-*`, `controlled-populated-*`, `controlled-detail-*` (blind, check waiting for its reason), `controlled-detail-balance-*` (after the count: running balance), `controlled-print-*` | Controlled register (list changed; detail and print unchanged) | #1376 | `project/ControlledRegister.dc.html` |
-| `controlled-detail-cl3-*` (the new detail layout, after the count; `-blind-` before it) | Controlled register detail | #1400 | `project/ControlledRegister.dc.html` (ledger) |
+| `controlled-*`, `controlled-populated-*`, `controlled-detail-*` (blind, check waiting for its reason), `controlled-detail-balance-*` (after the count: running balance), `controlled-print-*` (second CA Supervisor, after their count: the print is refused (403) until a person has counted, by design, STK-40) | Controlled register (list changed; detail and print unchanged) | #1376 | `project/ControlledRegister.dc.html` |
+| `controlled-detail-cl3-*` (movements full width, checks side by side below, after the count; `-blind-` before it, older layout) | Controlled register detail | #1400 | `project/ControlledRegister.dc.html` (ledger) |
 | `review-*`, `review-populated-supervisor-*` (acknowledge rows; At risk without value), `review-populated-director-*` (At risk with the value column) | Stock review | #1383 | `project/Stock.dc.html` (Expiring and held) |
 | `readiness-*`, `readiness-populated-*` (second CA Supervisor: an opening waiting for sign-off) | Pilot readiness | #1386 | `project/PilotReadiness.dc.html` |
 | `sales-*` (Director) | Medicine sales | #1390 | report cards in `project/Stock.dc.html` |
