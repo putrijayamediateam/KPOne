@@ -168,113 +168,129 @@ const {
                 title="No cycles yet."
                 description="Open a cycle with its dates and the staff to appraise."
             />
-            <ul v-else class="flex flex-col divide-y rounded-xl border bg-card">
-                <li
-                    v-for="c in appraisals.cycles"
-                    :key="c.id"
-                    class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                    data-test="appraisal-cycle"
-                >
-                    <div class="min-w-0">
-                        <div
-                            class="flex flex-wrap items-center gap-x-2 gap-y-1"
-                        >
-                            <p class="font-medium break-words">{{ c.name }}</p>
-                            <StatusBadge
-                                :status="c.status"
-                                :label="c.status === 'open' ? 'Open' : 'Closed'"
-                                :tone="
-                                    c.status === 'open' ? 'accent' : 'neutral'
-                                "
-                            />
-                        </div>
-                        <p class="text-sm text-muted-foreground">
-                            {{ c.period }} · {{ c.draft }} not sent ·
-                            {{ c.sent }} sent · {{ c.signedOff }} signed off
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <Button
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                            :aria-label="`Show people in ${c.name}`"
-                            @click="openCycle(c.id)"
-                            >People</Button
-                        >
-                        <Button
-                            v-if="c.status === 'open'"
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                            :aria-label="`Close ${c.name}`"
-                            @click="askClose(c)"
-                            >Close cycle</Button
-                        >
-                    </div>
-                </li>
-            </ul>
-
-            <section
-                v-if="appraisals.cycle"
-                aria-labelledby="cycle-people-title"
-                class="flex flex-col gap-2"
-                data-test="cycle-people"
+            <div
+                v-else
+                class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
             >
-                <h3 id="cycle-people-title" class="text-sm font-semibold">
-                    {{ appraisals.cycle.name }} · {{ appraisals.cycle.period }}
-                </h3>
-                <ul class="flex flex-col divide-y rounded-xl border bg-card">
+                <ul
+                    class="flex min-w-0 flex-col divide-y rounded-xl border bg-card"
+                >
                     <li
-                        v-for="p in appraisals.cycle.people"
-                        :key="p.id"
+                        v-for="c in appraisals.cycles"
+                        :key="c.id"
                         class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                        data-test="cycle-person"
+                        data-test="appraisal-cycle"
                     >
                         <div class="min-w-0">
                             <div
                                 class="flex flex-wrap items-center gap-x-2 gap-y-1"
                             >
                                 <p class="font-medium break-words">
-                                    {{ p.name }}
+                                    {{ c.name }}
                                 </p>
                                 <StatusBadge
-                                    :status="p.status"
-                                    :label="p.statusLabel"
-                                    :tone="tone(p.status)"
+                                    :status="c.status"
+                                    :label="
+                                        c.status === 'open' ? 'Open' : 'Closed'
+                                    "
+                                    :tone="
+                                        c.status === 'open'
+                                            ? 'accent'
+                                            : 'neutral'
+                                    "
                                 />
                             </div>
-                            <p
-                                v-if="p.refusal"
-                                class="text-sm text-muted-foreground"
-                            >
-                                {{ p.refusal }}
-                            </p>
-                            <p
-                                v-else-if="p.commented"
-                                class="text-sm text-muted-foreground"
-                            >
-                                The staff member added a comment.
+                            <p class="text-sm text-muted-foreground">
+                                {{ c.period }} · {{ c.draft }} not sent ·
+                                {{ c.sent }} sent · {{ c.signedOff }} signed off
                             </p>
                         </div>
-                        <Button
-                            v-if="!p.refusal"
-                            as-child
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                        >
-                            <Link
-                                :href="`/hr/appraisals/${p.id}`"
-                                :aria-label="`Open the appraisal of ${p.name}`"
-                                >{{
-                                    p.status === 'draft' &&
-                                    appraisals.cycle.status === 'open'
-                                        ? 'Rate'
-                                        : 'Open'
-                                }}</Link
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                                :aria-label="`Show people in ${c.name}`"
+                                @click="openCycle(c.id)"
+                                >People</Button
                             >
-                        </Button>
+                            <Button
+                                v-if="c.status === 'open'"
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                                :aria-label="`Close ${c.name}`"
+                                @click="askClose(c)"
+                                >Close cycle</Button
+                            >
+                        </div>
                     </li>
                 </ul>
-            </section>
+
+                <section
+                    v-if="appraisals.cycle"
+                    aria-labelledby="cycle-people-title"
+                    class="flex flex-col gap-2"
+                    data-test="cycle-people"
+                >
+                    <h3 id="cycle-people-title" class="text-sm font-semibold">
+                        {{ appraisals.cycle.name }} ·
+                        {{ appraisals.cycle.period }}
+                    </h3>
+                    <ul
+                        class="flex flex-col divide-y rounded-xl border bg-card"
+                    >
+                        <li
+                            v-for="p in appraisals.cycle.people"
+                            :key="p.id"
+                            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                            data-test="cycle-person"
+                        >
+                            <div class="min-w-0">
+                                <div
+                                    class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                                >
+                                    <p class="font-medium break-words">
+                                        {{ p.name }}
+                                    </p>
+                                    <StatusBadge
+                                        :status="p.status"
+                                        :label="p.statusLabel"
+                                        :tone="tone(p.status)"
+                                    />
+                                </div>
+                                <p
+                                    v-if="p.refusal"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    {{ p.refusal }}
+                                </p>
+                                <p
+                                    v-else-if="p.commented"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    The staff member added a comment.
+                                </p>
+                            </div>
+                            <Button
+                                v-if="!p.refusal"
+                                as-child
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                            >
+                                <Link
+                                    :href="`/hr/appraisals/${p.id}`"
+                                    :aria-label="`Open the appraisal of ${p.name}`"
+                                    >{{
+                                        p.status === 'draft' &&
+                                        appraisals.cycle.status === 'open'
+                                            ? 'Rate'
+                                            : 'Open'
+                                    }}</Link
+                                >
+                            </Button>
+                        </li>
+                    </ul>
+                </section>
+            </div>
         </section>
 
         <!-- Criteria -->
