@@ -108,14 +108,14 @@ const formatTime = (value: string) =>
                         <button
                             type="button"
                             :aria-pressed="selected?.id === log.id"
-                            class="flex min-h-12 w-full flex-col gap-1 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-muted md:flex-row md:items-start md:gap-3.5"
+                            class="grid min-h-12 w-full grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-muted md:flex md:items-start md:gap-3.5"
                             @click="selectedId = log.id"
                         >
                             <span
-                                class="w-40 flex-none text-[13px] text-muted-foreground tabular-nums"
+                                class="text-[13px] text-muted-foreground tabular-nums md:w-40 md:flex-none"
                                 >{{ formatTime(log.occurredAt) }}</span
                             >
-                            <span class="min-w-0 flex-[1_1_240px]">
+                            <span class="min-w-0 md:flex-[1_1_240px]">
                                 <span class="flex items-start gap-2">
                                     <span
                                         class="mt-1.5 size-2 flex-none rounded-full"
@@ -147,11 +147,11 @@ const formatTime = (value: string) =>
                                     >
                                 </span>
                             </span>
-                            <span class="w-28 flex-none text-[13px]">{{
+                            <span class="text-[13px] md:w-28 md:flex-none">{{
                                 log.actor
                             }}</span>
                             <span
-                                class="w-24 flex-none text-[13px] text-muted-foreground"
+                                class="min-w-0 text-[13px] text-muted-foreground md:w-24 md:flex-none"
                                 >{{ log.branch ?? 'Organisation' }}</span
                             >
                         </button>
