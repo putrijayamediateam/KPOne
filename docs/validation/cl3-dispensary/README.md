@@ -48,3 +48,9 @@ Overflow 0 px and no console errors at every width (measurements.txt).
 - `returns-waiting-*` (1440 light, 1440 dark, 390 light): two synthetic returns waiting; `returns-checked-*` (1440 and 390 light): one disposed return.
 - No horizontal overflow and no page errors (`returns-measurements.txt`).
 - Demo page: `project/ReturnsToCheck.dc.html`. Demo-only, not built: the master-detail layout with the inline outcome picker (in KPOne the check happens on the case page, so it would be a behaviour change).
+
+## Medicine label preview (feature/cl3-dispensary-labels)
+
+- `labels-1440-light.png`, `labels-1440-dark.png`, `labels-390-light.png`: the screen preview with the instructions in a card; `labels-1440-light-print.png`: print media emulated, showing the same labels and no panels.
+- Five synthetic labels; no horizontal overflow and no page errors (`labels-measurements.txt`).
+- Demo page: `project/DrugLabel.dc.html`. Demo-only, not built: the dialog over the case, the left line list and the Label limits / Print log side panels (new wording, and a rebuilt print page would put the approved 100 × 62 mm label at risk).
