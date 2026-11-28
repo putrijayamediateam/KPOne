@@ -27,6 +27,9 @@ test('Switch track is 44 x 26 with a 22 px knob, success when on, and the word b
     assert.match(source, /size-\[22px\]/);
     assert.match(source, /bg-success/);
     assert.match(source, /min-h-11/);
+    // The Off track has a visible edge (--input, about 3.4:1 on white) so it reads without colour alone.
+    assert.match(source, /border-input bg-muted/);
+    assert.match(source, /border-transparent bg-success/);
     assert.match(source, /focus-visible:ring-2/);
     assert.match(source, /motion-reduce:transition-none/);
 });

@@ -51,10 +51,10 @@ const toggle = () => {
         <span
             data-slot="switch-track"
             :class="[
-                'flex h-[26px] w-11 shrink-0 items-center rounded-full p-0.5 transition-colors duration-[180ms] motion-reduce:transition-none',
+                'box-border flex h-[26px] w-11 shrink-0 items-center rounded-full border p-px transition-colors duration-[180ms] motion-reduce:transition-none',
                 modelValue
-                    ? 'justify-end bg-success'
-                    : 'justify-start bg-muted-foreground/40',
+                    ? 'justify-end border-transparent bg-success'
+                    : 'justify-start border-input bg-muted',
             ]"
         >
             <span
