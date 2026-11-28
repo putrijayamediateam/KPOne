@@ -124,175 +124,191 @@ const changeStatus = (method: PaymentMethodRow) => {
             including historical periods. Stored payments and receipts never
             change. Not classified is counted as Non-cash in reports.
         </p>
-        <section class="rounded-xl border bg-card p-4">
-            <h2 class="text-sm font-semibold">Add Payment Method</h2>
-            <p class="mt-1 text-xs text-muted-foreground">
-                New methods are inactive until published. Codes cannot be
-                changed after creation.
-            </p>
-            <form
-                class="mt-4 grid gap-3 md:grid-cols-2"
-                @submit.prevent="create"
+        <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+            <section
+                class="rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
             >
-                <label class="grid gap-1 text-xs">
-                    Code
-                    <Input
-                        v-model="createForm.code"
-                        autocomplete="off"
-                        maxlength="40"
-                        placeholder="e.g. CASH or BANK_TRANSFER"
-                    />
-                    <InputError :message="createForm.errors.code" />
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Name
-                    <Input
-                        v-model="createForm.name"
-                        autocomplete="off"
-                        maxlength="100"
-                    />
-                    <InputError :message="createForm.errors.name" />
-                </label>
-                <label class="grid gap-1 text-xs md:col-span-2">
-                    Description (optional)
-                    <Input
-                        v-model="createForm.description"
-                        autocomplete="off"
-                        maxlength="500"
-                    />
-                    <InputError :message="createForm.errors.description" />
-                </label>
-                <label class="flex items-center gap-2 text-xs">
-                    <Checkbox
-                        :model-value="createForm.requires_reference"
-                        @update:model-value="
-                            createForm.requires_reference = $event === true
-                        "
-                    />
-                    Requires a transaction reference
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Display order
-                    <Input
-                        v-model.number="createForm.sort_order"
-                        type="number"
-                        min="0"
-                        max="32767"
-                    />
-                    <InputError :message="createForm.errors.sort_order" />
-                </label>
-                <div class="md:col-span-2">
-                    <Button type="submit" :disabled="createForm.processing">
-                        Add Payment Method
-                    </Button>
-                </div>
-            </form>
-        </section>
+                <h2 class="text-[15px] font-semibold">Add Payment Method</h2>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    New methods are inactive until published. Codes cannot be
+                    changed after creation.
+                </p>
+                <form
+                    class="mt-4 grid gap-3 md:grid-cols-2"
+                    @submit.prevent="create"
+                >
+                    <label class="grid gap-1 text-xs">
+                        Code
+                        <Input
+                            v-model="createForm.code"
+                            autocomplete="off"
+                            maxlength="40"
+                            placeholder="e.g. CASH or BANK_TRANSFER"
+                        />
+                        <InputError :message="createForm.errors.code" />
+                    </label>
+                    <label class="grid gap-1 text-xs">
+                        Name
+                        <Input
+                            v-model="createForm.name"
+                            autocomplete="off"
+                            maxlength="100"
+                        />
+                        <InputError :message="createForm.errors.name" />
+                    </label>
+                    <label class="grid gap-1 text-xs md:col-span-2">
+                        Description (optional)
+                        <Input
+                            v-model="createForm.description"
+                            autocomplete="off"
+                            maxlength="500"
+                        />
+                        <InputError :message="createForm.errors.description" />
+                    </label>
+                    <label class="flex items-center gap-2 text-xs">
+                        <Checkbox
+                            :model-value="createForm.requires_reference"
+                            @update:model-value="
+                                createForm.requires_reference = $event === true
+                            "
+                        />
+                        Requires a transaction reference
+                    </label>
+                    <label class="grid gap-1 text-xs">
+                        Display order
+                        <Input
+                            v-model.number="createForm.sort_order"
+                            type="number"
+                            min="0"
+                            max="32767"
+                        />
+                        <InputError :message="createForm.errors.sort_order" />
+                    </label>
+                    <div class="md:col-span-2">
+                        <Button type="submit" :disabled="createForm.processing">
+                            Add Payment Method
+                        </Button>
+                    </div>
+                </form>
+            </section>
 
-        <section class="rounded-xl border bg-card p-4">
-            <h2 class="text-sm font-semibold">Organisation Payment Methods</h2>
-            <div
-                v-if="methods.length === 0"
-                class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
+            <section
+                class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-1 xl:row-start-1"
             >
-                No Payment Methods are configured. Add and publish one before
-                recording payments.
-            </div>
-            <div v-else class="mt-3 overflow-x-auto">
-                <table class="w-full min-w-[760px] text-left text-sm">
-                    <thead>
-                        <tr class="border-b text-xs text-muted-foreground">
-                            <th class="py-2 pr-3 font-medium">Code</th>
-                            <th class="py-2 pr-3 font-medium">Name</th>
-                            <th class="py-2 pr-3 font-medium">
-                                Classification
-                            </th>
-                            <th class="py-2 pr-3 font-medium">Reference</th>
-                            <th class="py-2 pr-3 font-medium">Order</th>
-                            <th class="py-2 pr-3 font-medium">Status</th>
-                            <th class="py-2 font-medium">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="method in methods"
-                            :key="method.id"
-                            class="border-b last:border-0"
-                        >
-                            <td class="py-3 pr-3 font-mono text-xs">
-                                {{ method.code }}
-                            </td>
-                            <td class="py-3 pr-3">
-                                <div class="font-medium">{{ method.name }}</div>
-                                <div
-                                    v-if="method.description"
-                                    class="text-xs text-muted-foreground"
-                                >
-                                    {{ method.description }}
-                                </div>
-                            </td>
-                            <td class="py-3 pr-3">
-                                <p>
-                                    {{
-                                        method.classification === 'cash'
-                                            ? 'Cash'
-                                            : method.classification ===
-                                                'non_cash'
-                                              ? 'Non-cash'
-                                              : 'Not classified'
-                                    }}
-                                </p>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    @click="beginClassification(method)"
-                                    >Change classification</Button
-                                >
-                            </td>
-                            <td class="py-3 pr-3">
-                                {{
-                                    method.requiresReference ? 'Required' : 'No'
-                                }}
-                            </td>
-                            <td class="py-3 pr-3">{{ method.sortOrder }}</td>
-                            <td class="py-3 pr-3">
-                                <StatusBadge
-                                    :status="
-                                        method.isActive ? 'Active' : 'Inactive'
-                                    "
-                                />
-                            </td>
-                            <td class="py-3">
-                                <div class="flex flex-wrap gap-2">
+                <h2 class="text-[17px] font-semibold">
+                    Organisation Payment Methods
+                </h2>
+                <div
+                    v-if="methods.length === 0"
+                    class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
+                >
+                    No Payment Methods are configured. Add and publish one
+                    before recording payments.
+                </div>
+                <div v-else class="mt-3 overflow-x-auto">
+                    <table class="w-full min-w-[760px] text-left text-sm">
+                        <thead>
+                            <tr class="border-b text-xs text-muted-foreground">
+                                <th class="py-2 pr-3 font-medium">Code</th>
+                                <th class="py-2 pr-3 font-medium">Name</th>
+                                <th class="py-2 pr-3 font-medium">
+                                    Classification
+                                </th>
+                                <th class="py-2 pr-3 font-medium">Reference</th>
+                                <th class="py-2 pr-3 font-medium">Order</th>
+                                <th class="py-2 pr-3 font-medium">Status</th>
+                                <th class="py-2 font-medium">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="method in methods"
+                                :key="method.id"
+                                class="border-b last:border-0"
+                            >
+                                <td class="py-3 pr-3 font-mono text-xs">
+                                    {{ method.code }}
+                                </td>
+                                <td class="py-3 pr-3">
+                                    <div class="font-medium">
+                                        {{ method.name }}
+                                    </div>
+                                    <div
+                                        v-if="method.description"
+                                        class="text-xs text-muted-foreground"
+                                    >
+                                        {{ method.description }}
+                                    </div>
+                                </td>
+                                <td class="py-3 pr-3">
+                                    <p>
+                                        {{
+                                            method.classification === 'cash'
+                                                ? 'Cash'
+                                                : method.classification ===
+                                                    'non_cash'
+                                                  ? 'Non-cash'
+                                                  : 'Not classified'
+                                        }}
+                                    </p>
                                     <Button
                                         size="sm"
                                         variant="outline"
-                                        @click="beginEdit(method)"
+                                        @click="beginClassification(method)"
+                                        >Change classification</Button
                                     >
-                                        Edit
-                                    </Button>
-                                    <Button
-                                        size="sm"
-                                        :variant="
+                                </td>
+                                <td class="py-3 pr-3">
+                                    {{
+                                        method.requiresReference
+                                            ? 'Required'
+                                            : 'No'
+                                    }}
+                                </td>
+                                <td class="py-3 pr-3">
+                                    {{ method.sortOrder }}
+                                </td>
+                                <td class="py-3 pr-3">
+                                    <StatusBadge
+                                        :status="
                                             method.isActive
-                                                ? 'destructive'
-                                                : 'default'
+                                                ? 'Active'
+                                                : 'Inactive'
                                         "
-                                        @click="changeStatus(method)"
-                                    >
-                                        {{
-                                            method.isActive
-                                                ? 'Deactivate'
-                                                : 'Publish'
-                                        }}
-                                    </Button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                                    />
+                                </td>
+                                <td class="py-3">
+                                    <div class="flex flex-wrap gap-2">
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            @click="beginEdit(method)"
+                                        >
+                                            Edit
+                                        </Button>
+                                        <Button
+                                            size="sm"
+                                            :variant="
+                                                method.isActive
+                                                    ? 'destructive'
+                                                    : 'default'
+                                            "
+                                            @click="changeStatus(method)"
+                                        >
+                                            {{
+                                                method.isActive
+                                                    ? 'Deactivate'
+                                                    : 'Publish'
+                                            }}
+                                        </Button>
+                                    </div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
 
         <div
             v-if="classifying"
