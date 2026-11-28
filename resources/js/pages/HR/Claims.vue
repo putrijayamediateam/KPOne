@@ -3,7 +3,7 @@
 // and Monthly (both). HR-PLAN 13.2 and 13.6, with Daniel's early look folded in. Staff claims are not Panel Claims,
 // and KPOne pays nothing.
 import { Head } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ClaimSheet from '@/components/hr/claims/ClaimSheet.vue';
 import ReceiptList from '@/components/hr/claims/ReceiptList.vue';
 import { paidLine, statusTone } from '@/components/hr/claims/types';
@@ -44,6 +44,25 @@ const selectedApproval = computed(() => {
         rows.find((r) => r.id === selectedApprovalId.value) ?? rows[0] ?? null
     );
 });
+// Same edge-fade as the Leave tab strip: while more tabs are hidden to the right the strip fades out (phones).
+const tabStrip = ref<HTMLElement | null>(null);
+const moreTabsRight = ref(false);
+const updateTabFade = () => {
+    const nav = tabStrip.value?.querySelector<HTMLElement>('[role="tablist"]');
+
+    moreTabsRight.value =
+        !!nav &&
+        nav.scrollWidth > nav.clientWidth + 1 &&
+        nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
+};
+onMounted(() => {
+    updateTabFade();
+    window.addEventListener('resize', updateTabFade);
+    tabStrip.value
+        ?.querySelector('[role="tablist"]')
+        ?.addEventListener('scroll', updateTabFade, { passive: true });
+});
+onBeforeUnmount(() => window.removeEventListener('resize', updateTabFade));
 const initials = (name: string) =>
     name
         .split(/\s+/)
@@ -99,14 +118,20 @@ const {
             <SyntheticNote />
         </div>
 
-        <OperationalTabs
-            v-if="tabs.length > 1"
-            :model-value="claims.tab"
-            :tabs="tabs"
-            label="Staff claim sections"
-            class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-            @update:model-value="selectTab"
-        />
+        <div v-if="tabs.length > 1" ref="tabStrip" class="min-w-0">
+            <OperationalTabs
+                :model-value="claims.tab"
+                :tabs="tabs"
+                label="Staff claim sections"
+                class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
+                :class="
+                    moreTabsRight
+                        ? '[mask-image:linear-gradient(to_right,#000_calc(100%-3.5rem),transparent)]'
+                        : ''
+                "
+                @update:model-value="selectTab"
+            />
+        </div>
 
         <ErrorState
             v-if="errors.claims && !dialogOpen"
@@ -345,7 +370,6 @@ const {
                     </p>
                     <div v-else class="flex flex-wrap gap-2">
                         <Button
-                            variant="outline"
                             class="max-lg:min-h-11"
                             data-test="claim-approve"
                             @click="askDecision(selectedApproval, 'approve')"
