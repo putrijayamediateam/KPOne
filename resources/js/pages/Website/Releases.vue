@@ -3,8 +3,10 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import ReleaseStructuredValue from '@/components/website/ReleaseStructuredValue.vue';
 import WebsiteBuilds from '@/components/website/WebsiteBuilds.vue';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type { WebsiteBuildPage } from '@/types/website-builds';
 import type { ReleasePage } from '@/types/website-releases';
 const props = defineProps<{
@@ -94,6 +96,7 @@ onUnmounted(remove);
                 >
             </template>
         </PageHeader>
+        <WebsiteSectionNav current="releases" />
         <div class="rounded-[14px] bg-card-quiet p-4 text-sm">
             Private evidence and structured preview only. Nothing is public.
             Approval covers these exact frozen contents, not future edits. KPOne
@@ -150,14 +153,26 @@ onUnmounted(remove);
                     No release has been prepared. Only saved, complete EN and BM
                     content can be frozen.
                 </p>
-                <div class="grid min-w-0 gap-3 md:grid-cols-2">
+                <div
+                    v-if="page.releases.length"
+                    class="min-w-0 divide-y overflow-hidden rounded-[14px] border bg-card"
+                >
                     <Link
                         v-for="release in page.releases"
                         :key="release.id"
                         :href="`/website/releases/${release.id}`"
-                        class="min-w-0 rounded-[14px] border bg-card p-4"
+                        class="block min-w-0 px-4 py-3 hover:bg-muted"
                         ><strong>{{ release.number }}</strong> ·
-                        {{ release.state }}
+                        <StatusBadge
+                            :status="release.state"
+                            :tone="
+                                release.state === 'approved'
+                                    ? 'success'
+                                    : release.state === 'prepared'
+                                      ? 'warning'
+                                      : 'neutral'
+                            "
+                        />
                         <p class="text-sm">
                             Prepared by {{ release.creator }} ·
                             {{ release.createdAt }}
