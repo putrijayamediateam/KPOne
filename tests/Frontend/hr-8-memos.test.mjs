@@ -91,6 +91,7 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
         page,
         /<Button\s+class="max-lg:min-h-11"\s+data-test="memo-publish"[\s\S]{0,80}>Write a memo</,
     );
+
     for (const label of ['Replace with a new memo', 'Withdraw']) {
         assert.match(
             page,
