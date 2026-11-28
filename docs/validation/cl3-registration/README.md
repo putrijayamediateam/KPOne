@@ -19,3 +19,10 @@ synthetic patient.
 
 Full-page captures place the sticky "Register visit" bar where the window ended; in use it stays at the bottom of the
 screen while the form scrolls.
+
+Added for the coordinator's checks (from c360a75de):
+
+- `registration-create-390-bottom.png`: a 390 x 844 viewport scrolled to the bottom. Below 1024 px the Register bar
+  is pinned to the top of the screen, so section 4 and its summary are fully visible.
+- `registration-create-1440-panel.png`: Panel coverage chosen (Panel, member reference and Panel note shown; the
+  summary reads Coverage: Panel).
