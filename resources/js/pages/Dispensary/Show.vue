@@ -3307,9 +3307,11 @@ const exceptionStatusLabels: Record<string, string> = {
                     >
                 </section>
                 <!-- CL3 (demo PharmacyCase): Start or Complete is the one filled button, on its own below the actions card. -->
+                <!-- CL3 (Daniel): below 640 px the main action is a bar fixed to the bottom of the screen, as on Register Visit;
+                     same button, state and reason. The spacer keeps the end of the page clear of it. -->
                 <div
                     v-if="dispensary.can.start || dispensary.can.complete"
-                    class="flex flex-col gap-2"
+                    class="flex flex-col gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:bg-card max-sm:p-3 max-sm:shadow-pop"
                     data-testid="dispensary-primary"
                 >
                     <Button
@@ -3418,6 +3420,11 @@ const exceptionStatusLabels: Record<string, string> = {
                 >
                     You prepared this case, so someone else must check it.
                 </p>
+                <div
+                    v-if="dispensary.can.start || dispensary.can.complete"
+                    class="h-28 sm:hidden"
+                    aria-hidden="true"
+                />
             </aside>
         </div>
     </main>
