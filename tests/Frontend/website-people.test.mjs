@@ -12,7 +12,7 @@ assert.ok(source.replace(/\s+/g, ' ').includes(text), text);
 }
 });
 test('People layout wraps at mobile and permission gates every write, preserves languages and clears branch drafts', () => {
-    for (const text of ['xl:grid-cols-2', 'min-w-0', 'flex-wrap', '[overflow-wrap:anywhere]', 'v-if="people.canManage"', '!people.canManage || form.processing', 'form.isDirty || form.processing', 'English (EN)', 'Bahasa Melayu (BM)', 'lock_version:', 'crypto.randomUUID()', '/branch-context', 'blocked.value = true', 'form.content = {}', 'form.branch_ids = []', 'form.portrait_public_id = null', 'selected.value = null', 'onUnmounted(stop)', '<template v-else>']) {
+    for (const text of ['xl:grid-cols-[minmax(0,1fr)_340px]', 'min-w-0', 'flex-wrap', '[overflow-wrap:anywhere]', 'v-if="people.canManage"', '!people.canManage || form.processing', 'form.isDirty || form.processing', 'English (EN)', 'Bahasa Melayu (BM)', 'lock_version:', 'crypto.randomUUID()', '/branch-context', 'blocked.value = true', 'form.content = {}', 'form.branch_ids = []', 'form.portrait_public_id = null', 'selected.value = null', 'onUnmounted(stop)', '<template v-else>']) {
 assert.ok(source.replace(/\s+/g, ' ').includes(text), text);
 }
 });

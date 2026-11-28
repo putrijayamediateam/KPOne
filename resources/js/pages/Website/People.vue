@@ -4,6 +4,8 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type {
     PeopleContent,
     PeoplePage,
@@ -130,7 +132,33 @@ const inputClass =
             class="text-sm text-link underline-offset-4 hover:underline"
             >Clinic management</Link
         >
-        <PageHeader :title="title" />
+        <PageHeader
+            :title="
+                people.editing
+                    ? people.item?.title ||
+                      `New ${doctor ? 'doctor profile' : 'career posting'}`
+                    : title
+            "
+            :description="people.editing ? title : 'Private website drafts'"
+        >
+            <template v-if="!blocked" #actions>
+                <Link
+                    v-if="people.canManage && !people.editing"
+                    :href="`${base}/create`"
+                    class="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground lg:min-h-9"
+                    >Create
+                    {{ doctor ? 'doctor profile' : 'career posting' }}</Link
+                >
+                <Button
+                    v-if="people.canManage && people.editing"
+                    type="submit"
+                    form="website-people-form"
+                    :disabled="form.processing || people.item?.archived"
+                    >Save {{ language.toUpperCase() }} draft</Button
+                >
+            </template>
+        </PageHeader>
+        <WebsiteSectionNav :current="doctor ? 'doctors' : 'careers'" />
         <p
             v-if="people.sharedReferencesDiverge"
             role="alert"
@@ -197,13 +225,6 @@ const inputClass =
                     >
                     <Button type="submit">Apply filters</Button>
                 </form>
-                <Link
-                    v-if="people.canManage"
-                    :href="`${base}/create`"
-                    class="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground lg:min-h-9"
-                    >Create
-                    {{ doctor ? 'doctor profile' : 'career posting' }}</Link
-                >
                 <p
                     v-if="!people.items.length"
                     class="rounded-[14px] border bg-card p-6"
@@ -215,21 +236,32 @@ const inputClass =
                             : 'Create a private content draft to begin.'
                     }}
                 </p>
-                <ul class="space-y-3">
+                <ul
+                    class="divide-y overflow-hidden rounded-[14px] border bg-card"
+                >
                     <li
                         v-for="item in people.items"
                         :key="item.publicId"
-                        class="rounded-[14px] border bg-card p-4"
+                        class="flex min-h-14 items-center justify-between gap-3 px-4 py-3"
                     >
                         <Link
                             :href="`${base}/${item.publicId}`"
                             class="font-semibold text-link underline-offset-4 hover:underline"
                             >{{ item.title || 'Incomplete draft' }}</Link
                         >
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            {{ item.archived ? 'Archived' : 'Private draft' }} ·
-                            version {{ item.lockVersion }}
-                        </p>
+                        <span class="flex items-center gap-3">
+                            <span
+                                class="hidden text-[12.5px] text-muted-foreground sm:inline"
+                                >Version {{ item.lockVersion }}</span
+                            >
+                            <StatusBadge
+                                :status="item.archived ? 'archived' : 'draft'"
+                                :tone="item.archived ? 'neutral' : 'warning'"
+                                :label="
+                                    item.archived ? 'Archived' : 'Private draft'
+                                "
+                            />
+                        </span>
                     </li>
                 </ul>
                 <nav
@@ -268,21 +300,54 @@ const inputClass =
                 >
                     Archived. Revisions are retained. Unarchive before editing.
                 </p>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        v-for="lang in ['en', 'bm'] as const"
-                        :key="lang"
-                        :variant="language === lang ? 'default' : 'outline'"
-                        :disabled="form.isDirty || form.processing"
-                        @click="changeLanguage(lang)"
-                        >{{
-                            lang === 'en'
-                                ? 'English (EN)'
-                                : 'Bahasa Melayu (BM)'
-                        }}</Button
+                <div
+                    class="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border bg-card p-3"
+                >
+                    <div
+                        class="flex w-full min-w-0 flex-col gap-1 rounded-[20px] bg-muted p-1 sm:inline-flex sm:w-auto sm:flex-row sm:rounded-full"
+                        role="group"
+                        aria-label="Draft language"
+                    >
+                        <Button
+                            v-for="lang in ['en', 'bm'] as const"
+                            :key="lang"
+                            type="button"
+                            size="sm"
+                            class="h-auto min-h-11 w-full flex-col gap-0.5 py-1.5 sm:min-h-9 sm:w-auto sm:flex-row sm:gap-2 sm:py-0"
+                            :variant="language === lang ? 'outline' : 'ghost'"
+                            :class="
+                                language === lang
+                                    ? 'border-transparent bg-card shadow-card'
+                                    : ''
+                            "
+                            :aria-pressed="language === lang"
+                            :disabled="form.isDirty || form.processing"
+                            @click="changeLanguage(lang)"
+                            >{{
+                                lang === 'en'
+                                    ? 'English (EN)'
+                                    : 'Bahasa Melayu (BM)'
+                            }}
+                            <StatusBadge
+                                :status="lang"
+                                :tone="
+                                    people.drafts[lang].missing.length
+                                        ? 'warning'
+                                        : 'success'
+                                "
+                                :label="
+                                    people.drafts[lang].missing.length
+                                        ? 'Incomplete'
+                                        : 'Complete'
+                                "
+                        /></Button>
+                    </div>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Each language is saved as its own revision. No
+                        automatic translation.</span
                     >
                 </div>
-                <p role="status">
+                <p role="status" class="text-sm">
                     {{
                         people.drafts[language].missing.length
                             ? `Incomplete · missing ${people.drafts[language].missing.map(label).join(', ')}`
@@ -305,8 +370,11 @@ const inputClass =
                         {{ error }}
                     </p>
                 </div>
-                <div class="grid min-w-0 gap-6 xl:grid-cols-2">
+                <div
+                    class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
+                >
                     <form
+                        id="website-people-form"
                         class="min-w-0 space-y-4 rounded-[14px] border bg-card p-5"
                         @submit.prevent="save"
                     >
@@ -479,12 +547,6 @@ const inputClass =
                                     type="checkbox"
                                 />{{ doctor ? 'Include on website' : 'Open' }} ·
                                 draft intent only</label
-                            >
-                            <Button
-                                v-if="people.canManage"
-                                type="submit"
-                                :disabled="form.processing"
-                                >Save {{ language.toUpperCase() }} draft</Button
                             >
                         </fieldset>
                     </form>
