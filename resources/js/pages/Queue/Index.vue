@@ -474,6 +474,10 @@ const replaceAppliedRefresh = async (prepare: () => void) => {
         }
     }
 };
+const chooseDoctor = (doctorId: string | number) => {
+    draftFilters.doctor_id = doctorId as typeof draftFilters.doctor_id;
+    applyFilters();
+};
 const applyFilters = () => {
     const candidate = { ...draftFilters };
     const validationError = applyQueueFilters(candidate, { ...appliedFilters });
@@ -834,7 +838,7 @@ onBeforeUnmount(() => {
 
                 <form
                     id="queue-filters"
-                    class="grid gap-2 border-b px-4 pb-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto]"
+                    class="grid gap-2 border-b px-4 pb-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto_auto]"
                     @submit.prevent="applyFilters"
                 >
                     <label class="relative"
@@ -853,13 +857,25 @@ onBeforeUnmount(() => {
                         :options="urgencyOptions"
                     />
                     <Button
+                        type="submit"
+                        size="sm"
+                        :variant="live.callNext ? 'outline' : 'default'"
+                        :disabled="isApplyingFilters"
+                        ><LoaderCircle
+                            v-if="isApplyingFilters"
+                            class="size-4 animate-spin"
+                        />{{
+                            isApplyingFilters ? 'Applying…' : 'Apply'
+                        }}</Button
+                    >
+                    <Button
                         type="button"
                         size="sm"
                         variant="ghost"
                         @click="clearFilters"
                         >Reset</Button
                     >
-                    <InputError class="sm:col-span-3" :message="error" />
+                    <InputError class="sm:col-span-4" :message="error" />
                 </form>
 
                 <section class="overflow-hidden bg-card">
@@ -993,28 +1009,29 @@ onBeforeUnmount(() => {
                     <h2 class="text-base font-semibold">Call next</h2>
                     <div
                         v-if="live.scope === 'branch'"
-                        class="flex flex-col gap-1.5 md:flex-row md:items-center md:gap-3 2xl:flex-col 2xl:items-stretch"
+                        role="group"
+                        aria-label="Doctor"
+                        class="flex flex-wrap gap-2"
+                        data-testid="call-next-doctors"
                     >
-                        <div class="min-w-0 md:flex-1">
-                            <OperationalSelect
-                                v-model="draftFilters.doctor_id"
-                                label="Doctor"
-                                :options="doctorOptions"
-                            />
-                        </div>
-                        <Button
-                            type="submit"
-                            form="queue-filters"
-                            size="sm"
-                            :variant="live.callNext ? 'outline' : 'default'"
+                        <button
+                            v-for="option in doctorOptions"
+                            :key="option.value"
+                            type="button"
+                            class="min-h-11 rounded-full border px-4 text-sm lg:min-h-9"
+                            :class="
+                                draftFilters.doctor_id === option.value
+                                    ? 'border-primary bg-primary/10 font-semibold text-foreground'
+                                    : 'border-input bg-card text-foreground'
+                            "
+                            :aria-pressed="
+                                draftFilters.doctor_id === option.value
+                            "
                             :disabled="isApplyingFilters"
-                            ><LoaderCircle
-                                v-if="isApplyingFilters"
-                                class="size-4 animate-spin"
-                            />{{
-                                isApplyingFilters ? 'Applying…' : 'Apply'
-                            }}</Button
+                            @click="chooseDoctor(option.value)"
                         >
+                            {{ option.label }}
+                        </button>
                     </div>
                     <CallNextControl
                         v-if="live.callNext"
