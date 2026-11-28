@@ -247,16 +247,6 @@ const formatTime = (value: string) =>
                         {{ selected.detail }}
                     </div>
                 </section>
-                <section
-                    class="flex flex-col gap-1.5 rounded-[14px] border bg-card p-4 shadow-card"
-                >
-                    <h2 class="text-[15px] font-semibold">How the log works</h2>
-                    <p class="text-[13px]">
-                        Rows are only ever added, never edited or deleted. If an
-                        audit row cannot be written, the action it describes
-                        does not happen.
-                    </p>
-                </section>
             </aside>
         </div>
     </PageFrame>
