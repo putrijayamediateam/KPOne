@@ -3,7 +3,9 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import LittleShieldDraftPreview from '@/components/website/LittleShieldDraftPreview.vue';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type {
     LittlePage,
     LittleContent,
@@ -130,7 +132,18 @@ const inputClass =
             class="text-sm text-link underline-offset-4 hover:underline"
             >Clinic management</Link
         >
-        <PageHeader title="Little Shield" />
+        <PageHeader title="Little Shield" description="Private website drafts">
+            <template v-if="!blocked" #actions>
+                <Button
+                    v-if="page.canManage"
+                    type="submit"
+                    form="website-shield-form"
+                    :disabled="form.processing"
+                    >Save {{ language.toUpperCase() }} draft</Button
+                >
+            </template>
+        </PageHeader>
+        <WebsiteSectionNav current="shield" />
         <p class="rounded-[14px] bg-warning-wash p-4 text-sm text-warning">
             Nothing is public yet. Private manual drafts only. Do not include
             child, parent or school personal data, photos of children without
@@ -168,19 +181,51 @@ const inputClass =
             >
         </section>
         <template v-if="!blocked">
-            <div class="flex flex-wrap gap-2">
-                <Button
-                    :variant="language === 'en' ? 'default' : 'outline'"
-                    :disabled="form.isDirty || form.processing"
-                    :aria-pressed="language === 'en'"
-                    @click="changeLanguage('en')"
-                    >English (EN)</Button
-                ><Button
-                    :variant="language === 'bm' ? 'default' : 'outline'"
-                    :disabled="form.isDirty || form.processing"
-                    :aria-pressed="language === 'bm'"
-                    @click="changeLanguage('bm')"
-                    >Bahasa Melayu (BM)</Button
+            <div
+                class="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border bg-card p-3"
+            >
+                <div
+                    class="flex w-full min-w-0 flex-col gap-1 rounded-[20px] bg-muted p-1 sm:inline-flex sm:w-auto sm:flex-row sm:rounded-full"
+                    role="group"
+                    aria-label="Draft language"
+                >
+                    <Button
+                        v-for="lang in ['en', 'bm'] as const"
+                        :key="lang"
+                        type="button"
+                        size="sm"
+                        class="h-auto min-h-11 w-full flex-col gap-0.5 py-1.5 sm:min-h-9 sm:w-auto sm:flex-row sm:gap-2 sm:py-0"
+                        :variant="language === lang ? 'outline' : 'ghost'"
+                        :class="
+                            language === lang
+                                ? 'border-transparent bg-card shadow-card'
+                                : ''
+                        "
+                        :disabled="form.isDirty || form.processing"
+                        :aria-pressed="language === lang"
+                        @click="changeLanguage(lang)"
+                        >{{
+                            lang === 'en'
+                                ? 'English (EN)'
+                                : 'Bahasa Melayu (BM)'
+                        }}
+                        <StatusBadge
+                            :status="lang"
+                            :tone="
+                                page.drafts[lang].missing.length
+                                    ? 'warning'
+                                    : 'success'
+                            "
+                            :label="
+                                page.drafts[lang].missing.length
+                                    ? 'Incomplete'
+                                    : 'Complete'
+                            "
+                    /></Button>
+                </div>
+                <span class="text-[12.5px] text-muted-foreground"
+                    >Each language is saved as its own revision. No automatic
+                    translation.</span
                 >
             </div>
             <p role="status" class="text-sm">
@@ -201,8 +246,14 @@ const inputClass =
                     {{ error }}
                 </p>
             </div>
-            <div class="grid min-w-0 items-start gap-6 xl:grid-cols-2">
-                <form class="min-w-0 space-y-5" @submit.prevent="save">
+            <div
+                class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
+            >
+                <form
+                    id="website-shield-form"
+                    class="min-w-0 space-y-5"
+                    @submit.prevent="save"
+                >
                     <fieldset
                         :disabled="!page.canManage || form.processing"
                         class="min-w-0 space-y-5 rounded-[14px] border bg-card p-5"
@@ -531,12 +582,6 @@ const inputClass =
                                 v-model="form.content.include_on_website"
                                 type="checkbox"
                             />Include on website · draft intent only</label
-                        >
-                        <Button
-                            v-if="page.canManage"
-                            type="submit"
-                            :disabled="form.processing"
-                            >Save {{ language.toUpperCase() }} draft</Button
                         >
                     </fieldset>
                 </form>
