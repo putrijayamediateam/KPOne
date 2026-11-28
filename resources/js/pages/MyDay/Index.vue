@@ -102,7 +102,7 @@ const greetingText = computed(() =>
 <template>
     <Head title="My day" />
     <PageFrame class="space-shell" data-classic-frame>
-        <div class="space-main">
+        <div class="space-main is-day">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
             <PageHeader
                 title="My day"
@@ -113,9 +113,37 @@ const greetingText = computed(() =>
                 "
                 data-test="my-day-head"
             />
-            <div class="space-greeting" data-test="space-greeting">
-                <p class="space-greet">{{ greetingText }}</p>
+            <!-- The demo's order: the greeting with the clock card, My routine beside it, then the counts, Right now and the rest. -->
+            <div class="day-hero">
+                <div class="space-greeting" data-test="space-greeting">
+                    <p class="space-greet">{{ greetingText }}</p>
+                </div>
+
+                <MeHome
+                    v-if="today.ring || today.week"
+                    :greeting="null"
+                    compact
+                    part="top"
+                    :ring="today.ring"
+                    :week="today.week"
+                    :station="today.station"
+                    :station-href="today.stationHref"
+                    :tiles="today.tiles"
+                    :server-now="today.time?.serverNow ?? null"
+                    :timezone="today.time?.timezone ?? null"
+                />
+                <section
+                    v-else
+                    class="space-card shadow-card"
+                    aria-labelledby="day-today"
+                >
+                    <h2 id="day-today">Today</h2>
+                    <p class="space-muted">Nothing is planned for you today.</p>
+                </section>
             </div>
+
+            <MyRoutine :routine="routine" />
+
             <ul
                 v-if="dayTiles.length"
                 class="space-tiles is-fill"
@@ -128,29 +156,6 @@ const greetingText = computed(() =>
                     </div>
                 </li>
             </ul>
-
-            <!-- Today first (the clock card), then what needs acting on, then the rest of the person's own week. -->
-            <MeHome
-                v-if="today.ring || today.week"
-                :greeting="null"
-                compact
-                part="top"
-                :ring="today.ring"
-                :week="today.week"
-                :station="today.station"
-                :station-href="today.stationHref"
-                :tiles="today.tiles"
-                :server-now="today.time?.serverNow ?? null"
-                :timezone="today.time?.timezone ?? null"
-            />
-            <section
-                v-else
-                class="space-card shadow-card"
-                aria-labelledby="day-today"
-            >
-                <h2 id="day-today">Today</h2>
-                <p class="space-muted">Nothing is planned for you today.</p>
-            </section>
 
             <NextThings :next="next" />
 
@@ -183,10 +188,9 @@ const greetingText = computed(() =>
                 >
             </section>
 
-            <MyRoutine :routine="routine" />
-
             <MeHome
                 v-if="today.ring || today.week"
+                class="day-rest"
                 :greeting="null"
                 compact
                 part="rest"

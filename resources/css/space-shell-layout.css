@@ -1100,6 +1100,71 @@
         margin-top: 16px;
     }
 }
+/* My day follows the demo's home layout (HomeCA): one column on phone, two from 900 px, three from 1100 px, with the greeting
+   and clock card spanning two columns beside My routine, Right now across the row, then Your next things (two columns) beside
+   This week. Only My day carries .is-day; the department homes keep the balanced columns above. */
+.space-shell[data-classic-frame] .space-main.is-day {
+    display: grid;
+    column-count: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-flow: row dense;
+    gap: 16px;
+    align-items: start;
+}
+.space-shell[data-classic-frame] .space-main.is-day > *,
+.space-shell[data-classic-frame] .space-main.is-day .space-card,
+.space-shell[data-classic-frame] .space-main.is-day .me-week {
+    margin: 0;
+    column-span: none;
+    grid-column: auto;
+}
+.space-shell[data-classic-frame] .space-main.is-day > header,
+.space-shell[data-classic-frame] .space-main.is-day > .space-tiles,
+.space-shell[data-classic-frame] .space-main.is-day > .space-asof,
+.space-shell[data-classic-frame] .space-main.is-day > .space-recent,
+.space-shell[data-classic-frame] .space-main.is-day .me-tiles,
+.space-shell[data-classic-frame] .space-main.is-day .me-photo-link,
+.space-shell[data-classic-frame]
+    .space-main.is-day
+    [aria-labelledby='day-live'] {
+    grid-column: 1 / -1;
+}
+.space-shell[data-classic-frame]
+    .space-main.is-day
+    > :first-child:not(header):not(.day-hero) {
+    grid-column: 1 / -1;
+}
+.space-shell[data-classic-frame] .space-main.is-day .day-hero {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+}
+.space-shell[data-classic-frame] .space-main.is-day .day-rest {
+    display: contents;
+}
+@media (min-width: 900px) {
+    .space-shell[data-classic-frame] .space-main.is-day {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .space-shell[data-classic-frame] .space-main.is-day .day-hero,
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        [aria-labelledby='day-next'] {
+        grid-column: 1 / -1;
+    }
+}
+@media (min-width: 1100px) {
+    .space-shell[data-classic-frame] .space-main.is-day {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .space-shell[data-classic-frame] .space-main.is-day .day-hero,
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        [aria-labelledby='day-next'] {
+        grid-column: span 2;
+    }
+}
 /* The shared primary foreground also supplies the dark-theme accent label. */
 .space-shell[data-classic-frame]:is(.dark *) {
     --space-accent-fg: var(--primary-foreground);
