@@ -31,7 +31,7 @@ server-built `ShellMenu` (#1125)**. Fonts are self-hosted in `public/fonts` (Gei
 
 ### CL2-HOMES2 (Clean Look stage 2, area homes and Insights; 27 Nov 2026, Kavitha and Aiman)
 Brief: restyle the area homes and Insights in place to match the demo; frontend only; no PHP, route, permission, migration, payload or
-assertion change. State on 28 Nov 2026: **#1260 (27 Nov, 22:08 UTC), #1280 (27 Nov, 22:27 UTC), #1278 (28 Nov, 06:02 UTC) and #1295 (28 Nov, 10:37 UTC) are merged; #1296 is open and waits for Daniel's OK (check its state first).**
+assertion change. State on 28 Nov 2026: **#1260 (27 Nov, 22:08 UTC), #1280 (27 Nov, 22:27 UTC), #1278 (28 Nov, 06:02 UTC) and #1295 (28 Nov, 10:37 UTC) and #1296 (28 Nov, 10:59 UTC) are merged.**
 - **#1260** (merged) `feature/cl2-homes2` (frozen at `b10de601`): `shadow-card` on every `space-card` (`Spaces/Show.vue`, `SpaceAskPanel.vue`,
   `MyRoutine.vue`); Insights cards get the soft shadow; Dashboard pink hover and Overview amber dots use tokens; the routine tick uses
   `--primary`; a greeting line ("Good morning, <first name>") on the department homes and My day; up to four count tiles under the greeting,
@@ -53,7 +53,7 @@ assertion change. State on 28 Nov 2026: **#1260 (27 Nov, 22:08 UTC), #1280 (27 N
   strip) and Credentials due (`today.credentials.rows.length`). After Daniel's nits the row fills the width (`is-fill`, My day only), a
   tile that reads 0 is hidden, and the tiles are not links (a code comment and a test pin that). New `tests/Frontend/cl2-my-day-tiles.test.mjs`.
   Shots: `validation/cl2-home-tiles-shots` (the populated shots are mocked-props, said in their README).
-- **#1296** (open) `fix/cl2-section-gap`: a full-width block on a home ("Recent activity", "This week", the as-of line) sat 0 to 14 px under
+- **#1296** (merged 28 Nov, 10:59 UTC) `fix/cl2-section-gap`: a full-width block on a home ("Recent activity", "This week", the as-of line) sat 0 to 14 px under
   the cards above it, because under the balanced columns the bottom margin of a column's last card is cut or kept depending on the
   balance. The block now brings its own 16 px gap above it and the card before it keeps no bottom margin. CSS only, inside the 1024 px
   query, with `tests/Frontend/cl2-section-gap.test.mjs`. It touches every home, so it waits for Daniel; shots are in
@@ -75,6 +75,19 @@ assertion change. State on 28 Nov 2026: **#1260 (27 Nov, 22:08 UTC), #1280 (27 N
   server stop when the session resumes, so restart them.
 - **Rules that held:** no existing assertion was changed; a push to a new branch needed the owner's word in the session each time; after the
   coordinator froze #1260, further changes went in new PRs.
+
+### CL3-HOMES (Clean Look stage 3, layout as in the demo; 28 Nov 2026, Kavitha and Aiman)
+Brief (`docs/clean-look-stage3/BRIEF.md` on `claude/relaxed-edison-t8klk2`): stage 2 changed the look; stage 3 changes the layout and structure to match the demo, frontend only, with the owner's standing approval for frontend layout assertions (none was needed here). The owner approved pushes for `feature/cl3-*` and `validation/cl3-*` until Monday, never `main`. State on 28 Nov 2026, about 14:15 UTC: **only #1296 (CL2, above) had merged; every PR below was open, so check their state first.** The My day and Insights PRs are **stacked** (each one's base is the branch before it) and the coordinator retargets each to `main` as the one before merges.
+- **#1300** `fix/shell-tv-my-day` (SHELL-TV-1, `main`): the TV account's rail no longer offers My day (it opened a 403 dialog). `/my-day` has **no permission check** (the route has none; `MyDayController::show` refuses the TV account by role), so `ShellMenu` mirrors that condition, and a test opens the page for both kinds of account and compares it with the menu. The Today area is left out when it has no link. New tests in `ShellMenuTest`; PHP, so it went through the full CI.
+- **#1305** `feature/cl3-homes-my-day` (`main`): My day in the demo's home layout (the demo's role homes HomeCA, HomeDoctor and HomeSup are one layout): three columns from 1100 px, two from 900 px, one below, only My day (an `is-day` class); the department spaces keep the balanced columns.
+- **#1333** `feature/cl3-homes-my-day-2` (on #1305): the hero card (greeting, live dot and date line, the clock card flat inside it, a shift bar when the page has the rostered minutes, three pills from the shortcuts), Right now with large figures and "Waiting, longest first" from the waiting rows already on the page, This week beside Your next things, Waiting for me moved down, and at 390 Right now and Your next things before My routine.
+- **#1342** `feature/cl3-homes-my-day-3` (on #1333): at 390 the odd last count tile spans the row, and a status chip sits under the name instead of squeezing it.
+- **#1314** `feature/cl3-homes-dashboard` (`main`): the Main Menu (`/dashboard`) in the Clean Look: sentence-case 17/600 group titles instead of small all-caps, `shadow-card`, the ring token instead of the hardcoded pink focus. The demo has no Main Menu page.
+- **#1316** `feature/cl3-homes-insights` (`main`): the Insights report tabs as the demo's pill segmented control, sentence-case eyebrow. **#1336** `feature/cl3-homes-insights-2` (on #1316): the eyebrow prints just "Insights" with no date or month, and the tab strip has the shared edge fade at 390 on Today and Overview.
+- **Demo-only, not built:** the demo's hero board links (replaced by the person's own shortcuts), the leave balance in My week, the "For you" card, the Insights "‹ Reports" back link, Period picker with Apply and Downloads block. The all-caps column headers in the Insights ranking tables come from the shared `ui/table`; the coordinator said to leave them.
+- **Evidence:** `validation/cl3-homes-shots` to `-shots-5` (My day, Dashboard and Insights, each with a README). The populated My day shots are **mocked props** (the demo data has no approvals, next things or due credentials), said in each README; the demo's `HomeCA` was rendered in the artifact viewer **without its data**, for the layout only.
+- **How the demo can be rendered here:** `/mnt/skills/examples/artifact-emulator/scripts/bootstrap.py`, then serve a folder holding the demo's `.dc.html` as `index.html` and look with the Node script in the skill's `look-node.md` (the shell supplies the demo's data, so a single page shows unfilled placeholders but the right layout).
+- **Container notes:** put a `php` script that execs `kphp` first on the `PATH`; a task-owned `postgres:18` on port 55432 needs `max_locks_per_transaction` raised (`ALTER SYSTEM SET max_locks_per_transaction = 4096` and a restart) before `phpunit` can run `migrate:fresh` on it; pass the database through `KPHP_ENV_FILE`, never `.env`, and use a separate `_test` database for `phpunit`.
 
 ### Open PRs (not built by this session; check their state first)
 - **#1135** "Restyle homes with shared Clean Look components" (branch `feature/clean-look-homes-publication`, head `e3b14e164` on 26 Nov).
@@ -218,6 +231,7 @@ usability aid only and must follow the permission the backend already enforces.
 | CO-10b | The V2 machinery removed: `components/v2`, the V2 shell, `V2Layout`, `useUiVersion`, `lib/v2-*`, `v2.css`, `UiVersionResolver`, `V2ShellNavigation`, `config/v2-pages.php`, the Geist font and the V2 shared props | #1056 |
 | CO-10c | The last V2 leftovers: unused V2-only props and options, seven backend fields and the inline "add a Panel" route (`POST /catalogue-panels`), and stale V2 comments | #1059 |
 | CL2-HOMES2 | Clean Look stage 2 for the area homes and Insights: card shadow, balanced two-column card flow, greeting, count tiles; logo to the role's landing page; branch-clock greeting, My day count tiles, gap above full-width blocks (see section 0) | #1260, #1278, #1280, #1295, #1296 |
+| CL3-HOMES | Clean Look stage 3 for the homes: My day in the demo's layout (hero card, Right now, This week), the Main Menu, Insights tabs and eyebrow, the TV account's rail | #1300, #1305, #1333, #1342, #1314, #1316, #1336 |
 
 **Classic only: done (2026-11-22).** Every slice of `docs/design/CLASSIC-ONLY-PLAN.md` is merged (its section 8 lists them). Each slice listed its changed or deleted test assertions and had the owner's approval before the commit that changed them. Owner, 22 Nov 2026: keep the unused `user_space_preferences` table (plan Q4), so there is no CO-11. The Classic leave warning (section 7, item 17) remains its own later slice.
 
