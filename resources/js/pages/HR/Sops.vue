@@ -264,7 +264,6 @@ const selectedActiveList = computed(() => {
                     Published SOPs
                 </h2>
                 <Button
-                    variant="outline"
                     class="max-lg:min-h-11"
                     data-test="sop-publish"
                     @click="startPublish"
@@ -344,7 +343,9 @@ const selectedActiveList = computed(() => {
                                 acknowledged
                             </p>
                         </div>
-                        <div class="flex flex-wrap gap-2">
+                        <div
+                            class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-11 max-sm:[&>*]:px-3 max-sm:[&>*]:py-2 max-sm:[&>*]:whitespace-normal"
+                        >
                             <Button
                                 v-if="sop.versionId"
                                 as-child
@@ -380,7 +381,7 @@ const selectedActiveList = computed(() => {
                             >
                             <Button
                                 variant="outline"
-                                class="max-lg:min-h-11"
+                                class="text-destructive max-lg:min-h-11"
                                 @click="askWithdraw(sop)"
                                 >Withdraw</Button
                             >
