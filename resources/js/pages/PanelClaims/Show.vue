@@ -361,8 +361,8 @@ const eventTitle = (type: string) =>
             class="print:items-center"
         >
             <template #title-extra>
-                <span class="text-lg">for {{ myr(claim.claimAmountSen) }}</span>
                 <StatusBadge :status="claim.status" />
+                <span class="text-lg">for {{ myr(claim.claimAmountSen) }}</span>
             </template>
             <template #description>
                 <template v-if="claim.adjustmentClaim?.cancelledNote">
