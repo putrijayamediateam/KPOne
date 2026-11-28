@@ -17,15 +17,16 @@ const index = readFileSync(
 test('STK-33: the page explains each measure and says there are no money figures', () => {
     assert.match(
         page,
-        /<strong>Days on hand<\/strong> is\s+the usable stock now ÷ the average use a day\./,
+        // CL3: the side card wraps the same sentences at a different width.
+        /<strong>Days on hand<\/strong> is\s+the\s+usable\s+stock\s+now\s+÷\s+the\s+average\s+use\s+a\s+day\./,
     );
     assert.match(
         page,
-        /<strong>Turnover<\/strong> is used ÷ the average stock held\./,
+        /<strong>Turnover<\/strong>\s+is\s+used\s+÷\s+the\s+average\s+stock\s+held\./,
     );
     assert.match(
         page,
-        /No money figures: stock value waits for the clinic's cost\s+policy\./,
+        /No money figures: stock value waits for the clinic's\s+cost\s+policy\./,
     );
     assert.doesNotMatch(page, /formatRinggit|RM /);
 });
@@ -49,19 +50,41 @@ test('STK-33 (Daniel): more than a year, labelled values, sort note and the peri
         page,
         /v-else-if="row\.daysOnHand > 365"[\s\S]*?More than 1 year/,
     );
-    assert.match(page, /:title="plural\(row\.daysOnHand, 'day', 'days'\)"/);
-    assert.match(page, /<dt class="text-muted-foreground">On hand<\/dt>/);
-    assert.match(page, /<dt class="text-muted-foreground">Usable<\/dt>/);
+    assert.match(
+        page,
+        /:title="\s*plural\(\s*row\.daysOnHand,\s*'day',\s*'days',?\s*\)\s*"/,
+    );
+    // CL3 (owner-approved layout change, 28 Nov): as in the demo, on hand and usable sit, labelled, in the row's
+    // second line; the four measures are labelled on a phone and named by the column header from lg.
+    assert.match(page, />On hand\s+\{\{/);
+    assert.match(page, /· Usable\s+\{\{/);
+
+    for (const label of ['Used', 'Turnover']) {
+        assert.match(
+            page,
+            new RegExp(`lg:sr-only"\\s*>\\s*${label}\\s*</dt>`),
+            label,
+        );
+    }
+
     assert.doesNotMatch(page, /On hand \(usable\)/);
-    assert.match(page, /Longest on hand first;/);
-    assert.match(page, /@change="visit\(\)"/);
+    assert.match(page, /Longest\s+on\s+hand\s+first;/);
+    // CL3: the period is a row of buttons, as in the demo; each one applies at once.
+    assert.match(page, /@click="choosePeriod\(period\)"/);
+    assert.match(
+        page,
+        /const choosePeriod = \(period: number\) => \{\s*days\.value = period;\s*visit\(\);\s*\};/,
+    );
     assert.doesNotMatch(page, />Show<\/Button/);
     assert.match(page, /class="grid grid-cols-3 gap-2 sm:gap-3"/);
 });
 
-test('STK-33 (Daniel): on phones the expiry loss spans both columns', () => {
+test('STK-33 (Daniel): on phones the four measures sit two by two', () => {
+    // CL3 (owner-approved layout change, 28 Nov): on hand and usable moved to the row's second line, so the four
+    // measures fill a two-column grid on a phone and the demo's five columns from lg.
     assert.match(
         page,
-        /<div class="col-span-2 lg:col-span-1">\s*<dt class="text-muted-foreground">Expiry loss<\/dt>/,
+        /grid grid-cols-2[^"]*lg:grid-cols-\[minmax\(200px,2fr\)_90px_160px_110px_minmax\(140px,1fr\)\]/,
     );
+    assert.match(page, /lg:sr-only"\s*>\s*Expiry loss\s*<\/dt>/);
 });
