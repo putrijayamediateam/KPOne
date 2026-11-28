@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { CalendarCheck, CalendarX, Trash2 } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -58,6 +59,26 @@ const props = defineProps<{
         cancelReasons: Option[];
     };
 }>();
+
+// Clean Look: the Approvals tab is a list with one request open beside it. Selection is browser-only; Approve and Reject
+// use the same dialogs and routes as before. After a decision the list shrinks and the first request opens.
+const selectedPendingId = ref<string | null>(null);
+const selectedPending = computed(() => {
+    const rows = props.leave.approvals?.pending ?? [];
+
+    return (
+        rows.find((r) => r.publicId === selectedPendingId.value) ??
+        rows[0] ??
+        null
+    );
+});
+const initials = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() ?? '')
+        .join('');
 
 const {
     errors,
@@ -415,81 +436,137 @@ const {
                 title="Nothing waiting for you."
                 description="Requests you can decide appear here. Your own requests go to someone else."
             />
-            <ul v-else class="flex flex-col gap-3" data-test="pending-list">
-                <li
-                    v-for="r in leave.approvals.pending"
-                    :key="r.publicId"
-                    class="grid gap-3 rounded-xl border bg-card p-4 lg:grid-cols-[14rem_1fr_auto] lg:items-start"
+            <div
+                v-else
+                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
+            >
+                <ul
+                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    data-test="pending-list"
+                    aria-label="Requests waiting for you"
+                >
+                    <li v-for="r in leave.approvals.pending" :key="r.publicId">
+                        <button
+                            type="button"
+                            class="flex min-h-14 w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedPending?.publicId === r.publicId
+                                    ? 'bg-primary/10'
+                                    : ''
+                            "
+                            :aria-pressed="
+                                selectedPending?.publicId === r.publicId
+                            "
+                            @click="selectedPendingId = r.publicId"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
+                                >{{ initials(r.person) }}</span
+                            >
+                            <span class="flex min-w-0 flex-col">
+                                <span class="truncate text-sm font-medium">{{
+                                    r.person
+                                }}</span>
+                                <span
+                                    class="truncate text-[12.5px] text-muted-foreground tabular-nums"
+                                    >{{ r.dates }} · {{ r.days }}
+                                    {{ r.days === '1' ? 'day' : 'days' }}</span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <article
+                    v-if="selectedPending"
+                    :key="selectedPending.publicId"
+                    class="grid gap-3 rounded-xl border bg-card p-4"
+                    data-test="pending-detail"
                 >
                     <div class="min-w-0">
-                        <p class="truncate font-medium">{{ r.person }}</p>
+                        <p class="truncate font-medium">
+                            {{ selectedPending.person }}
+                        </p>
                         <p class="text-xs text-muted-foreground">
-                            {{ r.role }}
+                            {{ selectedPending.role }}
                         </p>
                     </div>
                     <div class="flex min-w-0 flex-col gap-1 text-sm">
                         <p>
-                            <span class="font-medium">{{ r.type }}</span> ·
-                            {{ r.dates }} ·
+                            <span class="font-medium">{{
+                                selectedPending.type
+                            }}</span>
+                            · {{ selectedPending.dates }} ·
                             <span class="tabular-nums"
-                                >{{ r.days }}
-                                {{ r.days === '1' ? 'day' : 'days' }}</span
+                                >{{ selectedPending.days }}
+                                {{
+                                    selectedPending.days === '1'
+                                        ? 'day'
+                                        : 'days'
+                                }}</span
                             >
                         </p>
                         <p
-                            v-if="r.leftAfter !== null"
+                            v-if="selectedPending.leftAfter !== null"
                             class="text-xs text-muted-foreground tabular-nums"
                         >
-                            Left after this: {{ r.leftAfter }}
+                            Left after this: {{ selectedPending.leftAfter }}
                         </p>
                         <p
-                            v-if="r.reason"
+                            v-if="selectedPending.reason"
                             class="text-xs break-words text-muted-foreground"
                         >
-                            Reason: {{ r.reason }}
+                            Reason: {{ selectedPending.reason }}
                         </p>
                         <p
-                            v-if="r.evidenceReference"
+                            v-if="selectedPending.evidenceReference"
                             class="text-xs break-words text-muted-foreground"
                         >
-                            Evidence reference: {{ r.evidenceReference }}
+                            Evidence reference:
+                            {{ selectedPending.evidenceReference }}
                         </p>
                         <p
-                            v-if="r.evidence"
+                            v-if="selectedPending.evidence"
                             class="flex flex-wrap items-center gap-2 text-sm"
                             data-test="evidence-line"
                         >
                             <span class="text-muted-foreground"
                                 >Evidence:
-                                {{ fileCountText(r.evidence.files) }}</span
+                                {{
+                                    fileCountText(
+                                        selectedPending.evidence.files,
+                                    )
+                                }}</span
                             >
                             <Button
-                                v-if="r.evidence.files.length > 0"
+                                v-if="selectedPending.evidence.files.length > 0"
                                 size="sm"
                                 variant="outline"
                                 class="min-h-11 sm:min-h-8"
-                                @click="openEvidence(r)"
+                                @click="openEvidence(selectedPending)"
                                 >View<span class="sr-only">
-                                    files for {{ r.type }}, {{ r.dates }}</span
+                                    files for {{ selectedPending.type }},
+                                    {{ selectedPending.dates }}</span
                                 ></Button
                             >
                             <Button
-                                v-if="r.evidence.canAdd"
+                                v-if="selectedPending.evidence.canAdd"
                                 size="sm"
                                 variant="outline"
                                 class="min-h-11 sm:min-h-8"
-                                @click="openEvidence(r)"
+                                @click="openEvidence(selectedPending)"
                                 >Add file<span class="sr-only">
-                                    to {{ r.type }}, {{ r.dates }}</span
+                                    to {{ selectedPending.type }},
+                                    {{ selectedPending.dates }}</span
                                 ></Button
                             >
                         </p>
                         <ul
-                            v-if="r.warnings.length > 0"
+                            v-if="selectedPending.warnings.length > 0"
                             class="mt-1 flex flex-col gap-1"
                         >
                             <li
-                                v-for="w in r.warnings"
+                                v-for="w in selectedPending.warnings"
                                 :key="w"
                                 class="border-l-4 border-l-warning pl-2 text-xs"
                             >
@@ -501,18 +578,18 @@ const {
                         <Button
                             variant="outline"
                             class="min-h-11 sm:min-h-9"
-                            @click="openAction('approve', r)"
+                            @click="openAction('approve', selectedPending)"
                             >Approve</Button
                         >
                         <Button
                             variant="outline"
                             class="min-h-11 sm:min-h-9"
-                            @click="openAction('reject', r)"
+                            @click="openAction('reject', selectedPending)"
                             >Reject</Button
                         >
                     </div>
-                </li>
-            </ul>
+                </article>
+            </div>
 
             <h2 class="text-base font-semibold">Approved leave</h2>
             <p

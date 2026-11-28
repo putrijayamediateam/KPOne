@@ -123,7 +123,7 @@ test('Daniel: no primary button in a list; the primary lives in the dialog', () 
 
     assert.match(
         approvals,
-        /variant="outline"\s+class="min-h-11 sm:min-h-9"\s+@click="openAction\('approve', r\)"/,
+        /variant="outline"\s+class="min-h-11 sm:min-h-9"\s+@click="openAction\('approve', selectedPending\)"/,
     );
     assert.match(
         template,
