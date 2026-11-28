@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import {
+    computed,
+    nextTick,
+    onMounted,
+    ref,
+    watch,
+    onBeforeUnmount,
+} from 'vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -158,7 +165,19 @@ function clear() {
 }
 watch(() => props.branch.id, clear);
 watch(() => page.props.branchContext?.active?.id, clear);
+// A soft fade on the table's right edge while more columns wait off screen; it goes once the last column is reached.
+// The scroll box is inside the shared table component, so it is found from the wrapper and read on scroll.
+const tableBox = ref<HTMLElement | null>(null);
+const moreToRight = ref(false);
+function measureTable() {
+    const box = tableBox.value?.querySelector<HTMLElement>('.overflow-x-auto');
+    moreToRight.value =
+        !!box && box.scrollLeft + box.clientWidth < box.scrollWidth - 2;
+}
+watch(data, () => void nextTick(measureTable));
+onMounted(() => window.addEventListener('resize', measureTable));
 onBeforeUnmount(() => {
+    window.removeEventListener('resize', measureTable);
     alive.value = false;
     clear();
 });
@@ -423,62 +442,75 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </p>
                         </div>
                         <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
-                        <OperationalTable
-                            :label="`${title} table; scroll horizontally`"
-                            :columns="data.columns.length"
-                            :min-width="
-                                data.columns.length > 12 ? '1500px' : '1200px'
-                            "
-                            :empty="!data.rows.length"
-                            empty-message="No matching rows."
+                        <div
+                            ref="tableBox"
+                            class="relative"
+                            @scroll.capture="measureTable"
                         >
-                            <template #head>
-                                <tr>
-                                    <th
-                                        v-for="(column, j) in data.columns"
-                                        :key="column"
-                                        scope="col"
-                                        :class="[
-                                            numeric[j] ? 'text-right' : '',
-                                            j === 0 ? stickyHead : '',
-                                        ]"
-                                    >
-                                        {{ column }}
-                                    </th>
-                                </tr>
-                            </template>
-                            <template #body>
-                                <tr v-for="(row, i) in data.rows" :key="i">
-                                    <td
-                                        v-for="(cell, j) in row"
-                                        :key="j"
-                                        class="tabular-nums"
-                                        :class="[
-                                            {
-                                                'text-right': numeric[j],
-                                                'whitespace-nowrap':
-                                                    unbroken[j] ||
-                                                    cells[i]?.[j]?.datetime,
-                                            },
-                                            j === 0 ? stickyCell : '',
-                                        ]"
-                                    >
-                                        <time
-                                            v-if="cells[i]?.[j]?.datetime"
-                                            :datetime="
-                                                cells[i][j].datetime ??
-                                                undefined
-                                            "
-                                            >{{ cells[i][j].text }}</time
-                                        ><template v-else>{{
-                                            j === adjustmentColumn
-                                                ? signed(cell)
-                                                : cell
-                                        }}</template>
-                                    </td>
-                                </tr>
-                            </template>
-                        </OperationalTable>
+                            <OperationalTable
+                                :label="`${title} table; scroll horizontally`"
+                                :columns="data.columns.length"
+                                :min-width="
+                                    data.columns.length > 12
+                                        ? '1500px'
+                                        : '1200px'
+                                "
+                                :empty="!data.rows.length"
+                                empty-message="No matching rows."
+                            >
+                                <template #head>
+                                    <tr>
+                                        <th
+                                            v-for="(column, j) in data.columns"
+                                            :key="column"
+                                            scope="col"
+                                            :class="[
+                                                numeric[j] ? 'text-right' : '',
+                                                j === 0 ? stickyHead : '',
+                                            ]"
+                                        >
+                                            {{ column }}
+                                        </th>
+                                    </tr>
+                                </template>
+                                <template #body>
+                                    <tr v-for="(row, i) in data.rows" :key="i">
+                                        <td
+                                            v-for="(cell, j) in row"
+                                            :key="j"
+                                            class="tabular-nums"
+                                            :class="[
+                                                {
+                                                    'text-right': numeric[j],
+                                                    'whitespace-nowrap':
+                                                        unbroken[j] ||
+                                                        cells[i]?.[j]?.datetime,
+                                                },
+                                                j === 0 ? stickyCell : '',
+                                            ]"
+                                        >
+                                            <time
+                                                v-if="cells[i]?.[j]?.datetime"
+                                                :datetime="
+                                                    cells[i][j].datetime ??
+                                                    undefined
+                                                "
+                                                >{{ cells[i][j].text }}</time
+                                            ><template v-else>{{
+                                                j === adjustmentColumn
+                                                    ? signed(cell)
+                                                    : cell
+                                            }}</template>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </OperationalTable>
+                            <div
+                                v-if="moreToRight"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute inset-y-px right-px w-14 rounded-r-[14px] bg-gradient-to-l from-card to-transparent"
+                            />
+                        </div>
                         <p
                             v-if="endpoint === '/reports/stock-movement'"
                             class="text-sm text-muted-foreground"
