@@ -236,11 +236,11 @@ const saveProblem = () => {
         </p>
 
         <div
-            class="grid sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] sm:items-stretch"
+            class="grid sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] sm:items-stretch xl:grid-cols-1"
         >
             <section
                 v-if="allergies"
-                class="min-w-0 space-y-2 p-4 sm:border-l"
+                class="min-w-0 space-y-2 p-4 sm:border-l xl:border-t xl:border-l-0"
                 aria-labelledby="allergies-heading"
             >
                 <div class="space-y-1">
