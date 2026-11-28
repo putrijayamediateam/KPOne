@@ -389,7 +389,9 @@ const reverse = (receipt: Receipt) =>
                     {{ billing.visit.visitNumber
                     }}<template v-if="manage">
                         ·
-                        {{ billing.invoice?.number ?? 'No invoice' }}</template
+                        <span class="whitespace-nowrap">{{
+                            billing.invoice?.number ?? 'No invoice'
+                        }}</span></template
                     ></span
                 >
                 <StatusBadge :status="billing.visit.status" />
