@@ -453,10 +453,10 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                     </p>
                     <div
                         v-if="closing.canDecide"
-                        class="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-end"
+                        class="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-2 sm:items-end"
                     >
                         <label
-                            class="grid gap-1 text-sm font-medium"
+                            class="grid gap-1 text-sm font-medium sm:col-span-2"
                             :for="`return-${closing.publicId}`"
                         >
                             Reason for recount (needed to return)
@@ -481,7 +481,7 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                         >
                         <p
                             v-if="!closing.canApproveNow"
-                            class="text-xs text-muted-foreground sm:col-span-3"
+                            class="text-xs text-muted-foreground sm:col-span-2"
                         >
                             Approval opens after this day ends (from midnight,
                             branch time), so any cash taken later today is
