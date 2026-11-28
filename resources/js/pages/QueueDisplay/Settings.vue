@@ -323,7 +323,11 @@ const removePoster = (posterId: string) => {
                     />
                     <InputError :message="roomForm.errors.sort_order" />
                 </label>
-                <Button type="submit" :disabled="roomForm.processing">
+                <Button
+                    type="submit"
+                    variant="outline"
+                    :disabled="roomForm.processing"
+                >
                     Add room
                 </Button>
             </form>
@@ -510,7 +514,7 @@ const removePoster = (posterId: string) => {
                         ref="posterInput"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        class="text-sm"
+                        class="h-9 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm file:mr-3 file:h-full file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground max-lg:h-11"
                         @change="
                             posterForm.poster =
                                 ($event.target as HTMLInputElement)
@@ -522,6 +526,7 @@ const removePoster = (posterId: string) => {
                 </label>
                 <Button
                     type="submit"
+                    variant="outline"
                     :disabled="posterForm.processing || !posterForm.poster"
                 >
                     Upload poster
