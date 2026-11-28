@@ -1,0 +1,20 @@
+# CL3 Stock A screenshots (28 Nov 2026)
+
+Synthetic data only, on a task-owned PostgreSQL 18 database (`kpone_cl3_stock_shots`): KPOnePresentationSeeder,
+KPOneDemoSetupSeeder and KPOneInventoryWalkSeeder, plus, through the domain services as demo accounts, two recalls
+(Director), a batch hold and a treatment usage entry (CA Supervisor) and a controlled-register check (second CA
+Supervisor). Widths: 1440 light, 1440 dark, 390 light, unless the file name says otherwise.
+
+| Files | Page | PR | Demo page |
+|---|---|---|---|
+| `health-*` | Stock health | #1353 | `project/StockHealth.dc.html` |
+| `count-*`, `writeoff-*` | Stock count and Write-off | #1354 | `project/StockCount.dc.html`, `project/WriteOff.dc.html` |
+| `holds-*`, `holds-populated-*` (Finance Officer, one held batch) | Batch holds | #1360 | `project/BatchHolds.dc.html` |
+| `recalls-*` (two active recalls) | Recalls | #1370 | `project/Recalls.dc.html` |
+| `usage-*`, `usage-populated-*` (second CA Supervisor: one entry with Reverse), `usage-record-form-*` (the record dialog) | Treatment room usage | #1374 | `project/TreatmentUsage.dc.html` |
+| `controlled-*`, `controlled-populated-*`, `controlled-detail-*` (blind, check waiting for its reason), `controlled-detail-balance-*` (after the count: running balance), `controlled-print-*` | Controlled register (list changed; detail and print unchanged) | #1376 | `project/ControlledRegister.dc.html` |
+| `review-*` | Stock review | #1383 | `project/Stock.dc.html` (Expiring and held) |
+| `readiness-*` | Pilot readiness | #1386 | `project/PilotReadiness.dc.html` |
+| `sales-*` (Director) | Medicine sales | #1390 | report cards in `project/Stock.dc.html` |
+
+Demo: https://claude.ai/artifact/KUkn7hc8xW9k2REtRUCFbG
