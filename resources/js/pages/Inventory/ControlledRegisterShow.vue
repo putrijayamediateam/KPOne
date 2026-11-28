@@ -280,11 +280,9 @@ const waitingReason = computed(
             until a pharmacist approves its format.
         </p>
 
-        <!-- CL3 (demo Controlled register, ledger view): the dates and movements on the left, checking and the
-             earlier checks on the right from xl. -->
-        <div
-            class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]"
-        >
+        <!-- CL3 (demo Controlled register, ledger view; Daniel): the dates and movements take the full width so
+             every column shows; checking and the earlier checks sit side by side below from xl. -->
+        <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-4">
             <div class="flex min-w-0 flex-col gap-4">
                 <form
                     class="flex flex-wrap items-end gap-3"
@@ -501,7 +499,7 @@ const waitingReason = computed(
                     </template>
                 </section>
             </div>
-            <div class="flex min-w-0 flex-col gap-4">
+            <div class="grid min-w-0 items-start gap-4 xl:grid-cols-2">
                 <section
                     aria-labelledby="cd-check-heading"
                     class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
