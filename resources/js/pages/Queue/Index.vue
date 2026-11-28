@@ -133,6 +133,46 @@ const tabs = computed<
     },
 ]);
 const live = ref(props.snapshot);
+// CL3: the demo's summary tiles, counted in the browser from the snapshot the page already has.
+const longestWaitMinutes = computed(() => {
+    const minutes = [
+        ...(live.value.waiting?.data ?? []),
+        ...(live.value.carryOver?.data ?? []),
+    ]
+        .filter((row) => row.status === 'waiting')
+        .map((row) => row.waitingMinutes)
+        .filter((value): value is number => typeof value === 'number');
+
+    return minutes.length ? Math.max(...minutes) : null;
+});
+const summaryTiles = computed(() => [
+    {
+        key: 'waiting',
+        label: 'Waiting',
+        value: String(live.value.tabCounts?.waiting ?? 0),
+    },
+    {
+        key: 'serving',
+        label: 'Serving now',
+        value: String(live.value.tabCounts?.serving ?? 0),
+    },
+    {
+        key: 'completed',
+        label: 'Consultation completed',
+        value: String(live.value.tabCounts?.removed ?? 0),
+    },
+    {
+        key: 'longest',
+        label: 'Longest wait',
+        value:
+            longestWaitMinutes.value === null
+                ? '—'
+                : waitingDurationLabel(longestWaitMinutes.value).replace(
+                      /^Waiting\s+/,
+                      '',
+                  ),
+    },
+]);
 const readyAlerts = useCallReadinessAlerts(true);
 // Q-2: the attending doctor (own queue) is told when a treatment step is done.
 const treatmentAlerts = useTreatmentDoneAlerts(true);
@@ -797,6 +837,26 @@ onBeforeUnmount(() => {
         </div>
         <!-- BIL-30 (Daniel): below the room picker, one calm line. -->
         <MySalesTarget v-if="mySalesTarget" :target="mySalesTarget" />
+        <dl
+            v-if="live.tabCounts"
+            class="grid grid-cols-2 gap-4 lg:grid-cols-4"
+            data-testid="queue-summary-tiles"
+        >
+            <div
+                v-for="tile in summaryTiles"
+                :key="tile.key"
+                class="rounded-[14px] border bg-card p-4 shadow-card"
+            >
+                <dt class="text-[13px] text-muted-foreground">
+                    {{ tile.label }}
+                </dt>
+                <dd
+                    class="mt-1 text-[28px] font-semibold tracking-[-0.02em] tabular-nums"
+                >
+                    {{ tile.value }}
+                </dd>
+            </div>
+        </dl>
         <!-- Clean Look: tabs, filters and the board sit in one white card. -->
         <div
             class="flex flex-col gap-3 overflow-hidden rounded-[14px] border bg-card pt-3 shadow-card"
