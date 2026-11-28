@@ -254,7 +254,10 @@ const inputClass =
                         ref="fileInput"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        :class="inputClass"
+                        :class="[
+                            inputClass,
+                            'file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-3 file:py-1 file:text-sm file:font-medium file:text-foreground',
+                        ]"
                         @change="
                             form.image =
                                 ($event.target as HTMLInputElement)
@@ -296,6 +299,13 @@ const inputClass =
                         :required="form.identifiable_person"
                         :class="inputClass"
                 /></label>
+                <div class="md:col-span-2">
+                    <Button
+                        type="submit"
+                        :disabled="form.processing || !form.image"
+                        >Upload private image</Button
+                    >
+                </div>
             </form>
             <nav v-if="library.pages > 1" class="flex flex-wrap gap-3 text-sm">
                 <Link
