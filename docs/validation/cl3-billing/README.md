@@ -4,3 +4,5 @@ Visit Billing page (`feature/cl3-billing-visit` @ `d8f512f3`), laid out like the
 task-owned PostgreSQL 18 database with synthetic `.test` data; 1440 light, 1440 dark and 390 light; HTTP 200, no sideways
 scroll. The demo itself cannot be rendered in this environment, so there is no side-by-side image; compare with
 `project/PatientBilling.dc.html` in the demo artifact.
+
+Completed Invoice page (`feature/cl3-billing-invoice` @ `0eb3095b`), laid out like the demo page InvoiceView: `invoice-*.png`.
