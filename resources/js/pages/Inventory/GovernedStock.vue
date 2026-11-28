@@ -428,7 +428,7 @@ const hasDueColumn = computed(
                     </p>
                     <ul v-else aria-label="Counts due">
                         <li
-                            v-for="row in visibleCycleRows"
+                            v-for="(row, index) in visibleCycleRows"
                             :key="`${row.skuPublicId}:${row.locationPublicId}`"
                             class="flex min-w-0 flex-col gap-2 border-t border-border/60 py-3 first:border-0 sm:flex-row sm:items-center sm:justify-between xl:flex-col xl:items-stretch"
                         >
@@ -474,7 +474,12 @@ const hasDueColumn = computed(
                             <button
                                 v-else-if="stock.canPropose"
                                 type="button"
-                                class="min-h-11 w-full rounded-full bg-primary px-3 text-[12.5px] font-medium text-primary-foreground disabled:opacity-40 sm:w-auto lg:min-h-[30px] xl:w-full"
+                                class="min-h-11 w-full rounded-full px-3 text-[12.5px] font-medium disabled:opacity-40 sm:w-auto lg:min-h-[30px] xl:w-full"
+                                :class="
+                                    index === 0
+                                        ? 'bg-primary text-primary-foreground'
+                                        : 'border border-input hover:bg-accent'
+                                "
                                 :disabled="starting !== null"
                                 :aria-busy="
                                     starting ===

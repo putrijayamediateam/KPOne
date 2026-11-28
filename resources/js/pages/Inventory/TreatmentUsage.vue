@@ -206,7 +206,7 @@ watch(
                     : 'xl:grid-cols-[minmax(0,1fr)_minmax(240px,280px)]'
             "
         >
-            <aside class="xl:col-end-[-1] xl:row-start-1">
+            <aside class="order-1 xl:order-none xl:col-end-[-1] xl:row-start-1">
                 <div class="rounded-xl bg-card p-4 shadow-card">
                     <p class="text-[12.5px] text-muted-foreground">
                         Record stock used in treatment (for example a dressing,
@@ -222,7 +222,7 @@ watch(
             </aside>
             <div
                 v-if="usage.canRecord"
-                class="min-w-0 xl:col-start-1 xl:row-start-1"
+                class="order-3 min-w-0 xl:order-none xl:col-start-1 xl:row-start-1"
             >
                 <section
                     class="space-y-3 rounded-xl bg-card p-4 shadow-card"
@@ -325,7 +325,7 @@ watch(
                 </section>
             </div>
             <div
-                class="min-w-0 xl:row-start-1"
+                class="order-2 min-w-0 xl:order-none xl:row-start-1"
                 :class="usage.canRecord ? 'xl:col-start-2' : 'xl:col-start-1'"
             >
                 <section
@@ -457,15 +457,20 @@ watch(
                 </DialogHeader>
                 <form class="space-y-3" @submit.prevent="submit">
                     <template v-if="operation === 'record'">
-                        <fieldset class="space-y-1 text-sm">
-                            <legend>What happened?</legend>
+                        <fieldset class="space-y-2 text-sm">
+                            <legend class="mb-2">What happened?</legend>
                             <label
                                 v-for="kind in [
                                     'usage',
                                     'waste',
                                 ] as UsageKind[]"
                                 :key="kind"
-                                class="mr-4 inline-flex min-h-11 items-center gap-2"
+                                class="mr-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3.5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                                :class="
+                                    form.kind === kind
+                                        ? 'bg-muted font-semibold shadow-[inset_0_0_0_1.5px_currentColor]'
+                                        : 'bg-card-quiet shadow-[inset_0_0_0_1px_var(--color-border)]'
+                                "
                                 ><input
                                     v-model="form.kind"
                                     type="radio"

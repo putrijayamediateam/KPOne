@@ -33,8 +33,13 @@ test('design round 2: ten rows, phone row pattern, overdue tones in words', () =
     assert.match(page, /'font-medium text-destructive'/);
     assert.match(
         page,
-        // CL3 (owner-approved layout change, 28 Nov): Start count is the demo's filled pill, full width in the side column.
-        /min-h-11 w-full rounded-full bg-primary px-3 text-\[12\.5px\] font-medium text-primary-foreground disabled:opacity-40 sm:w-auto lg:min-h-\[30px\] xl:w-full/,
+        // CL3 (owner-approved layout change, 28 Nov): Start count is a pill, full width in the side column; only the
+        // first (most overdue) row is filled, the rest are outline (Daniel, following the Registration rule).
+        /min-h-11 w-full rounded-full px-3 text-\[12\.5px\] font-medium disabled:opacity-40 sm:w-auto lg:min-h-\[30px\] xl:w-full/,
+    );
+    assert.match(
+        page,
+        /index === 0\s*\?\s*'bg-primary text-primary-foreground'\s*:\s*'border border-input hover:bg-accent'/,
     );
     assert.match(
         page,
