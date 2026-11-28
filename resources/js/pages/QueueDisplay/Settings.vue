@@ -34,10 +34,10 @@ const kindLabels: Record<RoomKind, string> = {
     treatment: 'Treatment room',
 };
 
-const selectBranch = (event: Event) => {
+const selectBranch = (branchId: number | string) => {
     router.get(
         '/queue-display-settings',
-        { branch: (event.target as HTMLSelectElement).value },
+        { branch: String(branchId) },
         { preserveScroll: true },
     );
 };
@@ -173,22 +173,30 @@ const removePoster = (posterId: string) => {
         <section
             class="flex flex-wrap items-end justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
         >
-            <label class="grid gap-2 text-[13px] font-medium">
-                Branch
-                <select
-                    class="h-9 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
-                    :value="branch.id"
-                    @change="selectBranch"
+            <div class="grid gap-2 text-[13px] font-medium">
+                <span id="tv-branch-label">Branch</span>
+                <div
+                    role="group"
+                    aria-labelledby="tv-branch-label"
+                    class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
                 >
-                    <option
+                    <button
                         v-for="item in branches"
                         :key="item.id"
-                        :value="item.id"
+                        type="button"
+                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                        :class="
+                            item.id === branch.id
+                                ? 'bg-card font-semibold text-foreground shadow-card'
+                                : 'text-foreground'
+                        "
+                        :aria-pressed="item.id === branch.id"
+                        @click="selectBranch(item.id)"
                     >
                         {{ item.name }}
-                    </option>
-                </select>
-            </label>
+                    </button>
+                </div>
+            </div>
             <div class="text-[12.5px] text-muted-foreground">
                 The TV signs in with a <strong>Queue Display (TV)</strong> staff
                 account assigned to this branch and opens the screen
@@ -201,6 +209,67 @@ const removePoster = (posterId: string) => {
                     >Preview screen</a
                 >
             </div>
+        </section>
+
+        <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
+            <h2 id="call-mode-title" class="text-[15px] font-semibold">
+                Call patients by
+            </h2>
+            <div
+                role="radiogroup"
+                aria-labelledby="call-mode-title"
+                aria-describedby="call-display-mode-help"
+                class="mt-4 grid gap-3 md:grid-cols-3"
+                data-testid="call-display-mode"
+            >
+                <label
+                    class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] border bg-card-quiet p-4 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                >
+                    <input
+                        v-model="settingsForm.call_display_mode"
+                        type="radio"
+                        name="call_display_mode"
+                        form="screen-content-form"
+                        class="size-4 accent-primary"
+                        value="number"
+                    />
+                    Queue number (A-001, B-001)
+                </label>
+                <label
+                    class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] border bg-card-quiet p-4 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                >
+                    <input
+                        v-model="settingsForm.call_display_mode"
+                        type="radio"
+                        name="call_display_mode"
+                        form="screen-content-form"
+                        class="size-4 accent-primary"
+                        value="short_name"
+                    />
+                    Number and short name
+                </label>
+                <label
+                    class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] border bg-card-quiet p-4 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                >
+                    <input
+                        v-model="settingsForm.call_display_mode"
+                        type="radio"
+                        name="call_display_mode"
+                        form="screen-content-form"
+                        class="size-4 accent-primary"
+                        value="name"
+                    />
+                    Patient full name (as registered)
+                </label>
+            </div>
+            <p
+                id="call-display-mode-help"
+                class="mt-3 text-[12.5px] text-muted-foreground"
+                data-testid="call-display-mode-help"
+            >
+                {{ callModeHelp }}
+            </p>
+            <InputError :message="settingsForm.errors.call_display_mode" />
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
@@ -377,36 +446,11 @@ const removePoster = (posterId: string) => {
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
             <h2 class="text-[15px] font-semibold">Screen content</h2>
-            <form class="mt-4 grid gap-3" @submit.prevent="saveSettings">
-                <label class="grid max-w-md gap-2 text-[13px] font-medium">
-                    Call patients by
-                    <select
-                        v-model="settingsForm.call_display_mode"
-                        class="h-9 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm max-lg:h-11"
-                        data-testid="call-display-mode"
-                        aria-describedby="call-display-mode-help"
-                    >
-                        <option value="number">
-                            Queue number (A-001, B-001)
-                        </option>
-                        <option value="short_name">
-                            Number and short name
-                        </option>
-                        <option value="name">
-                            Patient full name (as registered)
-                        </option>
-                    </select>
-                    <span
-                        id="call-display-mode-help"
-                        class="text-[12.5px] font-normal text-muted-foreground"
-                        data-testid="call-display-mode-help"
-                    >
-                        {{ callModeHelp }}
-                    </span>
-                    <InputError
-                        :message="settingsForm.errors.call_display_mode"
-                    />
-                </label>
+            <form
+                id="screen-content-form"
+                class="mt-4 grid gap-3"
+                @submit.prevent="saveSettings"
+            >
                 <label class="grid gap-2 text-[13px] font-medium">
                     Scrolling text (shown at the bottom of the TV)
                     <Input
