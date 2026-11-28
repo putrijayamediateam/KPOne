@@ -55,3 +55,10 @@ Overflow 0 px and no console errors at every width (measurements.txt).
 - Five synthetic labels; no horizontal overflow and no page errors (`labels-measurements.txt`).
 - Demo page: `project/DrugLabel.dc.html`. Demo-only, not built: the dialog over the case, the left line list and the Label limits / Print log side panels (new wording, and a rebuilt print page would put the approved 100 × 62 mm label at risk).
 - `labels-controlled-1440-light.png` (screen) and `labels-controlled-1440-light-print.png` (print media): one synthetic medicine flagged controlled in the task database, showing "Ubat Terkawal/Controlled Medicine" below the border on the PR #1410 build.
+
+## Settings (`/dispensary-settings`, feature/cl3-dispensary-settings)
+
+Signed in as a synthetic CA Supervisor on the task database `kpone_cl3_shots`. Shots in `settings/`: 1440 light,
+1440 dark and 390 light. One switch, no horizontal overflow, no page errors. Layout only: the card gets the
+shared shadow and centres the switch from `sm`; the demo's "Last changed" row, "who can change it" note and
+link are new wording and data, so they are not built in Stage 3.
