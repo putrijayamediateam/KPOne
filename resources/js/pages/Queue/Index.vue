@@ -474,6 +474,10 @@ const replaceAppliedRefresh = async (prepare: () => void) => {
         }
     }
 };
+const chooseDoctor = (doctorId: string | number) => {
+    draftFilters.doctor_id = doctorId as typeof draftFilters.doctor_id;
+    applyFilters();
+};
 const applyFilters = () => {
     const candidate = { ...draftFilters };
     const validationError = applyQueueFilters(candidate, { ...appliedFilters });
@@ -797,99 +801,238 @@ onBeforeUnmount(() => {
         </div>
         <!-- BIL-30 (Daniel): below the room picker, one calm line. -->
         <MySalesTarget v-if="mySalesTarget" :target="mySalesTarget" />
-        <!-- Clean Look: tabs, filters and the board sit in one white card. -->
-        <div
-            class="flex flex-col gap-3 overflow-hidden rounded-[14px] border bg-card pt-3 shadow-card"
-        >
-            <!-- DD-30: on phones the live line sits under the tab strip, which keeps scrolling at full width. -->
-            <div class="px-4">
-                <div
-                    ref="tabStrip"
-                    class="flex items-center gap-2 border-b max-sm:flex-col max-sm:items-stretch max-sm:gap-0 max-sm:border-b-0"
-                >
-                    <OperationalTabs
-                        :model-value="activeTab"
-                        class="min-w-0 flex-1 max-sm:flex-none max-sm:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-                        :class="
-                            moreTabsRight
-                                ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
-                                : ''
-                        "
-                        label="Consultation Queue status"
-                        :tabs="tabs"
-                        @update:model-value="selectOperationalTab"
-                    />
-                    <span
-                        class="shrink-0 text-[11px] text-muted-foreground max-sm:px-3 max-sm:py-1.5"
-                        >{{
-                            isRefreshing
-                                ? 'Refreshing…'
-                                : 'Live · every 3 seconds'
-                        }}</span
+        <!-- Clean Look (Stage 3): the board card on the left, the Call next card on the right (demo QueueBoard). -->
+        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+            <div
+                id="queue-board-card"
+                class="flex min-w-0 flex-col gap-3 overflow-hidden rounded-[14px] border bg-card pt-3 shadow-card 2xl:flex-1"
+            >
+                <!-- DD-30: on phones the live line sits under the tab strip, which keeps scrolling at full width. -->
+                <div class="px-4">
+                    <div
+                        ref="tabStrip"
+                        class="flex items-center gap-2 border-b max-sm:flex-col max-sm:items-stretch max-sm:gap-0 max-sm:border-b-0"
                     >
+                        <OperationalTabs
+                            :model-value="activeTab"
+                            class="min-w-0 flex-1 max-sm:flex-none max-sm:[&>button]:h-11 max-sm:[&>button]:px-2.5"
+                            :class="
+                                moreTabsRight
+                                    ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
+                                    : ''
+                            "
+                            label="Consultation Queue status"
+                            :tabs="tabs"
+                            @update:model-value="selectOperationalTab"
+                        />
+                        <span
+                            class="shrink-0 text-[11px] text-muted-foreground max-sm:px-3 max-sm:py-1.5"
+                            >{{
+                                isRefreshing
+                                    ? 'Refreshing…'
+                                    : 'Live · every 3 seconds'
+                            }}</span
+                        >
+                    </div>
                 </div>
+
+                <form
+                    id="queue-filters"
+                    class="grid gap-2 border-b px-4 pb-3 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto_auto]"
+                    @submit.prevent="applyFilters"
+                >
+                    <label class="relative"
+                        ><span class="sr-only"
+                            >Search patients or queue numbers</span
+                        ><Search
+                            class="absolute top-2.5 left-3 size-4 text-muted-foreground" /><input
+                            v-model="draftFilters.query"
+                            autocomplete="off"
+                            class="h-9 w-full rounded-lg border border-transparent bg-muted/45 pr-3 pl-9 text-[13px] transition-colors outline-none hover:bg-muted/65 focus:border-ring/40 focus:bg-background focus:ring-2 focus:ring-ring/25"
+                            placeholder="Patient or exact Queue number"
+                    /></label>
+                    <OperationalSelect
+                        v-model="draftFilters.priority"
+                        label="Urgency"
+                        :options="urgencyOptions"
+                    />
+                    <Button
+                        type="submit"
+                        size="sm"
+                        :variant="live.callNext ? 'outline' : 'default'"
+                        :disabled="isApplyingFilters"
+                        ><LoaderCircle
+                            v-if="isApplyingFilters"
+                            class="size-4 animate-spin"
+                        />{{
+                            isApplyingFilters ? 'Applying…' : 'Apply'
+                        }}</Button
+                    >
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        @click="clearFilters"
+                        >Reset</Button
+                    >
+                    <InputError class="sm:col-span-4" :message="error" />
+                </form>
+
+                <section class="overflow-hidden bg-card">
+                    <div
+                        class="flex flex-col gap-2 px-3 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
+                    >
+                        <span class="flex gap-3"
+                            ><span>{{ boardRows.length }} visible entries</span
+                            ><span>{{
+                                live.scope === 'own'
+                                    ? 'Clinician scope'
+                                    : 'Branch scope'
+                            }}</span></span
+                        >
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="mx-3 mb-3 min-h-11"
+                        :aria-pressed="readyAlerts.chimeEnabled.value"
+                        @click="readyAlerts.toggleChime"
+                        >Notification sound:
+                        {{
+                            readyAlerts.chimeEnabled.value ? 'On' : 'Off'
+                        }}</Button
+                    >
+                    <PatientBoard
+                        :branch-id="live.branch.id"
+                        from="queue"
+                        :rows="boardRows"
+                        :busy-key="busyKey"
+                        @call="requestCall"
+                        @recall="recall"
+                        @show-details="detailsVisit = $event.visitNumber"
+                        @call-treatment="openTreatmentCall"
+                        @open-consultation="openConsultation"
+                        @cancel="requestCancellation"
+                    />
+                    <p
+                        v-if="completedLine"
+                        class="border-t px-3 py-2 text-xs text-muted-foreground"
+                        data-testid="completed-shown-count"
+                    >
+                        {{ completedLine }}
+                    </p>
+                    <p
+                        v-if="servingLine"
+                        class="border-t px-3 py-2 text-xs text-muted-foreground"
+                        data-testid="serving-shown-count"
+                    >
+                        {{ servingLine }}
+                    </p>
+                    <div
+                        v-if="
+                            (activeTab === 'all' || activeTab === 'waiting') &&
+                            (live.waiting.lastPage > 1 ||
+                                live.carryOver.lastPage > 1)
+                        "
+                        class="flex flex-wrap justify-end gap-2 border-t p-3"
+                    >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="
+                                live.waiting.currentPage === 1 || isRefreshing
+                            "
+                            @click="
+                                refresh(
+                                    live.waiting.currentPage - 1,
+                                    live.carryOver.currentPage,
+                                )
+                            "
+                            >Previous today</Button
+                        >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="
+                                live.waiting.currentPage ===
+                                    live.waiting.lastPage || isRefreshing
+                            "
+                            @click="
+                                refresh(
+                                    live.waiting.currentPage + 1,
+                                    live.carryOver.currentPage,
+                                )
+                            "
+                            >Next today</Button
+                        >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="
+                                live.carryOver.currentPage === 1 || isRefreshing
+                            "
+                            @click="
+                                refresh(
+                                    live.waiting.currentPage,
+                                    live.carryOver.currentPage - 1,
+                                )
+                            "
+                            >Previous carry-over</Button
+                        >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="
+                                live.carryOver.currentPage ===
+                                    live.carryOver.lastPage || isRefreshing
+                            "
+                            @click="
+                                refresh(
+                                    live.waiting.currentPage,
+                                    live.carryOver.currentPage + 1,
+                                )
+                            "
+                            >Next carry-over</Button
+                        >
+                    </div>
+                </section>
             </div>
 
-            <form
-                class="grid gap-2 border-b px-4 pb-3 md:grid-cols-2 xl:grid-cols-[minmax(280px,1.6fr)_minmax(160px,0.8fr)_140px_auto_auto]"
-                @submit.prevent="applyFilters"
+            <aside
+                v-if="live.scope === 'branch' || live.callNext"
+                class="order-first flex flex-col gap-4 2xl:order-last 2xl:w-[330px] 2xl:shrink-0"
+                aria-label="Call next"
             >
-                <label class="relative md:col-span-2 xl:col-span-1"
-                    ><span class="sr-only"
-                        >Search patients or queue numbers</span
-                    ><Search
-                        class="absolute top-2.5 left-3 size-4 text-muted-foreground" /><input
-                        v-model="draftFilters.query"
-                        autocomplete="off"
-                        class="h-9 w-full rounded-lg border border-transparent bg-muted/45 pr-3 pl-9 text-[13px] transition-colors outline-none hover:bg-muted/65 focus:border-ring/40 focus:bg-background focus:ring-2 focus:ring-ring/25"
-                        placeholder="Patient or exact Queue number"
-                /></label>
-                <OperationalSelect
-                    v-if="live.scope === 'branch'"
-                    v-model="draftFilters.doctor_id"
-                    label="Doctor"
-                    :options="doctorOptions"
-                /><span v-else class="hidden xl:block" />
-                <OperationalSelect
-                    v-model="draftFilters.priority"
-                    label="Urgency"
-                    :options="urgencyOptions"
-                />
-                <Button
-                    type="submit"
-                    size="sm"
-                    :variant="live.callNext ? 'outline' : 'default'"
-                    :disabled="isApplyingFilters"
-                    ><LoaderCircle
-                        v-if="isApplyingFilters"
-                        class="size-4 animate-spin"
-                    />{{ isApplyingFilters ? 'Applying…' : 'Apply' }}</Button
-                >
-                <Button
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    @click="clearFilters"
-                    >Reset</Button
-                >
-                <InputError
-                    class="md:col-span-2 xl:col-span-5"
-                    :message="error"
-                />
-            </form>
-
-            <section class="overflow-hidden bg-card">
                 <div
-                    class="flex flex-col gap-2 px-3 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
+                    class="flex flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card"
                 >
-                    <span class="flex gap-3"
-                        ><span>{{ boardRows.length }} visible entries</span
-                        ><span>{{
-                            live.scope === 'own'
-                                ? 'Clinician scope'
-                                : 'Branch scope'
-                        }}</span></span
+                    <h2 class="text-base font-semibold">Call next</h2>
+                    <div
+                        v-if="live.scope === 'branch'"
+                        role="group"
+                        aria-label="Doctor"
+                        class="flex flex-wrap gap-2"
+                        data-testid="call-next-doctors"
                     >
+                        <button
+                            v-for="option in doctorOptions"
+                            :key="option.value"
+                            type="button"
+                            class="min-h-11 rounded-full border px-4 text-sm lg:min-h-9"
+                            :class="
+                                draftFilters.doctor_id === option.value
+                                    ? 'border-primary bg-primary/10 font-semibold text-foreground'
+                                    : 'border-input bg-card text-foreground'
+                            "
+                            :aria-pressed="
+                                draftFilters.doctor_id === option.value
+                            "
+                            :disabled="isApplyingFilters"
+                            @click="chooseDoctor(option.value)"
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
                     <CallNextControl
                         v-if="live.callNext"
                         :block="live.callNext"
@@ -899,109 +1042,7 @@ onBeforeUnmount(() => {
                         @processing="busyKey = $event ? 'call-next' : null"
                     />
                 </div>
-                <Button
-                    type="button"
-                    variant="outline"
-                    class="mx-3 mb-3 min-h-11"
-                    :aria-pressed="readyAlerts.chimeEnabled.value"
-                    @click="readyAlerts.toggleChime"
-                    >Notification sound:
-                    {{ readyAlerts.chimeEnabled.value ? 'On' : 'Off' }}</Button
-                >
-                <PatientBoard
-                    :branch-id="live.branch.id"
-                    from="queue"
-                    :rows="boardRows"
-                    :busy-key="busyKey"
-                    @call="requestCall"
-                    @recall="recall"
-                    @show-details="detailsVisit = $event.visitNumber"
-                    @call-treatment="openTreatmentCall"
-                    @open-consultation="openConsultation"
-                    @cancel="requestCancellation"
-                />
-                <p
-                    v-if="completedLine"
-                    class="border-t px-3 py-2 text-xs text-muted-foreground"
-                    data-testid="completed-shown-count"
-                >
-                    {{ completedLine }}
-                </p>
-                <p
-                    v-if="servingLine"
-                    class="border-t px-3 py-2 text-xs text-muted-foreground"
-                    data-testid="serving-shown-count"
-                >
-                    {{ servingLine }}
-                </p>
-                <div
-                    v-if="
-                        (activeTab === 'all' || activeTab === 'waiting') &&
-                        (live.waiting.lastPage > 1 ||
-                            live.carryOver.lastPage > 1)
-                    "
-                    class="flex flex-wrap justify-end gap-2 border-t p-3"
-                >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        :disabled="
-                            live.waiting.currentPage === 1 || isRefreshing
-                        "
-                        @click="
-                            refresh(
-                                live.waiting.currentPage - 1,
-                                live.carryOver.currentPage,
-                            )
-                        "
-                        >Previous today</Button
-                    >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        :disabled="
-                            live.waiting.currentPage ===
-                                live.waiting.lastPage || isRefreshing
-                        "
-                        @click="
-                            refresh(
-                                live.waiting.currentPage + 1,
-                                live.carryOver.currentPage,
-                            )
-                        "
-                        >Next today</Button
-                    >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        :disabled="
-                            live.carryOver.currentPage === 1 || isRefreshing
-                        "
-                        @click="
-                            refresh(
-                                live.waiting.currentPage,
-                                live.carryOver.currentPage - 1,
-                            )
-                        "
-                        >Previous carry-over</Button
-                    >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        :disabled="
-                            live.carryOver.currentPage ===
-                                live.carryOver.lastPage || isRefreshing
-                        "
-                        @click="
-                            refresh(
-                                live.waiting.currentPage,
-                                live.carryOver.currentPage + 1,
-                            )
-                        "
-                        >Next carry-over</Button
-                    >
-                </div>
-            </section>
+            </aside>
         </div>
 
         <QueueCallDialog
