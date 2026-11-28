@@ -90,6 +90,9 @@ const dayTiles = computed(() => {
     return t.filter((tile) => tile.value > 0);
 });
 
+// Three quick links for the hero, from the shortcuts the page already has.
+const quickLinks = computed(() => props.shortcuts.slice(0, 3));
+
 const greetingText = computed(() =>
     greetingFor(
         page.props.auth?.user?.name,
@@ -104,21 +107,24 @@ const greetingText = computed(() =>
     <PageFrame class="space-shell" data-classic-frame>
         <div class="space-main is-day">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
-            <PageHeader
-                title="My day"
-                :description="
-                    header.branchName
-                        ? `${header.date} · ${header.branchName}`
-                        : header.date
-                "
-                data-test="my-day-head"
-            />
-            <!-- The demo's order: the greeting with the clock card, My routine beside it, then the counts, Right now and the rest. -->
-            <div class="day-hero">
+            <PageHeader title="My day" data-test="my-day-head" />
+            <!-- The demo's hero card: greeting, live dot and date line, the clock card, the shift bar and three quick links. -->
+            <section
+                class="space-card day-hero shadow-card"
+                aria-labelledby="day-hero-title"
+            >
                 <div class="space-greeting" data-test="space-greeting">
-                    <p class="space-greet">{{ greetingText }}</p>
+                    <p id="day-hero-title" class="space-greet">
+                        {{ greetingText }}
+                    </p>
+                    <p class="day-dateline">
+                        <span class="day-live" aria-hidden="true" />{{
+                            header.date
+                        }}<template v-if="header.branchName">
+                            · {{ header.branchName }}</template
+                        >
+                    </p>
                 </div>
-
                 <MeHome
                     v-if="today.ring || today.week"
                     :greeting="null"
@@ -132,17 +138,26 @@ const greetingText = computed(() =>
                     :server-now="today.time?.serverNow ?? null"
                     :timezone="today.time?.timezone ?? null"
                 />
-                <section
-                    v-else
-                    class="space-card shadow-card"
-                    aria-labelledby="day-today"
+                <p v-else class="space-muted">
+                    Nothing is planned for you today.
+                </p>
+                <nav
+                    v-if="quickLinks.length"
+                    class="day-pills"
+                    aria-label="Quick links"
+                    data-test="day-pills"
                 >
-                    <h2 id="day-today">Today</h2>
-                    <p class="space-muted">Nothing is planned for you today.</p>
-                </section>
-            </div>
+                    <Link
+                        v-for="l in quickLinks"
+                        :key="l.href"
+                        :href="l.href"
+                        class="day-pill"
+                        >{{ l.title }}</Link
+                    >
+                </nav>
+            </section>
 
-            <MyRoutine :routine="routine" />
+            <MyRoutine :routine="routine" class="day-routine" />
 
             <ul
                 v-if="dayTiles.length"
@@ -158,6 +173,21 @@ const greetingText = computed(() =>
             </ul>
 
             <NextThings :next="next" />
+
+            <MeHome
+                v-if="today.ring || today.week"
+                class="day-rest"
+                :greeting="null"
+                compact
+                part="rest"
+                :ring="today.ring"
+                :week="today.week"
+                :station="today.station"
+                :station-href="today.stationHref"
+                :tiles="today.tiles"
+                :server-now="today.time?.serverNow ?? null"
+                :timezone="today.time?.timezone ?? null"
+            />
 
             <section
                 v-if="waiting"
@@ -187,21 +217,6 @@ const greetingText = computed(() =>
                     >Open Approvals &amp; tasks</Link
                 >
             </section>
-
-            <MeHome
-                v-if="today.ring || today.week"
-                class="day-rest"
-                :greeting="null"
-                compact
-                part="rest"
-                :ring="today.ring"
-                :week="today.week"
-                :station="today.station"
-                :station-href="today.stationHref"
-                :tiles="today.tiles"
-                :server-now="today.time?.serverNow ?? null"
-                :timezone="today.time?.timezone ?? null"
-            />
 
             <section
                 v-if="today.credentials?.rows.length"

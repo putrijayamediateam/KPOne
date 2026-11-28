@@ -1137,11 +1137,139 @@
 .space-shell[data-classic-frame] .space-main.is-day .day-hero {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     min-width: 0;
+    padding: 22px 24px;
+    background: linear-gradient(
+        135deg,
+        var(--card) 0%,
+        var(--card) 45%,
+        var(--info-wash) 100%
+    );
+}
+.space-shell[data-classic-frame] .day-hero .space-greeting {
+    gap: 4px;
+}
+.space-shell[data-classic-frame] .day-dateline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 13px;
+    color: var(--space-muted);
+}
+.space-shell[data-classic-frame] .day-live {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 9999px;
+    background: var(--success);
+}
+/* The text side of the flat clock card takes the width, so the shift bar runs the card. */
+.space-shell[data-classic-frame] .day-hero .me-compact > .min-w-0 {
+    flex: 1 1 auto;
+}
+/* The clock card sits flat inside the hero card (no card inside a card). */
+.space-shell[data-classic-frame] .day-hero .me-compact {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+.space-shell[data-classic-frame] .me-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+}
+.space-shell[data-classic-frame] .me-bar-track {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--muted);
+}
+.space-shell[data-classic-frame] .me-bar-fill {
+    height: 100%;
+    border-radius: 9999px;
+    background: var(--primary);
+}
+.space-shell[data-classic-frame] .day-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.space-shell[data-classic-frame] .day-pill {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--input);
+    border-radius: 980px;
+    background: var(--card);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--link);
+    text-decoration: none;
+}
+.space-shell[data-classic-frame] .day-pill:hover {
+    background: var(--accent);
+}
+.space-shell[data-classic-frame] .day-pill:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+@media (min-width: 1024px) {
+    .space-shell[data-classic-frame] .day-pill {
+        min-height: 36px;
+    }
+}
+/* Right now: bigger figures, then the waiting list. */
+.space-shell[data-classic-frame] .day-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+    gap: 12px;
+    margin: 10px 0 14px;
+    padding: 0;
+    list-style: none;
+}
+.space-shell[data-classic-frame] .day-figure {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--card-quiet);
+}
+.space-shell[data-classic-frame] .day-figure-n {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+}
+.space-shell[data-classic-frame] .day-sub {
+    margin: 0 0 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--space-muted);
 }
 .space-shell[data-classic-frame] .space-main.is-day .day-rest {
     display: contents;
+}
+/* On a phone Right now and Your next things come before My routine (DOM order puts the routine beside the hero on wide screens). */
+@media (max-width: 899px) {
+    .space-shell[data-classic-frame] .space-main.is-day .day-routine {
+        order: 1;
+    }
+    .space-shell[data-classic-frame] .space-main.is-day .me-week,
+    .space-shell[data-classic-frame] .space-main.is-day .me-tiles,
+    .space-shell[data-classic-frame] .space-main.is-day .me-photo-link,
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        > .space-card:not(.day-hero):not(.day-routine),
+    .space-shell[data-classic-frame] .space-main.is-day > .space-asof {
+        order: 2;
+    }
 }
 @media (min-width: 900px) {
     .space-shell[data-classic-frame] .space-main.is-day {
@@ -1158,7 +1286,9 @@
     .space-shell[data-classic-frame] .space-main.is-day {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
-    .space-shell[data-classic-frame] .space-main.is-day .day-hero,
+    .space-shell[data-classic-frame] .space-main.is-day .day-hero {
+        grid-column: span 2;
+    }
     .space-shell[data-classic-frame]
         .space-main.is-day
         [aria-labelledby='day-next'] {
