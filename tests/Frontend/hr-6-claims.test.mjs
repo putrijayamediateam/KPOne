@@ -86,7 +86,7 @@ test('Approvals: the claimant never gets Approve or Reject, warnings are worded 
     );
     assert.match(
         page,
-        /<div v-else class="flex flex-wrap gap-2">[\s\S]{0,200}variant="outline"[\s\S]{0,200}askDecision\(row, 'approve'\)/,
+        /<div v-else class="flex flex-wrap gap-2">[\s\S]{0,200}variant="outline"[\s\S]{0,200}askDecision\(selectedApproval, 'approve'\)/,
     );
     assert.match(page, /tone="warning"/);
     const receipts = template('receipts');
