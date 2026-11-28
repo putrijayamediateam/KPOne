@@ -74,6 +74,7 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
         page,
         /<Button\s+class="max-lg:min-h-11"\s+data-test="sop-publish"[\s\S]{0,80}>Publish an SOP</,
     );
+
     for (const label of ['New version', 'Withdraw']) {
         assert.match(
             page,
