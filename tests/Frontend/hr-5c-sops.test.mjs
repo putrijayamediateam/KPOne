@@ -67,13 +67,7 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
         page,
         /\{\{\s*p\.name\s*\}\}<\/span>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}published\s+\{\{\s*p\.publishedOn\s*\}\}/,
     );
-    // No red or ranking in who hasn't acknowledged. (The page's Withdraw button has danger text, so the check covers
-    // the not-yet list, as on the Memos page.)
-    const notYet = page.slice(page.indexOf('data-test="sop-not-yet"'));
-    assert.doesNotMatch(
-        notYet.slice(0, 800),
-        /danger|text-red|bg-red|destructive/,
-    );
+    assert.doesNotMatch(source.page, /danger|text-red|bg-red|destructive/);
 
     // Publish an SOP is the one filled button of the HR view; the row actions stay outline.
     assert.match(
