@@ -13,7 +13,8 @@ const page = readFileSync(
 test('the count page lists counts due by class and starts a count', () => {
     assert.match(page, /data-testid="counts-due"/);
     assert.match(page, /Counts due \(\{\{ stock\.cycle\.total \}\}\)/);
-    assert.match(page, /controlled medicines are\s+always A\./);
+    // CL3: the narrower side column wraps the same sentence differently.
+    assert.match(page, /controlled\s+medicines\s+are\s+always\s+A\./);
     assert.match(page, /'\/inventory\/counts\/cycle'/);
     assert.match(page, /retry_key: crypto\.randomUUID\(\)/);
     assert.match(page, /'Never counted'/);
@@ -32,7 +33,8 @@ test('design round 2: ten rows, phone row pattern, overdue tones in words', () =
     assert.match(page, /'font-medium text-destructive'/);
     assert.match(
         page,
-        /min-h-11 w-full rounded border px-3 disabled:opacity-40 sm:w-auto lg:min-h-9/,
+        // CL3 (owner-approved layout change, 28 Nov): Start count is the demo's filled pill, full width in the side column.
+        /min-h-11 w-full rounded-full bg-primary px-3 text-\[12\.5px\] font-medium text-primary-foreground disabled:opacity-40 sm:w-auto lg:min-h-\[30px\] xl:w-full/,
     );
     assert.match(
         page,
@@ -44,6 +46,6 @@ test('STK-23: never counted is amber, red only from 30 days overdue, with a lege
     assert.match(page, /row\.overdueDays !== null && row\.overdueDays >= 30/);
     assert.match(
         page,
-        /Amber: due or up to 29 days overdue\. Red: 30 days or more\./,
+        /Amber:\s+due\s+or\s+up\s+to\s+29\s+days\s+overdue\.\s+Red:\s+30\s+days\s+or\s+more\./,
     );
 });
