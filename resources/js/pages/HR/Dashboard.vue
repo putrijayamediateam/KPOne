@@ -202,337 +202,366 @@ const { monthLabel, chooseMonth, hours, days } = useDashboardPage(props);
             description="Add a branch first."
         />
 
-        <section
-            v-for="branch in dashboard.branches"
-            :key="branch.id"
-            class="rounded-xl border bg-card p-4"
-            :aria-labelledby="`branch-${branch.id}`"
-            data-test="branch-card"
+        <div
+            class="grid gap-4 xl:grid-cols-[repeat(auto-fit,minmax(22rem,1fr))] xl:items-start"
         >
-            <h2 :id="`branch-${branch.id}`" class="text-lg font-semibold">
-                {{ branch.name }}
-            </h2>
+            <section
+                v-for="branch in dashboard.branches"
+                :key="branch.id"
+                class="rounded-xl border bg-card p-4"
+                :aria-labelledby="`branch-${branch.id}`"
+                data-test="branch-card"
+            >
+                <h2 :id="`branch-${branch.id}`" class="text-lg font-semibold">
+                    {{ branch.name }}
+                </h2>
 
-            <div v-if="branch.today" class="mt-3 grid gap-3" data-test="today">
-                <div class="flex flex-wrap items-center gap-2">
-                    <h3 class="text-sm font-semibold">
-                        Today, {{ branch.today.date }}
-                    </h3>
-                    <template v-if="branch.today.staffing">
-                        <StatusBadge
-                            v-if="branch.today.staffing.state === 'enough'"
-                            status="enough"
-                            label="Enough staff today"
-                            tone="success"
-                        />
-                        <StatusBadge
-                            v-else-if="branch.today.staffing.state === 'short'"
-                            status="short"
-                            label="Short of staff today"
-                            tone="warning"
-                        />
-                        <StatusBadge
-                            v-else-if="
-                                branch.today.staffing.state === 'no_roster'
-                            "
-                            status="no_roster"
-                            label="No shifts today"
-                            tone="neutral"
-                        />
-                        <template
-                            v-else-if="
-                                branch.today.staffing.state === 'not_set'
-                            "
-                        >
+                <div
+                    v-if="branch.today"
+                    class="mt-3 grid gap-3"
+                    data-test="today"
+                >
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h3 class="text-sm font-semibold">
+                            Today, {{ branch.today.date }}
+                        </h3>
+                        <template v-if="branch.today.staffing">
                             <StatusBadge
-                                status="not_set"
-                                label="Minimum staffing not set"
+                                v-if="branch.today.staffing.state === 'enough'"
+                                status="enough"
+                                label="Enough staff today"
+                                tone="success"
+                            />
+                            <StatusBadge
+                                v-else-if="
+                                    branch.today.staffing.state === 'short'
+                                "
+                                status="short"
+                                label="Short of staff today"
+                                tone="warning"
+                            />
+                            <StatusBadge
+                                v-else-if="
+                                    branch.today.staffing.state === 'no_roster'
+                                "
+                                status="no_roster"
+                                label="No shifts today"
                                 tone="neutral"
                             />
-                            <ActionLink
-                                v-if="dashboard.can.roster"
-                                :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                data-test="set-minimums"
-                            >
-                                Set minimum staffing
-                            </ActionLink>
-                        </template>
-                    </template>
-                    <StatusBadge
-                        v-if="branch.today.rostered?.noDoctor"
-                        status="no_doctor"
-                        label="No Resident Doctor rostered now"
-                        tone="danger"
-                    />
-                </div>
-                <ul
-                    v-if="branch.today.staffing?.messages.length"
-                    class="list-disc pl-5 text-sm text-muted-foreground"
-                >
-                    <li
-                        v-for="message in branch.today.staffing.messages"
-                        :key="message"
-                    >
-                        {{ message }}
-                    </li>
-                </ul>
-
-                <div class="grid gap-3 md:grid-cols-3">
-                    <div
-                        v-if="branch.today.rostered"
-                        class="grid content-start gap-1"
-                        data-test="rostered"
-                    >
-                        <h4 class="text-sm font-medium">
-                            Rostered now:
-                            {{ branch.today.rostered.count }}
-                        </h4>
-                        <p
-                            v-if="branch.today.rostered.count === 0"
-                            class="text-sm text-muted-foreground"
-                        >
-                            Nobody is on a shift right now.
-                        </p>
-                        <ul v-else class="grid gap-0.5 text-sm">
-                            <li
-                                v-for="(p, i) in branch.today.rostered.people"
-                                :key="`${p.name}-${i}`"
-                            >
-                                {{ p.name }}
-                                <span class="text-muted-foreground">
-                                    ({{ p.role }}, until {{ p.until }})
-                                </span>
-                            </li>
-                        </ul>
-                        <p
-                            v-if="
-                                branch.today.rostered.count >
-                                branch.today.rostered.people.length
-                            "
-                            class="text-xs text-muted-foreground"
-                        >
-                            and
-                            {{
-                                branch.today.rostered.count -
-                                branch.today.rostered.people.length
-                            }}
-                            more
-                        </p>
-                        <p
-                            v-if="branch.today.rostered.onCall.length"
-                            class="text-sm"
-                            data-test="on-call-now"
-                        >
-                            <span class="font-medium">On call:</span>
                             <template
-                                v-for="(p, i) in branch.today.rostered.onCall"
-                                :key="`oncall-${p.name}-${i}`"
-                                >{{ i > 0 ? ', ' : ' ' }}{{ p.name }}
-                                <span class="text-muted-foreground"
-                                    >({{ p.role }}, until {{ p.until }})</span
-                                ></template
-                            >
-                            <template
-                                v-if="
-                                    branch.today.rostered.onCallCount >
-                                    branch.today.rostered.onCall.length
+                                v-else-if="
+                                    branch.today.staffing.state === 'not_set'
                                 "
-                                >, and
-                                {{
-                                    branch.today.rostered.onCallCount -
-                                    branch.today.rostered.onCall.length
-                                }}
-                                more</template
                             >
-                        </p>
-                    </div>
-                    <div
-                        v-if="branch.today.clockedIn"
-                        class="grid content-start gap-1"
-                        data-test="clocked-in"
-                    >
-                        <h4 class="text-sm font-medium">
-                            Clocked in: {{ branch.today.clockedIn.count }}
-                        </h4>
-                        <p
-                            v-if="branch.today.clockedIn.count === 0"
-                            class="text-sm text-muted-foreground"
-                        >
-                            Nobody is clocked in.
-                        </p>
-                        <ul v-else class="grid gap-0.5 text-sm">
-                            <li
-                                v-for="(p, i) in branch.today.clockedIn.people"
-                                :key="`${p.name}-${i}`"
-                            >
-                                {{ p.name }}
-                                <span class="text-muted-foreground">
-                                    (since {{ p.since }})
-                                </span>
-                            </li>
-                        </ul>
-                        <p
-                            v-if="
-                                branch.today.clockedIn.count >
-                                branch.today.clockedIn.people.length
-                            "
-                            class="text-xs text-muted-foreground"
-                        >
-                            and
-                            {{
-                                branch.today.clockedIn.count -
-                                branch.today.clockedIn.people.length
-                            }}
-                            more
-                        </p>
-                    </div>
-                    <div
-                        v-if="branch.today.onLeave"
-                        class="grid content-start gap-1"
-                        data-test="on-leave"
-                    >
-                        <h4 class="text-sm font-medium">
-                            On leave: {{ branch.today.onLeave.count }}
-                        </h4>
-                        <p
-                            v-if="branch.today.onLeave.count === 0"
-                            class="text-sm text-muted-foreground"
-                        >
-                            Nobody is on leave.
-                        </p>
-                        <ul v-else class="grid gap-0.5 text-sm">
-                            <li
-                                v-for="(p, i) in branch.today.onLeave.people"
-                                :key="`${p.name}-${i}`"
-                            >
-                                {{ p.name }}
-                                <span class="text-muted-foreground">
-                                    ({{ p.half ? 'half day' : 'on leave' }})
-                                </span>
-                            </li>
-                        </ul>
-                        <p
-                            v-if="
-                                branch.today.onLeave.count >
-                                branch.today.onLeave.people.length
-                            "
-                            class="text-xs text-muted-foreground"
-                        >
-                            and
-                            {{
-                                branch.today.onLeave.count -
-                                branch.today.onLeave.people.length
-                            }}
-                            more
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mt-4 grid gap-2" data-test="month">
-                <h3 class="text-sm font-semibold">{{ monthLabel }}</h3>
-                <dl
-                    class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm lg:grid-cols-4"
-                >
-                    <template v-if="branch.month.attendance">
-                        <div>
-                            <dt class="text-muted-foreground">Days clocked</dt>
-                            <dd class="text-lg font-semibold tabular-nums">
-                                {{ branch.month.attendance.daysClocked }}
-                            </dd>
-                        </div>
-                        <template v-if="dashboard.attendanceSettingsSaved">
-                            <div>
-                                <dt class="text-muted-foreground">Late</dt>
-                                <dd class="text-lg font-semibold tabular-nums">
-                                    {{ branch.month.attendance.late }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-muted-foreground">
-                                    Left early
-                                </dt>
-                                <dd class="text-lg font-semibold tabular-nums">
-                                    {{ branch.month.attendance.leftEarly }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-muted-foreground">
-                                    No clock-in
-                                </dt>
-                                <dd class="text-lg font-semibold tabular-nums">
-                                    {{ branch.month.attendance.noClockIn }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-muted-foreground">
-                                    No clock-out
-                                </dt>
-                                <dd class="text-lg font-semibold tabular-nums">
-                                    {{ branch.month.attendance.noClockOut }}
-                                </dd>
-                            </div>
-                        </template>
-                    </template>
-                    <div v-if="branch.month.overtime">
-                        <dt class="text-muted-foreground">Approved overtime</dt>
-                        <dd class="text-lg font-semibold tabular-nums">
-                            {{ hours(branch.month.overtime.approvedMinutes) }}
-                        </dd>
-                    </div>
-                    <div v-if="dashboard.can.leave">
-                        <dt class="text-muted-foreground">Leave taken</dt>
-                        <dd class="font-medium tabular-nums">
-                            <template v-if="branch.month.leave">
-                                {{ days(branch.month.leave.days) }}
-                                ({{ branch.month.leave.people }}
-                                {{
-                                    branch.month.leave.people === 1
-                                        ? 'person'
-                                        : 'people'
-                                }})
-                            </template>
-                            <span v-else class="text-muted-foreground">
-                                Working days not set up
-                            </span>
-                        </dd>
-                    </div>
-                    <div v-if="dashboard.can.roster">
-                        <dt class="text-muted-foreground">Short days</dt>
-                        <dd class="font-medium tabular-nums">
-                            <template
-                                v-if="branch.month.shortfallDays !== null"
-                            >
-                                {{ days(branch.month.shortfallDays) }}
-                            </template>
-                            <template v-else>
-                                <span class="text-muted-foreground">
-                                    Minimum staffing not set
-                                </span>
+                                <StatusBadge
+                                    status="not_set"
+                                    label="Minimum staffing not set"
+                                    tone="neutral"
+                                />
                                 <ActionLink
+                                    v-if="dashboard.can.roster"
                                     :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
                                     variant="outline"
-                                    class="mt-1 max-lg:min-h-11"
+                                    class="max-lg:min-h-11"
+                                    data-test="set-minimums"
                                 >
                                     Set minimum staffing
                                 </ActionLink>
                             </template>
-                        </dd>
+                        </template>
+                        <StatusBadge
+                            v-if="branch.today.rostered?.noDoctor"
+                            status="no_doctor"
+                            label="No Resident Doctor rostered now"
+                            tone="danger"
+                        />
                     </div>
-                </dl>
-                <p
-                    v-if="
-                        dashboard.can.attendance &&
-                        !dashboard.attendanceSettingsSaved
-                    "
-                    class="text-xs text-muted-foreground"
-                >
-                    Late, left early and missing clock times stay hidden until
-                    HR saves attendance settings.
-                </p>
-            </div>
-        </section>
+                    <ul
+                        v-if="branch.today.staffing?.messages.length"
+                        class="list-disc pl-5 text-sm text-muted-foreground"
+                    >
+                        <li
+                            v-for="message in branch.today.staffing.messages"
+                            :key="message"
+                        >
+                            {{ message }}
+                        </li>
+                    </ul>
+
+                    <div class="grid gap-3 md:grid-cols-3 xl:grid-cols-1">
+                        <div
+                            v-if="branch.today.rostered"
+                            class="grid content-start gap-1"
+                            data-test="rostered"
+                        >
+                            <h4 class="text-sm font-medium">
+                                Rostered now:
+                                {{ branch.today.rostered.count }}
+                            </h4>
+                            <p
+                                v-if="branch.today.rostered.count === 0"
+                                class="text-sm text-muted-foreground"
+                            >
+                                Nobody is on a shift right now.
+                            </p>
+                            <ul v-else class="grid gap-0.5 text-sm">
+                                <li
+                                    v-for="(p, i) in branch.today.rostered
+                                        .people"
+                                    :key="`${p.name}-${i}`"
+                                >
+                                    {{ p.name }}
+                                    <span class="text-muted-foreground">
+                                        ({{ p.role }}, until {{ p.until }})
+                                    </span>
+                                </li>
+                            </ul>
+                            <p
+                                v-if="
+                                    branch.today.rostered.count >
+                                    branch.today.rostered.people.length
+                                "
+                                class="text-xs text-muted-foreground"
+                            >
+                                and
+                                {{
+                                    branch.today.rostered.count -
+                                    branch.today.rostered.people.length
+                                }}
+                                more
+                            </p>
+                            <p
+                                v-if="branch.today.rostered.onCall.length"
+                                class="text-sm"
+                                data-test="on-call-now"
+                            >
+                                <span class="font-medium">On call:</span>
+                                <template
+                                    v-for="(p, i) in branch.today.rostered
+                                        .onCall"
+                                    :key="`oncall-${p.name}-${i}`"
+                                    >{{ i > 0 ? ', ' : ' ' }}{{ p.name }}
+                                    <span class="text-muted-foreground"
+                                        >({{ p.role }}, until
+                                        {{ p.until }})</span
+                                    ></template
+                                >
+                                <template
+                                    v-if="
+                                        branch.today.rostered.onCallCount >
+                                        branch.today.rostered.onCall.length
+                                    "
+                                    >, and
+                                    {{
+                                        branch.today.rostered.onCallCount -
+                                        branch.today.rostered.onCall.length
+                                    }}
+                                    more</template
+                                >
+                            </p>
+                        </div>
+                        <div
+                            v-if="branch.today.clockedIn"
+                            class="grid content-start gap-1"
+                            data-test="clocked-in"
+                        >
+                            <h4 class="text-sm font-medium">
+                                Clocked in: {{ branch.today.clockedIn.count }}
+                            </h4>
+                            <p
+                                v-if="branch.today.clockedIn.count === 0"
+                                class="text-sm text-muted-foreground"
+                            >
+                                Nobody is clocked in.
+                            </p>
+                            <ul v-else class="grid gap-0.5 text-sm">
+                                <li
+                                    v-for="(p, i) in branch.today.clockedIn
+                                        .people"
+                                    :key="`${p.name}-${i}`"
+                                >
+                                    {{ p.name }}
+                                    <span class="text-muted-foreground">
+                                        (since {{ p.since }})
+                                    </span>
+                                </li>
+                            </ul>
+                            <p
+                                v-if="
+                                    branch.today.clockedIn.count >
+                                    branch.today.clockedIn.people.length
+                                "
+                                class="text-xs text-muted-foreground"
+                            >
+                                and
+                                {{
+                                    branch.today.clockedIn.count -
+                                    branch.today.clockedIn.people.length
+                                }}
+                                more
+                            </p>
+                        </div>
+                        <div
+                            v-if="branch.today.onLeave"
+                            class="grid content-start gap-1"
+                            data-test="on-leave"
+                        >
+                            <h4 class="text-sm font-medium">
+                                On leave: {{ branch.today.onLeave.count }}
+                            </h4>
+                            <p
+                                v-if="branch.today.onLeave.count === 0"
+                                class="text-sm text-muted-foreground"
+                            >
+                                Nobody is on leave.
+                            </p>
+                            <ul v-else class="grid gap-0.5 text-sm">
+                                <li
+                                    v-for="(p, i) in branch.today.onLeave
+                                        .people"
+                                    :key="`${p.name}-${i}`"
+                                >
+                                    {{ p.name }}
+                                    <span class="text-muted-foreground">
+                                        ({{ p.half ? 'half day' : 'on leave' }})
+                                    </span>
+                                </li>
+                            </ul>
+                            <p
+                                v-if="
+                                    branch.today.onLeave.count >
+                                    branch.today.onLeave.people.length
+                                "
+                                class="text-xs text-muted-foreground"
+                            >
+                                and
+                                {{
+                                    branch.today.onLeave.count -
+                                    branch.today.onLeave.people.length
+                                }}
+                                more
+                            </p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 grid gap-2" data-test="month">
+                    <h3 class="text-sm font-semibold">{{ monthLabel }}</h3>
+                    <dl
+                        class="grid grid-cols-2 gap-x-6 gap-y-2 text-sm lg:grid-cols-4 xl:grid-cols-2"
+                    >
+                        <template v-if="branch.month.attendance">
+                            <div>
+                                <dt class="text-muted-foreground">
+                                    Days clocked
+                                </dt>
+                                <dd class="text-lg font-semibold tabular-nums">
+                                    {{ branch.month.attendance.daysClocked }}
+                                </dd>
+                            </div>
+                            <template v-if="dashboard.attendanceSettingsSaved">
+                                <div>
+                                    <dt class="text-muted-foreground">Late</dt>
+                                    <dd
+                                        class="text-lg font-semibold tabular-nums"
+                                    >
+                                        {{ branch.month.attendance.late }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-muted-foreground">
+                                        Left early
+                                    </dt>
+                                    <dd
+                                        class="text-lg font-semibold tabular-nums"
+                                    >
+                                        {{ branch.month.attendance.leftEarly }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-muted-foreground">
+                                        No clock-in
+                                    </dt>
+                                    <dd
+                                        class="text-lg font-semibold tabular-nums"
+                                    >
+                                        {{ branch.month.attendance.noClockIn }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-muted-foreground">
+                                        No clock-out
+                                    </dt>
+                                    <dd
+                                        class="text-lg font-semibold tabular-nums"
+                                    >
+                                        {{ branch.month.attendance.noClockOut }}
+                                    </dd>
+                                </div>
+                            </template>
+                        </template>
+                        <div v-if="branch.month.overtime">
+                            <dt class="text-muted-foreground">
+                                Approved overtime
+                            </dt>
+                            <dd class="text-lg font-semibold tabular-nums">
+                                {{
+                                    hours(branch.month.overtime.approvedMinutes)
+                                }}
+                            </dd>
+                        </div>
+                        <div v-if="dashboard.can.leave">
+                            <dt class="text-muted-foreground">Leave taken</dt>
+                            <dd class="font-medium tabular-nums">
+                                <template v-if="branch.month.leave">
+                                    {{ days(branch.month.leave.days) }}
+                                    ({{ branch.month.leave.people }}
+                                    {{
+                                        branch.month.leave.people === 1
+                                            ? 'person'
+                                            : 'people'
+                                    }})
+                                </template>
+                                <span v-else class="text-muted-foreground">
+                                    Working days not set up
+                                </span>
+                            </dd>
+                        </div>
+                        <div v-if="dashboard.can.roster">
+                            <dt class="text-muted-foreground">Short days</dt>
+                            <dd class="font-medium tabular-nums">
+                                <template
+                                    v-if="branch.month.shortfallDays !== null"
+                                >
+                                    {{ days(branch.month.shortfallDays) }}
+                                </template>
+                                <template v-else>
+                                    <span class="text-muted-foreground">
+                                        Minimum staffing not set
+                                    </span>
+                                    <ActionLink
+                                        :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
+                                        variant="outline"
+                                        class="mt-1 max-lg:min-h-11"
+                                    >
+                                        Set minimum staffing
+                                    </ActionLink>
+                                </template>
+                            </dd>
+                        </div>
+                    </dl>
+                    <p
+                        v-if="
+                            dashboard.can.attendance &&
+                            !dashboard.attendanceSettingsSaved
+                        "
+                        class="text-xs text-muted-foreground"
+                    >
+                        Late, left early and missing clock times stay hidden
+                        until HR saves attendance settings.
+                    </p>
+                </div>
+            </section>
+        </div>
     </div>
 </template>
