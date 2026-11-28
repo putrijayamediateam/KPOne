@@ -1256,6 +1256,38 @@
 .space-shell[data-classic-frame] .space-main.is-day .day-rest {
     display: contents;
 }
+/* On a narrow phone the last count tile spans the row, so an odd one out is not left alone at half width, and a status chip
+   sits under the name instead of squeezing it into a mid-name wrap. */
+@media (max-width: 479px) {
+    .space-shell[data-classic-frame]
+        .space-tiles.is-fill
+        > li:last-child:nth-child(odd) {
+        grid-column: 1 / -1;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has([data-slot='status-badge']) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        row-gap: 4px;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has([data-slot='status-badge'])
+        > [data-slot='status-badge'] {
+        grid-column: 1;
+        grid-row: 2;
+        justify-self: start;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has([data-slot='status-badge'])
+        > .space-chevron {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+}
 /* On a phone Right now and Your next things come before My routine (DOM order puts the routine beside the hero on wide screens). */
 @media (max-width: 899px) {
     .space-shell[data-classic-frame] .space-main.is-day .day-routine {
