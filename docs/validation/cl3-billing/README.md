@@ -9,3 +9,5 @@ Completed Invoice page (`feature/cl3-billing-invoice` @ `0eb3095b`), laid out li
 
 Invoices (visit history) page (`feature/cl3-billing-history`), laid out like the demo page VisitHistory: `history-*.png`.
 - Bills to collect (`/pay-later-collections`, feature/cl3-billing-collect @ 3766c71a): collect-1440-light.png, collect-1440-dark.png, collect-390-light.png. Synthetic data; the list is empty in this database, no sideways scroll at 390.
+
+Daily cash closing (`/cash-closings`, `feature/cl3-billing-cashclose` @ `19c93e6b`), laid out like the demo page CashClosing: `cashclose-*.png`. Synthetic data; no count recorded in this database.
