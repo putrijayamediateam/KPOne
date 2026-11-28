@@ -146,10 +146,9 @@ test('Payment badge is read-only, Panel note is conditional, and visit metadata 
 
 test('Yezza grid aligns patient halves and groups the full record into one card', () => {
     assert.ok(show.includes('data-testid="consultation-patient-grid"'));
-    assert.ok(show.includes('sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]'));
     assert.ok(safety.includes('sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]'));
     assert.ok(safety.includes('sm:items-stretch'));
-    assert.ok(show.includes('sm:border-l'));
+    assert.ok(safety.includes('sm:border-l'));
     assert.ok(show.includes('Queue No:'));
     const card = show.slice(
         show.indexOf('data-testid="consultation-record-card"'),

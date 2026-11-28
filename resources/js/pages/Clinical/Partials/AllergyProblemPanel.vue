@@ -240,7 +240,7 @@ const saveProblem = () => {
         >
             <section
                 v-if="allergies"
-                class="min-w-0 space-y-2 p-4 sm:border-l xl:border-t xl:border-l-0"
+                class="min-w-0 space-y-2 p-4 sm:border-l xl:border-l-0"
                 aria-labelledby="allergies-heading"
             >
                 <div class="space-y-1">
@@ -490,7 +490,7 @@ const saveProblem = () => {
 
             <section
                 v-if="problems"
-                class="min-w-0 space-y-2 border-t p-4 sm:order-first sm:border-t-0"
+                class="min-w-0 space-y-2 border-t p-4 sm:order-first sm:border-t-0 xl:order-none xl:border-t"
                 aria-labelledby="problems-heading"
             >
                 <div

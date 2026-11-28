@@ -999,7 +999,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                 >
                     <section class="overflow-hidden rounded-lg border bg-card">
                         <div
-                            class="grid sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)] xl:grid-cols-1"
+                            class="grid"
                             data-testid="consultation-patient-grid"
                         >
                             <div
@@ -1096,66 +1096,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     >
                                 </div>
                             </div>
-                            <div
-                                class="min-w-0 space-y-2 border-t p-4 sm:border-t-0 sm:border-l xl:border-t xl:border-l-0"
-                                data-testid="consultation-payment-method"
-                            >
-                                <div class="text-xs font-medium">
-                                    Payment method
-                                </div>
-                                <span
-                                    class="inline-flex max-w-full rounded-md bg-muted px-2 py-1 text-xs break-words"
-                                    >{{
-                                        clinical.visit.paymentMethodLabel
-                                    }}</span
-                                >
-                                <p
-                                    v-if="clinical.visit.panelEstimate?.over"
-                                    data-testid="consultation-panel-estimate"
-                                    class="flex items-start gap-2 text-xs text-warning-strong"
-                                >
-                                    <span
-                                        aria-hidden="true"
-                                        class="mt-1 size-2 shrink-0 rounded-full bg-current"
-                                    />
-                                    <span>
-                                        Estimated Panel total
-                                        {{
-                                            myrNoBreak(
-                                                clinical.visit.panelEstimate
-                                                    .totalSen,
-                                            )
-                                        }}
-                                        is over the
-                                        {{
-                                            myrNoBreak(
-                                                clinical.visit.panelEstimate
-                                                    .limitSen,
-                                            )
-                                        }}
-                                        limit. Estimate only<template
-                                            v-if="
-                                                clinical.visit.panelEstimate
-                                                    .partial
-                                            "
-                                            >: some items have no Panel price
-                                            yet.</template
-                                        ><template v-else>.</template>
-                                    </span>
-                                </p>
-                                <div
-                                    v-if="clinical.visit.isPanel && panelNote"
-                                    data-testid="consultation-panel-note"
-                                    class="space-y-1 text-xs text-muted-foreground"
-                                >
-                                    <div>Panel note</div>
-                                    <div
-                                        class="break-words whitespace-pre-wrap"
-                                    >
-                                        {{ panelNote }}
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                         <div class="border-t">
                             <AllergyProblemPanel
@@ -1165,6 +1105,61 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 :allergies="clinical.allergies"
                                 :problems="clinical.problems"
                             />
+                        </div>
+                        <div
+                            class="min-w-0 space-y-2 border-t p-4"
+                            data-testid="consultation-payment-method"
+                        >
+                            <div class="text-xs font-medium">
+                                Payment method
+                            </div>
+                            <span
+                                class="inline-flex max-w-full rounded-md bg-muted px-2 py-1 text-xs break-words"
+                                >{{ clinical.visit.paymentMethodLabel }}</span
+                            >
+                            <p
+                                v-if="clinical.visit.panelEstimate?.over"
+                                data-testid="consultation-panel-estimate"
+                                class="flex items-start gap-2 text-xs text-warning-strong"
+                            >
+                                <span
+                                    aria-hidden="true"
+                                    class="mt-1 size-2 shrink-0 rounded-full bg-current"
+                                />
+                                <span>
+                                    Estimated Panel total
+                                    {{
+                                        myrNoBreak(
+                                            clinical.visit.panelEstimate
+                                                .totalSen,
+                                        )
+                                    }}
+                                    is over the
+                                    {{
+                                        myrNoBreak(
+                                            clinical.visit.panelEstimate
+                                                .limitSen,
+                                        )
+                                    }}
+                                    limit. Estimate only<template
+                                        v-if="
+                                            clinical.visit.panelEstimate.partial
+                                        "
+                                        >: some items have no Panel price
+                                        yet.</template
+                                    ><template v-else>.</template>
+                                </span>
+                            </p>
+                            <div
+                                v-if="clinical.visit.isPanel && panelNote"
+                                data-testid="consultation-panel-note"
+                                class="space-y-1 text-xs text-muted-foreground"
+                            >
+                                <div>Panel note</div>
+                                <div class="break-words whitespace-pre-wrap">
+                                    {{ panelNote }}
+                                </div>
+                            </div>
                         </div>
                     </section>
 
@@ -1765,9 +1760,9 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             <div
                                 v-for="(diagnosis, index) in form.diagnoses"
                                 :key="index"
-                                class="grid gap-2 rounded-md border p-2 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]"
+                                class="grid gap-2 rounded-md border p-2 sm:grid-cols-2"
                             >
-                                <label class="text-xs"
+                                <label class="text-xs sm:col-span-2"
                                     >Diagnosis
                                     <input
                                         v-model="diagnosis.diagnosis_text"
