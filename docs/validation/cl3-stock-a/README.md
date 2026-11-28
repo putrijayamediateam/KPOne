@@ -23,3 +23,7 @@ Demo: https://claude.ai/artifact/KUkn7hc8xW9k2REtRUCFbG
 ## Follow-ups (branch `feature/cl3-stock-a-followups`)
 
 `fu-health-390-light` (title above the search), `fu-holds-1440-light` (Previous and Next disabled on one page), `fu-count-390-light` and `fu-count-status-390-light` (Status above its select).
+
+More follow-ups: `fu-count-1440-light` (only the first Counts due row filled), `fu-usage-record-form-1440-light` (kind as selected cards), `fu-usage-390-light` (entries before the stock list).
+
+Recalls by role (#1370 layout): `recalls-director-*` (Start a recall; the Director started both, so may not lift them), `recalls-finance-lift-1440-light` (Lift recall).
