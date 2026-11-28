@@ -94,10 +94,15 @@ test('review has a summary line, outline Approve and Reject, and the primary act
     assert.match(template, /'Approve correction'/);
 });
 
-test('My roster links to Me with an outline button, never a second primary', () => {
+test('My roster links to Me with the one filled button; Open shifts stays outline', () => {
+    // Clean Look (Daniel, 28 Nov): Clock in on Me is the tab's one primary action, so it is the default (filled) Button.
     assert.match(
         roster,
-        /v-if="roster\.my\.canClock"\s+as-child\s+variant="outline"/,
+        /v-if="roster\.my\.canClock"\s+as-child\s+class="min-h-11 sm:min-h-9"/,
+    );
+    assert.match(
+        roster,
+        /v-if="roster\.my\.canAskOpenShifts"\s+as-child\s+variant="outline"/,
     );
     assert.match(
         roster,
