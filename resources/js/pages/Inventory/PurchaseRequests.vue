@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
@@ -433,179 +432,324 @@ const emptyText: Record<Tab, string> = {
     withdrawn: 'No request has been withdrawn.',
 };
 const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
+
+// Clean Look stage 3: the list on the left picks the request shown in the middle and on the right.
+const selectedId = ref<string | null>(null);
+const selected = computed(
+    () =>
+        props.requests.requests.rows.find(
+            (r) => r.publicId === selectedId.value,
+        ) ??
+        props.requests.requests.rows[0] ??
+        null,
+);
+const selectedList = computed(() => (selected.value ? [selected.value] : []));
 </script>
 
 <template>
     <Head title="Purchase requests" />
-    <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
-    >
-        <ActionLink
-            href="/inventory"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" />
-            Inventory</ActionLink
+    <main class="flex w-full min-w-0 flex-col gap-4 px-4 py-4 text-sm lg:px-5">
+        <header
+            class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border pb-3"
         >
-        <PageHeader
-            title="Purchase requests"
-            :description="`Ask for stock at ${requests.branchName}. Another person turns a request into a draft purchase order, which then goes through the usual approval.`"
-        />
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <OperationalTabs
-                :model-value="requests.tab"
-                :tabs="tabs"
-                label="Request status"
-                class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-                @update:model-value="(tab) => visit({ tab })"
-            />
+            <ActionLink
+                href="/inventory"
+                variant="ghost"
+                class="-ml-3 min-h-11 text-[13px] text-muted-foreground"
+                ><ArrowLeft class="size-4" aria-hidden="true" />
+                Inventory</ActionLink
+            >
+            <span aria-hidden="true" class="text-muted-foreground">/</span>
+            <h1 class="text-[13px] font-semibold">Purchase requests</h1>
             <Button
                 v-if="requests.can.request"
                 type="button"
-                class="min-h-11 w-full sm:w-auto"
+                class="ms-auto min-h-11 lg:min-h-9"
                 data-testid="purchase-request-new"
                 @click="openSend"
                 >New request</Button
             >
-        </div>
+            <p class="w-full text-[12.5px] text-muted-foreground">
+                {{
+                    `Ask for stock at ${requests.branchName}. Another person turns a request into a draft purchase order, which then goes through the usual approval.`
+                }}
+            </p>
+        </header>
 
-        <p
-            v-if="!requests.requests.rows.length"
-            class="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
+        <div
+            class="grid min-w-0 items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_320px]"
+            data-testid="purchase-requests-layout"
         >
-            {{ emptyText[requests.tab] }}
-        </p>
-        <ul v-else class="space-y-3" aria-label="Purchase requests">
-            <li
-                v-for="request in requests.requests.rows"
-                :key="request.publicId"
-                class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
-                data-testid="purchase-request-card"
+            <aside
+                class="flex min-w-0 flex-col gap-1 rounded-xl bg-card p-3 shadow-card lg:row-span-2 xl:row-span-1"
+                aria-label="Purchase requests"
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <h2 class="font-semibold break-words">
-                            {{ request.number }}
-                        </h2>
-                        <p class="text-sm text-muted-foreground">
-                            {{ lineWord(request.lines.length) }} · to
-                            {{ request.location }}
-                        </p>
-                    </div>
-                    <StatusBadge
-                        :status="request.status"
-                        :label="statusLabel[request.status]"
-                        :tone="statusTone[request.status]"
-                    />
-                </div>
-                <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                    <div>
-                        <dt class="me-1 inline font-medium">Asked:</dt>
-                        <dd class="inline">
-                            {{ request.requestedOn }} by
-                            {{ request.requestedBy }}
-                        </dd>
-                    </div>
-                    <div v-if="request.preferredSupplier">
-                        <dt class="me-1 inline font-medium">
-                            Preferred supplier:
+                <OperationalTabs
+                    :model-value="requests.tab"
+                    :tabs="tabs"
+                    label="Request status"
+                    class="mb-2 min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
+                    @update:model-value="(tab) => visit({ tab })"
+                />
+                <p
+                    v-if="!requests.requests.rows.length"
+                    class="px-2 py-6 text-center text-[13px] text-muted-foreground"
+                >
+                    {{ emptyText[requests.tab] }}
+                </p>
+                <ul v-else class="flex flex-col gap-0.5">
+                    <li
+                        v-for="request in requests.requests.rows"
+                        :key="request.publicId"
+                    >
+                        <button
+                            type="button"
+                            class="flex min-h-11 w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selected?.publicId === request.publicId
+                                    ? 'bg-info-wash'
+                                    : ''
+                            "
+                            :aria-current="
+                                selected?.publicId === request.publicId
+                                    ? 'true'
+                                    : undefined
+                            "
+                            data-testid="purchase-request-row"
+                            @click="selectedId = request.publicId"
+                        >
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-medium break-words">{{
+                                    request.number
+                                }}</span>
+                                <span
+                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground"
+                                    ><StatusBadge
+                                        :status="request.status"
+                                        :label="statusLabel[request.status]"
+                                        :tone="statusTone[request.status]"
+                                    /><span
+                                        >{{ lineWord(request.lines.length) }} ·
+                                        to {{ request.location }}</span
+                                    ></span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <CompactPagination
+                    v-if="requests.requests.lastPage > 1"
+                    :current-page="requests.requests.page"
+                    :last-page="requests.requests.lastPage"
+                    :total="requests.requests.total"
+                    @change="(page) => visit({ tab: requests.tab, page })"
+                />
+            </aside>
+
+            <div class="flex min-w-0 flex-col gap-4">
+                <dl
+                    class="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                    data-testid="purchase-request-strip"
+                >
+                    <div
+                        v-for="tab in tabs"
+                        :key="tab.value"
+                        class="flex min-h-11 flex-col-reverse justify-end rounded-xl bg-card px-3.5 py-2.5 shadow-card"
+                        :class="
+                            tab.value === requests.tab
+                                ? 'ring-1 ring-accent-blue'
+                                : ''
+                        "
+                    >
+                        <dt class="text-[12.5px] text-muted-foreground">
+                            {{ tab.label }}
                         </dt>
-                        <dd class="inline break-words">
-                            {{ request.preferredSupplier.name }}
-                        </dd>
-                    </div>
-                    <div v-if="request.decidedOn" class="sm:col-span-2">
-                        <dt class="me-1 inline font-medium">
-                            {{ statusLabel[request.status] }}:
-                        </dt>
-                        <dd class="inline">
-                            {{ request.decidedOn }} by {{ request.decidedBy
-                            }}<template v-if="request.rejectReason">
-                                ·
-                                {{
-                                    rejectReasons[request.rejectReason] ??
-                                    request.rejectReason
-                                }}</template
-                            >
-                        </dd>
-                    </div>
-                    <div v-if="request.order" class="sm:col-span-2">
-                        <dt class="me-1 inline font-medium">Draft order:</dt>
-                        <dd class="inline">
-                            {{ request.order.number }}
+                        <dd
+                            class="text-lg font-semibold tracking-tight tabular-nums"
+                        >
+                            {{ tab.count }}
                         </dd>
                     </div>
                 </dl>
-                <table class="w-full text-sm">
-                    <caption class="sr-only">
-                        Lines of
-                        {{
-                            request.number
-                        }}
-                    </caption>
-                    <thead>
-                        <tr
-                            class="border-b text-left text-[13px] text-muted-foreground"
+
+                <p
+                    v-if="!requests.requests.rows.length"
+                    class="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
+                >
+                    {{ emptyText[requests.tab] }}
+                </p>
+                <section
+                    v-for="request in selectedList"
+                    :key="request.publicId"
+                    class="flex min-w-0 flex-col gap-1 rounded-xl bg-card px-3.5 pt-4 pb-2.5 shadow-card"
+                    data-testid="purchase-request-card"
+                    :aria-label="request.number"
+                >
+                    <div class="mx-1.5 flex flex-wrap items-center gap-2.5">
+                        <h2
+                            class="text-lg font-semibold tracking-tight break-words"
                         >
-                            <th scope="col" class="py-1 pr-2 font-medium">
-                                Item
-                            </th>
-                            <th
-                                scope="col"
-                                class="py-1 pr-2 text-right font-medium"
+                            {{ request.number }} · {{ request.location }}
+                        </h2>
+                        <StatusBadge
+                            :status="request.status"
+                            :label="statusLabel[request.status]"
+                            :tone="statusTone[request.status]"
+                        />
+                    </div>
+                    <dl
+                        class="mx-1.5 mb-2.5 flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px] text-muted-foreground"
+                    >
+                        <div>
+                            <dt class="me-1 inline font-medium">Asked:</dt>
+                            <dd class="inline">
+                                {{ request.requestedOn }} by
+                                {{ request.requestedBy }}
+                            </dd>
+                        </div>
+                        <div v-if="request.preferredSupplier">
+                            <dt class="me-1 inline font-medium">
+                                Preferred supplier:
+                            </dt>
+                            <dd class="inline break-words">
+                                {{ request.preferredSupplier.name }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <table class="w-full text-sm">
+                        <caption class="sr-only">
+                            Lines of
+                            {{
+                                request.number
+                            }}
+                        </caption>
+                        <thead>
+                            <tr
+                                class="text-left text-[12.5px] text-muted-foreground"
                             >
-                                Asked
-                            </th>
-                            <th
-                                v-if="request.status === 'converted'"
-                                scope="col"
-                                class="py-1 text-right font-medium"
-                            >
-                                Ordered
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="line in request.lines"
-                            :key="line.id"
-                            class="border-b align-top last:border-0"
-                        >
-                            <td class="py-1 pr-2 break-words">
-                                {{ line.sku }} · {{ line.item }}
-                                <span
-                                    v-if="line.note"
-                                    class="block text-muted-foreground"
-                                    >{{ line.note }}</span
+                                <th
+                                    scope="col"
+                                    class="px-2.5 py-1 font-semibold"
                                 >
-                            </td>
-                            <td
-                                class="py-1 pr-2 text-right whitespace-nowrap tabular-nums"
+                                    Item
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="w-28 px-2.5 py-1 text-right font-semibold"
+                                >
+                                    Asked
+                                </th>
+                                <th
+                                    v-if="request.status === 'converted'"
+                                    scope="col"
+                                    class="w-28 px-2.5 py-1 text-right font-semibold"
+                                >
+                                    Ordered
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="line in request.lines"
+                                :key="line.id"
+                                class="border-b border-border align-top last:border-0"
                             >
-                                {{ line.asked }} {{ line.stockUnit }}
-                            </td>
-                            <td
-                                v-if="request.status === 'converted'"
-                                class="py-1 text-right whitespace-nowrap tabular-nums"
-                            >
-                                {{
-                                    line.converted === '0'
-                                        ? 'Left out'
-                                        : `${line.converted} ${line.stockUnit}`
-                                }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
+                                <td class="min-h-11 px-2.5 py-2 break-words">
+                                    <span class="block font-medium">{{
+                                        line.item
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ line.sku
+                                        }}<template v-if="line.note">
+                                            · {{ line.note }}</template
+                                        ></span
+                                    >
+                                </td>
+                                <td
+                                    class="px-2.5 py-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ line.asked }} {{ line.stockUnit }}
+                                </td>
+                                <td
+                                    v-if="request.status === 'converted'"
+                                    class="px-2.5 py-2 text-right font-semibold whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        line.converted === '0'
+                                            ? 'Left out'
+                                            : `${line.converted} ${line.stockUnit}`
+                                    }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <p
+                        class="px-2.5 pt-3 pb-1 text-right text-muted-foreground"
+                    >
+                        {{ lineWord(request.lines.length) }}
+                    </p>
+                </section>
+            </div>
+
+            <aside
+                v-for="request in selectedList"
+                :key="`review-${request.publicId}`"
+                class="flex min-w-0 flex-col gap-3.5 lg:col-start-2 xl:col-start-auto"
+                aria-label="Review"
+            >
+                <section
+                    class="flex flex-col gap-2.5 rounded-xl bg-card px-4 py-4 shadow-card"
+                >
+                    <h2 class="text-[17px] font-semibold tracking-tight">
+                        {{ statusLabel[request.status] }}
+                    </h2>
+                    <dl class="flex flex-col gap-1 text-sm">
+                        <div class="flex min-h-11 flex-col justify-center">
+                            <dt class="font-medium">Asked:</dt>
+                            <dd class="text-[12.5px] text-muted-foreground">
+                                {{ request.requestedOn }} by
+                                {{ request.requestedBy }}
+                            </dd>
+                        </div>
+                        <div
+                            v-if="request.decidedOn"
+                            class="flex min-h-11 flex-col justify-center"
+                        >
+                            <dt class="font-medium">
+                                {{ statusLabel[request.status] }}:
+                            </dt>
+                            <dd class="text-[12.5px] text-muted-foreground">
+                                {{ request.decidedOn }} by {{ request.decidedBy
+                                }}<template v-if="request.rejectReason">
+                                    ·
+                                    {{
+                                        rejectReasons[request.rejectReason] ??
+                                        request.rejectReason
+                                    }}</template
+                                >
+                            </dd>
+                        </div>
+                        <div
+                            v-if="request.order"
+                            class="flex min-h-11 flex-col justify-center"
+                        >
+                            <dt class="font-medium">Draft order:</dt>
+                            <dd class="text-[12.5px] text-muted-foreground">
+                                {{ request.order.number }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
                 <div
                     v-if="request.status === 'waiting'"
-                    class="flex flex-wrap items-center gap-2"
+                    class="flex flex-wrap items-center gap-2.5"
                 >
                     <Button
                         v-if="request.requestedByYou && requests.can.request"
                         type="button"
                         variant="outline"
-                        class="min-h-11 lg:min-h-9"
+                        class="min-h-11 flex-1"
                         :disabled="busy"
                         :aria-label="`Withdraw ${request.number}`"
                         @click="
@@ -617,7 +761,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                     <template v-if="requests.can.review">
                         <p
                             v-if="request.requestedByYou"
-                            class="text-sm text-muted-foreground"
+                            class="w-full text-[12.5px] text-muted-foreground"
                             data-testid="purchase-request-own"
                         >
                             You sent this request, so another person must review
@@ -626,31 +770,24 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                         <template v-else>
                             <Button
                                 type="button"
-                                class="min-h-11 lg:min-h-9"
-                                :aria-label="`Convert ${request.number} into a draft purchase order`"
-                                @click="openConvert(request)"
-                                >Convert to draft order</Button
-                            >
-                            <Button
-                                type="button"
                                 variant="outline"
-                                class="min-h-11 lg:min-h-9"
+                                class="min-h-11 flex-1"
                                 :aria-label="`Reject ${request.number}`"
                                 @click="openReject(request)"
                                 >Reject</Button
                             >
+                            <Button
+                                type="button"
+                                class="min-h-12 flex-[2] text-[15px]"
+                                :aria-label="`Convert ${request.number} into a draft purchase order`"
+                                @click="openConvert(request)"
+                                >Convert to draft order</Button
+                            >
                         </template>
                     </template>
                 </div>
-            </li>
-        </ul>
-        <CompactPagination
-            v-if="requests.requests.lastPage > 1"
-            :current-page="requests.requests.page"
-            :last-page="requests.requests.lastPage"
-            :total="requests.requests.total"
-            @change="(page) => visit({ tab: requests.tab, page })"
-        />
+            </aside>
+        </div>
 
         <Dialog v-model:open="sendOpen">
             <DialogContent

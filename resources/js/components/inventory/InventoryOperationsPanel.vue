@@ -367,6 +367,26 @@ const purchaseOrderStatusLabel = (row: DocumentRow) =>
 /** "40 unit" for a quantity in the line's stock unit, without trailing zeros. */
 const lineQuantity = (value: string | null | undefined, unit?: string) =>
     `${trimQuantity(value ?? '0')}${unit ? ` ${unit}` : ''}`;
+// Clean Look stage 3: the list picks the order or transfer shown beside it. Every row stays mounted (v-show), so
+// typed receipt and dispatch fields survive switching between rows.
+const pickedPurchaseOrderId = ref<string | null>(null);
+const selectedPurchaseOrderId = computed(
+    () =>
+        props.operations.purchaseOrders.find(
+            (row) => row.publicId === pickedPurchaseOrderId.value,
+        )?.publicId ??
+        props.operations.purchaseOrders[0]?.publicId ??
+        null,
+);
+const pickedStockRequestId = ref<string | null>(null);
+const selectedStockRequestId = computed(
+    () =>
+        props.operations.stockRequests.find(
+            (row) => row.publicId === pickedStockRequestId.value,
+        )?.publicId ??
+        props.operations.stockRequests[0]?.publicId ??
+        null,
+);
 const canRequest = (
     row: DocumentRow,
     action: 'decide' | 'dispatch' | 'receive',
@@ -918,103 +938,72 @@ const saveReorder = () =>
             </div>
         </div>
 
-        <div class="grid gap-4 xl:grid-cols-2">
-            <section class="space-y-3 rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Purchase Orders & Receiving</h3>
-                <form
-                    v-if="operations.permissions.createPurchaseOrders"
-                    class="grid gap-2 sm:grid-cols-2"
-                    @submit.prevent="createPurchaseOrder"
+        <div class="flex min-w-0 flex-col gap-4">
+            <section
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                data-testid="po-layout"
+            >
+                <h3
+                    class="col-span-full text-[17px] font-semibold tracking-tight"
                 >
-                    <InventorySearchSelect
-                        v-model="purchaseOrder.supplier"
-                        label="Supplier"
-                        :options="supplierOptions"
-                        kind="suppliers"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <InventorySearchSelect
-                        v-model="purchaseOrder.destination"
-                        label="Destination"
-                        :options="locationOptions"
-                        kind="locations"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <p
-                        id="po-estimate-help"
-                        class="text-[12.5px] text-muted-foreground sm:col-span-2"
+                    Purchase Orders & Receiving
+                </h3>
+                <ul
+                    v-if="operations.purchaseOrders.length"
+                    class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
+                    aria-label="Purchase Orders"
+                >
+                    <li
+                        v-for="row in operations.purchaseOrders"
+                        :key="`po-pick-${row.publicId}`"
                     >
-                        Estimated cost is for one stock unit (for example one
-                        tablet), not one box.
-                    </p>
-                    <fieldset
-                        v-for="(line, index) in purchaseOrder.lines"
-                        :key="line.key"
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
-                    >
-                        <legend class="px-1 text-[13px] font-semibold">
-                            Order line {{ index + 1 }}
-                        </legend>
-                        <InventorySearchSelect
-                            v-model="line.sku"
-                            :label="`SKU ${index + 1}`"
-                            :options="skuOptions"
-                            kind="skus"
-                            context="operations"
-                            :expected-branch-id="operations.expectedBranchId"
-                        />
-                        <Input
-                            v-model="line.quantity"
-                            :aria-label="`Ordered quantity ${index + 1}`"
-                            placeholder="Quantity"
-                            inputmode="decimal"
-                            required
-                        />
-                        <Input
-                            v-model="line.estimatedUnitCostRm"
-                            :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
-                            aria-describedby="po-estimate-help"
-                            placeholder="Estimated cost per stock unit (RM)"
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            step="0.01"
-                        />
-                        <Button
+                        <button
                             type="button"
-                            size="sm"
-                            variant="ghost"
-                            :disabled="purchaseOrder.lines.length === 1"
-                            @click="removePurchaseOrderLine(index)"
-                            >Remove</Button
+                            class="flex min-h-11 w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedPurchaseOrderId === row.publicId
+                                    ? 'bg-info-wash'
+                                    : ''
+                            "
+                            :aria-current="
+                                selectedPurchaseOrderId === row.publicId
+                                    ? 'true'
+                                    : undefined
+                            "
+                            data-testid="po-pick"
+                            @click="pickedPurchaseOrderId = row.publicId"
                         >
-                    </fieldset>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        :disabled="busy"
-                        @click="addPurchaseOrderLine"
-                        >Add PO line</Button
-                    >
-                    <Button type="submit" :disabled="busy" class="sm:col-span-2"
-                        >Create PO draft</Button
-                    >
-                </form>
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-medium break-words"
+                                    >{{ row.number }} · {{ row.supplier }}</span
+                                >
+                                <span
+                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] break-words text-muted-foreground"
+                                    ><StatusBadge
+                                        :status="row.status"
+                                        :label="purchaseOrderStatusLabel(row)"
+                                    /><span>{{ row.destination }}</span></span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
                 <article
                     v-for="row in operations.purchaseOrders"
+                    v-show="selectedPurchaseOrderId === row.publicId"
                     :key="row.publicId"
-                    class="space-y-2 rounded-[10px] border p-3"
+                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-mono text-sm">{{ row.number }}</span
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span
+                            class="text-lg font-semibold tracking-tight break-words"
+                            >{{ row.number }}</span
                         ><StatusBadge
                             :status="row.status"
                             :label="purchaseOrderStatusLabel(row)"
                         />
                     </div>
-                    <p class="text-sm">
+                    <p class="text-[12.5px] text-muted-foreground">
                         {{ row.supplier }} → {{ row.destination }}
                     </p>
                     <p
@@ -1027,7 +1016,7 @@ const saveReorder = () =>
                     <p
                         v-for="line in row.lines"
                         :key="line.publicId"
-                        class="text-[12.5px] text-muted-foreground"
+                        class="flex min-h-11 flex-wrap items-center gap-x-1 border-b border-border px-1 py-2 text-[12.5px] text-muted-foreground last-of-type:border-0"
                         data-testid="po-line-progress"
                     >
                         <span class="text-foreground">{{
@@ -1104,7 +1093,99 @@ const saveReorder = () =>
                             >Update draft</Button
                         >
                     </form>
-                    <div class="flex flex-wrap gap-2">
+                    <form
+                        v-if="canPurchase(row, 'receive')"
+                        class="space-y-2"
+                        @submit.prevent="confirmPurchaseOrderReceipt(row)"
+                    >
+                        <label class="grid gap-1 text-sm"
+                            >Delivery note or supplier invoice reference
+                            (required)
+                            <Input
+                                v-model="deliveryReferences[row.publicId]"
+                                required
+                                maxlength="120"
+                                class="min-h-11"
+                                :aria-label="`${row.number} delivery reference`"
+                            />
+                        </label>
+                        <fieldset
+                            v-for="line in row.lines"
+                            :key="line.publicId"
+                            class="grid items-start gap-2 rounded-lg border p-2 sm:grid-cols-2"
+                        >
+                            <legend class="px-1 text-[13px] font-semibold">
+                                {{ line.sku }} · {{ line.receivedQuantity }}/{{
+                                    line.orderedQuantity
+                                }}
+                                · Base stock unit: {{ line.stockUnit }}
+                            </legend>
+                            <label class="grid min-w-0 gap-1 text-xs"
+                                >Batch number (required)
+                                <Input
+                                    v-model="receipt[line.publicId].batchNumber"
+                                    :aria-label="`${line.sku} received batch number`"
+                            /></label>
+                            <label class="grid min-w-0 gap-1 text-xs"
+                                >Expiry date (required)
+                                <DateField
+                                    v-model="receipt[line.publicId].expiryDate"
+                                    :aria-label="`${line.sku} expiry date`"
+                                    :echo="false"
+                            /></label>
+                            <label class="grid min-w-0 gap-1 text-xs"
+                                >Quantity this receipt ({{ line.stockUnit }},
+                                required)
+                                <Input
+                                    v-model="receipt[line.publicId].quantity"
+                                    :aria-label="`${line.sku} quantity this receipt`"
+                                    inputmode="decimal"
+                            /></label>
+                            <div class="grid min-w-0 gap-1">
+                                <label class="grid min-w-0 gap-1 text-xs"
+                                    >Total paid for this batch (RM, optional)
+                                    <Input
+                                        v-model="
+                                            receipt[line.publicId].costTotalRm
+                                        "
+                                        :aria-label="`${line.sku} total paid for this batch RM`"
+                                        :aria-describedby="`${line.publicId}-cost-help`"
+                                        placeholder="0.00"
+                                        type="number"
+                                        inputmode="decimal"
+                                        min="0"
+                                        step="0.01"
+                                /></label>
+                                <p
+                                    :id="`${line.publicId}-cost-help`"
+                                    class="text-[12.5px] text-muted-foreground"
+                                >
+                                    From the supplier invoice. Leave blank to
+                                    use the order's estimate.
+                                </p>
+                            </div>
+                        </fieldset>
+                        <Button type="submit" :disabled="busy"
+                            >Post receipt</Button
+                        >
+                    </form>
+                    <VerifiedReceivingForm
+                        v-if="canPurchase(row, 'receive')"
+                        :row="row"
+                        :branch-id="operations.expectedBranchId"
+                        :nonce="receiptMemoryContext.sessionNonce"
+                    />
+                </article>
+                <aside
+                    v-for="row in operations.purchaseOrders"
+                    v-show="selectedPurchaseOrderId === row.publicId"
+                    :key="`po-actions-${row.publicId}`"
+                    class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
+                    :aria-label="`${row.number} actions`"
+                >
+                    <div
+                        class="flex flex-wrap gap-2.5 rounded-[10px] border border-border p-3.5 empty:hidden"
+                    >
                         <Button
                             v-if="canPurchase(row, 'submit')"
                             size="sm"
@@ -1199,129 +1280,46 @@ const saveReorder = () =>
                             >Close</Button
                         >
                     </div>
-                    <form
-                        v-if="canPurchase(row, 'receive')"
-                        class="space-y-2"
-                        @submit.prevent="confirmPurchaseOrderReceipt(row)"
-                    >
-                        <label class="grid gap-1 text-sm"
-                            >Delivery note or supplier invoice reference
-                            (required)
-                            <Input
-                                v-model="deliveryReferences[row.publicId]"
-                                required
-                                maxlength="120"
-                                class="min-h-11"
-                                :aria-label="`${row.number} delivery reference`"
-                            />
-                        </label>
-                        <fieldset
-                            v-for="line in row.lines"
-                            :key="line.publicId"
-                            class="grid items-start gap-2 rounded-lg border p-2 sm:grid-cols-2"
-                        >
-                            <legend class="px-1 text-[13px] font-semibold">
-                                {{ line.sku }} · {{ line.receivedQuantity }}/{{
-                                    line.orderedQuantity
-                                }}
-                                · Base stock unit: {{ line.stockUnit }}
-                            </legend>
-                            <label class="grid min-w-0 gap-1 text-xs"
-                                >Batch number (required)
-                                <Input
-                                    v-model="receipt[line.publicId].batchNumber"
-                                    :aria-label="`${line.sku} received batch number`"
-                            /></label>
-                            <label class="grid min-w-0 gap-1 text-xs"
-                                >Expiry date (required)
-                                <DateField
-                                    v-model="receipt[line.publicId].expiryDate"
-                                    :aria-label="`${line.sku} expiry date`"
-                                    :echo="false"
-                            /></label>
-                            <label class="grid min-w-0 gap-1 text-xs"
-                                >Quantity this receipt ({{ line.stockUnit }},
-                                required)
-                                <Input
-                                    v-model="receipt[line.publicId].quantity"
-                                    :aria-label="`${line.sku} quantity this receipt`"
-                                    inputmode="decimal"
-                            /></label>
-                            <div class="grid min-w-0 gap-1">
-                                <label class="grid min-w-0 gap-1 text-xs"
-                                    >Total paid for this batch (RM, optional)
-                                    <Input
-                                        v-model="
-                                            receipt[line.publicId].costTotalRm
-                                        "
-                                        :aria-label="`${line.sku} total paid for this batch RM`"
-                                        :aria-describedby="`${line.publicId}-cost-help`"
-                                        placeholder="0.00"
-                                        type="number"
-                                        inputmode="decimal"
-                                        min="0"
-                                        step="0.01"
-                                /></label>
-                                <p
-                                    :id="`${line.publicId}-cost-help`"
-                                    class="text-[12.5px] text-muted-foreground"
-                                >
-                                    From the supplier invoice. Leave blank to
-                                    use the order's estimate.
-                                </p>
-                            </div>
-                        </fieldset>
-                        <Button type="submit" :disabled="busy"
-                            >Post receipt</Button
-                        >
-                    </form>
-                    <VerifiedReceivingForm
-                        v-if="canPurchase(row, 'receive')"
-                        :row="row"
-                        :branch-id="operations.expectedBranchId"
-                        :nonce="receiptMemoryContext.sessionNonce"
-                    />
-                </article>
-                <ReceivingReviews
-                    :branch-id="operations.expectedBranchId"
-                    :nonce="receiptMemoryContext.sessionNonce"
-                />
-            </section>
-
-            <section class="space-y-3 rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Stock Requests & Transfers</h3>
+                </aside>
                 <form
-                    v-if="operations.permissions.createRequests"
-                    class="grid gap-2 sm:grid-cols-2"
-                    @submit.prevent="createStockRequest"
+                    v-if="operations.permissions.createPurchaseOrders"
+                    class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
+                    @submit.prevent="createPurchaseOrder"
                 >
                     <InventorySearchSelect
-                        v-model="stockRequest.source"
-                        label="Source location"
-                        :options="locationOptions"
-                        kind="locations"
+                        v-model="purchaseOrder.supplier"
+                        label="Supplier"
+                        :options="supplierOptions"
+                        kind="suppliers"
                         context="operations"
                         :expected-branch-id="operations.expectedBranchId"
                     />
                     <InventorySearchSelect
-                        v-model="stockRequest.destination"
-                        label="Destination location"
+                        v-model="purchaseOrder.destination"
+                        label="Destination"
                         :options="locationOptions"
                         kind="locations"
                         context="operations"
                         :expected-branch-id="operations.expectedBranchId"
                     />
+                    <p
+                        id="po-estimate-help"
+                        class="text-[12.5px] text-muted-foreground sm:col-span-2"
+                    >
+                        Estimated cost is for one stock unit (for example one
+                        tablet), not one box.
+                    </p>
                     <fieldset
-                        v-for="(line, index) in stockRequest.lines"
+                        v-for="(line, index) in purchaseOrder.lines"
                         :key="line.key"
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_auto]"
+                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
                     >
                         <legend class="px-1 text-[13px] font-semibold">
-                            Request line {{ index + 1 }}
+                            Order line {{ index + 1 }}
                         </legend>
                         <InventorySearchSelect
                             v-model="line.sku"
-                            :label="`Requested SKU ${index + 1}`"
+                            :label="`SKU ${index + 1}`"
                             :options="skuOptions"
                             kind="skus"
                             context="operations"
@@ -1329,16 +1327,27 @@ const saveReorder = () =>
                         />
                         <Input
                             v-model="line.quantity"
-                            :aria-label="`Requested quantity ${index + 1}`"
+                            :aria-label="`Ordered quantity ${index + 1}`"
                             placeholder="Quantity"
+                            inputmode="decimal"
                             required
+                        />
+                        <Input
+                            v-model="line.estimatedUnitCostRm"
+                            :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
+                            aria-describedby="po-estimate-help"
+                            placeholder="Estimated cost per stock unit (RM)"
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="0.01"
                         />
                         <Button
                             type="button"
                             size="sm"
                             variant="ghost"
-                            :disabled="stockRequest.lines.length === 1"
-                            @click="removeStockRequestLine(index)"
+                            :disabled="purchaseOrder.lines.length === 1"
+                            @click="removePurchaseOrderLine(index)"
                             >Remove</Button
                         >
                     </fieldset>
@@ -1346,38 +1355,99 @@ const saveReorder = () =>
                         type="button"
                         variant="secondary"
                         :disabled="busy"
-                        @click="addStockRequestLine"
-                        >Add request line</Button
+                        @click="addPurchaseOrderLine"
+                        >Add PO line</Button
                     >
                     <Button type="submit" :disabled="busy" class="sm:col-span-2"
-                        >Submit stock request</Button
+                        >Create PO draft</Button
                     >
                 </form>
+                <ReceivingReviews
+                    class="col-span-full"
+                    :branch-id="operations.expectedBranchId"
+                    :nonce="receiptMemoryContext.sessionNonce"
+                />
+            </section>
+
+            <section
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)]"
+                data-testid="transfer-layout"
+            >
+                <h3
+                    class="col-span-full text-[17px] font-semibold tracking-tight"
+                >
+                    Stock Requests & Transfers
+                </h3>
+                <ul
+                    v-if="operations.stockRequests.length"
+                    class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5"
+                    aria-label="Stock Requests & Transfers"
+                >
+                    <li
+                        v-for="row in operations.stockRequests"
+                        :key="`transfer-pick-${row.publicId}`"
+                    >
+                        <button
+                            type="button"
+                            class="flex min-h-11 w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedStockRequestId === row.publicId
+                                    ? 'bg-info-wash'
+                                    : ''
+                            "
+                            :aria-current="
+                                selectedStockRequestId === row.publicId
+                                    ? 'true'
+                                    : undefined
+                            "
+                            data-testid="transfer-pick"
+                            @click="pickedStockRequestId = row.publicId"
+                        >
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-medium break-words">{{
+                                    row.number
+                                }}</span>
+                                <span
+                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] break-words text-muted-foreground"
+                                    ><StatusBadge :status="row.status" /><span
+                                        >{{ row.source }} →
+                                        {{ row.destination }}</span
+                                    ></span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
                 <article
                     v-for="row in operations.stockRequests"
+                    v-show="selectedStockRequestId === row.publicId"
                     :key="row.publicId"
-                    class="space-y-2 rounded-[10px] border p-3"
+                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-mono text-sm">{{ row.number }}</span
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span
+                            class="text-lg font-semibold tracking-tight break-words"
+                            >{{ row.number }}</span
                         ><StatusBadge :status="row.status" />
                     </div>
-                    <p class="text-sm">
+                    <p class="text-[12.5px] text-muted-foreground">
                         {{ row.source }} → {{ row.destination }}
                     </p>
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            v-if="canRequest(row, 'decide')"
-                            size="sm"
-                            @click="decideStockRequest(row, 'approve')"
-                            >Approve</Button
-                        >
+                    <div class="flex flex-wrap gap-2.5">
                         <Button
                             v-if="canRequest(row, 'decide')"
                             size="sm"
                             variant="secondary"
+                            class="min-h-11 lg:min-h-9"
                             @click="decideStockRequest(row, 'reject')"
                             >Reject</Button
+                        >
+                        <Button
+                            v-if="canRequest(row, 'decide')"
+                            size="sm"
+                            class="min-h-11 lg:min-h-9"
+                            @click="decideStockRequest(row, 'approve')"
+                            >Approve</Button
                         >
                     </div>
                     <TransferReceiptForm
@@ -1440,6 +1510,69 @@ const saveReorder = () =>
                         >
                     </form>
                 </article>
+                <form
+                    v-if="operations.permissions.createRequests"
+                    class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
+                    @submit.prevent="createStockRequest"
+                >
+                    <InventorySearchSelect
+                        v-model="stockRequest.source"
+                        label="Source location"
+                        :options="locationOptions"
+                        kind="locations"
+                        context="operations"
+                        :expected-branch-id="operations.expectedBranchId"
+                    />
+                    <InventorySearchSelect
+                        v-model="stockRequest.destination"
+                        label="Destination location"
+                        :options="locationOptions"
+                        kind="locations"
+                        context="operations"
+                        :expected-branch-id="operations.expectedBranchId"
+                    />
+                    <fieldset
+                        v-for="(line, index) in stockRequest.lines"
+                        :key="line.key"
+                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_auto]"
+                    >
+                        <legend class="px-1 text-[13px] font-semibold">
+                            Request line {{ index + 1 }}
+                        </legend>
+                        <InventorySearchSelect
+                            v-model="line.sku"
+                            :label="`Requested SKU ${index + 1}`"
+                            :options="skuOptions"
+                            kind="skus"
+                            context="operations"
+                            :expected-branch-id="operations.expectedBranchId"
+                        />
+                        <Input
+                            v-model="line.quantity"
+                            :aria-label="`Requested quantity ${index + 1}`"
+                            placeholder="Quantity"
+                            required
+                        />
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            :disabled="stockRequest.lines.length === 1"
+                            @click="removeStockRequestLine(index)"
+                            >Remove</Button
+                        >
+                    </fieldset>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        :disabled="busy"
+                        @click="addStockRequestLine"
+                        >Add request line</Button
+                    >
+                    <Button type="submit" :disabled="busy" class="sm:col-span-2"
+                        >Submit stock request</Button
+                    >
+                </form>
             </section>
         </div>
 
