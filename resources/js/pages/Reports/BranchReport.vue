@@ -1,14 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
-import {
-    computed,
-    nextTick,
-    onMounted,
-    ref,
-    watch,
-    onBeforeUnmount,
-} from 'vue';
+import { Head, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
+import ReportNav from '@/components/reports/ReportNav.vue';
+import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { PageFrame } from '@/components/ui/page-frame';
@@ -90,49 +85,6 @@ const stickyBase =
     "sticky left-0 z-10 after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-2 after:translate-x-full after:border-l after:border-border after:bg-gradient-to-r after:from-[color-mix(in_oklab,var(--foreground)_14%,transparent)] after:to-transparent after:content-['']";
 const stickyHead = `${stickyBase} bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]`;
 const stickyCell = `${stickyBase} bg-card transition-colors [tr:hover_&]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))]`;
-// Clean Look Stage 3: the report list beside the page. Built in the browser from the permissions the page already receives;
-// each link is an existing route and the server still decides who may open it.
-const reportLinks = computed(() => {
-    const granted: string[] =
-        (page.props.auth as { permissions?: string[] } | undefined)
-            ?.permissions ?? [];
-
-    return [
-        [
-            'Daily summary',
-            '/reports/daily-summary',
-            'reports.daily_summary.view.branch',
-        ],
-        [
-            'Transaction Detail',
-            '/reports/transactions',
-            'reports.transactions.view.branch',
-        ],
-        [
-            'Billing Detail',
-            '/reports/billing-detail',
-            'reports.patient_billing.view.branch',
-        ],
-        [
-            'Panel summary',
-            '/reports/panel-summary',
-            'reports.panel_summary.view.branch',
-        ],
-        [
-            'Stock movement summary',
-            '/reports/stock-movement',
-            'reports.stock_movement.view.branch',
-        ],
-        ['Panel invoices', '/panel-invoices', 'panel.invoices.export.branch'],
-        [
-            'Stock value and cost',
-            '/inventory/stock-value',
-            'inventory.valuation.view.organisation',
-        ],
-    ]
-        .filter(([, , permission]) => granted.includes(permission))
-        .map(([label, href]) => ({ label, href }));
-});
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -165,19 +117,7 @@ function clear() {
 }
 watch(() => props.branch.id, clear);
 watch(() => page.props.branchContext?.active?.id, clear);
-// A soft fade on the table's right edge while more columns wait off screen; it goes once the last column is reached.
-// The scroll box is inside the shared table component, so it is found from the wrapper and read on scroll.
-const tableBox = ref<HTMLElement | null>(null);
-const moreToRight = ref(false);
-function measureTable() {
-    const box = tableBox.value?.querySelector<HTMLElement>('.overflow-x-auto');
-    moreToRight.value =
-        !!box && box.scrollLeft + box.clientWidth < box.scrollWidth - 2;
-}
-watch(data, () => void nextTick(measureTable));
-onMounted(() => window.addEventListener('resize', measureTable));
 onBeforeUnmount(() => {
-    window.removeEventListener('resize', measureTable);
     alive.value = false;
     clear();
 });
@@ -306,25 +246,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
             :description="`${branch.name} · ${branch.timezone}`"
         />
         <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
-            <nav
-                v-if="reportLinks.length > 1"
-                aria-label="Reports"
-                class="-mx-4 flex gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] px-4 pb-1 2xl:mx-0 2xl:w-60 2xl:flex-none 2xl:flex-col 2xl:gap-0.5 2xl:overflow-visible 2xl:rounded-[14px] 2xl:bg-card 2xl:[mask-image:none] 2xl:p-3 2xl:shadow-card"
-            >
-                <Link
-                    v-for="link in reportLinks"
-                    :key="link.href"
-                    :href="link.href"
-                    :aria-current="link.href === endpoint ? 'page' : undefined"
-                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm whitespace-nowrap text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 2xl:rounded-xl"
-                    :class="
-                        link.href === endpoint
-                            ? 'bg-muted font-semibold'
-                            : 'font-medium'
-                    "
-                    >{{ link.label }}</Link
-                >
-            </nav>
+            <ReportNav />
             <div class="flex min-w-0 flex-1 flex-col gap-4">
                 <section
                     aria-label="Report filters"
@@ -442,11 +364,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </p>
                         </div>
                         <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
-                        <div
-                            ref="tableBox"
-                            class="relative"
-                            @scroll.capture="measureTable"
-                        >
+                        <ScrollFade>
                             <OperationalTable
                                 :label="`${title} table; scroll horizontally`"
                                 :columns="data.columns.length"
@@ -505,12 +423,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                     </tr>
                                 </template>
                             </OperationalTable>
-                            <div
-                                v-if="moreToRight"
-                                aria-hidden="true"
-                                class="pointer-events-none absolute inset-y-px right-px w-14 rounded-r-[14px] bg-gradient-to-l from-card to-transparent"
-                            />
-                        </div>
+                        </ScrollFade>
                         <p
                             v-if="endpoint === '/reports/stock-movement'"
                             class="text-sm text-muted-foreground"

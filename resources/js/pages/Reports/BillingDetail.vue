@@ -9,6 +9,7 @@ import {
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
 import ReportNav from '@/components/reports/ReportNav.vue';
+import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
@@ -328,7 +329,7 @@ function applyTime() {
                                     variant="outline"
                                     size="sm"
                                     :disabled="busy"
-                                    class="rounded-full border-dashed"
+                                    class="rounded-full"
                                     >Time · {{ draft.time_from }}–{{
                                         draft.time_to
                                     }}</Button
@@ -455,99 +456,109 @@ function applyTime() {
                                 if records change.
                             </p>
                         </div>
-                        <div
-                            class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
-                            tabindex="0"
-                            aria-label="Billing Detail table; scroll horizontally for settlement columns"
-                        >
-                            <table
-                                class="w-full min-w-[1200px] text-left text-sm"
+                        <ScrollFade>
+                            <div
+                                class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
+                                tabindex="0"
+                                aria-label="Billing Detail table; scroll horizontally for settlement columns"
                             >
-                                <thead
-                                    class="bg-card-quiet text-[13px] font-semibold text-muted-foreground"
+                                <table
+                                    class="w-full min-w-[1200px] text-left text-sm"
                                 >
-                                    <tr>
-                                        <th class="p-3">#</th>
-                                        <th class="p-3">Local finalisation</th>
-                                        <th class="p-3">Patient</th>
-                                        <th class="p-3">Visit / Invoice</th>
-                                        <th class="p-3">
-                                            Payment methods (net MYR)
-                                        </th>
-                                        <th
-                                            v-for="column in columns"
-                                            :key="column.key"
-                                            class="p-3 text-right"
-                                        >
-                                            {{ column.label }} (MYR)
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody class="bg-card">
-                                    <tr
-                                        v-for="row in data.rows"
-                                        :key="row.invoiceNumber"
-                                        class="border-t"
+                                    <thead
+                                        class="bg-card-quiet text-[13px] font-semibold text-muted-foreground"
                                     >
-                                        <td class="p-3">{{ row.number }}</td>
-                                        <td class="p-3 whitespace-nowrap">
-                                            {{ row.finalizedAt }}
-                                        </td>
-                                        <td class="p-3">
-                                            <span class="block font-medium">{{
-                                                row.patientName
-                                            }}</span
-                                            ><span
-                                                class="text-xs text-muted-foreground"
-                                                >{{ row.patientNumber }}</span
+                                        <tr>
+                                            <th class="p-3">#</th>
+                                            <th class="p-3">
+                                                Local finalisation
+                                            </th>
+                                            <th class="p-3">Patient</th>
+                                            <th class="p-3">Visit / Invoice</th>
+                                            <th class="p-3">
+                                                Payment methods (net MYR)
+                                            </th>
+                                            <th
+                                                v-for="column in columns"
+                                                :key="column.key"
+                                                class="p-3 text-right"
                                             >
-                                        </td>
-                                        <td class="p-3">
-                                            <span class="block">{{
-                                                row.invoiceNumber
-                                            }}</span
-                                            ><span
-                                                class="text-xs text-muted-foreground"
-                                                >{{ row.visitNumber }}</span
-                                            >
-                                        </td>
-                                        <td class="p-3">
-                                            <p
-                                                v-for="method in row.methods"
-                                                :key="method.id"
-                                            >
-                                                {{ method.name }}:
-                                                {{ money(method.amountSen) }}
-                                            </p>
-                                            <span v-if="!row.methods.length"
-                                                >—</span
-                                            >
-                                        </td>
-                                        <td
-                                            v-for="column in columns"
-                                            :key="column.key"
-                                            class="p-3 text-right tabular-nums"
+                                                {{ column.label }} (MYR)
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="bg-card">
+                                        <tr
+                                            v-for="row in data.rows"
+                                            :key="row.invoiceNumber"
+                                            class="border-t"
                                         >
-                                            {{
-                                                shown(
-                                                    column.key,
-                                                    row[column.key],
-                                                )
-                                            }}
-                                        </td>
-                                    </tr>
-                                    <tr v-if="!data.rows.length">
-                                        <td
-                                            colspan="10"
-                                            class="p-6 text-center text-muted-foreground"
-                                        >
-                                            No finalised invoices match these
-                                            filters.
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                                            <td class="p-3">
+                                                {{ row.number }}
+                                            </td>
+                                            <td class="p-3 whitespace-nowrap">
+                                                {{ row.finalizedAt }}
+                                            </td>
+                                            <td class="p-3">
+                                                <span
+                                                    class="block font-medium"
+                                                    >{{ row.patientName }}</span
+                                                ><span
+                                                    class="text-xs text-muted-foreground"
+                                                    >{{
+                                                        row.patientNumber
+                                                    }}</span
+                                                >
+                                            </td>
+                                            <td class="p-3">
+                                                <span class="block">{{
+                                                    row.invoiceNumber
+                                                }}</span
+                                                ><span
+                                                    class="text-xs text-muted-foreground"
+                                                    >{{ row.visitNumber }}</span
+                                                >
+                                            </td>
+                                            <td class="p-3">
+                                                <p
+                                                    v-for="method in row.methods"
+                                                    :key="method.id"
+                                                >
+                                                    {{ method.name }}:
+                                                    {{
+                                                        money(method.amountSen)
+                                                    }}
+                                                </p>
+                                                <span v-if="!row.methods.length"
+                                                    >—</span
+                                                >
+                                            </td>
+                                            <td
+                                                v-for="column in columns"
+                                                :key="column.key"
+                                                class="p-3 text-right tabular-nums"
+                                            >
+                                                {{
+                                                    shown(
+                                                        column.key,
+                                                        row[column.key],
+                                                    )
+                                                }}
+                                            </td>
+                                        </tr>
+                                        <tr v-if="!data.rows.length">
+                                            <td
+                                                colspan="10"
+                                                class="p-6 text-center text-muted-foreground"
+                                            >
+                                                No finalised invoices match
+                                                these filters.
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </ScrollFade>
                         <nav
                             aria-label="Report pages"
                             class="flex flex-wrap items-center justify-between gap-3"
@@ -577,11 +588,19 @@ function applyTime() {
                     Choose a period and run the report. Patient rows are not
                     loaded automatically.
                 </p>
-                <section
-                    class="rounded-[14px] border bg-card px-4 py-3 text-[13px] text-muted-foreground shadow-card"
+                <details
+                    class="rounded-[14px] border bg-card px-4 py-3 text-[13px] shadow-card"
+                    data-testid="report-basis"
                 >
-                    {{ basis }}
-                </section>
+                    <summary
+                        class="cursor-pointer font-medium marker:text-muted-foreground"
+                    >
+                        How this report counts
+                    </summary>
+                    <p class="mt-2 max-w-prose text-muted-foreground">
+                        {{ basis }}
+                    </p>
+                </details>
             </div>
         </div>
     </PageFrame>
