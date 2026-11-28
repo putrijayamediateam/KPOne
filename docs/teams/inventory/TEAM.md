@@ -133,8 +133,8 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
 | DD tiles | Inventory summary tiles (SKUs with stock, Total batches, Expired batches) stay in one row at every width, sentence case; fits 320 px | #633 (in batch #634) |
 | CL2-STOCK-A | Clean Look Stage 2, restyled in place (classes only): Inventory hub, the hub's operations panel outside the purchasing and transfer sections, Stock health, Stock count and Write-off, Batch holds, Recalls, Treatment room usage, Controlled register and its detail, Stock review | #1270, merged 27 Nov as `228446747` |
 | CL2-STOCK-A2 | Clean Look for Pilot readiness, Medicine sales and the difference row menu (classes only) | #1275, merged 27 Nov as `d4a42f8a5` |
-| CL3-STOCK-A | Clean Look Stage 3, laid out like the demo (layout, structure and component choice only): Stock health, Stock count and Write-off, Batch holds, Recalls, Treatment room usage, Controlled register and its detail, Stock review, Pilot readiness, Medicine sales | #1353, #1354, #1360, #1370, #1374, #1376, #1383, #1386, #1390, #1400; open on 28 Nov (see section 7) |
-| CL3-STOCK-A follow-ups | Daniel's review notes on Stock health, Stock count, Batch holds and Treatment room usage | #1405, open on 28 Nov; contains #1353, #1354, #1360 and #1374 (see section 7) |
+| CL3-STOCK-A | Clean Look Stage 3, laid out like the demo (layout, structure and component choice only): Stock health, Stock count and Write-off, Batch holds, Recalls, Treatment room usage, Controlled register and its detail, Stock review, Pilot readiness, Medicine sales | #1353, #1354, #1360 and #1374 merged 28 Nov through #1405 (`21e6c71c`); #1370, #1376, #1383, #1386, #1390 and #1400 open on 28 Nov, 22:55 UTC (see section 7) |
+| CL3-STOCK-A follow-ups | Daniel's review notes on Stock health, Stock count, Batch holds and Treatment room usage | #1405, merged 28 Nov as `21e6c71c`, carrying #1353, #1354, #1360 and #1374 (see section 7) |
 
 ## 6. Owner decisions already made (never ask again)
 
@@ -434,19 +434,19 @@ stock session owns the hub (#1327), purchasing, POs, RFQ, receiving, supplier in
 reorder suggestions, transfers, SKUs and the opening import. Stock-a also built a hub before seeing #1327; it was
 dropped and never pushed.
 
-| PR | Branch @ head | Page and layout | Demo page | State (28 Nov, 16:15 UTC) |
+| PR | Branch @ head | Page and layout | Demo page | State (28 Nov, 22:55 UTC) |
 |---|---|---|---|---|
-| #1353 | `feature/cl3-stock-health` @ `1f06ec58` | Stock health: summary strip, one list card with search and period buttons, the demo's five columns from lg, measures card in a side panel | `StockHealth` | Daniel OK; merges through #1405 |
-| #1354 | `feature/cl3-stock-count` @ `2cf1cbd6` | Stock count and Write-off: three columns from xl (counts due and targets / search and cases / controls and scan); write-off two columns | `StockCount`, `WriteOff` | Daniel OK; merges through #1405 |
-| #1360 | `feature/cl3-stock-holds` @ `a3df2d8b` | Batch holds: one list card with divided rows, rules in a side panel | `BatchHolds` | Daniel OK; merges through #1405 |
+| #1353 | `feature/cl3-stock-health` @ `1f06ec58` | Stock health: summary strip, one list card with search and period buttons, the demo's five columns from lg, measures card in a side panel | `StockHealth` | Daniel OK. **Merged** 28 Nov 2026, 22:53 UTC, through #1405 (`21e6c71c`) |
+| #1354 | `feature/cl3-stock-count` @ `2cf1cbd6` | Stock count and Write-off: three columns from xl (counts due and targets / search and cases / controls and scan); write-off two columns | `StockCount`, `WriteOff` | Daniel OK. **Merged** 28 Nov 2026, 22:53 UTC, through #1405 (`21e6c71c`) |
+| #1360 | `feature/cl3-stock-holds` @ `a3df2d8b` | Batch holds: one list card with divided rows, rules in a side panel | `BatchHolds` | Daniel OK. **Merged** 28 Nov 2026, 22:53 UTC, through #1405 (`21e6c71c`) |
 | #1370 | `feature/cl3-stock-recalls` @ `f5de705c` | Recalls: from xl a recall list and the chosen recall's card beside it (browser state only) | `Recalls` | Daniel OK; auto-merge |
-| #1374 | `feature/cl3-stock-usage` @ `86ea8b8e` | Treatment room usage: three columns (stock / entries / rules) | `TreatmentUsage` | Daniel OK; merges through #1405 |
+| #1374 | `feature/cl3-stock-usage` @ `86ea8b8e` | Treatment room usage: three columns (stock / entries / rules) | `TreatmentUsage` | Daniel OK. **Merged** 28 Nov 2026, 22:53 UTC, through #1405 (`21e6c71c`) |
 | #1376 | `feature/cl3-stock-controlled` @ `74d9089e` | Controlled register list: one card, how a check works in a side panel | `ControlledRegister` (list) | Daniel OK; auto-merge |
 | #1383 | `feature/cl3-stock-review` @ `08a5baa8` | Stock review: tiles from the list totals, cards with divided rows, note in a side panel (no own demo page; follows Stock "Expiring and held") | `Stock` | Daniel OK; auto-merge |
 | #1386 | `feature/cl3-stock-readiness` @ `44a6b384` | Pilot readiness: two columns, import link and rules in a side panel | `PilotReadiness` | Daniel OK; auto-merge |
 | #1390 | `feature/cl3-stock-medicine-sales` @ `22c8c0bd` | Medicine sales: section cards with quiet tiles (no own demo page) | report cards | Daniel OK on the empty state; auto-merge |
 | #1400 | `feature/cl3-stock-controlled-detail` @ `ce4339c5` | Controlled register detail: movements full width, checking and earlier checks side by side below from xl | `ControlledRegister` (ledger) | First layout Not OK (table clipped at 1440); fixed in `ce4339c5`, with Daniel |
-| #1405 | `feature/cl3-stock-a-followups` @ `a2ce65be` | Daniel's notes: Stock health title above a full-width search at 390; Batch holds Previous/Next disabled on one page; Stock count Status label above its select; only the first Counts due row has the filled Start count; Treatment usage kind as selected cards and entries before the stock list at 390 | | Opened at the owner's request on top of #1353, #1354, #1360 and #1374; the coordinator merges it alone (one CI run), which marks those four merged |
+| #1405 | `feature/cl3-stock-a-followups` @ `a2ce65be` | Daniel's notes: Stock health title above a full-width search at 390; Batch holds Previous/Next disabled on one page; Stock count Status label above its select; only the first Counts due row has the filled Start count; Treatment usage kind as selected cards and entries before the stock list at 390 | | Opened at the owner's request on top of #1353, #1354, #1360 and #1374 and merged alone (one CI run instead of five): **Merged** 28 Nov 2026, 22:53 UTC as `21e6c71c` |
 
 **Changed frontend assertions (layout only, owner's standing approval of 28 Nov; each PR body lists old to new):**
 `stk33-stock-health` (#1353: whitespace-tolerant sentence checks, on hand and usable in the row's second line, period
