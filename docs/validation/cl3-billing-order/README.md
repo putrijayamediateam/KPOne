@@ -1,6 +1,6 @@
 # CL3 Billing phone order shots (evidence only)
 
-PR on `feature/cl3-billing-order`. The visit Billing page, the completed Invoice page and the visit history (Invoices) page at 1440 light, 1440 dark and 390 light, no sideways scroll (measured).
+PR on `feature/cl3-billing-order` (head after merging `feature/cl3-billing-manage` so it does not conflict with #1375). The visit Billing page, the completed Invoice page and the visit history (Invoices) page at 1440 light, 1440 dark and 390 light, no sideways scroll (measured).
 
 **These are real Inertia pages of a synthetic finalized visit, captured from a task-owned PostgreSQL 18 test database and replayed in the browser** (the demo database has no billable visit): a throwaway PHPUnit test (not committed) built the visit with the Billing team's own `finalizedFixture()` and wrote the three pages' props, and Playwright rendered them on the real build. The server was not asked for these pages, and the numbers and names are synthetic. The synthetic visit has no payment methods, so the Payment method radio buttons (and the new selected look) do not show here.
 
