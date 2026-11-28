@@ -3,7 +3,7 @@
 Synthetic data only, on a task-owned PostgreSQL 18 database (`kpone_cl3_stock_shots`): KPOnePresentationSeeder,
 KPOneDemoSetupSeeder and KPOneInventoryWalkSeeder, plus, through the domain services as demo accounts, two recalls
 (Director), a batch hold and a treatment usage entry (CA Supervisor) and a controlled-register check (second CA
-Supervisor). Widths: 1440 light, 1440 dark, 390 light, unless the file name says otherwise.
+Supervisor), a batch expiring in 60 days with an unsigned opening balance and a reorder level above stock (CA Supervisor, Director). Not populated: shared barcodes (one barcode per SKU is enforced, so none can be created) and Medicine sales rows (they need completed, billed dispensing). Widths: 1440 light, 1440 dark, 390 light, unless the file name says otherwise.
 
 | Files | Page | PR | Demo page |
 |---|---|---|---|
@@ -13,8 +13,9 @@ Supervisor). Widths: 1440 light, 1440 dark, 390 light, unless the file name says
 | `recalls-*` (two active recalls) | Recalls | #1370 | `project/Recalls.dc.html` |
 | `usage-*`, `usage-populated-*` (second CA Supervisor: one entry with Reverse), `usage-record-form-*` (the record dialog) | Treatment room usage | #1374 | `project/TreatmentUsage.dc.html` |
 | `controlled-*`, `controlled-populated-*`, `controlled-detail-*` (blind, check waiting for its reason), `controlled-detail-balance-*` (after the count: running balance), `controlled-print-*` | Controlled register (list changed; detail and print unchanged) | #1376 | `project/ControlledRegister.dc.html` |
-| `review-*` | Stock review | #1383 | `project/Stock.dc.html` (Expiring and held) |
-| `readiness-*` | Pilot readiness | #1386 | `project/PilotReadiness.dc.html` |
+| `controlled-detail-cl3-*` (the new detail layout, after the count; `-blind-` before it) | Controlled register detail | #1400 | `project/ControlledRegister.dc.html` (ledger) |
+| `review-*`, `review-populated-supervisor-*` (acknowledge rows; At risk without value), `review-populated-director-*` (At risk with the value column) | Stock review | #1383 | `project/Stock.dc.html` (Expiring and held) |
+| `readiness-*`, `readiness-populated-*` (second CA Supervisor: an opening waiting for sign-off) | Pilot readiness | #1386 | `project/PilotReadiness.dc.html` |
 | `sales-*` (Director) | Medicine sales | #1390 | report cards in `project/Stock.dc.html` |
 
 Demo: https://claude.ai/artifact/KUkn7hc8xW9k2REtRUCFbG
