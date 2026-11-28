@@ -31,3 +31,15 @@ Added for the coordinator's checks (from c360a75de):
 
 From `feature/cl3-registration-show`, a registered synthetic consultation visit, signed in as the demo CA:
 `registration-show-1440-light.png`, `registration-show-1440-dark.png`, `registration-show-390-light.png`.
+
+## Board follow-ups
+
+From `feature/cl3-registration-board-followups` (3d092bb6d), with nine synthetic rows (five Registered):
+`registration-board-followup-1440-light.png`, `-1440-dark.png`, `-390-light.png`. Only the first next-step button is
+filled; doctor names wrap; on phones the pill strip fades at its right edge.
+
+## Rail on visit pages
+
+From `fix/cl3-rail-visit-pages` (d2bd0698b) against `main`: `rail-visit-details-before.png` (Today highlighted),
+`rail-visit-details-after.png` (Front desk highlighted), and `rail-home-before.png` / `rail-home-after.png` (Today
+highlighted in both).
