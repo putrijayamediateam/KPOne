@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { compileScript, parse } from '@vue/compiler-sfc';
 import { renderToString } from '@vue/server-renderer';
 import ts from 'typescript';
-import { runInNewContext } from 'node:vm';
 import { createSSRApp, h } from 'vue';
 
 const read = (p) =>
@@ -56,6 +56,7 @@ const load = () => {
                 ? { cn: (...c) => c.flat().filter(Boolean).join(' ') }
                 : require(name),
     });
+
     return module.exports.default;
 };
 const html = (props) =>
