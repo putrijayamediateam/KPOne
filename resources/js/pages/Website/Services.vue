@@ -360,10 +360,10 @@ const inputClass =
                     Archived. Revisions are retained. Unarchive before editing.
                 </p>
                 <div
-                    class="flex flex-wrap items-center gap-3 rounded-[14px] border bg-card p-3"
+                    class="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border bg-card p-3"
                 >
                     <div
-                        class="inline-flex gap-1 rounded-full bg-muted p-1"
+                        class="flex w-full min-w-0 flex-col gap-1 rounded-[20px] bg-muted p-1 sm:inline-flex sm:w-auto sm:flex-row sm:rounded-full"
                         role="group"
                         aria-label="Draft language"
                     >
@@ -372,6 +372,7 @@ const inputClass =
                             :key="lang"
                             type="button"
                             size="sm"
+                            class="h-auto min-h-11 w-full flex-col gap-0.5 py-1.5 sm:min-h-9 sm:w-auto sm:flex-row sm:gap-2 sm:py-0"
                             :variant="language === lang ? 'outline' : 'ghost'"
                             :class="
                                 language === lang
