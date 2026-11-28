@@ -159,7 +159,7 @@ const isPlannerMonth = computed(
         <!-- HR-15f: Week or Month on My roster; the choice is in the address (Daniel: segmented, aria-pressed). -->
         <div
             v-if="roster.tab === 'my' && roster.my"
-            class="inline-flex w-fit rounded-md border p-0.5"
+            class="inline-flex w-fit rounded-full bg-muted p-[3px]"
             role="group"
             aria-label="Show my roster by"
             data-test="roster-view-switch"
@@ -167,11 +167,11 @@ const isPlannerMonth = computed(
             <Button
                 variant="ghost"
                 size="sm"
-                class="min-h-11 sm:min-h-8"
+                class="min-h-11 rounded-full sm:min-h-8"
                 :class="
                     isMonth
                         ? ''
-                        : 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
+                        : 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
                 "
                 :aria-pressed="!isMonth"
                 @click="showWeek"
@@ -180,10 +180,10 @@ const isPlannerMonth = computed(
             <Button
                 variant="ghost"
                 size="sm"
-                class="min-h-11 sm:min-h-8"
+                class="min-h-11 rounded-full sm:min-h-8"
                 :class="
                     isMonth
-                        ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
+                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
                         : ''
                 "
                 :aria-pressed="isMonth"
@@ -195,7 +195,7 @@ const isPlannerMonth = computed(
         <!-- HR-22e: Week or Month on the planner, the same segmented control. -->
         <div
             v-if="roster.tab === 'planner' && planner"
-            class="inline-flex w-fit rounded-md border p-0.5"
+            class="inline-flex w-fit rounded-full bg-muted p-[3px]"
             role="group"
             aria-label="Show the planner by"
             data-test="planner-view-switch"
@@ -203,11 +203,11 @@ const isPlannerMonth = computed(
             <Button
                 variant="ghost"
                 size="sm"
-                class="min-h-11 sm:min-h-8"
+                class="min-h-11 rounded-full sm:min-h-8"
                 :class="
                     isPlannerMonth
                         ? ''
-                        : 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
+                        : 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
                 "
                 :aria-pressed="!isPlannerMonth"
                 @click="showPlannerWeek()"
@@ -216,10 +216,10 @@ const isPlannerMonth = computed(
             <Button
                 variant="ghost"
                 size="sm"
-                class="min-h-11 sm:min-h-8"
+                class="min-h-11 rounded-full sm:min-h-8"
                 :class="
                     isPlannerMonth
-                        ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground'
+                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
                         : ''
                 "
                 :aria-pressed="isPlannerMonth"
