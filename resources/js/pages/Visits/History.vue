@@ -77,22 +77,33 @@ const totals = computed(() => {
 <template>
     <Head :title="`Visit ${history.visit.visitNumber}`" />
     <main class="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8">
-        <header class="flex flex-wrap items-center gap-3">
+        <!-- CL3 (demo VisitHistory): back link above; title, status, subline and the page's actions in one row. -->
+        <div class="flex">
             <ActionLink :href="history.links.back">
                 <ArrowLeft class="size-3.5" />
                 {{ history.links.backLabel }}
             </ActionLink>
+        </div>
+        <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1
                 class="text-[26px] leading-tight font-semibold tracking-[-0.02em]"
             >
                 Completed visit {{ history.visit.visitNumber }}
             </h1>
+            <span
+                class="min-w-0 text-[13px] break-words text-muted-foreground"
+                data-testid="history-subline"
+                >{{ history.visit.branch }} · {{ history.patient.name }}</span
+            >
             <StatusBadge
                 status="completed"
                 label="Completed · read only"
                 tone="neutral"
             />
-            <div class="ml-auto flex flex-wrap gap-2 text-sm">
+            <div
+                class="flex w-full flex-wrap items-center gap-2 text-sm lg:ml-auto lg:w-auto lg:justify-end"
+                data-testid="history-header-actions"
+            >
                 <ActionLink
                     v-if="
                         history.consultation &&
@@ -128,7 +139,7 @@ const totals = computed(() => {
         </header>
 
         <div
-            class="grid gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)]"
+            class="grid gap-4 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)] xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(0,330px)]"
         >
             <aside class="flex flex-col gap-4" data-testid="history-patient">
                 <section class="rounded-xl border bg-card p-4 text-sm">
@@ -180,6 +191,31 @@ const totals = computed(() => {
             </aside>
 
             <section class="min-w-0 rounded-xl border bg-card p-4">
+                <!-- CL3 (demo VisitHistory visit banner): the visit this page shows, from data the page has. -->
+                <div
+                    class="mb-3 flex flex-wrap items-center gap-3 rounded-[10px] bg-info-wash px-4 py-3 text-info"
+                    data-testid="history-banner"
+                >
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[12.5px]">
+                            {{ history.visit.visitNumber }} ·
+                            <span class="capitalize">{{
+                                history.visit.type
+                            }}</span>
+                            · {{ history.visit.branch }}
+                        </p>
+                        <p class="text-lg font-semibold break-words">
+                            {{ text(history.visit.completedAt) }}
+                        </p>
+                    </div>
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-lg bg-card/70 px-2.5 py-1 text-[12.5px] font-semibold"
+                        ><span
+                            class="size-2 shrink-0 rounded-full bg-current"
+                            aria-hidden="true"
+                        />Completed</span
+                    >
+                </div>
                 <OperationalTabs
                     v-model="tab"
                     :tabs="tabs"
