@@ -138,7 +138,7 @@ const countCards = computed(() => [
 <template>
     <Head title="Medicine sales" />
     <main
-        class="mx-auto w-full max-w-6xl space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <ActionLink
             href="/inventory"
@@ -248,8 +248,11 @@ const countCards = computed(() => [
             <span>{{ report.banner }}</span>
         </p>
 
-        <section class="space-y-2" aria-labelledby="sales-totals-heading">
-            <h2 id="sales-totals-heading" class="text-base font-semibold">
+        <section
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
+            aria-labelledby="sales-totals-heading"
+        >
+            <h2 id="sales-totals-heading" class="text-[17px] font-semibold">
                 {{ report.monthLabel }} · {{ report.scopeLabel }}
             </h2>
             <ul
@@ -260,7 +263,7 @@ const countCards = computed(() => [
                 <li
                     v-for="card in moneyCards"
                     :key="card.label"
-                    class="min-w-0 rounded-xl border bg-card p-3"
+                    class="min-w-0 rounded-xl bg-card-quiet p-3"
                 >
                     <p class="text-xs text-muted-foreground">
                         {{ card.label }}
@@ -306,7 +309,7 @@ const countCards = computed(() => [
                 <li
                     v-for="card in countCards"
                     :key="card.label"
-                    class="min-w-0 rounded-xl border bg-card px-3 py-2"
+                    class="min-w-0 rounded-xl bg-card-quiet px-3 py-2"
                 >
                     <p class="text-xs text-muted-foreground">
                         {{ card.label }}
@@ -318,8 +321,11 @@ const countCards = computed(() => [
             </ul>
         </section>
 
-        <section class="space-y-3" aria-labelledby="sales-top-heading">
-            <h2 id="sales-top-heading" class="text-base font-semibold">
+        <section
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
+            aria-labelledby="sales-top-heading"
+        >
+            <h2 id="sales-top-heading" class="text-[17px] font-semibold">
                 {{
                     report.medicineCount === 0
                         ? 'Top medicines'
@@ -333,7 +339,7 @@ const countCards = computed(() => [
 
             <p
                 v-if="report.rows.length === 0"
-                class="hidden rounded-xl border bg-card p-3 text-sm text-muted-foreground lg:block"
+                class="hidden rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground lg:block"
                 data-testid="sales-empty"
             >
                 No medicine was sold this month.
@@ -442,14 +448,14 @@ const countCards = computed(() => [
             >
                 <li
                     v-if="report.rows.length === 0"
-                    class="rounded-xl border bg-card p-3 text-sm text-muted-foreground"
+                    class="rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground"
                 >
                     No medicine was sold this month.
                 </li>
                 <li
                     v-for="row in report.rows"
                     :key="row.id"
-                    class="min-w-0 rounded-xl border bg-card p-3"
+                    class="min-w-0 rounded-xl bg-card-quiet p-3"
                 >
                     <p class="font-medium">
                         <span class="tabular-nums">{{ row.rank }}.</span>
@@ -546,13 +552,16 @@ const countCards = computed(() => [
             </p>
         </section>
 
-        <section class="space-y-3" aria-labelledby="sales-below-heading">
-            <h2 id="sales-below-heading" class="text-base font-semibold">
+        <section
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
+            aria-labelledby="sales-below-heading"
+        >
+            <h2 id="sales-below-heading" class="text-[17px] font-semibold">
                 Sold below cost
             </h2>
             <p
                 v-if="report.below.total === 0"
-                class="rounded-xl border bg-card p-3 text-sm text-muted-foreground"
+                class="rounded-xl bg-card-quiet p-3 text-sm text-muted-foreground"
                 data-testid="sales-below-empty"
             >
                 No medicine was sold below cost this month.
@@ -607,7 +616,7 @@ const countCards = computed(() => [
                     <li
                         v-for="row in report.below.rows"
                         :key="row.id"
-                        class="min-w-0 rounded-xl border bg-card p-3"
+                        class="min-w-0 rounded-xl bg-card-quiet p-3"
                     >
                         <p class="font-medium">
                             {{ row.medicine }}
