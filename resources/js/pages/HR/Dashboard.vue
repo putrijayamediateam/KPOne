@@ -262,7 +262,7 @@ const { monthLabel, chooseMonth, hours, days } = useDashboardPage(props);
                                     v-if="dashboard.can.roster"
                                     :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
                                     variant="outline"
-                                    class="max-lg:min-h-11"
+                                    class="h-auto max-w-full py-2 text-center whitespace-normal max-lg:min-h-11"
                                     data-test="set-minimums"
                                 >
                                     Set minimum staffing
@@ -542,7 +542,7 @@ const { monthLabel, chooseMonth, hours, days } = useDashboardPage(props);
                                     <ActionLink
                                         :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
                                         variant="outline"
-                                        class="mt-1 max-lg:min-h-11"
+                                        class="mt-1 h-auto max-w-full py-2 text-center whitespace-normal max-lg:min-h-11"
                                     >
                                         Set minimum staffing
                                     </ActionLink>
