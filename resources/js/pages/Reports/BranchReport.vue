@@ -320,11 +320,11 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 >
                     <div class="flex flex-wrap items-end gap-3">
                         <label
-                            class="grid gap-2 text-[13px] font-medium text-muted-foreground max-sm:w-full"
+                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >From<DateField v-model="draft.from" :echo="false"
                         /></label>
                         <label
-                            class="grid gap-2 text-[13px] font-medium text-muted-foreground max-sm:w-full"
+                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >To<DateField v-model="draft.to" :echo="false"
                         /></label>
                         <MultiSelectFilterChip
@@ -372,7 +372,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         <div
                             v-for="(value, label) in data.totals"
                             :key="label"
-                            class="flex min-w-0 flex-[1_1_180px] flex-wrap items-baseline gap-x-2 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                            class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
                         >
                             <dd
                                 class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
@@ -390,7 +390,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </dt>
                             <dd
                                 v-if="label === ADJUSTMENTS"
-                                class="order-3 basis-full text-[12.5px] text-muted-foreground"
+                                class="order-3 text-[12.5px] text-muted-foreground"
                             >
                                 Counted on the day it was confirmed.
                             </dd>
@@ -399,14 +399,22 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     <section
                         class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
                     >
-                        <div
-                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                        >
-                            <h2
-                                class="text-lg font-semibold tracking-[-0.015em]"
-                            >
-                                {{ title }}
-                            </h2>
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-3">
+                                <h2
+                                    class="text-lg font-semibold tracking-[-0.015em]"
+                                >
+                                    {{ title }}
+                                </h2>
+                                <Button
+                                    v-if="canExport"
+                                    class="ml-auto"
+                                    variant="outline"
+                                    :disabled="busy || !data || dirty"
+                                    @click="perform(true)"
+                                    >Download CSV</Button
+                                >
+                            </div>
                             <p class="text-[12.5px] text-muted-foreground">
                                 {{ data.count }}
                                 {{ data.count === 1 ? 'row' : 'rows' }} ·
@@ -420,14 +428,6 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                 ({{ branch.timezone }}). A later download can
                                 differ.
                             </p>
-                            <Button
-                                v-if="canExport"
-                                class="ml-auto"
-                                variant="outline"
-                                :disabled="busy || !data || dirty"
-                                @click="perform(true)"
-                                >Download CSV</Button
-                            >
                         </div>
                         <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
                         <OperationalTable
@@ -488,7 +488,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         </OperationalTable>
                         <p
                             v-if="endpoint === '/reports/stock-movement'"
-                            class="text-[12.5px] text-muted-foreground"
+                            class="text-sm text-muted-foreground"
                         >
                             Adjusted includes opening-balance entries recorded
                             during the selected period. Approved count
@@ -497,7 +497,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         </p>
                         <p
                             v-if="endpoint === '/reports/panel-summary'"
-                            class="text-[12.5px] text-muted-foreground"
+                            class="text-sm text-muted-foreground"
                         >
                             Cancelled supplementary claims are not counted.
                         </p>
