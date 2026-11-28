@@ -36,6 +36,7 @@ test('completed Invoice at 390: the summary comes first, one Print invoice stays
 test('visit history: the visit number does not break mid-number and the header links are outline pills', () => {
     assert.match(history, /<span class="whitespace-nowrap"/);
     const actions = history.slice(history.indexOf('history-header-actions'));
+
     for (const label of [
         'Medical certificates',
         'Consultation notes',
