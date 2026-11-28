@@ -44,7 +44,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Registration', href: '/registration' },
-            { title: 'Register Visit', href: '/registration/create' },
+            { title: 'Register visit', href: '/registration/create' },
         ],
     },
 });
@@ -525,9 +525,16 @@ const submit = () => {
 const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
 // CL3: the "4. Check and register" summary, read from the form and the page's own options only.
 const checkSummary = computed(() => {
-    const doctor = doctorOptions.value.find(
-        (option) => option.value === form.assigned_doctor_user_id,
+    // The doctor's name only (not the live free or busy note). A blank doctor is Auto only for a consultation when Auto
+    // is available; the server never runs Auto for OTC.
+    const doctor = props.options.doctors.find(
+        (option) => option.id === form.assigned_doctor_user_id,
     );
+    const doctorLabel = doctor
+        ? doctor.name
+        : autoAssign.value && form.visit_type === 'consultation'
+          ? 'Auto'
+          : 'No doctor';
     const panel = panelOptions.value.find(
         (option) => option.value === form.panel_id,
     );
@@ -538,7 +545,7 @@ const checkSummary = computed(() => {
             label: 'Visit type',
             value: form.visit_type === 'consultation' ? 'Consultation' : 'OTC',
         },
-        { label: 'Doctor', value: doctor?.label ?? '—' },
+        { label: 'Doctor', value: doctorLabel },
         {
             label: 'Visit Reason',
             value:
@@ -564,7 +571,7 @@ const checkSummary = computed(() => {
 </script>
 
 <template>
-    <Head title="Register Visit" />
+    <Head title="Register visit" />
     <main
         class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
@@ -574,7 +581,7 @@ const checkSummary = computed(() => {
                 <h1
                     class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
                 >
-                    Register Visit
+                    Register visit
                 </h1>
                 <p
                     class="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"
