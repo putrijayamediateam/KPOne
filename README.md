@@ -15,3 +15,17 @@ inventory-walk seeders, plus synthetic purchase requests and stock requests made
 
 Each at 1440 light, 1440 dark and 390 light. The demo pages render only inside the demo artifact
 (https://claude.ai/artifact/KUkn7hc8xW9k2REtRUCFbG), so they are named here, not screenshotted.
+
+## Receiving and suppliers (branch feature/cl3-stock-receiving-suppliers)
+
+Signed in as the demo Finance Officer (deciders) or CA Supervisor (requester). One received delivery, one supplier invoice
+with a difference and one supplier return were added through the domain services.
+
+| Shot | KPOne page | Demo page |
+|---|---|---|
+| suppliers/supplier-invoices-* | /inventory/supplier-invoices | project/SupplierInvoices.dc.html |
+| suppliers/supplier-returns-* (Finance Officer) and supplier-returns-requester-* (CA Supervisor) | /inventory/supplier-returns | project/SupplierReturns.dc.html |
+| suppliers/branch-replenishment-* | /inventory/branch-replenishment (empty state: no cross-branch need in the demo data) | project/StockOtherBranches.dc.html |
+
+Receiving (VerifiedReceivingForm) is a class-only restyle inside the PO card; no open order was left to receive, so it
+has no shot here.
