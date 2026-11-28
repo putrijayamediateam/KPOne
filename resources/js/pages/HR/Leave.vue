@@ -184,7 +184,7 @@ const {
                 class="min-w-0 max-sm:[&>button]:h-11 max-sm:[&>button]:px-2.5"
                 :class="
                     moreTabsRight
-                        ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
+                        ? '[mask-image:linear-gradient(to_right,#000_calc(100%-3.5rem),transparent)]'
                         : ''
                 "
                 @update:model-value="selectLeaveTab"
@@ -576,7 +576,6 @@ const {
                     </div>
                     <div class="flex flex-col gap-2 sm:flex-row">
                         <Button
-                            variant="outline"
                             class="min-h-11 sm:min-h-9"
                             @click="openAction('approve', selectedPending)"
                             >Approve</Button
