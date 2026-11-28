@@ -42,7 +42,7 @@ test('Editor has separate EN/BM saved revisions, completeness, readonly history 
     assert.match(profile, /form.isDirty \|\| form.processing/);
     assert.match(profile, /crypto.randomUUID/);
     assert.match(profile, /lock_version: props.profile.lockVersion/);
-    assert.match(profile, /xl:grid-cols-2/);
+    assert.match(profile, /xl:grid-cols-\[minmax\(0,1fr\)_340px\]/);
     assert.match(preview, /overflow-wrap:anywhere/);
     assert.match(media, /md:grid-cols-2 xl:grid-cols-3/);
     assert.match(media, /Retired · cannot be attached/);
