@@ -203,16 +203,18 @@ watch(
                     class="flex items-center gap-3 border-t border-border/60 pt-3"
                 >
                     <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                        :disabled="holds.page <= 1"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
+                        :disabled="holds.lastPage <= 1 || holds.page <= 1"
                         @click="search(holds.page - 1)"
                     >
                         Previous</button
                     ><span class="text-[13px] text-muted-foreground"
                         >{{ holds.page }} / {{ holds.lastPage }}</span
                     ><button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                        :disabled="holds.page >= holds.lastPage"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
+                        :disabled="
+                            holds.lastPage <= 1 || holds.page >= holds.lastPage
+                        "
                         @click="search(holds.page + 1)"
                     >
                         Next

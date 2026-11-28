@@ -551,10 +551,10 @@ const hasDueColumn = computed(
                             maxlength="100"
                             type="search"
                             class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3" /></label
-                    ><label class="min-w-0"
+                    ><label class="grid min-w-0 gap-1"
                         >Status<select
                             v-model="state"
-                            class="mt-1 min-h-11 max-w-full rounded-[10px] border border-input bg-field-fill px-2"
+                            class="min-h-11 max-w-full rounded-[10px] border border-input bg-field-fill px-2"
                         >
                             <option value="">All states</option>
                             <option

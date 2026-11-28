@@ -123,7 +123,7 @@ const plural = (count: number, one: string, many: string) =>
                     aria-labelledby="stock-health-list-title"
                 >
                     <div
-                        class="mx-1.5 mb-2 flex flex-wrap items-center gap-2.5"
+                        class="mx-1.5 mb-2 flex flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center"
                     >
                         <h2
                             id="stock-health-list-title"
@@ -132,12 +132,13 @@ const plural = (count: number, one: string, many: string) =>
                             Stock health
                         </h2>
                         <form
-                            class="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2"
+                            class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:justify-end"
                             role="search"
                             @submit.prevent="visit()"
                         >
                             <!-- Daniel: the period applies at once; a search runs on Enter. -->
-                            <label class="min-w-0 flex-[1_1_220px] sm:max-w-80"
+                            <label
+                                class="w-full min-w-0 sm:w-auto sm:max-w-80 sm:flex-[1_1_220px]"
                                 ><span class="sr-only"
                                     >Search SKU, item or location</span
                                 >
