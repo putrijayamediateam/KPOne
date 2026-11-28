@@ -1355,7 +1355,7 @@ const visitTypeLabel = (value: string) =>
                     class="hidden lg:block"
                     label="Approved Panel invoices without a claim"
                     :columns="shownColumnCount"
-                    min-width="1000px"
+                    min-width="820px"
                 >
                     <template #head>
                         <tr>
@@ -1771,7 +1771,7 @@ const visitTypeLabel = (value: string) =>
                     class="hidden lg:block"
                     label="Panel claims"
                     :columns="shownColumnCount"
-                    min-width="1000px"
+                    min-width="820px"
                 >
                     <template #head>
                         <tr>
@@ -1811,7 +1811,11 @@ const visitTypeLabel = (value: string) =>
                                 Status
                             </th>
                             <th v-if="visibleColumns.date" scope="col">Date</th>
-                            <th v-if="visibleColumns.updatedBy" scope="col">
+                            <th
+                                v-if="visibleColumns.updatedBy"
+                                scope="col"
+                                class="xl:max-[1535px]:hidden"
+                            >
                                 Updated by
                             </th>
                             <th
@@ -1909,7 +1913,10 @@ const visitTypeLabel = (value: string) =>
                             >
                                 {{ row.createdAt }}
                             </td>
-                            <td v-if="visibleColumns.updatedBy">
+                            <td
+                                v-if="visibleColumns.updatedBy"
+                                class="xl:max-[1535px]:hidden"
+                            >
                                 {{ row.updatedBy }}
                             </td>
                             <td
