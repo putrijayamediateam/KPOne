@@ -411,12 +411,24 @@ watch(
         form.clearErrors();
     },
 );
+
+// Clean Look stage 3: the list on the left picks the return shown in the middle. Every row stays mounted (v-show).
+const pickedReturnId = ref<number | null>(null);
+const selectedReturnId = computed(
+    () =>
+        props.returns.returns.rows.find(
+            (row) => row.id === pickedReturnId.value,
+        )?.id ??
+        props.returns.returns.rows[0]?.id ??
+        null,
+);
 </script>
 
 <template>
     <Head title="Supplier returns" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
+        class="grid w-full min-w-0 content-start items-start gap-x-4 gap-y-3.5 px-4 py-4 text-sm lg:grid-cols-[300px_minmax(0,1fr)] lg:px-5 xl:grid-cols-[300px_minmax(0,1fr)_320px] [&>*]:min-w-0"
+        data-testid="supplier-returns-layout"
     >
         <ActionLink
             href="/inventory"
@@ -426,10 +438,11 @@ watch(
             Inventory</ActionLink
         >
         <PageHeader
+            class="col-span-full"
             title="Supplier returns"
             :description="returns.branchName"
         />
-        <p class="text-sm text-muted-foreground">
+        <p class="col-span-full text-sm text-muted-foreground">
             A CA Supervisor requests a return from a verified delivery. A
             Finance Officer or Director who did not request it approves or
             rejects it. Stock leaves this branch only when the approved return
@@ -437,12 +450,13 @@ watch(
             KPOne moves no money and restocks nothing automatically.
         </p>
         <ScanInput
+            class="col-span-full"
             context="search"
             refocus-key="supplier-returns"
             @found="scanned"
         />
         <form
-            class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="col-span-full flex flex-wrap items-end gap-3"
             @submit.prevent="search()"
         >
             <label
@@ -461,9 +475,39 @@ watch(
             </button>
         </form>
 
+        <nav
+            v-if="returns.returns.rows.length"
+            class="flex flex-col gap-0.5 rounded-xl bg-card p-3 shadow-card lg:col-start-1 lg:row-span-4 lg:row-start-5"
+            aria-label="Returns"
+        >
+            <button
+                v-for="row in returns.returns.rows"
+                :key="`pick-${row.id}`"
+                type="button"
+                class="flex min-h-11 w-full flex-col items-start gap-1 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                :class="selectedReturnId === row.id ? 'bg-info-wash' : ''"
+                :aria-current="selectedReturnId === row.id ? 'true' : undefined"
+                data-testid="return-pick"
+                @click="pickedReturnId = row.id"
+            >
+                <span class="font-medium break-words"
+                    >{{ row.return_number }} · {{ row.sku_code }}</span
+                >
+                <span
+                    class="flex flex-wrap items-center gap-x-2 text-[12.5px] text-muted-foreground"
+                    ><span
+                        class="rounded-lg bg-muted px-2 py-0.5 text-[12.5px] font-semibold text-foreground"
+                        >{{
+                            supplierReturnStateLabels[row.state] ?? row.state
+                        }}</span
+                    >{{ row.supplier }}</span
+                >
+            </button>
+        </nav>
+
         <section
             v-if="returns.groups.total > 0"
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2 xl:col-start-3 xl:row-span-4 xl:row-start-5"
             aria-labelledby="groups-heading"
         >
             <h2 id="groups-heading" class="text-[15px] font-semibold">
@@ -642,7 +686,7 @@ watch(
         </section>
 
         <section
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2 lg:row-start-5"
             aria-labelledby="returns-heading"
         >
             <h2 id="returns-heading" class="text-[15px] font-semibold">
@@ -656,6 +700,7 @@ watch(
             </p>
             <article
                 v-for="row in returns.returns.rows"
+                v-show="selectedReturnId === row.id"
                 :key="row.id"
                 class="space-y-2 rounded-[10px] bg-card-quiet p-3"
             >
@@ -796,7 +841,7 @@ watch(
 
         <section
             v-if="returns.canRequest"
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2"
             aria-labelledby="multi-heading"
         >
             <h2 id="multi-heading" class="text-[15px] font-semibold">
@@ -955,7 +1000,7 @@ watch(
 
         <section
             v-if="returns.canRequest"
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2"
             aria-labelledby="lots-heading"
         >
             <h2 id="lots-heading" class="text-[15px] font-semibold">
