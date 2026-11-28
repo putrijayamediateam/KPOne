@@ -6,3 +6,5 @@ scroll. The demo itself cannot be rendered in this environment, so there is no s
 `project/PatientBilling.dc.html` in the demo artifact.
 
 Completed Invoice page (`feature/cl3-billing-invoice` @ `0eb3095b`), laid out like the demo page InvoiceView: `invoice-*.png`.
+
+Invoices (visit history) page (`feature/cl3-billing-history`), laid out like the demo page VisitHistory: `history-*.png`.
