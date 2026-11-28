@@ -270,7 +270,7 @@ test('the page labels unsaved vitals, announces politely, never moves focus, ord
         assert.match(
             show,
             new RegExp(
-                `v-model="form\\.vitals\\.${field}"\\s+data-vitals-field="${field}"`,
+                `v-model="\\s*form\\.vitals\\.${field}\\s*"\\s+data-vitals-field="${field}"`,
             ),
         );
     }

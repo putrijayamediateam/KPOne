@@ -384,6 +384,27 @@ const printLabels = async () => {
     text-align: center;
     white-space: nowrap;
 }
+/* CL3 (Clean Look Stage 3): on screen only, the instructions, expiry notes and blocked messages sit in cards on the
+   page background, like the other Dispensary pages. Print hides them, and the label itself is unchanged. The blocked
+   alert is left as it was. */
+@media screen {
+    .label-preview {
+        background: var(--background);
+    }
+    /* The blocked-labels alert keeps its own red border and wash. */
+    .print-toolbar:not([role='alert']) {
+        box-sizing: border-box;
+        padding: 16px 20px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--card);
+        box-shadow: var(--shadow-card);
+    }
+    .print-toolbar h1 {
+        font-size: 20px;
+        letter-spacing: -0.01em;
+    }
+}
 /* The screen preview scales the true-size label to fit a phone; printing is always 100%. */
 @media screen and (max-width: 420px) {
     .medicine-label {
