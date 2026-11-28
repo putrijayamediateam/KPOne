@@ -646,7 +646,9 @@ const submit = () => {
                         <InputError class="mt-2" :message="generalError" />
                     </section>
 
-                    <div class="flex justify-end border-t pt-4">
+                    <div
+                        class="flex justify-end border-t pt-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mb-5 max-lg:rounded-b-xl max-lg:bg-card max-lg:pb-4 max-sm:-mx-4 max-sm:px-4 sm:max-lg:-mx-5 sm:max-lg:px-5"
+                    >
                         <Button
                             type="submit"
                             class="h-11 w-full sm:w-auto lg:h-9"

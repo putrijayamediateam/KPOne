@@ -227,7 +227,20 @@ const firstError = (prefix: string) =>
         <PageHeader
             title="Triage guideline"
             description="Red flags, yellow signs and limits from the doctor's signed guideline. One person enters a version; someone else checks it against the signed copy and approves it."
-        />
+        >
+            <template #actions>
+                <Button
+                    as-child
+                    variant="outline"
+                    size="sm"
+                    class="max-lg:h-11"
+                >
+                    <Link href="/clinic-management"
+                        >Back to Clinic management</Link
+                    >
+                </Button>
+            </template>
+        </PageHeader>
 
         <div class="grid items-start gap-5 xl:grid-cols-[280px_minmax(0,1fr)]">
             <aside
@@ -282,13 +295,6 @@ const firstError = (prefix: string) =>
                         <a href="#enter-heading">Enter a new version</a>
                     </Button>
                 </section>
-                <p class="text-[12.5px] text-muted-foreground">
-                    <Link
-                        href="/clinic-management"
-                        class="font-medium text-link underline"
-                        >Back to Clinic management</Link
-                    >
-                </p>
             </aside>
             <div class="flex min-w-0 flex-col gap-6">
                 <template
@@ -448,7 +454,7 @@ const firstError = (prefix: string) =>
                             <div
                                 v-for="band in BANDS"
                                 :key="band.value"
-                                class="mt-4 hidden overflow-x-auto md:block"
+                                class="mt-4 hidden overflow-x-auto md:block md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none]"
                             >
                                 <table
                                     class="w-full min-w-[520px] overflow-hidden rounded-lg text-sm"
@@ -770,7 +776,7 @@ const firstError = (prefix: string) =>
                         <div
                             v-for="band in BANDS"
                             :key="band.value"
-                            class="hidden overflow-x-auto md:block"
+                            class="hidden overflow-x-auto md:block md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none]"
                         >
                             <table
                                 class="w-full min-w-[620px] overflow-hidden rounded-lg text-sm"
