@@ -36,3 +36,9 @@ Overflow 0 px and no console errors at every width (measurements.txt).
 - `doctor-checks-1440-light.png`, `doctor-checks-1440-dark.png`, `doctor-checks-390-light.png`: the CA Supervisor's branch list, one synthetic case.
 - No horizontal overflow and no page errors (`doctor-checks-measurements.txt`).
 - Demo page: `project/DoctorChecks.dc.html`. Demo-only, not built: the summary strip ("waiting for you", "longest wait"), the Mine / All doctors tabs (the doctor's view; this page is the supervisor's), the How it works panel, and queue numbers and item counts (not in the payload).
+
+## Dispensary completed (feature/cl3-dispensary-completed)
+
+- `completed-ca-*`: the CA's completed case with five returnable lines; `completed-doctor-view-*`: the Resident Doctor's view-only page. Each at 1440 light, 1440 dark and 390 light.
+- No horizontal overflow and no page errors (`completed-measurements.txt`).
+- Demo page: `project/PharmacyCompleted.dc.html`. Demo-only, not built: the dialog-over-the-list frame, the side panels (What the check does, Labels, the Follow-up proposal) and the actions moved to a footer (they stay in the header, which the doctor's back link relies on).
