@@ -218,6 +218,14 @@ const base = computed(
 const invoiceBase = computed(
     () => `${base.value}/${props.billing.invoice?.publicId}`,
 );
+// CL3: a short name for the invoice adjustment, so the deeper summary column keeps its lines unwrapped.
+const adjustment = computed(
+    () =>
+        props.billing.invoice?.adjustment ?? {
+            subtotalSen: 0,
+            adjustmentSen: 0,
+        },
+);
 const isCompleted = computed(() => props.billing.visit.status === 'completed');
 // The exact amount due now as a plain MYR figure, for the "Use amount due" shortcuts.
 const dueNowText = computed(() =>
@@ -754,189 +762,207 @@ const reverse = (receipt: Receipt) =>
                 </div>
             </section>
             <aside
-                class="min-w-0 space-y-3 rounded-xl border bg-card p-4"
+                class="min-w-0 rounded-xl border bg-card p-4"
+                :class="
+                    manage
+                        ? 'space-y-3 xl:flow-root xl:[&>*:not([data-testid=billing-financial-summary])]:ml-[324px]'
+                        : 'space-y-3'
+                "
                 data-testid="billing-financial"
             >
+                <!-- CL3 (demo ManagePayments): on Manage payments the patient and the summary sit in a left column from xl. -->
                 <div
-                    v-if="manage"
-                    class="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
+                    class="min-w-0 space-y-3"
+                    :class="manage && 'xl:float-left xl:w-[300px]'"
+                    data-testid="billing-financial-summary"
                 >
-                    <div>
-                        <h2 class="text-sm font-semibold">
-                            {{ billing.patient.name }}
-                        </h2>
-                        <p class="mt-1 text-xs text-muted-foreground">
-                            {{ billing.patient.patientNumber }} ·
-                            {{ billing.visit.visitNumber }}
-                        </p>
-                        <ForeignPatientNote
-                            :foreign="billing.patient.foreign"
-                        />
-                    </div>
-                    <div class="text-xs sm:ml-auto">
-                        <p class="text-muted-foreground">Coverage</p>
-                        <p class="mt-1">{{ billing.visit.coverage }}</p>
-                    </div>
-                    <dl
-                        v-if="billing.invoice"
-                        class="ml-auto text-right sm:ml-8"
+                    <div
+                        v-if="manage"
+                        class="flex flex-wrap items-start justify-between gap-3 border-b pb-3"
                     >
-                        <dt class="text-xs font-medium text-muted-foreground">
-                            Due Now
-                        </dt>
-                        <dd
-                            class="mt-1 text-3xl font-semibold tracking-tight tabular-nums"
-                        >
-                            {{ myr(billing.invoice.state.due_now) }}
-                        </dd>
-                    </dl>
-                </div>
-                <template v-if="billing.invoice"
-                    ><div
-                        v-if="!manage"
-                        class="border-b pb-3"
-                        data-testid="billing-due-now-hero"
-                    >
-                        <p class="text-[13px] text-muted-foreground">Due now</p>
-                        <p
-                            class="text-[34px] leading-tight font-bold tracking-[-0.035em] whitespace-nowrap tabular-nums"
-                        >
-                            {{ myr(billing.invoice.state.due_now) }}
-                        </p>
-                    </div>
-                    <div class="flex items-start justify-between gap-3">
                         <div>
-                            <p class="text-xs text-muted-foreground">
-                                Financial summary
-                            </p>
-                            <h2 class="font-semibold">
-                                {{ billing.invoice.number ?? 'Draft Invoice' }}
+                            <h2 class="text-sm font-semibold">
+                                {{ billing.patient.name }}
                             </h2>
+                            <p class="mt-1 text-xs text-muted-foreground">
+                                {{ billing.patient.patientNumber }} ·
+                                {{ billing.visit.visitNumber }}
+                            </p>
+                            <ForeignPatientNote
+                                :foreign="billing.patient.foreign"
+                            />
                         </div>
-                        <StatusBadge :status="billing.invoice.status" />
-                    </div>
-                    <dl
-                        class="billing-summary-grid mt-4 grid auto-rows-[44px] text-[13px]"
-                        :class="
-                            manage && 'gap-x-8 sm:grid-cols-2 lg:grid-cols-3'
-                        "
-                        data-testid="billing-summary-grid"
-                    >
-                        <div class="billing-summary-row">
-                            <dt class="font-medium">Invoice Total</dt>
-                            <dd class="font-semibold tabular-nums">
-                                {{ myr(billing.invoice.state.total) }}
-                            </dd>
+                        <div class="text-xs sm:ml-auto">
+                            <p class="text-muted-foreground">Coverage</p>
+                            <p class="mt-1">{{ billing.visit.coverage }}</p>
                         </div>
-                        <div
-                            v-for="[key, label] in responsibilityTotals"
-                            :key="key"
-                            class="billing-summary-row"
+                        <dl
+                            v-if="billing.invoice"
+                            class="ml-auto text-right sm:ml-8"
                         >
-                            <dt class="text-muted-foreground">{{ label }}</dt>
-                            <dd class="text-right tabular-nums">
-                                {{ myr(billing.invoice.state[key]) }}
-                            </dd>
-                        </div>
-                        <div class="billing-summary-row">
-                            <dt class="font-medium">Outstanding</dt>
-                            <dd class="text-right font-medium tabular-nums">
-                                {{ myr(outstandingSen(billing.invoice.state)) }}
-                            </dd>
-                        </div>
-                        <div
-                            class="billing-summary-row"
-                            :class="!manage && 'rounded-lg bg-muted'"
-                        >
-                            <dt class="font-semibold">Due Now</dt>
-                            <dd class="font-semibold tabular-nums">
+                            <dt
+                                class="text-xs font-medium text-muted-foreground"
+                            >
+                                Due Now
+                            </dt>
+                            <dd
+                                class="mt-1 text-3xl font-semibold tracking-tight tabular-nums"
+                            >
                                 {{ myr(billing.invoice.state.due_now) }}
                             </dd>
-                        </div>
-                    </dl>
-                    <dl
-                        v-if="
-                            billing.invoice.adjustment.adjustmentSen !== 0 ||
-                            billing.invoice.refundCreditSen
-                        "
-                        class="mt-2 border-t pt-2 text-xs"
-                    >
-                        <div class="flex justify-between py-1">
-                            <dt>Original subtotal</dt>
-                            <dd>
-                                {{
-                                    myr(billing.invoice.adjustment.subtotalSen)
-                                }}
-                            </dd>
-                        </div>
-                        <div
-                            v-if="
-                                billing.invoice.adjustment.adjustmentSen !== 0
-                            "
-                            class="flex justify-between py-1"
+                        </dl>
+                    </div>
+                    <template v-if="billing.invoice"
+                        ><div
+                            v-if="!manage"
+                            class="border-b pb-3"
+                            data-testid="billing-due-now-hero"
                         >
-                            <dt>
-                                {{
-                                    billing.invoice.adjustment.adjustmentSen < 0
-                                        ? 'Discount'
-                                        : 'Surcharge'
-                                }}
-                            </dt>
-                            <dd class="tabular-nums">
-                                {{
-                                    billing.invoice.adjustment.adjustmentSen < 0
-                                        ? '−'
-                                        : '+'
-                                }}{{
-                                    myr(
-                                        Math.abs(
-                                            billing.invoice.adjustment
-                                                .adjustmentSen,
-                                        ),
-                                    )
-                                }}
-                            </dd>
-                        </div>
-                        <div
-                            v-if="billing.invoice.refundCreditSen"
-                            class="flex justify-between py-1"
-                            data-testid="billing-refund-credit"
-                        >
-                            <dt>Refund credit</dt>
-                            <dd class="tabular-nums">
-                                −{{ myr(billing.invoice.refundCreditSen) }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <InvoiceAdjustmentDialog
-                        v-if="!manage"
-                        :billing="billing"
-                    />
-                    <p v-if="billing.invoice.correctionHold" role="status">
-                        Correction hold — review required.
-                    </p>
-                    <details
-                        v-if="billing.can.pay || billing.can.panelPropose"
-                        class="mt-3 text-xs"
-                    >
-                        <summary class="cursor-pointer font-medium">
-                            Billing help
-                        </summary>
-                        <p
-                            v-if="billing.can.pay || billing.can.panelPropose"
-                            class="mt-3 rounded-[10px] bg-card-quiet p-3 text-xs text-muted-foreground"
-                            data-testid="billing-howto"
-                        >
-                            <span class="font-semibold text-foreground"
-                                >How to settle this invoice.</span
+                            <p class="text-[13px] text-muted-foreground">
+                                Due now
+                            </p>
+                            <p
+                                class="text-[34px] leading-tight font-bold tracking-[-0.035em] whitespace-nowrap tabular-nums"
                             >
-                            Use Add → Record new payment for money received. Use
-                            Add → Propose Panel responsibility or Request pay
-                            later for approval, then collect any remaining
-                            patient balance.
+                                {{ myr(billing.invoice.state.due_now) }}
+                            </p>
+                        </div>
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <p class="text-xs text-muted-foreground">
+                                    Financial summary
+                                </p>
+                                <h2 class="font-semibold">
+                                    {{
+                                        billing.invoice.number ??
+                                        'Draft Invoice'
+                                    }}
+                                </h2>
+                            </div>
+                            <StatusBadge :status="billing.invoice.status" />
+                        </div>
+                        <dl
+                            class="billing-summary-grid mt-4 grid auto-rows-[44px] text-[13px]"
+                            :class="
+                                manage &&
+                                'gap-x-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-1'
+                            "
+                            data-testid="billing-summary-grid"
+                        >
+                            <div class="billing-summary-row">
+                                <dt class="font-medium">Invoice Total</dt>
+                                <dd class="font-semibold tabular-nums">
+                                    {{ myr(billing.invoice.state.total) }}
+                                </dd>
+                            </div>
+                            <div
+                                v-for="[key, label] in responsibilityTotals"
+                                :key="key"
+                                class="billing-summary-row"
+                            >
+                                <dt class="text-muted-foreground">
+                                    {{ label }}
+                                </dt>
+                                <dd class="text-right tabular-nums">
+                                    {{ myr(billing.invoice.state[key]) }}
+                                </dd>
+                            </div>
+                            <div class="billing-summary-row">
+                                <dt class="font-medium">Outstanding</dt>
+                                <dd class="text-right font-medium tabular-nums">
+                                    {{
+                                        myr(
+                                            outstandingSen(
+                                                billing.invoice.state,
+                                            ),
+                                        )
+                                    }}
+                                </dd>
+                            </div>
+                            <div
+                                class="billing-summary-row"
+                                :class="!manage && 'rounded-lg bg-muted'"
+                            >
+                                <dt class="font-semibold">Due Now</dt>
+                                <dd class="font-semibold tabular-nums">
+                                    {{ myr(billing.invoice.state.due_now) }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <dl
+                            v-if="
+                                adjustment.adjustmentSen !== 0 ||
+                                billing.invoice.refundCreditSen
+                            "
+                            class="mt-2 border-t pt-2 text-xs"
+                        >
+                            <div class="flex justify-between py-1">
+                                <dt>Original subtotal</dt>
+                                <dd>
+                                    {{ myr(adjustment.subtotalSen) }}
+                                </dd>
+                            </div>
+                            <div
+                                v-if="adjustment.adjustmentSen !== 0"
+                                class="flex justify-between py-1"
+                            >
+                                <dt>
+                                    {{
+                                        adjustment.adjustmentSen < 0
+                                            ? 'Discount'
+                                            : 'Surcharge'
+                                    }}
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{ adjustment.adjustmentSen < 0 ? '−' : '+'
+                                    }}{{
+                                        myr(Math.abs(adjustment.adjustmentSen))
+                                    }}
+                                </dd>
+                            </div>
+                            <div
+                                v-if="billing.invoice.refundCreditSen"
+                                class="flex justify-between py-1"
+                                data-testid="billing-refund-credit"
+                            >
+                                <dt>Refund credit</dt>
+                                <dd class="tabular-nums">
+                                    −{{ myr(billing.invoice.refundCreditSen) }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <InvoiceAdjustmentDialog
+                            v-if="!manage"
+                            :billing="billing"
+                        />
+                        <p v-if="billing.invoice.correctionHold" role="status">
+                            Correction hold — review required.
                         </p>
-                    </details></template
-                >
+                        <details
+                            v-if="billing.can.pay || billing.can.panelPropose"
+                            class="mt-3 text-xs"
+                        >
+                            <summary class="cursor-pointer font-medium">
+                                Billing help
+                            </summary>
+                            <p
+                                v-if="
+                                    billing.can.pay || billing.can.panelPropose
+                                "
+                                class="mt-3 rounded-[10px] bg-card-quiet p-3 text-xs text-muted-foreground"
+                                data-testid="billing-howto"
+                            >
+                                <span class="font-semibold text-foreground"
+                                    >How to settle this invoice.</span
+                                >
+                                Use Add → Record new payment for money received.
+                                Use Add → Propose Panel responsibility or
+                                Request pay later for approval, then collect any
+                                remaining patient balance.
+                            </p>
+                        </details></template
+                    >
+                </div>
                 <!-- CL3 (demo PatientBilling "Pay with"): pick the method here, then the same payment dialog opens,
                      already filled with the amount due. Panel and pay later open their own request dialogs. -->
                 <section
@@ -1194,7 +1220,8 @@ const reverse = (receipt: Receipt) =>
                                 }}</span>
                             </div>
                             <p class="text-xs text-muted-foreground">
-                                {{ receipt.number }} · {{ receipt.receivedAt }}
+                                {{ receipt.number }} ·
+                                {{ receipt.receivedAt }}
                             </p>
                             <p
                                 v-if="receipt.refundedSen"
@@ -1257,7 +1284,8 @@ const reverse = (receipt: Receipt) =>
                                 }}</span>
                             </div>
                             <div class="mt-1 text-xs text-muted-foreground">
-                                {{ receipt.number }} · {{ receipt.receivedAt }}
+                                {{ receipt.number }} ·
+                                {{ receipt.receivedAt }}
                                 <span
                                     >·
                                     <span class="capitalize">{{
@@ -1339,8 +1367,8 @@ const reverse = (receipt: Receipt) =>
                                     billing[kind]!.remainingSen! <
                                         billing[kind]!.amountSen
                                 "
-                                >{{ myr(billing[kind]!.remainingSen!) }} still
-                                to collect ·
+                                >{{ myr(billing[kind]!.remainingSen!) }}
+                                still to collect ·
                             </template>
                             Due {{ formatDate(billing[kind]!.dueDate) }}
                         </p>
@@ -1416,7 +1444,8 @@ const reverse = (receipt: Receipt) =>
                         }}
                         The Panel accepted
                         {{ myr(billing.panelShortfall.acceptedSen) }} of its
-                        {{ myr(billing.panelShortfall.panelShareSen) }} share.
+                        {{ myr(billing.panelShortfall.panelShareSen) }}
+                        share.
                     </p>
                     <p class="mt-1">
                         Shown for information only. What the patient owes is
@@ -1452,7 +1481,9 @@ const reverse = (receipt: Receipt) =>
                         size="sm"
                         :disabled="busy || !form.reason"
                         @click="
-                            post(`${invoiceBase}/void`, { reason: form.reason })
+                            post(`${invoiceBase}/void`, {
+                                reason: form.reason,
+                            })
                         "
                         >Void for reissue</Button
                     >
