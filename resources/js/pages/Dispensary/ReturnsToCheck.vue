@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { ArrowLeft } from '@lucide/vue';
 import { computed, nextTick, onMounted } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Badge } from '@/components/ui/badge';
@@ -120,6 +121,9 @@ const outcome = (row: Row) =>
           : row.outcome === 'refuse'
             ? `Refused: ${refuseReasonLabels[row.refuseReason ?? ''] ?? row.refuseReason ?? 'Other'}`
             : '';
+// CL3: kept as one string so the wording stays on one line inside the toolbar card.
+const waitingNote =
+    'Open the case to dispose, quarantine or refuse a return. This list does not check anything. You cannot check a return you recorded.';
 const ownNote = 'You recorded this. Another CA Supervisor must check it.';
 const help = computed(() =>
     checked.value
@@ -133,6 +137,12 @@ const help = computed(() =>
     <main
         class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 md:px-6"
     >
+        <Link
+            href="/dispensary"
+            class="-mb-3 inline-flex min-h-7 items-center gap-1 self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+            data-testid="returns-back"
+            ><ArrowLeft class="size-3.5" aria-hidden="true" />Dispensary</Link
+        >
         <PageHeader title="Returns to check" :description="help" />
         <OperationalTabs
             :model-value="view"
@@ -140,35 +150,41 @@ const help = computed(() =>
             :tabs="tabs"
             @update:model-value="(value: string) => go({ view: value })"
         />
+        <!-- CL3: the medicine filter and the list note in one toolbar card, as on the Dispensary list. -->
         <div
-            class="grid w-full grid-cols-3 gap-1 rounded-full bg-muted p-1 sm:inline-grid sm:w-fit"
-            role="group"
-            aria-label="Which medicines"
+            class="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-card"
+            data-testid="returns-toolbar"
         >
-            <button
-                v-for="option in filters"
-                :key="option.value"
-                type="button"
-                class="rounded-full px-2 text-center text-sm leading-tight transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11 sm:px-3 lg:h-8"
-                :class="
-                    controlled === option.value
-                        ? 'bg-background font-medium text-foreground shadow-sm'
-                        : 'text-muted-foreground hover:text-foreground'
-                "
-                :aria-pressed="controlled === option.value"
-                data-testid="returns-controlled-filter"
-                @click="go({ controlled: option.value })"
+            <div
+                class="grid w-full grid-cols-3 gap-1 rounded-full bg-muted p-1 sm:inline-grid sm:w-fit"
+                role="group"
+                aria-label="Which medicines"
             >
-                {{ option.label }}
-            </button>
+                <button
+                    v-for="option in filters"
+                    :key="option.value"
+                    type="button"
+                    class="rounded-full px-2 text-center text-sm leading-tight transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11 sm:px-3 lg:h-8"
+                    :class="
+                        controlled === option.value
+                            ? 'bg-background font-medium text-foreground shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground'
+                    "
+                    :aria-pressed="controlled === option.value"
+                    data-testid="returns-controlled-filter"
+                    @click="go({ controlled: option.value })"
+                >
+                    {{ option.label }}
+                </button>
+            </div>
+            <p v-if="checked" class="text-xs text-muted-foreground">
+                Returns checked this month. Opening a case shows what was
+                decided.
+            </p>
+            <p v-else class="text-xs text-muted-foreground">
+                {{ waitingNote }}
+            </p>
         </div>
-        <p v-if="checked" class="text-xs text-muted-foreground">
-            Returns checked this month. Opening a case shows what was decided.
-        </p>
-        <p v-else class="text-xs text-muted-foreground">
-            Open the case to dispose, quarantine or refuse a return. This list
-            does not check anything. You cannot check a return you recorded.
-        </p>
 
         <EmptyState
             v-if="returns.rows.length === 0 && checked"
@@ -185,14 +201,13 @@ const help = computed(() =>
             <div class="hidden md:block">
                 <OperationalTable
                     label="Returns to check"
-                    :columns="7"
-                    min-width="960px"
+                    :columns="6"
+                    min-width="900px"
                 >
                     <template #head>
                         <tr>
-                            <th scope="col">Recorded</th>
-                            <th scope="col">Patient / Visit</th>
                             <th scope="col">Medicine</th>
+                            <th scope="col">Patient / Visit</th>
                             <th scope="col" class="text-right">Qty returned</th>
                             <th scope="col">Reason / Condition</th>
                             <th scope="col">Recorded by</th>
@@ -205,25 +220,25 @@ const help = computed(() =>
                             :key="row.publicId"
                             data-testid="return-to-check-row"
                         >
-                            <td class="whitespace-nowrap">
-                                {{ row.recordedAt }}
-                            </td>
                             <td>
-                                <span class="block font-medium text-foreground">
-                                    {{ row.patient }}
-                                </span>
                                 <span
-                                    class="block font-mono text-xs text-muted-foreground"
-                                    >{{ row.visitNumber }}</span
+                                    class="mr-2 font-medium text-foreground"
+                                    >{{ row.medicine }}</span
                                 >
-                            </td>
-                            <td>
-                                <span class="mr-2">{{ row.medicine }}</span>
                                 <Badge
                                     v-if="row.controlled"
                                     variant="outline"
                                     data-testid="return-controlled"
                                     >Controlled</Badge
+                                >
+                            </td>
+                            <td>
+                                <span class="block">
+                                    {{ row.patient }}
+                                </span>
+                                <span
+                                    class="block font-mono text-xs text-muted-foreground"
+                                    >{{ row.visitNumber }}</span
                                 >
                             </td>
                             <td
@@ -238,7 +253,14 @@ const help = computed(() =>
                                     >{{ condition(row) }}</span
                                 >
                             </td>
-                            <td>{{ by(row) }}</td>
+                            <td>
+                                <span class="block">{{ by(row) }}</span>
+                                <span
+                                    class="block text-xs whitespace-nowrap text-muted-foreground"
+                                    ><span class="sr-only">Recorded </span
+                                    >{{ row.recordedAt }}</span
+                                >
+                            </td>
                             <td class="text-right">
                                 <div class="flex flex-col items-end gap-1">
                                     <template v-if="checked">
@@ -272,7 +294,7 @@ const help = computed(() =>
                                     >
                                     <ActionLink
                                         :href="caseLink(row)"
-                                        variant="secondary"
+                                        variant="outline"
                                         size="sm"
                                         :aria-label="`Open case for ${row.medicine}, ${row.visitNumber}`"
                                     >
@@ -346,7 +368,7 @@ const help = computed(() =>
                     </p>
                     <ActionLink
                         :href="caseLink(row)"
-                        variant="secondary"
+                        variant="outline"
                         class="min-h-11 w-full justify-center"
                         :aria-label="`Open case for ${row.medicine}, ${row.visitNumber}`"
                     >
