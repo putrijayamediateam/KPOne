@@ -497,16 +497,17 @@ const decisionError = computed(() =>
                                     {{ invoice.supplier }}</span
                                 >
                                 <span
-                                    class="block text-[12.5px] text-muted-foreground"
-                                    >{{ invoice.invoiceDate }} · Order
-                                    {{ invoice.orderNumber }}</span
+                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] text-muted-foreground"
+                                    ><StatusBadge
+                                        :status="invoice.status"
+                                        :label="statusLabel[invoice.status]"
+                                        :tone="statusTone[invoice.status]"
+                                    /><span
+                                        >{{ invoice.invoiceDate }} · Order
+                                        {{ invoice.orderNumber }}</span
+                                    ></span
                                 >
                             </span>
-                            <StatusBadge
-                                :status="invoice.status"
-                                :label="statusLabel[invoice.status]"
-                                :tone="statusTone[invoice.status]"
-                            />
                         </button>
                     </li>
                 </ul>

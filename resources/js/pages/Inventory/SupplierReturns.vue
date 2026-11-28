@@ -427,7 +427,12 @@ const selectedReturnId = computed(
 <template>
     <Head title="Supplier returns" />
     <main
-        class="grid w-full min-w-0 content-start items-start gap-x-4 gap-y-3.5 px-4 py-4 text-sm lg:grid-cols-[300px_minmax(0,1fr)] lg:px-5 xl:grid-cols-[300px_minmax(0,1fr)_320px] [&>*]:min-w-0"
+        class="grid w-full min-w-0 content-start items-start gap-x-4 gap-y-3.5 px-4 py-4 text-sm lg:grid-cols-[300px_minmax(0,1fr)] lg:px-5 [&>*]:min-w-0"
+        :class="
+            returns.groups.total > 0
+                ? 'xl:grid-cols-[300px_minmax(0,1fr)_320px]'
+                : ''
+        "
         data-testid="supplier-returns-layout"
     >
         <ActionLink
@@ -477,7 +482,7 @@ const selectedReturnId = computed(
 
         <nav
             v-if="returns.returns.rows.length"
-            class="flex flex-col gap-0.5 rounded-xl bg-card p-3 shadow-card lg:col-start-1 lg:row-span-4 lg:row-start-5"
+            class="flex flex-col gap-0.5 rounded-xl bg-card p-3 shadow-card lg:col-start-1 lg:row-span-4 lg:row-start-6"
             aria-label="Returns"
         >
             <button
@@ -507,7 +512,7 @@ const selectedReturnId = computed(
 
         <section
             v-if="returns.groups.total > 0"
-            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2 xl:col-start-3 xl:row-span-4 xl:row-start-5"
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2 xl:col-start-3 xl:row-span-4 xl:row-start-6"
             aria-labelledby="groups-heading"
         >
             <h2 id="groups-heading" class="text-[15px] font-semibold">
@@ -686,7 +691,7 @@ const selectedReturnId = computed(
         </section>
 
         <section
-            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2 lg:row-start-5"
+            class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5 lg:col-start-2 lg:row-start-6"
             aria-labelledby="returns-heading"
         >
             <h2 id="returns-heading" class="text-[15px] font-semibold">
