@@ -23,6 +23,23 @@ final class InsightsBranchScope
         return $actor->can('branch_context.switch.organisation');
     }
 
+    /**
+     * INS-BM-7: the Insights services' own guard, so a future caller cannot widen a branch-only person's scope. A real
+     * (saved) branch-only person must name one branch, not "all", where it has an assignment in effect today: the same
+     * rule as the agent gateway (INS-BM-2), which the pages' active-branch rule (INS-BM-1) always satisfies. The
+     * unsaved organisation scope that scheduled agent runs use (ReadsBranches::organisationScope, console-only through
+     * AgentToolGateway::callAsSystem) is not a person and is left to that path's own checks.
+     */
+    public function enforceServiceScope(User $actor, string $branchCode): void
+    {
+        if (! $actor->exists || $this->seesOrganisation($actor)) {
+            return;
+        }
+        $branch = $branchCode === 'all' ? null : Branch::query()
+            ->where('organisation_id', $actor->organisation_id)->where('code', $branchCode)->where('is_active', true)->first();
+        abort_unless($branch instanceof Branch && $this->branches->hasEffectiveAssignment($actor, $branch), 403);
+    }
+
     /** The branch value used when the request names none: "all" for an organisation account, else its active branch. */
     public function defaultScope(User $actor): string
     {
