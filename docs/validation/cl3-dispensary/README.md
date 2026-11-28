@@ -21,3 +21,5 @@ demo's "Doctor ordered beside what you give" subtitle; the demo's age and Pays f
 "Helpful info" panel.
 
 Overflow 0 px and no console errors at every width (measurements.txt).
+
+`case-ca-390-light-sticky.png`: Daniel's fix, the main action as a bar fixed to the bottom of the phone screen (same button, disabled state and reason).
