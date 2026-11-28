@@ -501,7 +501,7 @@ const selectedPublishedList = computed(() => {
                             >
                             <Button
                                 variant="outline"
-                                class="text-destructive max-lg:min-h-11"
+                                class="max-lg:min-h-11"
                                 @click="askWithdraw(memo)"
                                 >Withdraw</Button
                             >
