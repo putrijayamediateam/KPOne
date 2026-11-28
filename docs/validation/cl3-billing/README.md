@@ -15,3 +15,13 @@ Daily cash closing (`/cash-closings`, `feature/cl3-billing-cashclose` @ `19c93e6
 Family bill (`/visits/{visit}/billing/family`, `feature/cl3-billing-family` @ `9e97913c`), laid out like the demo page FamilyBill: `family-*.png`. Synthetic data, two Self-pay members.
 
 Manage payments (`/visits/{visit}/billing/payments`, `feature/cl3-billing-manage` @ `181dd82a`, stacked on `feature/cl3-billing-visit`), laid out like the demo page ManagePayments: `manage-*.png`. Synthetic data, one Cash receipt on a completed visit.
+
+Populated states (synthetic `.test` data, 28 Nov 2026):
+
+- Bills to collect: `collect-populated-*.png`. Four bills, one 4 days past due.
+- Daily cash closing:
+  - `cashclose-waiting-*.png`: 27 Nov, a count waiting for a second person.
+  - `cashclose-approve-step-*.png`: 26 Nov as the CA Supervisor, with Approve closing and Return for recount.
+  - `cashclose-difference-*.png`: 26 Nov as the CA, RM 5.00 short with a reason.
+  - `cashclose-changed-after-approval-*.png`: 25 Nov, approved, then a RM 10.00 refund paid out on that day.
+- Family bill: `family-cash-selected-*.png`. Cash selected (check, border, focus ring), family total entered, Take family payment enabled.
