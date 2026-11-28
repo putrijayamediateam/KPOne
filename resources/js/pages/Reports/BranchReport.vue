@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue';
+import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -125,13 +125,6 @@ const reportLinks = computed(() => {
     ]
         .filter(([, , permission]) => granted.includes(permission))
         .map(([label, href]) => ({ label, href }));
-});
-// "How this report counts" sits open in the side column on a wide screen and stays closed (folded) elsewhere.
-const basisBox = ref<HTMLDetailsElement | null>(null);
-onMounted(() => {
-    if (basisBox.value && window.matchMedia('(min-width: 1280px)').matches) {
-        basisBox.value.open = true;
-    }
 });
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
@@ -293,18 +286,18 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
             :title="title"
             :description="`${branch.name} · ${branch.timezone}`"
         />
-        <div class="flex flex-col gap-4 xl:flex-row xl:items-start">
+        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
             <nav
                 v-if="reportLinks.length > 1"
                 aria-label="Reports"
-                class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 xl:mx-0 xl:w-60 xl:flex-none xl:flex-col xl:gap-0.5 xl:overflow-visible xl:rounded-[14px] xl:bg-card xl:p-3 xl:shadow-card"
+                class="-mx-4 flex gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] px-4 pb-1 2xl:mx-0 2xl:w-60 2xl:flex-none 2xl:flex-col 2xl:gap-0.5 2xl:overflow-visible 2xl:rounded-[14px] 2xl:bg-card 2xl:[mask-image:none] 2xl:p-3 2xl:shadow-card"
             >
                 <Link
                     v-for="link in reportLinks"
                     :key="link.href"
                     :href="link.href"
                     :aria-current="link.href === endpoint ? 'page' : undefined"
-                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm whitespace-nowrap text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 xl:rounded-xl"
+                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm whitespace-nowrap text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 2xl:rounded-xl"
                     :class="
                         link.href === endpoint
                             ? 'bg-muted font-semibold'
@@ -531,10 +524,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     Choose a period and run the report. Rows are not loaded
                     automatically.
                 </p>
-            </div>
-            <aside class="xl:w-[300px] xl:flex-none">
                 <details
-                    ref="basisBox"
                     class="rounded-[14px] border bg-card px-4 py-3 text-[13px] shadow-card"
                     data-testid="report-basis"
                 >
@@ -567,7 +557,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         {{ basis }}
                     </p>
                 </details>
-            </aside>
+            </div>
         </div>
     </PageFrame>
 </template>
