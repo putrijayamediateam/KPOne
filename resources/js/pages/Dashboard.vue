@@ -45,11 +45,13 @@ const icons: Record<WorkspaceDestination['icon'], Component> = {
     <main
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:p-6 lg:p-8"
     >
-        <header class="border-b border-border/80 pb-4">
-            <h1 class="text-2xl font-semibold tracking-tight text-foreground">
+        <header>
+            <h1
+                class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
+            >
                 KPOne Main Menu
             </h1>
-            <p class="mt-1 max-w-2xl text-sm text-muted-foreground">
+            <p class="mt-1 max-w-2xl text-[13px] text-muted-foreground">
                 Open an authorized workspace for {{ summary.organisation
                 }}<template v-if="summary.activeBranch">
                     · {{ summary.activeBranch.name }}</template
@@ -57,7 +59,7 @@ const icons: Record<WorkspaceDestination['icon'], Component> = {
             </p>
         </header>
 
-        <div class="grid gap-7">
+        <div class="grid gap-6">
             <section
                 v-for="(group, groupIndex) in moduleGroups"
                 :key="group.label"
@@ -65,16 +67,16 @@ const icons: Record<WorkspaceDestination['icon'], Component> = {
             >
                 <h2
                     :id="`module-group-${groupIndex}`"
-                    class="mb-2.5 text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase"
+                    class="mb-3 text-[17px] font-semibold text-foreground"
                 >
                     {{ group.label }}
                 </h2>
-                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     <Link
                         v-for="destination in group.destinations"
                         :key="destination.href"
                         :href="destination.href"
-                        class="group relative flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-4 text-left transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-px hover:border-foreground/20 hover:bg-muted/35 hover:shadow-sm focus-visible:border-pink-600 focus-visible:ring-2 focus-visible:ring-pink-600/35 focus-visible:ring-offset-2 focus-visible:outline-none dark:hover:border-foreground/30 dark:hover:bg-muted/25"
+                        class="group relative flex min-h-24 cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-4 text-left shadow-card transition-[border-color,background-color,box-shadow,transform] hover:-translate-y-px hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
                     >
                         <span
                             class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground transition-colors group-hover:bg-info-wash group-hover:text-link"
@@ -87,12 +89,12 @@ const icons: Record<WorkspaceDestination['icon'], Component> = {
                         </span>
                         <span class="min-w-0 flex-1">
                             <span
-                                class="block text-sm font-semibold text-foreground"
+                                class="block text-[15px] font-semibold text-foreground"
                             >
                                 {{ destination.label }}
                             </span>
                             <span
-                                class="mt-1 block text-xs leading-5 text-muted-foreground"
+                                class="mt-1 block text-[13px] leading-5 text-muted-foreground"
                             >
                                 {{ destination.description }}
                             </span>
