@@ -156,160 +156,164 @@ const isPlannerMonth = computed(
             @update:model-value="changeTab"
         />
 
-        <!-- HR-15f: Week or Month on My roster; the choice is in the address (Daniel: segmented, aria-pressed). -->
-        <div
-            v-if="roster.tab === 'my' && roster.my"
-            class="inline-flex w-fit rounded-full bg-muted p-[3px]"
-            role="group"
-            aria-label="Show my roster by"
-            data-test="roster-view-switch"
-        >
-            <Button
-                variant="ghost"
-                size="sm"
-                class="min-h-11 rounded-full sm:min-h-8"
-                :class="
-                    isMonth
-                        ? ''
-                        : 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                "
-                :aria-pressed="!isMonth"
-                @click="showWeek"
-                >Week</Button
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <!-- HR-15f: Week or Month on My roster; the choice is in the address (Daniel: segmented, aria-pressed). -->
+            <div
+                v-if="roster.tab === 'my' && roster.my"
+                class="inline-flex w-fit rounded-full bg-muted p-[3px]"
+                role="group"
+                aria-label="Show my roster by"
+                data-test="roster-view-switch"
             >
-            <Button
-                variant="ghost"
-                size="sm"
-                class="min-h-11 rounded-full sm:min-h-8"
-                :class="
-                    isMonth
-                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                        : ''
-                "
-                :aria-pressed="isMonth"
-                @click="showMonth()"
-                >Month</Button
-            >
-        </div>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class="min-h-11 rounded-full sm:min-h-8"
+                    :class="
+                        isMonth
+                            ? ''
+                            : 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
+                    "
+                    :aria-pressed="!isMonth"
+                    @click="showWeek"
+                    >Week</Button
+                >
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class="min-h-11 rounded-full sm:min-h-8"
+                    :class="
+                        isMonth
+                            ? 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
+                            : ''
+                    "
+                    :aria-pressed="isMonth"
+                    @click="showMonth()"
+                    >Month</Button
+                >
+            </div>
 
-        <!-- HR-22e: Week or Month on the planner, the same segmented control. -->
-        <div
-            v-if="roster.tab === 'planner' && planner"
-            class="inline-flex w-fit rounded-full bg-muted p-[3px]"
-            role="group"
-            aria-label="Show the planner by"
-            data-test="planner-view-switch"
-        >
-            <Button
-                variant="ghost"
-                size="sm"
-                class="min-h-11 rounded-full sm:min-h-8"
-                :class="
-                    isPlannerMonth
-                        ? ''
-                        : 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                "
-                :aria-pressed="!isPlannerMonth"
-                @click="showPlannerWeek()"
-                >Week</Button
+            <!-- HR-22e: Week or Month on the planner, the same segmented control. -->
+            <div
+                v-if="roster.tab === 'planner' && planner"
+                class="inline-flex w-fit rounded-full bg-muted p-[3px]"
+                role="group"
+                aria-label="Show the planner by"
+                data-test="planner-view-switch"
             >
-            <Button
-                variant="ghost"
-                size="sm"
-                class="min-h-11 rounded-full sm:min-h-8"
-                :class="
-                    isPlannerMonth
-                        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
-                        : ''
-                "
-                :aria-pressed="isPlannerMonth"
-                @click="showPlannerMonth()"
-                >Month</Button
-            >
-        </div>
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class="min-h-11 rounded-full sm:min-h-8"
+                    :class="
+                        isPlannerMonth
+                            ? ''
+                            : 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
+                    "
+                    :aria-pressed="!isPlannerMonth"
+                    @click="showPlannerWeek()"
+                    >Week</Button
+                >
+                <Button
+                    variant="ghost"
+                    size="sm"
+                    class="min-h-11 rounded-full sm:min-h-8"
+                    :class="
+                        isPlannerMonth
+                            ? 'bg-card text-foreground shadow-card ring-1 ring-foreground/15 hover:bg-card hover:text-foreground'
+                            : ''
+                    "
+                    :aria-pressed="isPlannerMonth"
+                    @click="showPlannerMonth()"
+                    >Month</Button
+                >
+            </div>
 
-        <div
-            v-if="isMonth && roster.month"
-            class="flex flex-wrap items-center gap-2"
-            data-test="month-switcher"
-        >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="showMonth(roster.month.previous)"
-                >Previous month</Button
+            <div
+                v-if="isMonth && roster.month"
+                class="flex flex-wrap items-center gap-2"
+                data-test="month-switcher"
             >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="showMonth(roster.month.current)"
-                >This month</Button
-            >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="showMonth(roster.month.next)"
-                >Next month</Button
-            >
-            <span class="text-sm font-medium" data-test="month-label">{{
-                roster.month.label
-            }}</span>
-        </div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="showMonth(roster.month.previous)"
+                    >Previous month</Button
+                >
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="showMonth(roster.month.current)"
+                    >This month</Button
+                >
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="showMonth(roster.month.next)"
+                    >Next month</Button
+                >
+                <span class="text-sm font-medium" data-test="month-label">{{
+                    roster.month.label
+                }}</span>
+            </div>
 
-        <div
-            v-else-if="isPlannerMonth && roster.plannerMonth"
-            class="flex flex-wrap items-center gap-2"
-            data-test="planner-month-switcher"
-        >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="showPlannerMonth(roster.plannerMonth.previous)"
-                >Previous month</Button
+            <div
+                v-else-if="isPlannerMonth && roster.plannerMonth"
+                class="flex flex-wrap items-center gap-2"
+                data-test="planner-month-switcher"
             >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="showPlannerMonth(roster.plannerMonth.current)"
-                >This month</Button
-            >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="showPlannerMonth(roster.plannerMonth.next)"
-                >Next month</Button
-            >
-            <span class="text-sm font-medium" data-test="planner-month-label">{{
-                roster.plannerMonth.label
-            }}</span>
-        </div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="showPlannerMonth(roster.plannerMonth.previous)"
+                    >Previous month</Button
+                >
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="showPlannerMonth(roster.plannerMonth.current)"
+                    >This month</Button
+                >
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="showPlannerMonth(roster.plannerMonth.next)"
+                    >Next month</Button
+                >
+                <span
+                    class="text-sm font-medium"
+                    data-test="planner-month-label"
+                    >{{ roster.plannerMonth.label }}</span
+                >
+            </div>
 
-        <div
-            v-else-if="roster.tab !== 'minimums'"
-            class="flex flex-wrap items-center gap-2"
-            data-test="week-switcher"
-        >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="visit({ week: roster.week.previous })"
-                >Previous week</Button
+            <div
+                v-else-if="roster.tab !== 'minimums'"
+                class="flex flex-wrap items-center gap-2"
+                data-test="week-switcher"
             >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="visit({ week: roster.week.today })"
-                >This week</Button
-            >
-            <Button
-                variant="outline"
-                size="sm"
-                @click="visit({ week: roster.week.next })"
-                >Next week</Button
-            >
-            <span class="text-sm font-medium" data-test="week-label">{{
-                roster.week.label
-            }}</span>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="visit({ week: roster.week.previous })"
+                    >Previous week</Button
+                >
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="visit({ week: roster.week.today })"
+                    >This week</Button
+                >
+                <Button
+                    variant="outline"
+                    size="sm"
+                    @click="visit({ week: roster.week.next })"
+                    >Next week</Button
+                >
+                <span class="text-sm font-medium" data-test="week-label">{{
+                    roster.week.label
+                }}</span>
+            </div>
         </div>
 
         <!-- My roster -->
@@ -349,7 +353,6 @@ const isPlannerMonth = computed(
                 <Button
                     v-if="roster.my.canClock"
                     as-child
-                    variant="outline"
                     class="min-h-11 sm:min-h-9"
                 >
                     <!-- One Clock in (owner, 18 Nov 2026): the press is on Me. -->
