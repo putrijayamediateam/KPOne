@@ -534,8 +534,8 @@ const isPlannerMonth = computed(
                 >
                 <Button
                     v-if="planner.can.discard"
-                    variant="ghost"
-                    class="text-destructive"
+                    variant="outline"
+                    class="max-lg:min-h-11"
                     @click="openDialog('discard')"
                     >Discard draft</Button
                 >
