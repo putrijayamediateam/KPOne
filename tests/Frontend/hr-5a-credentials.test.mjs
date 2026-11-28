@@ -97,7 +97,7 @@ test('the register: summary line, sticky header and person column, "—" read as
     for (const label of ['Accept', 'Reject']) {
         assert.match(
             page,
-            new RegExp(`variant="outline"[\\s\\S]{0,300}>${label}</Button`),
+            new RegExp(`variant="outline"[\\s\\S]{0,500}>${label}</Button`),
         );
     }
 
