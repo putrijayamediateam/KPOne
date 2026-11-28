@@ -44,7 +44,7 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Registration', href: '/registration' },
-            { title: 'Register Visit', href: '/registration/create' },
+            { title: 'Register visit', href: '/registration/create' },
         ],
     },
 });
@@ -523,10 +523,55 @@ const submit = () => {
     });
 };
 const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
+// CL3: the "4. Check and register" summary, read from the form and the page's own options only.
+const checkSummary = computed(() => {
+    // The doctor's name only (not the live free or busy note). A blank doctor is Auto only for a consultation when Auto
+    // is available; the server never runs Auto for OTC.
+    const doctor = props.options.doctors.find(
+        (option) => option.id === form.assigned_doctor_user_id,
+    );
+    const doctorLabel = doctor
+        ? doctor.name
+        : autoAssign.value && form.visit_type === 'consultation'
+          ? 'Auto'
+          : 'No doctor';
+    const panel = panelOptions.value.find(
+        (option) => option.value === form.panel_id,
+    );
+
+    return [
+        { label: 'Patient', value: patientSummaryName.value },
+        {
+            label: 'Visit type',
+            value: form.visit_type === 'consultation' ? 'Consultation' : 'OTC',
+        },
+        { label: 'Doctor', value: doctorLabel },
+        {
+            label: 'Visit Reason',
+            value:
+                selectedVisitReasons.value
+                    .map((reason) => reason.name)
+                    .join(', ') || '—',
+        },
+        {
+            label: 'Urgency',
+            value: form.priority === 'urgent' ? 'Urgent' : 'Normal',
+        },
+        {
+            label: 'Coverage',
+            value:
+                form.coverage_type === 'panel'
+                    ? panel && panel.value !== ''
+                        ? panel.label
+                        : 'Panel'
+                    : 'Self-pay',
+        },
+    ];
+});
 </script>
 
 <template>
-    <Head title="Register Visit" />
+    <Head title="Register visit" />
     <main
         class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
@@ -536,7 +581,7 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                 <h1
                     class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
                 >
-                    Register Visit
+                    Register visit
                 </h1>
                 <p
                     class="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"
@@ -912,10 +957,9 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
         >
             <section class="rounded-lg border bg-card shadow-card">
                 <div class="px-4 pt-4 pb-2">
-                    <h2 class="font-semibold">Visit details</h2>
+                    <h2 class="font-semibold">2. Visit</h2>
                     <p class="text-xs text-muted-foreground">
-                        Consultation / OTC · Doctor · Reason · Coverage ·
-                        Urgency
+                        Consultation / OTC · Doctor · Reason · Urgency
                     </p>
                 </div>
                 <div class="grid gap-4 px-4 pb-4 md:grid-cols-2">
@@ -923,7 +967,7 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                         class="grid content-start gap-1 md:justify-self-start"
                     >
                         <legend class="mb-1 text-sm font-medium">
-                            2. Visit type
+                            Visit type
                         </legend>
                         <div
                             class="grid w-full grid-cols-2 gap-1 rounded-md bg-muted/70 p-1 sm:w-72"
@@ -961,7 +1005,7 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                     <div class="grid content-start gap-3">
                         <label class="grid gap-1" for="assigned-doctor"
                             ><span class="text-sm font-medium"
-                                >3. Doctor
+                                >Doctor
                                 <span
                                     v-if="form.visit_type === 'otc'"
                                     class="font-normal text-muted-foreground"
@@ -1027,7 +1071,7 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                     </div>
                     <div class="grid gap-1 md:col-span-2">
                         <span class="text-sm font-medium"
-                            >4. Visit Reason
+                            >Visit Reason
                             <span
                                 v-if="form.visit_type === 'otc'"
                                 class="font-normal text-muted-foreground"
@@ -1042,7 +1086,51 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                     </div>
                     <fieldset class="grid gap-1">
                         <legend class="mb-1 text-sm font-medium">
-                            5. Coverage
+                            Urgency
+                        </legend>
+                        <div
+                            class="grid grid-cols-2 gap-1 rounded-md bg-muted/70 p-1"
+                        >
+                            <button
+                                type="button"
+                                :aria-pressed="form.priority === 'normal'"
+                                :class="
+                                    form.priority === 'normal'
+                                        ? 'bg-background text-foreground shadow-sm'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                "
+                                class="h-9 rounded-sm px-3 text-sm font-medium transition-colors max-lg:h-11"
+                                @click="form.priority = 'normal'"
+                            >
+                                Normal
+                            </button>
+                            <button
+                                type="button"
+                                :aria-pressed="form.priority === 'urgent'"
+                                :class="
+                                    form.priority === 'urgent'
+                                        ? 'bg-warning/10 text-warning-strong ring-1 ring-warning/30'
+                                        : 'text-muted-foreground hover:text-warning-strong'
+                                "
+                                class="h-9 rounded-sm px-3 text-sm font-semibold transition-colors max-lg:h-11"
+                                @click="form.priority = 'urgent'"
+                            >
+                                Urgent
+                            </button>
+                        </div>
+                    </fieldset>
+                </div>
+            </section>
+
+            <!-- CL3 (demo Register visit): 3. Who pays. The same Coverage toggle and Panel fields, in their own section. -->
+            <section class="rounded-lg border bg-card shadow-card">
+                <div class="px-4 pt-4 pb-2">
+                    <h2 class="font-semibold">3. Who pays</h2>
+                </div>
+                <div class="grid gap-4 px-4 pb-4 md:grid-cols-2">
+                    <fieldset class="grid gap-1">
+                        <legend class="mb-1 text-sm font-medium">
+                            Coverage
                         </legend>
                         <div
                             class="grid grid-cols-2 gap-1 rounded-md bg-muted/70 p-1"
@@ -1074,41 +1162,6 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                                 @click="form.coverage_type = 'panel'"
                             >
                                 Panel
-                            </button>
-                        </div>
-                    </fieldset>
-                    <fieldset class="grid gap-1">
-                        <legend class="mb-1 text-sm font-medium">
-                            6. Urgency
-                        </legend>
-                        <div
-                            class="grid grid-cols-2 gap-1 rounded-md bg-muted/70 p-1"
-                        >
-                            <button
-                                type="button"
-                                :aria-pressed="form.priority === 'normal'"
-                                :class="
-                                    form.priority === 'normal'
-                                        ? 'bg-background text-foreground shadow-sm'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                "
-                                class="h-9 rounded-sm px-3 text-sm font-medium transition-colors max-lg:h-11"
-                                @click="form.priority = 'normal'"
-                            >
-                                Normal
-                            </button>
-                            <button
-                                type="button"
-                                :aria-pressed="form.priority === 'urgent'"
-                                :class="
-                                    form.priority === 'urgent'
-                                        ? 'bg-warning/10 text-warning-strong ring-1 ring-warning/30'
-                                        : 'text-muted-foreground hover:text-warning-strong'
-                                "
-                                class="h-9 rounded-sm px-3 text-sm font-semibold transition-colors max-lg:h-11"
-                                @click="form.priority = 'urgent'"
-                            >
-                                Urgent
                             </button>
                         </div>
                     </fieldset>
@@ -1179,6 +1232,30 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                     </div>
                 </div>
             </section>
+
+            <!-- CL3: 4. Check and register. A read-only summary of what will be saved, from the form itself. -->
+            <section
+                class="rounded-lg border bg-card shadow-card"
+                aria-labelledby="register-check-heading"
+            >
+                <div class="px-4 pt-4 pb-2">
+                    <h2 id="register-check-heading" class="font-semibold">
+                        4. Check and register
+                    </h2>
+                </div>
+                <dl
+                    class="grid gap-x-6 gap-y-2 px-4 pb-4 text-sm sm:grid-cols-[repeat(auto-fit,minmax(170px,1fr))]"
+                >
+                    <div v-for="item in checkSummary" :key="item.label">
+                        <dt class="text-xs text-muted-foreground">
+                            {{ item.label }}
+                        </dt>
+                        <dd class="font-medium break-words">
+                            {{ item.value }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
             <label
                 v-if="errorFor('confirm_repeat')"
                 class="flex items-start gap-3 rounded-lg border border-warning/25 bg-warning/10 p-4 text-sm text-warning-strong"
@@ -1212,17 +1289,20 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                         }}
                     </p>
                 </div>
+                <Button as-child variant="ghost" size="lg" class="ml-auto"
+                    ><Link href="/registration">Cancel</Link></Button
+                >
                 <Button
                     type="submit"
                     size="lg"
-                    class="ml-auto min-w-40"
+                    class="min-w-40"
                     :disabled="form.processing"
                 >
                     <LoaderCircle
                         v-if="form.processing"
                         class="size-4 animate-spin"
                     />
-                    {{ form.processing ? 'Registering…' : 'Register Visit' }}
+                    {{ form.processing ? 'Registering…' : 'Register visit' }}
                 </Button>
             </div>
         </form>
