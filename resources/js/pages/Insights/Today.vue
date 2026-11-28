@@ -171,9 +171,7 @@ onUnmounted(() => {
             class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
         >
             <div>
-                <p
-                    class="text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase"
-                >
+                <p class="text-[13px] font-medium text-muted-foreground">
                     Insights · {{ formatDate(report.date) }}
                 </p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight">
@@ -199,18 +197,18 @@ onUnmounted(() => {
         </header>
 
         <nav
-            class="flex gap-1 overflow-x-auto border-b"
+            class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
             aria-label="Insights reports"
         >
             <a
                 v-for="item in sections"
                 :key="item.id"
                 :href="item.href"
-                class="border-b-2 px-3 py-2 text-sm whitespace-nowrap"
+                class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
                 :class="
                     item.id === 'today'
-                        ? 'border-primary font-medium text-foreground'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                        ? 'bg-card font-medium text-foreground shadow-card'
+                        : 'text-foreground hover:bg-accent'
                 "
             >
                 {{ item.title }}
