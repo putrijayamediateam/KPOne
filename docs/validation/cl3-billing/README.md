@@ -1,0 +1,6 @@
+# CL3 Billing screenshots
+
+Visit Billing page (`feature/cl3-billing-visit` @ `d8f512f3`), laid out like the demo page PatientBilling. Real app on a
+task-owned PostgreSQL 18 database with synthetic `.test` data; 1440 light, 1440 dark and 390 light; HTTP 200, no sideways
+scroll. The demo itself cannot be rendered in this environment, so there is no side-by-side image; compare with
+`project/PatientBilling.dc.html` in the demo artifact.
