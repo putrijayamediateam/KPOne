@@ -97,6 +97,13 @@ const focusTitle = async () => {
 };
 const latestCandidate = () =>
     props.block.state === 'ready' ? props.block.candidate : null;
+// The server sends one sentence for "no doctor chosen" that still names an Apply button; the Call next card has
+// doctor chips and no Apply now, so the card shows the corrected sentence (owner-logged wording correction).
+const reasonText = computed(() =>
+    props.block.state === 'no_doctor'
+        ? 'Choose a doctor and press Call next to call their next patient.'
+        : props.block.reason,
+);
 /**
  * Re-poll and show the latest state. After "no longer next" this swaps to the new patient; after any other refusal
  * (for example the room was cleared) it shows why nobody can be called now, with Close as the only action.
@@ -240,7 +247,7 @@ const triageZoneTone = (zone: 'red' | 'yellow' | 'green' | null) =>
             class="text-xs text-muted-foreground sm:order-first"
             data-testid="call-next-reason"
         >
-            {{ block.reason }}
+            {{ reasonText }}
         </p>
         <Button
             type="button"

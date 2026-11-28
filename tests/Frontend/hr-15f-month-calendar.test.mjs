@@ -98,5 +98,7 @@ test('Daniel round 2: short cell words, shared AM/PM, confirmed counted apart, a
         calendar,
         /text: `\$\{compact\(s\.startLabel, s\.endLabel\)\} \$\{s\.branch\}`/,
     );
-    assert.match(pages.classic, /bg-primary text-primary-foreground/);
+    // Clean Look: the selected segment is a raised card on the muted track (aria-pressed still marks it).
+    assert.match(pages.classic, /bg-card text-foreground shadow-card/);
+    assert.match(pages.classic, /:aria-pressed="isMonth"/);
 });
