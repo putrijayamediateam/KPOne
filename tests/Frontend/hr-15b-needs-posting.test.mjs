@@ -18,8 +18,11 @@ const page =
 
 test('a filled shift the roster no longer has shows Needs posting again in the warning tone', () => {
     assert.match(page, /needsPosting: boolean;/);
-    assert.match(page, /s\.needsPosting\s*\?\s*'Needs posting again'/);
-    assert.match(page, /s\.needsPosting\s*\?\s*'warning'/);
+    assert.match(
+        page,
+        /selectedShift\.needsPosting\s*\?\s*'Needs posting again'/,
+    );
+    assert.match(page, /selectedShift\.needsPosting\s*\?\s*'warning'/);
     assert.match(page, /data-test="open-shift-needs-posting"/);
     assert.match(
         page,
