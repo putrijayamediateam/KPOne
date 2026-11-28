@@ -9,3 +9,13 @@ PostgreSQL 18 database with synthetic `.test` accounts and fictional patients. S
 
 Demo page beside them: `project/Registration.dc.html` in the Clean Look demo artifact.
 No console or page errors were recorded while taking them.
+
+## Register visit (create)
+
+Taken on 28 Nov 2026 from `feature/cl3-registration-create` (f9477e18d), with the same setup, after choosing a
+synthetic patient.
+
+- `registration-create-1440-light.png`, `registration-create-1440-dark.png`, `registration-create-390-light.png`.
+
+Full-page captures place the sticky "Register visit" bar where the window ended; in use it stays at the bottom of the
+screen while the form scrolls.
