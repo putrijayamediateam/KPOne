@@ -123,6 +123,14 @@ const openEntry = (kind: 'payment' | 'panel' | 'deferment') => {
         responsibilityOpen.value = true;
     }
 };
+// CL3: the "Pay with" card opens the same payment dialog, with the amount due filled in when it is empty.
+const startPayment = () => {
+    if (!form.amount && dueNowText.value) {
+        form.amount = dueNowText.value;
+    }
+
+    openEntry('payment');
+};
 // BIL-32: a locked day's receipt is reversed only together with its refund (the day-close notice offers that).
 const lockedReceiptIds = computed(
     () =>
@@ -340,62 +348,91 @@ const reverse = (receipt: Receipt) =>
         class="billing-workspace flex w-full flex-1 flex-col text-sm"
         data-testid="active-billing"
     >
-        <header
-            class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-5 pb-2 sm:px-6 lg:px-8"
-        >
-            <ActionLink v-if="manage" :href="base" variant="outline"
-                ><ArrowLeft class="size-3.5" />Billing</ActionLink
-            >
-            <ActionLink
-                v-else-if="billing.backLink"
-                :href="billing.backLink.href"
-                variant="outline"
-            >
-                <ArrowLeft class="size-3.5" />{{ billing.backLink.label }}
-            </ActionLink>
-            <h1
-                class="w-full text-[26px] leading-tight font-semibold tracking-[-0.02em] sm:w-auto"
-            >
-                {{
-                    manage
-                        ? 'Payments'
-                        : isCompleted
-                          ? 'Completed Visit'
-                          : 'Patient Billing'
-                }}
-            </h1>
-            <span v-if="manage" class="text-[13px] text-muted-foreground">{{
-                billing.invoice?.number ?? 'No invoice'
-            }}</span>
-            <StatusBadge :status="billing.visit.status" />
-            <InvoiceActivityDrawer
-                v-if="!manage"
-                :context="billing.activity"
-                :notes-context="billing.notes"
-            />
-            <ActionLink
-                v-if="!manage && billing.panelClaim"
-                :href="billing.panelClaim.href"
-                variant="outline"
-                data-testid="panel-claim-link"
-                >{{ billing.panelClaim.label }}</ActionLink
-            >
-            <ActionLink
-                v-if="!manage && billing.familyBillUrl"
-                :href="billing.familyBillUrl"
-                variant="outline"
-                data-testid="family-bill-link"
-                >Family bill</ActionLink
-            >
-            <span v-if="isCompleted" class="text-[13px] text-muted-foreground"
-                >Read-only Visit record</span
-            >
-            <span class="text-[13px] text-muted-foreground sm:ml-auto"
-                >{{ billing.branch }} · {{ billing.visit.visitNumber }}</span
-            >
-            <ActionLink v-if="manage" :href="base" variant="outline"
-                >Done</ActionLink
-            >
+        <!-- CL3 (demo PatientBilling): back link above; title and subline; the page's actions on the right. -->
+        <header class="flex flex-col gap-2 px-4 pt-4 pb-2 sm:px-6 lg:px-8">
+            <div class="flex">
+                <ActionLink v-if="manage" :href="base" variant="outline"
+                    ><ArrowLeft class="size-3.5" />Billing</ActionLink
+                >
+                <ActionLink
+                    v-else-if="billing.backLink"
+                    :href="billing.backLink.href"
+                    variant="outline"
+                >
+                    <ArrowLeft class="size-3.5" />{{ billing.backLink.label }}
+                </ActionLink>
+            </div>
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <h1
+                    class="text-[26px] leading-tight font-semibold tracking-[-0.02em]"
+                >
+                    {{
+                        manage
+                            ? 'Payments'
+                            : isCompleted
+                              ? 'Completed Visit'
+                              : 'Patient Billing'
+                    }}
+                </h1>
+                <span
+                    class="min-w-0 text-[13px] break-words text-muted-foreground"
+                    data-testid="billing-subline"
+                    >{{ billing.branch }} · {{ billing.patient.name }} ·
+                    {{ billing.visit.visitNumber
+                    }}<template v-if="manage">
+                        ·
+                        {{ billing.invoice?.number ?? 'No invoice' }}</template
+                    ></span
+                >
+                <StatusBadge :status="billing.visit.status" />
+                <span
+                    v-if="isCompleted"
+                    class="text-[13px] text-muted-foreground"
+                    >Read-only Visit record</span
+                >
+                <div
+                    class="flex w-full flex-wrap items-center gap-2 lg:ml-auto lg:w-auto lg:justify-end"
+                    data-testid="billing-header-actions"
+                >
+                    <InvoiceActivityDrawer
+                        v-if="!manage"
+                        :context="billing.activity"
+                        :notes-context="billing.notes"
+                    />
+                    <ActionLink
+                        v-if="!manage && billing.panelClaim"
+                        :href="billing.panelClaim.href"
+                        variant="outline"
+                        data-testid="panel-claim-link"
+                        >{{ billing.panelClaim.label }}</ActionLink
+                    >
+                    <ActionLink
+                        v-if="!manage && billing.familyBillUrl"
+                        :href="billing.familyBillUrl"
+                        variant="outline"
+                        data-testid="family-bill-link"
+                        >Family bill</ActionLink
+                    >
+                    <ActionLink
+                        v-if="!manage && billing.invoice"
+                        :href="`${base}/payments`"
+                        variant="outline"
+                        data-testid="billing-header-manage"
+                        >Manage payments</ActionLink
+                    >
+                    <template v-if="!manage && billing.invoice"
+                        ><IssuePrintButton
+                            v-if="billing.can.print && billing.can.printInvoice"
+                            :url="`${invoiceBase}/issue`"
+                            label="Print invoice"
+                            variant="outline"
+                            return-to="billing"
+                    /></template>
+                    <ActionLink v-if="manage" :href="base" variant="outline"
+                        >Done</ActionLink
+                    >
+                </div>
+            </div>
         </header>
         <p
             v-if="error"
@@ -429,7 +466,7 @@ const reverse = (receipt: Receipt) =>
             :class="
                 manage
                     ? 'mx-auto grid w-full max-w-[1440px] gap-4 px-4 py-4 sm:px-6 lg:px-8'
-                    : 'grid min-w-0 items-start gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1.3fr)_minmax(0,.8fr)] lg:px-8'
+                    : 'grid min-w-0 items-start gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(0,300px)] lg:px-8 xl:grid-cols-[minmax(0,290px)_minmax(0,1fr)_minmax(0,320px)]'
             "
             data-testid="billing-columns"
         >
@@ -581,12 +618,27 @@ const reverse = (receipt: Receipt) =>
                 v-if="!manage"
                 class="min-w-0 overflow-hidden rounded-xl border bg-card"
             >
-                <OperationalTabs
-                    v-model="tab"
-                    :tabs="invoiceTabs"
-                    label="Invoice content"
-                    class="p-3"
-                />
+                <div
+                    class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-1"
+                    data-testid="billing-invoice-heading"
+                >
+                    <h2 class="text-[17px] font-semibold">Invoice</h2>
+                    <span class="text-[13px] text-muted-foreground">{{
+                        billing.invoice
+                            ? (billing.invoice.number ?? 'Draft Invoice')
+                            : 'Awaiting Billing'
+                    }}</span>
+                    <StatusBadge
+                        v-if="billing.invoice"
+                        :status="billing.invoice.status"
+                    />
+                    <OperationalTabs
+                        v-model="tab"
+                        :tabs="invoiceTabs"
+                        label="Invoice content"
+                        class="w-full sm:ml-auto sm:w-auto"
+                    />
+                </div>
                 <template v-if="tab !== 'documents'"
                     ><p
                         v-if="!billing.invoice"
@@ -597,14 +649,18 @@ const reverse = (receipt: Receipt) =>
                         here.
                     </p>
                     <BillingChargeRows v-else :lines="lines" />
+                    <div
+                        v-if="billing.invoice"
+                        class="mx-4 flex min-h-11 items-center justify-between border-t py-2 text-sm font-semibold"
+                        data-testid="billing-invoice-total"
+                    >
+                        <span>Invoice Total</span
+                        ><span class="whitespace-nowrap tabular-nums">{{
+                            myr(billing.invoice.state.total)
+                        }}</span>
+                    </div>
                 </template>
                 <div v-else class="space-y-3 p-4">
-                    <IssuePrintButton
-                        v-if="billing.can.print && billing.can.printInvoice"
-                        :url="`${invoiceBase}/issue`"
-                        label="Print invoice"
-                        :return-to="manage ? 'payments' : 'billing'"
-                    />
                     <p
                         v-if="billing.can.print && !billing.can.printInvoice"
                         class="text-[13px] text-muted-foreground"
@@ -881,6 +937,85 @@ const reverse = (receipt: Receipt) =>
                         </p>
                     </details></template
                 >
+                <!-- CL3 (demo PatientBilling "Pay with"): pick the method here, then the same payment dialog opens,
+                     already filled with the amount due. Panel and pay later open their own request dialogs. -->
+                <section
+                    v-if="
+                        !manage &&
+                        billing.invoice &&
+                        (billing.can.pay ||
+                            billing.can.panelPropose ||
+                            billing.can.deferPropose)
+                    "
+                    class="space-y-2 rounded-[10px] bg-card-quiet p-3"
+                    aria-labelledby="billing-pay-with-heading"
+                    data-testid="billing-pay-with"
+                >
+                    <h3
+                        id="billing-pay-with-heading"
+                        class="text-[13px] font-semibold text-muted-foreground"
+                    >
+                        Payment method
+                    </h3>
+                    <div
+                        v-if="billing.can.pay && billing.methods.length"
+                        role="radiogroup"
+                        aria-labelledby="billing-pay-with-heading"
+                        class="grid grid-cols-2 gap-1.5"
+                    >
+                        <button
+                            v-for="method in billing.methods"
+                            :key="method.code"
+                            type="button"
+                            role="radio"
+                            :aria-checked="form.method === method.code"
+                            class="!h-auto min-h-11 rounded-[10px] border px-2 py-2 text-[13px] leading-tight font-medium break-words lg:min-h-9"
+                            :class="
+                                form.method === method.code
+                                    ? 'border-primary bg-primary/10 text-link'
+                                    : 'border-input bg-card text-foreground hover:bg-muted'
+                            "
+                            :disabled="busy"
+                            @click="form.method = method.code"
+                        >
+                            {{ method.name }}
+                        </button>
+                    </div>
+                    <Button
+                        v-if="billing.can.pay"
+                        type="button"
+                        class="w-full"
+                        :variant="
+                            billing.can.finalize || billing.can.complete
+                                ? 'outline'
+                                : 'default'
+                        "
+                        :disabled="busy"
+                        data-testid="billing-pay-with-record"
+                        @click="startPayment"
+                        >Record new payment</Button
+                    >
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            v-if="billing.can.panelPropose"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="busy"
+                            @click="openEntry('panel')"
+                            >Propose Panel responsibility</Button
+                        >
+                        <Button
+                            v-if="billing.can.deferPropose"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            :disabled="busy"
+                            @click="openEntry('deferment')"
+                            >Request pay later</Button
+                        >
+                    </div>
+                </section>
                 <p
                     v-if="!billing.invoice"
                     class="text-xs text-muted-foreground"
