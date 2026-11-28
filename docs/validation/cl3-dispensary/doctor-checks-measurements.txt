@@ -1,0 +1,3 @@
+doctor-checks-1440-light: overflow 0px; errors none
+doctor-checks-1440-dark: overflow 0px; errors none
+doctor-checks-390-light: overflow 0px; errors none

@@ -30,3 +30,9 @@ Overflow 0 px and no console errors at every width (measurements.txt).
 - `list-check-1440-light.png`: the doctor's-check tab (the existing note stays above the search). `list-done-1440-light.png`: empty Done today.
 - Synthetic seed, one case per tab. No horizontal overflow and no page errors (`list-measurements.txt`).
 - Demo page: `project/Pharmacy.dc.html`. Demo-only, not built: row filters, expandable row details, the Helpful information panel, the Ready to hand over and Returns tabs, the filled row button (a pinned test keeps row actions outline).
+
+## Waiting for doctor's check (feature/cl3-dispensary-doctor-checks)
+
+- `doctor-checks-1440-light.png`, `doctor-checks-1440-dark.png`, `doctor-checks-390-light.png`: the CA Supervisor's branch list, one synthetic case.
+- No horizontal overflow and no page errors (`doctor-checks-measurements.txt`).
+- Demo page: `project/DoctorChecks.dc.html`. Demo-only, not built: the summary strip ("waiting for you", "longest wait"), the Mine / All doctors tabs (the doctor's view; this page is the supervisor's), the How it works panel, and queue numbers and item counts (not in the payload).
