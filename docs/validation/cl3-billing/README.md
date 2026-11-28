@@ -38,3 +38,5 @@ Terminal Reconciliation (`/payment-reconciliations`, `feature/cl3-billing-termin
 - `terminal-difference-*.png`: card figures typed in, showing the estimated sales difference.
 
 Synthetic data.
+
+Monthly cash closing (`/cash-closings/month`, `feature/cl3-billing-cashmonth` @ `063b0ac0d`): `cashmonth-*.png`. Synthetic November with one approved day (changed after approval), two days waiting (one RM 5.00 short) and today open.
