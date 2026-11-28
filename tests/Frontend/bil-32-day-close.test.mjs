@@ -18,7 +18,7 @@ const notice = () => read('resources/js/components/billing/DayCloseNotice.vue');
 test('BIL-32: the day-close state is a full-width banner at the top, above the three columns', () => {
     const page = workspace();
     const banner = page.indexOf('data-testid="day-close-banner"');
-    const columns = page.indexOf('lg:grid-cols-[minmax(0,1.05fr)');
+    const columns = page.indexOf('lg:grid-cols-[minmax(0,260px)');
     assert.ok(banner > 0, 'banner present');
     assert.ok(banner < columns, 'banner comes before the three columns');
     assert.match(
