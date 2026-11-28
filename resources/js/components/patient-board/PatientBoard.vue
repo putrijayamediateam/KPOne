@@ -7,7 +7,7 @@ import {
     LoaderCircle,
     UserRound,
 } from '@lucide/vue';
-import { ref } from 'vue';
+import { defineAsyncComponent, defineComponent, h, ref } from 'vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import CallReadinessActions from '@/components/queue/CallReadinessActions.vue';
 import TreatmentProgressActions from '@/components/queue/TreatmentProgressActions.vue';
@@ -37,7 +37,28 @@ defineProps<{
     from?: 'registration' | 'queue';
     busyKey?: string | null;
     emptyMessage?: string;
+    // CL3 (owner 28 Nov 2026): 'rows' is the Registration board's demo layout (RegistrationBoardRows), with the same
+    // events and routes. The Queue board keeps this table.
+    layout?: 'table' | 'rows';
 }>();
+
+// CL3: loaded only where the Registration layout is used, so the Queue board and its tests load nothing new.
+const RegistrationBoardRows = defineAsyncComponent({
+    loader: () =>
+        import('@/components/patient-board/RegistrationBoardRows.vue'),
+    // If the board's code cannot load (for example after an update mid-session), say so instead of showing nothing.
+    errorComponent: defineComponent({
+        setup: () => () =>
+            h(
+                'p',
+                {
+                    role: 'alert',
+                    class: 'px-4 py-12 text-center text-sm text-muted-foreground',
+                },
+                'The board could not load. Reload the page to try again.',
+            ),
+    }),
+});
 
 defineEmits<{
     sendToWaiting: [row: PatientBoardRow];
@@ -125,7 +146,24 @@ const triageTextClass = (zone: TriageZone | null) =>
 </script>
 
 <template>
-    <div class="patient-board overflow-x-auto">
+    <RegistrationBoardRows
+        v-if="layout === 'rows'"
+        :rows="rows"
+        :branch-id="branchId"
+        :from="from"
+        :busy-key="busyKey"
+        :empty-message="emptyMessage"
+        @send-to-waiting="$emit('sendToWaiting', $event)"
+        @call="$emit('call', $event)"
+        @recall="$emit('recall', $event)"
+        @call-treatment="$emit('callTreatment', $event)"
+        @open-consultation="$emit('openConsultation', $event)"
+        @dispense="$emit('dispense', $event)"
+        @call-dispensary="$emit('callDispensary', $event)"
+        @cancel="$emit('cancel', $event)"
+        @readiness-changed="$emit('readinessChanged')"
+    />
+    <div v-else class="patient-board overflow-x-auto">
         <table
             class="w-full table-fixed text-left text-[13px] leading-5 md:min-w-[1040px]"
         >
