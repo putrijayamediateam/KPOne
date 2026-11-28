@@ -13,3 +13,5 @@ Invoices (visit history) page (`feature/cl3-billing-history`), laid out like the
 Daily cash closing (`/cash-closings`, `feature/cl3-billing-cashclose` @ `19c93e6b`), laid out like the demo page CashClosing: `cashclose-*.png`. Synthetic data; no count recorded in this database.
 
 Family bill (`/visits/{visit}/billing/family`, `feature/cl3-billing-family` @ `9e97913c`), laid out like the demo page FamilyBill: `family-*.png`. Synthetic data, two Self-pay members.
+
+Manage payments (`/visits/{visit}/billing/payments`, `feature/cl3-billing-manage` @ `181dd82a`, stacked on `feature/cl3-billing-visit`), laid out like the demo page ManagePayments: `manage-*.png`. Synthetic data, one Cash receipt on a completed visit.
