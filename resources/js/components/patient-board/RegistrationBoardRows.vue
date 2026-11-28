@@ -5,7 +5,7 @@
 // Queue board keeps its own table in PatientBoard.vue.
 import { Link, router } from '@inertiajs/vue3';
 import { ChevronRight, Ellipsis, LoaderCircle } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import CallReadinessActions from '@/components/queue/CallReadinessActions.vue';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,7 @@ import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
 import type { PatientBoardRow } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     rows: PatientBoardRow[];
     branchId?: number;
     from?: 'registration' | 'queue';
@@ -123,13 +123,45 @@ const mainAction = (row: PatientBoardRow): MainAction => {
     };
 };
 // The journey's next step is the filled button; opening a page is outline.
-const mainIsPrimary = (row: PatientBoardRow) => {
+// A next step (Send to waiting, Call in, Open billing), as opposed to opening a page.
+const isNextStep = (row: PatientBoardRow) => {
     const action = mainAction(row);
 
     return action.kind === 'emit'
         ? action.event === 'sendToWaiting' || action.event === 'call'
         : action.label === 'Open billing';
 };
+// CL3 follow-up (Daniel, 28 Nov): only one row with a next step is the filled button, so a long list of Registered rows
+// does not turn into a column of filled buttons. It is the patient who arrived first (the next one to send), whatever the
+// list order; the other rows keep the same action, outlined. Arrival is the visit's registration date and time.
+const arrivalOf = (row: PatientBoardRow) => {
+    const visit = row.source as
+        { registeredAtDate?: string; registeredAt?: string } | undefined;
+
+    return visit?.registeredAtDate && visit.registeredAt
+        ? `${visit.registeredAtDate} ${visit.registeredAt.padStart(5, '0')}`
+        : null;
+};
+const nextStepKey = computed(() => {
+    const candidates = props.rows.filter((row) => isNextStep(row));
+    let chosen: PatientBoardRow | null = null;
+
+    for (const row of candidates) {
+        const arrival = arrivalOf(row);
+        const best = chosen ? arrivalOf(chosen) : null;
+
+        // Earliest arrival wins; on a tie or a missing time, the later row in the list (the board lists newest first).
+        if (
+            !chosen ||
+            (arrival !== null && (best === null || arrival <= best))
+        ) {
+            chosen = row;
+        }
+    }
+
+    return chosen?.key ?? null;
+});
+const mainIsPrimary = (row: PatientBoardRow) => row.key === nextStepKey.value;
 const runMain = (row: PatientBoardRow) => {
     const action = mainAction(row);
 
@@ -352,11 +384,10 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 >
                             </div>
                         </td>
-                        <td
-                            class="truncate px-3 py-2 align-middle"
-                            data-label="Doctor"
-                        >
-                            {{ row.doctorName ?? 'Unassigned' }}
+                        <td class="px-3 py-2 align-middle" data-label="Doctor">
+                            <span class="line-clamp-2 break-words">{{
+                                row.doctorName ?? 'Unassigned'
+                            }}</span>
                         </td>
                         <td
                             class="px-3 py-2 align-middle"
