@@ -6,6 +6,7 @@ use App\Domain\Organisation\Models\Branch;
 use App\Domain\Shared\Services\ClinicInsightsReportService;
 use App\Domain\Shared\Services\ClinicInsightsService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Clinical\ClinicalTestCase;
 use Tests\Support\StaffBranchAssignmentBootstrapper;
@@ -56,20 +57,22 @@ final class InsightsServiceBranchScopeTest extends ClinicalTestCase
         $reports = app(ClinicInsightsReportService::class);
         $other = $this->puchong();
         $ca = $this->actor('ca');
+        // Dates are the branch's local dates (Kuala Lumpur is ahead of UTC), never the UTC clock's.
+        $local = CarbonImmutable::now($other->timezone);
         $second = StaffBranchAssignmentBootstrapper::create($ca->staffProfile, $other, [
             'is_primary' => false,
             'assignment_type' => 'permanent',
-            'valid_from' => now()->subDay()->toDateString(),
+            'valid_from' => $local->subDay()->toDateString(),
             'valid_until' => null,
         ]);
 
         // A second branch assigned today is allowed by the service (the gateway rule); the page stays stricter (INS-BM-1).
         $this->assertSame($other->code, $reports->report($ca, 'sales', $other->code, '2026-10-01', '2026-10-01', null)['branch']);
 
-        $second->forceFill(['valid_from' => now()->subDays(5)->toDateString(), 'valid_until' => now()->subDay()->toDateString()])->save();
+        $second->forceFill(['valid_from' => $local->subDays(5)->toDateString(), 'valid_until' => $local->subDay()->toDateString()])->save();
         $this->assertRefused(fn () => $reports->report($ca, 'sales', $other->code, '2026-10-01', '2026-10-01', null), 'an ended assignment');
 
-        $second->forceFill(['valid_from' => now()->addDay()->toDateString(), 'valid_until' => null])->save();
+        $second->forceFill(['valid_from' => $local->addDay()->toDateString(), 'valid_until' => null])->save();
         $this->assertRefused(fn () => $reports->report($ca, 'sales', $other->code, '2026-10-01', '2026-10-01', null), 'an assignment starting tomorrow');
 
         $this->assertRefused(fn () => $reports->report($ca, 'sales', 'NOT_A_BRANCH', '2026-10-01', '2026-10-01', null), 'an unknown branch code');
