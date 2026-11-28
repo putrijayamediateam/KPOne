@@ -8,6 +8,7 @@ use App\Domain\Shared\Services\ClinicInsightsService;
 use App\Models\User;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Clinical\ClinicalTestCase;
+use Tests\Support\StaffBranchAssignmentBootstrapper;
 
 /**
  * INS-BM-7 (follow-up to INS-BM-1 and INS-BM-2): the Insights services guard branch scope themselves, so a future
@@ -50,6 +51,30 @@ final class InsightsServiceBranchScopeTest extends ClinicalTestCase
         }
     }
 
+    public function test_the_service_rule_is_an_assignment_in_effect_today(): void
+    {
+        $reports = app(ClinicInsightsReportService::class);
+        $other = $this->puchong();
+        $ca = $this->actor('ca');
+        $second = StaffBranchAssignmentBootstrapper::create($ca->staffProfile, $other, [
+            'is_primary' => false,
+            'assignment_type' => 'permanent',
+            'valid_from' => now()->subDay()->toDateString(),
+            'valid_until' => null,
+        ]);
+
+        // A second branch assigned today is allowed by the service (the gateway rule); the page stays stricter (INS-BM-1).
+        $this->assertSame($other->code, $reports->report($ca, 'sales', $other->code, '2026-10-01', '2026-10-01', null)['branch']);
+
+        $second->forceFill(['valid_from' => now()->subDays(5)->toDateString(), 'valid_until' => now()->subDay()->toDateString()])->save();
+        $this->assertRefused(fn () => $reports->report($ca, 'sales', $other->code, '2026-10-01', '2026-10-01', null), 'an ended assignment');
+
+        $second->forceFill(['valid_from' => now()->addDay()->toDateString(), 'valid_until' => null])->save();
+        $this->assertRefused(fn () => $reports->report($ca, 'sales', $other->code, '2026-10-01', '2026-10-01', null), 'an assignment starting tomorrow');
+
+        $this->assertRefused(fn () => $reports->report($ca, 'sales', 'NOT_A_BRANCH', '2026-10-01', '2026-10-01', null), 'an unknown branch code');
+    }
+
     public function test_organisation_accounts_and_the_scheduled_run_scope_are_unchanged(): void
     {
         $reports = app(ClinicInsightsReportService::class);
@@ -62,5 +87,6 @@ final class InsightsServiceBranchScopeTest extends ClinicalTestCase
         $scope->forceFill(['organisation_id' => $this->organisation->id]);
         $this->assertSame('all', $reports->report($scope, 'sales', 'all', '2026-10-01', '2026-10-01', null)['branch']);
         $this->assertIsArray(app(ClinicInsightsService::class)->today($scope, 'all'));
+        $this->assertIsArray($reports->branchReceiptRows($scope, $this->puchong(), '2026-10-01', '2026-10-01'));
     }
 }

@@ -27,12 +27,15 @@ final class InsightsBranchScope
      * INS-BM-7: the Insights services' own guard, so a future caller cannot widen a branch-only person's scope. A real
      * (saved) branch-only person must name one branch, not "all", where it has an assignment in effect today: the same
      * rule as the agent gateway (INS-BM-2), which the pages' active-branch rule (INS-BM-1) always satisfies. The
-     * unsaved organisation scope that scheduled agent runs use (ReadsBranches::organisationScope, console-only through
-     * AgentToolGateway::callAsSystem) is not a person and is left to that path's own checks.
+     * unsaved organisation scope (ReadsBranches::organisationScope: no id, never saved) is not a person and is left to
+     * the caller's own checks: scheduled runs reach it only through AgentToolGateway::callAsSystem (console-only), and
+     * ClinicDaySummaryTool and MoneyDaySummaryTool read with it on the person path only after AgentToolGateway::call()
+     * has limited the branch to one the person works at today. A new caller passing that scope must check scope itself.
      */
     public function enforceServiceScope(User $actor, string $branchCode): void
     {
-        if (! $actor->exists || $this->seesOrganisation($actor)) {
+        $organisationScope = ! $actor->exists && $actor->getKey() === null;
+        if ($organisationScope || $this->seesOrganisation($actor)) {
             return;
         }
         $branch = $branchCode === 'all' ? null : Branch::query()
