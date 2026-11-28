@@ -25,3 +25,8 @@ Populated states (synthetic `.test` data, 28 Nov 2026):
   - `cashclose-difference-*.png`: 26 Nov as the CA, RM 5.00 short with a reason.
   - `cashclose-changed-after-approval-*.png`: 25 Nov, approved, then a RM 10.00 refund paid out on that day.
 - Family bill: `family-cash-selected-*.png`. Cash selected (check, border, focus ring), family total entered, Take family payment enabled.
+- Manage payments:
+  - `manage-open-reversed-*.png`: an open visit with RM 30.00 due, one reversed receipt and one posted receipt.
+  - `manage-add-disabled-*.png`: Record new payment opened, with no method chosen; Add Payment is disabled and its hint shown.
+  - `manage-add-enabled-*.png`: Cash chosen and RM 30.00 entered; Add Payment is enabled.
+  - `manage-pay-later-*.png`: a completed visit with an approved pay later row (RM 90.00, due 12 Dec 2026).
