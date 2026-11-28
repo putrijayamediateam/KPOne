@@ -4,6 +4,7 @@ import { computed } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
 
 type PanelDetail = {
     id: number;
@@ -143,24 +144,17 @@ const submit = () => {
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
         @submit.prevent="submit"
     >
-        <div class="flex items-center justify-between gap-3">
-            <div class="flex items-center gap-3">
+        <PageHeader :title="editing ? 'Edit panel' : 'Add panel'">
+            <template #actions>
                 <Button variant="outline" size="sm" as-child>
                     <Link href="/checkout-settings" aria-label="Back">←</Link>
                 </Button>
-                <h1
-                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
-                >
-                    {{ editing ? 'Edit panel' : 'Add panel' }}
-                </h1>
-            </div>
-            <div class="flex gap-2">
                 <Button variant="outline" as-child>
                     <Link href="/checkout-settings">Cancel</Link>
                 </Button>
                 <Button type="submit" :disabled="form.processing">Save</Button>
-            </div>
-        </div>
+            </template>
+        </PageHeader>
         <InputError :message="(form.errors as Record<string, string>).panel" />
 
         <div class="grid gap-6 lg:grid-cols-[1fr_1fr_1fr]">
