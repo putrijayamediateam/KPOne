@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
+import { ArrowLeft } from '@lucide/vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state';
@@ -29,6 +30,25 @@ const props = defineProps<{
 }>();
 
 const ownNote = 'You prepared this case, so someone else must check it.';
+// CL3: a round initials badge beside each patient, as on the Dispensary case page (name particles are skipped).
+const NAME_PARTICLES = new Set([
+    'bin',
+    'binti',
+    'bt',
+    'bte',
+    'a/l',
+    'a/p',
+    's/o',
+    'd/o',
+    '@',
+]);
+const initials = (name: string | null) =>
+    (name ?? '')
+        .split(/\s+/)
+        .filter((word) => word && !NAME_PARTICLES.has(word.toLowerCase()))
+        .slice(0, 2)
+        .map((word) => (word.match(/\p{L}/u)?.[0] ?? '').toUpperCase())
+        .join('');
 const help = `${props.branch.name} · Cases waiting for the doctor's check, oldest first`;
 </script>
 
@@ -37,6 +57,12 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
     <main
         class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 md:px-6"
     >
+        <Link
+            href="/dispensary"
+            class="-mb-3 inline-flex min-h-7 items-center gap-1 self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+            data-testid="doctor-checks-back"
+            ><ArrowLeft class="size-3.5" aria-hidden="true" />Dispensary</Link
+        >
         <PageHeader title="Waiting for doctor's check" :description="help" />
         <p class="text-xs text-muted-foreground">
             Check a case only when the doctor can't. Open the case to verify or
@@ -61,12 +87,11 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
             <div class="hidden md:block">
                 <OperationalTable
                     label="Waiting for doctor's check"
-                    :columns="5"
-                    min-width="840px"
+                    :columns="4"
+                    min-width="760px"
                 >
                     <template #head>
                         <tr>
-                            <th scope="col">Sent</th>
                             <th scope="col">Patient / Visit</th>
                             <th scope="col">Doctor</th>
                             <th scope="col">Sent by</th>
@@ -79,23 +104,41 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
                             :key="row.publicId"
                             data-testid="doctor-check-row"
                         >
-                            <td class="whitespace-nowrap">
-                                <time :datetime="row.sentAtIso ?? undefined">{{
-                                    row.sentAt
-                                }}</time>
-                            </td>
                             <td>
-                                <span class="block font-medium text-foreground">
-                                    {{ row.patient }}
-                                </span>
-                                <span
-                                    class="block font-mono text-xs text-muted-foreground"
-                                    >{{ row.visitNumber }}</span
-                                >
+                                <div class="flex items-center gap-3">
+                                    <span
+                                        v-if="initials(row.patient)"
+                                        class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
+                                        aria-hidden="true"
+                                        >{{ initials(row.patient) }}</span
+                                    >
+                                    <div class="min-w-0">
+                                        <span
+                                            class="block font-medium text-foreground"
+                                        >
+                                            {{ row.patient }}
+                                        </span>
+                                        <span
+                                            class="block font-mono text-xs text-muted-foreground"
+                                            >{{ row.visitNumber }}</span
+                                        >
+                                    </div>
+                                </div>
                             </td>
                             <td>{{ row.doctor ?? 'No doctor' }}</td>
                             <td>
-                                {{ row.preparedByYou ? 'You' : row.sentBy }}
+                                <span class="block">{{
+                                    row.preparedByYou ? 'You' : row.sentBy
+                                }}</span>
+                                <span
+                                    v-if="row.sentAt"
+                                    class="block text-xs whitespace-nowrap text-muted-foreground"
+                                    ><span class="sr-only">Sent </span
+                                    ><time
+                                        :datetime="row.sentAtIso ?? undefined"
+                                        >{{ row.sentAt }}</time
+                                    ></span
+                                >
                             </td>
                             <td class="text-right">
                                 <div class="flex flex-col items-end gap-1">
@@ -106,7 +149,7 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
                                     >
                                     <ActionLink
                                         :href="row.url"
-                                        variant="secondary"
+                                        variant="outline"
                                         size="sm"
                                         :aria-label="`Open case for ${row.visitNumber}`"
                                     >
@@ -129,7 +172,17 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
                     class="space-y-2 rounded-xl border bg-card p-4 text-sm"
                     data-testid="doctor-check-card"
                 >
-                    <h2 class="text-sm font-medium">{{ row.patient }}</h2>
+                    <div class="flex items-center gap-3">
+                        <span
+                            v-if="initials(row.patient)"
+                            class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground"
+                            aria-hidden="true"
+                            >{{ initials(row.patient) }}</span
+                        >
+                        <h2 class="min-w-0 text-sm font-medium">
+                            {{ row.patient }}
+                        </h2>
+                    </div>
                     <p>
                         <span class="font-mono text-xs text-muted-foreground">{{
                             row.visitNumber
@@ -148,7 +201,7 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
                     </p>
                     <ActionLink
                         :href="row.url"
-                        variant="secondary"
+                        variant="outline"
                         class="min-h-11 w-full justify-center"
                         :aria-label="`Open case for ${row.visitNumber}`"
                     >
