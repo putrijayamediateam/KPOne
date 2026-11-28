@@ -566,7 +566,8 @@ const eventTitle = (type: string) =>
                     <OperationalTable
                         label="Panel claim invoice items"
                         :columns="4"
-                        min-width="560px"
+                        min-width="0px"
+                        class="max-sm:text-[12.5px] max-sm:[&_td]:px-1! max-sm:[&_th]:px-1!"
                     >
                         <template #head>
                             <tr>
@@ -579,13 +580,19 @@ const eventTitle = (type: string) =>
                         <template #body>
                             <tr v-for="line in claim.lines" :key="line.number">
                                 <td class="font-medium">{{ line.name }}</td>
-                                <td class="text-right tabular-nums">
+                                <td
+                                    class="text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(line.unitPriceSen) }}
                                 </td>
-                                <td class="text-right tabular-nums">
+                                <td
+                                    class="text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ line.quantity }}
                                 </td>
-                                <td class="text-right tabular-nums">
+                                <td
+                                    class="text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(line.totalSen) }}
                                 </td>
                             </tr>
