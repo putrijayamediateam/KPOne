@@ -16,6 +16,15 @@ const props = defineProps<{
     visit: VisitDetail;
     attendanceCopies: { id: number; number: string }[];
 }>();
+
+// CL3 follow-up (Daniel): the same labels as the patient form, never the raw stored value.
+const sexLabels: Record<string, string> = {
+    female: 'Female',
+    male: 'Male',
+    indeterminate: 'Indeterminate',
+    unknown: 'Unknown',
+};
+const sexLabel = (sex: string) => sexLabels[sex] ?? sex;
 const page = usePage<{
     branchContext: BranchContext;
     auth: { permissions: string[] };
@@ -167,10 +176,12 @@ const dispensaryStatusLabel: Record<string, string> = {
                         </div>
                         <div class="mt-2 text-sm">
                             {{
-                                visit.patient.dateOfBirth ?? 'DOB not recorded'
+                                visit.patient.dateOfBirth
+                                    ? formatDate(visit.patient.dateOfBirth)
+                                    : 'DOB not recorded'
                             }}
                             ·
-                            {{ visit.patient.sex }}
+                            {{ sexLabel(visit.patient.sex) }}
                         </div>
                     </div>
                     <div class="rounded-lg border bg-card p-4">
