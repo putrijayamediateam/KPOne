@@ -141,7 +141,7 @@ const strip = computed(() => [
         </p>
 
         <div
-            class="grid items-start gap-4 xl:grid-cols-[13.5rem_minmax(0,1fr)_17rem]"
+            class="grid items-start gap-4 xl:grid-cols-[17rem_minmax(0,1fr)] 2xl:grid-cols-[13.5rem_minmax(0,1fr)_17rem]"
             data-test="run-layout"
         >
             <!-- Left: where the run is (read only; it follows the run's status). -->
@@ -185,7 +185,7 @@ const strip = computed(() => [
 
             <!-- Right: the figures that are not in the table, the checks and the actions. -->
             <aside
-                class="flex flex-col gap-4 max-xl:order-2 xl:order-3"
+                class="flex flex-col gap-4 max-xl:order-2 xl:col-start-1 xl:row-start-2 2xl:col-start-3 2xl:row-start-1"
                 data-test="run-side"
             >
                 <section
@@ -351,7 +351,9 @@ const strip = computed(() => [
                 </div>
             </aside>
 
-            <div class="flex min-w-0 flex-col gap-4 max-xl:order-3 xl:order-2">
+            <div
+                class="flex min-w-0 flex-col gap-4 max-xl:order-3 xl:col-start-2 xl:row-span-2 xl:row-start-1 2xl:row-span-1"
+            >
                 <section
                     class="grid grid-cols-2 gap-3 md:grid-cols-4"
                     aria-label="Run totals"
