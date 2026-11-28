@@ -59,4 +59,29 @@ class ShellMenuTest extends VisitTestCase
         $this->selectBranch($ca);
         $this->get(route('my-day'))->assertOk()->assertInertia(fn (Assert $p) => $p->where('workspace.shellMenu.0.key', 'today')->has('workspace.shellMenu.0.sections.0.links.0.href'));
     }
+
+    public function test_the_tv_account_gets_no_my_day_entry_and_the_page_is_refused_for_it(): void
+    {
+        $tv = $this->actor('queue_display');
+        $this->selectBranch($tv);
+
+        $hrefs = array_merge(...array_values($this->hrefsByArea($tv)));
+        $this->assertNotContains('/my-day', $hrefs);
+        $this->assertNotContains('today', array_column(app(ShellMenu::class)->for($tv), 'key'));
+        foreach (app(ShellMenu::class)->for($tv) as $area) {
+            $this->assertNotEmpty($area['href']);
+        }
+        $this->get(route('my-day'))->assertForbidden();
+    }
+
+    public function test_other_roles_keep_my_day_in_the_rail_and_can_open_it(): void
+    {
+        foreach (['ca', 'resident_doctor', 'director', 'marketing'] as $role) {
+            $actor = $this->actor($role);
+            $this->selectBranch($actor);
+
+            $this->assertContains('/my-day', $this->hrefsByArea($actor)['today'], $role);
+            $this->get(route('my-day'))->assertOk();
+        }
+    }
 }
