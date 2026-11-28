@@ -367,7 +367,10 @@ const totals = computed(() => {
                 </section>
             </div>
 
-            <aside class="grid min-w-0 gap-4" data-testid="invoice-right">
+            <aside
+                class="grid min-w-0 gap-4 max-lg:-order-1"
+                data-testid="invoice-right"
+            >
                 <!-- CL3 (demo InvoiceView "Print invoice" card): moved from the patient card; same button and route. -->
                 <section
                     v-if="
@@ -375,6 +378,11 @@ const totals = computed(() => {
                         invoice.financial?.panelNoInvoicePrint
                     "
                     class="space-y-2 rounded-xl border bg-card p-4"
+                    :class="
+                        documents.length && invoice.financial?.printUrl
+                            ? 'max-lg:hidden'
+                            : ''
+                    "
                     aria-labelledby="invoice-print-heading"
                     data-testid="invoice-print"
                 >
@@ -544,7 +552,8 @@ const totals = computed(() => {
                     </p>
                     <Button
                         disabled
-                        class="mt-4 w-full"
+                        variant="secondary"
+                        class="mt-4 w-full bg-muted text-muted-foreground opacity-100 shadow-none"
                         data-testid="invoice-completed"
                         >Visitation completed</Button
                     >

@@ -88,7 +88,10 @@ const totals = computed(() => {
             <h1
                 class="text-[26px] leading-tight font-semibold tracking-[-0.02em]"
             >
-                Completed visit {{ history.visit.visitNumber }}
+                Completed visit
+                <span class="whitespace-nowrap">{{
+                    history.visit.visitNumber
+                }}</span>
             </h1>
             <span
                 class="min-w-0 text-[13px] break-words text-muted-foreground"
@@ -115,16 +118,22 @@ const totals = computed(() => {
                         )
                     "
                     :href="`/visits/${history.visit.visitNumber}/medical-certificates`"
+                    variant="outline"
+                    class="max-sm:h-11"
                     >Medical certificates</ActionLink
                 >
                 <ActionLink
                     v-if="history.links.consultation"
                     :href="history.links.consultation"
+                    variant="outline"
+                    class="max-sm:h-11"
                     >Consultation notes</ActionLink
                 >
                 <ActionLink
                     v-if="history.links.billing"
                     :href="history.links.billing"
+                    variant="outline"
+                    class="max-sm:h-11"
                     >Open billing</ActionLink
                 >
                 <ActionLink
