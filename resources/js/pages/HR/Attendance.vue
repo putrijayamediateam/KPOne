@@ -291,7 +291,6 @@ const {
                                     attendance.my.canPress
                                 "
                                 as-child
-                                variant="outline"
                                 class="min-h-11 w-full sm:w-auto sm:self-start"
                             >
                                 <Link
@@ -309,7 +308,6 @@ const {
                                     attendance.my.branch
                                 "
                                 as-child
-                                variant="outline"
                                 class="min-h-11 w-full sm:w-auto sm:self-start"
                             >
                                 <Link
