@@ -2,6 +2,7 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import { PageHeader } from '@/components/ui/page-header';
 import { formatDateTime } from '@/lib/presentation';
 
 type Document = {
@@ -222,25 +223,20 @@ async function voidAttendance() {
 
 <template>
     <Head title="Attendance confirmation" />
-    <main class="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
-        <header class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h1
-                    class="text-[26px] font-semibold tracking-tight lg:text-3xl"
+    <main class="mx-auto w-full max-w-7xl space-y-6 px-4 py-4 md:px-5">
+        <PageHeader
+            title="Attendance confirmation"
+            :description="`${attendance.visitNumber} · Own attendance documents only`"
+        >
+            <template #actions>
+                <Button
+                    v-if="attendance.canIssue && attendance.canFirstIssue"
+                    :disabled="busy || branchChanged"
+                    @click="compose()"
+                    >New attendance confirmation</Button
                 >
-                    Attendance confirmation
-                </h1>
-                <p class="text-sm text-muted-foreground">
-                    {{ attendance.visitNumber }} · Own attendance documents only
-                </p>
-            </div>
-            <Button
-                v-if="attendance.canIssue && attendance.canFirstIssue"
-                :disabled="busy || branchChanged"
-                @click="compose()"
-                >New attendance confirmation</Button
-            >
-        </header>
+            </template>
+        </PageHeader>
         <p class="rounded-md border p-3 text-sm">
             DRAFT EN/BM wording awaits doctor approval. Pre-signature evidence
             only; wet-sign paper and retain a signed duplicate. No charge. Each
