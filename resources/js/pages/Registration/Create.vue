@@ -609,7 +609,7 @@ const checkSummary = computed(() => {
                     v-if="visitReady"
                     type="button"
                     size="sm"
-                    variant="ghost"
+                    variant="outline"
                     @click="changePatient"
                     >Change patient</Button
                 >
@@ -979,7 +979,7 @@ const checkSummary = computed(() => {
                                 "
                                 :class="
                                     form.visit_type === 'consultation'
-                                        ? 'bg-background text-foreground shadow-sm'
+                                        ? 'bg-background text-foreground shadow-sm ring-1 ring-foreground/20 dark:ring-0'
                                         : 'text-muted-foreground hover:text-foreground'
                                 "
                                 class="min-h-10 rounded-sm px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11"
@@ -992,7 +992,7 @@ const checkSummary = computed(() => {
                                 :aria-pressed="form.visit_type === 'otc'"
                                 :class="
                                     form.visit_type === 'otc'
-                                        ? 'bg-background text-foreground shadow-sm'
+                                        ? 'bg-background text-foreground shadow-sm ring-1 ring-foreground/20 dark:ring-0'
                                         : 'text-muted-foreground hover:text-foreground'
                                 "
                                 class="min-h-10 rounded-sm px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11"
@@ -1096,7 +1096,7 @@ const checkSummary = computed(() => {
                                 :aria-pressed="form.priority === 'normal'"
                                 :class="
                                     form.priority === 'normal'
-                                        ? 'bg-background text-foreground shadow-sm'
+                                        ? 'bg-background text-foreground shadow-sm ring-1 ring-foreground/20 dark:ring-0'
                                         : 'text-muted-foreground hover:text-foreground'
                                 "
                                 class="h-9 rounded-sm px-3 text-sm font-medium transition-colors max-lg:h-11"
@@ -1142,7 +1142,7 @@ const checkSummary = computed(() => {
                                 "
                                 :class="
                                     form.coverage_type === 'self_pay'
-                                        ? 'bg-background text-foreground shadow-sm'
+                                        ? 'bg-background text-foreground shadow-sm ring-1 ring-foreground/20 dark:ring-0'
                                         : 'text-muted-foreground hover:text-foreground'
                                 "
                                 class="h-9 rounded-sm px-3 text-sm font-medium transition-colors max-lg:h-11"
@@ -1155,7 +1155,7 @@ const checkSummary = computed(() => {
                                 :aria-pressed="form.coverage_type === 'panel'"
                                 :class="
                                     form.coverage_type === 'panel'
-                                        ? 'bg-background text-foreground shadow-sm'
+                                        ? 'bg-background text-foreground shadow-sm ring-1 ring-foreground/20 dark:ring-0'
                                         : 'text-muted-foreground hover:text-foreground'
                                 "
                                 class="h-9 rounded-sm px-3 text-sm font-medium transition-colors max-lg:h-11"
