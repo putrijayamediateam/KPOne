@@ -23,3 +23,10 @@ demo's "Doctor ordered beside what you give" subtitle; the demo's age and Pays f
 Overflow 0 px and no console errors at every width (measurements.txt).
 
 `case-ca-390-light-sticky.png`: Daniel's fix, the main action as a bar fixed to the bottom of the phone screen (same button, disabled state and reason).
+
+## Dispensary list page (feature/cl3-dispensary-list)
+
+- `list-prepare-1440-light.png`, `list-prepare-1440-dark.png`, `list-prepare-390-light.png`: To prepare tab with the count tiles and the search card.
+- `list-check-1440-light.png`: the doctor's-check tab (the existing note stays above the search). `list-done-1440-light.png`: empty Done today.
+- Synthetic seed, one case per tab. No horizontal overflow and no page errors (`list-measurements.txt`).
+- Demo page: `project/Pharmacy.dc.html`. Demo-only, not built: row filters, expandable row details, the Helpful information panel, the Ready to hand over and Returns tabs, the filled row button (a pinned test keeps row actions outline).

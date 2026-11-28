@@ -1,0 +1,5 @@
+list-prepare-1440-light: rows 1; overflow 0px; errors none
+list-prepare-1440-dark: rows 1; overflow 0px; errors none
+list-prepare-390-light: rows 1; overflow 0px; errors none
+list-check-1440-light: rows 1; overflow 0px; errors none
+list-done-1440-light: rows 0; overflow 0px; errors none
