@@ -19,3 +19,7 @@ Supervisor), a batch expiring in 60 days with an unsigned opening balance and a 
 | `sales-*` (Director) | Medicine sales | #1390 | report cards in `project/Stock.dc.html` |
 
 Demo: https://claude.ai/artifact/KUkn7hc8xW9k2REtRUCFbG
+
+## Follow-ups (branch `feature/cl3-stock-a-followups`)
+
+`fu-health-390-light` (title above the search), `fu-holds-1440-light` (Previous and Next disabled on one page), `fu-count-390-light` and `fu-count-status-390-light` (Status above its select).
