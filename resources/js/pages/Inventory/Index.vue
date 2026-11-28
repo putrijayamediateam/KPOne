@@ -166,6 +166,26 @@ const reportsCount = computed(
         (props.referenceData.canViewStockValue ? 1 : 0) +
         (props.referenceData.canViewMedicineSales ? 1 : 0),
 );
+// CL3 (demo layout): one row of group pills picks which row of task links shows; "Inventory" shows this page's own views.
+type TaskGroup = 'views' | 'count' | 'orders' | 'reports';
+const taskGroup = ref<TaskGroup>('views');
+const taskGroups = computed<
+    { key: TaskGroup; label: string; count?: number }[]
+>(() => [
+    { key: 'views', label: 'Inventory' },
+    {
+        key: 'count',
+        label: 'Count and adjust',
+        count: canViewControlledRegister.value ? 6 : 5,
+    },
+    { key: 'orders', label: 'Orders and suppliers', count: 7 },
+    { key: 'reports', label: 'Reports and checks', count: reportsCount.value },
+]);
+const taskLinkClass =
+    'min-h-9 rounded-full border-transparent px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground max-lg:min-h-11';
+// CL3: the side panel of helpful information can be hidden, as in the demo; it is open by default. From xl the page is
+// two columns: everything in the first, the panel in the second beside the summary, filters and table.
+const helpOpen = ref(true);
 const filterError = computed(() => inventoryFilterError(props.errors ?? {}));
 
 watch(
@@ -254,6 +274,9 @@ const visit = (overrides: Record<string, string | number> = {}) => {
         },
     );
 };
+const currentTabLabel = computed(
+    () => tabs.find((tab) => tab.value === props.inventory.tab)?.label ?? '',
+);
 const changeTab = (tab: string) => visit({ tab, page: 1 });
 const applyFilters = () => visit({ page: 1 });
 const clearFilters = () => {
@@ -271,322 +294,196 @@ const clearFilters = () => {
 <template>
     <Head title="Inventory" />
     <main
-        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:[&>*]:col-start-1"
+        :class="
+            helpOpen
+                ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-x-6'
+                : ''
+        "
     >
         <PageHeader
             title="Inventory"
             :description="`Stock, batches and movement history for ${inventory.branch}.`"
-        />
+            class="xl:col-span-2"
+        >
+            <template #actions>
+                <ActionLink
+                    href="/inventory/counts"
+                    variant="default"
+                    class="min-h-9 rounded-full px-4 max-lg:min-h-11"
+                    >Stock count (governed)</ActionLink
+                >
+            </template>
+        </PageHeader>
 
+        <!-- CL3 (demo layout): group pills, then one row of links for the chosen group. Every link stays in the page
+             (v-show), in the same order as before; the controlled register still shows only to its viewers. -->
         <nav aria-label="Inventory tasks" class="kp-control-group">
-            <!-- DD-75 (Daniel): from lg each group is an always-visible heading with its links; below lg the same
-                 links sit in three closed disclosures (no script). Keep the two copies in the same order: a test
-                 checks they match. -->
-            <div class="hidden w-full gap-6 lg:grid lg:grid-cols-3">
-                <section
-                    aria-labelledby="inventory-tasks-count-and-adjust"
-                    class="space-y-2"
+            <div class="w-full min-w-0 space-y-3">
+                <div
+                    role="group"
+                    aria-label="Inventory task groups"
+                    class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5"
                 >
-                    <h2
-                        id="inventory-tasks-count-and-adjust"
-                        class="text-sm font-semibold"
+                    <button
+                        v-for="group in taskGroups"
+                        :key="group.key"
+                        type="button"
+                        :aria-pressed="taskGroup === group.key"
+                        :aria-controls="`inventory-tasks-${group.key}`"
+                        class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13.5px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11"
+                        :class="
+                            taskGroup === group.key
+                                ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06),0_2px_8px_rgba(0,0,0,0.04)]'
+                                : 'font-medium text-muted-foreground hover:text-foreground'
+                        "
+                        @click="taskGroup = group.key"
                     >
-                        Count and adjust
-                    </h2>
-                    <div class="flex flex-wrap gap-2">
-                        <ActionLink
-                            href="/inventory/counts"
-                            variant="outline"
-                            class="min-h-9"
-                            >Stock count (governed)</ActionLink
+                        {{ group.label }}
+                        <span
+                            v-if="group.count !== undefined"
+                            class="text-xs font-medium text-muted-foreground tabular-nums"
+                            >{{ group.count }}</span
                         >
-                        <ActionLink
-                            href="/inventory/writeoffs"
-                            variant="outline"
-                            class="min-h-9"
-                            >Write-off (governed)</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/treatment-usage"
-                            variant="outline"
-                            class="min-h-9"
-                            >Treatment room usage</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/batch-holds"
-                            variant="outline"
-                            class="min-h-9"
-                            >Batch safety holds</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/recalls"
-                            variant="outline"
-                            class="min-h-9"
-                            >Recalls</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/controlled-register"
-                            variant="outline"
-                            v-if="canViewControlledRegister"
-                            class="min-h-9"
-                            >Controlled register</ActionLink
-                        >
-                    </div>
-                </section>
-                <section
-                    aria-labelledby="inventory-tasks-orders-and-suppliers"
-                    class="space-y-2"
+                    </button>
+                </div>
+                <div id="inventory-tasks-views" v-show="taskGroup === 'views'">
+                    <OperationalTabs
+                        :model-value="inventory.tab"
+                        :tabs="tabs"
+                        label="Inventory views"
+                        @update:model-value="changeTab"
+                    />
+                </div>
+                <div
+                    id="inventory-tasks-count"
+                    v-show="taskGroup === 'count'"
+                    class="flex flex-wrap gap-1"
                 >
-                    <h2
-                        id="inventory-tasks-orders-and-suppliers"
-                        class="text-sm font-semibold"
+                    <ActionLink
+                        href="/inventory/counts"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Stock count (governed)</ActionLink
                     >
-                        Orders and suppliers
-                    </h2>
-                    <div class="flex flex-wrap gap-2">
-                        <ActionLink
-                            href="/inventory/purchase-requests"
-                            variant="outline"
-                            class="min-h-9"
-                            >Purchase requests</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/reorder-suggestions"
-                            variant="outline"
-                            class="min-h-9"
-                            >Reorder suggestions</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/branch-replenishment"
-                            variant="outline"
-                            class="min-h-9"
-                            >Stock other branches need</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/supplier-invoices"
-                            variant="outline"
-                            class="min-h-9"
-                            >Supplier invoices</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/supplier-returns"
-                            variant="outline"
-                            class="min-h-9"
-                            >Supplier returns</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/supplier-terms"
-                            variant="outline"
-                            class="min-h-9"
-                            >Supplier price list</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/skus"
-                            variant="outline"
-                            class="min-h-9"
-                            >SKUs</ActionLink
-                        >
-                    </div>
-                </section>
-                <section
-                    aria-labelledby="inventory-tasks-reports-and-checks"
-                    class="space-y-2"
+                    <ActionLink
+                        href="/inventory/writeoffs"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Write-off (governed)</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/treatment-usage"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Treatment room usage</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/batch-holds"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Batch safety holds</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/recalls"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Recalls</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/controlled-register"
+                        variant="outline"
+                        v-if="canViewControlledRegister"
+                        :class="taskLinkClass"
+                        >Controlled register</ActionLink
+                    >
+                </div>
+                <div
+                    id="inventory-tasks-orders"
+                    v-show="taskGroup === 'orders'"
+                    class="flex flex-wrap gap-1"
                 >
-                    <h2
-                        id="inventory-tasks-reports-and-checks"
-                        class="text-sm font-semibold"
+                    <ActionLink
+                        href="/inventory/purchase-requests"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Purchase requests</ActionLink
                     >
-                        Reports and checks
-                    </h2>
-                    <div class="flex flex-wrap gap-2">
-                        <ActionLink
-                            href="/inventory/stock-review"
-                            variant="outline"
-                            class="min-h-9"
-                            >Stock review</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/stock-health"
-                            variant="outline"
-                            class="min-h-9"
-                            >Stock health</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/readiness"
-                            variant="outline"
-                            class="min-h-9"
-                            >Pilot readiness</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/stock-value"
-                            variant="outline"
-                            v-if="referenceData.canViewStockValue"
-                            class="min-h-9"
-                            >Stock value and cost</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/medicine-sales"
-                            variant="outline"
-                            v-if="referenceData.canViewMedicineSales"
-                            class="min-h-9"
-                            >Medicine sales</ActionLink
-                        >
-                    </div>
-                </section>
-            </div>
-            <div class="w-full space-y-2 lg:hidden">
-                <details class="group rounded-xl border bg-card">
-                    <summary
-                        class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                    <ActionLink
+                        href="/inventory/reorder-suggestions"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Reorder suggestions</ActionLink
                     >
-                        Count and adjust ·
-                        {{ canViewControlledRegister ? 6 : 5 }}
-                        <ChevronDown
-                            class="ml-auto size-4 shrink-0 transition-transform group-open:rotate-180"
-                            aria-hidden="true"
-                        />
-                    </summary>
-                    <div class="flex flex-wrap gap-2 px-3 pb-3">
-                        <ActionLink
-                            href="/inventory/counts"
-                            variant="outline"
-                            class="min-h-11"
-                            >Stock count (governed)</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/writeoffs"
-                            variant="outline"
-                            class="min-h-11"
-                            >Write-off (governed)</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/treatment-usage"
-                            variant="outline"
-                            class="min-h-11"
-                            >Treatment room usage</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/batch-holds"
-                            variant="outline"
-                            class="min-h-11"
-                            >Batch safety holds</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/recalls"
-                            variant="outline"
-                            class="min-h-11"
-                            >Recalls</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/controlled-register"
-                            variant="outline"
-                            v-if="canViewControlledRegister"
-                            class="min-h-11"
-                            >Controlled register</ActionLink
-                        >
-                    </div>
-                </details>
-                <details class="group rounded-xl border bg-card">
-                    <summary
-                        class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                    <ActionLink
+                        href="/inventory/branch-replenishment"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Stock other branches need</ActionLink
                     >
-                        Orders and suppliers · 7
-                        <ChevronDown
-                            class="ml-auto size-4 shrink-0 transition-transform group-open:rotate-180"
-                            aria-hidden="true"
-                        />
-                    </summary>
-                    <div class="flex flex-wrap gap-2 px-3 pb-3">
-                        <ActionLink
-                            href="/inventory/purchase-requests"
-                            variant="outline"
-                            class="min-h-11"
-                            >Purchase requests</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/reorder-suggestions"
-                            variant="outline"
-                            class="min-h-11"
-                            >Reorder suggestions</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/branch-replenishment"
-                            variant="outline"
-                            class="min-h-11"
-                            >Stock other branches need</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/supplier-invoices"
-                            variant="outline"
-                            class="min-h-11"
-                            >Supplier invoices</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/supplier-returns"
-                            variant="outline"
-                            class="min-h-11"
-                            >Supplier returns</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/supplier-terms"
-                            variant="outline"
-                            class="min-h-11"
-                            >Supplier price list</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/skus"
-                            variant="outline"
-                            class="min-h-11"
-                            >SKUs</ActionLink
-                        >
-                    </div>
-                </details>
-                <details class="group rounded-xl border bg-card">
-                    <summary
-                        class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-sm font-medium focus-visible:rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                    <ActionLink
+                        href="/inventory/supplier-invoices"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Supplier invoices</ActionLink
                     >
-                        Reports and checks ·
-                        {{ reportsCount }}
-                        <ChevronDown
-                            class="ml-auto size-4 shrink-0 transition-transform group-open:rotate-180"
-                            aria-hidden="true"
-                        />
-                    </summary>
-                    <div class="flex flex-wrap gap-2 px-3 pb-3">
-                        <ActionLink
-                            href="/inventory/stock-review"
-                            variant="outline"
-                            class="min-h-11"
-                            >Stock review</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/stock-health"
-                            variant="outline"
-                            class="min-h-11"
-                            >Stock health</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/readiness"
-                            variant="outline"
-                            class="min-h-11"
-                            >Pilot readiness</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/stock-value"
-                            variant="outline"
-                            v-if="referenceData.canViewStockValue"
-                            class="min-h-11"
-                            >Stock value and cost</ActionLink
-                        >
-                        <ActionLink
-                            href="/inventory/medicine-sales"
-                            variant="outline"
-                            v-if="referenceData.canViewMedicineSales"
-                            class="min-h-11"
-                            >Medicine sales</ActionLink
-                        >
-                    </div>
-                </details>
+                    <ActionLink
+                        href="/inventory/supplier-returns"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Supplier returns</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/supplier-terms"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Supplier price list</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/skus"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >SKUs</ActionLink
+                    >
+                </div>
+                <div
+                    id="inventory-tasks-reports"
+                    v-show="taskGroup === 'reports'"
+                    class="flex flex-wrap gap-1"
+                >
+                    <ActionLink
+                        href="/inventory/stock-review"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Stock review</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/stock-health"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Stock health</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/readiness"
+                        variant="outline"
+                        :class="taskLinkClass"
+                        >Pilot readiness</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/stock-value"
+                        variant="outline"
+                        v-if="referenceData.canViewStockValue"
+                        :class="taskLinkClass"
+                        >Stock value and cost</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/medicine-sales"
+                        variant="outline"
+                        v-if="referenceData.canViewMedicineSales"
+                        :class="taskLinkClass"
+                        >Medicine sales</ActionLink
+                    >
+                </div>
             </div>
         </nav>
 
@@ -595,7 +492,7 @@ const clearFilters = () => {
             aria-label="Inventory summary"
         >
             <div
-                class="flex min-w-0 flex-col gap-0.5 rounded-xl border bg-card px-3 py-3 sm:px-4"
+                class="flex min-w-0 flex-col gap-1 rounded-[14px] bg-card px-3 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] sm:px-5 sm:py-[18px] dark:border"
             >
                 <p
                     class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
@@ -607,7 +504,7 @@ const clearFilters = () => {
                 </p>
             </div>
             <div
-                class="flex min-w-0 flex-col gap-0.5 rounded-xl border bg-card px-3 py-3 sm:px-4"
+                class="flex min-w-0 flex-col gap-1 rounded-[14px] bg-card px-3 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] sm:px-5 sm:py-[18px] dark:border"
             >
                 <p
                     class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
@@ -619,7 +516,7 @@ const clearFilters = () => {
                 </p>
             </div>
             <div
-                class="flex min-w-0 flex-col gap-0.5 rounded-xl border bg-card px-3 py-3 sm:px-4"
+                class="flex min-w-0 flex-col gap-1 rounded-[14px] bg-card px-3 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] sm:px-5 sm:py-[18px] dark:border"
             >
                 <p
                     class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
@@ -632,21 +529,9 @@ const clearFilters = () => {
             </div>
         </section>
 
-        <section class="space-y-4 rounded-xl border bg-card p-4">
-            <OperationalTabs
-                :model-value="inventory.tab"
-                :tabs="tabs"
-                label="Inventory views"
-                @update:model-value="changeTab"
-            />
-
+        <section class="rounded-xl border bg-card p-4">
             <form
-                class="grid gap-3 md:grid-cols-2 [&_label]:text-[13px]"
-                :class="
-                    inventory.tab === 'movements'
-                        ? 'xl:grid-cols-7'
-                        : 'xl:grid-cols-5'
-                "
+                class="grid gap-3 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 [&_label]:text-[13px]"
                 aria-label="Inventory filters"
                 @submit.prevent="applyFilters"
             >
@@ -739,6 +624,18 @@ const clearFilters = () => {
                         @click="clearFilters"
                     >
                         Clear
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        class="ml-auto rounded-full text-muted-foreground"
+                        :aria-expanded="helpOpen"
+                        aria-controls="inventory-help"
+                        @click="helpOpen = !helpOpen"
+                    >
+                        {{
+                            helpOpen ? 'Hide helpful info' : 'Show helpful info'
+                        }}
                     </Button>
                 </div>
             </form>
@@ -1024,10 +921,35 @@ const clearFilters = () => {
             @change="(page) => visit({ page })"
         />
 
-        <p class="text-xs text-muted-foreground">
-            Dates and times use {{ inventory.branchTimezone }}. Movement records
-            are read-only.
-        </p>
+        <!-- CL3: beside the summary, filters and table from xl (rows 3 to 22 of the page grid); below xl it follows them. -->
+        <aside
+            v-if="helpOpen"
+            id="inventory-help"
+            aria-label="Helpful information"
+            class="space-y-3 self-start xl:col-start-2! xl:row-span-20 xl:row-start-3"
+        >
+            <details
+                open
+                class="group rounded-[14px] bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] dark:border"
+            >
+                <summary
+                    class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold focus-visible:rounded-[14px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                >
+                    About this tab
+                    <span class="text-xs font-medium text-muted-foreground">{{
+                        currentTabLabel
+                    }}</span>
+                    <ChevronDown
+                        class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                        aria-hidden="true"
+                    />
+                </summary>
+                <p class="px-4 pb-4 text-[13px] text-muted-foreground">
+                    Dates and times use {{ inventory.branchTimezone }}.
+                    <span class="block">Movement records are read-only.</span>
+                </p>
+            </details>
+        </aside>
 
         <ReportDifferenceSheet
             v-if="canReport && differences?.expectedBranchId"

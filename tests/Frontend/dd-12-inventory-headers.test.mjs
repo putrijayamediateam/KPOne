@@ -23,9 +23,11 @@ test('the Inventory page opens with its header, then one row of task links', () 
             /<ActionLink\s+href="(\/inventory\/[a-z-]+)"\s+variant="outline"/g,
         ),
     ].map((match) => match[1]);
-    // DD-75: the same 16 links, grouped, once for lg and once for the phone disclosures, in the same order; Stock value
-    // (Director only) closes Reports and checks in both, as in the new layout (owner decision 2026-11-19).
+    // DD-75: the same 16 links, grouped, in the same order; Stock value (Director only) closes Reports and checks, as in
+    // the new layout (owner decision 2026-11-19).
     // STK-44 (owner-approved assertion change): Medicine sales (Director and Finance Officer) follows Stock value.
+    // CL3 (owner standing approval 28 Nov, layout only): one copy of the links under the demo's group pills, so the
+    // list appears once instead of once for lg and once for the phone disclosures.
     const grouped = [
         '/inventory/counts',
         '/inventory/writeoffs',
@@ -46,28 +48,33 @@ test('the Inventory page opens with its header, then one row of task links', () 
         '/inventory/stock-value',
         '/inventory/medicine-sales',
     ];
-    assert.deepEqual(links, [...grouped, ...grouped]);
+    assert.deepEqual(links, grouped);
     assert.doesNotMatch(page, /<a\s/);
 });
 
-test('DD-75: both link layouts show the controlled register only to its viewers, and the phone count follows', () => {
+// CL3 (owner standing approval 28 Nov, layout only): one link layout now; the guards and the group counts are unchanged.
+test('DD-75: the link layout shows the controlled register only to its viewers, and the group count follows', () => {
     const page = template(read('resources/js/pages/Inventory/Index.vue'));
     const guarded = [
         ...page.matchAll(
             /href="\/inventory\/controlled-register"\s+variant="outline"\s+v-if="canViewControlledRegister"/g,
         ),
     ];
-    assert.equal(guarded.length, 2);
+    assert.equal(guarded.length, 1);
     assert.equal(
         [...page.matchAll(/href="\/inventory\/controlled-register"/g)].length,
-        2,
+        1,
     );
+    const source = read('resources/js/pages/Inventory/Index.vue');
     assert.match(
-        page,
-        /Count and adjust ·\s+\{\{ canViewControlledRegister \? 6 : 5 \}\}/,
+        source,
+        /label: 'Count and adjust',\s+count: canViewControlledRegister\.value \? 6 : 5,/,
     );
-    assert.match(page, /Orders and suppliers · 7/);
-    assert.match(page, /Reports and checks ·\s+\{\{ reportsCount \}\}/);
+    assert.match(source, /label: 'Orders and suppliers', count: 7/);
+    assert.match(
+        source,
+        /label: 'Reports and checks',\s+count: reportsCount\.value/,
+    );
     // STK-44 (owner-approved assertion change): the count adds the Medicine sales link for its holders.
     assert.match(
         read('resources/js/pages/Inventory/Index.vue'),
@@ -79,14 +86,18 @@ test('DD-75: both link layouts show the controlled register only to its viewers,
                 /href="\/inventory\/stock-value"\s+variant="outline"\s+v-if="referenceData\.canViewStockValue"/g,
             ),
         ].length,
-        2,
+        1,
     );
     assert.equal(
         [...page.matchAll(/href="\/inventory\/stock-value"/g)].length,
-        2,
+        1,
     );
-    assert.match(page, /class="hidden w-full gap-6 lg:grid lg:grid-cols-3"/);
-    assert.match(page, /class="w-full space-y-2 lg:hidden"/);
+    assert.match(page, /role="group"\s+aria-label="Inventory task groups"/);
+    assert.match(page, /:aria-pressed="taskGroup === group\.key"/);
+
+    for (const key of ['views', 'count', 'orders', 'reports']) {
+        assert.match(page, new RegExp(`v-show="taskGroup === '${key}'"`));
+    }
 });
 
 test('every governed Inventory page uses the page header with one small back link', () => {
