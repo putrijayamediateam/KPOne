@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, Check } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -389,16 +389,20 @@ const anchorBillingUrl = computed(
                             type="button"
                             role="radio"
                             :aria-checked="form.method === m.code"
-                            class="min-h-11 rounded-[10px] border px-2 py-2 text-[13px] leading-tight font-medium break-words lg:min-h-9"
+                            class="flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border px-2 py-2 text-[13px] leading-tight font-medium break-words focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none lg:min-h-9"
                             :class="
                                 form.method === m.code
-                                    ? 'border-primary bg-primary/10 text-link'
+                                    ? 'border-2 border-primary bg-primary/10 text-link'
                                     : 'border-input bg-card text-foreground hover:bg-muted'
                             "
                             :disabled="busy"
                             @click="form.method = m.code"
                         >
-                            {{ m.name }}
+                            <Check
+                                v-if="form.method === m.code"
+                                class="size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />{{ m.name }}
                         </button>
                     </div>
                     <label
