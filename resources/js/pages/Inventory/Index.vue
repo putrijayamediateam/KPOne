@@ -323,7 +323,7 @@ const clearFilters = () => {
                 <div
                     role="group"
                     aria-label="Inventory task groups"
-                    class="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-full bg-muted p-0.5"
+                    class="flex max-w-full flex-wrap gap-0.5 rounded-[20px] bg-muted p-0.5 sm:inline-flex sm:rounded-full"
                 >
                     <button
                         v-for="group in taskGroups"
