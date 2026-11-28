@@ -364,7 +364,51 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </p>
                         </div>
                         <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
-                        <ScrollFade>
+                        <ul
+                            class="grid gap-3 md:grid-cols-2 lg:hidden"
+                            data-testid="report-cards"
+                        >
+                            <li
+                                v-for="(row, i) in data.rows"
+                                :key="i"
+                                class="min-w-0 rounded-[14px] border bg-card p-4 text-sm shadow-card"
+                            >
+                                <p class="font-semibold wrap-anywhere">
+                                    {{ cells[i]?.[0]?.text ?? row[0] }}
+                                </p>
+                                <dl
+                                    class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2"
+                                >
+                                    <template v-for="(cell, j) in row" :key="j">
+                                        <div v-if="j > 0" class="min-w-0">
+                                            <dt
+                                                class="text-xs text-muted-foreground"
+                                            >
+                                                {{ data.columns[j] }}
+                                            </dt>
+                                            <dd
+                                                class="wrap-anywhere tabular-nums"
+                                            >
+                                                {{
+                                                    cells[i]?.[j]?.datetime
+                                                        ? cells[i][j].text
+                                                        : j === adjustmentColumn
+                                                          ? signed(cell)
+                                                          : cell
+                                                }}
+                                            </dd>
+                                        </div>
+                                    </template>
+                                </dl>
+                            </li>
+                            <li
+                                v-if="!data.rows.length"
+                                class="rounded-[14px] bg-card p-6 text-center text-muted-foreground"
+                            >
+                                No matching rows.
+                            </li>
+                        </ul>
+                        <ScrollFade class="hidden lg:block">
                             <OperationalTable
                                 :label="`${title} table; scroll horizontally`"
                                 :columns="data.columns.length"

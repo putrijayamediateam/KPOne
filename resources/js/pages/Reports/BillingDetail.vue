@@ -456,7 +456,77 @@ function applyTime() {
                                 if records change.
                             </p>
                         </div>
-                        <ScrollFade>
+                        <ul
+                            class="grid gap-3 md:grid-cols-2 lg:hidden"
+                            data-testid="billing-detail-cards"
+                        >
+                            <li
+                                v-for="row in data.rows"
+                                :key="row.invoiceNumber"
+                                class="min-w-0 rounded-[14px] border bg-card p-4 text-sm shadow-card"
+                            >
+                                <div
+                                    class="flex min-w-0 items-start justify-between gap-3"
+                                >
+                                    <div class="min-w-0">
+                                        <p class="font-medium wrap-anywhere">
+                                            {{ row.patientName }}
+                                        </p>
+                                        <p
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ row.patientNumber }}
+                                        </p>
+                                    </div>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ row.number }}
+                                    </p>
+                                </div>
+                                <p class="mt-1 text-xs text-muted-foreground">
+                                    {{ row.finalizedAt }} ·
+                                    {{ row.invoiceNumber }} ·
+                                    {{ row.visitNumber }}
+                                </p>
+                                <p
+                                    v-for="method in row.methods"
+                                    :key="method.id"
+                                    class="mt-1 tabular-nums"
+                                >
+                                    {{ method.name }}:
+                                    {{ money(method.amountSen) }}
+                                </p>
+                                <dl
+                                    class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2"
+                                >
+                                    <div
+                                        v-for="column in columns"
+                                        :key="column.key"
+                                        class="min-w-0"
+                                    >
+                                        <dt
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ column.label }} (MYR)
+                                        </dt>
+                                        <dd class="tabular-nums">
+                                            {{
+                                                shown(
+                                                    column.key,
+                                                    row[column.key],
+                                                )
+                                            }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </li>
+                            <li
+                                v-if="!data.rows.length"
+                                class="rounded-[14px] bg-card p-6 text-center text-muted-foreground"
+                            >
+                                No finalised invoices match these filters.
+                            </li>
+                        </ul>
+                        <ScrollFade class="hidden lg:block">
                             <div
                                 class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
                                 tabindex="0"
