@@ -695,6 +695,104 @@ onBeforeUnmount(() => {
         document.removeEventListener?.('visibilitychange', handleVisibility);
     }
 });
+// CL3 (Clean Look stage 3, owner 28 Nov 2026): the demo layout. Everything below is computed in the browser from what
+// the page already receives; no request, permission or payload changes.
+// "Today" is the board (value 'all', so it also answers to the board's first tab); QR Intake keeps its own tab.
+const viewTabs = computed(() => [
+    { value: 'all', label: 'Today', count: tabCounts.value?.all },
+    ...tabs.value.filter((tab) => tab.value === 'qr-intake'),
+]);
+const statusTabs = computed(() =>
+    tabs.value.filter((tab) => tab.value !== 'qr-intake'),
+);
+const selectView = (value: string) =>
+    selectTab(
+        value === 'qr-intake'
+            ? 'qr-intake'
+            : form.board_status === 'qr-intake'
+              ? 'all'
+              : form.board_status,
+    );
+const permissions = computed<string[]>(
+    () =>
+        (page as { props?: { auth?: { permissions?: string[] } | null } }).props
+            ?.auth?.permissions ?? [],
+);
+const can = (...names: string[]) =>
+    names.some((name) => permissions.value.includes(name));
+const showPanel = ref(true);
+const chooseDoctor = (id: number | '') => {
+    form.doctor_id = id === '' ? '' : String(id);
+    void search(1);
+};
+// Counts on the doctor chips only when the whole list is on this page and no doctor is chosen, so a count is never a
+// guess from one page of many.
+const doctorCounts = computed<Record<string, number> | null>(() => {
+    if (lastPage.value > 1 || form.doctor_id !== '' || error.value) {
+        return null;
+    }
+
+    return rows.value.reduce<Record<string, number>>((counts, visit) => {
+        if (visit.doctorName) {
+            counts[visit.doctorName] = (counts[visit.doctorName] ?? 0) + 1;
+        }
+
+        return counts;
+    }, {});
+});
+// More's badge also counts Coverage, which now sits inside More.
+const moreFilterCount = computed(
+    () => advancedFilterCount.value + (form.coverage_type ? 1 : 0),
+);
+// The tab counts follow every filter, so "Today at a glance" shows only while the board is unfiltered for today.
+const unfiltered = computed(
+    () =>
+        !form.patient_query &&
+        form.doctor_id === '' &&
+        !form.coverage_type &&
+        !form.priority &&
+        !form.visit_type &&
+        form.date_from === today &&
+        form.date_to === today,
+);
+const glance = computed(() =>
+    statusTabs.value
+        .filter((tab) => tab.value !== 'all' && tab.count !== undefined)
+        .map((tab) => ({ label: tab.label, count: tab.count as number })),
+);
+const waitingLongest = computed(() =>
+    boardRows.value
+        .filter((row) => typeof row.waitingMinutes === 'number')
+        .sort((a, b) => (b.waitingMinutes ?? 0) - (a.waitingMinutes ?? 0))
+        .slice(0, 3),
+);
+const relatedPages = computed(() =>
+    [
+        {
+            label: 'Consultation queue',
+            href: '/queue',
+            show: can('queue.view.own', 'queue.view.branch'),
+        },
+        {
+            label: 'Patient directory',
+            href: '/patients',
+            show: can('patients.search.organisation'),
+        },
+        {
+            label: 'Merge requests',
+            href: '/patient-merges',
+            show: can(
+                'patients.merge.propose.organisation',
+                'patients.merge.approve.organisation',
+            ),
+        },
+        {
+            label: 'Registration settings',
+            href: '/registration-settings',
+            show: can('catalogue.settings.manage.organisation'),
+        },
+    ].filter((item) => item.show),
+);
 </script>
 
 <template>
@@ -702,31 +800,39 @@ onBeforeUnmount(() => {
     <main
         class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
-        <!-- Clean Look (spec section 6): page header (PageHeader classes) with the one main action on the right. -->
-        <header class="flex flex-wrap items-start justify-between gap-4">
-            <div class="min-w-0 space-y-1">
+        <!-- CL3 (demo Registration): title, branch and date line, the one main action; then the view tabs. -->
+        <header class="flex flex-col gap-3.5">
+            <div class="flex flex-wrap items-center gap-3">
                 <h1
-                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
+                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground"
                 >
                     Registration
                 </h1>
-                <p class="text-[13px] text-muted-foreground">
+                <span class="text-[13px] text-muted-foreground">
                     {{ options.branch.name }} · {{ registrationDateLabel }}
-                </p>
+                </span>
+                <Button v-if="canCreate" as-child class="ml-auto shrink-0"
+                    ><Link href="/registration/create"
+                        ><Plus class="size-4" /> Register visit</Link
+                    ></Button
+                >
             </div>
-            <Button v-if="canCreate" as-child class="shrink-0"
-                ><Link href="/registration/create"
-                    ><Plus class="size-4" /> Register Visit</Link
-                ></Button
-            >
+            <div class="flex flex-wrap items-center gap-2">
+                <OperationalTabs
+                    class="min-w-0"
+                    :model-value="isQrIntake ? 'qr-intake' : 'all'"
+                    label="Registration"
+                    :tabs="viewTabs"
+                    @update:model-value="selectView"
+                />
+                <Link
+                    v-if="can('patients.search.organisation')"
+                    href="/patients"
+                    class="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground lg:min-h-[34px]"
+                    >Patients</Link
+                >
+            </div>
         </header>
-        <OperationalTabs
-            class="min-w-0"
-            :model-value="activeTab"
-            label="Patient board status"
-            :tabs="tabs"
-            @update:model-value="selectOperationalTab"
-        />
 
         <QrIntakeTable
             v-if="isQrIntake && qrIntakes"
@@ -753,295 +859,482 @@ onBeforeUnmount(() => {
             </p>
         </div>
 
-        <template v-else>
-            <form
-                class="rounded-lg border bg-card p-4 shadow-card"
-                @submit.prevent="search(1)"
-            >
-                <div
-                    class="grid gap-2 md:grid-cols-2 xl:grid-cols-[minmax(260px,1.6fr)_minmax(150px,0.8fr)_140px_140px_auto_auto]"
-                >
-                    <label class="relative md:col-span-2 xl:col-span-1">
-                        <span class="sr-only">Search patients</span>
-                        <Search
-                            class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                        />
-                        <input
-                            id="registration-board-search"
-                            v-model="form.patient_query"
-                            autocomplete="off"
-                            @compositionstart="searchComposing = true"
-                            @compositionend="searchComposing = false"
-                            class="h-9 w-full rounded-[10px] border border-input bg-field-fill pr-3 pl-9 text-[14px] transition-colors outline-none hover:border-foreground/25 focus:ring-2 focus:ring-ring max-lg:h-11 dark:bg-field-fill/30"
-                            placeholder="Patient name or exact Patient No."
-                        />
-                    </label>
-                    <OperationalSelect
-                        trigger-class="max-lg:min-h-11"
-                        v-model="form.doctor_id"
-                        label="Doctor"
-                        :options="doctorOptions"
-                    />
-                    <OperationalSelect
-                        trigger-class="max-lg:min-h-11"
-                        v-model="form.coverage_type"
-                        label="Coverage"
-                        :options="coverageOptions"
-                    />
-                    <OperationalSelect
-                        trigger-class="max-lg:min-h-11"
-                        v-model="form.priority"
-                        label="Urgency"
-                        :options="urgencyOptions"
-                    />
-                    <Button
-                        size="sm"
-                        type="submit"
-                        variant="outline"
-                        :disabled="loading"
-                        ><LoaderCircle
-                            v-if="loading"
-                            class="size-4 animate-spin"
-                        />{{ loading ? 'Applying…' : 'Apply' }}</Button
-                    >
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        @click="showMoreFilters = !showMoreFilters"
-                    >
-                        <SlidersHorizontal class="size-4" /> More
-                        <span v-if="advancedFilterCount" class="text-xs">{{
-                            advancedFilterCount
-                        }}</span
-                        ><ChevronDown
-                            class="size-3.5"
-                            :class="showMoreFilters ? 'rotate-180' : ''"
-                        />
-                    </Button>
-                </div>
-                <div
-                    v-if="showMoreFilters"
-                    class="mt-3 flex flex-wrap items-end gap-2 border-t pt-3"
-                >
-                    <label
-                        class="grid min-w-40 gap-1 text-xs"
-                        for="registration-visit-type"
-                        >Visit type
-                        <OperationalSelect
-                            trigger-class="max-lg:min-h-11"
-                            id="registration-visit-type"
-                            v-model="form.visit_type"
-                            label="Visit type"
-                            :options="visitTypeOptions"
-                        />
-                    </label>
-                    <label class="grid gap-1 text-xs"
-                        >From<DateField v-model="form.date_from" :echo="false"
-                    /></label>
-                    <label class="grid gap-1 text-xs"
-                        >To<DateField v-model="form.date_to" :echo="false"
-                    /></label>
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        @click="resetFilters"
-                        ><X class="size-4" /> Reset</Button
-                    >
-                </div>
-                <InputError class="mt-2" :message="error" />
-            </form>
-
-            <p
-                v-if="liveRefreshNotice"
-                role="status"
-                class="text-xs text-muted-foreground"
-            >
-                {{ liveRefreshNotice }}
-            </p>
-
-            <section
-                class="overflow-hidden rounded-lg border bg-card shadow-card"
-            >
-                <div
-                    class="flex items-center justify-between px-4 py-3 text-[12.5px] text-muted-foreground"
-                >
-                    <span
-                        >{{ total }} Visit{{ total === 1 ? '' : 's' }}
-                        <span
-                            v-if="isCustomDateFilter"
-                            class="text-foreground/70"
-                            >· {{ registrationDateLabel }}</span
-                        ></span
-                    ><span>25 per page</span>
-                </div>
-                <!-- TRI-1b: consultations waiting with no triage yet, longest wait first. No zone or reading here. -->
-                <div v-if="activeTab === 'triage'">
-                    <p
-                        v-if="triageRows.length === 0"
-                        class="px-4 py-10 text-center text-sm text-muted-foreground"
-                    >
-                        {{
-                            boardEmptyMessage ??
-                            'Every waiting consultation has a triage.'
-                        }}
-                    </p>
-                    <table v-else class="hidden w-full text-sm md:table">
-                        <caption class="sr-only">
-                            Consultations waiting for triage, longest wait first
-                        </caption>
-                        <thead
-                            class="border-y bg-card-quiet text-left text-[13px] font-semibold text-muted-foreground"
+        <div v-else class="flex flex-wrap items-start gap-4">
+            <div class="flex min-w-0 flex-[999_1_640px] flex-col gap-3">
+                <!-- Search, doctor chips and the helpful-info switch; the less used filters sit under More. -->
+                <form class="flex flex-col gap-3" @submit.prevent="search(1)">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label
+                            class="relative min-w-0 flex-[1_1_280px] sm:max-w-[360px]"
                         >
-                            <tr>
-                                <th scope="col" class="px-3 py-2 font-medium">
-                                    Queue
-                                </th>
-                                <th scope="col" class="px-3 py-2 font-medium">
-                                    Patient
-                                </th>
-                                <th scope="col" class="px-3 py-2 font-medium">
-                                    Arrived
-                                </th>
-                                <th scope="col" class="px-3 py-2 font-medium">
-                                    Waiting
-                                </th>
-                                <th scope="col" class="px-3 py-2 font-medium">
-                                    Doctor
-                                </th>
-                                <th scope="col" class="px-3 py-2 font-medium">
-                                    <span class="sr-only">Action</span>
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="row in triageRows"
-                                :key="row.key"
-                                class="border-b last:border-b-0"
-                            >
-                                <td
-                                    class="px-3 py-2 font-semibold tabular-nums"
-                                >
-                                    {{ row.queueNumber ?? '—' }}
-                                </td>
-                                <td class="px-3 py-2">
-                                    <span class="font-medium">{{
-                                        row.patientName
-                                    }}</span>
-                                    <span
-                                        class="ml-2 text-xs text-muted-foreground"
-                                        >{{ row.patientNumber }}</span
-                                    >
-                                    <span
-                                        v-if="row.priority === 'urgent'"
-                                        class="ml-2 rounded-full border border-destructive/25 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
-                                        >Urgent</span
-                                    >
-                                </td>
-                                <td class="px-3 py-2 tabular-nums">
-                                    {{ row.arrivedTime }}
-                                </td>
-                                <td class="px-3 py-2">
-                                    {{ row.waitingLabel }}
-                                </td>
-                                <td class="px-3 py-2">
-                                    {{ row.doctorName ?? '—' }}
-                                </td>
-                                <td class="px-3 py-2 text-right">
-                                    <Button
-                                        v-if="row.triageUrl"
-                                        as-child
-                                        size="sm"
-                                        variant="outline"
-                                        class="max-lg:h-11"
-                                        ><Link
-                                            :href="row.triageUrl"
-                                            :aria-label="`Triage ${row.patientName}`"
-                                            >Triage</Link
-                                        ></Button
-                                    >
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                    <ul
-                        v-if="triageRows.length"
-                        class="divide-y md:hidden"
-                        aria-label="Consultations waiting for triage"
-                    >
-                        <li
-                            v-for="row in triageRows"
-                            :key="row.key"
-                            class="flex items-center gap-3 px-3 py-3"
+                            <span class="sr-only">Search patients</span>
+                            <Search
+                                class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            />
+                            <input
+                                id="registration-board-search"
+                                v-model="form.patient_query"
+                                type="search"
+                                autocomplete="off"
+                                @compositionstart="searchComposing = true"
+                                @compositionend="searchComposing = false"
+                                class="h-9 w-full rounded-[10px] border border-input bg-card pr-3 pl-9 text-[14px] transition-colors outline-none hover:border-foreground/25 focus:ring-2 focus:ring-ring max-lg:h-11"
+                                placeholder="Patient name or exact Patient No."
+                            />
+                        </label>
+                        <!-- Phones: the Doctor list with Apply, as before; larger screens: chips that apply at once. -->
+                        <div
+                            class="flex w-full items-center gap-2 sm:w-auto lg:hidden"
                         >
-                            <span
-                                class="w-14 shrink-0 font-semibold tabular-nums"
-                                >{{ row.queueNumber ?? '—' }}</span
-                            >
-                            <div class="min-w-0 flex-1">
-                                <p class="truncate font-medium">
-                                    {{ row.patientName }}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ row.patientNumber }} ·
-                                    {{ row.waitingLabel
-                                    }}<span v-if="row.priority === 'urgent'">
-                                        · Urgent</span
-                                    >
-                                </p>
+                            <div class="min-w-0 flex-1 sm:w-56">
+                                <OperationalSelect
+                                    trigger-class="min-h-11"
+                                    v-model="form.doctor_id"
+                                    label="Doctor"
+                                    :options="doctorOptions"
+                                />
                             </div>
                             <Button
-                                v-if="row.triageUrl"
-                                as-child
+                                type="submit"
                                 variant="outline"
-                                class="h-11 shrink-0"
-                                ><Link
-                                    :href="row.triageUrl"
-                                    :aria-label="`Triage ${row.patientName}`"
-                                    >Triage</Link
-                                ></Button
+                                class="min-h-11"
+                                :disabled="loading"
+                                >Apply</Button
+                            >
+                        </div>
+                        <div
+                            role="group"
+                            aria-label="Doctor"
+                            class="hidden flex-wrap items-center gap-1.5 lg:flex"
+                        >
+                            <button
+                                v-for="doctor in [
+                                    { id: '' as const, name: 'All doctors' },
+                                    ...options.doctors,
+                                ]"
+                                :key="doctor.id"
+                                type="button"
+                                class="inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] font-medium transition-colors lg:min-h-8"
+                                :class="
+                                    String(form.doctor_id) === String(doctor.id)
+                                        ? 'border-foreground bg-foreground text-background'
+                                        : 'border-border bg-card text-foreground hover:bg-muted/60'
+                                "
+                                :aria-pressed="
+                                    String(form.doctor_id) === String(doctor.id)
+                                        ? 'true'
+                                        : 'false'
+                                "
+                                @click="chooseDoctor(doctor.id)"
+                            >
+                                {{ doctor.name
+                                }}<span
+                                    v-if="
+                                        doctor.id !== '' &&
+                                        doctorCounts &&
+                                        doctorCounts[doctor.name]
+                                    "
+                                    class="ml-1 tabular-nums"
+                                    >· {{ doctorCounts[doctor.name] }}</span
+                                >
+                            </button>
+                        </div>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            class="max-lg:min-h-11"
+                            :aria-expanded="showMoreFilters ? 'true' : 'false'"
+                            @click="showMoreFilters = !showMoreFilters"
+                        >
+                            <SlidersHorizontal class="size-4" /> More
+                            <span v-if="moreFilterCount" class="text-xs">{{
+                                moreFilterCount
+                            }}</span
+                            ><ChevronDown
+                                class="size-3.5"
+                                :class="showMoreFilters ? 'rotate-180' : ''"
+                            />
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            class="ml-auto max-lg:min-h-11"
+                            :aria-expanded="showPanel ? 'true' : 'false'"
+                            aria-controls="registration-helpful-info"
+                            @click="showPanel = !showPanel"
+                            >{{
+                                showPanel
+                                    ? 'Hide helpful info'
+                                    : 'Show helpful info'
+                            }}</Button
+                        >
+                    </div>
+                    <div
+                        v-if="showMoreFilters"
+                        class="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3 shadow-card"
+                    >
+                        <OperationalSelect
+                            trigger-class="max-lg:min-h-11"
+                            v-model="form.coverage_type"
+                            label="Coverage"
+                            :options="coverageOptions"
+                        />
+                        <OperationalSelect
+                            trigger-class="max-lg:min-h-11"
+                            v-model="form.priority"
+                            label="Urgency"
+                            :options="urgencyOptions"
+                        />
+                        <label
+                            class="grid min-w-40 gap-1 text-xs"
+                            for="registration-visit-type"
+                            >Visit type
+                            <OperationalSelect
+                                trigger-class="max-lg:min-h-11"
+                                id="registration-visit-type"
+                                v-model="form.visit_type"
+                                label="Visit type"
+                                :options="visitTypeOptions"
+                            />
+                        </label>
+                        <label class="grid gap-1 text-xs"
+                            >From<DateField
+                                v-model="form.date_from"
+                                :echo="false"
+                        /></label>
+                        <label class="grid gap-1 text-xs"
+                            >To<DateField v-model="form.date_to" :echo="false"
+                        /></label>
+                        <Button
+                            size="sm"
+                            type="submit"
+                            variant="outline"
+                            :disabled="loading"
+                            ><LoaderCircle
+                                v-if="loading"
+                                class="size-4 animate-spin"
+                            />{{ loading ? 'Applying…' : 'Apply' }}</Button
+                        >
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            @click="resetFilters"
+                            ><X class="size-4" /> Reset</Button
+                        >
+                    </div>
+                    <InputError :message="error" />
+                </form>
+
+                <!-- The status pills: the board's existing tabs and server counts. On phones the strip scrolls sideways,
+                     so its right edge fades to show there is more. -->
+                <div
+                    class="min-w-0 max-sm:[mask-image:linear-gradient(to_right,#000_70%,transparent)]"
+                >
+                    <OperationalTabs
+                        class="min-w-0"
+                        :model-value="activeTab"
+                        label="Patient board status"
+                        :tabs="statusTabs"
+                        @update:model-value="selectOperationalTab"
+                    />
+                </div>
+
+                <p
+                    v-if="liveRefreshNotice"
+                    role="status"
+                    class="text-xs text-muted-foreground"
+                >
+                    {{ liveRefreshNotice }}
+                </p>
+
+                <section
+                    class="overflow-hidden rounded-xl border bg-card shadow-card"
+                >
+                    <div
+                        class="flex items-center justify-between px-4 py-3 text-[12.5px] text-muted-foreground"
+                    >
+                        <span
+                            >{{ total }} Visit{{ total === 1 ? '' : 's' }}
+                            <span
+                                v-if="isCustomDateFilter"
+                                class="text-foreground/70"
+                                >· {{ registrationDateLabel }}</span
+                            ></span
+                        ><span>25 per page</span>
+                    </div>
+                    <!-- TRI-1b: consultations waiting with no triage yet, longest wait first. No zone or reading here. -->
+                    <div v-if="activeTab === 'triage'">
+                        <p
+                            v-if="triageRows.length === 0"
+                            class="px-4 py-10 text-center text-sm text-muted-foreground"
+                        >
+                            {{
+                                boardEmptyMessage ??
+                                'Every waiting consultation has a triage.'
+                            }}
+                        </p>
+                        <table v-else class="hidden w-full text-sm md:table">
+                            <caption class="sr-only">
+                                Consultations waiting for triage, longest wait
+                                first
+                            </caption>
+                            <thead
+                                class="border-y bg-card-quiet text-left text-[13px] font-semibold text-muted-foreground"
+                            >
+                                <tr>
+                                    <th
+                                        scope="col"
+                                        class="px-3 py-2 font-medium"
+                                    >
+                                        Queue
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-3 py-2 font-medium"
+                                    >
+                                        Patient
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-3 py-2 font-medium"
+                                    >
+                                        Arrived
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-3 py-2 font-medium"
+                                    >
+                                        Waiting
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-3 py-2 font-medium"
+                                    >
+                                        Doctor
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-3 py-2 font-medium"
+                                    >
+                                        <span class="sr-only">Action</span>
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="row in triageRows"
+                                    :key="row.key"
+                                    class="border-b last:border-b-0"
+                                >
+                                    <td
+                                        class="px-3 py-2 font-semibold tabular-nums"
+                                    >
+                                        {{ row.queueNumber ?? '—' }}
+                                    </td>
+                                    <td class="px-3 py-2">
+                                        <span class="font-medium">{{
+                                            row.patientName
+                                        }}</span>
+                                        <span
+                                            class="ml-2 text-xs text-muted-foreground"
+                                            >{{ row.patientNumber }}</span
+                                        >
+                                        <span
+                                            v-if="row.priority === 'urgent'"
+                                            class="ml-2 rounded-full border border-destructive/25 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+                                            >Urgent</span
+                                        >
+                                    </td>
+                                    <td class="px-3 py-2 tabular-nums">
+                                        {{ row.arrivedTime }}
+                                    </td>
+                                    <td class="px-3 py-2">
+                                        {{ row.waitingLabel }}
+                                    </td>
+                                    <td class="px-3 py-2">
+                                        {{ row.doctorName ?? '—' }}
+                                    </td>
+                                    <td class="px-3 py-2 text-right">
+                                        <Button
+                                            v-if="row.triageUrl"
+                                            as-child
+                                            size="sm"
+                                            variant="outline"
+                                            class="max-lg:h-11"
+                                            ><Link
+                                                :href="row.triageUrl"
+                                                :aria-label="`Triage ${row.patientName}`"
+                                                >Triage</Link
+                                            ></Button
+                                        >
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <ul
+                            v-if="triageRows.length"
+                            class="divide-y md:hidden"
+                            aria-label="Consultations waiting for triage"
+                        >
+                            <li
+                                v-for="row in triageRows"
+                                :key="row.key"
+                                class="flex items-center gap-3 px-3 py-3"
+                            >
+                                <span
+                                    class="w-14 shrink-0 font-semibold tabular-nums"
+                                    >{{ row.queueNumber ?? '—' }}</span
+                                >
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate font-medium">
+                                        {{ row.patientName }}
+                                    </p>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ row.patientNumber }} ·
+                                        {{ row.waitingLabel
+                                        }}<span
+                                            v-if="row.priority === 'urgent'"
+                                        >
+                                            · Urgent</span
+                                        >
+                                    </p>
+                                </div>
+                                <Button
+                                    v-if="row.triageUrl"
+                                    as-child
+                                    variant="outline"
+                                    class="h-11 shrink-0"
+                                    ><Link
+                                        :href="row.triageUrl"
+                                        :aria-label="`Triage ${row.patientName}`"
+                                        >Triage</Link
+                                    ></Button
+                                >
+                            </li>
+                        </ul>
+                    </div>
+                    <PatientBoard
+                        v-else
+                        :branch-id="options.branch.id"
+                        from="registration"
+                        layout="rows"
+                        :rows="boardRows"
+                        :busy-key="busyKey"
+                        :empty-message="boardEmptyMessage"
+                        @send-to-waiting="sendToWaiting"
+                        @readiness-changed="refreshAppliedBoard"
+                        @call="callIn"
+                        @open-consultation="openConsultation"
+                        @dispense="dispenseOtc"
+                        @call-dispensary="callOtcToDispensary"
+                        @cancel="requestCancellation"
+                    />
+                    <div
+                        v-if="lastPage > 1"
+                        class="flex justify-end gap-2 border-t p-3"
+                    >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="currentPage === 1"
+                            @click="search(currentPage - 1)"
+                            >Previous</Button
+                        >
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            :disabled="currentPage === lastPage"
+                            @click="search(currentPage + 1)"
+                            >Next</Button
+                        >
+                    </div>
+                </section>
+            </div>
+
+            <!-- CL3: helpful information beside the board (demo right panel), from data already on the page. -->
+            <aside
+                v-if="showPanel"
+                id="registration-helpful-info"
+                aria-label="Helpful information"
+                class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-3 lg:max-w-[320px]"
+            >
+                <section
+                    v-if="unfiltered && glance.length"
+                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                >
+                    <h2 class="text-[13.5px] font-semibold">
+                        Today at a glance
+                        <span class="font-normal text-muted-foreground"
+                            >· {{ options.branch.name }}</span
+                        >
+                    </h2>
+                    <dl class="mt-2 text-[13px]">
+                        <div
+                            v-for="item in glance"
+                            :key="item.label"
+                            class="flex min-h-9 items-center justify-between border-t"
+                        >
+                            <dt>{{ item.label }}</dt>
+                            <dd class="font-medium tabular-nums">
+                                {{ item.count }}
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+                <section
+                    v-if="waitingLongest.length"
+                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                >
+                    <h2 class="text-[13.5px] font-semibold">Waiting longest</h2>
+                    <ul class="mt-2 text-[13px]">
+                        <li
+                            v-for="row in waitingLongest"
+                            :key="row.key"
+                            class="flex min-h-9 items-center justify-between gap-3 border-t"
+                        >
+                            <span class="min-w-0 truncate"
+                                >{{ row.queueNumber ?? '—' }}
+                                {{ row.patientName }}</span
+                            >
+                            <span class="shrink-0 tabular-nums">{{
+                                row.durationLabel
+                            }}</span>
+                        </li>
+                    </ul>
+                </section>
+                <section
+                    v-if="relatedPages.length"
+                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                >
+                    <h2 class="text-[13.5px] font-semibold">Related pages</h2>
+                    <ul class="mt-2 text-[13px]">
+                        <li
+                            v-for="item in relatedPages"
+                            :key="item.href"
+                            class="border-t"
+                        >
+                            <Link
+                                :href="item.href"
+                                class="flex min-h-11 items-center text-info hover:underline lg:min-h-9"
+                                >{{ item.label }}</Link
                             >
                         </li>
                     </ul>
-                </div>
-                <PatientBoard
-                    v-else
-                    :branch-id="options.branch.id"
-                    from="registration"
-                    :rows="boardRows"
-                    :busy-key="busyKey"
-                    :empty-message="boardEmptyMessage"
-                    @send-to-waiting="sendToWaiting"
-                    @readiness-changed="refreshAppliedBoard"
-                    @call="callIn"
-                    @open-consultation="openConsultation"
-                    @dispense="dispenseOtc"
-                    @call-dispensary="callOtcToDispensary"
-                    @cancel="requestCancellation"
-                />
-                <div
-                    v-if="lastPage > 1"
-                    class="flex justify-end gap-2 border-t p-3"
+                </section>
+                <section
+                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
                 >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        :disabled="currentPage === 1"
-                        @click="search(currentPage - 1)"
-                        >Previous</Button
-                    >
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        :disabled="currentPage === lastPage"
-                        @click="search(currentPage + 1)"
-                        >Next</Button
-                    >
-                </div>
-            </section>
-        </template>
+                    <h2 class="text-[13.5px] font-semibold">Good to know</h2>
+                    <p class="mt-2 text-[13px] text-muted-foreground">
+                        Search before creating a patient. A Panel patient can
+                        wait as "not ready to call" until the Panel confirms.
+                    </p>
+                </section>
+            </aside>
+        </div>
 
         <VisitCancellationDialog
             v-model:open="cancelOpen"
