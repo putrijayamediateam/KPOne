@@ -8,3 +8,4 @@ scroll. The demo itself cannot be rendered in this environment, so there is no s
 Completed Invoice page (`feature/cl3-billing-invoice` @ `0eb3095b`), laid out like the demo page InvoiceView: `invoice-*.png`.
 
 Invoices (visit history) page (`feature/cl3-billing-history`), laid out like the demo page VisitHistory: `history-*.png`.
+- Bills to collect (`/pay-later-collections`, feature/cl3-billing-collect @ 3766c71a): collect-1440-light.png, collect-1440-dark.png, collect-390-light.png. Synthetic data; the list is empty in this database, no sideways scroll at 390.
