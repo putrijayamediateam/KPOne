@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch, onBeforeUnmount } from 'vue';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { computed, ref, watch, onBeforeUnmount, onMounted } from 'vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -83,6 +83,56 @@ const stickyBase =
     "sticky left-0 z-10 after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-2 after:translate-x-full after:border-l after:border-border after:bg-gradient-to-r after:from-[color-mix(in_oklab,var(--foreground)_14%,transparent)] after:to-transparent after:content-['']";
 const stickyHead = `${stickyBase} bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]`;
 const stickyCell = `${stickyBase} bg-card transition-colors [tr:hover_&]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))]`;
+// Clean Look Stage 3: the report list beside the page. Built in the browser from the permissions the page already receives;
+// each link is an existing route and the server still decides who may open it.
+const reportLinks = computed(() => {
+    const granted: string[] =
+        (page.props.auth as { permissions?: string[] } | undefined)
+            ?.permissions ?? [];
+
+    return [
+        [
+            'Daily summary',
+            '/reports/daily-summary',
+            'reports.daily_summary.view.branch',
+        ],
+        [
+            'Transaction Detail',
+            '/reports/transactions',
+            'reports.transactions.view.branch',
+        ],
+        [
+            'Billing Detail',
+            '/reports/billing-detail',
+            'reports.patient_billing.view.branch',
+        ],
+        [
+            'Panel summary',
+            '/reports/panel-summary',
+            'reports.panel_summary.view.branch',
+        ],
+        [
+            'Stock movement summary',
+            '/reports/stock-movement',
+            'reports.stock_movement.view.branch',
+        ],
+        ['Panel invoices', '/panel-invoices', 'panel.invoices.export.branch'],
+        [
+            'Stock value and cost',
+            '/inventory/stock-value',
+            'inventory.valuation.view.organisation',
+        ],
+    ]
+        .filter(([, , permission]) => granted.includes(permission))
+        .map(([label, href]) => ({ label, href }));
+});
+// "How this report counts" sits open in the side column on a wide screen and stays closed (folded) elsewhere.
+const basisBox = ref<HTMLDetailsElement | null>(null);
+onMounted(() => {
+    if (basisBox.value && window.matchMedia('(min-width: 1280px)').matches) {
+        basisBox.value.open = true;
+    }
+});
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -242,214 +292,282 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
         <PageHeader
             :title="title"
             :description="`${branch.name} · ${branch.timezone}`"
-        >
-            <template #actions>
-                <Button
-                    v-if="canExport"
-                    :disabled="busy || !data || dirty"
-                    @click="perform(true)"
-                    >Download CSV</Button
-                >
-            </template>
-        </PageHeader>
-        <details
-            class="rounded-[14px] border bg-card px-4 py-3 text-[13px] shadow-card"
-            data-testid="report-basis"
-        >
-            <summary
-                class="cursor-pointer font-medium marker:text-muted-foreground"
-            >
-                How this report counts<template v-if="basisSummary"
-                    >:
-                    <span class="font-normal">{{
-                        basisSummary
-                    }}</span></template
-                ><template v-else> (read before comparing totals)</template>
-            </summary>
-            <div
-                v-if="basisLines?.length"
-                class="mt-2 max-w-prose space-y-2 text-muted-foreground"
-            >
-                <p v-for="(line, i) in basisLines" :key="i">
-                    <template v-if="line.label"
-                        ><strong class="font-semibold text-foreground"
-                            >{{ line.label }}:</strong
-                        >
-                    </template>
-                    {{ line.text }}
-                </p>
-            </div>
-            <p v-else class="mt-2 max-w-prose text-muted-foreground">
-                {{ basis }}
-            </p>
-        </details>
-        <section
-            aria-label="Report filters"
-            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card md:p-5"
-        >
-            <div class="flex flex-wrap items-end gap-3">
-                <label
-                    class="grid gap-2 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                    >From<DateField v-model="draft.from" :echo="false"
-                /></label>
-                <label
-                    class="grid gap-2 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                    >To<DateField v-model="draft.to" :echo="false"
-                /></label>
-                <Button :disabled="busy" @click="perform()">Run report</Button>
-            </div>
-            <p class="text-[12.5px] text-muted-foreground">
-                Maximum 31 local dates. Downloads use applied filters and
-                current records at their own generation time.
-            </p>
-            <div class="flex flex-wrap gap-2">
-                <MultiSelectFilterChip
-                    v-if="options?.methods"
-                    label="Payment method"
-                    :options="options.methods"
-                    :model-value="draft.methods"
-                    @update:model-value="applySelection('methods', $event)"
-                    @pending="pending.methods = $event"
-                />
-                <MultiSelectFilterChip
-                    v-if="options?.visit_types"
-                    label="Visit type"
-                    :options="options.visit_types"
-                    :model-value="draft.visit_types"
-                    @update:model-value="applySelection('visit_types', $event)"
-                    @pending="pending.visit_types = $event"
-                />
-            </div>
-        </section>
-        <p v-if="dirty" class="text-sm text-muted-foreground">
-            Filters have unapplied changes. Run report before downloading.
-        </p>
-        <p
-            v-if="error"
-            role="alert"
-            class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
-        >
-            {{ error }}
-        </p>
-        <template v-if="data">
-            <p class="text-[13px] text-muted-foreground">
-                {{ data.count }} {{ data.count === 1 ? 'row' : 'rows' }} ·
-                Generated
-                <time :datetime="data.generatedAt">{{
-                    formatDateTime(data.generatedAt, branch.timezone)
-                }}</time>
-                ({{ branch.timezone }}). A later download can differ.
-            </p>
-            <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                <div
-                    v-for="(value, label) in data.totals"
-                    :key="label"
-                    class="rounded-[14px] border bg-card p-4 text-sm shadow-card"
-                >
-                    <dt class="text-[13px] text-muted-foreground">
-                        {{ label }}
-                    </dt>
-                    <dd
-                        class="text-xl font-semibold tracking-[-0.02em] tabular-nums"
-                    >
-                        {{ label === ADJUSTMENTS ? signed(value) : value }}
-                    </dd>
-                    <dd
-                        v-if="label === ADJUSTMENTS"
-                        class="text-[12.5px] text-muted-foreground"
-                    >
-                        Counted on the day it was confirmed.
-                    </dd>
-                </div>
-            </dl>
-            <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
-            <OperationalTable
-                :label="`${title} table; scroll horizontally`"
-                :columns="data.columns.length"
-                :min-width="data.columns.length > 12 ? '1500px' : '1200px'"
-                :empty="!data.rows.length"
-                empty-message="No matching rows."
-            >
-                <template #head>
-                    <tr>
-                        <th
-                            v-for="(column, j) in data.columns"
-                            :key="column"
-                            scope="col"
-                            :class="[
-                                numeric[j] ? 'text-right' : '',
-                                j === 0 ? stickyHead : '',
-                            ]"
-                        >
-                            {{ column }}
-                        </th>
-                    </tr>
-                </template>
-                <template #body>
-                    <tr v-for="(row, i) in data.rows" :key="i">
-                        <td
-                            v-for="(cell, j) in row"
-                            :key="j"
-                            class="tabular-nums"
-                            :class="[
-                                {
-                                    'text-right': numeric[j],
-                                    'whitespace-nowrap':
-                                        unbroken[j] || cells[i]?.[j]?.datetime,
-                                },
-                                j === 0 ? stickyCell : '',
-                            ]"
-                        >
-                            <time
-                                v-if="cells[i]?.[j]?.datetime"
-                                :datetime="cells[i][j].datetime ?? undefined"
-                                >{{ cells[i][j].text }}</time
-                            ><template v-else>{{
-                                j === adjustmentColumn ? signed(cell) : cell
-                            }}</template>
-                        </td>
-                    </tr>
-                </template>
-            </OperationalTable>
-            <p
-                v-if="endpoint === '/reports/stock-movement'"
-                class="text-sm text-muted-foreground"
-            >
-                Adjusted includes opening-balance entries recorded during the
-                selected period. Approved count variances, expiry and other
-                stock write-offs and reversals are also included in Adjusted.
-            </p>
-            <p
-                v-if="endpoint === '/reports/panel-summary'"
-                class="text-sm text-muted-foreground"
-            >
-                Cancelled supplementary claims are not counted.
-            </p>
+        />
+        <div class="flex flex-col gap-4 xl:flex-row xl:items-start">
             <nav
-                class="flex flex-wrap items-center justify-between gap-3"
-                aria-label="Report pages"
+                v-if="reportLinks.length > 1"
+                aria-label="Reports"
+                class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 xl:mx-0 xl:w-60 xl:flex-none xl:flex-col xl:gap-0.5 xl:overflow-visible xl:rounded-[14px] xl:bg-card xl:p-3 xl:shadow-card"
             >
-                <Button
-                    variant="outline"
-                    :disabled="busy || dirty || data.page <= 1"
-                    @click="perform(false, data.page - 1)"
-                    >Previous</Button
-                ><span class="text-[13px] text-muted-foreground tabular-nums"
-                    >Page {{ data.page }} of {{ data.pages }}</span
-                ><Button
-                    variant="outline"
-                    :disabled="busy || dirty || data.page >= data.pages"
-                    @click="perform(false, data.page + 1)"
-                    >Next</Button
+                <Link
+                    v-for="link in reportLinks"
+                    :key="link.href"
+                    :href="link.href"
+                    :aria-current="link.href === endpoint ? 'page' : undefined"
+                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm whitespace-nowrap text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 xl:rounded-xl"
+                    :class="
+                        link.href === endpoint
+                            ? 'bg-muted font-semibold'
+                            : 'font-medium'
+                    "
+                    >{{ link.label }}</Link
                 >
             </nav>
-        </template>
-        <p
-            v-else-if="!busy && !error"
-            class="rounded-[14px] bg-card p-6 text-sm text-muted-foreground shadow-card"
-        >
-            Choose a period and run the report. Rows are not loaded
-            automatically.
-        </p>
+            <div class="flex min-w-0 flex-1 flex-col gap-4">
+                <section
+                    aria-label="Report filters"
+                    class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card md:p-5"
+                >
+                    <div class="flex flex-wrap items-end gap-3">
+                        <label
+                            class="grid gap-2 text-[13px] font-medium text-muted-foreground max-sm:w-full"
+                            >From<DateField v-model="draft.from" :echo="false"
+                        /></label>
+                        <label
+                            class="grid gap-2 text-[13px] font-medium text-muted-foreground max-sm:w-full"
+                            >To<DateField v-model="draft.to" :echo="false"
+                        /></label>
+                        <MultiSelectFilterChip
+                            v-if="options?.methods"
+                            label="Payment method"
+                            :options="options.methods"
+                            :model-value="draft.methods"
+                            @update:model-value="
+                                applySelection('methods', $event)
+                            "
+                            @pending="pending.methods = $event"
+                        />
+                        <MultiSelectFilterChip
+                            v-if="options?.visit_types"
+                            label="Visit type"
+                            :options="options.visit_types"
+                            :model-value="draft.visit_types"
+                            @update:model-value="
+                                applySelection('visit_types', $event)
+                            "
+                            @pending="pending.visit_types = $event"
+                        />
+                        <Button :disabled="busy" @click="perform()"
+                            >Run report</Button
+                        >
+                    </div>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Maximum 31 local dates. Downloads use applied filters
+                        and current records at their own generation time.
+                    </p>
+                </section>
+                <p v-if="dirty" class="text-sm text-muted-foreground">
+                    Filters have unapplied changes. Run report before
+                    downloading.
+                </p>
+                <p
+                    v-if="error"
+                    role="alert"
+                    class="rounded-xl bg-destructive/10 p-3 text-sm text-destructive"
+                >
+                    {{ error }}
+                </p>
+                <template v-if="data">
+                    <dl class="flex flex-wrap gap-3">
+                        <div
+                            v-for="(value, label) in data.totals"
+                            :key="label"
+                            class="flex min-w-0 flex-[1_1_180px] flex-wrap items-baseline gap-x-2 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                        >
+                            <dd
+                                class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
+                            >
+                                {{
+                                    label === ADJUSTMENTS
+                                        ? signed(value)
+                                        : value
+                                }}
+                            </dd>
+                            <dt
+                                class="order-2 text-[12.5px] text-muted-foreground"
+                            >
+                                {{ label }}
+                            </dt>
+                            <dd
+                                v-if="label === ADJUSTMENTS"
+                                class="order-3 basis-full text-[12.5px] text-muted-foreground"
+                            >
+                                Counted on the day it was confirmed.
+                            </dd>
+                        </div>
+                    </dl>
+                    <section
+                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                    >
+                        <div
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                        >
+                            <h2
+                                class="text-lg font-semibold tracking-[-0.015em]"
+                            >
+                                {{ title }}
+                            </h2>
+                            <p class="text-[12.5px] text-muted-foreground">
+                                {{ data.count }}
+                                {{ data.count === 1 ? 'row' : 'rows' }} ·
+                                Generated
+                                <time :datetime="data.generatedAt">{{
+                                    formatDateTime(
+                                        data.generatedAt,
+                                        branch.timezone,
+                                    )
+                                }}</time>
+                                ({{ branch.timezone }}). A later download can
+                                differ.
+                            </p>
+                            <Button
+                                v-if="canExport"
+                                class="ml-auto"
+                                variant="outline"
+                                :disabled="busy || !data || dirty"
+                                @click="perform(true)"
+                                >Download CSV</Button
+                            >
+                        </div>
+                        <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
+                        <OperationalTable
+                            :label="`${title} table; scroll horizontally`"
+                            :columns="data.columns.length"
+                            :min-width="
+                                data.columns.length > 12 ? '1500px' : '1200px'
+                            "
+                            :empty="!data.rows.length"
+                            empty-message="No matching rows."
+                        >
+                            <template #head>
+                                <tr>
+                                    <th
+                                        v-for="(column, j) in data.columns"
+                                        :key="column"
+                                        scope="col"
+                                        :class="[
+                                            numeric[j] ? 'text-right' : '',
+                                            j === 0 ? stickyHead : '',
+                                        ]"
+                                    >
+                                        {{ column }}
+                                    </th>
+                                </tr>
+                            </template>
+                            <template #body>
+                                <tr v-for="(row, i) in data.rows" :key="i">
+                                    <td
+                                        v-for="(cell, j) in row"
+                                        :key="j"
+                                        class="tabular-nums"
+                                        :class="[
+                                            {
+                                                'text-right': numeric[j],
+                                                'whitespace-nowrap':
+                                                    unbroken[j] ||
+                                                    cells[i]?.[j]?.datetime,
+                                            },
+                                            j === 0 ? stickyCell : '',
+                                        ]"
+                                    >
+                                        <time
+                                            v-if="cells[i]?.[j]?.datetime"
+                                            :datetime="
+                                                cells[i][j].datetime ??
+                                                undefined
+                                            "
+                                            >{{ cells[i][j].text }}</time
+                                        ><template v-else>{{
+                                            j === adjustmentColumn
+                                                ? signed(cell)
+                                                : cell
+                                        }}</template>
+                                    </td>
+                                </tr>
+                            </template>
+                        </OperationalTable>
+                        <p
+                            v-if="endpoint === '/reports/stock-movement'"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            Adjusted includes opening-balance entries recorded
+                            during the selected period. Approved count
+                            variances, expiry and other stock write-offs and
+                            reversals are also included in Adjusted.
+                        </p>
+                        <p
+                            v-if="endpoint === '/reports/panel-summary'"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            Cancelled supplementary claims are not counted.
+                        </p>
+                        <nav
+                            class="flex flex-wrap items-center justify-between gap-3"
+                            aria-label="Report pages"
+                        >
+                            <Button
+                                variant="outline"
+                                :disabled="busy || dirty || data.page <= 1"
+                                @click="perform(false, data.page - 1)"
+                                >Previous</Button
+                            ><span
+                                class="text-[13px] text-muted-foreground tabular-nums"
+                                >Page {{ data.page }} of {{ data.pages }}</span
+                            ><Button
+                                variant="outline"
+                                :disabled="
+                                    busy || dirty || data.page >= data.pages
+                                "
+                                @click="perform(false, data.page + 1)"
+                                >Next</Button
+                            >
+                        </nav>
+                    </section>
+                </template>
+                <p
+                    v-else-if="!busy && !error"
+                    class="rounded-[14px] bg-card p-6 text-sm text-muted-foreground shadow-card"
+                >
+                    Choose a period and run the report. Rows are not loaded
+                    automatically.
+                </p>
+            </div>
+            <aside class="xl:w-[300px] xl:flex-none">
+                <details
+                    ref="basisBox"
+                    class="rounded-[14px] border bg-card px-4 py-3 text-[13px] shadow-card"
+                    data-testid="report-basis"
+                >
+                    <summary
+                        class="cursor-pointer font-medium marker:text-muted-foreground"
+                    >
+                        How this report counts<template v-if="basisSummary"
+                            >:
+                            <span class="font-normal">{{
+                                basisSummary
+                            }}</span></template
+                        ><template v-else>
+                            (read before comparing totals)</template
+                        >
+                    </summary>
+                    <div
+                        v-if="basisLines?.length"
+                        class="mt-2 max-w-prose space-y-2 text-muted-foreground"
+                    >
+                        <p v-for="(line, i) in basisLines" :key="i">
+                            <template v-if="line.label"
+                                ><strong class="font-semibold text-foreground"
+                                    >{{ line.label }}:</strong
+                                >
+                            </template>
+                            {{ line.text }}
+                        </p>
+                    </div>
+                    <p v-else class="mt-2 max-w-prose text-muted-foreground">
+                        {{ basis }}
+                    </p>
+                </details>
+            </aside>
+        </div>
     </PageFrame>
 </template>
