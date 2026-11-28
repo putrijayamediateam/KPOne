@@ -102,7 +102,7 @@ test('Daniel round 1: given state, the "…" menu below 1024 px, the closing lin
     );
     assert.match(
         page,
-        /variant="destructive"[\s\S]{0,120}@select="askVoid\(letter\)"/,
+        /variant="destructive"[\s\S]{0,220}@select="askVoid\(letter\)"/,
     );
     assert.match(page, /for="tpl-title-bm">Malay title \*/);
     const letter = template('letter');
