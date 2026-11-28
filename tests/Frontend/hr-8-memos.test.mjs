@@ -86,11 +86,12 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
         /The\s+people\s+below\s+are\s+asked\s+to\s+read\s+the\s+newer\s+memo\./,
     );
 
-    for (const label of [
-        'Write a memo',
-        'Replace with a new memo',
-        'Withdraw',
-    ]) {
+    // Write a memo is the one filled button of the HR view; the row actions stay outline.
+    assert.match(
+        page,
+        /<Button\s+class="max-lg:min-h-11"\s+data-test="memo-publish"[\s\S]{0,80}>Write a memo</,
+    );
+    for (const label of ['Replace with a new memo', 'Withdraw']) {
         assert.match(
             page,
             new RegExp(`variant="outline"[\\s\\S]{0,260}>${label}<`),

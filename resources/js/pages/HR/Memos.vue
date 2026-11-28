@@ -348,7 +348,6 @@ const selectedPublishedList = computed(() => {
                     Published memos
                 </h2>
                 <Button
-                    variant="outline"
                     class="max-lg:min-h-11"
                     data-test="memo-publish"
                     @click="startPublish()"
@@ -455,7 +454,9 @@ const selectedPublishedList = computed(() => {
                             {{ memo.replacementWithdrawnOn }}; this memo applies
                             again.
                         </p>
-                        <div class="flex flex-wrap gap-2">
+                        <div
+                            class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-11 max-sm:[&>*]:px-3 max-sm:[&>*]:py-2 max-sm:[&>*]:whitespace-normal"
+                        >
                             <Button
                                 variant="outline"
                                 class="max-lg:min-h-11"
@@ -500,7 +501,7 @@ const selectedPublishedList = computed(() => {
                             >
                             <Button
                                 variant="outline"
-                                class="max-lg:min-h-11"
+                                class="text-destructive max-lg:min-h-11"
                                 @click="askWithdraw(memo)"
                                 >Withdraw</Button
                             >
