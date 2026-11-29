@@ -3,6 +3,8 @@ import { usePage, Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Save } from '@lucide/vue';
 import PatientFormFields from '@/components/patient/PatientFormFields.vue';
 import { Button } from '@/components/ui/button';
+import { PageFrame } from '@/components/ui/page-frame';
+import { PageHeader } from '@/components/ui/page-header';
 import { knownMinor } from '@/lib/guardian-contact';
 import { phoneError, focusInvalidField } from '@/lib/patient-registration';
 import type { PatientDetail, PatientFormValues } from '@/types';
@@ -79,15 +81,12 @@ const submit = () => {
 
 <template>
     <Head :title="'Edit ' + patient.patientNumber" />
-    <main class="flex flex-1 flex-col gap-5 p-4 md:p-7">
-        <div>
-            <h1 class="text-2xl font-semibold tracking-tight">
-                Edit Patient Master
-            </h1>
-            <p class="font-mono text-sm text-muted-foreground">
-                {{ patient.patientNumber }} · identifiers are managed separately
-            </p>
-        </div>
+    <PageFrame width="narrow">
+        <PageHeader
+            title="Edit Patient Master"
+            :eyebrow="patient.patientNumber"
+            description="Identifiers are managed separately"
+        />
         <form class="space-y-5" @submit.prevent="submit">
             <PatientFormFields
                 :model="form"
@@ -120,5 +119,5 @@ const submit = () => {
                 >
             </div>
         </form>
-    </main>
+    </PageFrame>
 </template>
