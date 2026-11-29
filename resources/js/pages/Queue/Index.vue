@@ -98,7 +98,10 @@ const chooseRoom = (value: string | number) => {
         },
     );
 };
-type QueueTab = 'all' | 'waiting' | 'serving' | 'removed';
+type QueueTab = 'all' | 'waiting' | 'serving' | 'held' | 'removed';
+// "On Hold" is a view of the serving list (the server returns serving entries for it), so it asks for status serving.
+const statusForTab = (tab: QueueTab) =>
+    tab === 'all' ? '' : tab === 'held' ? 'serving' : tab;
 const tabs = computed<
     Array<{
         value: QueueTab;
@@ -117,6 +120,11 @@ const tabs = computed<
         value: 'serving',
         label: 'Serving Now',
         count: live.value.tabCounts?.serving,
+    },
+    {
+        value: 'held',
+        label: 'On Hold',
+        count: live.value.heldCount ?? 0,
     },
     {
         value: 'removed',
@@ -227,6 +235,10 @@ const sourceRows = computed<QueueRow[]>(() => {
 
     if (activeTab.value === 'serving') {
         return live.value.serving;
+    }
+
+    if (activeTab.value === 'held') {
+        return live.value.serving.filter((row) => row.isHeld);
     }
 
     if (activeTab.value === 'waiting') {
@@ -496,7 +508,7 @@ const applyFilters = () => {
 };
 const selectTab = (tab: QueueTab) => {
     activeTab.value = tab;
-    const status = tab === 'all' ? '' : tab;
+    const status = statusForTab(tab);
     void replaceAppliedRefresh(() => {
         draftFilters.status = status;
         appliedFilters.status = status;
@@ -546,7 +558,7 @@ const clearFilters = () => {
         clearQueueFilters(
             draftFilters,
             appliedFilters,
-            activeTab.value === 'all' ? '' : activeTab.value,
+            statusForTab(activeTab.value),
         );
     });
 };

@@ -190,6 +190,8 @@ class QueueDirectoryService
             'tabCounts' => $counts['tabs'],
             // Q-15: every dispensary case waiting for this doctor's check (0 for anyone else); a top-level key, so tabCounts keeps its shape.
             'checksWaiting' => $checksWaiting,
+            // CL3-QUEUE: serving entries whose consultation is on hold (the "On hold" tab count); a top-level key, so tabCounts keeps its shape.
+            'heldCount' => $this->heldCount($base),
             'scope' => $actor->can('queue.view.branch') ? 'branch' : 'own',
             'serverNow' => $now->toIso8601String(),
             'operationalDate' => $today,
@@ -242,6 +244,20 @@ class QueueDirectoryService
                 return $this->row($actor, $entry, $branch, $now, $eligibleDoctorIds, $visitActionHints, $removedHints[$entry->visit_id] ?? false, $checkWaiting[$entry->visit_id] ?? false);
             })
             ->values();
+    }
+
+    /**
+     * CL3-QUEUE: how many serving entries in this board's scope have an active consultation hold (a hold not yet resumed).
+     * Same scope and filters as every other count: the board's base query, so a doctor's own queue counts only their own.
+     *
+     * @param  Builder<QueueEntry>  $base
+     */
+    private function heldCount(Builder $base): int
+    {
+        return (clone $base)
+            ->where('queue_entries.status', QueueEntry::STATUS_SERVING)
+            ->whereHas('visit.clinicalEncounter.activeHold')
+            ->count();
     }
 
     /**
