@@ -351,7 +351,11 @@ const toggleDescription = computed(() => {
                             :options="statusOptions"
                         />
                     </div>
-                    <Button size="sm" type="submit" class="min-h-11 sm:min-h-8"
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        type="submit"
+                        class="min-h-11 sm:min-h-8"
                         >Apply</Button
                     >
                 </form>
@@ -430,7 +434,7 @@ const toggleDescription = computed(() => {
                             >
                             <Button
                                 class="min-h-11"
-                                :variant="row.isActive ? 'ghost' : 'secondary'"
+                                variant="outline"
                                 :aria-label="`${row.isActive ? 'Deactivate' : 'Activate'} ${row.displayName}`"
                                 @click="requestToggle(row)"
                             >
@@ -465,7 +469,7 @@ const toggleDescription = computed(() => {
                                 :key="row.publicId"
                                 :class="
                                     selected?.publicId === row.publicId
-                                        ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                        ? '[&>td]:bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
                                         : ''
                                 "
                             >
