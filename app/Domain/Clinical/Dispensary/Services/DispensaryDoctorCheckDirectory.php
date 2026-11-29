@@ -4,6 +4,7 @@ namespace App\Domain\Clinical\Dispensary\Services;
 
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryDoctorCheck;
+use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -20,20 +21,44 @@ final class DispensaryDoctorCheckDirectory
 {
     public const LIMIT = 50;
 
-    /** @return array{rows: list<array<string, mixed>>, total: int} */
+    public function __construct(private DispensaryListService $list) {}
+
+    /**
+     * CL3 adds, read only: each row's queue number and medicine counts (the lines given on the latest handoff, as the
+     * Dispensary list counts them, and how many of those are controlled), and the longest wait across every waiting
+     * case in the branch, not only the rows shown.
+     *
+     * @return array{rows: list<array<string, mixed>>, total: int, longestWaitMinutes: ?int}
+     */
     public function waiting(User $actor, Branch $branch): array
     {
         $query = DispensaryCase::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
             ->where('status', DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK);
         $total = (clone $query)->count();
+        $oldest = (clone $query)->min('sent_for_check_at');
+        $now = now()->utc();
+        $given = fn ($items) => $items->where('status', '!=', DispensaryItem::STATUS_NOT_DISPENSED);
         $cases = $query->orderBy('sent_for_check_at')->orderBy('id')->limit(self::LIMIT)
-            ->with(['visit:id,patient_id,visit_number,assigned_doctor_user_id', 'visit.patient:id,full_name,patient_number', 'visit.assignedDoctor:id,name'])->get();
+            ->with([
+                'visit:id,patient_id,visit_number,assigned_doctor_user_id', 'visit.patient:id,full_name,patient_number', 'visit.assignedDoctor:id,name',
+                // reorder(): the relation already sorts attempts ascending; the latest handoff must come first.
+                'handoffs' => fn ($q) => $q->reorder('attempt_number', 'desc')->withCount([
+                    'items as given_count' => $given,
+                    'items as controlled_count' => fn ($items) => $given($items)->whereHas('catalogueItem', fn ($m) => $m->where('is_controlled', true)),
+                ]),
+            ])->get();
         $senders = User::query()->whereIn('id', $cases->pluck('sent_for_check_by_user_id')->filter()->unique())->pluck('name', 'id');
+        $numbers = $this->list->queueNumbers(array_values($cases->map(fn (DispensaryCase $case): int => (int) $case->visit_id)->all()));
 
         $rows = [];
         foreach ($cases as $case) {
+            $handoff = $case->handoffs->first();
             $rows[] = [
                 'publicId' => $case->public_id,
+                'queueNumber' => $numbers[$case->visit_id] ?? null,
+                'medicineCount' => (int) ($handoff?->getAttribute('given_count') ?? 0),
+                'controlledCount' => (int) ($handoff?->getAttribute('controlled_count') ?? 0),
+                'waitingMinutes' => $case->sent_for_check_at === null ? null : max(0, (int) CarbonImmutable::parse($case->sent_for_check_at)->diffInMinutes($now)),
                 'url' => route('dispensary.show', $case),
                 'patient' => $case->visit->patient->full_name,
                 'patientNumber' => $case->visit->patient->patient_number,
@@ -49,6 +74,7 @@ final class DispensaryDoctorCheckDirectory
         return [
             'rows' => $rows,
             'total' => $total,
+            'longestWaitMinutes' => $oldest === null ? null : max(0, (int) CarbonImmutable::parse($oldest)->diffInMinutes($now)),
         ];
     }
 

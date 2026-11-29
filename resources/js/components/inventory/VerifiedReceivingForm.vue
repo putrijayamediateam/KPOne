@@ -168,7 +168,7 @@ watch(
 <template>
     <details class="min-w-0 rounded-[10px] bg-card-quiet p-3">
         <summary class="min-h-11 cursor-pointer py-3 font-medium">
-            Split lots and delivery exceptions
+            Split lots and exceptions
         </summary>
         <p class="mb-3 text-sm text-muted-foreground">
             A real future expiry and delivery reference are required. Enter SKU

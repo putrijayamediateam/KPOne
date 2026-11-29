@@ -26,11 +26,11 @@ test('the page compiles', () => {
 test('Clock in and Clock out are links to Me; Done for today stays', () => {
     assert.match(
         template,
-        /<Link :href="clockOnMe" data-test="clock-in-on-me"\s*>Clock in on Me/,
+        /<Link\s+:href="clockOnMe"\s+data-test="clock-in-on-me"\s*>Clock\s+in\s+on\s+Me/,
     );
     assert.match(
         template,
-        /<Link :href="clockOnMe" data-test="clock-out-on-me"\s*>Clock out on Me/,
+        /<Link\s+:href="clockOnMe"\s+data-test="clock-out-on-me"\s*>Clock\s+out\s+on\s+Me/,
     );
     assert.match(source, /const clockOnMe = '\/spaces\/me';/);
     assert.match(template, /data-test="done-today"/);
@@ -59,7 +59,7 @@ test('the privacy line says the time and a photo are recorded', () => {
     // HR-PHOTO (owner-approved change, 2026-11-12): every press carries a live photo, so the line says so.
     assert.match(
         template,
-        /KPOne records the time and a photo of you at each press\.\s+HR can see it\. Kept for 7 years \(to confirm\)\./,
+        /KPOne\s+records\s+the\s+time\s+and\s+a\s+photo\s+of\s+you\s+at\s+each\s+press\.\s+HR\s+can\s+see\s+it\.\s+Kept\s+for\s+7\s+years\s+\(to\s+confirm\)\./,
     );
     // One Clock in: the camera lives in the shared ClockPhotoDialog and opens from Me; this page never opens it and
     // never takes a file upload.
@@ -94,10 +94,15 @@ test('review has a summary line, outline Approve and Reject, and the primary act
     assert.match(template, /'Approve correction'/);
 });
 
-test('My roster links to Me with an outline button, never a second primary', () => {
+test('My roster links to Me with the one filled button; Open shifts stays outline', () => {
+    // Clean Look (Daniel, 28 Nov): Clock in on Me is the tab's one primary action, so it is the default (filled) Button.
     assert.match(
         roster,
-        /v-if="roster\.my\.canClock"\s+as-child\s+variant="outline"/,
+        /v-if="roster\.my\.canClock"\s+as-child\s+class="min-h-11 sm:min-h-9"/,
+    );
+    assert.match(
+        roster,
+        /v-if="roster\.my\.canAskOpenShifts"\s+as-child\s+variant="outline"/,
     );
     assert.match(
         roster,

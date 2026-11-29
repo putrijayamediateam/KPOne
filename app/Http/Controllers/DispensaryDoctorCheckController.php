@@ -61,6 +61,8 @@ class DispensaryDoctorCheckController extends Controller
         return Inertia::render('Dispensary/DoctorChecks', [
             'waiting' => $directory->waiting($request->user(), $branch),
             'branch' => ['id' => $branch->id, 'name' => $branch->name],
+            // CL3: the "How it works" panel links to Dispensary settings only for someone who may open it.
+            'canManageSettings' => $request->user()->can('dispensary.settings.manage.branch'),
         ]);
     }
 

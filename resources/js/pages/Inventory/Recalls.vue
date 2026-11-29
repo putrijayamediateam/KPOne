@@ -344,12 +344,22 @@ const tabs = computed(() => [
     { value: 'active', label: 'Active', count: props.recalls.counts.active },
     { value: 'lifted', label: 'Lifted', count: props.recalls.counts.lifted },
 ]);
+// CL3: the recall shown beside the list from xl (browser state only); the first one until another is chosen.
+const selectedId = ref<string | null>(null);
+const selectedRecall = computed(
+    () =>
+        props.recalls.recalls.rows.find(
+            (recall) => recall.publicId === selectedId.value,
+        ) ??
+        props.recalls.recalls.rows[0] ??
+        null,
+);
 </script>
 
 <template>
     <Head title="Recalls" />
     <main
-        class="mx-auto w-full max-w-6xl space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <ActionLink
             href="/inventory"
@@ -382,7 +392,7 @@ const tabs = computed(() => [
 
         <p
             v-if="!recalls.recalls.rows.length"
-            class="rounded-xl border bg-card p-4 text-sm text-muted-foreground"
+            class="rounded-xl bg-card p-4 text-sm text-muted-foreground shadow-card"
         >
             {{
                 recalls.tab === 'active'
@@ -390,23 +400,38 @@ const tabs = computed(() => [
                     : 'No recall has been lifted yet.'
             }}
         </p>
-        <ul v-else class="space-y-3" aria-label="Recalls">
-            <li
-                v-for="recall in recalls.recalls.rows"
-                :key="recall.publicId"
-                class="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-                data-testid="recall-card"
+        <!-- CL3 (demo Recalls): from xl a list of recalls on the left and the chosen recall beside it; phones keep
+             every card in one column. -->
+        <div
+            v-else
+            class="grid items-start gap-4 xl:grid-cols-[300px_minmax(0,1fr)]"
+        >
+            <nav
+                aria-label="Choose a recall"
+                class="hidden flex-col rounded-xl bg-card p-2 shadow-card xl:flex"
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <h2 class="font-semibold break-words">
-                            {{ recall.medicine }}
-                        </h2>
-                        <p class="text-sm text-muted-foreground">
-                            {{ recall.skuCode }} ·
-                            {{ batchWord(recall.batches.length) }}
-                        </p>
-                    </div>
+                <button
+                    v-for="recall in recalls.recalls.rows"
+                    :key="recall.publicId"
+                    type="button"
+                    class="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    :class="
+                        selectedRecall?.publicId === recall.publicId
+                            ? 'bg-muted shadow-[inset_3px_0_0_var(--color-accent-blue)]'
+                            : 'hover:bg-muted/60'
+                    "
+                    :aria-pressed="selectedRecall?.publicId === recall.publicId"
+                    @click="selectedId = recall.publicId"
+                >
+                    <span class="min-w-0 flex-1">
+                        <span class="block font-medium break-words">{{
+                            recall.medicine
+                        }}</span>
+                        <span class="block text-xs text-muted-foreground"
+                            >{{ recall.skuCode }} ·
+                            {{ batchWord(recall.batches.length) }}</span
+                        >
+                    </span>
                     <StatusBadge
                         :status="recall.status"
                         :label="
@@ -416,148 +441,193 @@ const tabs = computed(() => [
                             recall.status === 'active' ? 'danger' : 'neutral'
                         "
                     />
-                </div>
-                <ul class="flex flex-wrap gap-2" aria-label="Recalled batches">
-                    <li
-                        v-for="batch in recall.batches"
-                        :key="batch.key"
-                        class="rounded-[10px] border border-input bg-field-fill px-2 py-1 text-sm"
-                    >
-                        {{ batch.batchNumber
-                        }}<span
-                            v-if="batch.expiry"
-                            class="text-muted-foreground"
-                        >
-                            · exp {{ batch.expiry }}</span
-                        >
-                    </li>
-                </ul>
-                <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
-                    <div>
-                        <dt class="me-1 inline font-medium">Reason:</dt>
-                        <dd class="inline">
-                            {{ reasons[recall.reason] ?? recall.reason
-                            }}<template v-if="recall.reference">
-                                · {{ recall.reference }}</template
-                            >
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="me-1 inline font-medium">Started:</dt>
-                        <dd class="inline">
-                            {{ recall.startedOn }} by {{ recall.startedBy }}
-                        </dd>
-                    </div>
-                    <div v-if="recall.note" class="sm:col-span-2">
-                        <dt class="me-1 inline font-medium">Note:</dt>
-                        <dd class="inline break-words">{{ recall.note }}</dd>
-                    </div>
-                    <div
-                        v-if="recall.status === 'lifted'"
-                        class="sm:col-span-2"
-                    >
-                        <dt class="me-1 inline font-medium">Lifted:</dt>
-                        <dd class="inline">
-                            {{ recall.liftedOn }} by {{ recall.liftedBy }} ·
-                            {{
-                                liftReasons[recall.liftReason ?? ''] ??
-                                recall.liftReason
-                            }}<template v-if="recall.liftNote">
-                                · {{ recall.liftNote }}</template
-                            >
-                        </dd>
-                    </div>
-                </dl>
-
-                <section
-                    v-if="recall.status === 'active'"
-                    class="space-y-2"
-                    :aria-label="`Where ${recall.medicine} is`"
+                </button>
+            </nav>
+            <ul class="space-y-3" aria-label="Recalls">
+                <li
+                    v-for="recall in recalls.recalls.rows"
+                    :key="recall.publicId"
+                    class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
+                    :class="{
+                        'xl:hidden':
+                            selectedRecall?.publicId !== recall.publicId,
+                    }"
+                    data-testid="recall-card"
                 >
-                    <h3 class="text-sm font-semibold">Where it is now</h3>
-                    <p
-                        v-if="!recall.whereIs.length"
-                        class="text-sm text-muted-foreground"
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-2"
                     >
-                        No stock of these batches is on hand{{
-                            recalls.allBranches
-                                ? ''
-                                : ` at ${recalls.branchName}`
-                        }}.
-                    </p>
-                    <ul v-else class="space-y-1 text-sm">
+                        <div class="min-w-0">
+                            <h2 class="font-semibold break-words">
+                                {{ recall.medicine }}
+                            </h2>
+                            <p class="text-sm text-muted-foreground">
+                                {{ recall.skuCode }} ·
+                                {{ batchWord(recall.batches.length) }}
+                            </p>
+                        </div>
+                        <StatusBadge
+                            :status="recall.status"
+                            :label="
+                                recall.status === 'active'
+                                    ? 'Recalled'
+                                    : 'Lifted'
+                            "
+                            :tone="
+                                recall.status === 'active'
+                                    ? 'danger'
+                                    : 'neutral'
+                            "
+                        />
+                    </div>
+                    <ul
+                        class="flex flex-wrap gap-2"
+                        aria-label="Recalled batches"
+                    >
                         <li
-                            v-for="(where, index) in recall.whereIs"
-                            :key="index"
-                            class="flex flex-wrap justify-between gap-2 border-b py-1 last:border-0"
+                            v-for="batch in recall.batches"
+                            :key="batch.key"
+                            class="rounded-[10px] border border-input bg-field-fill px-2 py-1 text-sm"
                         >
-                            <span class="min-w-0 break-words"
-                                ><span v-if="recalls.allBranches"
-                                    >{{ where.branch }} · </span
-                                >{{ where.location }} · {{ where.skuCode }} ·
-                                batch {{ where.batchNumber
-                                }}<span
-                                    v-if="where.returns"
-                                    class="text-muted-foreground"
-                                >
-                                    (patient returns)</span
-                                ></span
+                            {{ batch.batchNumber
+                            }}<span
+                                v-if="batch.expiry"
+                                class="text-muted-foreground"
                             >
-                            <span class="font-medium tabular-nums"
-                                >{{ where.quantity }}
-                                {{ where.stockUnit }}</span
+                                · exp {{ batch.expiry }}</span
                             >
                         </li>
                     </ul>
-                    <div class="flex flex-wrap gap-2">
+                    <dl class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+                        <div>
+                            <dt class="me-1 inline font-medium">Reason:</dt>
+                            <dd class="inline">
+                                {{ reasons[recall.reason] ?? recall.reason
+                                }}<template v-if="recall.reference">
+                                    · {{ recall.reference }}</template
+                                >
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="me-1 inline font-medium">Started:</dt>
+                            <dd class="inline">
+                                {{ recall.startedOn }} by {{ recall.startedBy }}
+                            </dd>
+                        </div>
+                        <div v-if="recall.note" class="sm:col-span-2">
+                            <dt class="me-1 inline font-medium">Note:</dt>
+                            <dd class="inline break-words">
+                                {{ recall.note }}
+                            </dd>
+                        </div>
+                        <div
+                            v-if="recall.status === 'lifted'"
+                            class="sm:col-span-2"
+                        >
+                            <dt class="me-1 inline font-medium">Lifted:</dt>
+                            <dd class="inline">
+                                {{ recall.liftedOn }} by {{ recall.liftedBy }} ·
+                                {{
+                                    liftReasons[recall.liftReason ?? ''] ??
+                                    recall.liftReason
+                                }}<template v-if="recall.liftNote">
+                                    · {{ recall.liftNote }}</template
+                                >
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <section
+                        v-if="recall.status === 'active'"
+                        class="space-y-2"
+                        :aria-label="`Where ${recall.medicine} is`"
+                    >
+                        <h3 class="text-sm font-semibold">Where it is now</h3>
                         <p
-                            v-if="
-                                !recalls.can.writeOff &&
-                                !recalls.can.returnToSupplier &&
-                                !recalls.can.lift
-                            "
+                            v-if="!recall.whereIs.length"
                             class="text-sm text-muted-foreground"
-                            data-testid="recall-read-only"
                         >
-                            Read only. A CA Supervisor writes off or returns
-                            this stock.
+                            No stock of these batches is on hand{{
+                                recalls.allBranches
+                                    ? ''
+                                    : ` at ${recalls.branchName}`
+                            }}.
                         </p>
-                        <ActionLink
-                            v-if="recalls.can.writeOff"
-                            href="/inventory/writeoffs"
-                            variant="outline"
-                            class="min-h-11 lg:min-h-9"
-                            >Write off stock</ActionLink
-                        >
-                        <ActionLink
-                            v-if="recalls.can.returnToSupplier"
-                            href="/inventory/supplier-returns"
-                            variant="outline"
-                            class="min-h-11 lg:min-h-9"
-                            >Return to supplier</ActionLink
-                        >
-                        <template v-if="recalls.can.lift">
-                            <p
-                                v-if="recall.startedByYou"
-                                class="self-center text-sm text-muted-foreground"
+                        <ul v-else class="space-y-1 text-sm">
+                            <li
+                                v-for="(where, index) in recall.whereIs"
+                                :key="index"
+                                class="flex flex-wrap justify-between gap-2 border-b py-1 last:border-0"
                             >
-                                You started this recall, so another person must
-                                lift it.
+                                <span class="min-w-0 break-words"
+                                    ><span v-if="recalls.allBranches"
+                                        >{{ where.branch }} · </span
+                                    >{{ where.location }} ·
+                                    {{ where.skuCode }} · batch
+                                    {{ where.batchNumber
+                                    }}<span
+                                        v-if="where.returns"
+                                        class="text-muted-foreground"
+                                    >
+                                        (patient returns)</span
+                                    ></span
+                                >
+                                <span class="font-medium tabular-nums"
+                                    >{{ where.quantity }}
+                                    {{ where.stockUnit }}</span
+                                >
+                            </li>
+                        </ul>
+                        <div class="flex flex-wrap gap-2">
+                            <p
+                                v-if="
+                                    !recalls.can.writeOff &&
+                                    !recalls.can.returnToSupplier &&
+                                    !recalls.can.lift
+                                "
+                                class="text-sm text-muted-foreground"
+                                data-testid="recall-read-only"
+                            >
+                                Read only. A CA Supervisor writes off or returns
+                                this stock.
                             </p>
-                            <Button
-                                v-else
-                                type="button"
+                            <ActionLink
+                                v-if="recalls.can.writeOff"
+                                href="/inventory/writeoffs"
                                 variant="outline"
                                 class="min-h-11 lg:min-h-9"
-                                :aria-label="`Lift the recall of ${recall.medicine}`"
-                                @click="openLift(recall)"
-                                >Lift recall</Button
+                                >Write off stock</ActionLink
                             >
-                        </template>
-                    </div>
-                </section>
-            </li>
-        </ul>
+                            <ActionLink
+                                v-if="recalls.can.returnToSupplier"
+                                href="/inventory/supplier-returns"
+                                variant="outline"
+                                class="min-h-11 lg:min-h-9"
+                                >Return to supplier</ActionLink
+                            >
+                            <template v-if="recalls.can.lift">
+                                <p
+                                    v-if="recall.startedByYou"
+                                    class="self-center text-sm text-muted-foreground"
+                                >
+                                    You started this recall, so another person
+                                    must lift it.
+                                </p>
+                                <Button
+                                    v-else
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 lg:min-h-9"
+                                    :aria-label="`Lift the recall of ${recall.medicine}`"
+                                    @click="openLift(recall)"
+                                    >Lift recall</Button
+                                >
+                            </template>
+                        </div>
+                    </section>
+                </li>
+            </ul>
+        </div>
         <CompactPagination
             v-if="recalls.recalls.lastPage > 1"
             :current-page="recalls.recalls.page"
