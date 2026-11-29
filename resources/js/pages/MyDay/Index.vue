@@ -946,7 +946,13 @@ const greetingText = computed(() =>
                                 }}</span></span
                             >
                             <span class="font-medium tabular-nums"
-                                >{{ hrHome.roster.shortDays }} short</span
+                                >{{ hrHome.roster.shortDays }}
+                                {{
+                                    hrHome.roster.shortDays === 1
+                                        ? 'day'
+                                        : 'days'
+                                }}
+                                short</span
                             >
                             <ChevronRight
                                 class="size-4 shrink-0 text-muted-foreground"
