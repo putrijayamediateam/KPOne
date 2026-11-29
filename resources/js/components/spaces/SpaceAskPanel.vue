@@ -11,7 +11,7 @@ type Answer = {
     columns: string[];
     rows: string[][];
     asOf: string;
-    href: string | null;
+    href: string;
 };
 
 const props = defineProps<{ space: string; questions: Question[] }>();
@@ -200,16 +200,8 @@ const ask = async (question: Question) => {
                 </ul>
                 <p class="space-ask-meta space-muted">
                     <span>as of {{ answer.asOf }}</span
-                    ><span
-                        v-if="answer.href"
-                        class="space-ask-dot"
-                        aria-hidden="true"
-                    >
-                        · </span
-                    ><Link
-                        v-if="answer.href"
-                        :href="answer.href"
-                        class="space-link"
+                    ><span class="space-ask-dot" aria-hidden="true"> · </span>
+                    <Link :href="answer.href" class="space-link"
                         >Open the full list</Link
                     >
                 </p>

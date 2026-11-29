@@ -33,6 +33,12 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'replenish',
         'controlled drug',
     ],
+    'Returns to check': [
+        'return',
+        'returned medicine',
+        'quarantine',
+        'dispose',
+    ],
     'Finance / Billing': [
         'refund',
         'invoice',

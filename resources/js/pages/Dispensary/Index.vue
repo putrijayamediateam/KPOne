@@ -74,6 +74,11 @@ const props = defineProps<{
 
 const tabs = computed(() => [
     { value: 'prepare', label: 'To prepare', count: props.list.counts.prepare },
+    {
+        value: 'check',
+        label: "Waiting for doctor's check",
+        count: props.list.counts.check,
+    },
     { value: 'done', label: 'Done today', count: props.list.counts.done },
 ]);
 const search = ref(props.list.search);

@@ -51,8 +51,7 @@ test('DS-1, CO-1: the spaces have a named nav, a way back to the existing screen
 test('DS-3: the Pharmacy widgets render only what the server sent and mutate nothing', () => {
     const page = read('resources/js/pages/Spaces/Show.vue');
     assert.match(page, /v-if="pharmacy\.toDispense"/);
-    // Owner, 29 Nov 2026: the Returns to check card is hidden (the server still sends the figure).
-    assert.doesNotMatch(page, /v-if="pharmacy\.returnsToCheck"/);
+    assert.match(page, /v-if="pharmacy\.returnsToCheck"/);
 });
 
 test('DS-2: below 640 px the branch select and an initials-only account button share one row', () => {
@@ -85,7 +84,7 @@ test('DS-3: the Pharmacy list shows a queue number, waiting words, a cap line, e
         page,
         /Showing \{\{ pharmacy\.toDispense\.rows\.length \}\} of/,
     );
-    assert.doesNotMatch(page, /Nothing is waiting for a check\./);
+    assert.match(page, /Nothing is waiting for a check\./);
     assert.match(page, /Nothing is waiting at Dispensary\./);
     assert.match(page, /Stock watch/);
     assert.match(page, /ChevronRight/);

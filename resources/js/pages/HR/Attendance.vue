@@ -296,7 +296,7 @@ const {
                                 <Link
                                     :href="clockOnMe"
                                     data-test="clock-in-on-me"
-                                    >Clock in on My day
+                                    >Clock in on Me
                                     <ArrowRight
                                         class="size-4"
                                         aria-hidden="true"
@@ -313,7 +313,7 @@ const {
                                 <Link
                                     :href="clockOnMe"
                                     data-test="clock-out-on-me"
-                                    >Clock out on My day
+                                    >Clock out on Me
                                     <ArrowRight
                                         class="size-4"
                                         aria-hidden="true"

@@ -84,14 +84,15 @@ test('CO-1: the other spaces are a named tab strip with the current one marked',
     );
 });
 
-test('CO-1: the account menu has no layout switch (and, owner 29 Nov 2026, no Spaces row any more)', () => {
+test('CO-1: the account menu has no layout switch and a Spaces row from the server', () => {
     const menu = read('resources/js/components/UserMenuContent.vue');
     assert.doesNotMatch(
         menu,
         /spaces\/preference|Try the new layout|Back to Classic layout|New look \(preview\)|inNewLayout|clock-link-row/,
     );
-    assert.doesNotMatch(menu, /href="\/spaces"/);
-    assert.doesNotMatch(menu, /data-test="spaces-row"/);
+    assert.match(menu, /v-if="accountMenu\?\.spaces"/);
+    assert.match(menu, /href="\/spaces"/);
+    assert.match(menu, /data-test="spaces-row"/);
     // The Classic Clock in row stays on every page except Me home, which has its own big Clock in button.
     assert.match(
         menu,

@@ -26,7 +26,7 @@ class AccountMenuClockTest extends VisitTestCase
         $this->selectBranch($this->actor('ca'));
         $this->get('/spaces/me')->assertOk()->assertInertia(fn (Assert $p) => $p
             ->where('workspace.accountMenu.clock', true)
-            ->where('workspace.accountMenu.links', fn ($links) => collect($links)->pluck('title')->all() === ['My day', 'Main menu', 'My roster', 'My leave', 'My attendance', 'My claims', 'My credentials', 'My SOPs']));
+            ->where('workspace.accountMenu.links', fn ($links) => collect($links)->pluck('title')->all() === ['My day', 'Main menu', 'Me', 'My roster', 'My leave', 'My attendance', 'My claims', 'My credentials', 'My SOPs']));
 
         // The waiting-room TV account gets no own pages and no clock.
         $tv = $this->actor('queue_display');
@@ -37,7 +37,7 @@ class AccountMenuClockTest extends VisitTestCase
     public function test_me_is_not_a_nav_item_and_a_me_only_role_still_lands_on_the_me_page(): void
     {
         $this->selectBranch($this->actor('marketing'));
-        $this->get('/spaces')->assertRedirect('/my-day'); // Owner, 29 Nov 2026: nobody lands on a space from here.
+        $this->get('/spaces')->assertRedirect('/spaces/me');
         $this->get('/spaces/me')->assertOk()->assertInertia(fn (Assert $p) => $p
             ->where('spaces', fn ($spaces) => collect($spaces)->pluck('key')->all() === ['me']));
 

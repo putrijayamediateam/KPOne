@@ -85,8 +85,7 @@ class DispensaryReturnsToCheckTest extends VisitTestCase
             $this->actingAs($actor)->get(route('dispensary.returns-to-check'))->assertForbidden();
             $this->get(route('clinic-management.index'))->assertDontSee('dispensary/returns-to-check');
         }
-        // Owner, 29 Nov 2026: the entry is in no menu, even for the person who may check returns; the page itself stays open to them.
-        $this->actingAs($w['supervisor'])->get(route('clinic-management.index'))->assertDontSee('dispensary\/returns-to-check', false);
+        $this->actingAs($w['supervisor'])->get(route('clinic-management.index'))->assertSee('dispensary\/returns-to-check', false);
     }
 
     public function test_the_list_shows_only_the_active_branch_and_reading_it_writes_nothing(): void

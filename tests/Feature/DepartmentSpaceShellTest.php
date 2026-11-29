@@ -32,7 +32,7 @@ class DepartmentSpaceShellTest extends VisitTestCase
         $doctor = $this->actor('resident_doctor');
         $this->selectBranch($doctor);
 
-        $this->get('/spaces')->assertRedirect('/my-day'); // Owner, 29 Nov 2026.
+        $this->get('/spaces')->assertRedirect('/spaces/consultation');
         $this->get('/spaces/front_desk')->assertForbidden();
         $this->get('/spaces/me')->assertOk();
     }

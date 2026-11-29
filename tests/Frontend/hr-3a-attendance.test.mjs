@@ -26,13 +26,13 @@ test('the page compiles', () => {
 test('Clock in and Clock out are links to Me; Done for today stays', () => {
     assert.match(
         template,
-        /<Link\s+:href="clockOnMe"\s+data-test="clock-in-on-me"\s*>Clock\s+in\s+on\s+My\s+day/,
+        /<Link\s+:href="clockOnMe"\s+data-test="clock-in-on-me"\s*>Clock\s+in\s+on\s+Me/,
     );
     assert.match(
         template,
-        /<Link\s+:href="clockOnMe"\s+data-test="clock-out-on-me"\s*>Clock\s+out\s+on\s+My\s+day/,
+        /<Link\s+:href="clockOnMe"\s+data-test="clock-out-on-me"\s*>Clock\s+out\s+on\s+Me/,
     );
-    assert.match(source, /const clockOnMe = '\/my-day';/);
+    assert.match(source, /const clockOnMe = '\/spaces\/me';/);
     assert.match(template, /data-test="done-today"/);
     assert.doesNotMatch(template, /press\(|confirmOut|Clock out now\?/);
 });
@@ -106,7 +106,7 @@ test('My roster links to Me with the one filled button; Open shifts stays outlin
     );
     assert.match(
         roster,
-        /href="\/my-day" data-test="roster-clock-link"\s*>Clock in on My day/,
+        /href="\/spaces\/me" data-test="roster-clock-link"\s*>Clock in on Me/,
     );
 });
 

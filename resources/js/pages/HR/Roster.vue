@@ -356,8 +356,8 @@ const isPlannerMonth = computed(
                     class="min-h-11 sm:min-h-9"
                 >
                     <!-- One Clock in (owner, 18 Nov 2026): the press is on Me. -->
-                    <Link href="/my-day" data-test="roster-clock-link"
-                        >Clock in on My day
+                    <Link href="/spaces/me" data-test="roster-clock-link"
+                        >Clock in on Me
                         <ArrowRight class="size-4" aria-hidden="true"
                     /></Link>
                 </Button>

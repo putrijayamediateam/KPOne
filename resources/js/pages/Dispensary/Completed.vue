@@ -190,6 +190,12 @@ defineProps<{
                         Controlled medicines are never quarantined. No refund in
                         KPOne.
                     </p>
+                    <Link
+                        v-if="returns.canCheck"
+                        href="/dispensary/returns-to-check"
+                        class="inline-flex min-h-8 items-center self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+                        >All returns to check ›</Link
+                    >
                 </section>
                 <section
                     v-if="dispensary.labelUrl"

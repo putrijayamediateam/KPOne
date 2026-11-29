@@ -3,6 +3,7 @@
 namespace App\Domain\Access;
 
 use App\Domain\Approvals\ApprovalSources;
+use App\Domain\Clinical\Dispensary\Services\DispensaryReturnService;
 use App\Models\User;
 
 /** Read-only destinations; their existing controllers remain the authority for access and scope. */
@@ -88,7 +89,10 @@ final class ClinicManagementNavigation
             [$settings, 'Medicine details', 'Configure shared prescribing options.', 'medicine-details.index'],
             [$settings, 'Suppliers', 'Manage supplier names and contact details.', 'supplier-settings.index'],
             [$branch && $actor->can('inventory.view.branch'), 'Inventory', 'Review stock, batches and movements for this branch.', 'inventory.index'],
-            // Returns to check and Waiting for doctor's check are in no menu (owner, 29 Nov 2026); their pages, routes and permissions stay.
+            // DSP-7b (B.E.R.N.I.S.S for the owner): only the people who may check a return see the list (v1: a CA Supervisor).
+            [$branch && $actor->can('dispensary.view.branch') && app(DispensaryReturnService::class)->canCheckReturns($actor), 'Returns to check', 'Medicine returns at this branch that are waiting for a check, oldest first.', 'dispensary.returns-to-check'],
+            // DSP-23 (owner answers 12 = A and 13 = B): the branch switch, and the list a CA Supervisor checks from instead.
+            [$branch && $actor->can('dispensary.doctor_check.override.branch'), 'Waiting for doctor\'s check', 'Consultation cases waiting for the doctor\'s check at this branch, oldest first.', 'dispensary.doctor-checks'],
             [$branch && $actor->can('dispensary.settings.manage.branch'), 'Dispensary settings', 'Turn on the doctor\'s check of prepared medicine for this branch.', 'dispensary-settings.show'],
         ]);
         $add('Patients', 'patients', [
