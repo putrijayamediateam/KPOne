@@ -122,11 +122,8 @@ const inputClass =
             description="Private website media only. Nothing is public yet."
         >
             <template v-if="!blocked" #actions>
-                <Button
-                    type="submit"
-                    form="website-media-form"
-                    :disabled="form.processing || !form.image"
-                    >Upload private image</Button
+                <Button as="a" href="#website-media-form" variant="outline"
+                    >Go to upload</Button
                 >
             </template>
         </PageHeader>
@@ -306,12 +303,18 @@ const inputClass =
                         :required="form.identifiable_person"
                         :class="inputClass"
                 /></label>
-                <div class="md:col-span-2">
+                <div class="flex flex-wrap items-center gap-3 md:col-span-2">
                     <Button
                         type="submit"
                         :disabled="form.processing || !form.image"
                         >Upload private image</Button
                     >
+                    <p
+                        v-if="!form.image"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        Choose an image and fill the required fields.
+                    </p>
                 </div>
             </form>
             <nav v-if="library.pages > 1" class="flex flex-wrap gap-3 text-sm">
