@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import { computed, nextTick, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -63,6 +63,8 @@ type Register = {
     checks: Check[];
     can: { check: boolean };
     checkBlockedReason: string | null;
+    /** CL3: every register this viewer may open at the branch, by name and SKU only. */
+    medicines?: { skuPublicId: string; medicine: string; skuCode: string }[];
 };
 
 const props = defineProps<{ register: Register }>();
@@ -89,6 +91,10 @@ const printHref = computed(
     () =>
         `${base.value}/print?from=${encodeURIComponent(props.register.filters.from)}&to=${encodeURIComponent(props.register.filters.to)}`,
 );
+
+// CL3 (demo "Controlled medicines"): another register keeps the dates being read.
+const medicineHref = (skuPublicId: string) =>
+    `/inventory/controlled-register/${skuPublicId}?from=${encodeURIComponent(props.register.filters.from)}&to=${encodeURIComponent(props.register.filters.to)}`;
 
 // Exact thousandths from the typed text, so "10" and "10.000" compare equal with no float maths.
 const milli = (text: string): number | null => {
@@ -279,6 +285,51 @@ const waitingReason = computed(
             Draft register — pending pharmacist review. Not a statutory register
             until a pharmacist approves its format.
         </p>
+
+        <!-- CL3 (demo "Controlled medicines"): the other registers as a wrapping row above the dates, so the
+             movements keep their full width (Daniel, #1400). -->
+        <nav
+            v-if="register.medicines?.length"
+            aria-labelledby="cd-medicines-heading"
+            class="min-w-0 rounded-xl bg-card px-3 py-4 shadow-card"
+            data-testid="cd-medicines"
+        >
+            <h2
+                id="cd-medicines-heading"
+                class="px-2 pb-2 text-base font-semibold"
+            >
+                Controlled medicines
+            </h2>
+            <ul class="flex flex-wrap gap-1.5">
+                <li
+                    v-for="medicine in register.medicines"
+                    :key="medicine.skuPublicId"
+                    class="min-w-0"
+                >
+                    <Link
+                        :href="medicineHref(medicine.skuPublicId)"
+                        :aria-current="
+                            medicine.skuPublicId === register.sku.publicId
+                                ? 'page'
+                                : undefined
+                        "
+                        class="flex min-h-11 min-w-0 flex-col justify-center rounded-[10px] px-3 py-1.5 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        :class="
+                            medicine.skuPublicId === register.sku.publicId
+                                ? 'bg-info-wash shadow-[inset_0_0_0_1.5px_currentColor]'
+                                : 'bg-muted'
+                        "
+                        ><span class="font-medium break-words">{{
+                            medicine.medicine
+                        }}</span
+                        ><span
+                            class="text-xs break-words text-muted-foreground"
+                            >{{ medicine.skuCode }}</span
+                        ></Link
+                    >
+                </li>
+            </ul>
+        </nav>
 
         <!-- CL3 (demo Controlled register, ledger view; Daniel): the dates and movements take the full width so
              every column shows; checking and the earlier checks sit side by side below from xl. -->
