@@ -18,7 +18,7 @@ test('the Store card shows only when the server sent it, with its two counts as 
 
 test('the patients tile adds this month beside last week', () => {
     assert.match(page, /thisMonth/);
-    assert.match(page, /Patients this month/);
+    assert.match(page, /Visits this month/);
 });
 
 test('the service reads counts under existing permissions and writes nothing', () => {

@@ -220,14 +220,14 @@ const branchTiles = computed(() => {
     if (b.patientsToday) {
         t.push({
             key: 'patients',
-            label: 'Patients today',
+            label: 'Visits today',
             value: String(b.patientsToday.today),
             note: `${b.patientsToday.lastWeek} at this time last week`,
             href: b.patientsToday.href,
         });
         t.push({
             key: 'patients-month',
-            label: 'Patients this month',
+            label: 'Visits this month',
             value: b.patientsToday.thisMonth.toLocaleString('en-MY'),
             note: 'so far this month',
             href: b.patientsToday.href,
