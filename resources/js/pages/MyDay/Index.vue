@@ -320,7 +320,14 @@ const financeGo = computed(() => {
 
     const seen = new Set(f.links.map((l) => l.href));
 
-    return [...f.links, ...props.shortcuts.filter((s) => !seen.has(s.href))];
+    const keep = new Set(['Stock', 'Clinic management']);
+
+    return [
+        ...f.links,
+        ...props.shortcuts.filter(
+            (s) => keep.has(s.title) && !seen.has(s.href),
+        ),
+    ];
 });
 const financeRows = computed(() => {
     const f = props.financeHome;
@@ -424,7 +431,8 @@ const watchRows = computed(() => {
         return rows;
     }
 
-    if (w.staffOnShift) {
+    // One place per figure: the Clinic overview card already shows staff on shift.
+    if (w.staffOnShift && props.clinicHome?.totals.staffOnShift == null) {
         rows.push({
             key: 'staff',
             label: 'Staff on shift',
@@ -795,35 +803,6 @@ const greetingText = computed(() =>
                     }}
                 </h2>
                 <ul class="space-list">
-                    <li v-if="clinicHome.scope === 'all'">
-                        <component
-                            :is="clinicHome.queueHref ? Link : 'div'"
-                            :href="clinicHome.queueHref ?? undefined"
-                            class="space-row"
-                        >
-                            <span class="space-row-text">
-                                <span class="space-row-main"
-                                    >Patients waiting</span
-                                >
-                                <span class="space-row-sub"
-                                    >{{ clinicHome.totals.withDoctor }} with a
-                                    doctor<template
-                                        v-if="
-                                            clinicHome.totals.averageWait !==
-                                            null
-                                        "
-                                    >
-                                        · average wait
-                                        {{ clinicHome.totals.averageWait }}
-                                        min</template
-                                    ></span
-                                >
-                            </span>
-                            <span class="font-medium tabular-nums">{{
-                                clinicHome.totals.waiting
-                            }}</span>
-                        </component>
-                    </li>
                     <li v-if="clinicHome.totals.staffOnShift !== null">
                         <component
                             :is="clinicHome.rosterHref ? Link : 'div'"
