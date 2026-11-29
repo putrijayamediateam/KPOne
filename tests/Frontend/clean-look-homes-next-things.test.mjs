@@ -30,7 +30,9 @@ test('the next things card uses tokens only, with no hard-coded colours', () => 
 });
 
 test('an urgent patient is badged Urgent, not Overdue', () => {
-    assert.match(next, /startsWith\('Urgent'\)/);
+    // CL3 role homes C (Daniel, #1478): the priority is a flag shown once as the chip, not a word in the title.
+    assert.match(next, /t\.urgent/);
+    assert.doesNotMatch(next, /startsWith\('Urgent'\)/);
 });
 
 const css = readFileSync('resources/css/space-shell-layout.css', 'utf8');

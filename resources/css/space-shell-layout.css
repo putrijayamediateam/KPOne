@@ -1532,3 +1532,50 @@
     margin: 0;
     font-size: 14px;
 }
+
+/* The doctor's Waiting list row: the triage zone and the wait chip sit together on one line (wrapping only when they must). */
+.space-shell[data-classic-frame] .day-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.space-shell[data-classic-frame] .day-chips > * {
+    white-space: nowrap;
+}
+@media (max-width: 479px) {
+    /* Every waiting row (one chip or two) puts its chips under the name, so the rows line up. */
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        row-gap: 4px;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips)
+        > .space-chevron {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips)
+        > .day-chips {
+        grid-column: 1;
+        grid-row: 2;
+        justify-content: flex-start;
+        justify-self: start;
+    }
+}
+/* The hero facts: a link in them is a full 44 px target on a phone. */
+@media (max-width: 639px) {
+    .space-shell[data-classic-frame] .day-fact a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+    }
+}

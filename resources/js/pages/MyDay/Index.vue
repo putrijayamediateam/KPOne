@@ -115,14 +115,6 @@ const dayTiles = computed(() => {
         });
     }
 
-    if (props.next?.live) {
-        t.push({
-            key: 'things',
-            label: 'Next things',
-            value: props.next.thingsTotal,
-        });
-    }
-
     if (props.today.credentials) {
         t.push({
             key: 'credentials',
