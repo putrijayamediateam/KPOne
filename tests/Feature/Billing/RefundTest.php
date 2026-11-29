@@ -325,6 +325,29 @@ class RefundTest extends BillingTestCase
     }
 
     /** @return array<string, mixed> A RM 40.00 cash receipt paid on the receipt day and reversed by Finance the same day. */
+    public function test_the_approvals_source_counts_waiting_refunds_without_the_recorders_own_and_links_to_manage_payments(): void
+    {
+        $f = $this->reversedFixture();
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $this->post(route('billing.refund', [$f['visit'], $f['receipt']->public_id]), $this->refundInput($f, 'invoice_corrected'))->assertSessionHasNoErrors();
+        $refund = PaymentRefund::query()->sole();
+        $source = app(\App\Domain\Approvals\Sources\PaymentRefundSource::class);
+        $finance = $f['finance'];
+        $this->selectBranch($finance);
+
+        $this->assertSame(0, $source->count($supervisor, $this->branch), 'the recorder does not decide their own refund');
+        $this->assertSame(1, $source->count($finance, $this->branch));
+        $this->assertNotNull($source->oldest($finance, $this->branch));
+        $items = $source->items($finance, $this->branch, 5);
+        $this->assertCount(1, $items);
+        $this->assertSame($f['visit']->visit_number, $items[0]->reference);
+        $this->assertSame(route('billing.payments', $f['visit'], absolute: false), $items[0]->href);
+
+        $this->post(route('billing.refund.decide', [$f['visit'], $refund->public_id, 'approved']), $this->decideInput($f))->assertSessionHasNoErrors();
+        $this->assertSame(0, $source->count($finance, $this->branch), 'a decided refund no longer waits');
+    }
+
     private function reversedFixture(): array
     {
         $this->travelTo($this->receiptDay);

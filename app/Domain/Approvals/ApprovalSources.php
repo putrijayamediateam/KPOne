@@ -11,6 +11,7 @@ use App\Domain\Approvals\Sources\MemoToReadSource;
 use App\Domain\Approvals\Sources\OvertimeRequestSource;
 use App\Domain\Approvals\Sources\PanelPriceChangeSource;
 use App\Domain\Approvals\Sources\PatientMergeSource;
+use App\Domain\Approvals\Sources\PaymentRefundSource;
 use App\Domain\Approvals\Sources\PurchaseRequestSource;
 use App\Domain\Approvals\Sources\SopToReadSource;
 use App\Domain\Approvals\Sources\StaffClaimSource;
@@ -33,6 +34,7 @@ final class ApprovalSources
         PurchaseRequestSource::class,
         PanelPriceChangeSource::class,
         PatientMergeSource::class,
+        PaymentRefundSource::class,
         DispensaryReturnSource::class,
         StockVarianceSource::class,
         StockWriteOffSource::class,
