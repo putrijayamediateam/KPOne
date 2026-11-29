@@ -60,7 +60,7 @@ function apply() {
                 variant="outline"
                 size="sm"
                 :disabled="disabled"
-                class="rounded-full border-dashed"
+                class="rounded-full"
                 >{{ label }} · {{ modelValue.length || 'All' }}</Button
             ></PopoverTrigger
         >
