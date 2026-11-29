@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import { formatDateTime } from '@/lib/presentation';
 import { profileFields, weekdays } from '@/types/website';
 import type { Language, Profile, Revision } from '@/types/website';
@@ -111,7 +112,16 @@ const inputClass =
         <PageHeader
             title="Branch public profiles"
             description="Private website drafts"
-        />
+        >
+            <template v-if="profile.canManage && !blocked" #actions>
+                <Button
+                    type="submit"
+                    form="branch-profile-form"
+                    :disabled="form.processing"
+                    >Save {{ language.toUpperCase() }} draft</Button
+                >
+            </template>
+        </PageHeader>
         <p class="rounded-[14px] bg-warning-wash p-4 text-sm text-warning">
             Nothing is public yet. Saving creates an immutable draft revision.
             This screen cannot publish.
@@ -121,30 +131,6 @@ const inputClass =
             continue.
         </p>
         <template v-else>
-            <div class="flex flex-wrap gap-2" aria-label="Draft language">
-                <Button
-                    v-for="lang in ['en', 'bm'] as const"
-                    :key="lang"
-                    :variant="language === lang ? 'default' : 'outline'"
-                    :disabled="form.isDirty || form.processing"
-                    @click="changeLanguage(lang)"
-                    >{{
-                        lang === 'en' ? 'English (EN)' : 'Bahasa Melayu (BM)'
-                    }}</Button
-                >
-            </div>
-            <p v-if="form.isDirty" class="text-sm text-muted-foreground">
-                Save or reload before changing language. The preview shows the
-                saved revision.
-            </p>
-            <p class="text-sm" role="status">
-                {{
-                    profile.drafts[language].missing.length
-                        ? `Incomplete · ${profile.drafts[language].missing.length} required fields missing`
-                        : 'Complete · all required fields entered'
-                }}
-                · revision {{ profile.drafts[language].number }}
-            </p>
             <p
                 v-if="!profile.canManage"
                 class="rounded-[10px] border bg-card-quiet p-3 text-sm"
@@ -158,48 +144,109 @@ const inputClass =
             >
                 <p v-for="error in errors" :key="error">{{ error }}</p>
             </div>
-            <div class="grid min-w-0 gap-6 xl:grid-cols-2">
+            <div
+                class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
+            >
                 <form
-                    class="min-w-0 space-y-5 rounded-[14px] border bg-card p-5"
+                    id="branch-profile-form"
+                    class="min-w-0 space-y-4"
                     @submit.prevent="save"
                 >
                     <fieldset
                         :disabled="!profile.canManage || form.processing"
                         class="min-w-0 space-y-4"
                     >
-                        <legend class="mb-3 font-semibold">
-                            {{ language.toUpperCase() }} draft fields
-                        </legend>
-                        <label
-                            v-for="[key, label] in profileFields"
-                            :key="key"
-                            class="block text-sm font-medium"
-                            >{{ label }}
-                            <span class="font-normal text-muted-foreground"
-                                >(max {{ profile.limits[key] }})</span
-                            ><input
-                                v-model="form.content[key]"
-                                :name="key"
-                                :maxlength="profile.limits[key]"
-                                :class="inputClass"
-                        /></label>
-                        <p class="text-xs text-muted-foreground">
-                            Phone: public contact only. WhatsApp: Malaysian 01…
-                            or an explicit +international number. Map links must
-                            use HTTPS. No HTML or hidden control characters.
-                        </p>
-                        <fieldset class="min-w-0 space-y-3">
-                            <legend class="font-semibold">Opening hours</legend>
+                        <section
+                            class="grid min-w-0 gap-4 rounded-[14px] border bg-card p-5 sm:grid-cols-2"
+                        >
+                            <div
+                                class="flex flex-wrap items-center justify-between gap-3 sm:col-span-2"
+                            >
+                                <h2
+                                    class="text-[19px] font-semibold tracking-[-0.02em]"
+                                >
+                                    {{ language.toUpperCase() }} draft fields
+                                </h2>
+                                <div
+                                    class="inline-flex gap-1 rounded-full bg-muted p-1"
+                                    role="group"
+                                    aria-label="Draft language"
+                                >
+                                    <Button
+                                        v-for="lang in ['en', 'bm'] as const"
+                                        :key="lang"
+                                        type="button"
+                                        size="sm"
+                                        :variant="
+                                            language === lang
+                                                ? 'outline'
+                                                : 'ghost'
+                                        "
+                                        :class="
+                                            language === lang
+                                                ? 'border-transparent bg-card shadow-card'
+                                                : ''
+                                        "
+                                        :aria-pressed="language === lang"
+                                        :disabled="
+                                            form.isDirty || form.processing
+                                        "
+                                        @click="changeLanguage(lang)"
+                                        >{{
+                                            lang === 'en'
+                                                ? 'English (EN)'
+                                                : 'Bahasa Melayu (BM)'
+                                        }}</Button
+                                    >
+                                </div>
+                            </div>
+                            <p
+                                v-if="form.isDirty"
+                                class="text-sm text-muted-foreground sm:col-span-2"
+                            >
+                                Save or reload before changing language. The
+                                preview shows the saved revision.
+                            </p>
+                            <label
+                                v-for="[key, label] in profileFields"
+                                :key="key"
+                                class="block text-sm font-medium"
+                                >{{ label }}
+                                <span class="font-normal text-muted-foreground"
+                                    >(max {{ profile.limits[key] }})</span
+                                ><input
+                                    v-model="form.content[key]"
+                                    :name="key"
+                                    :maxlength="profile.limits[key]"
+                                    :class="inputClass"
+                            /></label>
+                            <p
+                                class="text-[12.5px] text-muted-foreground sm:col-span-2"
+                            >
+                                Phone: public contact only. WhatsApp: Malaysian
+                                01… or an explicit +international number. Map
+                                links must use HTTPS. No HTML or hidden control
+                                characters.
+                            </p>
+                        </section>
+                        <fieldset
+                            class="min-w-0 space-y-2 rounded-[14px] border bg-card p-5"
+                        >
+                            <legend
+                                class="px-1 text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                Opening hours
+                            </legend>
                             <div
                                 v-for="day in weekdays"
                                 :key="day"
-                                class="rounded-[14px] border bg-card p-3"
+                                class="border-b py-2 last:border-b-0"
                             >
                                 <div
-                                    class="flex flex-wrap items-center justify-between gap-2"
+                                    class="flex min-h-11 flex-wrap items-center justify-between gap-2"
                                 >
                                     <span
-                                        class="text-sm font-medium uppercase"
+                                        class="text-sm font-medium capitalize"
                                         >{{ day }}</span
                                     ><label
                                         class="flex items-center gap-2 text-sm"
@@ -260,7 +307,8 @@ const inputClass =
                                 an incomplete draft.
                             </p>
                         </fieldset>
-                        <label class="block text-sm font-medium"
+                        <label
+                            class="block rounded-[14px] border bg-card p-5 text-sm font-medium"
                             >Hero image (optional)<select
                                 v-model="form.hero_asset_public_id"
                                 :class="inputClass"
@@ -279,8 +327,12 @@ const inputClass =
                                 </option>
                             </select></label
                         >
-                        <fieldset class="space-y-3">
-                            <legend class="font-semibold">
+                        <fieldset
+                            class="space-y-3 rounded-[14px] border bg-card p-5"
+                        >
+                            <legend
+                                class="px-1 text-[17px] font-semibold tracking-[-0.01em]"
+                            >
                                 Contact blocks (up to 3)
                             </legend>
                             <div
@@ -326,15 +378,46 @@ const inputClass =
                                 >Add contact block</Button
                             >
                         </fieldset>
-                        <Button
-                            v-if="profile.canManage"
-                            type="submit"
-                            :disabled="form.processing"
-                            >Save {{ language.toUpperCase() }} draft</Button
-                        >
                     </fieldset>
                 </form>
                 <div class="min-w-0 space-y-5">
+                    <section class="rounded-[14px] border bg-card p-5">
+                        <h2
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            Completeness
+                        </h2>
+                        <ul class="mt-3 space-y-2 text-sm">
+                            <li
+                                v-for="lang in ['en', 'bm'] as const"
+                                :key="lang"
+                                class="flex min-h-9 items-center justify-between gap-3"
+                            >
+                                <span>{{
+                                    lang === 'en'
+                                        ? 'English complete'
+                                        : 'Bahasa Melayu complete'
+                                }}</span>
+                                <StatusBadge
+                                    :status="lang"
+                                    :tone="
+                                        profile.drafts[lang].missing.length
+                                            ? 'warning'
+                                            : 'success'
+                                    "
+                                    :label="
+                                        profile.drafts[lang].missing.length
+                                            ? `${profile.drafts[lang].missing.length} missing`
+                                            : 'Complete'
+                                    "
+                                />
+                            </li>
+                        </ul>
+                        <p class="mt-3 text-[12.5px] text-muted-foreground">
+                            Revision {{ profile.drafts[language].number }} ·
+                            {{ language.toUpperCase() }} draft
+                        </p>
+                    </section>
                     <DraftPreview :revision="preview" />
                     <section class="rounded-[14px] border bg-card p-5">
                         <h2
