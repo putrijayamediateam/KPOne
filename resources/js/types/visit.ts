@@ -46,6 +46,13 @@ export type VisitRow = {
     /** TRI-1c: the triage zone, or null for a viewer who may not see it. */
     triage?: TriageZoneSummary | null;
     canWhatsapp: boolean;
+    /** The assigned doctor's room today, for a waiting consultation (Call in to Room N); null when none. */
+    callRoom?: string | null;
+    details?: {
+        phone: string | null;
+        memberReference: string | null;
+        timeline: Array<{ at: string; what: string }>;
+    } | null;
     visitNumber: string;
     patientNumber: string;
     patientName: string;

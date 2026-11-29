@@ -84,36 +84,72 @@ class DoctorRoomService
     }
 
     /**
+     * The rooms of several doctors for one day, in a fixed number of queries. It is resolveMany below, so Call In (one
+     * doctor) and the Registration board (everyone on the page) read the very same rule.
+     *
+     * @param  list<int>  $doctorUserIds
+     * @return array<int, BranchRoom|null>
+     */
+    public function roomsFor(array $doctorUserIds, Branch $branch, string $operationalDate): array
+    {
+        return array_map(fn (array $resolved): ?BranchRoom => $resolved['room'], $this->resolveMany($doctorUserIds, $branch, $operationalDate));
+    }
+
+    /**
      * The room and where it came from: "chosen" (the doctor's own pick), "roster" (today's approved shift) or null.
      *
      * @return array{room: BranchRoom|null, source: 'chosen'|'roster'|null}
      */
     public function resolve(int $doctorUserId, Branch $branch, string $operationalDate): array
     {
-        $assignment = DoctorRoomAssignment::query()
+        return $this->resolveMany([$doctorUserId], $branch, $operationalDate)[$doctorUserId];
+    }
+
+    /**
+     * @param  list<int>  $doctorUserIds
+     * @return array<int, array{room: BranchRoom|null, source: 'chosen'|'roster'|null}> one entry per doctor id given
+     */
+    public function resolveMany(array $doctorUserIds, Branch $branch, string $operationalDate): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $doctorUserIds)));
+        if ($ids === []) {
+            return [];
+        }
+        $assignments = DoctorRoomAssignment::query()
             ->with('room')
             ->where('branch_id', $branch->id)
-            ->where('doctor_user_id', $doctorUserId)
+            ->whereIn('doctor_user_id', $ids)
             ->whereDate('operational_date', $operationalDate)
-            ->first();
-        $chosen = $assignment?->room;
-        $chosen = $chosen && $chosen->is_active && $chosen->kind === BranchRoom::KIND_CONSULTATION ? $chosen : null;
+            ->get()
+            ->keyBy(fn (DoctorRoomAssignment $assignment): int => (int) $assignment->doctor_user_id);
 
         // The roster is only asked about the branch-local day it is today: a past or future date has no "current shift".
-        $shift = $operationalDate === $this->operationalDate($branch) && $this->rosterExists()
-            ? $this->roster->roomFor($doctorUserId, $branch, now()->toImmutable()->utc())
-            : null;
-        $rostered = $shift === null ? null : BranchRoom::query()->whereKey($shift['roomId'])
-            ->where('branch_id', $branch->id)->where('kind', BranchRoom::KIND_CONSULTATION)->where('is_active', true)->first();
+        $shifts = $operationalDate === $this->operationalDate($branch) && $this->rosterExists()
+            ? $this->roster->roomsFor($ids, $branch, now()->toImmutable()->utc())
+            : [];
+        $rosteredRooms = collect($shifts)->filter()->isEmpty() ? collect() : BranchRoom::query()
+            ->whereIn('id', collect($shifts)->filter()->map(fn (array $shift): int => (int) $shift['roomId'])->unique()->all())
+            ->where('branch_id', $branch->id)->where('kind', BranchRoom::KIND_CONSULTATION)->where('is_active', true)
+            ->get()->keyBy('id');
 
-        if ($rostered === null) {
-            return ['room' => $chosen, 'source' => $chosen ? 'chosen' : null];
-        }
-        if ($chosen !== null && $assignment->updated_at->greaterThanOrEqualTo($shift['shiftStartedAt'])) {
-            return ['room' => $chosen, 'source' => 'chosen'];
+        $result = [];
+        foreach ($ids as $doctorId) {
+            $assignment = $assignments->get($doctorId);
+            $chosen = $assignment?->room;
+            $chosen = $chosen && $chosen->is_active && $chosen->kind === BranchRoom::KIND_CONSULTATION ? $chosen : null;
+            $shift = $shifts[$doctorId] ?? null;
+            $rostered = $shift === null ? null : $rosteredRooms->get($shift['roomId']);
+
+            if ($rostered === null) {
+                $result[$doctorId] = ['room' => $chosen, 'source' => $chosen ? 'chosen' : null];
+            } elseif ($chosen !== null && $assignment->updated_at->greaterThanOrEqualTo($shift['shiftStartedAt'])) {
+                $result[$doctorId] = ['room' => $chosen, 'source' => 'chosen'];
+            } else {
+                $result[$doctorId] = ['room' => $rostered, 'source' => 'roster'];
+            }
         }
 
-        return ['room' => $rostered, 'source' => 'roster'];
+        return $result;
     }
 
     /**
