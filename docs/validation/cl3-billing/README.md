@@ -50,3 +50,5 @@ Terminal Reconciliation day list, strip and per-method table (`feature/cl3-billi
 Bills to collect updated with the "Pay later received this week" card (`feature/cl3-billing-collect-data` @ `f005603e8`): `collect-details-*.png` refreshed.
 
 Manage payments strip and inline activity (`feature/cl3-billing-manage-data` @ `80244a55c`): `manage-strip-activity-*.png` (CA, open visit with a reversal) and `manage-refunded-*.png` (Finance Officer, completed visit with an approved refund). Synthetic data.
+
+Cash count reason and note (`feature/cl3-billing-cashclose-reason` @ `085aabce6`): `cashclose-reason-form-*.png` (the CA filling the count) and `cashclose-reason-recorded-*.png` (the CA Supervisor seeing the recorded reason and note). Synthetic data.
