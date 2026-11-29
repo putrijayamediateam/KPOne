@@ -34,6 +34,6 @@ test('UX-12: long work emails wrap inside their own column', () => {
     assert.match(show, />@<wbr \/>\{\{ emailParts\.domain \}\}/);
     assert.match(
         index,
-        /\[overflow-wrap:anywhere\][^"]*"\s*>\s*\{\{ member\.email \}\}/,
+        /\[overflow-wrap:anywhere\][^>]*>\s*\{\{ selected\.email\s*\}\}/,
     );
 });

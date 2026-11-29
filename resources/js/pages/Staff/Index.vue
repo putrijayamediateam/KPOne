@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Plus, Search, X } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { ChevronRight, Plus, Search, X } from '@lucide/vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,7 +17,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
 import { formatRoleLabel } from '@/lib/displayLabels';
-import type { PaginatedStaff, StaffOptions } from '@/types';
+import type { PaginatedStaff, StaffOptions, StaffSummary } from '@/types';
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Staff', href: '/staff' }] },
@@ -171,6 +171,49 @@ const clearFilters = () => {
         role: '',
         status: '',
     });
+    applyFilters();
+};
+
+// Stage 3: master-detail like the demo. The selected person is built from the rows already on this page.
+const selectedId = ref<number | null>(props.staff.data[0]?.id ?? null);
+const selected = computed<StaffSummary | null>(
+    () =>
+        props.staff.data.find((member) => member.id === selectedId.value) ??
+        props.staff.data[0] ??
+        null,
+);
+watch(
+    () => props.staff.data,
+    (rows) => {
+        if (!rows.some((member) => member.id === selectedId.value)) {
+            selectedId.value = rows[0]?.id ?? null;
+        }
+    },
+);
+const profileHref = (member: StaffSummary) => `/staff/${member.id}`;
+const initials = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase())
+        .join('');
+const summaryLine = (member: StaffSummary) =>
+    [
+        member.roles.map(formatRoleLabel).join(', ') || null,
+        member.primaryBranch?.name ?? null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+const roleChips = computed(() => [
+    { value: '', label: 'All' },
+    ...props.filterOptions.roles.map((role) => ({
+        value: role,
+        label: formatRoleLabel(role),
+    })),
+]);
+const pickRole = (role: string) => {
+    form.role = role;
     applyFilters();
 };
 
@@ -333,19 +376,36 @@ const pageLabel = (label: string) =>
             @confirm="markDone"
         />
 
-        <Card>
-            <CardHeader class="pb-4"
-                ><CardTitle class="text-base">Find staff</CardTitle></CardHeader
+        <div
+            class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]"
+            data-test="staff-master-detail"
+        >
+            <section
+                class="flex min-w-0 flex-col gap-3 rounded-[14px] border bg-card p-3 shadow-card"
+                aria-labelledby="staff-list-title"
             >
-            <CardContent>
+                <div class="flex items-center justify-between px-2 pt-1">
+                    <h2
+                        id="staff-list-title"
+                        class="text-[17px] font-semibold tracking-[-0.01em]"
+                    >
+                        Find staff
+                    </h2>
+                    <span
+                        class="text-[12.5px] text-muted-foreground tabular-nums"
+                        >{{ staff.total }} staff account{{
+                            staff.total === 1 ? '' : 's'
+                        }}</span
+                    >
+                </div>
                 <form
-                    class="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(220px,1.4fr)_repeat(4,minmax(130px,1fr))_auto]"
+                    class="flex flex-col gap-3"
                     @submit.prevent="applyFilters"
                 >
                     <label class="relative">
                         <span class="sr-only">Search</span
                         ><Search
-                            class="absolute top-2.5 left-3 size-4 text-muted-foreground"
+                            class="absolute top-3 left-3 size-4 text-muted-foreground lg:top-2.5"
                         />
                         <input
                             v-model="form.search"
@@ -353,32 +413,58 @@ const pageLabel = (label: string) =>
                             placeholder="Name, email, staff number"
                         />
                     </label>
-                    <OperationalSelect
-                        id="staff-filter-branch"
-                        v-model="form.branch"
-                        label="Branch"
-                        :options="branchOptions"
-                    />
-                    <OperationalSelect
-                        id="staff-filter-department"
-                        v-model="form.department"
-                        label="Department"
-                        :options="departmentOptions"
-                    />
-                    <OperationalSelect
-                        id="staff-filter-role"
-                        v-model="form.role"
-                        label="Role"
-                        :options="roleOptions"
-                    />
-                    <OperationalSelect
-                        id="staff-filter-status"
-                        v-model="form.status"
-                        label="Status"
-                        :options="statusOptions"
-                    />
-                    <div class="flex gap-2 md:col-span-2 xl:col-span-1">
-                        <Button size="sm" type="submit">Apply</Button>
+                    <div
+                        class="flex flex-wrap gap-1.5"
+                        role="group"
+                        aria-label="Role"
+                        data-test="staff-role-chips"
+                    >
+                        <button
+                            v-for="chip in roleChips"
+                            :key="chip.value"
+                            type="button"
+                            :aria-pressed="form.role === chip.value"
+                            class="rounded-full px-3 py-1.5 text-[12.5px] transition-colors max-lg:min-h-11"
+                            :class="
+                                form.role === chip.value
+                                    ? 'bg-card font-semibold text-foreground shadow-card ring-1 ring-input'
+                                    : 'bg-muted text-foreground hover:bg-accent'
+                            "
+                            @click="pickRole(chip.value)"
+                        >
+                            {{ chip.label }}
+                        </button>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                        <OperationalSelect
+                            id="staff-filter-branch"
+                            v-model="form.branch"
+                            label="Branch"
+                            :options="branchOptions"
+                        />
+                        <OperationalSelect
+                            id="staff-filter-department"
+                            v-model="form.department"
+                            label="Department"
+                            :options="departmentOptions"
+                        />
+                        <OperationalSelect
+                            id="staff-filter-role"
+                            v-model="form.role"
+                            label="Role"
+                            :options="roleOptions"
+                        />
+                        <OperationalSelect
+                            id="staff-filter-status"
+                            v-model="form.status"
+                            label="Status"
+                            :options="statusOptions"
+                        />
+                    </div>
+                    <div class="flex gap-2">
+                        <Button size="sm" type="submit" variant="outline"
+                            >Apply</Button
+                        >
                         <Button
                             size="sm"
                             type="button"
@@ -389,139 +475,53 @@ const pageLabel = (label: string) =>
                         /></Button>
                     </div>
                 </form>
-            </CardContent>
-        </Card>
 
-        <Card>
-            <CardHeader class="border-b py-4">
-                <div class="flex items-center justify-between gap-4">
-                    <CardTitle class="text-base"
-                        >{{ staff.total }} staff account{{
-                            staff.total === 1 ? '' : 's'
-                        }}</CardTitle
-                    >
-                    <span class="text-[12.5px] text-muted-foreground"
-                        >Current effective assignments shown</span
-                    >
-                </div>
-            </CardHeader>
-            <CardContent class="p-0">
-                <div class="overflow-x-auto">
-                    <table class="w-full min-w-[980px] text-left text-sm">
-                        <thead class="border-b bg-muted/35">
-                            <tr>
-                                <th class="px-5 py-3">Staff member</th>
-                                <th class="px-5 py-3">Employment</th>
-                                <th class="px-5 py-3">Roles</th>
-                                <th class="px-5 py-3">Current access</th>
-                                <th class="px-5 py-3">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y">
-                            <tr
-                                v-for="member in staff.data"
-                                :key="member.id"
-                                class="hover:bg-muted"
+                <ul class="flex flex-col gap-0.5" data-test="staff-list">
+                    <li v-for="member in staff.data" :key="member.id">
+                        <button
+                            type="button"
+                            :aria-pressed="selected?.id === member.id"
+                            class="flex min-h-12 w-full items-center gap-3 rounded-[14px] px-2 py-1.5 text-left transition-colors hover:bg-accent"
+                            :class="
+                                selected?.id === member.id &&
+                                'bg-accent shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                            "
+                            @click="selectedId = member.id"
+                        >
+                            <span
+                                class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
+                                aria-hidden="true"
+                                >{{ initials(member.name) }}</span
                             >
-                                <td class="px-5 py-4 align-top">
-                                    <Link
-                                        :href="`/staff/${member.id}`"
-                                        class="font-medium text-foreground hover:text-link hover:underline"
-                                        >{{ member.name }}</Link
-                                    >
-                                    <div
-                                        class="mt-0.5 text-[12.5px] [overflow-wrap:anywhere] text-muted-foreground"
-                                    >
-                                        {{ member.email }}
-                                    </div>
-                                    <div
-                                        v-if="member.staffNumber"
-                                        class="mt-1 text-[12.5px] font-medium text-muted-foreground"
-                                    >
-                                        {{ member.staffNumber }}
-                                    </div>
-                                </td>
-                                <td class="px-5 py-4 align-top">
-                                    <div>
-                                        {{
-                                            member.department ?? 'Not assigned'
-                                        }}
-                                    </div>
-                                    <div
-                                        class="mt-0.5 text-[12.5px] text-muted-foreground"
-                                    >
-                                        {{ member.jobTitle ?? 'No job title' }}
-                                    </div>
-                                </td>
-                                <td class="px-5 py-4 align-top">
-                                    <div class="flex max-w-56 flex-wrap gap-1">
-                                        <Badge
-                                            v-for="role in member.roles"
-                                            :key="role"
-                                            variant="secondary"
-                                            >{{ formatRoleLabel(role) }}</Badge
-                                        >
-                                    </div>
-                                </td>
-                                <td class="px-5 py-4 align-top">
-                                    <div
-                                        v-if="member.currentAssignments.length"
-                                        class="flex max-w-72 flex-wrap gap-1"
-                                    >
-                                        <Badge
-                                            v-for="assignment in member.currentAssignments"
-                                            :key="assignment.id"
-                                            variant="outline"
-                                            :class="
-                                                assignment.isPrimary &&
-                                                'border-success/25 bg-success/10 text-success'
-                                            "
-                                            >{{ assignment.branch.code
-                                            }}<span v-if="assignment.isPrimary">
-                                                · Primary</span
-                                            ></Badge
-                                        >
-                                    </div>
-                                    <span
-                                        v-else
-                                        class="text-[12.5px] text-warning"
-                                        >No current assignment</span
-                                    >
-                                </td>
-                                <td class="px-5 py-4 align-top">
-                                    <StatusBadge
-                                        :status="
-                                            member.isActive
-                                                ? 'active'
-                                                : 'inactive'
-                                        "
-                                        :tone="
-                                            member.isActive
-                                                ? 'success'
-                                                : 'neutral'
-                                        "
-                                        :label="
-                                            member.isActive
-                                                ? 'Active'
-                                                : 'Inactive'
-                                        "
-                                    />
-                                </td>
-                            </tr>
-                            <tr v-if="staff.data.length === 0">
-                                <td
-                                    colspan="5"
-                                    class="px-6 py-12 text-center text-sm text-muted-foreground"
+                            <span class="min-w-0 flex-1">
+                                <span
+                                    class="block truncate text-sm font-medium"
+                                    >{{ member.name }}</span
                                 >
-                                    No staff accounts match the current filters.
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                                <span
+                                    class="block truncate text-[12.5px] text-muted-foreground"
+                                    >{{ summaryLine(member) }}</span
+                                >
+                            </span>
+                            <StatusBadge
+                                v-if="!member.isActive"
+                                status="inactive"
+                                tone="neutral"
+                                label="Inactive"
+                            />
+                        </button>
+                    </li>
+                    <li
+                        v-if="staff.data.length === 0"
+                        class="px-3 py-8 text-center text-sm text-muted-foreground"
+                    >
+                        No staff accounts match the current filters.
+                    </li>
+                </ul>
+
                 <div
                     v-if="staff.last_page > 1"
-                    class="flex flex-wrap items-center justify-between gap-2 border-t px-5 py-3"
+                    class="flex flex-wrap items-center justify-between gap-2 border-t px-2 pt-3"
                 >
                     <span class="text-[12.5px] text-muted-foreground"
                         >Showing {{ staff.from }}–{{ staff.to }} of
@@ -551,7 +551,136 @@ const pageLabel = (label: string) =>
                         </template>
                     </div>
                 </div>
-            </CardContent>
-        </Card>
+            </section>
+
+            <div
+                v-if="selected"
+                class="flex min-w-0 flex-col gap-4"
+                data-test="staff-detail"
+                aria-live="polite"
+            >
+                <section
+                    class="flex flex-wrap items-center gap-4 rounded-[14px] border bg-card p-5 shadow-card"
+                >
+                    <span
+                        class="flex size-14 flex-none items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
+                        aria-hidden="true"
+                        >{{ initials(selected.name) }}</span
+                    >
+                    <div class="min-w-[200px] flex-1">
+                        <h2
+                            class="text-[22px] font-semibold tracking-[-0.02em] [overflow-wrap:anywhere]"
+                        >
+                            <Link
+                                :href="profileHref(selected)"
+                                class="hover:text-link hover:underline"
+                                >{{ selected.name }}</Link
+                            >
+                        </h2>
+                        <p
+                            class="text-[13px] [overflow-wrap:anywhere] text-muted-foreground"
+                        >
+                            {{ selected.email
+                            }}<template v-if="selected.staffNumber">
+                                · {{ selected.staffNumber }}</template
+                            >
+                        </p>
+                    </div>
+                    <StatusBadge
+                        :status="selected.isActive ? 'active' : 'inactive'"
+                        :tone="selected.isActive ? 'success' : 'neutral'"
+                        :label="selected.isActive ? 'Active' : 'Inactive'"
+                    />
+                    <Button
+                        variant="outline"
+                        size="icon"
+                        as-child
+                        class="max-lg:size-11"
+                        ><Link :href="profileHref(selected)"
+                            ><ChevronRight class="size-4" /><span
+                                class="sr-only"
+                                >Open {{ selected.name }}</span
+                            ></Link
+                        ></Button
+                    >
+                </section>
+
+                <section
+                    class="flex flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card"
+                >
+                    <h3 class="text-[17px] font-semibold">Roles</h3>
+                    <div class="flex flex-wrap gap-2">
+                        <Badge
+                            v-for="role in selected.roles"
+                            :key="role"
+                            variant="secondary"
+                            >{{ formatRoleLabel(role) }}</Badge
+                        >
+                        <span
+                            v-if="selected.roles.length === 0"
+                            class="text-[13px] text-muted-foreground"
+                            >No roles</span
+                        >
+                    </div>
+                </section>
+
+                <section
+                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-5 shadow-card"
+                >
+                    <h3 class="text-[17px] font-semibold">Current access</h3>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Current effective assignments shown
+                    </p>
+                    <ul v-if="selected.currentAssignments.length">
+                        <li
+                            v-for="assignment in selected.currentAssignments"
+                            :key="assignment.id"
+                            class="flex min-h-13 items-center gap-3 border-b py-2 last:border-b-0"
+                        >
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-sm font-medium">{{
+                                    assignment.branch.name
+                                }}</span>
+                                <span
+                                    class="text-[12.5px] text-muted-foreground"
+                                    >{{ assignment.branch.code }}</span
+                                >
+                            </span>
+                            <StatusBadge
+                                v-if="assignment.isPrimary"
+                                status="primary"
+                                tone="success"
+                                label="Primary"
+                            />
+                        </li>
+                    </ul>
+                    <p v-else class="pt-2 text-[13px] text-warning">
+                        No current assignment
+                    </p>
+                </section>
+
+                <section
+                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-5 shadow-card"
+                >
+                    <h3 class="text-[17px] font-semibold">Employment</h3>
+                    <div
+                        class="flex min-h-12 items-center justify-between gap-3 border-b text-sm"
+                    >
+                        <span class="text-muted-foreground">Department</span>
+                        <span class="font-medium">{{
+                            selected.department ?? 'Not assigned'
+                        }}</span>
+                    </div>
+                    <div
+                        class="flex min-h-12 items-center justify-between gap-3 text-sm"
+                    >
+                        <span class="text-muted-foreground">Job title</span>
+                        <span class="text-right font-medium">{{
+                            selected.jobTitle ?? 'No job title'
+                        }}</span>
+                    </div>
+                </section>
+            </div>
+        </div>
     </PageFrame>
 </template>
