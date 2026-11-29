@@ -35,3 +35,9 @@ Recalls by role (#1370 layout): `recalls-director-*` (Start a recall; the Direct
 `recalls-next-*` (What to do with the stock and Lift the recall card; Finance Officer).
 `health-filters-*` (No use tile pressed, list filtered, Related card), `health-row-open-1440-light` (a row opened to its next steps).
 `readiness-checklist-*` (checks strip, Checklist · Cheras and Why this matters; second CA Supervisor, one opening to sign).
+
+## Daniel's notes, second round (29 Nov)
+
+`fu2-usage-*` (#1448: outline Look up from the shared ScanInput; "Not usable" and "On hold" dot chips), `fu2-count-1440-light` (#1449: "1 case"),
+`fu2-holds-released-*` (#1456: a released hold in the history, "All batches" with a pale fill; Finance Officer), `fu2-holds-placer-1440-light` (#1456: the person who placed the hold sees no Release hold, and "1 batch"),
+`fu2-health-*` (#1471: selected tile and period chip with a pale fill; dot on "No use in this period").
