@@ -220,6 +220,28 @@ const tileList = computed(() =>
                 <p v-if="ring.state === 'in'" class="me-status-line">
                     Worked {{ workedText }}
                 </p>
+                <div
+                    v-if="percent !== null"
+                    class="me-bar"
+                    data-test="me-shift-bar"
+                >
+                    <div
+                        class="me-bar-track"
+                        role="progressbar"
+                        aria-label="Share of your shift worked"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="percent"
+                    >
+                        <div
+                            class="me-bar-fill"
+                            :style="{ width: `${percent}%` }"
+                        />
+                    </div>
+                    <span class="me-status-line"
+                        >{{ percent }}% of your shift</span
+                    >
+                </div>
                 <p v-if="ring.refusal" class="me-refusal">{{ ring.refusal }}</p>
             </div>
             <button
