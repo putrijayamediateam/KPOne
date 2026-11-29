@@ -1,4 +1,6 @@
-# CL3 role homes E: starter routine suggestions for the CA (29 Nov 2026)
+# CL3 role homes E: starter routine suggestions for the CA (29 Nov 2026), updated after Daniel's notes
+
+Updated for #1487 on top of #1484's final head (so the page shows "Branch money and stock", "Items to order" and a Branch watch without Low stock). The suggestions now sit in two columns and wrap their text (the routine card is about 397 px instead of about 580 px), and the hero stretches to the row so there is no gap under it. Chip heights measured in the browser: 44 px for every chip at 390; 36 to 47 px at 1440 (two-line chips are taller).
 
 For `feature/cl3-role-homes-e` (stacked on #1484). Sizes: 1440 light, 1440 dark, 390 light. No sideways scroll in any shot.
 
