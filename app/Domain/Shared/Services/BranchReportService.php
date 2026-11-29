@@ -46,7 +46,7 @@ abstract class BranchReportService
     }
 
     /** @param array<string,mixed> $filters
-     * @return array{columns:list<string>,rows:list<list<string>>,totals:array<string,string>}
+     * @return array{columns:list<string>,rows:list<list<string>>,totals:array<string,string>,breakdowns?:array<string,mixed>}
      */
     abstract protected function project(User $actor, Branch $branch, array $filters): array;
 
@@ -56,7 +56,7 @@ abstract class BranchReportService
      * overrides this and calls guardWindow() first.
      *
      * @param  array<string,mixed>  $filters
-     * @return array{count:int,columns:list<string>,rows:list<list<string>>,totals:array<string,string>}
+     * @return array{count:int,columns:list<string>,rows:list<list<string>>,totals:array<string,string>,breakdowns?:array<string,mixed>}
      */
     protected function window(User $actor, Branch $branch, array $filters, int $page, bool $download): array
     {

@@ -90,10 +90,10 @@ class DailySummaryReportService extends BranchReportService
             }
             foreach (CoverageAllocation::query()->whereIn('invoice_id', $invoices->modelKeys())->where('status', 'approved')
                 ->selectRaw('invoice_id, panel_name_snapshot, SUM(amount_sen) AS amount')->groupBy('invoice_id', 'panel_name_snapshot')->get() as $allocation) {
-                if ((int) $allocation->amount > 0) {
+                if ((int) $allocation->getAttribute('amount') > 0) {
                     $name = (string) $allocation->panel_name_snapshot;
                     $panels[$name]['invoices'] = ($panels[$name]['invoices'] ?? 0) + 1;
-                    $panels[$name]['sen'] = ($panels[$name]['sen'] ?? 0) + (int) $allocation->amount;
+                    $panels[$name]['sen'] = ($panels[$name]['sen'] ?? 0) + (int) $allocation->getAttribute('amount');
                 }
             }
         });
@@ -127,13 +127,13 @@ class DailySummaryReportService extends BranchReportService
         return [
             'columns' => $columns, 'rows' => $rows, 'totals' => array_combine(array_slice($columns, 1), array_map(ReportCsv::money(...), $sums)),
             'breakdowns' => [
-                'panel' => array_values(array_map(fn (string $name): array => ['name' => $name, 'invoices' => $panels[$name]['invoices'], 'amount' => ReportCsv::money($panels[$name]['sen'])], array_keys($panels))),
-                'due' => array_values(array_map(function (int $week) use ($weeks, $windowStart, $to): array {
+                'panel' => array_map(fn (string $name): array => ['name' => $name, 'invoices' => $panels[$name]['invoices'], 'amount' => ReportCsv::money($panels[$name]['sen'])], array_keys($panels)),
+                'due' => array_map(function (int $week) use ($weeks, $windowStart, $to): array {
                     $start = $windowStart->addDays($week * 7);
                     $end = $start->addDays(6)->min($to);
 
                     return ['label' => $start->equalTo($end) ? $start->format('j M') : $start->format('j M').' – '.$end->format('j M'), 'bills' => $weeks[$week]['bills'], 'amount' => ReportCsv::money($weeks[$week]['sen'])];
-                }, array_keys($weeks))),
+                }, array_keys($weeks)),
             ],
         ];
     }

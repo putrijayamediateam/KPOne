@@ -78,7 +78,7 @@ final class PanelInvoiceReportService
      */
     private function ownDownloads(User $actor, Branch $branch): array
     {
-        return DB::table('audit_logs')
+        return array_values(DB::table('audit_logs')
             ->where('event', 'panel_invoices.exported')
             ->where('actor_user_id', $actor->id)
             ->where('organisation_id', $actor->organisation_id)
@@ -96,7 +96,7 @@ final class PanelInvoiceReportService
                     'rowCount' => (int) ($meta['row_count'] ?? 0),
                     'at' => CarbonImmutable::parse((string) $row->occurred_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
                 ];
-            })->all();
+            })->all());
     }
 
     /**
