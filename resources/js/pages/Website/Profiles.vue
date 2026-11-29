@@ -234,11 +234,13 @@ const inputClass =
                         <fieldset
                             class="min-w-0 space-y-2 rounded-[14px] border bg-card p-5"
                         >
-                            <legend
-                                class="px-1 text-[17px] font-semibold tracking-[-0.01em]"
+                            <legend class="sr-only">Opening hours</legend>
+                            <p
+                                aria-hidden="true"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
                             >
                                 Opening hours
-                            </legend>
+                            </p>
                             <div
                                 v-for="day in weekdays"
                                 :key="day"
@@ -254,7 +256,8 @@ const inputClass =
                                     "
                                     class="order-3 grid min-w-0 flex-1 basis-full grid-cols-2 gap-2 sm:order-none sm:basis-auto"
                                 >
-                                    <label class="min-w-0 text-xs"
+                                    <label
+                                        class="flex min-w-0 flex-col gap-1 text-xs whitespace-nowrap sm:flex-row sm:items-center sm:gap-2"
                                         >Open<input
                                             v-model="
                                                 form.content.opening_hours[day]
@@ -262,8 +265,12 @@ const inputClass =
                                             "
                                             type="time"
                                             :aria-label="`${day} open`"
-                                            :class="inputClass" /></label
-                                    ><label class="min-w-0 text-xs"
+                                            :class="[
+                                                inputClass,
+                                                'sm:mt-0!',
+                                            ]" /></label
+                                    ><label
+                                        class="flex min-w-0 flex-col gap-1 text-xs whitespace-nowrap sm:flex-row sm:items-center sm:gap-2"
                                         >Close<input
                                             v-model="
                                                 form.content.opening_hours[day]
@@ -271,7 +278,7 @@ const inputClass =
                                             "
                                             type="time"
                                             :aria-label="`${day} close`"
-                                            :class="inputClass"
+                                            :class="[inputClass, 'sm:mt-0!']"
                                     /></label>
                                 </div>
                                 <label
@@ -339,11 +346,15 @@ const inputClass =
                         <fieldset
                             class="space-y-3 rounded-[14px] border bg-card p-5"
                         >
-                            <legend
-                                class="px-1 text-[17px] font-semibold tracking-[-0.01em]"
-                            >
+                            <legend class="sr-only">
                                 Contact blocks (up to 3)
                             </legend>
+                            <p
+                                aria-hidden="true"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                Contact blocks (up to 3)
+                            </p>
                             <div
                                 v-for="(block, index) in form.content
                                     .contact_blocks"
