@@ -19,7 +19,7 @@ const presets = templateOf(
     read('resources/js/pages/ConsultationSettings/Index.vue'),
 );
 
-test('Business details uses PageHeader with the back link as a small ghost button in its actions', () => {
+test('Business details uses PageHeader, with the shared BackLink pill above it (owner standard, 29 Nov 2026)', () => {
     assert.equal((businessTemplate.match(/<PageHeader/g) ?? []).length, 1);
     assert.doesNotMatch(businessTemplate, /<h1/);
     const header = businessTemplate.slice(
@@ -27,8 +27,8 @@ test('Business details uses PageHeader with the back link as a small ghost butto
         businessTemplate.indexOf('</PageHeader>'),
     );
     assert.match(
-        header,
-        /<template #actions>[\s\S]*<Button variant="ghost" size="sm" as-child>\s*<Link href="\/clinic-management">← Clinic management<\/Link>/,
+        businessTemplate,
+        /<BackLink href="\/clinic-management" label="Clinic management" \/>\s*<PageHeader/,
     );
     assert.match(
         header,

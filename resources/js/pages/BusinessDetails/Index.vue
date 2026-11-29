@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -313,7 +314,7 @@ const printToggles = computed(() => [
 ]);
 // Demo look: borderless, right-aligned values inside a settings row.
 const rowInput =
-    'h-11 border-0 bg-transparent px-0 text-right text-muted-foreground shadow-none hover:border-0 focus-visible:ring-0';
+    'h-11 border-0 bg-transparent px-0 text-right text-muted-foreground shadow-none hover:border-0 focus-visible:ring-0 max-sm:text-left';
 // "Change logo" sits on the clinic-wide card; the logo controls live on the branch view, so open them there.
 const changeLogo = async () => {
     view.value = 'branch';
@@ -327,6 +328,7 @@ const reload = () =>
 <template>
     <Head title="Business details" />
     <PageFrame width="default">
+        <BackLink href="/clinic-management" label="Clinic management" />
         <PageHeader
             title="Business details"
             :description="`Clinic name, address, contact and logo used on invoices, receipts and letters · ${letterhead.branchName}`"
@@ -352,12 +354,10 @@ const reload = () =>
                     class="h-[34px] rounded-full px-4 text-[13px] font-medium"
                     :disabled="!form.isDirty || form.processing || blocked"
                     data-testid="header-save"
+                    title="Saves the clinic details form, the same as Save clinic details below"
                     @click="save"
                     >Save</Button
                 >
-                <Button variant="ghost" size="sm" as-child>
-                    <Link href="/clinic-management">← Clinic management</Link>
-                </Button>
             </template>
         </PageHeader>
         <p class="mt-2 mb-4 text-xs text-muted-foreground" aria-hidden="true">
@@ -418,7 +418,7 @@ const reload = () =>
                     ]"
                     @click="view = 'branch'"
                 >
-                    This branch
+                    This branch ({{ letterhead.branchName }})
                 </button>
             </div>
             <p class="text-[12.5px] text-muted-foreground">
