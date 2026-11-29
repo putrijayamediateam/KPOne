@@ -757,7 +757,70 @@ const decisionError = computed(() =>
                             · total {{ money(current.totalSen) }}</template
                         >
                     </p>
-                    <div class="overflow-x-auto">
+                    <ul
+                        class="divide-y sm:hidden"
+                        :aria-label="`Lines of invoice ${current.number}`"
+                        data-testid="invoice-line-cards"
+                    >
+                        <li
+                            v-for="(line, index) in current.lines"
+                            :key="index"
+                            class="space-y-1.5 py-3"
+                        >
+                            <p class="font-medium">{{ line.item }}</p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ line.sku }}
+                            </p>
+                            <p class="text-[13px] tabular-nums">
+                                Ordered {{ trimQuantity(line.orderedQuantity) }}
+                                · Received
+                                {{ trimQuantity(line.receivedQuantity) }} ·
+                                Invoiced
+                                {{ trimQuantity(line.invoicedQuantity) }}
+                            </p>
+                            <p
+                                v-if="invoices.showAmounts"
+                                class="text-[13px] tabular-nums"
+                            >
+                                Invoiced {{ money(line.invoicedSen) }} ·
+                                Expected {{ money(line.expectedSen) }}
+                            </p>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <StatusBadge
+                                    v-if="line.result"
+                                    :status="line.result"
+                                    :label="resultLabel[line.result]"
+                                    :tone="
+                                        line.result === 'matches'
+                                            ? 'success'
+                                            : 'warning'
+                                    "
+                                />
+                                <StatusBadge
+                                    v-else
+                                    status="quantity"
+                                    :label="
+                                        line.quantityMatches
+                                            ? 'Quantity matches'
+                                            : 'Quantity differs'
+                                    "
+                                    :tone="
+                                        line.quantityMatches
+                                            ? 'success'
+                                            : 'warning'
+                                    "
+                                />
+                                <span
+                                    v-if="
+                                        invoices.showAmounts && difference(line)
+                                    "
+                                    class="text-xs text-muted-foreground"
+                                    >{{ difference(line) }}</span
+                                >
+                            </div>
+                        </li>
+                    </ul>
+                    <div class="hidden overflow-x-auto sm:block">
                         <div
                             class="hidden min-w-[640px] px-2.5 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
                             :class="lineGrid"
