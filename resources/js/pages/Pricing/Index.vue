@@ -285,7 +285,7 @@ const toggleCharge = (charge: ChargeRow) => {
         </section>
 
         <div
-            class="grid min-w-0 gap-4 2xl:grid-cols-[minmax(0,1fr)_340px] 2xl:items-start"
+            class="grid min-w-0 gap-4 min-[1800px]:grid-cols-[minmax(0,1fr)_340px] min-[1800px]:items-start"
         >
             <div class="grid min-w-0 gap-4">
                 <section
@@ -625,7 +625,7 @@ const toggleCharge = (charge: ChargeRow) => {
                 </div>
             </div>
             <aside
-                class="order-first grid min-w-0 gap-4 md:grid-cols-2 2xl:sticky 2xl:top-4 2xl:order-none 2xl:grid-cols-1"
+                class="order-first grid min-w-0 gap-4 min-[1800px]:sticky min-[1800px]:top-4 min-[1800px]:order-none min-[1800px]:grid-cols-1 md:grid-cols-2"
                 aria-label="New price book and charge definition"
             >
                 <div class="min-w-0 rounded-xl border bg-card p-4">
