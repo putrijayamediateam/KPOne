@@ -210,7 +210,9 @@ const save = () => {
                     ><span class="text-lg font-semibold tabular-nums">{{
                         counts.clinicians
                     }}</span
-                    >clinicians</span
+                    >{{
+                        counts.clinicians === 1 ? 'clinician' : 'clinicians'
+                    }}</span
                 >
                 <span
                     class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
@@ -302,13 +304,15 @@ const save = () => {
                     class="grid min-w-0 scroll-mt-20 gap-4 rounded-xl border bg-card p-4 shadow-card md:p-5"
                     aria-label="Review clinician credentials"
                 >
-                    <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                         <span
                             aria-hidden="true"
                             class="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-semibold"
                             >{{ initials(selected.accountName) }}</span
                         >
-                        <h2 class="min-w-0 flex-1 text-base font-semibold">
+                        <h2
+                            class="min-w-0 flex-1 text-base font-semibold max-sm:basis-[calc(100%-3.25rem)]"
+                        >
                             {{
                                 reviewable
                                     ? 'Review credentials'
@@ -317,6 +321,7 @@ const save = () => {
                             · {{ selected.accountName }}
                         </h2>
                         <StatusBadge
+                            class="max-sm:ml-[3.25rem]"
                             status="clinician_credential"
                             :label="statusOf(selected).label"
                             :tone="statusOf(selected).tone"
@@ -388,6 +393,14 @@ const save = () => {
                             variant="outline"
                             @click="router.reload()"
                             >Reload latest credentials</Button
+                        >
+                        <Button
+                            type="submit"
+                            class="w-full sm:w-auto sm:justify-self-end"
+                            :disabled="form.processing || branchChanged"
+                            >{{
+                                form.processing ? 'Saving…' : 'Save credentials'
+                            }}</Button
                         >
                     </form>
                     <dl v-else class="grid gap-3 text-sm sm:grid-cols-2">
@@ -472,15 +485,6 @@ const save = () => {
                         Issued documents keep the credential version they were
                         issued with.
                     </p>
-                    <Button
-                        v-if="reviewable && subject"
-                        type="submit"
-                        form="credential-form"
-                        :disabled="form.processing || branchChanged"
-                        >{{
-                            form.processing ? 'Saving…' : 'Save credentials'
-                        }}</Button
-                    >
                 </aside>
             </div>
         </div>
