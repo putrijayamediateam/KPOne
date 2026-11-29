@@ -107,4 +107,18 @@ final class InventoryOperationsPeopleTest extends VisitTestCase
         $rows = $this->actingAs($elsewhere)->get(route('inventory.index'))->assertOk()->viewData('page')['props']['operations']['purchaseOrders'];
         $this->assertSame([], array_values(array_filter($rows, fn (array $row): bool => $row['publicId'] === $f['order']->public_id)));
     }
+
+    public function test_only_someone_who_may_print_an_order_gets_the_preview_letterhead(): void
+    {
+        $f = (new VerifiedReceivingFixture($this->branch))->build('10.000');
+        $this->assertTrue($f['finance']->can(ProcurementService::CREATE_PERMISSION) || $f['finance']->can(ProcurementService::APPROVE_PERMISSION));
+        $letterhead = $this->actingAs($this->as($f['finance']))->get(route('inventory.index'))->assertOk()->viewData('page')['props']['operations']['orderLetterhead'];
+        $this->assertIsArray($letterhead);
+        $this->assertSame(['clinicName', 'address', 'phone'], array_keys($letterhead));
+        $this->assertNotSame('', $letterhead['clinicName']);
+
+        $ca = (new GovernedStockFixture($this->branch))->actor('ca');
+        $this->assertFalse($ca->can(ProcurementService::CREATE_PERMISSION) || $ca->can(ProcurementService::APPROVE_PERMISSION));
+        $this->assertNull($this->actingAs($this->as($ca))->get(route('inventory.index'))->assertOk()->viewData('page')['props']['operations']['orderLetterhead']);
+    }
 }

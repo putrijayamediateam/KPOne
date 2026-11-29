@@ -4,7 +4,10 @@ namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAccessService;
+use App\Domain\Organisation\BusinessDetails\BranchLetterheadAssembler;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
+use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\PrintedPhone;
 use App\Domain\Visit\Billing\Services\ExactMoney;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -90,6 +93,8 @@ final class InventoryOperationsDirectoryService
                 'adjust' => false,
                 'manageReorder' => $actor->can(InventoryControlService::REORDER_PERMISSION),
             ],
+            // CL3: the letterhead for the in-page printable order preview, only for those who may already print an order.
+            'orderLetterhead' => $this->orderLetterhead($actor, $branch),
             'suppliers' => app(InventoryPickerService::class)->choices($actor, $branch, 'suppliers', 'operations'),
             'locations' => app(InventoryPickerService::class)->choices($actor, $branch, 'locations', 'operations'),
             'skus' => app(InventoryPickerService::class)->choices($actor, $branch, 'skus', 'operations'),
@@ -133,6 +138,18 @@ final class InventoryOperationsDirectoryService
             'lowStock' => $this->lowStock($organisationId, $visibleLocationIds, $localDate),
             'expiringBatches' => $this->expiring($organisationId, $visibleLocationIds, $branch->timezone),
         ];
+    }
+
+    /** @return array{clinicName: string, address: string, phone: string|null}|null */
+    private function orderLetterhead(User $actor, Branch $branch): ?array
+    {
+        if (! $actor->can(ProcurementService::CREATE_PERMISSION) && ! $actor->can(ProcurementService::APPROVE_PERMISSION)) {
+            return null;
+        }
+        $details = app(BranchLetterheadAssembler::class)->assemble($branch, static fn (string $asset): string => '')->toArray()['details'];
+        $address = implode(', ', array_filter([$details['address_line_1'] ?? '', $details['address_line_2'] ?? '', trim(($details['postcode'] ?? '').' '.($details['city'] ?? ''))], fn (?string $part): bool => $part !== null && trim($part) !== ''));
+
+        return ['clinicName' => (string) $details['clinic_name'], 'address' => $address, 'phone' => PrintedPhone::format($details['phone'] ?? null)];
     }
 
     /**

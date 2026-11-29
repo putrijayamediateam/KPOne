@@ -29,7 +29,11 @@ import {
 import { requestJson } from '@/lib/json-client';
 import { formatDate, formatStatusLabel } from '@/lib/presentation';
 import { formatRinggit, trimQuantity } from '@/lib/supplier-terms';
-import type { TransferReceiptLinePayload } from '@/lib/transfer-receipt';
+import { transferDifferenceKindLabels } from '@/lib/transfer-receipt';
+import type {
+    TransferDifferenceKind,
+    TransferReceiptLinePayload,
+} from '@/lib/transfer-receipt';
 import type {
     InventoryDocument as DocumentRow,
     InventoryOperations,
@@ -404,11 +408,44 @@ const purchaseOrderStrip = computed(() => {
 
     return [...tiles.values()].slice(0, 4);
 });
+// CL3: the preview marks a sheet that is not yet an order, with the same words as the PO print.
+const orderStatuses = [
+    'approved',
+    'partially_received',
+    'fully_received',
+    'closed',
+];
+const isOrderStatus = (status: string) => orderStatuses.includes(status);
+const previewBanner = (status: string) =>
+    ({
+        draft: 'NOT APPROVED, NOT AN ORDER',
+        submitted: 'WAITING FOR APPROVAL, NOT AN ORDER',
+        cancelled: 'CANCELLED, NOT AN ORDER',
+    })[status] ?? 'NOT APPROVED, NOT AN ORDER';
 const purchaseOrderSteps = [
     { key: 'prepared', label: 'Prepared by' },
     { key: 'submitted', label: 'Submitted by' },
     { key: 'approved', label: 'Approved by' },
 ];
+// CL3: every open difference across the listed transfers, newest transfer first; picking one shows its transfer.
+const openTransferDifferences = computed(() =>
+    props.operations.stockRequests.flatMap((row) =>
+        (row.differences ?? [])
+            .filter((difference) => difference.status === 'open')
+            .map((difference) => ({
+                publicId: difference.publicId,
+                request: row.publicId,
+                number: row.number,
+                kind:
+                    transferDifferenceKindLabels[
+                        difference.kind as TransferDifferenceKind
+                    ] ?? difference.kind,
+                sku: difference.sku,
+                quantity: difference.quantity,
+                unit: difference.unit,
+            })),
+    ),
+);
 const transferQuantity = (value: string | null | undefined, unit?: string) =>
     value === null || value === undefined
         ? '—'
@@ -1306,6 +1343,11 @@ const saveReorder = () =>
                                     : `${row.estimate.unpricedLines} lines have no price yet.`
                             }}
                         </p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{
+                                'KPOne pays nothing: a matched or accepted invoice is ready to pay outside KPOne.'
+                            }}
+                        </p>
                     </section>
                     <div
                         class="flex flex-wrap gap-2.5 rounded-[10px] border border-border p-3.5 empty:hidden"
@@ -1332,16 +1374,6 @@ const saveReorder = () =>
                                 confirmPurchaseOrderTransition(row, 'cancel')
                             "
                             >Cancel</Button
-                        >
-                        <a
-                            v-if="
-                                operations.permissions.createPurchaseOrders ||
-                                operations.permissions.approvePurchaseOrders
-                            "
-                            :href="`/inventory/purchase-orders/${row.publicId}/print`"
-                            class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent lg:min-h-9"
-                            :aria-label="`Print purchase order ${row.number}`"
-                            >Print PO</a
                         >
                         <p
                             v-if="
@@ -1404,6 +1436,73 @@ const saveReorder = () =>
                             >Close</Button
                         >
                     </div>
+                    <section
+                        v-if="
+                            operations.permissions.createPurchaseOrders ||
+                            operations.permissions.approvePurchaseOrders
+                        "
+                        class="flex flex-col gap-2 rounded-[10px] border border-border p-3.5"
+                        aria-label="Printable order preview"
+                        data-testid="po-preview"
+                    >
+                        <div
+                            v-if="operations.orderLetterhead"
+                            class="relative overflow-hidden rounded-[10px] border border-border bg-white p-3.5 text-[12px] leading-normal text-neutral-700"
+                        >
+                            <p
+                                v-if="!isOrderStatus(row.status)"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute inset-0 flex -rotate-12 items-center justify-center text-center text-[18px] font-extrabold text-neutral-900/10"
+                            >
+                                {{ previewBanner(row.status) }}
+                            </p>
+                            <p class="font-bold text-neutral-900 uppercase">
+                                {{ operations.orderLetterhead.clinicName }}
+                            </p>
+                            <p>
+                                {{ operations.orderLetterhead.address
+                                }}<template
+                                    v-if="operations.orderLetterhead.phone"
+                                >
+                                    · Tel:
+                                    {{
+                                        operations.orderLetterhead.phone
+                                    }}</template
+                                >
+                            </p>
+                            <p class="my-2 text-center font-bold underline">
+                                PURCHASE ORDER
+                            </p>
+                            <p class="flex justify-between gap-2">
+                                <span>Supplier: {{ row.supplier }}</span
+                                ><span class="whitespace-nowrap">{{
+                                    row.number
+                                }}</span>
+                            </p>
+                            <p>Deliver to: {{ row.destination }}</p>
+                            <p
+                                class="mt-2 flex justify-between gap-2 border-t border-neutral-200 pt-2"
+                            >
+                                <span
+                                    >Prepared by:
+                                    {{
+                                        row.people?.prepared?.name ?? '—'
+                                    }}</span
+                                ><span
+                                    >Approved by:
+                                    {{
+                                        row.people?.approved?.name ?? '—'
+                                    }}</span
+                                >
+                            </p>
+                        </div>
+                        <a
+                            :href="`/inventory/purchase-orders/${row.publicId}/print`"
+                            class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent lg:min-h-9"
+                            :aria-label="`Print purchase order ${row.number}`"
+                            >Print PO</a
+                        >
+                    </section>
                 </aside>
                 <form
                     v-if="operations.permissions.createPurchaseOrders"
@@ -1715,6 +1814,43 @@ const saveReorder = () =>
                     class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
                     :aria-label="`${row.number} differences`"
                 >
+                    <section
+                        v-if="openTransferDifferences.length"
+                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        data-testid="transfer-open-differences"
+                    >
+                        <h4 class="text-[15px] font-semibold">
+                            Open differences
+                        </h4>
+                        <button
+                            v-for="item in openTransferDifferences"
+                            :key="item.publicId"
+                            type="button"
+                            class="flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                item.request === row.publicId
+                                    ? 'bg-info-wash'
+                                    : ''
+                            "
+                            @click="pickedStockRequestId = item.request"
+                        >
+                            <span class="min-w-0">
+                                <span class="block font-medium break-words">{{
+                                    item.number
+                                }}</span>
+                                <span
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >{{ item.kind }} · {{ item.sku }}</span
+                                >
+                            </span>
+                            <span
+                                class="font-semibold whitespace-nowrap tabular-nums"
+                                >{{
+                                    transferQuantity(item.quantity, item.unit)
+                                }}</span
+                            >
+                        </button>
+                    </section>
                     <TransferDifferences
                         :differences="row.differences ?? []"
                         :number="row.number"

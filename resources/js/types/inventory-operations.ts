@@ -89,6 +89,12 @@ export type InventoryDocument = {
 
 export type InventoryOperations = {
     expectedBranchId: number;
+    /** CL3: letterhead for the printable order preview; null for anyone who may not print an order. */
+    orderLetterhead?: {
+        clinicName: string;
+        address: string;
+        phone: string | null;
+    } | null;
     permissions: Record<string, boolean>;
     suppliers: InventoryOption[];
     locations: InventoryOption[];
