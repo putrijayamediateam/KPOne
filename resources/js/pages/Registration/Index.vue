@@ -3,7 +3,6 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ChevronDown,
     LoaderCircle,
-    Plus,
     Search,
     SlidersHorizontal,
     X,
@@ -241,6 +240,15 @@ const registrationDateLabel = computed(() =>
     form.date_from === form.date_to
         ? formatDate(form.date_from)
         : `${formatDate(form.date_from)}–${formatDate(form.date_to)}`,
+);
+const headerDateLabel = computed(() =>
+    form.date_from === form.date_to
+        ? new Date(`${form.date_from}T00:00:00`).toLocaleDateString('en-GB', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'short',
+          })
+        : registrationDateLabel.value,
 );
 const isCustomDateFilter = computed(
     () => form.date_from !== today || form.date_to !== today,
@@ -844,28 +852,11 @@ const relatedPages = computed(() =>
                 >
                     Registration
                 </h1>
-                <span class="text-[13px] text-muted-foreground">
-                    {{ options.branch.name }} · {{ registrationDateLabel }}
-                </span>
-                <Button v-if="canCreate" as-child class="ml-auto shrink-0"
-                    ><Link href="/registration/create"
-                        ><Plus class="size-4" /> Register visit</Link
-                    ></Button
-                >
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <OperationalTabs
-                    class="min-w-0"
-                    :model-value="isQrIntake ? 'qr-intake' : 'all'"
-                    label="Registration"
-                    :tabs="viewTabs"
-                    @update:model-value="selectView"
-                />
                 <div
                     v-if="branchesToday"
                     role="group"
                     aria-label="Branch view"
-                    class="ml-auto flex gap-0.5 rounded-full bg-muted p-0.5"
+                    class="inline-flex gap-0.5 rounded-full bg-muted p-[3px]"
                 >
                     <button
                         v-for="option in [
@@ -886,6 +877,23 @@ const relatedPages = computed(() =>
                         {{ option.label }}
                     </button>
                 </div>
+                <span class="text-[13px] text-muted-foreground">
+                    {{ options.branch.name }} · {{ headerDateLabel }}
+                </span>
+                <Button v-if="canCreate" as-child class="ml-auto shrink-0"
+                    ><Link href="/registration/create"
+                        >Register visit</Link
+                    ></Button
+                >
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <OperationalTabs
+                    class="min-w-0"
+                    :model-value="isQrIntake ? 'qr-intake' : 'all'"
+                    label="Registration"
+                    :tabs="viewTabs"
+                    @update:model-value="selectView"
+                />
                 <Link
                     v-if="can('patients.search.organisation')"
                     href="/patients"
