@@ -225,6 +225,7 @@ const submit = () => {
                 :original-dob="patient.identity.dateOfBirth ?? ''"
                 :can-whatsapp="patient.canWhatsapp"
                 :patient-number="patient.patientNumber"
+                :changed-keys="changes.map((change) => change.key)"
             />
             <div
                 v-if="form.errors.lock_version"
