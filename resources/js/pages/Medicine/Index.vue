@@ -800,7 +800,7 @@ const toggleDescription = computed(() => {
                         label="Medicine Catalogue"
                         variant="catalogue"
                         :columns="setup.canManagePrices ? 8 : 7"
-                        min-width="960px"
+                        min-width="640px"
                         :empty="medicines.data.length === 0"
                         empty-message="No medicines match this filter."
                     >
@@ -809,8 +809,8 @@ const toggleDescription = computed(() => {
                                 <th class="min-w-32">Code</th>
                                 <th class="min-w-56">Name</th>
                                 <th>Strength</th>
-                                <th>Dosage form</th>
-                                <th>Order unit</th>
+                                <th class="max-2xl:hidden">Dosage form</th>
+                                <th class="max-2xl:hidden">Order unit</th>
                                 <th v-if="setup.canManagePrices">Prices</th>
                                 <th>Status</th>
                                 <th class="text-right">Actions</th>
@@ -860,8 +860,12 @@ const toggleDescription = computed(() => {
                                     >
                                 </td>
                                 <td>{{ row.strengthText ?? '—' }}</td>
-                                <td>{{ row.dosageForm ?? '—' }}</td>
-                                <td>{{ row.orderUnit }}</td>
+                                <td class="max-2xl:hidden">
+                                    {{ row.dosageForm ?? '—' }}
+                                </td>
+                                <td class="max-2xl:hidden">
+                                    {{ row.orderUnit }}
+                                </td>
                                 <td
                                     v-if="setup.canManagePrices"
                                     class="min-w-44"
