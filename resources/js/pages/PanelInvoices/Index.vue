@@ -10,6 +10,8 @@ import { OperationalSelect } from '@/components/ui/select';
 
 type Row = {
     invoiceNumber: string;
+    // A link to the invoice only for someone who can already open it; otherwise null and the number is plain text.
+    invoiceUrl: string | null;
     visitNumber: string;
     visitDate: string;
     visitTime: string;
@@ -333,7 +335,12 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                     {{ row.visitDate }} · {{ row.visitTime }}
                                 </p>
                             </div>
-                            <span class="shrink-0 font-mono text-xs">{{
+                            <Link
+                                v-if="row.invoiceUrl"
+                                :href="row.invoiceUrl"
+                                class="shrink-0 font-mono text-xs text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >{{ row.invoiceNumber }}</Link
+                            ><span v-else class="shrink-0 font-mono text-xs">{{
                                 row.invoiceNumber
                             }}</span>
                         </div>
@@ -430,8 +437,17 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                 :key="row.invoiceNumber"
                                 class="border-b last:border-0"
                             >
-                                <td class="p-3 font-mono text-xs">
-                                    {{ row.invoiceNumber }}
+                                <td
+                                    class="p-3 font-mono text-xs whitespace-nowrap"
+                                >
+                                    <Link
+                                        v-if="row.invoiceUrl"
+                                        :href="row.invoiceUrl"
+                                        class="text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        >{{ row.invoiceNumber }}</Link
+                                    ><template v-else>{{
+                                        row.invoiceNumber
+                                    }}</template>
                                 </td>
                                 <td class="p-3">
                                     {{ row.visitDate }}
@@ -552,6 +568,44 @@ const canDownload = computed(() => props.ready && props.total > 0);
                     </span>
                 </li>
             </ul>
+        </section>
+        <section
+            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+            data-testid="panel-invoice-about"
+        >
+            <h2 class="text-lg font-semibold tracking-[-0.015em]">
+                About this list
+            </h2>
+            <dl class="space-y-2 text-sm">
+                <div>
+                    <dt class="inline font-semibold">Invoices:</dt>
+                    <dd class="inline text-muted-foreground">
+                        Finalised invoices with an approved Panel share, one row
+                        each.
+                    </dd>
+                </div>
+                <div>
+                    <dt class="inline font-semibold">Panel amount:</dt>
+                    <dd class="inline text-muted-foreground">
+                        The approved Panel share. A Panel adjustment is shown
+                        separately and is already included in the Panel amount.
+                    </dd>
+                </div>
+                <div>
+                    <dt class="inline font-semibold">Download:</dt>
+                    <dd class="inline text-muted-foreground">
+                        The CSV uses the same filters and holds up to
+                        {{ maxRows.toLocaleString() }} invoices.
+                    </dd>
+                </div>
+                <div>
+                    <dt class="inline font-semibold">Recorded:</dt>
+                    <dd class="inline text-muted-foreground">
+                        Each download is recorded with its filters and row count
+                        only. Up to 10 a minute.
+                    </dd>
+                </div>
+            </dl>
         </section>
     </PageFrame>
 </template>

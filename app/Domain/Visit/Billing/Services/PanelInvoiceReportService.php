@@ -174,6 +174,7 @@ final class PanelInvoiceReportService
     private function rows(User $actor, Branch $branch, array $filters): array
     {
         $zone = $branch->timezone;
+        $canOpenInvoice = $actor->can('billing.view.branch') || $actor->can('billing.summary.branch');
         $query = DB::table('coverage_allocations as c')
             ->join('invoices as i', 'i.id', '=', 'c.invoice_id')
             ->join('visits as v', 'v.id', '=', 'i.visit_id')
@@ -221,6 +222,8 @@ final class PanelInvoiceReportService
             }
             $rows[] = [
                 'invoiceNumber' => (string) $row->invoice_number, 'visitNumber' => (string) $row->visit_number,
+                // Clean Look Stage 3: a link to the invoice only for someone who can already open it (the billing page's own permissions).
+                'invoiceUrl' => $canOpenInvoice ? route('billing.show', ['visit' => (string) $row->visit_number], false) : null,
                 'visitDate' => $at->format('j M Y'), 'visitTime' => $at->format('g:i A'),
                 'patientName' => (string) $row->patient_name, 'memberReference' => (string) ($row->member_reference ?? ''),
                 'panelName' => (string) $row->panel_name_snapshot, 'doctorName' => (string) ($row->doctor_name ?? ''),
