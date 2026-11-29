@@ -765,6 +765,14 @@ const permissions = computed<string[]>(
 const can = (...names: string[]) =>
     names.some((name) => permissions.value.includes(name));
 const showPanel = ref(true);
+// Demo right panel: each card folds with its chevron; "Good to know" starts folded.
+const foldedCards = ref<string[]>(['know']);
+const isCardOpen = (key: string) => !foldedCards.value.includes(key);
+const toggleCard = (key: string) => {
+    foldedCards.value = isCardOpen(key)
+        ? [...foldedCards.value, key]
+        : foldedCards.value.filter((item) => item !== key);
+};
 const chooseDoctor = (id: number | '') => {
     form.doctor_id = id === '' ? '' : String(id);
     void search(1);
@@ -889,6 +897,7 @@ const relatedPages = computed(() =>
             <div class="flex flex-wrap items-center gap-2">
                 <OperationalTabs
                     class="min-w-0"
+                    variant="pill"
                     :model-value="isQrIntake ? 'qr-intake' : 'all'"
                     label="Registration"
                     :tabs="viewTabs"
@@ -1109,6 +1118,7 @@ const relatedPages = computed(() =>
                 >
                     <OperationalTabs
                         class="min-w-0"
+                        variant="segmented"
                         :model-value="activeTab"
                         label="Patient board status"
                         :tabs="statusTabs"
@@ -1337,15 +1347,32 @@ const relatedPages = computed(() =>
             >
                 <section
                     v-if="unfiltered && glance.length"
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
                     <h2 class="text-[13.5px] font-semibold">
-                        Today at a glance
-                        <span class="font-normal text-muted-foreground"
-                            >· {{ options.branch.name }}</span
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('glance') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('glance')"
                         >
+                            <span
+                                >Today at a glance
+                                <span class="font-normal text-muted-foreground"
+                                    >· {{ options.branch.name }}</span
+                                ></span
+                            >
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="
+                                    isCardOpen('glance') ? 'rotate-180' : ''
+                                "
+                            />
+                        </button>
                     </h2>
-                    <dl class="mt-2 text-[13px]">
+                    <dl v-if="isCardOpen('glance')" class="mt-1 text-[13px]">
                         <div
                             v-for="item in glance"
                             :key="item.label"
@@ -1360,10 +1387,27 @@ const relatedPages = computed(() =>
                 </section>
                 <section
                     v-if="waitingLongest.length"
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
-                    <h2 class="text-[13.5px] font-semibold">Waiting longest</h2>
-                    <ul class="mt-2 text-[13px]">
+                    <h2 class="text-[13.5px] font-semibold">
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('longest') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('longest')"
+                        >
+                            <span>Waiting longest</span>
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="
+                                    isCardOpen('longest') ? 'rotate-180' : ''
+                                "
+                            />
+                        </button>
+                    </h2>
+                    <ul v-if="isCardOpen('longest')" class="mt-1 text-[13px]">
                         <li
                             v-for="row in waitingLongest"
                             :key="row.key"
@@ -1381,10 +1425,27 @@ const relatedPages = computed(() =>
                 </section>
                 <section
                     v-if="relatedPages.length"
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
-                    <h2 class="text-[13.5px] font-semibold">Related pages</h2>
-                    <ul class="mt-2 text-[13px]">
+                    <h2 class="text-[13.5px] font-semibold">
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('related') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('related')"
+                        >
+                            <span>Related pages</span>
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="
+                                    isCardOpen('related') ? 'rotate-180' : ''
+                                "
+                            />
+                        </button>
+                    </h2>
+                    <ul v-if="isCardOpen('related')" class="mt-1 text-[13px]">
                         <li
                             v-for="item in relatedPages"
                             :key="item.href"
@@ -1399,10 +1460,28 @@ const relatedPages = computed(() =>
                     </ul>
                 </section>
                 <section
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
-                    <h2 class="text-[13.5px] font-semibold">Good to know</h2>
-                    <p class="mt-2 text-[13px] text-muted-foreground">
+                    <h2 class="text-[13.5px] font-semibold">
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('know') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('know')"
+                        >
+                            <span>Good to know</span>
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="isCardOpen('know') ? 'rotate-180' : ''"
+                            />
+                        </button>
+                    </h2>
+                    <p
+                        v-if="isCardOpen('know')"
+                        class="mt-1 text-[13px] text-muted-foreground"
+                    >
                         Search before creating a patient. A Panel patient can
                         wait as "not ready to call" until the Panel confirms.
                     </p>
