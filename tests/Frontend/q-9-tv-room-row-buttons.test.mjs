@@ -24,9 +24,9 @@ test('the Activate and Deactivate button in a room row is an outline button, not
     );
 });
 
-test('removing a poster stays destructive, because it removes the poster', () => {
+test('removing a poster is an outline button with red text (one filled button on the page), 44 px on phones', () => {
     assert.match(
         settings,
-        /variant="destructive"\s+class="w-full"\s+@click="removePoster\(poster\.id\)"/,
+        /variant="outline"\s+class="w-full text-destructive max-lg:min-h-11"\s+@click="removePoster\(poster\.id\)"/,
     );
 });

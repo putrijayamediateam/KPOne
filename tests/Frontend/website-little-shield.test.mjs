@@ -77,7 +77,7 @@ test('Little Shield writes are permission filtered and branch switch clears all 
         'Branch changed.',
         'Reload saved drafts',
         'preserveState: false',
-        'xl:grid-cols-2',
+        'xl:grid-cols-[minmax(0,1fr)_340px]',
         'min-w-0',
         'flex-wrap',
         '[overflow-wrap:anywhere]',
@@ -159,7 +159,16 @@ test('Actual Little Shield saved preview escapes text and retains steps and post
         },
     };
     const html = await renderToString(
-        createSSRApp({ render: () => h(module.exports.default, { revision }) }),
+        createSSRApp({
+            render: () =>
+                h(module.exports.default, {
+                    revision,
+                    branches: [
+                        { id: 1, name: 'Cheras' },
+                        { id: 3, name: 'Puchong' },
+                    ],
+                }),
+        }),
     );
     assert.match(html, /&lt;script&gt;unsafe&lt;\/script&gt;/);
     assert.match(html, /&lt;img onerror=unsafe&gt;/);
@@ -172,18 +181,20 @@ test('Actual Little Shield saved preview escapes text and retains steps and post
         html.indexOf('synthetic-second/image') <
             html.indexOf('synthetic-first/image'),
     );
-    assert.match(html, /1, 3/);
+    assert.match(html, /Saved coverage branches: Cheras, Puchong/);
+    assert.doesNotMatch(html, /branch ids/);
 });
 
 test('Little Shield active language is visibly selected and Title is a bounded single-line input', () => {
     for (const language of ['en', 'bm']) {
+        assert.ok(source.includes(`changeLanguage(lang)`));
+        assert.ok(source.includes(`v-for="lang in ['en', 'bm'] as const"`));
+        assert.ok(source.includes(`:aria-pressed="language === lang"`));
         assert.ok(
             source.includes(
-                `:variant="language === '${language}' ? 'default' : 'outline'"`,
+                `:variant="language === lang ? 'outline' : 'ghost'"`,
             ),
-        );
-        assert.ok(
-            source.includes(`:aria-pressed="language === '${language}'"`),
+            language,
         );
     }
 

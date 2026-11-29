@@ -76,6 +76,8 @@ final class ConsultationSpace
             'minutes' => (int) ($r['waitingMinutes'] ?? 0),
             'notReady' => is_array($r['callHold'] ?? null) && ($r['callHold']['active'] ?? false) ? (string) ($r['callHold']['reason'] ?? 'Not ready') : null,
             'href' => route('visits.show', ['visit' => $r['visitNumber']], absolute: false),
+            // TRI-1c: the zone the Queue board already works out for this viewer (their own patients): the zone word only, never a reading.
+            'triage' => is_array($r['triage'] ?? null) ? ['zone' => $r['triage']['zone'] ?? null, 'triaged' => (bool) ($r['triage']['triaged'] ?? false)] : null,
         ];
         $waiting = array_map($row, array_merge($this->all($data['waiting']['data']), $this->all($data['carryOver']['data'])));
         $held = [];

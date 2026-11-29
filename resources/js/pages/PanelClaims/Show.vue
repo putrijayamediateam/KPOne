@@ -9,6 +9,7 @@ import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
 import type { PanelAdjustment, PanelAdjustmentClaim } from '@/types/billing';
@@ -355,10 +356,27 @@ const eventTitle = (type: string) =>
     <main
         class="mx-auto w-full max-w-[1500px] space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 print:max-w-none print:px-0"
     >
-        <header
-            class="flex flex-wrap items-start justify-between gap-4 print:items-center"
+        <PageHeader
+            :title="`Panel Claims ${claim.claimNo}`"
+            class="print:items-center"
         >
-            <div class="flex items-start gap-3">
+            <template #title-extra>
+                <StatusBadge :status="claim.status" />
+                <span class="text-lg">for {{ myr(claim.claimAmountSen) }}</span>
+            </template>
+            <template #description>
+                <template v-if="claim.adjustmentClaim?.cancelledNote">
+                    {{ claim.adjustmentClaim.cancelledNote }}<br />
+                </template>
+                <template v-if="claim.submittedOn">
+                    Submitted on {{ claim.submittedOn }}
+                </template>
+                <template v-else> Created on {{ claim.createdAt }} </template>
+                <template v-if="claim.updatedBy">
+                    · Updated by {{ claim.updatedBy }}
+                </template>
+            </template>
+            <template #actions>
                 <ActionLink
                     href="/panel-claims"
                     variant="secondary"
@@ -367,36 +385,7 @@ const eventTitle = (type: string) =>
                 >
                     ←
                 </ActionLink>
-                <div>
-                    <h1
-                        class="flex flex-wrap items-center gap-3 text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
-                    >
-                        <span>Panel Claims {{ claim.claimNo }}</span>
-                        <span class="text-lg font-normal">
-                            for {{ myr(claim.claimAmountSen) }}
-                        </span>
-                        <StatusBadge :status="claim.status" />
-                    </h1>
-                    <p
-                        v-if="claim.adjustmentClaim?.cancelledNote"
-                        class="mt-1 text-sm text-muted-foreground"
-                    >
-                        {{ claim.adjustmentClaim.cancelledNote }}
-                    </p>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        <template v-if="claim.submittedOn">
-                            Submitted on {{ claim.submittedOn }}
-                        </template>
-                        <template v-else>
-                            Created on {{ claim.createdAt }}
-                        </template>
-                        <template v-if="claim.updatedBy">
-                            · Updated by {{ claim.updatedBy }}
-                        </template>
-                    </p>
-                </div>
-            </div>
-            <div class="flex flex-wrap gap-2 print:hidden">
+
                 <Button type="button" variant="secondary" @click="copyLink">
                     {{ copied ? 'Link copied' : 'Copy link' }}
                 </Button>
@@ -425,8 +414,8 @@ const eventTitle = (type: string) =>
                 >
                     {{ editing ? 'Done editing' : 'Edit panel claim' }}
                 </Button>
-            </div>
-        </header>
+            </template>
+        </PageHeader>
         <p
             v-if="packError"
             role="alert"
@@ -577,7 +566,8 @@ const eventTitle = (type: string) =>
                     <OperationalTable
                         label="Panel claim invoice items"
                         :columns="4"
-                        min-width="560px"
+                        min-width="0px"
+                        class="max-sm:text-[12.5px] max-sm:[&_td]:px-1! max-sm:[&_th]:px-1!"
                     >
                         <template #head>
                             <tr>
@@ -590,13 +580,19 @@ const eventTitle = (type: string) =>
                         <template #body>
                             <tr v-for="line in claim.lines" :key="line.number">
                                 <td class="font-medium">{{ line.name }}</td>
-                                <td class="text-right tabular-nums">
+                                <td
+                                    class="text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(line.unitPriceSen) }}
                                 </td>
-                                <td class="text-right tabular-nums">
+                                <td
+                                    class="text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ line.quantity }}
                                 </td>
-                                <td class="text-right tabular-nums">
+                                <td
+                                    class="text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(line.totalSen) }}
                                 </td>
                             </tr>

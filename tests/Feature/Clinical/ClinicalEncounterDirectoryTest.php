@@ -101,7 +101,7 @@ class ClinicalEncounterDirectoryTest extends ClinicalTestCase
                 ->where('clinical.hold.canResume', false));
     }
 
-    public function test_history_is_bounded_and_contains_structural_metadata_only(): void
+    public function test_history_is_bounded_and_carries_only_structural_metadata_plus_the_primary_diagnosis_and_blood_pressure(): void
     {
         [$doctor, $ca, $currentVisit, $currentQueue] = $this->servingFixture();
         $current = $this->startEncounter($doctor, $currentVisit, $currentQueue);
@@ -140,14 +140,19 @@ class ClinicalEncounterDirectoryTest extends ClinicalTestCase
 
         $this->assertCount(15, $detail['history']);
         $this->assertSame(
-            ['startedAt', 'branch', 'attendingClinician', 'status', 'visitReason', 'viewUrl', 'invoiceUrl'],
+            ['startedAt', 'branch', 'attendingClinician', 'status', 'visitReason', 'primaryDiagnosis', 'bloodPressure', 'viewUrl', 'invoiceUrl'],
             array_keys($detail['history'][0]),
         );
         $this->assertSame('Synthetic Queue reason', $detail['history'][0]['visitReason']);
         $this->assertStringContainsString('/encounter/history', $detail['history'][0]['viewUrl']);
         $encoded = json_encode($detail['history'], JSON_THROW_ON_ERROR);
         $this->assertStringNotContainsString('historical private note', $encoded);
-        $this->assertStringNotContainsString('Synthetic diagnosis alpha', $encoded);
+        // Owner decision 29 Nov (CL3): the list carries the primary diagnosis and the blood pressure, and no other clinical field.
+        $this->assertSame('Synthetic diagnosis alpha', $detail['history'][0]['primaryDiagnosis']);
+        $this->assertSame(['systolic' => 120, 'diastolic' => 80], $detail['history'][0]['bloodPressure']);
+        foreach (['pulse', 'temperature', 'spo2', 'weight', 'height', 'bmi', 'diagnosisCode', 'codeSystem', 'treatment'] as $otherClinicalKey) {
+            $this->assertStringNotContainsStringIgnoringCase($otherClinicalKey, $encoded);
+        }
         foreach (['clinicalNote', 'vitals', 'diagnoses', 'registrationReason', 'lockVersion', 'id'] as $forbiddenKey) {
             $this->assertStringNotContainsString('"'.$forbiddenKey.'"', $encoded);
         }
@@ -165,6 +170,20 @@ class ClinicalEncounterDirectoryTest extends ClinicalTestCase
         $this->actingAs($actor)->get(route('patients.show', $visit->patient))->assertOk()
             ->assertDontSee('Structured allergy')
             ->assertDontSee('Synthetic clinical note');
+    }
+
+    public function test_another_doctor_receives_none_of_the_history_summaries(): void
+    {
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $other = $this->actor('resident_doctor');
+        $this->selectBranch($other);
+
+        $response = $this->get(route('encounters.show', $visit));
+
+        $this->assertContains($response->status(), [403, 404]);
+        $this->assertStringNotContainsString('primaryDiagnosis', (string) $response->getContent());
+        $this->assertStringNotContainsString('bloodPressure', (string) $response->getContent());
     }
 
     public function test_global_audit_projection_neutralizes_clinical_subject_and_values(): void

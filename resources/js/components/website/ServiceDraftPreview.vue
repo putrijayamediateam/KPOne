@@ -1,11 +1,33 @@
 <script setup lang="ts">
 import type { ServiceRevision } from '@/types/website-services';
-defineProps<{ revision: ServiceRevision; category: boolean }>();
+const props = defineProps<{
+    revision: ServiceRevision;
+    category: boolean;
+    branches?: { id: number; name: string }[];
+    categories?: { publicId: string; title: string }[];
+}>();
+// Names, never internal ids; something the page does not list is named neutrally.
+const branchNames = () =>
+    props.revision.branchIds
+        .map(
+            (id) =>
+                props.branches?.find((branch) => branch.id === id)?.name ??
+                'Another branch',
+        )
+        .join(', ') || 'None';
+const parentName = () => {
+    const id = props.revision.content.parent_public_id;
+
+    return id
+        ? (props.categories?.find((item) => item.publicId === id)?.title ??
+              'A category that is no longer listed')
+        : 'None';
+};
 const label = (key: string) => key.replaceAll('_', ' ');
 </script>
 <template>
     <section
-        class="min-w-0 space-y-4 rounded-xl border p-5 [overflow-wrap:anywhere]"
+        class="min-w-0 space-y-4 rounded-[14px] border bg-card p-5 [overflow-wrap:anywhere]"
         aria-label="Saved draft preview"
     >
         <h2 class="font-semibold">
@@ -87,21 +109,29 @@ const label = (key: string) => key.replaceAll('_', ' ');
                 SEO description: {{ revision.content.seo_description || '—' }}
             </p>
         </template>
-        <dl class="space-y-2 text-xs text-muted-foreground">
+        <dl class="space-y-3">
             <div>
-                <dt>Saved parent reference</dt>
-                <dd>{{ revision.content.parent_public_id || 'None' }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">
+                    {{ category ? 'Parent category' : 'Category' }}
+                </dt>
+                <dd>{{ parentName() }}</dd>
             </div>
             <div v-if="!category">
-                <dt>Saved branch ids</dt>
-                <dd>{{ revision.branchIds.join(', ') || 'None' }}</dd>
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Branches
+                </dt>
+                <dd>{{ branchNames() }}</dd>
             </div>
             <div>
-                <dt>Sort order</dt>
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Sort order
+                </dt>
                 <dd>{{ revision.content.sort_order }}</dd>
             </div>
             <div>
-                <dt>Include on website</dt>
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Include on website
+                </dt>
                 <dd>
                     {{
                         revision.content.include_on_website

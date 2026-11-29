@@ -159,12 +159,12 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
             <div v-else class="mt-2 overflow-x-auto">
                 <table class="w-full min-w-[760px] text-left text-sm">
                     <thead>
-                        <tr class="border-b text-xs text-muted-foreground">
-                            <th class="py-2 pr-3 font-medium">NAME</th>
-                            <th class="py-2 pr-3 font-medium">VERIFY LINK</th>
-                            <th class="py-2 pr-3 font-medium">PRICE TIER</th>
-                            <th class="py-2 pr-3 font-medium">STATUS</th>
-                            <th class="py-2 font-medium">ACTIONS</th>
+                        <tr class="border-b text-[13px] text-muted-foreground">
+                            <th class="py-2 pr-3 font-medium">Name</th>
+                            <th class="py-2 pr-3 font-medium">Verify link</th>
+                            <th class="py-2 pr-3 font-medium">Price tier</th>
+                            <th class="py-2 pr-3 font-medium">Status</th>
+                            <th class="py-2 font-medium">Actions</th>
                         </tr>
                     </thead>
                     <tbody>

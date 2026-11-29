@@ -16,6 +16,13 @@ export type NextThing = {
     tone: 'plain' | 'amber' | 'red';
     notReady: string | null;
     href: string;
+    // The doctor's own waiting patients only: the zone word the Queue board shows them (never a reading).
+    triage?: {
+        zone: 'red' | 'yellow' | 'green' | null;
+        triaged: boolean;
+    } | null;
+    // Their priority, shown once as a chip (never in the title).
+    urgent?: boolean;
 };
 export type NextBlock = {
     live: Record<string, number> | null;
@@ -55,6 +62,39 @@ const strip = computed(() =>
     Object.entries(block.value.live ?? {})
         .filter(([key]) => key in liveLabels)
         .map(([key, count]) => ({ key, label: liveLabels[key], count })),
+);
+// The patients waiting, longest first, from the same rows as Your next things (no new request or prop).
+const waitingLongest = computed(() =>
+    block.value.things
+        .filter((t) => t.kind === 'call' || t.kind === 'consult')
+        .slice()
+        .sort((a, b) => b.minutes - a.minutes)
+        .slice(0, 3),
+);
+// A doctor's own patients are "Waiting for me"; everyone else sees the branch's waiting list.
+const waitingHeading = computed(() =>
+    waitingLongest.value.some((t) => t.kind === 'consult')
+        ? 'Waiting for me, longest first'
+        : 'Waiting, longest first',
+);
+const zoneWord = (zone: 'red' | 'yellow' | 'green' | null) =>
+    zone
+        ? { red: 'Red zone', yellow: 'Yellow zone', green: 'Green zone' }[zone]
+        : 'Triaged';
+const zoneDot = (zone: 'red' | 'yellow' | 'green') =>
+    ({ red: 'bg-destructive', yellow: 'bg-warning', green: 'bg-success' })[
+        zone
+    ];
+// A patient already listed under "Waiting ... longest first" is not repeated in Your next things (same names, same minutes twice).
+const nextRows = computed(() => {
+    const shown = new Set(waitingLongest.value.map((t) => t.href));
+
+    return block.value.things.filter((t) => !shown.has(t.href));
+});
+const showNext = computed(
+    () =>
+        (block.value.things.length > 0 || strip.value.length > 0) &&
+        (nextRows.value.length > 0 || block.value.things.length === 0),
 );
 const more = computed(
     () => block.value.thingsTotal - block.value.things.length,
@@ -108,22 +148,78 @@ onBeforeUnmount(() => {
             data-test="my-day-live"
         >
             <h2 id="day-live">Right now</h2>
-            <ul class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-                <li
-                    v-for="s in strip"
-                    :key="s.key"
-                    class="flex items-baseline gap-2"
-                >
-                    <span class="text-2xl font-semibold tabular-nums">{{
-                        s.count
-                    }}</span>
-                    <span class="space-muted text-sm">{{ s.label }}</span>
+            <ul class="day-figures">
+                <li v-for="s in strip" :key="s.key" class="day-figure">
+                    <span class="day-figure-n">{{ s.count }}</span>
+                    <span class="space-muted">{{ s.label }}</span>
                 </li>
             </ul>
+            <template v-if="waitingLongest.length">
+                <h3 class="day-sub" data-test="waiting-longest">
+                    {{ waitingHeading }}
+                </h3>
+                <ul class="space-list">
+                    <li
+                        v-for="(t, i) in waitingLongest"
+                        :key="`wl-${i}-${t.href}`"
+                    >
+                        <Link :href="t.href" class="space-row">
+                            <span class="space-row-body">
+                                <span class="space-row-text">
+                                    <span class="space-row-main">{{
+                                        t.title
+                                    }}</span>
+                                    <span class="space-row-sub">{{
+                                        t.detail
+                                    }}</span>
+                                </span>
+                            </span>
+                            <span class="day-chips"
+                                ><!-- The triage zone, dot plus word (never colour alone), for the doctor's own waiting patients. -->
+                                <span
+                                    v-if="t.triage?.triaged"
+                                    class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium"
+                                    data-test="waiting-zone"
+                                    ><span
+                                        v-if="t.triage.zone"
+                                        aria-hidden="true"
+                                        class="size-2 shrink-0 rounded-full"
+                                        :class="zoneDot(t.triage.zone)"
+                                    />{{ zoneWord(t.triage.zone) }}</span
+                                >
+                                <span
+                                    v-else-if="t.triage"
+                                    class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                                    data-test="waiting-no-triage"
+                                    >No triage yet</span
+                                >
+                                <StatusBadge
+                                    v-if="t.tone !== 'plain'"
+                                    :status="t.tone"
+                                    :label="
+                                        t.urgent
+                                            ? 'Urgent'
+                                            : t.tone === 'red'
+                                              ? 'Overdue'
+                                              : 'Waiting long'
+                                    "
+                                    :tone="
+                                        t.tone === 'red' ? 'danger' : 'warning'
+                                    "
+                                />
+                            </span>
+                            <ChevronRight
+                                class="space-chevron"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </template>
         </section>
 
         <section
-            v-if="block.things.length || strip.length"
+            v-if="showNext"
             class="space-card shadow-card"
             aria-labelledby="day-next"
             data-test="my-day-next"
@@ -138,7 +234,7 @@ onBeforeUnmount(() => {
             </p>
             <ul v-else class="space-list">
                 <li
-                    v-for="(t, i) in block.things"
+                    v-for="(t, i) in nextRows"
                     :key="`${t.kind}-${i}-${t.href}`"
                 >
                     <Link :href="t.href" class="space-row" data-test="next-row">
@@ -162,7 +258,7 @@ onBeforeUnmount(() => {
                             v-else-if="t.tone !== 'plain'"
                             :status="t.tone"
                             :label="
-                                t.title.startsWith('Urgent')
+                                t.urgent
                                     ? 'Urgent'
                                     : t.tone === 'red'
                                       ? 'Overdue'

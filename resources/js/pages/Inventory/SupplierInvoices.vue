@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, ChevronDown, ChevronRight } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -168,6 +168,17 @@ const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string>,
 );
 const busy = ref(false);
+// CL3 (demo layout): Record an invoice opens on demand, and each invoice is one list row whose chevron opens its match.
+const recordOpen = ref(false);
+const openRows = ref<Record<string, boolean>>({});
+const toggleRow = (publicId: string) => {
+    openRows.value = {
+        ...openRows.value,
+        [publicId]: !openRows.value[publicId],
+    };
+};
+const rowGrid =
+    'grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3.5 sm:grid-cols-[32px_minmax(180px,1.6fr)_minmax(130px,1fr)_minmax(110px,0.9fr)_minmax(130px,1fr)_120px]';
 
 const visit = (tab: Tab, pageNumber = 1) =>
     router.get(
@@ -395,10 +406,25 @@ const decisionError = computed(() =>
                 aria-labelledby="record-heading"
             >
                 <h2 id="record-heading" class="text-[15px] font-semibold">
-                    Record an invoice
+                    <button
+                        type="button"
+                        class="flex min-h-11 w-full cursor-pointer items-center gap-2 text-left focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        :aria-expanded="recordOpen"
+                        aria-controls="record-invoice-body"
+                        @click="recordOpen = !recordOpen"
+                    >
+                        Record an invoice
+                        <ChevronDown
+                            class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform"
+                            :class="recordOpen ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
                 </h2>
                 <p
                     v-if="invoices.orders.length === 0"
+                    v-show="recordOpen"
+                    id="record-invoice-body"
                     class="text-sm text-muted-foreground"
                 >
                     No order at this branch has received stock waiting for an
@@ -406,6 +432,8 @@ const decisionError = computed(() =>
                 </p>
                 <form
                     v-else
+                    v-show="recordOpen"
+                    id="record-invoice-body"
                     class="space-y-3"
                     data-testid="record-invoice"
                     novalidate
@@ -626,37 +654,98 @@ const decisionError = computed(() =>
             >
                 No invoices here.
             </p>
-            <ul v-else class="space-y-3" aria-label="Supplier invoices">
+            <ul
+                v-else
+                class="divide-y overflow-hidden rounded-[14px] border bg-card shadow-card"
+                aria-label="Supplier invoices"
+            >
+                <li
+                    class="hidden border-b px-5 py-2.5 text-[11.5px] font-medium text-muted-foreground sm:grid"
+                    :class="rowGrid"
+                    aria-hidden="true"
+                >
+                    <span></span><span>Invoice</span><span>Order</span
+                    ><span>Total</span><span>Status</span><span></span>
+                </li>
                 <li
                     v-for="invoice in invoices.invoices.rows"
                     :key="invoice.publicId"
-                    class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+                    class="min-h-[50px] gap-y-1.5 px-3 py-1.5 sm:px-5"
+                    :class="rowGrid"
                     :data-testid="`invoice-${invoice.number}`"
                 >
-                    <div
-                        class="flex flex-wrap items-start justify-between gap-2"
+                    <button
+                        type="button"
+                        class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:size-11"
+                        :aria-expanded="openRows[invoice.publicId] === true"
+                        :aria-controls="`supplier-invoice-${invoice.publicId}`"
+                        :aria-label="`${openRows[invoice.publicId] ? 'Hide' : 'Show'} details for invoice ${invoice.number}`"
+                        @click="toggleRow(invoice.publicId)"
                     >
-                        <div class="min-w-0">
-                            <p class="font-medium break-words">
-                                Invoice {{ invoice.number }} ·
-                                {{ invoice.supplier }}
-                            </p>
-                            <p class="text-sm text-muted-foreground">
-                                {{ invoice.invoiceDate }} · Order
-                                {{ invoice.orderNumber }}
-                                <template v-if="invoices.showAmounts">
+                        <ChevronRight
+                            class="size-4 transition-transform"
+                            :class="
+                                openRows[invoice.publicId] ? 'rotate-90' : ''
+                            "
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <div class="min-w-0">
+                        <p class="font-medium break-words">
+                            Invoice {{ invoice.number }} ·
+                            {{ invoice.supplier }}
+                        </p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ invoice.invoiceDate }}
+                            <span class="sm:hidden">
+                                · Order {{ invoice.orderNumber
+                                }}<template v-if="invoices.showAmounts">
                                     · {{ money(invoice.totalSen) }}</template
-                                >
-                            </p>
-                        </div>
+                                ></span
+                            >
+                        </p>
                         <StatusBadge
+                            class="mt-1 sm:hidden"
                             :status="invoice.status"
                             :label="statusLabel[invoice.status]"
                             :tone="statusTone[invoice.status]"
                         />
                     </div>
+                    <p class="hidden min-w-0 text-[13px] break-words sm:block">
+                        {{ invoice.orderNumber }}
+                    </p>
+                    <p
+                        class="hidden text-[13px] whitespace-nowrap tabular-nums sm:block"
+                    >
+                        <template v-if="invoices.showAmounts">{{
+                            money(invoice.totalSen)
+                        }}</template>
+                        <span v-else class="text-muted-foreground">—</span>
+                    </p>
+                    <StatusBadge
+                        class="max-sm:hidden"
+                        :status="invoice.status"
+                        :label="statusLabel[invoice.status]"
+                        :tone="statusTone[invoice.status]"
+                    />
+                    <div
+                        class="flex justify-end max-sm:col-start-2 max-sm:justify-start"
+                    >
+                        <Button
+                            v-if="
+                                invoice.status === 'waiting' &&
+                                invoices.can.approve &&
+                                !invoice.recordedByYou
+                            "
+                            class="min-h-11 lg:min-h-9"
+                            @click="openDecision(invoice, 'accepted')"
+                            >Accept</Button
+                        >
+                    </div>
                     <ul
-                        class="space-y-2"
+                        v-show="openRows[invoice.publicId]"
+                        :id="`supplier-invoice-${invoice.publicId}`"
+                        class="col-span-full space-y-2 sm:pl-[46px]"
                         :aria-label="`Lines of invoice ${invoice.number}`"
                     >
                         <li
@@ -736,7 +825,10 @@ const decisionError = computed(() =>
                             </p>
                         </li>
                     </ul>
-                    <p class="text-[12.5px] text-muted-foreground">
+                    <p
+                        v-show="openRows[invoice.publicId]"
+                        class="col-span-full text-[12.5px] text-muted-foreground sm:pl-[46px]"
+                    >
                         Recorded by {{ invoice.recordedBy }} on
                         {{ invoice.recordedOn }}
                         <template v-if="invoice.decidedBy">
@@ -752,14 +844,10 @@ const decisionError = computed(() =>
                         v-if="
                             invoice.status === 'waiting' && invoices.can.approve
                         "
-                        class="flex flex-wrap gap-2"
+                        v-show="openRows[invoice.publicId]"
+                        class="col-span-full flex flex-wrap gap-2 pb-3 sm:pl-[46px]"
                     >
                         <template v-if="!invoice.recordedByYou">
-                            <Button
-                                class="min-h-11 lg:min-h-9"
-                                @click="openDecision(invoice, 'accepted')"
-                                >Accept</Button
-                            >
                             <Button
                                 variant="outline"
                                 class="min-h-11 lg:min-h-9"

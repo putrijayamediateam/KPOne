@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import { computed, nextTick, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -63,6 +63,8 @@ type Register = {
     checks: Check[];
     can: { check: boolean };
     checkBlockedReason: string | null;
+    /** CL3: every register this viewer may open at the branch, by name and SKU only. */
+    medicines?: { skuPublicId: string; medicine: string; skuCode: string }[];
 };
 
 const props = defineProps<{ register: Register }>();
@@ -89,6 +91,10 @@ const printHref = computed(
     () =>
         `${base.value}/print?from=${encodeURIComponent(props.register.filters.from)}&to=${encodeURIComponent(props.register.filters.to)}`,
 );
+
+// CL3 (demo "Controlled medicines"): another register keeps the dates being read.
+const medicineHref = (skuPublicId: string) =>
+    `/inventory/controlled-register/${skuPublicId}?from=${encodeURIComponent(props.register.filters.from)}&to=${encodeURIComponent(props.register.filters.to)}`;
 
 // Exact thousandths from the typed text, so "10" and "10.000" compare equal with no float maths.
 const milli = (text: string): number | null => {
@@ -255,7 +261,7 @@ const waitingReason = computed(
 <template>
     <Head :title="`Controlled register: ${register.sku.medicine}`" />
     <main
-        class="mx-auto w-full max-w-6xl space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <ActionLink
             href="/inventory/controlled-register"
@@ -280,463 +286,561 @@ const waitingReason = computed(
             until a pharmacist approves its format.
         </p>
 
-        <form
-            class="flex flex-wrap items-end gap-3"
-            aria-label="Register dates"
-            @submit.prevent="visit(1)"
+        <!-- CL3 (demo "Controlled medicines"): the other registers as a wrapping row above the dates, so the
+             movements keep their full width (Daniel, #1400). -->
+        <nav
+            v-if="register.medicines?.length"
+            aria-labelledby="cd-medicines-heading"
+            class="min-w-0 rounded-xl bg-card px-3 py-4 shadow-card"
+            data-testid="cd-medicines"
         >
-            <label class="min-w-0 text-sm"
-                ><span class="font-medium">From</span
-                ><DateField v-model="from" class="mt-1"
-            /></label>
-            <label class="min-w-0 text-sm"
-                ><span class="font-medium">To</span
-                ><DateField v-model="to" class="mt-1"
-            /></label>
-            <Button type="submit" variant="outline" class="min-h-11"
-                >Show</Button
+            <h2
+                id="cd-medicines-heading"
+                class="px-2 pb-2 text-base font-semibold"
             >
-            <ActionLink
-                v-if="!register.blind"
-                :href="printHref"
-                variant="outline"
-                class="min-h-11"
-                data-testid="cd-print"
-                >Print register</ActionLink
-            >
-            <p
-                v-else
-                class="text-sm text-muted-foreground"
-                data-testid="cd-print-after"
-            >
-                Print the register after your count.
-            </p>
-        </form>
-
-        <section aria-labelledby="cd-lines-heading" class="space-y-3">
-            <h2 id="cd-lines-heading" class="text-lg font-semibold">
-                Movements ({{ register.lines.total }})
+                Controlled medicines
             </h2>
-            <p
-                v-if="register.blind"
-                class="rounded-xl border bg-card p-4 text-sm"
-                data-testid="cd-blind-note"
-            >
-                Quantities are hidden until you record your count, so your check
-                does not depend on the register.
-            </p>
-            <p v-else class="text-sm">
-                Balance at the start:
-                <span class="font-medium tabular-nums">{{
-                    register.opening
-                }}</span>
-                · at the end:
-                <span class="font-medium tabular-nums">{{
-                    register.closing
-                }}</span>
-                {{ register.sku.stockUnit }}
-            </p>
-            <p
-                v-if="!register.lines.rows.length"
-                class="text-sm text-muted-foreground"
-            >
-                No movements in these dates.
-            </p>
-            <template v-else>
-                <ul class="space-y-2 lg:hidden" aria-label="Movements">
-                    <li
-                        v-for="line in register.lines.rows"
-                        :key="line.id"
-                        class="space-y-1 rounded-xl border bg-card p-4 text-sm"
-                    >
-                        <div class="flex flex-wrap justify-between gap-2">
-                            <p class="font-medium">{{ line.what }}</p>
-                            <p class="text-muted-foreground">{{ line.when }}</p>
-                        </div>
-                        <p v-if="!register.blind" class="tabular-nums">
-                            <span v-if="line.in">In {{ line.in }}</span>
-                            <span v-if="line.in && line.out"> · </span>
-                            <span v-if="line.out">Out {{ line.out }}</span>
-                            · Balance
-                            <span class="font-medium">{{ line.balance }}</span>
-                        </p>
-                        <p class="break-words text-muted-foreground">
-                            {{ line.location
-                            }}<template v-if="line.batch">
-                                · batch {{ line.batch }}</template
-                            >
-                        </p>
-                        <p class="text-muted-foreground">
-                            {{ line.reference }} · {{ line.recordedBy }}
-                        </p>
-                    </li>
-                </ul>
-                <div
-                    class="hidden overflow-x-auto rounded-xl border bg-card lg:block"
+            <ul class="flex flex-wrap gap-1.5">
+                <li
+                    v-for="medicine in register.medicines"
+                    :key="medicine.skuPublicId"
+                    class="min-w-0"
                 >
-                    <table class="w-full text-sm">
-                        <caption class="sr-only">
-                            Movements with a running balance
-                        </caption>
-                        <thead
-                            class="bg-card-quiet text-left text-muted-foreground"
-                        >
-                            <tr>
-                                <th scope="col" class="p-3 font-medium">
-                                    Date and time
-                                </th>
-                                <th scope="col" class="p-3 font-medium">
-                                    What happened
-                                </th>
-                                <th
-                                    v-if="!register.blind"
-                                    scope="col"
-                                    class="p-3 text-right font-medium"
-                                >
-                                    In
-                                </th>
-                                <th
-                                    v-if="!register.blind"
-                                    scope="col"
-                                    class="p-3 text-right font-medium"
-                                >
-                                    Out
-                                </th>
-                                <th
-                                    v-if="!register.blind"
-                                    scope="col"
-                                    class="p-3 text-right font-medium"
-                                >
-                                    Balance
-                                </th>
-                                <th scope="col" class="p-3 font-medium">
-                                    Batch
-                                </th>
-                                <th scope="col" class="p-3 font-medium">
-                                    Location
-                                </th>
-                                <th scope="col" class="p-3 font-medium">
-                                    Reference
-                                </th>
-                                <th scope="col" class="p-3 font-medium">
-                                    Recorded by
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
+                    <Link
+                        :href="medicineHref(medicine.skuPublicId)"
+                        :aria-current="
+                            medicine.skuPublicId === register.sku.publicId
+                                ? 'page'
+                                : undefined
+                        "
+                        class="flex min-h-11 min-w-0 flex-col justify-center rounded-[10px] px-3 py-1.5 text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        :class="
+                            medicine.skuPublicId === register.sku.publicId
+                                ? 'bg-info-wash shadow-[inset_0_0_0_1.5px_currentColor]'
+                                : 'border border-input bg-card'
+                        "
+                        ><span class="font-medium break-words">{{
+                            medicine.medicine
+                        }}</span
+                        ><span
+                            class="text-xs break-words text-muted-foreground"
+                            >{{ medicine.skuCode }}</span
+                        ></Link
+                    >
+                </li>
+            </ul>
+        </nav>
+
+        <!-- CL3 (demo Controlled register, ledger view; Daniel): the dates and movements take the full width so
+             every column shows; checking and the earlier checks sit side by side below from xl. -->
+        <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-4">
+            <div class="flex min-w-0 flex-col gap-4">
+                <form
+                    class="flex flex-wrap items-end gap-3"
+                    aria-label="Register dates"
+                    @submit.prevent="visit(1)"
+                >
+                    <label class="min-w-0 text-sm"
+                        ><span class="font-medium">From</span
+                        ><DateField v-model="from" class="mt-1"
+                    /></label>
+                    <label class="min-w-0 text-sm"
+                        ><span class="font-medium">To</span
+                        ><DateField v-model="to" class="mt-1"
+                    /></label>
+                    <Button type="submit" variant="outline" class="min-h-11"
+                        >Show</Button
+                    >
+                    <ActionLink
+                        v-if="!register.blind"
+                        :href="printHref"
+                        variant="outline"
+                        class="min-h-11"
+                        data-testid="cd-print"
+                        >Print register</ActionLink
+                    >
+                    <p
+                        v-else
+                        class="text-sm text-muted-foreground"
+                        data-testid="cd-print-after"
+                    >
+                        Print the register after your count.
+                    </p>
+                </form>
+
+                <section aria-labelledby="cd-lines-heading" class="space-y-3">
+                    <h2 id="cd-lines-heading" class="text-lg font-semibold">
+                        Movements ({{ register.lines.total }})
+                    </h2>
+                    <p
+                        v-if="register.blind"
+                        class="rounded-xl bg-card p-4 text-sm shadow-card"
+                        data-testid="cd-blind-note"
+                    >
+                        Quantities are hidden until you record your count, so
+                        your check does not depend on the register.
+                    </p>
+                    <p v-else class="text-sm">
+                        Balance at the start:
+                        <span class="font-medium tabular-nums">{{
+                            register.opening
+                        }}</span>
+                        · at the end:
+                        <span class="font-medium tabular-nums">{{
+                            register.closing
+                        }}</span>
+                        {{ register.sku.stockUnit }}
+                    </p>
+                    <p
+                        v-if="!register.lines.rows.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No movements in these dates.
+                    </p>
+                    <template v-else>
+                        <ul class="space-y-2 lg:hidden" aria-label="Movements">
+                            <li
                                 v-for="line in register.lines.rows"
                                 :key="line.id"
-                                class="border-t align-top"
+                                class="space-y-1 rounded-xl bg-card p-4 text-sm shadow-card"
                             >
-                                <td class="p-3 whitespace-nowrap">
-                                    {{ line.when }}
-                                </td>
-                                <td class="p-3">{{ line.what }}</td>
-                                <td
-                                    v-if="!register.blind"
-                                    class="p-3 text-right tabular-nums"
+                                <div
+                                    class="flex flex-wrap justify-between gap-2"
                                 >
-                                    {{ line.in ?? '' }}
-                                </td>
-                                <td
-                                    v-if="!register.blind"
-                                    class="p-3 text-right tabular-nums"
+                                    <p class="font-medium">{{ line.what }}</p>
+                                    <p class="text-muted-foreground">
+                                        {{ line.when }}
+                                    </p>
+                                </div>
+                                <p v-if="!register.blind" class="tabular-nums">
+                                    <span v-if="line.in">In {{ line.in }}</span>
+                                    <span v-if="line.in && line.out"> · </span>
+                                    <span v-if="line.out"
+                                        >Out {{ line.out }}</span
+                                    >
+                                    · Balance
+                                    <span class="font-medium">{{
+                                        line.balance
+                                    }}</span>
+                                </p>
+                                <p class="break-words text-muted-foreground">
+                                    {{ line.location
+                                    }}<template v-if="line.batch">
+                                        · batch {{ line.batch }}</template
+                                    >
+                                </p>
+                                <p class="text-muted-foreground">
+                                    {{ line.reference }} · {{ line.recordedBy }}
+                                </p>
+                            </li>
+                        </ul>
+                        <div
+                            class="hidden overflow-x-auto rounded-xl bg-card px-2 shadow-card lg:block"
+                        >
+                            <table class="w-full text-sm">
+                                <caption class="sr-only">
+                                    Movements with a running balance
+                                </caption>
+                                <thead
+                                    class="bg-card-quiet text-left text-muted-foreground"
                                 >
-                                    {{ line.out ?? '' }}
-                                </td>
-                                <td
-                                    v-if="!register.blind"
-                                    class="p-3 text-right font-medium tabular-nums"
-                                >
-                                    {{ line.balance }}
-                                </td>
-                                <td class="p-3 whitespace-nowrap">
-                                    {{ line.batch ?? '—' }}
-                                </td>
-                                <td class="p-3">{{ line.location }}</td>
-                                <td class="p-3 break-words">
-                                    {{ line.reference }}
-                                </td>
-                                <td class="p-3 break-words">
-                                    {{ line.recordedBy }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <p
-                    class="text-sm text-muted-foreground"
-                    data-testid="cd-showing"
-                >
-                    Showing {{ register.lines.rows.length }} of
-                    {{ register.lines.total }}
-                    {{ register.lines.total === 1 ? 'movement' : 'movements' }}
-                </p>
-                <CompactPagination
-                    v-if="register.lines.lastPage > 1"
-                    :current-page="register.lines.page"
-                    :last-page="register.lines.lastPage"
-                    :total="register.lines.total"
-                    @change="visit"
-                />
-            </template>
-        </section>
-
-        <section
-            aria-labelledby="cd-check-heading"
-            class="space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-            data-testid="cd-check"
-        >
-            <h2 id="cd-check-heading" class="text-lg font-semibold">
-                Check this register
-            </h2>
-            <p class="text-sm text-muted-foreground">
-                {{
-                    register.movementsSinceCheck === 1
-                        ? '1 movement'
-                        : `${register.movementsSinceCheck} movements`
-                }}
-                since the last check.
-                <template v-if="register.blind"
-                    >Count what is physically on hand at this branch. The
-                    register's balance appears after you record your
-                    count.</template
-                >
-                <template v-else
-                    >Count what is physically on hand at this branch and compare
-                    it with the register:
-                    <span class="font-medium text-foreground tabular-nums"
-                        >{{ register.balanceNow }}
-                        {{ register.sku.stockUnit }}</span
-                    >.</template
-                >
-            </p>
-            <p
-                v-if="ownReasonNeeded"
-                class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm font-medium text-warning-strong"
-                data-testid="cd-own-reason-needed"
-            >
-                Your count differs from the register. Add the reason under
-                Earlier checks. Recording it did not change stock; correct stock
-                with a governed stock count.
-            </p>
-            <p
-                v-if="register.checkBlockedReason"
-                class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
-                data-testid="cd-check-blocked"
-            >
-                {{ register.checkBlockedReason }}
-            </p>
-            <form
-                v-else-if="register.can.check"
-                class="max-w-xl space-y-3"
-                novalidate
-                @submit.prevent="submit"
-            >
-                <p
-                    v-if="waitingReason"
-                    class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
-                    data-testid="cd-earlier-reason-waiting"
-                >
-                    Check {{ waitingReason.sequence }} differs from the register
-                    and still waits for its reason from the person who recorded
-                    it. You can still record your check.
-                </p>
-                <p
-                    v-if="formError"
-                    role="alert"
-                    class="text-sm text-destructive"
-                >
-                    {{ formError }}
-                </p>
-                <label class="block text-sm font-medium" for="cd-counted"
-                    >Quantity counted ({{ register.sku.stockUnit }})</label
-                >
-                <Input
-                    id="cd-counted"
-                    v-model="form.counted"
-                    inputmode="decimal"
-                    autocomplete="off"
-                    class="min-h-11 max-w-xs"
-                    :aria-invalid="errors.counted ? 'true' : undefined"
-                    :aria-describedby="
-                        errors.counted ? 'cd-counted-error' : undefined
-                    "
-                />
-                <InputError id="cd-counted-error" :message="errors.counted" />
-                <p class="text-sm text-muted-foreground">
-                    Recording your count never changes stock. If it differs from
-                    the register, you add the reason next.
-                </p>
-                <Button
-                    type="submit"
-                    :variant="ownReasonNeeded ? 'outline' : 'default'"
-                    class="min-h-11 w-full lg:min-h-9 lg:w-auto"
-                    :disabled="busy"
-                    >Record check</Button
-                >
-            </form>
-        </section>
-
-        <section aria-labelledby="cd-checks-heading" class="space-y-3">
-            <h2 id="cd-checks-heading" class="text-lg font-semibold">
-                Earlier checks
-            </h2>
-            <p
-                v-if="!register.checks.length"
-                class="text-sm text-muted-foreground"
-            >
-                This register has not been checked yet.
-            </p>
-            <ul v-else class="space-y-2" aria-label="Earlier checks">
-                <li
-                    v-for="check in register.checks"
-                    :key="check.publicId"
-                    class="space-y-1 rounded-xl border bg-card p-4 text-sm"
-                >
-                    <div class="flex flex-wrap items-center gap-2">
-                        <StatusBadge
-                            :status="check.outcome"
-                            :label="
-                                check.outcome === 'matches'
-                                    ? 'Matches'
-                                    : check.reasonNeeded
-                                      ? 'Difference: reason needed'
-                                      : 'Differs'
-                            "
-                            :tone="
-                                check.outcome === 'matches'
-                                    ? 'success'
-                                    : 'warning'
-                            "
+                                    <tr>
+                                        <th scope="col" class="p-3 font-medium">
+                                            Date and time
+                                        </th>
+                                        <th scope="col" class="p-3 font-medium">
+                                            What happened
+                                        </th>
+                                        <th
+                                            v-if="!register.blind"
+                                            scope="col"
+                                            class="p-3 text-right font-medium"
+                                        >
+                                            In
+                                        </th>
+                                        <th
+                                            v-if="!register.blind"
+                                            scope="col"
+                                            class="p-3 text-right font-medium"
+                                        >
+                                            Out
+                                        </th>
+                                        <th
+                                            v-if="!register.blind"
+                                            scope="col"
+                                            class="p-3 text-right font-medium"
+                                        >
+                                            Balance
+                                        </th>
+                                        <th scope="col" class="p-3 font-medium">
+                                            Batch
+                                        </th>
+                                        <th scope="col" class="p-3 font-medium">
+                                            Location
+                                        </th>
+                                        <th scope="col" class="p-3 font-medium">
+                                            Reference
+                                        </th>
+                                        <th scope="col" class="p-3 font-medium">
+                                            Recorded by
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        v-for="line in register.lines.rows"
+                                        :key="line.id"
+                                        class="border-t align-top"
+                                    >
+                                        <td class="p-3 whitespace-nowrap">
+                                            {{ line.when }}
+                                        </td>
+                                        <td class="p-3">{{ line.what }}</td>
+                                        <td
+                                            v-if="!register.blind"
+                                            class="p-3 text-right tabular-nums"
+                                        >
+                                            {{ line.in ?? '' }}
+                                        </td>
+                                        <td
+                                            v-if="!register.blind"
+                                            class="p-3 text-right tabular-nums"
+                                        >
+                                            {{ line.out ?? '' }}
+                                        </td>
+                                        <td
+                                            v-if="!register.blind"
+                                            class="p-3 text-right font-medium tabular-nums"
+                                        >
+                                            {{ line.balance }}
+                                        </td>
+                                        <td class="p-3 whitespace-nowrap">
+                                            {{ line.batch ?? '—' }}
+                                        </td>
+                                        <td class="p-3">{{ line.location }}</td>
+                                        <td class="p-3 break-words">
+                                            {{ line.reference }}
+                                        </td>
+                                        <td class="p-3 break-words">
+                                            {{ line.recordedBy }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p
+                            class="text-sm text-muted-foreground"
+                            data-testid="cd-showing"
+                        >
+                            Showing {{ register.lines.rows.length }} of
+                            {{ register.lines.total }}
+                            {{
+                                register.lines.total === 1
+                                    ? 'movement'
+                                    : 'movements'
+                            }}
+                        </p>
+                        <CompactPagination
+                            v-if="register.lines.lastPage > 1"
+                            :current-page="register.lines.page"
+                            :last-page="register.lines.lastPage"
+                            :total="register.lines.total"
+                            @change="visit"
                         />
-                        <span
-                            >{{ check.checkedOn }} · {{ check.checkedBy }}</span
-                        >
-                    </div>
-                    <!-- STK-40: refused "differs" tries before this check, so guessing is visible to whoever reads it. -->
-                    <p
-                        v-if="check.attempts > 0"
-                        class="text-muted-foreground"
-                        data-testid="cd-earlier-attempts"
-                    >
+                    </template>
+                </section>
+            </div>
+            <div class="grid min-w-0 items-start gap-4 xl:grid-cols-2">
+                <section
+                    aria-labelledby="cd-check-heading"
+                    class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
+                    data-testid="cd-check"
+                >
+                    <h2 id="cd-check-heading" class="text-lg font-semibold">
+                        Check this register
+                    </h2>
+                    <p class="text-sm text-muted-foreground">
                         {{
-                            check.attempts === 1
-                                ? '1 earlier attempt before this check'
-                                : `${check.attempts} earlier attempts before this check`
+                            register.movementsSinceCheck === 1
+                                ? '1 movement'
+                                : `${register.movementsSinceCheck} movements`
                         }}
+                        since the last check.
+                        <template v-if="register.blind"
+                            >Count what is physically on hand at this branch.
+                            The register's balance appears after you record your
+                            count.</template
+                        >
+                        <template v-else
+                            >Count what is physically on hand at this branch and
+                            compare it with the register:
+                            <span
+                                class="font-medium text-foreground tabular-nums"
+                                >{{ register.balanceNow }}
+                                {{ register.sku.stockUnit }}</span
+                            >.</template
+                        >
                     </p>
                     <p
-                        v-if="check.ledger === null"
-                        class="text-muted-foreground"
+                        v-if="ownReasonNeeded"
+                        class="text-sm text-muted-foreground"
+                        data-testid="cd-own-reason-needed"
                     >
-                        Quantities shown after your count.
+                        Your count differs from the register. Add the reason
+                        under Earlier checks. Recording it did not change stock;
+                        correct stock with a governed stock count.
                     </p>
-                    <p v-else class="tabular-nums">
-                        Register {{ check.ledger }} · counted
-                        {{ check.counted }} {{ register.sku.stockUnit }} ·
-                        {{ difference(check.difference) }}
-                    </p>
-                    <p v-if="check.reason" class="text-muted-foreground">
-                        {{ reasons[check.reason] ?? check.reason
-                        }}<template v-if="check.note"
-                            >: {{ check.note }}</template
-                        >
+                    <p
+                        v-if="register.checkBlockedReason"
+                        class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
+                        data-testid="cd-check-blocked"
+                    >
+                        <!-- CL3 (Daniel): the blocker named with a dot and a word, where the count would be. -->
+                        <span
+                            class="mb-1 flex items-center gap-1.5 font-semibold"
+                            ><span
+                                class="size-1.5 rounded-full bg-current"
+                                aria-hidden="true"
+                            ></span
+                            >{{
+                                register.controlled
+                                    ? 'Needs another checker'
+                                    : 'Read only'
+                            }}</span
+                        >{{ register.checkBlockedReason }}
                     </p>
                     <form
-                        v-if="check.canAddReason"
-                        class="max-w-xl space-y-3 border-t pt-3"
+                        v-else-if="register.can.check"
+                        class="space-y-3"
                         novalidate
-                        data-testid="cd-add-reason"
-                        @submit.prevent="submitReason(check)"
+                        @submit.prevent="submit"
                     >
                         <p
-                            v-if="reasonFormError"
+                            v-if="waitingReason"
+                            class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
+                            data-testid="cd-earlier-reason-waiting"
+                        >
+                            Check {{ waitingReason.sequence }} differs from the
+                            register and still waits for its reason from the
+                            person who recorded it. You can still record your
+                            check.
+                        </p>
+                        <p
+                            v-if="formError"
                             role="alert"
                             class="text-sm text-destructive"
                         >
-                            {{ reasonFormError }}
+                            {{ formError }}
                         </p>
-                        <label class="block text-sm font-medium" for="cd-reason"
-                            >Reason for the difference</label
+                        <label
+                            class="block text-sm font-medium"
+                            for="cd-counted"
+                            >Quantity counted ({{
+                                register.sku.stockUnit
+                            }})</label
                         >
-                        <select
-                            id="cd-reason"
-                            v-model="reasonForm.reason"
-                            class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
-                            :aria-invalid="
-                                reasonErrors.reason ? 'true' : undefined
-                            "
-                            :aria-describedby="
-                                reasonErrors.reason
-                                    ? 'cd-reason-error'
-                                    : undefined
-                            "
-                        >
-                            <option value="" disabled>Choose a reason</option>
-                            <option
-                                v-for="(label, value) in reasons"
-                                :key="value"
-                                :value="value"
-                            >
-                                {{ label }}
-                            </option>
-                        </select>
-                        <InputError
-                            id="cd-reason-error"
-                            :message="reasonErrors.reason"
-                        />
-                        <label class="block text-sm font-medium" for="cd-note"
-                            >Note{{
-                                reasonForm.reason === 'other'
-                                    ? ''
-                                    : ' (optional)'
-                            }}</label
-                        >
-                        <p
-                            id="cd-note-hint"
-                            class="text-sm text-muted-foreground"
-                        >
-                            Do not enter patient or prescriber details.
-                        </p>
                         <Input
-                            id="cd-note"
-                            v-model="reasonForm.note"
-                            maxlength="200"
-                            class="min-h-11"
-                            :aria-invalid="
-                                reasonErrors.note ? 'true' : undefined
-                            "
+                            id="cd-counted"
+                            v-model="form.counted"
+                            inputmode="decimal"
+                            autocomplete="off"
+                            class="min-h-11 max-w-xs"
+                            :aria-invalid="errors.counted ? 'true' : undefined"
                             :aria-describedby="
-                                reasonErrors.note
-                                    ? 'cd-note-hint cd-note-error'
-                                    : 'cd-note-hint'
+                                errors.counted ? 'cd-counted-error' : undefined
                             "
                         />
                         <InputError
-                            id="cd-note-error"
-                            :message="reasonErrors.note"
+                            id="cd-counted-error"
+                            :message="errors.counted"
                         />
                         <p class="text-sm text-muted-foreground">
-                            The reason is added once and cannot be changed.
+                            Recording your count never changes stock. If it
+                            differs from the register, you add the reason next.
                         </p>
                         <Button
                             type="submit"
+                            :variant="ownReasonNeeded ? 'outline' : 'default'"
                             class="min-h-11 w-full lg:min-h-9 lg:w-auto"
-                            :disabled="reasonBusy"
-                            >Add reason</Button
+                            :disabled="busy"
+                            >Record check</Button
                         >
                     </form>
+                </section>
+
+                <section aria-labelledby="cd-checks-heading" class="space-y-3">
+                    <h2 id="cd-checks-heading" class="text-lg font-semibold">
+                        Earlier checks
+                    </h2>
                     <p
-                        v-else-if="check.reasonNeeded"
-                        class="text-muted-foreground"
-                        data-testid="cd-reason-waiting"
+                        v-if="!register.checks.length"
+                        class="text-sm text-muted-foreground"
                     >
-                        The person who recorded this check adds the reason.
+                        This register has not been checked yet.
                     </p>
-                </li>
-            </ul>
-        </section>
+                    <ul v-else class="space-y-2" aria-label="Earlier checks">
+                        <li
+                            v-for="check in register.checks"
+                            :key="check.publicId"
+                            class="space-y-1 rounded-xl bg-card p-4 text-sm shadow-card"
+                        >
+                            <div class="flex flex-wrap items-center gap-2">
+                                <StatusBadge
+                                    :status="check.outcome"
+                                    :label="
+                                        check.outcome === 'matches'
+                                            ? 'Matches'
+                                            : check.reasonNeeded
+                                              ? 'Difference: reason needed'
+                                              : 'Differs'
+                                    "
+                                    :tone="
+                                        check.outcome === 'matches'
+                                            ? 'success'
+                                            : 'warning'
+                                    "
+                                />
+                                <span
+                                    >{{ check.checkedOn }} ·
+                                    {{ check.checkedBy }}</span
+                                >
+                            </div>
+                            <!-- STK-40: refused "differs" tries before this check, so guessing is visible to whoever reads it. -->
+                            <p
+                                v-if="check.attempts > 0"
+                                class="text-muted-foreground"
+                                data-testid="cd-earlier-attempts"
+                            >
+                                {{
+                                    check.attempts === 1
+                                        ? '1 earlier attempt before this check'
+                                        : `${check.attempts} earlier attempts before this check`
+                                }}
+                            </p>
+                            <p
+                                v-if="check.ledger === null"
+                                class="text-muted-foreground"
+                            >
+                                Quantities shown after your count.
+                            </p>
+                            <p v-else class="tabular-nums">
+                                Register {{ check.ledger }} · counted
+                                {{ check.counted }}
+                                {{ register.sku.stockUnit }} ·
+                                {{ difference(check.difference) }}
+                            </p>
+                            <p
+                                v-if="check.reason"
+                                class="text-muted-foreground"
+                            >
+                                {{ reasons[check.reason] ?? check.reason
+                                }}<template v-if="check.note"
+                                    >: {{ check.note }}</template
+                                >
+                            </p>
+                            <form
+                                v-if="check.canAddReason"
+                                class="space-y-3 border-t pt-3"
+                                novalidate
+                                data-testid="cd-add-reason"
+                                @submit.prevent="submitReason(check)"
+                            >
+                                <p
+                                    v-if="reasonFormError"
+                                    role="alert"
+                                    class="text-sm text-destructive"
+                                >
+                                    {{ reasonFormError }}
+                                </p>
+                                <label
+                                    class="block text-sm font-medium"
+                                    for="cd-reason"
+                                    >Reason for the difference</label
+                                >
+                                <select
+                                    id="cd-reason"
+                                    v-model="reasonForm.reason"
+                                    class="min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
+                                    :aria-invalid="
+                                        reasonErrors.reason ? 'true' : undefined
+                                    "
+                                    :aria-describedby="
+                                        reasonErrors.reason
+                                            ? 'cd-reason-error'
+                                            : undefined
+                                    "
+                                >
+                                    <option value="" disabled>
+                                        Choose a reason
+                                    </option>
+                                    <option
+                                        v-for="(label, value) in reasons"
+                                        :key="value"
+                                        :value="value"
+                                    >
+                                        {{ label }}
+                                    </option>
+                                </select>
+                                <InputError
+                                    id="cd-reason-error"
+                                    :message="reasonErrors.reason"
+                                />
+                                <label
+                                    class="block text-sm font-medium"
+                                    for="cd-note"
+                                    >Note{{
+                                        reasonForm.reason === 'other'
+                                            ? ''
+                                            : ' (optional)'
+                                    }}</label
+                                >
+                                <p
+                                    id="cd-note-hint"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    Do not enter patient or prescriber details.
+                                </p>
+                                <Input
+                                    id="cd-note"
+                                    v-model="reasonForm.note"
+                                    maxlength="200"
+                                    class="min-h-11"
+                                    :aria-invalid="
+                                        reasonErrors.note ? 'true' : undefined
+                                    "
+                                    :aria-describedby="
+                                        reasonErrors.note
+                                            ? 'cd-note-hint cd-note-error'
+                                            : 'cd-note-hint'
+                                    "
+                                />
+                                <InputError
+                                    id="cd-note-error"
+                                    :message="reasonErrors.note"
+                                />
+                                <p class="text-sm text-muted-foreground">
+                                    The reason is added once and cannot be
+                                    changed.
+                                </p>
+                                <Button
+                                    type="submit"
+                                    class="min-h-11 w-full lg:min-h-9 lg:w-auto"
+                                    :disabled="reasonBusy"
+                                    >Add reason</Button
+                                >
+                            </form>
+                            <p
+                                v-else-if="check.reasonNeeded"
+                                class="text-muted-foreground"
+                                data-testid="cd-reason-waiting"
+                            >
+                                The person who recorded this check adds the
+                                reason.
+                            </p>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </div>
     </main>
 </template>

@@ -62,7 +62,7 @@ test('AUTO-1: the reason is asked only for a doctor other than the one Auto woul
         page.indexOf('for="assigned-doctor"') <
             page.indexOf('id="doctor-override-reason"') &&
             page.indexOf('id="doctor-override-reason"') <
-                page.indexOf('4. Visit Reason'),
+                page.indexOf('<VisitReasonPicker'),
     );
     assert.match(page, /This doctor has no room today/);
     assert.match(
@@ -85,7 +85,8 @@ test('AUTO-1: only the Director section on Registration settings switches it, pe
     assert.match(page, /Unsaved change\. Press Save to keep it\./);
     assert.match(page, /router\.on\('before'/);
     assert.match(page, /beforeunload/);
-    assert.match(page, /size-4 accent-primary/);
+    // Clean Look: the checkbox became the shared Switch bound to the same field.
+    assert.match(page, /size-4 accent-primary|autoForm\.enabled = \$event/);
 });
 
 test('AUTO-1: the visit option type carries free and waiting only', () => {

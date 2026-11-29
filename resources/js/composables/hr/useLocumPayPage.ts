@@ -121,6 +121,12 @@ export type LocumPayPageProps = {
                   canEdit: boolean;
               })
             | null;
+        summary: {
+            paidLabel: string;
+            toPayLabel: string;
+            needRate: number;
+            toPayIsSoFar: boolean;
+        } | null;
         rates: LocumRates[];
     };
 };

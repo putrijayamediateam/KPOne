@@ -30,6 +30,16 @@ const props = defineProps<{
         payLaterDue?: Record<string, string>;
         /** BIL-26: visit numbers on this page whose invoice must be reviewed before settlement. */
         reviewRequired?: string[];
+        paidThisWeekSen?: number;
+        // CL3 (demo BillsToCollect detail): beside the rows, by visit number.
+        details?: Record<
+            string,
+            {
+                doctor: string | null;
+                approvedBy: string | null;
+                paidSen: number;
+            }
+        >;
         data: Array<{
             patientName: string;
             patientNumber: string;
@@ -47,6 +57,8 @@ const props = defineProps<{
 }>();
 
 // BIL-23: money due now on a completed visit (after a receipt correction) and what the bill still owes in all.
+const detailOf = (row: { visitNumber: string }) =>
+    props.collections.details?.[row.visitNumber];
 const dueNowOf = (row: { visitNumber: string }) =>
     props.collections.dueNow?.[row.visitNumber] ?? 0;
 const owedOf = (row: { visitNumber: string; remainingSen: number }) =>
@@ -82,7 +94,7 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
         </PageHeader>
 
         <section
-            class="grid gap-3 sm:grid-cols-2"
+            class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
             data-testid="pay-later-totals"
         >
             <div class="rounded-xl border bg-card p-4">
@@ -111,21 +123,50 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                     {{ collections.all.overdueCount === 1 ? 'bill' : 'bills' }}
                 </p>
             </div>
+            <!-- CL3 (owner decision 29 Nov 2026): pay-later money received since Monday, less reversals. -->
+            <div
+                v-if="collections.paidThisWeekSen !== undefined"
+                class="rounded-xl border bg-card p-4"
+                data-testid="pay-later-paid-this-week"
+            >
+                <p class="text-xs text-muted-foreground">
+                    Pay later received this week
+                </p>
+                <p
+                    class="mt-1 text-2xl font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                >
+                    {{ myr(collections.paidThisWeekSen) }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    Since Monday, less reversals
+                </p>
+            </div>
         </section>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                    type="checkbox"
-                    :checked="collections.overdueOnly"
-                    data-testid="overdue-only"
-                    @change="
-                        visit(1, ($event.target as HTMLInputElement).checked)
-                    "
-                />
-                Show only bills past their due date
-            </label>
-            <p class="text-xs text-muted-foreground">
+        <!-- CL3 (demo BillsToCollect): the due-date filter and "About this list" as two cards above the list. -->
+        <div
+            class="grid gap-3 lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)]"
+            data-testid="pay-later-filters"
+        >
+            <div class="rounded-xl border bg-card px-4 py-2">
+                <label class="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                        type="checkbox"
+                        :checked="collections.overdueOnly"
+                        data-testid="overdue-only"
+                        @change="
+                            visit(
+                                1,
+                                ($event.target as HTMLInputElement).checked,
+                            )
+                        "
+                    />
+                    Show only bills past their due date
+                </label>
+            </div>
+            <p
+                class="rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground"
+            >
                 Open the patient's billing page to record the payment. This list
                 does not record anything. Due now is money that should have been
                 paid at the visit; it counts from the visit day. A payment pays
@@ -271,6 +312,29 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                             }}
                         </dd>
                     </div>
+                    <div
+                        v-if="detailOf(row)?.approvedBy"
+                        class="flex flex-wrap justify-between gap-x-3"
+                    >
+                        <dt class="text-muted-foreground">Approved by</dt>
+                        <dd>{{ detailOf(row)?.approvedBy }}</dd>
+                    </div>
+                    <div
+                        v-if="detailOf(row)?.doctor"
+                        class="flex flex-wrap justify-between gap-x-3"
+                    >
+                        <dt class="text-muted-foreground">Doctor</dt>
+                        <dd>{{ detailOf(row)?.doctor }}</dd>
+                    </div>
+                    <div
+                        v-if="detailOf(row)"
+                        class="flex flex-wrap justify-between gap-x-3"
+                    >
+                        <dt class="text-muted-foreground">Paid so far</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(detailOf(row)?.paidSen ?? 0) }}
+                        </dd>
+                    </div>
                 </dl>
                 <ActionLink
                     :href="row.url"
@@ -330,6 +394,11 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                                 class="block font-mono text-xs text-muted-foreground"
                                 >{{ row.invoiceNumber }}</span
                             >
+                            <span
+                                v-if="detailOf(row)?.doctor"
+                                class="block text-xs text-muted-foreground"
+                                >{{ detailOf(row)?.doctor }}</span
+                            >
                         </td>
                         <td class="whitespace-nowrap">{{ row.visitDate }}</td>
                         <td class="whitespace-nowrap">
@@ -351,6 +420,12 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                             {{
                                 row.approvedSen > 0 ? myr(row.approvedSen) : '–'
                             }}
+                            <span
+                                v-if="detailOf(row)?.approvedBy"
+                                class="block text-xs whitespace-normal text-muted-foreground"
+                                >Approved by
+                                {{ detailOf(row)?.approvedBy }}</span
+                            >
                         </td>
                         <td class="text-right whitespace-nowrap tabular-nums">
                             {{
@@ -393,6 +468,12 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                                     before collecting.</span
                                 >
                             </span>
+                            <span
+                                v-if="detailOf(row)"
+                                class="block text-xs font-normal text-muted-foreground"
+                                >Paid so far
+                                {{ myr(detailOf(row)?.paidSen ?? 0) }}</span
+                            >
                         </td>
                         <td class="text-right">
                             <ActionLink

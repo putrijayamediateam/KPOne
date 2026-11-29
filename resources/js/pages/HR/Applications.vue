@@ -369,11 +369,15 @@ const {
                         : 'The public form is off, so no applications arrive yet.'
                 "
             />
-            <ul v-else class="flex flex-col gap-2">
+            <ul
+                v-else
+                class="divide-y overflow-hidden rounded-xl border bg-card"
+            >
                 <li
                     v-for="row in list.rows"
                     :key="row.id"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"
+                    class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    :class="viewing?.id === row.id ? 'bg-primary/10' : ''"
                     data-test="application-row"
                 >
                     <div class="min-w-0">

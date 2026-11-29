@@ -2,7 +2,7 @@
 // HR-15b /hr/open-shifts: a linked locum sees open shifts at their branches and asks for one; the Director and HR
 // Manager post shifts and confirm one locum, which adds the shift to the branch's next draft roster week.
 import { Head } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import FreeTimes from '@/components/hr/open-shifts/FreeTimes.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
@@ -60,6 +60,16 @@ const description = computed(() =>
         : props.openShifts.canManage
           ? 'Post shifts that need a locum. Locums ask; you choose one, and the shift joins the next draft roster for that week.'
           : 'Shifts the clinic needs covered at your branches. Ask for one; HR chooses who takes it.',
+);
+
+// Clean Look: managers see the shifts as a list with one shift open beside it. Selection is browser-only; every action
+// calls the same dialogs and routes. After a change the first shift opens when the chosen one is gone.
+const selectedShiftId = ref<string | number | null>(null);
+const selectedShift = computed(
+    () =>
+        managed.value.find((s) => s.id === selectedShiftId.value) ??
+        managed.value[0] ??
+        null,
 );
 </script>
 
@@ -217,41 +227,69 @@ const description = computed(() =>
                         : 'Use Post an open shift when a shift needs a locum.'
                 "
             />
-            <ul
+            <div
                 v-else
-                class="flex flex-col gap-3"
-                data-test="open-shift-managed"
+                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
             >
-                <li
-                    v-for="s in managed"
-                    :key="s.id"
+                <ul
+                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    data-test="open-shift-managed"
+                    aria-label="Shifts"
+                >
+                    <li v-for="s in managed" :key="s.id">
+                        <button
+                            type="button"
+                            class="flex min-h-14 w-full items-center justify-between gap-3 rounded-[10px] px-3 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedShift?.id === s.id
+                                    ? 'bg-primary/10'
+                                    : ''
+                            "
+                            :aria-pressed="selectedShift?.id === s.id"
+                            @click="selectedShiftId = s.id"
+                        >
+                            <span class="flex min-w-0 flex-col">
+                                <span class="truncate text-sm font-medium">{{
+                                    s.when
+                                }}</span>
+                                <span
+                                    class="truncate text-[12.5px] text-muted-foreground"
+                                    >{{ s.branch }} · {{ s.roleLabel }}</span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <article
+                    v-if="selectedShift"
+                    :key="selectedShift.id"
                     class="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto]"
                 >
                     <div class="min-w-0">
                         <p
                             class="flex flex-wrap items-center gap-2 font-medium"
                         >
-                            <span>{{ s.when }}</span>
+                            <span>{{ selectedShift.when }}</span>
                             <StatusBadge
-                                :status="s.status"
+                                :status="selectedShift.status"
                                 :label="
-                                    s.status === 'open'
+                                    selectedShift.status === 'open'
                                         ? 'Open'
-                                        : s.needsPosting
+                                        : selectedShift.needsPosting
                                           ? 'Needs posting again'
-                                          : s.status === 'filled'
+                                          : selectedShift.status === 'filled'
                                             ? 'Filled'
                                             : 'Withdrawn'
                                 "
                                 :tone="
-                                    s.needsPosting
+                                    selectedShift.needsPosting
                                         ? 'warning'
-                                        : shiftTone(s.status)
+                                        : shiftTone(selectedShift.status)
                                 "
                             />
                         </p>
                         <p
-                            v-if="s.needsPosting"
+                            v-if="selectedShift.needsPosting"
                             class="text-sm text-muted-foreground"
                             data-test="open-shift-needs-posting"
                         >
@@ -260,15 +298,17 @@ const description = computed(() =>
                             needed.
                         </p>
                         <p class="text-sm text-muted-foreground">
-                            {{ s.branch }} · {{ s.sessionLabel }} ·
-                            {{ s.roleLabel }}
-                            <template v-if="s.breakMinutes">
-                                · {{ s.breakMinutes }} min break</template
+                            {{ selectedShift.branch }} ·
+                            {{ selectedShift.sessionLabel }} ·
+                            {{ selectedShift.roleLabel }}
+                            <template v-if="selectedShift.breakMinutes">
+                                · {{ selectedShift.breakMinutes }} min
+                                break</template
                             >
                         </p>
                     </div>
                     <p
-                        v-if="s.asks.length === 0"
+                        v-if="selectedShift.asks.length === 0"
                         class="text-sm text-muted-foreground sm:col-span-2"
                     >
                         No locum has asked yet.
@@ -278,7 +318,7 @@ const description = computed(() =>
                         class="flex flex-col divide-y rounded-lg border sm:col-span-2"
                     >
                         <li
-                            v-for="a in s.asks"
+                            v-for="a in selectedShift.asks"
                             :key="a.id"
                             class="flex flex-col gap-2 p-3 text-sm sm:flex-row sm:items-center sm:justify-between"
                             data-test="open-shift-ask-row"
@@ -300,19 +340,20 @@ const description = computed(() =>
                             </div>
                             <div
                                 v-if="
-                                    a.status === 'asked' && s.status === 'open'
+                                    a.status === 'asked' &&
+                                    selectedShift.status === 'open'
                                 "
                                 class="flex flex-wrap gap-2"
                             >
                                 <Button
                                     variant="outline"
                                     class="max-lg:min-h-11"
-                                    :disabled="a.own || s.started"
+                                    :disabled="a.own || selectedShift.started"
                                     :aria-label="`Confirm ${a.locum}`"
                                     data-test="open-shift-confirm"
                                     @click="
                                         confirming.ask = a;
-                                        confirming.shift = s;
+                                        confirming.shift = selectedShift;
                                     "
                                     >Confirm</Button
                                 >
@@ -332,8 +373,8 @@ const description = computed(() =>
                             <p
                                 v-if="
                                     a.status === 'asked' &&
-                                    s.status === 'open' &&
-                                    (a.own || s.started)
+                                    selectedShift.status === 'open' &&
+                                    (a.own || selectedShift.started)
                                 "
                                 class="text-xs text-muted-foreground"
                             >
@@ -346,16 +387,16 @@ const description = computed(() =>
                         </li>
                     </ul>
                     <Button
-                        v-if="s.status === 'open'"
+                        v-if="selectedShift.status === 'open'"
                         variant="outline"
                         class="max-lg:min-h-11 sm:col-start-2 sm:row-start-1 sm:self-start"
-                        :aria-label="`Withdraw the shift on ${s.when}`"
+                        :aria-label="`Withdraw the shift on ${selectedShift.when}`"
                         data-test="open-shift-withdraw"
-                        @click="withdrawing.shift = s"
+                        @click="withdrawing.shift = selectedShift"
                         >Withdraw shift</Button
                     >
-                </li>
-            </ul>
+                </article>
+            </div>
         </template>
 
         <!-- Confirm one locum -->

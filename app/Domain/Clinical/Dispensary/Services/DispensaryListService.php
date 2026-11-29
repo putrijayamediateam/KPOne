@@ -7,10 +7,13 @@ use App\Domain\Clinical\Dispensary\Labels\DrugLabelService;
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
+use App\Domain\Clinical\Models\PatientAllergyProfile;
+use App\Domain\Clinical\Models\PatientAllergyRecord;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\QueueNumberFormat;
+use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -36,8 +39,18 @@ final class DispensaryListService
 
     public function __construct(private BranchAccessService $branches) {}
 
-    /** @return array<string, mixed> */
-    public function page(User $actor, string $tab, int $page, string $search): array
+    /** CL3 (demo Pharmacy): the Type filter. */
+    public const TYPES = [DispensaryCase::TYPE_CONSULTATION, DispensaryCase::TYPE_OTC];
+
+    /**
+     * CL3 adds, read only and narrowing the rows like the search does (the tab counts stay whole): a Type filter
+     * (consultation or OTC), a Doctor filter (the visit's assigned doctor, from the doctors on this tab's cases), and
+     * each row's details: how the patient came, the allergy profile (status and active allergen names, as the case
+     * page shows them) and the medicines given on the latest handoff with their quantity.
+     *
+     * @return array<string, mixed>
+     */
+    public function page(User $actor, string $tab, int $page, string $search, string $type = '', string $doctor = ''): array
     {
         $branch = $this->branches->activeBranch($actor);
         abort_unless($branch !== null && DispensaryDirectoryService::canView($actor), 404);
@@ -50,9 +63,20 @@ final class DispensaryListService
             $counts[$name] = $this->tabQuery($actor, $branch, $name, $from, $to)->count();
         }
 
+        $type = in_array($type, self::TYPES, true) ? $type : '';
+        $doctorOptions = $this->doctorOptions($this->tabQuery($actor, $branch, $tab, $from, $to));
+        $doctorId = ctype_digit($doctor) && array_key_exists((int) $doctor, $doctorOptions) ? (int) $doctor : null;
+
         $query = $this->tabQuery($actor, $branch, $tab, $from, $to);
         $this->search($query, $search);
-        $query->with(['visit.patient:id,patient_number,full_name', 'visit.assignedDoctor:id,name', 'handoffs' => fn ($q) => $q->orderByDesc('attempt_number')->withCount(['items as given_count' => fn ($i) => $i->where('status', '!=', DispensaryItem::STATUS_NOT_DISPENSED)])]);
+        if ($type !== '') {
+            $query->where('case_type', $type);
+        }
+        if ($doctorId !== null) {
+            $query->whereHas('visit', fn ($q) => $q->where('assigned_doctor_user_id', $doctorId));
+        }
+        $query->with(['visit.patient:id,patient_number,full_name', 'visit.assignedDoctor:id,name', 'handoffs' => fn ($q) => $q->reorder('attempt_number', 'desc')->withCount(['items as given_count' => fn ($i) => $i->where('status', '!=', DispensaryItem::STATUS_NOT_DISPENSED)])
+            ->with(['items' => fn ($i) => $i->where('status', '!=', DispensaryItem::STATUS_NOT_DISPENSED)->orderBy('id')->select(['id', 'dispensary_handoff_id', 'medicine_name_snapshot', 'strength_snapshot', 'unit_snapshot', 'quantity_ordered', 'quantity_dispensed', 'status'])])]);
         $tab === self::TAB_DONE ? $query->orderByDesc('completed_at')->orderByDesc('id') : $query->orderBy('received_at')->orderBy('id');
         // A refresh can move cases between tabs; a page past the end falls back to the last page.
         $lastPage = max(1, (int) ceil((clone $query)->count() / self::PER_PAGE));
@@ -60,6 +84,7 @@ final class DispensaryListService
 
         $cases = $paginator->getCollection();
         $numbers = $this->queueNumbers(array_values($cases->map(fn (DispensaryCase $case): int => (int) $case->visit_id)->all()));
+        $allergies = $this->allergies($actor, array_values($cases->map(fn (DispensaryCase $case): int => (int) $case->visit->patient_id)->unique()->all()));
         $mayPrint = $actor->can(DrugLabelService::PERMISSION);
         $mayPreview = $mayPrint || $actor->can(DrugLabelService::VIEW_PERMISSION);
         $now = now()->utc();
@@ -68,9 +93,13 @@ final class DispensaryListService
             'branchName' => $branch->name,
             'tab' => $tab,
             'search' => $search,
+            'type' => $type,
+            'doctor' => $doctorId === null ? '' : (string) $doctorId,
+            'doctors' => array_map(fn (int $id, string $name): array => ['id' => (string) $id, 'name' => $name], array_keys($doctorOptions), array_values($doctorOptions)),
             'counts' => $counts,
             'canPrintLabels' => $mayPrint,
-            'rows' => $cases->map(function (DispensaryCase $case) use ($numbers, $branch, $mayPrint, $mayPreview, $now): array {
+            'rows' => $cases->map(function (DispensaryCase $case) use ($numbers, $allergies, $branch, $mayPrint, $mayPreview, $now): array {
+                // The latest handoff: the relation sorts attempts ascending, so the eager load uses reorder() above.
                 $handoff = $case->handoffs->first();
                 $received = CarbonImmutable::parse($case->received_at);
                 $completed = $case->completed_at === null ? null : CarbonImmutable::parse($case->completed_at);
@@ -93,12 +122,71 @@ final class DispensaryListService
                     // A finished case's labels: the CA reprints from the preview; the doctor's preview is view only.
                     'labelUrl' => $labels ? route('dispensary.labels', $case) : null,
                     'labelAction' => $labels ? ($mayPrint ? 'reprint' : 'view') : null,
+                    'details' => [
+                        'allergyStatus' => $allergies[$case->visit->patient_id]['status'] ?? PatientAllergyProfile::STATUS_UNKNOWN,
+                        'allergies' => $allergies[$case->visit->patient_id]['names'] ?? [],
+                        'items' => ($handoff->items ?? collect())->map(fn (DispensaryItem $item): array => [
+                            'name' => trim($item->medicine_name_snapshot.' '.($item->strength_snapshot ?? '')),
+                            'quantity' => $this->quantity($item->quantity_dispensed ?? $item->quantity_ordered),
+                            'unit' => $item->unit_snapshot,
+                        ])->values()->all(),
+                    ],
                 ];
             })->values()->all(),
             'total' => $paginator->total(),
             'page' => $paginator->currentPage(),
             'lastPage' => $paginator->lastPage(),
         ];
+    }
+
+    /**
+     * The doctors assigned to this tab's cases at the branch (id => name), for the Doctor filter.
+     *
+     * @param  Builder<DispensaryCase>  $tabQuery
+     * @return array<int, string>
+     */
+    private function doctorOptions(Builder $tabQuery): array
+    {
+        $ids = Visit::query()->whereIn('id', (clone $tabQuery)->select('visit_id'))
+            ->whereNotNull('assigned_doctor_user_id')->distinct()->pluck('assigned_doctor_user_id');
+
+        return User::query()->whereIn('id', $ids)->orderBy('name')->pluck('name', 'id')->map(fn ($name): string => (string) $name)->all();
+    }
+
+    /**
+     * Each patient's allergy status and active allergen names, as the case page reads them (organisation scope).
+     *
+     * @param  list<int>  $patientIds
+     * @return array<int, array{status: string, names: list<string>}>
+     */
+    private function allergies(User $actor, array $patientIds): array
+    {
+        if ($patientIds === []) {
+            return [];
+        }
+        $profiles = PatientAllergyProfile::query()->where('organisation_id', $actor->organisation_id)->whereIn('patient_id', $patientIds)->get(['id', 'patient_id', 'status']);
+        $names = PatientAllergyRecord::query()->whereIn('patient_allergy_profile_id', $profiles->pluck('id'))->where('status', PatientAllergyRecord::STATUS_ACTIVE)->orderBy('id')
+            ->get(['patient_allergy_profile_id', 'allergen_text'])->groupBy('patient_allergy_profile_id');
+        $out = [];
+        foreach ($profiles as $profile) {
+            $list = [];
+            foreach ($names->get($profile->id) ?? [] as $record) {
+                $list[] = (string) $record->allergen_text;
+            }
+            $out[(int) $profile->patient_id] = ['status' => (string) $profile->status, 'names' => $list];
+        }
+
+        return $out;
+    }
+
+    /** "2.000" → "2", "2.500" → "2.5"; null stays null. */
+    private function quantity(mixed $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return rtrim(rtrim((string) $value, '0'), '.');
     }
 
     /** @return Builder<DispensaryCase> */
@@ -146,12 +234,13 @@ final class DispensaryListService
     }
 
     /**
-     * The A-/B- number of each visit, from the same queue records the Registration board shows.
+     * The A-/B- number of each visit, from the same queue records the Registration board shows. Also used by the
+     * "Waiting for doctor's check" list (CL3), so both pages show the same number.
      *
      * @param  list<int>  $visitIds
      * @return array<int, string>
      */
-    private function queueNumbers(array $visitIds): array
+    public function queueNumbers(array $visitIds): array
     {
         if ($visitIds === []) {
             return [];

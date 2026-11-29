@@ -166,9 +166,9 @@ watch(
 );
 </script>
 <template>
-    <details class="min-w-0 rounded-[10px] bg-card-quiet p-3">
+    <details class="min-w-0 rounded-[10px] border border-border bg-card p-3.5">
         <summary class="min-h-11 cursor-pointer py-3 font-medium">
-            Split lots and delivery exceptions
+            Split lots and exceptions
         </summary>
         <p class="mb-3 text-sm text-muted-foreground">
             A real future expiry and delivery reference are required. Enter SKU
@@ -195,13 +195,13 @@ watch(
                 v-for="(line, index) in form.lines"
                 :id="`receiving-line-${line.line_public_id}`"
                 :key="line.line_public_id"
-                class="min-w-0 space-y-3 rounded-[10px] border bg-card p-3"
+                class="min-w-0 space-y-3 rounded-[10px] bg-card-quiet p-3.5"
                 :class="{
                     'border-2 border-primary':
                         scannedLine === line.line_public_id,
                 }"
             >
-                <legend class="max-w-full px-1 text-sm wrap-anywhere">
+                <legend class="max-w-full px-1 font-medium wrap-anywhere">
                     {{ row.lines[index].sku }}
                     <span
                         v-if="scannedLine === line.line_public_id"
@@ -250,9 +250,11 @@ watch(
                     <div
                         v-for="(entry, number) in line.lots"
                         :key="number"
-                        class="grid min-w-0 gap-2 rounded-[10px] border p-3 sm:grid-cols-2"
+                        class="grid min-w-0 gap-2.5 rounded-[10px] bg-card p-3 sm:grid-cols-2 2xl:grid-cols-3"
                     >
-                        <p class="font-medium sm:col-span-2">
+                        <p
+                            class="text-[12.5px] font-semibold text-muted-foreground sm:col-span-2 2xl:col-span-3"
+                        >
                             Lot {{ number + 1 }}
                         </p>
                         <label class="grid gap-2 text-[13px] font-medium"
@@ -340,7 +342,7 @@ watch(
                     </div>
                     <button
                         type="button"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        class="inline-flex min-h-11 w-full items-center justify-center rounded-[10px] border border-dashed border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                         :disabled="line.lots.length >= 20"
                         @click="line.lots.push(lot())"
                     >

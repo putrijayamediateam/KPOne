@@ -27,10 +27,27 @@ final class MyRoutineService
 
     public const RESTORE_DAYS = 7;
 
+    /**
+     * Starter suggestions per role (CL3, owner decision 29 Nov): wording taken from the Clean Look demo's CA routine, offered as items a
+     * person may add with one tap. Nothing is created for them, and an item already on the list is not offered again.
+     *
+     * @var array<string, list<string>>
+     */
+    public const SUGGESTIONS = [
+        'ca' => [
+            'Opening checks',
+            'Count the opening float',
+            'Fridge reading, morning',
+            'Check the shelf for items about to expire',
+            'Fridge reading, afternoon',
+            'Closing cash count',
+        ],
+    ];
+
     public function __construct(private BranchAccessService $branches, private AuditRecorder $audit) {}
 
     /**
-     * @return array{date: string, lockVersion: int, items: list<array{id: string, title: string, done: bool}>, done: int, total: int, removed: list<array{id: string, title: string}>, max: int}
+     * @return array{date: string, lockVersion: int, items: list<array{id: string, title: string, done: bool}>, done: int, total: int, removed: list<array{id: string, title: string}>, max: int, suggestions: list<string>}
      */
     public function page(User $actor): array
     {
@@ -55,7 +72,31 @@ final class MyRoutineService
             'total' => count($rows),
             'removed' => $removed,
             'max' => self::MAX_ITEMS,
+            'suggestions' => $this->suggestions($actor, array_column($rows, 'title')),
         ];
+    }
+
+    /**
+     * The starter items this person's role may be offered, left out when the list is full or the item is already on it (compared as the
+     * add compares titles: trimmed and ignoring case).
+     *
+     * @param  list<string>  $titles
+     * @return list<string>
+     */
+    private function suggestions(User $actor, array $titles): array
+    {
+        if (count($titles) >= self::MAX_ITEMS) {
+            return [];
+        }
+        $have = array_map(static fn (string $t): string => mb_strtolower(trim($t)), $titles);
+        $offered = [];
+        foreach (self::SUGGESTIONS as $role => $items) {
+            if ($actor->hasRole($role)) {
+                array_push($offered, ...$items);
+            }
+        }
+
+        return array_values(array_filter(array_unique($offered), static fn (string $t): bool => ! in_array(mb_strtolower($t), $have, true)));
     }
 
     /** @param array{title: string, lock_version: int, idempotency_key: string} $input */

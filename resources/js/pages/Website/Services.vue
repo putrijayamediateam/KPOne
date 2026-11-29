@@ -3,7 +3,11 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import ServiceDraftPreview from '@/components/website/ServiceDraftPreview.vue';
+import WebsiteNotice from '@/components/website/WebsiteNotice.vue';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
+import { formatDateTime } from '@/lib/presentation';
 import type {
     ServiceContent,
     ServiceRevision,
@@ -176,7 +180,33 @@ const inputClass =
             class="text-sm text-link underline-offset-4 hover:underline"
             >Clinic management</Link
         >
-        <PageHeader :title="title" />
+        <PageHeader
+            :title="
+                page.editing
+                    ? page.item?.title ||
+                      `New ${category ? 'category' : 'service'}` ||
+                      title
+                    : title
+            "
+            :description="page.editing ? title : 'Private website drafts'"
+        >
+            <template v-if="!blocked" #actions>
+                <Link
+                    v-if="page.canManage && !page.editing"
+                    :href="`${base}/create`"
+                    class="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground lg:min-h-9"
+                    >Create {{ category ? 'category' : 'service' }}</Link
+                >
+                <Button
+                    v-if="page.canManage && page.editing"
+                    type="submit"
+                    form="website-service-form"
+                    :disabled="form.processing || page.item?.archived"
+                    >Save {{ language.toUpperCase() }} draft</Button
+                >
+            </template>
+        </PageHeader>
+        <WebsiteSectionNav :current="category ? 'categories' : 'services'" />
         <p
             v-if="page.sharedReferencesDiverge"
             role="alert"
@@ -194,13 +224,13 @@ const inputClass =
             This FAQ links to an inactive or unavailable service. Clear or
             change its link and save; both languages will be updated together.
         </p>
-        <p class="rounded-[14px] bg-warning-wash p-4 text-sm text-warning">
+        <WebsiteNotice>
             Nothing is public yet. Private drafts only; no publishing or public
             URL. Manual content only, independent of clinical and pricing
             catalogues. Do not include patient data, personal testimonials
             naming patients or medical claims such as guaranteed cures. Price
             text is manual and is not verified or filled by KPOne.
-        </p>
+        </WebsiteNotice>
         <p v-if="blocked" role="status">
             Branch changed. Loaded drafts, parent, branch and gallery selections
             and history cleared. Reload to continue.
@@ -261,14 +291,13 @@ const inputClass =
                             v-model="filters.archived"
                             type="checkbox"
                         />Show archived</label
-                    ><Button type="submit">Apply filters</Button>
+                    ><Button
+                        type="submit"
+                        variant="outline"
+                        class="w-full sm:w-auto"
+                        >Apply filters</Button
+                    >
                 </form>
-                <Link
-                    v-if="page.canManage"
-                    :href="`${base}/create`"
-                    class="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground lg:min-h-9"
-                    >Create {{ category ? 'category' : 'service' }}</Link
-                >
                 <p
                     v-if="!page.items.length"
                     class="rounded-[14px] border bg-card p-6"
@@ -276,21 +305,57 @@ const inputClass =
                     No drafts yet. Content is entered manually; no catalogue or
                     old website import.
                 </p>
-                <ul class="space-y-3">
+                <ul
+                    class="divide-y overflow-hidden rounded-[14px] border bg-card"
+                >
                     <li
                         v-for="item in page.items"
                         :key="item.publicId"
-                        class="rounded-[14px] border bg-card p-4"
+                        class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3"
                     >
                         <Link
                             :href="`${base}/${item.publicId}`"
-                            class="font-semibold text-link underline-offset-4 hover:underline"
+                            class="basis-full font-semibold text-link underline-offset-4 hover:underline sm:flex-1 sm:basis-0"
                             >{{ item.title || 'Incomplete draft' }}</Link
                         >
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            {{ item.archived ? 'Archived' : 'Private draft' }} ·
-                            version {{ item.lockVersion }}
-                        </p>
+                        <span class="flex items-center gap-3">
+                            <span
+                                class="hidden text-[12.5px] text-muted-foreground sm:inline"
+                                >Version {{ item.lockVersion }}</span
+                            >
+                            <StatusBadge
+                                v-if="item.languages"
+                                :status="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'ready'
+                                        : 'incomplete'
+                                "
+                                :tone="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'success'
+                                        : 'warning'
+                                "
+                                :label="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'EN and BM ready'
+                                        : !item.languages.en.complete &&
+                                            !item.languages.bm.complete
+                                          ? 'EN and BM missing'
+                                          : item.languages.en.complete
+                                            ? 'BM missing'
+                                            : 'EN missing'
+                                "
+                            />
+                            <StatusBadge
+                                v-if="item.archived"
+                                status="archived"
+                                tone="neutral"
+                                label="Archived"
+                            />
+                        </span>
                     </li>
                 </ul>
                 <nav v-if="page.pages > 1" class="flex flex-wrap gap-3 text-sm">
@@ -326,21 +391,54 @@ const inputClass =
                 >
                     Archived. Revisions are retained. Unarchive before editing.
                 </p>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        v-for="lang in ['en', 'bm'] as const"
-                        :key="lang"
-                        :variant="language === lang ? 'default' : 'outline'"
-                        :disabled="form.isDirty || form.processing"
-                        @click="changeLanguage(lang)"
-                        >{{
-                            lang === 'en'
-                                ? 'English (EN)'
-                                : 'Bahasa Melayu (BM)'
-                        }}</Button
+                <div
+                    class="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border bg-card p-3"
+                >
+                    <div
+                        class="flex w-full min-w-0 gap-1 rounded-full bg-muted p-1 sm:inline-flex sm:w-auto"
+                        role="group"
+                        aria-label="Draft language"
+                    >
+                        <Button
+                            v-for="lang in ['en', 'bm'] as const"
+                            :key="lang"
+                            type="button"
+                            size="sm"
+                            class="h-auto min-h-11 min-w-0 flex-1 flex-col gap-0.5 px-2 py-1.5 sm:min-h-9 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:py-0"
+                            :variant="language === lang ? 'outline' : 'ghost'"
+                            :class="
+                                language === lang
+                                    ? 'border-transparent bg-card shadow-card'
+                                    : ''
+                            "
+                            :aria-pressed="language === lang"
+                            :disabled="form.isDirty || form.processing"
+                            @click="changeLanguage(lang)"
+                            >{{
+                                lang === 'en'
+                                    ? 'English (EN)'
+                                    : 'Bahasa Melayu (BM)'
+                            }}
+                            <StatusBadge
+                                :status="lang"
+                                :tone="
+                                    page.drafts[lang].missing.length
+                                        ? 'warning'
+                                        : 'success'
+                                "
+                                :label="
+                                    page.drafts[lang].missing.length
+                                        ? 'Incomplete'
+                                        : 'Complete'
+                                "
+                        /></Button>
+                    </div>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Each language is saved as its own revision. No
+                        automatic translation.</span
                     >
                 </div>
-                <p role="status">
+                <p role="status" class="text-sm">
                     {{
                         page.drafts[language].missing.length
                             ? `Incomplete · missing ${page.drafts[language].missing.map(label).join(', ')}`
@@ -361,8 +459,11 @@ const inputClass =
                         {{ error }}
                     </p>
                 </div>
-                <div class="grid min-w-0 gap-6 xl:grid-cols-2">
+                <div
+                    class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
+                >
                     <form
+                        id="website-service-form"
                         class="min-w-0 space-y-4 rounded-[14px] border bg-card p-5"
                         @submit.prevent="save"
                     >
@@ -663,18 +764,14 @@ const inputClass =
                                     type="checkbox"
                                 />Include on website · draft intent only</label
                             >
-                            <Button
-                                v-if="page.canManage"
-                                type="submit"
-                                :disabled="form.processing"
-                                >Save {{ language.toUpperCase() }} draft</Button
-                            >
                         </fieldset>
                     </form>
                     <div class="min-w-0 space-y-5">
                         <ServiceDraftPreview
                             :revision="preview"
                             :category="category"
+                            :branches="page.branches"
+                            :categories="page.categories"
                         />
                         <section
                             class="space-y-3 rounded-[14px] border bg-card p-5"
@@ -692,7 +789,7 @@ const inputClass =
                             >
                                 {{ revision.language.toUpperCase() }} · revision
                                 {{ revision.number }} ·
-                                {{ revision.createdAt }} UTC</button
+                                {{ formatDateTime(revision.createdAt) }}</button
                             ><Button
                                 v-if="selected"
                                 variant="outline"

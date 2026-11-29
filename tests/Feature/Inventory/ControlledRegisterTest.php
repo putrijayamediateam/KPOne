@@ -308,6 +308,34 @@ final class ControlledRegisterTest extends VisitTestCase
             ->assertSessionHasErrors(['counted' => 'This medicine is no longer marked controlled, so its register is read only.']);
     }
 
+    public function test_cl3_the_register_page_lists_the_same_controlled_medicines_as_the_index_without_balances(): void
+    {
+        $first = $this->controlled('10.000');
+        $second = $this->controlled('3.000');
+        $plain = (new GovernedStockFixture($this->branch))->build('4.000');
+        $viewer = $this->actorAt('finance_officer');
+
+        $index = $this->actingAs($viewer)->get(route('inventory.controlled-register'))->assertOk()->viewData('page')['props']['register']['rows'];
+        $medicines = $this->registerPage($viewer, $first['sku']->public_id)['medicines'];
+        // By hand: the two controlled SKUs, in the index's order, with the index's name and code; the plain SKU is left out.
+        $this->assertCount(2, $medicines);
+        $this->assertSame(array_map(fn (array $row): array => ['skuPublicId' => $row['skuPublicId'], 'medicine' => $row['medicine'], 'skuCode' => $row['skuCode']], $index), $medicines);
+        $this->assertEqualsCanonicalizing([$first['sku']->public_id, $second['sku']->public_id], array_column($medicines, 'skuPublicId'));
+        $this->assertNotContains($plain['sku']->public_id, array_column($medicines, 'skuPublicId'));
+        // Name and code only: a blind checker (this Finance Officer) gets no balance from the list.
+        $this->assertSame(['skuPublicId', 'medicine', 'skuCode'], array_keys($medicines[0]));
+
+        // A medicine no longer marked controlled keeps its checked register in the list, as in the index.
+        $checker = $this->actorAt('finance_officer');
+        $seen = $this->registerPage($checker, $second['sku']->public_id)['newestMovementId'];
+        $this->actingAs($checker)->post(route('inventory.controlled-register.check', ['sku' => $second['sku']->public_id]), $this->input($seen, '3'))->assertSessionHasNoErrors();
+        DB::table('medicine_catalogue_items')->where('id', $second['medicine']->id)->update(['is_controlled' => false]);
+        $this->assertContains($second['sku']->public_id, array_column($this->registerPage($viewer, $first['sku']->public_id)['medicines'], 'skuPublicId'));
+        // The print page does not carry the list (printed by the opening's recorder, who cannot check, so may print).
+        $print = $this->actingAs($first['proposer'])->get(route('inventory.controlled-register.print', ['sku' => $first['sku']->public_id]))->assertOk()->viewData('page')['props']['register'];
+        $this->assertArrayNotHasKey('medicines', $print);
+    }
+
     public function test_the_running_balance_carries_across_pages(): void
     {
         $f = $this->controlled('1.000');

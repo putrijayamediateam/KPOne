@@ -34,7 +34,8 @@ test('Business details uses PageHeader with the back link as a small ghost butto
         header,
         /<StatusBadge\s+v-if="!canEdit"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
     );
-    assert.match(businessTemplate, /max-w-4xl/);
+    // Clean Look stage 3: the page width comes from PageFrame instead of a max-w-4xl wrapper.
+    assert.match(businessTemplate, /<PageFrame width="default">/);
     assert.doesNotMatch(businessTemplate, /max-w-\[1440px\]/);
 });
 
@@ -119,6 +120,7 @@ for (const [name, page, label] of [
         // Clean Look: the row switch is either the older hand-made one (success track, visible ring, status word)
         // or the shared Switch with the same Active / Archived words. Both appear twice (cards and table).
         const shared = (page.match(/<Switch\b/g) ?? []).length;
+
         if (shared > 0) {
             assert.equal(
                 (page.match(/on-word="Active"\s+off-word="Archived"/g) ?? [])
@@ -163,7 +165,7 @@ for (const [name, page, label] of [
     test(`${name}: tabs are 44 px tall and search has a visible label on a phone`, () => {
         assert.match(
             page,
-            /'min-h-11 (shrink-0 )?(border-b-2 px-5 py-3|rounded-full px-4 text-\[13px\] font-medium capitalize lg:min-h-8)/,
+            /'(flex )?min-h-11 (shrink-0 )?(items-center gap-3 )?(border-b-2 px-5 py-3|rounded-full px-4 text-\[13px\] font-medium capitalize lg:min-h-8)/,
         );
         assert.match(page, /class="text-xs font-medium md:sr-only"/);
     });
@@ -188,7 +190,7 @@ test('Daniel (CAT-5 review): Medicine details tabs fade at the right edge and br
     assert.match(medicine, /ref="tabStrip"/);
     assert.match(
         medicine,
-        /moreTabsRight \? '\[mask-image:linear-gradient\(to_right,#000_calc\(100%-2\.5rem\),transparent\)\]'/,
+        /moreTabsRight \? '\[mask-image:linear-gradient\(to_right,#000_calc\(100%-2\.5rem\),transparent\)\]( xl:\[mask-image:none\])?'/,
     );
     assert.match(medicine, /@scroll\.passive="updateTabFade"/);
     assert.match(medicine, /@focusin="revealFocusedTab"/);

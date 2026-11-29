@@ -7,7 +7,7 @@ import {
     LoaderCircle,
     UserRound,
 } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, defineAsyncComponent, defineComponent, h, ref } from 'vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import CallReadinessActions from '@/components/queue/CallReadinessActions.vue';
 import TreatmentProgressActions from '@/components/queue/TreatmentProgressActions.vue';
@@ -31,15 +31,36 @@ import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
 import type { PatientBoardRow } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     rows: PatientBoardRow[];
     branchId?: number;
     from?: 'registration' | 'queue';
     busyKey?: string | null;
     emptyMessage?: string;
+    // CL3 (owner 28 Nov 2026): 'rows' is the Registration board's demo layout (RegistrationBoardRows), with the same
+    // events and routes. The Queue board keeps this table.
+    layout?: 'table' | 'rows';
 }>();
 
-defineEmits<{
+// CL3: loaded only where the Registration layout is used, so the Queue board and its tests load nothing new.
+const RegistrationBoardRows = defineAsyncComponent({
+    loader: () =>
+        import('@/components/patient-board/RegistrationBoardRows.vue'),
+    // If the board's code cannot load (for example after an update mid-session), say so instead of showing nothing.
+    errorComponent: defineComponent({
+        setup: () => () =>
+            h(
+                'p',
+                {
+                    role: 'alert',
+                    class: 'px-4 py-12 text-center text-sm text-muted-foreground',
+                },
+                'The board could not load. Reload the page to try again.',
+            ),
+    }),
+});
+
+const emit = defineEmits<{
     sendToWaiting: [row: PatientBoardRow];
     call: [row: PatientBoardRow];
     recall: [row: PatientBoardRow];
@@ -54,6 +75,44 @@ defineEmits<{
 }>();
 
 // Q-2: one treatment dialog at a time, opened from the row menu or the inline "Mark done" button.
+const emitAction = (
+    name: 'sendToWaiting' | 'call' | 'openConsultation' | 'dispense',
+    row: PatientBoardRow,
+) => {
+    if (name === 'sendToWaiting') {
+        emit('sendToWaiting', row);
+    } else if (name === 'call') {
+        emit('call', row);
+    } else if (name === 'openConsultation') {
+        emit('openConsultation', row);
+    } else {
+        emit('dispense', row);
+    }
+};
+// Details: the read-only details dialog where the page offers it (Queue), otherwise the visit page.
+const showDetailsDialog = (row: PatientBoardRow) =>
+    !!row.triage && props.from === 'queue';
+
+// Daniel (28 Nov): as in the demo, only the first row that can be called in has a filled Call In; the rest are
+// outline buttons, so the next patient stands out.
+const firstCallKey = computed(
+    () => props.rows.find((row) => row.can.call)?.key ?? null,
+);
+const actions = computed(() =>
+    Object.fromEntries(
+        props.rows.map((row) => {
+            const action = mainAction(row, emitAction);
+
+            return [
+                row.key,
+                action && row.can.call
+                    ? { ...action, primary: row.key === firstCallKey.value }
+                    : action,
+            ];
+        }),
+    ),
+);
+
 const treatmentDialogKey = ref<string | null>(null);
 const openTreatmentDialog = (key: string) => {
     // Let the menu close and return focus first, so the dialog keeps focus.
@@ -78,6 +137,74 @@ const openHistory = (event: MouseEvent, row: PatientBoardRow) => {
 
 const paymentTooltip = (row: PatientBoardRow) =>
     [row.coverageLabel, row.panelNote].filter(Boolean).join('\n');
+
+// CL3 (Daniel's review, 28 Nov): the row's main action is a visible button, chosen from what the row already
+// allows; it emits the same event or opens the same link as its row-menu item. Details sits beside it.
+type MainAction = {
+    label: string;
+    primary: boolean;
+    href?: string;
+    disabled?: boolean;
+    title?: string;
+    run?: () => void;
+};
+const mainAction = (
+    row: PatientBoardRow,
+    emitAction: (
+        name: 'sendToWaiting' | 'call' | 'openConsultation' | 'dispense',
+        row: PatientBoardRow,
+    ) => void,
+): MainAction | null => {
+    if (row.can.call) {
+        return {
+            label: 'Call In',
+            primary: true,
+            disabled: !!row.callHold?.active,
+            title: row.callHold?.active
+                ? `Not ready to call: ${row.callHold.reason}`
+                : undefined,
+            run: () => emitAction('call', row),
+        };
+    }
+
+    if (row.can.sendToWaiting) {
+        return {
+            label: 'Send to Waiting',
+            primary: true,
+            run: () => emitAction('sendToWaiting', row),
+        };
+    }
+
+    if (row.can.openConsultation) {
+        return {
+            label: 'Open Consultation',
+            primary: false,
+            run: () => emitAction('openConsultation', row),
+        };
+    }
+
+    if (row.can.dispense) {
+        return {
+            label: 'Dispense',
+            primary: true,
+            run: () => emitAction('dispense', row),
+        };
+    }
+
+    if (row.can.openDispensary && row.dispensaryUrl) {
+        return {
+            label: 'Open Dispensary',
+            primary: false,
+            href: row.dispensaryUrl,
+        };
+    }
+
+    if (row.can.openBilling && row.billingUrl) {
+        return { label: 'Open Billing', primary: true, href: row.billingUrl };
+    }
+
+    return null;
+};
 
 const patientHref = (number: string) =>
     `/patients/${encodeURIComponent(number)}`;
@@ -125,9 +252,26 @@ const triageTextClass = (zone: TriageZone | null) =>
 </script>
 
 <template>
-    <div class="patient-board overflow-x-auto">
+    <RegistrationBoardRows
+        v-if="layout === 'rows'"
+        :rows="rows"
+        :branch-id="branchId"
+        :from="from"
+        :busy-key="busyKey"
+        :empty-message="emptyMessage"
+        @send-to-waiting="$emit('sendToWaiting', $event)"
+        @call="$emit('call', $event)"
+        @recall="$emit('recall', $event)"
+        @call-treatment="$emit('callTreatment', $event)"
+        @open-consultation="$emit('openConsultation', $event)"
+        @dispense="$emit('dispense', $event)"
+        @call-dispensary="$emit('callDispensary', $event)"
+        @cancel="$emit('cancel', $event)"
+        @readiness-changed="$emit('readinessChanged')"
+    />
+    <div v-else class="patient-board overflow-x-auto">
         <table
-            class="w-full table-fixed text-left text-[13px] leading-5 md:min-w-[1040px]"
+            class="w-full table-fixed text-left text-[13px] leading-5 md:min-w-[1160px]"
         >
             <thead
                 class="border-y bg-card-quiet text-[13px] font-semibold text-muted-foreground"
@@ -141,7 +285,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                     <th class="w-[12%] px-3 py-2">Payment</th>
                     <th class="w-[15%] px-3 py-2">Duration</th>
                     <th class="w-[15%] px-3 py-2">Status</th>
-                    <th class="w-[112px] px-3 py-2 text-right">Actions</th>
+                    <th class="w-[300px] px-3 py-2 text-right">Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -156,14 +300,14 @@ const triageTextClass = (zone: TriageZone | null) =>
                     <td class="px-3 py-2.5 align-middle" data-label="Patient">
                         <div class="flex min-w-0 items-center gap-2.5">
                             <span
-                                class="grid size-8 shrink-0 place-items-center rounded-full bg-muted/75 text-muted-foreground"
+                                class="grid size-8 shrink-0 place-items-center rounded-full bg-muted/75 text-muted-foreground max-2xl:hidden"
                                 aria-hidden="true"
                             >
                                 <UserRound class="size-3.5" />
                             </span>
                             <div class="min-w-0">
                                 <div
-                                    class="truncate font-medium text-foreground"
+                                    class="line-clamp-2 font-medium break-words text-foreground"
                                 >
                                     {{ row.patientName }}
                                 </div>
@@ -177,7 +321,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                     </td>
                     <td class="px-3 py-2.5 align-middle" data-label="Queue">
                         <span
-                            class="inline-flex min-w-9 justify-center rounded-md bg-muted/65 px-2 py-0.5 font-normal text-foreground tabular-nums"
+                            class="inline-flex min-w-9 justify-center rounded-md bg-muted/65 px-2 py-0.5 font-normal whitespace-nowrap text-foreground tabular-nums"
                             >{{ row.queueNumber ?? '—' }}</span
                         >
                     </td>
@@ -185,9 +329,11 @@ const triageTextClass = (zone: TriageZone | null) =>
                         class="px-3 py-2.5 align-middle font-normal tabular-nums"
                         data-label="Arrived"
                     >
-                        <span class="block truncate" :title="row.arrivedDate">{{
-                            row.arrivedDate
-                        }}</span>
+                        <span
+                            class="block whitespace-nowrap"
+                            :title="row.arrivedDate"
+                            >{{ row.arrivedDate }}</span
+                        >
                         <span
                             class="block text-xs whitespace-nowrap text-muted-foreground"
                             >{{ row.arrivedTime }}</span
@@ -308,7 +454,11 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 "
                                 class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-normal"
                                 :class="statusClass(row.statusTone)"
-                                >{{ row.statusLabel }}</span
+                                ><span
+                                    v-if="row.statusTone === 'held'"
+                                    aria-hidden="true"
+                                    class="mr-1.5 inline-block size-1.5 shrink-0 self-center rounded-full bg-current"
+                                />{{ row.statusLabel }}</span
                             >
                             <span
                                 v-if="row.priority === 'urgent'"
@@ -404,10 +554,69 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </div>
                     </td>
                     <td
-                        class="px-3 py-2 text-right align-middle"
+                        class="py-2 pr-3 pl-5 text-right align-middle"
                         data-label="Actions"
                     >
-                        <div class="flex min-h-11 items-center justify-end">
+                        <div
+                            class="flex min-h-11 items-center justify-end gap-1.5 max-md:justify-start"
+                        >
+                            <template v-if="actions[row.key]">
+                                <Button
+                                    v-if="actions[row.key]?.href"
+                                    as-child
+                                    size="sm"
+                                    :variant="
+                                        actions[row.key]!.primary
+                                            ? 'default'
+                                            : 'outline'
+                                    "
+                                    class="rounded-full whitespace-nowrap max-md:h-11"
+                                    data-testid="board-main-action"
+                                    ><Link :href="actions[row.key]!.href">{{
+                                        actions[row.key]!.label
+                                    }}</Link></Button
+                                >
+                                <Button
+                                    v-else
+                                    type="button"
+                                    size="sm"
+                                    :variant="
+                                        actions[row.key]!.primary
+                                            ? 'default'
+                                            : 'outline'
+                                    "
+                                    class="rounded-full whitespace-nowrap max-md:h-11"
+                                    :disabled="
+                                        busyKey === row.key ||
+                                        actions[row.key]!.disabled
+                                    "
+                                    :title="actions[row.key]!.title"
+                                    data-testid="board-main-action"
+                                    @click="actions[row.key]!.run?.()"
+                                    >{{ actions[row.key]!.label }}</Button
+                                >
+                            </template>
+                            <Button
+                                v-if="showDetailsDialog(row)"
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                class="rounded-full max-md:h-11"
+                                data-testid="board-details"
+                                @click="emit('showDetails', row)"
+                                >Details</Button
+                            >
+                            <Button
+                                v-else
+                                as-child
+                                size="sm"
+                                variant="outline"
+                                class="rounded-full max-md:h-11"
+                                data-testid="board-details"
+                                ><Link :href="visitHref(row.visitNumber)"
+                                    >Details</Link
+                                ></Button
+                            >
                             <WhatsAppLink
                                 :can-whatsapp="row.canWhatsapp"
                                 :route-key="row.visitNumber"
@@ -673,6 +882,24 @@ const triageTextClass = (zone: TriageZone | null) =>
     .patient-board td[data-label='Patient'],
     .patient-board td[data-label='Visit notes'],
     .patient-board td[data-label='Payment'] {
+        grid-column: 1 / -1;
+    }
+    /* CL3 (Daniel, 390): a short card of about four lines. Arrival and visit notes stay in Details; the
+       self-explanatory cells drop their small labels, and the actions take the full width. */
+    .patient-board td[data-label='Arrived'],
+    .patient-board td[data-label='Visit notes'] {
+        display: none;
+    }
+    .patient-board td[data-label='Patient']::before,
+    .patient-board td[data-label='Queue']::before,
+    .patient-board td[data-label='Duration']::before,
+    .patient-board td[data-label='Status']::before,
+    .patient-board td[data-label='Doctor']::before,
+    .patient-board td[data-label='Payment']::before,
+    .patient-board td[data-label='Actions']::before {
+        display: none;
+    }
+    .patient-board td[data-label='Actions'] {
         grid-column: 1 / -1;
     }
     /* Q-2: a row with treatment progress gives its Status cell the full card width. */

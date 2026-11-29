@@ -126,6 +126,31 @@ final class StockHealthTest extends VisitTestCase
         $this->assertSame(0, $this->page($ca, ['q' => 'NOTHING-MATCHES'])['total']);
     }
 
+    public function test_cl3_the_summary_groups_filter_the_whole_list_by_the_same_rule_as_their_counts(): void
+    {
+        $now = now();
+        $this->travelTo($now->copy()->subDays(60));
+        $used = (new GovernedStockFixture($this->branch))->build('50.000');
+        app(TreatmentUsageService::class)->record($this->staff('ca'), ['expected_branch_id' => $this->branch->id, 'retry_key' => (string) Str::uuid(), 'location_id' => $used['location']->id,
+            'batch_id' => $used['batch']->id, 'unit' => 'unit', 'quantity' => '5.000', 'kind' => 'usage', 'reason' => 'wound_care']);
+        $this->travelTo($now);
+        $unused = (new GovernedStockFixture($this->branch))->build('20.000');
+        $ca = $this->staff('ca');
+
+        // Hand check over 90 days: 45 left after 5 used gives 45 x 90 / 5 = 810 days on hand (slow, over 180); the second
+        // SKU was never used (no use). Nothing was written off as expired.
+        $all = $this->page($ca);
+        $this->assertSame(['slow' => 1, 'noUse' => 1, 'expiryLoss' => 0], $all['summary']);
+        $this->assertNull($all['filters']['show']);
+        $slow = $this->page($ca, ['show' => 'slow']);
+        $this->assertSame([$used['sku']->sku_code], array_column($slow['rows'], 'skuCode'));
+        $this->assertSame(['slow', 1, $all['summary']], [$slow['filters']['show'], $slow['total'], $slow['summary']]);
+        $this->assertSame([$unused['sku']->sku_code], array_column($this->page($ca, ['show' => 'no_use'])['rows'], 'skuCode'));
+        $this->assertSame(0, $this->page($ca, ['show' => 'expiry_loss'])['total']);
+        $this->assertSame([true, false, false], [$slow['rows'][0]['slow'], $slow['rows'][0]['noUse'], $slow['rows'][0]['expiryLoss']]);
+        $this->actingAs($ca)->get(route('inventory.stock-health', ['show' => 'everything']))->assertSessionHasErrors('show');
+    }
+
     public function test_reversals_transfers_held_stock_inactive_skus_and_search(): void
     {
         $now = now();

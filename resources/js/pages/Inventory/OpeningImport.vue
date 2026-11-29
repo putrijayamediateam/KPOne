@@ -161,12 +161,12 @@ const record = () => {
 <template>
     <Head title="Import opening stock" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
+        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-flow-row-dense lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
     >
         <ActionLink
             href="/inventory/readiness"
             variant="ghost"
-            class="-ml-3 min-h-11 self-start"
+            class="-ml-3 min-h-11 self-start lg:justify-self-start"
             ><ArrowLeft class="size-4" aria-hidden="true" /> Pilot
             readiness</ActionLink
         >
@@ -184,7 +184,7 @@ const record = () => {
 
         <section
             v-if="props.import.recorded > 0 && !checked"
-            class="space-y-2 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="space-y-2 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-1!"
             role="status"
             data-testid="opening-import-success"
         >
@@ -203,15 +203,16 @@ const record = () => {
             >
         </section>
 
+        <!-- CL3 (demo layout): from lg the file description is a panel on the right and the form a card on the left. -->
         <section
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-2! lg:row-span-3"
         >
             <h2 class="text-[15px] font-semibold">The file</h2>
             <p class="text-sm">
                 A CSV with these columns, in this order, up to
                 {{ props.import.maxRows }} rows:
             </p>
-            <ul class="grid gap-1 text-sm sm:grid-cols-2">
+            <ul class="grid gap-1 text-sm sm:grid-cols-2 lg:grid-cols-1">
                 <li><code>location_code</code>: a location at this branch</li>
                 <li><code>sku_code</code>: an active SKU</li>
                 <li><code>batch_number</code>: new or existing</li>
@@ -228,6 +229,10 @@ const record = () => {
                 class="inline-flex min-h-11 items-center text-sm text-link underline underline-offset-4 lg:min-h-0"
                 >Download the template</a
             >
+        </section>
+        <section
+            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-1!"
+        >
             <form
                 class="flex flex-wrap items-end gap-3"
                 @submit.prevent="check"
@@ -259,7 +264,7 @@ const record = () => {
 
         <section
             v-if="checked"
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-1!"
             aria-labelledby="opening-import-result"
         >
             <h2 id="opening-import-result" class="text-[15px] font-semibold">
@@ -299,8 +304,16 @@ const record = () => {
                     }}</Button
                 >
             </div>
+            <div
+                class="hidden rounded-t-[10px] border border-b-0 px-3 py-2 text-[11.5px] font-medium text-muted-foreground md:grid md:grid-cols-[64px_minmax(0,1.6fr)_minmax(0,1.2fr)_96px_minmax(0,1fr)_minmax(0,1fr)_72px] md:items-baseline md:gap-x-3"
+                aria-hidden="true"
+            >
+                <span>Row</span><span>SKU · location</span><span>Batch</span
+                ><span>Expiry</span><span>Quantity</span><span>Unit cost</span
+                ><span>Result</span>
+            </div>
             <ul
-                class="divide-y overflow-hidden rounded-[10px] border"
+                class="divide-y overflow-hidden rounded-[10px] border md:mt-0! md:rounded-t-none"
                 aria-label="Checked rows"
             >
                 <li
@@ -309,7 +322,9 @@ const record = () => {
                     class="p-3 text-sm"
                     :class="row.problems.length ? 'bg-destructive/10' : ''"
                 >
-                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <div
+                        class="flex flex-wrap items-baseline gap-x-3 gap-y-1 md:grid md:grid-cols-[64px_minmax(0,1.6fr)_minmax(0,1.2fr)_96px_minmax(0,1fr)_minmax(0,1fr)_72px] md:items-baseline md:gap-x-3"
+                    >
                         <span class="text-muted-foreground"
                             >Row {{ row.line }}</span
                         >
@@ -342,14 +357,15 @@ const record = () => {
                             >RM {{ formatRinggit(row.unit_cost_sen) }} a
                             unit</span
                         >
+                        <span v-else class="hidden md:block"></span>
                         <span
                             v-if="!row.problems.length"
-                            class="ml-auto font-medium"
+                            class="ml-auto font-medium md:ml-0"
                             >OK</span
                         >
                         <span
                             v-else
-                            class="ml-auto font-medium text-destructive"
+                            class="ml-auto font-medium text-destructive md:ml-0"
                             >Problem</span
                         >
                     </div>

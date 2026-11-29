@@ -82,6 +82,9 @@ class DispensaryController extends Controller
             ]);
         }
 
+        // CL3: age, how the visit pays, queue number and the latest TV call, read only and under the same view check.
+        $detail['facts'] = $directory->caseFacts($request->user(), $dispensaryCase);
+
         return Inertia::render('Dispensary/Show', ['dispensary' => $detail]);
     }
 
@@ -133,7 +136,7 @@ class DispensaryController extends Controller
     /** DSP-27: the branch's Dispensary list in three status tabs, with counts. Read only. */
     public function index(Request $request, DispensaryListService $list): Response
     {
-        return Inertia::render('Dispensary/Index', ['list' => $list->page($request->user(), (string) $request->query('tab', DispensaryListService::TAB_PREPARE), (int) $request->query('page', '1'), (string) $request->query('search', ''))]);
+        return Inertia::render('Dispensary/Index', ['list' => $list->page($request->user(), (string) $request->query('tab', DispensaryListService::TAB_PREPARE), (int) $request->query('page', '1'), (string) $request->query('search', ''), (string) $request->query('type', ''), (string) $request->query('doctor', ''))]);
     }
 
     /** DSP-7b: returns at the active branch waiting for a check, for the people who may check them. */

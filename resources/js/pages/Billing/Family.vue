@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, Check } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -136,6 +136,45 @@ const confirmRemove = () => {
 };
 const restore = (invoicePublicId: string) =>
     send(`${base.value}/restore`, { invoice_public_id: invoicePublicId });
+// CL3: initials for the avatar beside each person, from the name already on the page.
+// Name linking words (as in the TV short name) give no initial.
+const NAME_LINKS = [
+    'bin',
+    'binti',
+    'bt',
+    'bte',
+    'a/l',
+    'a/p',
+    's/o',
+    'd/o',
+    '@',
+];
+const initials = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(
+            (part) =>
+                part !== '' &&
+                !NAME_LINKS.includes(part.toLowerCase().replace(/\.$/, '')),
+        )
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join('');
+// CL3 (demo FamilyBill): "Family pays for <given name>", the name before bin, binti and the like.
+const givenName = (name: string) => {
+    const parts = name.split(/\s+/).filter(Boolean);
+    const link = parts.findIndex((part) =>
+        NAME_LINKS.includes(part.toLowerCase().replace(/\.$/, '')),
+    );
+
+    return (link > 0 ? parts.slice(0, link) : parts).join(' ');
+};
+const roleLabel: Record<string, string> = {
+    parent: 'Parent',
+    child: 'Child',
+    grandparent: 'Grandparent',
+    other_relative: 'Other relative',
+};
 const fieldClass =
     'mt-1 h-10 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -184,7 +223,7 @@ const anchorBillingUrl = computed(
 
         <div
             v-else
-            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)]"
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]"
         >
             <div class="grid min-w-0 gap-4" data-testid="family-bill-members">
                 <section
@@ -195,6 +234,11 @@ const anchorBillingUrl = computed(
                     data-testid="family-bill-member"
                 >
                     <div class="flex flex-col gap-3 sm:flex-row sm:items-start">
+                        <span
+                            class="hidden size-10 shrink-0 items-center justify-center rounded-full bg-info-wash text-[13px] font-semibold text-info sm:flex"
+                            aria-hidden="true"
+                            >{{ initials(member.patientName) }}</span
+                        >
                         <div class="min-w-0 sm:flex-1">
                             <h2 class="text-[15px] font-semibold break-words">
                                 {{ member.patientName }}
@@ -202,7 +246,11 @@ const anchorBillingUrl = computed(
                             <p class="text-[13px] text-muted-foreground">
                                 {{ member.patientNumber }} ·
                                 {{ member.invoice.number }} ·
-                                {{ member.coverage ?? 'Self-pay' }}
+                                {{ member.coverage ?? 'Self-pay'
+                                }}<template v-if="member.familyRole">
+                                    ·
+                                    {{ roleLabel[member.familyRole] }}</template
+                                >
                             </p>
                         </div>
                         <div class="flex flex-wrap gap-2">
@@ -255,6 +303,22 @@ const anchorBillingUrl = computed(
                             }}</span>
                         </li>
                     </ul>
+                    <div
+                        v-if="member.panelLimit"
+                        role="note"
+                        class="mt-2 rounded-lg border border-warning/25 bg-warning-wash p-2 text-xs text-warning-strong"
+                        data-testid="family-bill-panel-limit"
+                    >
+                        <p class="font-semibold">
+                            Above the Panel's limit per visit
+                        </p>
+                        <p>
+                            This visit's total is
+                            {{ myr(member.panelLimit.totalSen) }}; the Panel's
+                            limit is {{ myr(member.panelLimit.limitSen) }}. This
+                            is a warning only. You can continue.
+                        </p>
+                    </div>
                     <dl class="mt-2 grid gap-1 border-t pt-2 text-sm">
                         <div class="flex justify-between gap-3">
                             <dt class="text-muted-foreground">Invoice total</dt>
@@ -263,7 +327,10 @@ const anchorBillingUrl = computed(
                             </dd>
                         </div>
                         <div class="flex justify-between gap-3 font-semibold">
-                            <dt>Due now</dt>
+                            <dt>
+                                Family pays for
+                                {{ givenName(member.patientName) }}
+                            </dt>
                             <dd class="whitespace-nowrap tabular-nums">
                                 {{ myr(member.invoice.state.due_now) }}
                             </dd>
@@ -273,42 +340,63 @@ const anchorBillingUrl = computed(
             </div>
 
             <aside
-                class="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-5"
+                class="grid min-w-0 gap-4"
                 aria-label="Family total"
                 data-testid="family-bill-total"
             >
-                <div>
-                    <p class="text-[13px] text-muted-foreground">
-                        Family due now
-                    </p>
-                    <p
-                        class="text-[34px] leading-tight font-bold tracking-[-0.035em] whitespace-nowrap tabular-nums"
-                    >
-                        {{ myr(family.totalDueNowSen) }}
+                <div class="grid gap-2 rounded-xl border bg-card p-4 sm:p-5">
+                    <div>
+                        <p class="text-[13px] text-muted-foreground">
+                            Family due now
+                        </p>
+                        <p
+                            class="text-[34px] leading-tight font-bold tracking-[-0.035em] whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(family.totalDueNowSen) }}
+                        </p>
+                    </div>
+                    <dl class="grid gap-1 border-t pt-2 text-sm">
+                        <div
+                            v-for="member in family.members"
+                            :key="member.visitNumber"
+                            class="flex justify-between gap-3"
+                        >
+                            <dt class="min-w-0 break-words">
+                                {{ member.patientName }}
+                            </dt>
+                            <dd class="whitespace-nowrap tabular-nums">
+                                {{
+                                    member.invoice.correctionHold
+                                        ? '–'
+                                        : myr(member.invoice.state.due_now)
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p class="text-xs text-muted-foreground">
+                        Oldest invoice first: a family payment pays each invoice
+                        in this order until the money runs out.
                     </p>
                 </div>
-                <dl class="grid gap-1 border-t pt-2 text-sm">
-                    <div
-                        v-for="member in family.members"
-                        :key="member.visitNumber"
-                        class="flex justify-between gap-3"
-                    >
-                        <dt class="min-w-0 break-words">
-                            {{ member.patientName }}
-                        </dt>
-                        <dd class="whitespace-nowrap tabular-nums">
-                            {{
-                                member.invoice.correctionHold
-                                    ? '–'
-                                    : myr(member.invoice.state.due_now)
-                            }}
-                        </dd>
+                <details
+                    class="rounded-xl border bg-card p-4 text-sm sm:p-5"
+                    data-testid="family-bill-info"
+                >
+                    <summary class="cursor-pointer font-semibold">
+                        Helpful info
+                    </summary>
+                    <div class="mt-2 grid gap-2 text-xs text-muted-foreground">
+                        <p>
+                            One payment at the counter for the whole family.
+                            Each person keeps their own invoice and receipt.
+                        </p>
+                        <p>Panel shares and limits apply per invoice.</p>
+                        <p>
+                            To remove someone, use Remove from family bill; they
+                            then pay on their own billing page.
+                        </p>
                     </div>
-                </dl>
-                <p class="text-xs text-muted-foreground">
-                    Oldest invoice first: a family payment pays each invoice in
-                    this order until the money runs out.
-                </p>
+                </details>
                 <p
                     v-if="error"
                     role="alert"
@@ -318,7 +406,7 @@ const anchorBillingUrl = computed(
                 </p>
                 <form
                     v-if="family.can.pay && family.totalDueNowSen > 0"
-                    class="grid gap-3 border-t pt-3"
+                    class="grid gap-3 rounded-xl border bg-card p-4 sm:p-5"
                     data-testid="family-bill-pay"
                     @submit.prevent="pay"
                 >
@@ -340,23 +428,40 @@ const anchorBillingUrl = computed(
                     >
                         Use the family total
                     </button>
-                    <label class="text-[13px] font-medium" for="family-method"
-                        >Payment method
-                        <select
-                            id="family-method"
-                            v-model="form.method"
-                            :class="fieldClass"
+                    <p
+                        id="family-method-heading"
+                        class="text-[13px] font-medium"
+                    >
+                        Payment method
+                    </p>
+                    <div
+                        role="radiogroup"
+                        aria-labelledby="family-method-heading"
+                        class="grid grid-cols-2 gap-1.5"
+                        data-testid="family-bill-methods"
+                    >
+                        <button
+                            v-for="m in family.methods"
+                            :key="m.code"
+                            type="button"
+                            role="radio"
+                            :aria-checked="form.method === m.code"
+                            class="flex min-h-11 items-center justify-center gap-1.5 rounded-[10px] border px-2 py-2 text-[13px] leading-tight font-medium break-words focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none lg:min-h-9"
+                            :class="
+                                form.method === m.code
+                                    ? 'border-2 border-primary bg-primary/10 text-link'
+                                    : 'border-input bg-card text-foreground hover:bg-muted'
+                            "
+                            :disabled="busy"
+                            @click="form.method = m.code"
                         >
-                            <option value="" disabled>Select a method</option>
-                            <option
-                                v-for="m in family.methods"
-                                :key="m.code"
-                                :value="m.code"
-                            >
-                                {{ m.name }}
-                            </option>
-                        </select>
-                    </label>
+                            <Check
+                                v-if="form.method === m.code"
+                                class="size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />{{ m.name }}
+                        </button>
+                    </div>
                     <label
                         v-if="method?.requiresReference"
                         class="text-[13px] font-medium"

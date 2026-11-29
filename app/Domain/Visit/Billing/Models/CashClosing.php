@@ -21,6 +21,8 @@ use LogicException;
  * @property int $expected_cash_sen
  * @property int $counted_cash_sen
  * @property int $variance_sen
+ * @property string|null $variance_reason_code
+ * @property string|null $note
  * @property string|null $variance_reason
  * @property int $counted_by_user_id
  * @property CarbonImmutable $counted_at

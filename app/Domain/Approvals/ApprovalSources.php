@@ -5,14 +5,18 @@ namespace App\Domain\Approvals;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Approvals\Sources\AttendanceCorrectionSource;
 use App\Domain\Approvals\Sources\CashCloseSource;
+use App\Domain\Approvals\Sources\DispensaryReturnSource;
 use App\Domain\Approvals\Sources\LeaveRequestSource;
 use App\Domain\Approvals\Sources\MemoToReadSource;
 use App\Domain\Approvals\Sources\OvertimeRequestSource;
 use App\Domain\Approvals\Sources\PanelPriceChangeSource;
 use App\Domain\Approvals\Sources\PatientMergeSource;
+use App\Domain\Approvals\Sources\PaymentRefundSource;
 use App\Domain\Approvals\Sources\PurchaseRequestSource;
 use App\Domain\Approvals\Sources\SopToReadSource;
 use App\Domain\Approvals\Sources\StaffClaimSource;
+use App\Domain\Approvals\Sources\StockVarianceSource;
+use App\Domain\Approvals\Sources\StockWriteOffSource;
 use App\Domain\Approvals\Sources\SupplierInvoiceSource;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
@@ -30,6 +34,10 @@ final class ApprovalSources
         PurchaseRequestSource::class,
         PanelPriceChangeSource::class,
         PatientMergeSource::class,
+        PaymentRefundSource::class,
+        DispensaryReturnSource::class,
+        StockVarianceSource::class,
+        StockWriteOffSource::class,
         LeaveRequestSource::class,
         AttendanceCorrectionSource::class,
         OvertimeRequestSource::class,

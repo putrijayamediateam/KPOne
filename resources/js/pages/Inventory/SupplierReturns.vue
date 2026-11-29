@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, ChevronRight } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import { ActionLink } from '@/components/ui/action-link';
+import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
@@ -150,6 +151,14 @@ const label = ref('');
 const endpoint = ref('');
 const operation = ref<'request' | SupplierReturnAction>('request');
 const history = ref<ReturnRow | null>(null);
+// CL3 (demo layout): each return is one list row; its next step (Approve, Dispatch or Record credit note, each by its own
+// server flag) sits on the row, and the chevron opens Reject, Cancel, History and the details.
+const openRows = ref<Record<number, boolean>>({});
+const toggleRow = (id: number) => {
+    openRows.value = { ...openRows.value, [id]: !openRows.value[id] };
+};
+const rowGrid =
+    'grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3.5 sm:grid-cols-[32px_minmax(170px,1.5fr)_minmax(150px,1.2fr)_minmax(130px,1fr)_minmax(120px,1fr)_180px]';
 const isGroup = ref(false);
 const activeGroup = ref<GroupRow | null>(null);
 const groupTitle = (action: SupplierReturnAction, lots: number): string =>
@@ -654,121 +663,189 @@ watch(
             >
                 No supplier returns yet.
             </p>
-            <article
-                v-for="row in returns.returns.rows"
-                :key="row.id"
-                class="space-y-2 rounded-[10px] bg-card-quiet p-3"
+            <ul
+                v-if="returns.returns.rows.length > 0"
+                class="divide-y overflow-hidden rounded-[14px] border bg-card"
+                aria-label="Supplier returns"
             >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-mono text-sm">{{
-                        row.return_number
-                    }}</span>
+                <li
+                    class="hidden border-b px-4 py-2.5 text-[11.5px] font-medium text-muted-foreground sm:grid"
+                    :class="rowGrid"
+                    aria-hidden="true"
+                >
+                    <span></span><span>Return</span
+                    ><span>Quantity · reason</span><span>Supplier</span
+                    ><span>Status</span><span></span>
+                </li>
+                <li
+                    v-for="row in returns.returns.rows"
+                    :key="row.id"
+                    class="min-h-[50px] gap-y-1.5 px-3 py-1.5 sm:px-4"
+                    :class="rowGrid"
+                    :data-testid="`return-${row.id}`"
+                >
+                    <button
+                        type="button"
+                        class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:size-11"
+                        :aria-expanded="openRows[row.id] === true"
+                        :aria-label="`${openRows[row.id] ? 'Hide' : 'Show'} details for ${row.return_number}`"
+                        @click="toggleRow(row.id)"
+                    >
+                        <ChevronRight
+                            class="size-4 transition-transform"
+                            :class="openRows[row.id] ? 'rotate-90' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <div class="min-w-0">
+                        <p class="font-mono text-sm">{{ row.return_number }}</p>
+                        <p
+                            class="text-[12.5px] break-words text-muted-foreground"
+                        >
+                            {{ row.sku_code }} · batch
+                            {{ unbroken(row.batch_number) }}
+                        </p>
+                    </div>
+                    <p class="hidden min-w-0 text-[13px] sm:block">
+                        {{ row.quantity }} {{ row.base_unit }}
+                        <span
+                            class="block text-[12.5px] text-muted-foreground"
+                            >{{
+                                supplierReturnReasonLabels[row.reason] ??
+                                row.reason
+                            }}</span
+                        >
+                    </p>
+                    <p class="hidden min-w-0 text-[13px] break-words sm:block">
+                        {{ row.supplier }}
+                    </p>
                     <span
-                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
+                        class="w-fit rounded-full bg-muted px-2 py-0.5 text-xs font-medium max-sm:col-start-2"
                         >{{
                             supplierReturnStateLabels[row.state] ?? row.state
                         }}</span
                     >
-                </div>
-                <p class="text-sm">
-                    {{ row.quantity }} {{ row.base_unit }} ·
-                    {{ row.sku_code }} · batch {{ row.batch_number }} (expires
-                    <span class="whitespace-nowrap">{{
-                        formatDate(row.expiry_date)
-                    }}</span
-                    >) · {{ row.location }}
-                </p>
-                <p class="text-sm text-muted-foreground">
-                    {{ row.supplier }} · delivery {{ row.delivery_reference }} ·
-                    {{ supplierReturnReasonLabels[row.reason] ?? row.reason }}
-                    <span v-if="row.supplier_reference">
-                        · supplier ref {{ row.supplier_reference }}</span
+                    <div
+                        class="flex justify-end max-sm:col-start-2 max-sm:justify-start"
                     >
-                </p>
-                <p
-                    v-if="
-                        row.state === 'awaiting_approval' && row.requestedByYou
-                    "
-                    class="text-[12.5px] text-muted-foreground"
-                >
-                    You requested this return, so a Finance Officer or Director
-                    must approve it.
-                </p>
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        v-if="row.canDecide"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showAction(row, 'approved')"
+                        <Button
+                            v-if="row.canDecide"
+                            class="min-h-11 lg:min-h-9"
+                            @click="showAction(row, 'approved')"
+                            >Approve</Button
+                        >
+                        <Button
+                            v-if="row.canDispatch"
+                            class="min-h-11 lg:min-h-9"
+                            @click="showAction(row, 'dispatched')"
+                            >Dispatch to supplier</Button
+                        >
+                        <Button
+                            v-if="row.canCredit"
+                            class="min-h-11 lg:min-h-9"
+                            @click="showAction(row, 'credit_recorded')"
+                            >Record credit note</Button
+                        >
+                    </div>
+                    <p
+                        v-show="openRows[row.id]"
+                        class="col-span-full text-sm sm:pl-[46px]"
                     >
-                        Approve
-                    </button>
-                    <button
-                        v-if="row.canDecide"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showAction(row, 'rejected')"
+                        {{ row.quantity }} {{ row.base_unit }} ·
+                        {{ row.sku_code }} · batch
+                        {{ row.batch_number }} (expires
+                        <span class="whitespace-nowrap">{{
+                            formatDate(row.expiry_date)
+                        }}</span
+                        >) · {{ row.location }}
+                    </p>
+                    <p
+                        v-show="openRows[row.id]"
+                        class="col-span-full text-sm text-muted-foreground sm:pl-[46px]"
                     >
-                        Reject
-                    </button>
-                    <button
-                        v-if="row.canDispatch"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showAction(row, 'dispatched')"
-                    >
-                        Dispatch to supplier
-                    </button>
-                    <button
-                        v-if="row.canCredit"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showAction(row, 'credit_recorded')"
-                    >
-                        Record credit note
-                    </button>
-                    <button
-                        v-if="row.canCancel"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showAction(row, 'cancelled')"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="history = history?.id === row.id ? null : row"
-                    >
+                        {{ row.supplier }} · delivery
+                        {{ row.delivery_reference }} ·
                         {{
-                            history?.id === row.id ? 'Hide history' : 'History'
+                            supplierReturnReasonLabels[row.reason] ?? row.reason
                         }}
-                    </button>
-                </div>
-                <ol
-                    v-if="history?.id === row.id"
-                    class="space-y-1 border-l-2 pl-3 text-xs"
-                >
-                    <li v-for="step in row.history" :key="step.id">
-                        {{
-                            supplierReturnHistoryLabels[step.action] ??
-                            step.action
-                        }}
-                        by {{ step.actor_name ?? 'Staff member' }} ·
-                        {{ step.at_local ?? step.created_at }}
-                        <span v-if="step.reason_code">
-                            ·
+                        <span v-if="row.supplier_reference">
+                            · supplier ref {{ row.supplier_reference }}</span
+                        >
+                    </p>
+                    <p
+                        v-show="openRows[row.id]"
+                        v-if="
+                            row.state === 'awaiting_approval' &&
+                            row.requestedByYou
+                        "
+                        class="col-span-full text-[12.5px] text-muted-foreground sm:pl-[46px]"
+                    >
+                        You requested this return, so a Finance Officer or
+                        Director must approve it.
+                    </p>
+                    <div
+                        v-show="openRows[row.id]"
+                        class="col-span-full flex flex-wrap gap-2 sm:pl-[46px]"
+                    >
+                        <button
+                            v-if="row.canDecide"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                            @click="showAction(row, 'rejected')"
+                        >
+                            Reject
+                        </button>
+                        <button
+                            v-if="row.canCancel"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                            @click="showAction(row, 'cancelled')"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                            @click="
+                                history = history?.id === row.id ? null : row
+                            "
+                        >
                             {{
-                                supplierReturnRejectLabels[step.reason_code] ??
-                                step.reason_code
-                            }}</span
-                        >
-                        <span v-if="step.reference">
-                            · ref {{ step.reference }}</span
-                        >
-                        <span v-if="step.credit_amount_sen !== null">
-                            · credit RM
+                                history?.id === row.id
+                                    ? 'Hide history'
+                                    : 'History'
+                            }}
+                        </button>
+                    </div>
+                    <ol
+                        v-if="openRows[row.id] && history?.id === row.id"
+                        class="col-span-full space-y-1 border-l-2 pl-3 text-xs sm:ml-[46px]"
+                    >
+                        <li v-for="step in row.history" :key="step.id">
                             {{
-                                (step.credit_amount_sen / 100).toFixed(2)
-                            }}</span
-                        >
-                    </li>
-                </ol>
-            </article>
+                                supplierReturnHistoryLabels[step.action] ??
+                                step.action
+                            }}
+                            by {{ step.actor_name ?? 'Staff member' }} ·
+                            {{ step.at_local ?? step.created_at }}
+                            <span v-if="step.reason_code">
+                                ·
+                                {{
+                                    supplierReturnRejectLabels[
+                                        step.reason_code
+                                    ] ?? step.reason_code
+                                }}</span
+                            >
+                            <span v-if="step.reference">
+                                · ref {{ step.reference }}</span
+                            >
+                            <span v-if="step.credit_amount_sen !== null">
+                                · credit RM
+                                {{
+                                    (step.credit_amount_sen / 100).toFixed(2)
+                                }}</span
+                            >
+                        </li>
+                    </ol>
+                </li>
+            </ul>
             <div
                 v-if="returns.returns.lastPage > 1"
                 class="flex flex-wrap gap-2"

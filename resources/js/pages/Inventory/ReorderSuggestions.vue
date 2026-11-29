@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, ChevronRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -78,6 +78,14 @@ const soldText = (row: Row, days: (typeof soldWindows)[number]) => {
 const needsOrder = (row: Row) =>
     !row.coveredByOrders && row.suggestedQuantity !== '0.000';
 const ticked = ref<string[]>([]);
+// CL3 (demo layout): one list with Item, On hand, Reorder at and Suggested; the chevron opens the rest of each row.
+const openRows = ref<Record<string, boolean>>({});
+const methodOpen = ref(false);
+const toggleRow = (key: string) => {
+    openRows.value = { ...openRows.value, [key]: !openRows.value[key] };
+};
+const rowGrid =
+    'grid grid-cols-[76px_minmax(0,1fr)] items-center gap-x-3 sm:grid-cols-[76px_minmax(200px,2fr)_minmax(90px,0.8fr)_minmax(90px,0.8fr)_minmax(150px,1.3fr)]';
 const tickedRows = computed(() =>
     props.suggestions.rows.filter((row) => ticked.value.includes(row.key)),
 );
@@ -117,7 +125,23 @@ const requestThese = () => {
             title="Reorder suggestions"
             :description="`${suggestions.branchName} · Stock at or below its reorder level, with a suggested order. Nothing is ordered from this page.`"
         />
+        <button
+            type="button"
+            class="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2 rounded-full bg-muted px-4 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+            :aria-expanded="methodOpen"
+            aria-controls="reorder-method-notes"
+            @click="methodOpen = !methodOpen"
+        >
+            <ChevronRight
+                class="size-4 shrink-0 transition-transform"
+                :class="methodOpen ? 'rotate-90' : ''"
+                aria-hidden="true"
+            />
+            How it is worked out
+        </button>
         <p
+            v-show="methodOpen"
+            id="reorder-method-notes"
             class="rounded-xl bg-card-quiet p-4 text-sm leading-relaxed"
             data-testid="reorder-method"
         >
@@ -127,6 +151,7 @@ const requestThese = () => {
             maximum is set, the maximum is used instead of the reorder level.
         </p>
         <p
+            v-show="methodOpen"
             class="text-sm text-muted-foreground"
             data-testid="reorder-sold-note"
         >
@@ -211,92 +236,115 @@ const requestThese = () => {
         </p>
         <ul
             v-else
-            class="divide-y overflow-hidden rounded-xl border bg-card shadow-card"
+            class="divide-y overflow-hidden rounded-[14px] border bg-card shadow-card"
             aria-label="Reorder suggestions"
         >
             <li
+                class="hidden border-b px-4 py-2.5 text-[11.5px] font-medium text-muted-foreground sm:grid sm:px-5"
+                :class="rowGrid"
+                aria-hidden="true"
+            >
+                <span></span><span>Item</span><span>On hand</span
+                ><span>Reorder at</span><span>Suggested</span>
+            </li>
+            <li
                 v-for="row in suggestions.rows"
                 :key="row.key"
-                class="space-y-3 p-4 sm:p-5"
+                class="min-h-[50px] gap-y-2 px-4 py-2 sm:px-5"
+                :class="rowGrid"
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div class="flex min-w-0 items-start gap-3">
-                        <label
-                            v-if="suggestions.canRequest && needsOrder(row)"
-                            class="-m-3 flex size-11 shrink-0 items-center justify-center lg:-m-2 lg:size-8"
+                <div class="flex items-center gap-1">
+                    <label
+                        v-if="suggestions.canRequest && needsOrder(row)"
+                        class="-m-3 flex size-11 shrink-0 items-center justify-center lg:-m-2 lg:size-8"
+                    >
+                        <input
+                            v-model="ticked"
+                            type="checkbox"
+                            class="size-5 lg:size-4"
+                            :value="row.key"
+                            :aria-label="`Ask for ${row.skuCode} at ${row.location}`"
+                        />
+                    </label>
+                    <button
+                        type="button"
+                        class="ml-auto flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:size-11"
+                        :aria-expanded="openRows[row.key] === true"
+                        :aria-label="`${openRows[row.key] ? 'Hide' : 'Show'} details for ${row.skuCode} at ${row.location}`"
+                        @click="toggleRow(row.key)"
+                    >
+                        <ChevronRight
+                            class="size-4 transition-transform"
+                            :class="openRows[row.key] ? 'rotate-90' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
+                </div>
+                <div class="min-w-0">
+                    <p class="font-medium break-words">
+                        {{ row.skuCode }} · {{ row.itemName }}
+                    </p>
+                    <p class="text-sm text-muted-foreground">
+                        {{ row.location }}
+                        <span
+                            v-if="row.onHand === '0.000'"
+                            class="ml-1 inline-flex items-center gap-1.5 rounded-lg bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive"
+                            data-testid="out-of-stock"
+                            ><span
+                                class="size-1.5 rounded-full bg-current"
+                                aria-hidden="true"
+                            ></span
+                            >Out of stock</span
                         >
-                            <input
-                                v-model="ticked"
-                                type="checkbox"
-                                class="size-5 lg:size-4"
-                                :value="row.key"
-                                :aria-label="`Ask for ${row.skuCode} at ${row.location}`"
-                            />
-                        </label>
-                        <div class="min-w-0">
-                            <p class="font-medium break-words">
-                                {{ row.skuCode }} · {{ row.itemName }}
-                            </p>
-                            <p class="text-sm text-muted-foreground">
-                                {{ row.location }}
-                                <span
-                                    v-if="row.onHand === '0.000'"
-                                    class="ml-1 inline-flex items-center gap-1.5 rounded-lg bg-destructive/10 px-2 py-0.5 text-xs font-semibold text-destructive"
-                                    data-testid="out-of-stock"
-                                    ><span
-                                        class="size-1.5 rounded-full bg-current"
-                                        aria-hidden="true"
-                                    ></span
-                                    >Out of stock</span
-                                >
-                            </p>
-                        </div>
-                    </div>
-                    <div class="sm:text-right">
-                        <p
-                            v-if="row.coveredByOrders"
-                            class="inline-flex rounded-lg bg-muted px-2 py-0.5 text-[12.5px] font-semibold"
-                        >
-                            Covered by orders
+                    </p>
+                </div>
+                <p class="hidden text-[13px] tabular-nums sm:block">
+                    {{ quantity(row.onHand, row.stockUnit) }}
+                </p>
+                <p class="hidden text-[13px] tabular-nums sm:block">
+                    {{ quantity(row.reorderLevel, row.stockUnit) }}
+                </p>
+                <div class="min-w-0 max-sm:col-start-2">
+                    <p
+                        v-if="row.coveredByOrders"
+                        class="inline-flex rounded-lg bg-muted px-2 py-0.5 text-[12.5px] font-semibold"
+                    >
+                        Covered by orders
+                    </p>
+                    <p
+                        v-else-if="row.suggestedQuantity === '0.000'"
+                        class="inline-flex rounded-lg bg-muted px-2 py-0.5 text-[12.5px] font-semibold"
+                    >
+                        At reorder level, no order needed
+                    </p>
+                    <template v-else>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Suggested order
                         </p>
-                        <p
-                            v-else-if="row.suggestedQuantity === '0.000'"
-                            class="inline-flex rounded-lg bg-muted px-2 py-0.5 text-[12.5px] font-semibold"
-                        >
-                            At reorder level, no order needed
-                        </p>
-                        <template v-else>
-                            <p class="text-[12.5px] text-muted-foreground">
-                                Suggested order
-                            </p>
-                            <p class="font-semibold tabular-nums">
-                                <template v-if="row.suggestedPacks !== null">
-                                    {{ row.suggestedPacks }}
-                                    {{
-                                        row.suggestedPacks === 1
-                                            ? 'pack'
-                                            : 'packs'
-                                    }}
-                                    (=
-                                    {{
-                                        quantity(
-                                            row.suggestedQuantity,
-                                            row.stockUnit,
-                                        )
-                                    }})
-                                </template>
-                                <template v-else>{{
+                        <p class="font-semibold tabular-nums">
+                            <template v-if="row.suggestedPacks !== null">
+                                {{ row.suggestedPacks }}
+                                {{
+                                    row.suggestedPacks === 1 ? 'pack' : 'packs'
+                                }}
+                                (=
+                                {{
                                     quantity(
                                         row.suggestedQuantity,
                                         row.stockUnit,
                                     )
-                                }}</template>
-                            </p>
-                        </template>
-                    </div>
+                                }})
+                            </template>
+                            <template v-else>{{
+                                quantity(row.suggestedQuantity, row.stockUnit)
+                            }}</template>
+                        </p>
+                    </template>
                 </div>
+
                 <dl
-                    class="grid gap-x-6 gap-y-1 text-sm min-[480px]:grid-cols-2 lg:grid-cols-4"
+                    v-show="openRows[row.key]"
+                    class="col-span-full grid gap-x-6 gap-y-1 pb-2 text-sm min-[480px]:grid-cols-2 lg:grid-cols-4"
                 >
                     <div>
                         <dt class="text-muted-foreground">On hand (usable)</dt>
@@ -430,7 +478,11 @@ const requestThese = () => {
                         </dd>
                     </div>
                 </dl>
-                <p v-if="!row.supplier" class="text-sm text-muted-foreground">
+                <p
+                    v-if="!row.supplier"
+                    v-show="openRows[row.key]"
+                    class="col-span-full pb-2 text-sm text-muted-foreground"
+                >
                     No preferred supplier: set one in
                     <a
                         href="/inventory/supplier-terms"

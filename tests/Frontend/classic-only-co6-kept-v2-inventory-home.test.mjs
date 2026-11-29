@@ -8,9 +8,10 @@ const read = (p) =>
 const classic = read('resources/js/pages/Inventory/Index.vue');
 
 test('Classic Inventory home keeps its 16 task links in order', () => {
+    // CL3 (owner standing approval 28 Nov, layout only): the links sit once under the group pills, in the task nav.
     const desktop = classic.slice(
-        classic.indexOf('lg:grid lg:grid-cols-3'),
-        classic.indexOf('lg:hidden'),
+        classic.indexOf('<nav aria-label="Inventory tasks"'),
+        classic.indexOf('</nav>'),
     );
     const classicLinks = [
         ...desktop.matchAll(

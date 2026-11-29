@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    ArrowRight,
     Camera,
     CalendarClock,
     CalendarDays,
@@ -40,7 +41,12 @@ type Week = {
     summary: string;
 };
 
-type Tile = { title: string; text: string; href: string } | null;
+type Tile = {
+    title: string;
+    text: string;
+    href: string;
+    action?: { label: string; href: string } | null;
+} | null;
 
 const props = defineProps<{
     greeting: { text: string; date: string } | null;
@@ -220,6 +226,28 @@ const tileList = computed(() =>
                 <p v-if="ring.state === 'in'" class="me-status-line">
                     Worked {{ workedText }}
                 </p>
+                <div
+                    v-if="percent !== null"
+                    class="me-bar"
+                    data-test="me-shift-bar"
+                >
+                    <div
+                        class="me-bar-track"
+                        role="progressbar"
+                        aria-label="Share of your shift worked"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="percent"
+                    >
+                        <div
+                            class="me-bar-fill"
+                            :style="{ width: `${percent}%` }"
+                        />
+                    </div>
+                    <span class="me-status-line"
+                        >{{ percent }}% of your shift</span
+                    >
+                </div>
                 <p v-if="ring.refusal" class="me-refusal">{{ ring.refusal }}</p>
             </div>
             <button
@@ -350,7 +378,26 @@ const tileList = computed(() =>
             data-test="me-tiles"
         >
             <li v-for="t in tileList" :key="t.key">
-                <Link :href="t.href" :class="`me-tile is-${t.key}`">
+                <!-- A tile with an action (leave: Apply) is not one big link, so the two links never nest. -->
+                <div v-if="t.action" :class="`me-tile is-${t.key} has-action`">
+                    <Link :href="t.href" class="me-tile-main">
+                        <span class="me-tile-icon" aria-hidden="true">
+                            <component :is="tileIcons[t.key]" />
+                        </span>
+                        <span class="me-tile-body">
+                            <strong>{{ t.title }}</strong>
+                            <span>{{ t.text }}</span>
+                        </span>
+                    </Link>
+                    <Link
+                        :href="t.action.href"
+                        class="me-tile-apply"
+                        data-test="me-tile-action"
+                        >{{ t.action.label
+                        }}<ArrowRight class="size-4" aria-hidden="true"
+                    /></Link>
+                </div>
+                <Link v-else :href="t.href" :class="`me-tile is-${t.key}`">
                     <span class="me-tile-icon" aria-hidden="true">
                         <component :is="tileIcons[t.key]" />
                     </span>

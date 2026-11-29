@@ -7,6 +7,7 @@ use App\Domain\HR\Records\Models\Worker;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * HR-10c page props. /hr/discipline lists the cases the viewer may handle (a case about someone they may not handle is
@@ -55,7 +56,17 @@ final class DisciplinePageService
             'workers' => $this->workers($actor),
             'maxAllegation' => DisciplineService::MAX_ALLEGATION,
             'today' => CarbonImmutable::now($zone)->toDateString(),
+            // The open case beside the list: the SAME read as the case page (show() -> DisciplineService::view(): the same
+            // per-person policy check, and the view is recorded before the allegation or any note is read). Nothing is read
+            // or recorded unless an id is asked for; an id the actor may not open is refused as /hr/discipline/{id} refuses it.
+            'open' => $this->openCase($actor, $query['open'] ?? null),
         ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function openCase(User $actor, mixed $id): ?array
+    {
+        return is_string($id) && Str::isUuid($id) ? $this->show($actor, $id) : null;
     }
 
     /** @return array<string, mixed> */

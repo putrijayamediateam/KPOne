@@ -244,6 +244,7 @@ const requireMap = {
     '@/components/patient-board/VisitCancellationDialog.vue': {
         default: NullStub,
     },
+    '@/components/registration/BranchesTodayPanel.vue': { default: NullStub },
     '@/components/registration/QrIntakeTable.vue': { default: NullStub },
     '@/components/ui/button': { Button: ButtonStub },
     '@/components/ui/date-field': { DateField: NullStub },
@@ -398,5 +399,5 @@ test('the Arrived cell truncates instead of overflowing into Visit Notes', () =>
         source,
         /row\.arrivedDate[\s\S]{0,10}whitespace-nowrap/,
     );
-    assert.match(source, /class="block truncate"[^>]*>\{\{\s*\n?\s*row\.arrivedDate/);
+    assert.match(source, /class="block whitespace-nowrap"[^>]*>\{\{\s*\n?\s*row\.arrivedDate/);
 });

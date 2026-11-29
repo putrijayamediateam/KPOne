@@ -14,6 +14,9 @@ export type ClinicalHistorySummary = {
     attendingClinician: string;
     status: 'in_progress';
     visitReason: string | null;
+    /** CL3: the saved primary diagnosis text and blood pressure of that consultation (owner decision 29 Nov). */
+    primaryDiagnosis?: string | null;
+    bloodPressure?: { systolic: number; diastolic: number } | null;
     viewUrl: string;
     invoiceUrl?: string | null;
 };

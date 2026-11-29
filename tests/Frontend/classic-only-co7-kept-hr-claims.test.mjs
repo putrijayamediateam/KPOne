@@ -34,7 +34,7 @@ test('Classic Claims renders its own markup and no V2 part', () => {
     assert.doesNotMatch(classicSheet, /V2Dialog/);
     assert.match(
         classic,
-        /<ReceiptList :receipts="row\.receipts" thumbnails \/>/,
+        /<ReceiptList\s+:receipts="selectedApproval\.receipts"\s+thumbnails\s*\/>/,
     );
 });
 

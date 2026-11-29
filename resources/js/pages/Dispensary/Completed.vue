@@ -33,10 +33,28 @@ defineProps<{
     <main
         class="mx-auto w-full max-w-5xl px-4 py-6 max-lg:[&_[data-slot=button]]:min-h-11 max-lg:[&_[data-slot=select-trigger]]:min-h-11 max-lg:[&_input:not([type=radio]):not([type=checkbox])]:min-h-11 max-lg:[&_select]:min-h-11 max-lg:[&_textarea]:min-h-11"
     >
+        <Link
+            v-if="!dispensary.viewOnly"
+            href="/dispensary"
+            class="mb-1 inline-flex min-h-7 items-center gap-1 text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+            data-testid="dispensary-back"
+            ><ArrowLeft class="size-3.5" aria-hidden="true" />Dispensary</Link
+        >
         <PageHeader
             title="Dispensary completed"
             :description="`${dispensary.patient.name} · ${dispensary.patient.patientNumber} · ${dispensary.visit.visitNumber}`"
         >
+            <!-- CL3: the same line, with the KP and KPV numbers kept whole when it wraps. -->
+            <template #description
+                >{{ dispensary.patient.name }} ·
+                <span class="whitespace-nowrap">{{
+                    dispensary.patient.patientNumber
+                }}</span>
+                ·
+                <span class="whitespace-nowrap">{{
+                    dispensary.visit.visitNumber
+                }}</span></template
+            >
             <template #actions>
                 <Button
                     v-if="dispensary.labelUrl"
@@ -68,7 +86,12 @@ defineProps<{
                         >Return to Registration</Link
                     >
                 </Button>
-                <Button v-if="dispensary.billingUrl" as-child size="sm"
+                <!-- CL3: on a phone the next step, Billing, comes first. -->
+                <Button
+                    v-if="dispensary.billingUrl"
+                    as-child
+                    size="sm"
+                    class="max-sm:order-first"
                     ><Link :href="dispensary.billingUrl"
                         >Continue to Billing</Link
                     ></Button
@@ -86,22 +109,37 @@ defineProps<{
             class="mb-4"
             :check="supervisorCheck"
         />
-        <p v-if="dispensary.completedAt" class="mt-3 text-sm">
-            Completed {{ dispensary.completedAt }}
-        </p>
-        <p
-            v-if="!dispensary.viewOnly"
-            class="mt-1 text-sm text-muted-foreground"
+        <!-- CL3: the completed time and the read-only note in one status card, as in the demo. -->
+        <section
+            v-if="dispensary.completedAt || !dispensary.viewOnly"
+            class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 shadow-card"
+            data-testid="dispensary-completed-status"
         >
-            This case is read-only. Fulfilment has finished and it cannot be
-            returned to the doctor.
-            <template v-if="returns?.lines.length"
-                >If the patient brings medicine back, record it under Medicine
-                returns.</template
+            <p
+                v-if="dispensary.completedAt"
+                class="inline-flex items-center gap-1.5 rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-semibold text-success"
             >
-        </p>
+                <span
+                    class="size-1.5 rounded-full bg-current"
+                    aria-hidden="true"
+                ></span
+                >Completed {{ dispensary.completedAt }}
+            </p>
+            <p
+                v-if="!dispensary.viewOnly"
+                class="min-w-60 flex-1 text-sm text-muted-foreground"
+            >
+                This case is read-only. Fulfilment has finished and it cannot be
+                returned to the doctor.
+                <template v-if="returns?.lines.length"
+                    >If the patient brings medicine back, record it under
+                    Medicine returns.</template
+                >
+            </p>
+        </section>
         <MedicineReturnsSection
             v-if="returns && returns.lines.length"
+            class="mt-4! rounded-xl border bg-card p-4 shadow-card sm:p-5"
             :returns="returns"
             :view-only="dispensary.viewOnly"
         />

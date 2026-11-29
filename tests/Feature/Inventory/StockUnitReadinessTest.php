@@ -323,6 +323,53 @@ class StockUnitReadinessTest extends ClinicalTestCase
         }
     }
 
+    public function test_cl3_checklist_counts_every_page_at_this_branch_only(): void
+    {
+        $opener = $this->actor('ca_supervisor');
+        $this->selectBranch($opener);
+        $service = app(InventoryReadinessService::class);
+        $before = $service->page($opener, [])['checklist'];
+        [$a, $openA] = $this->opening($opener);
+        [$b] = $this->opening($opener);
+        [$c, $openC] = $this->opening($opener);
+        // B sorts after 25 other SKUs, so its opening is on the second page of the SKU list.
+        DB::table('inventory_skus')->where('id', $b->id)->update(['sku_code' => 'SYN-ZZZZ-B']);
+        for ($i = 0; $i < 25; $i++) {
+            $copy = $a->replicate();
+            $copy->public_id = (string) Str::uuid();
+            $copy->sku_code = 'SYN-AAAA-'.str_pad((string) $i, 2, '0', STR_PAD_LEFT);
+            $copy->save();
+        }
+        $inactive = $a->replicate();
+        $inactive->forceFill(['public_id' => (string) Str::uuid(), 'sku_code' => 'SYN-OFF', 'is_active' => false])->save();
+        // C's opening is at another branch of the organisation.
+        $foreign = Branch::query()->where('organisation_id', $opener->organisation_id)->whereKeyNot($this->branch->id)->firstOrFail();
+        DB::table('inventory_locations')->where('id', $openC->destination_location_id)->update(['branch_id' => $foreign->id]);
+        // A: unit verified and its opening signed by someone else.
+        $this->unit($opener, $a);
+        $checker = $this->actor('finance_officer');
+        $this->selectBranch($checker);
+        $service->verify($checker, 'opening', $openA->public_id, $this->data());
+        // A and B share a legacy barcode (trimmed, any case); C has its own.
+        DB::statement('ALTER TABLE inventory_skus DISABLE TRIGGER inventory_skus_unique_barcode');
+        DB::table('inventory_skus')->where('id', $a->id)->update(['barcode' => '9555000000017']);
+        DB::table('inventory_skus')->where('id', $b->id)->update(['barcode' => ' 9555000000017 ']);
+        DB::table('inventory_skus')->where('id', $c->id)->update(['barcode' => '9555000000024']);
+        DB::statement('ALTER TABLE inventory_skus ENABLE TRIGGER inventory_skus_unique_barcode');
+
+        $this->selectBranch($opener);
+        $page = $service->page($opener, []);
+        // By hand: 3 + 25 active SKUs (the inactive one is left out); all but A still need their unit verified;
+        // only B's opening waits here (A is signed, C is at the other branch); one barcode is shared.
+        $this->assertSame([
+            'skus' => $before['skus'] + 28,
+            'unitsToVerify' => $before['unitsToVerify'] + 27,
+            'openingsToSign' => $before['openingsToSign'] + 1,
+            'sharedBarcodes' => $before['sharedBarcodes'] + 1,
+        ], $page['checklist']);
+        $this->assertSame([], $page['pending'], 'B is not on the first SKU page, so the paged list alone would miss it');
+    }
+
     public function test_pending_openings_are_paged_and_read_access_uses_only_existing_inventory_authority(): void
     {
         $opener = $this->actor('ca_supervisor');

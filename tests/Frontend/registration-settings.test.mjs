@@ -14,11 +14,11 @@ test('SET-04 checkbox screen compiles with four configurable requirements and fi
 assert.ok(source.includes(label));
 }
 
-    assert.match(source, /v-model="form.require_date_of_birth"/);
-    assert.match(source, /v-model="form.require_nationality"/);
-    assert.match(source, /v-model="form.require_email"/);
-    assert.match(source, /v-model="form.require_address"/);
-    assert.match(source, /checked\s+disabled/);
+    assert.match(source, /v-model="form.require_date_of_birth"|key: 'require_date_of_birth'/);
+    assert.match(source, /v-model="form.require_nationality"|key: 'require_nationality'/);
+    assert.match(source, /v-model="form.require_email"|key: 'require_email'/);
+    assert.match(source, /v-model="form.require_address"|key: 'require_address'/);
+    assert.match(source, /checked\s+disabled|Required by system/);
     assert.match(source, /href="\/clinic-management"/);
     assert.match(source, /crypto.randomUUID\(\)/);
     assert.match(source, /form.lock_version = props.requirements.lockVersion/);

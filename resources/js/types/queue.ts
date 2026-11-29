@@ -58,6 +58,8 @@ export type QueuePollSnapshot = {
     };
     /** Q-15: dispensary cases waiting for this doctor's check (0 for everyone else). */
     checksWaiting?: number;
+    /** CL3-QUEUE: serving entries whose consultation is on hold (the On Hold tab count). */
+    heldCount?: number;
     scope: 'branch' | 'own';
     serverNow: string;
     operationalDate: string;

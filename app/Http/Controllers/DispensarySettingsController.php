@@ -21,6 +21,8 @@ class DispensarySettingsController extends Controller
         return Inertia::render('Dispensary/Settings', [
             'branch' => ['id' => $branch->id, 'name' => $branch->name],
             'settings' => $settings->current($branch),
+            // CL3: the link to the waiting list shows only for someone who may open it (the CA Supervisor).
+            'canOpenDoctorChecks' => $request->user()->can('dispensary.doctor_check.override.branch'),
         ]);
     }
 
