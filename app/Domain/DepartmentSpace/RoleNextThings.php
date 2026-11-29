@@ -59,7 +59,7 @@ final class RoleNextThings
         if ($own !== null) {
             $live['myWaiting'] = $own['waitingTotal'];
             foreach ($own['waiting'] as $row) {
-                $things[] = $this->thing('consult', ($row['urgent'] ? 'Urgent ' : 'Waiting ').$row['queueNumber'].' '.$row['patient'], (string) ($row['waitText'] ?? ''), (int) $row['minutes'], $row['href'], $row['notReady'], (bool) $row['urgent']);
+                $things[] = $this->thing('consult', ($row['urgent'] ? 'Urgent ' : 'Waiting ').$row['queueNumber'].' '.$row['patient'], (string) ($row['waitText'] ?? ''), (int) $row['minutes'], $row['href'], $row['notReady'], (bool) $row['urgent'], $row['triage'] ?? null);
             }
             foreach ($own['held'] as $row) {
                 $things[] = $this->thing('held', 'On hold '.$row['queueNumber'].' '.$row['patient'], (string) $row['heldText'], $row['tooLong'] ? 30 : 0, $row['href'], null);
@@ -87,9 +87,10 @@ final class RoleNextThings
     /**
      * Amber from 30 minutes, red from 60 (the Queue board's own colours); an urgent patient always ranks first.
      *
+     * @param  array{zone: string|null, triaged: bool}|null  $triage
      * @return array<string, mixed>
      */
-    private function thing(string $kind, string $title, string $detail, int $minutes, string $href, ?string $notReady, bool $urgent = false): array
+    private function thing(string $kind, string $title, string $detail, int $minutes, string $href, ?string $notReady, bool $urgent = false, ?array $triage = null): array
     {
         $tone = $minutes >= 60 ? 'red' : ($minutes >= 30 ? 'amber' : 'plain');
 
@@ -97,6 +98,8 @@ final class RoleNextThings
             'kind' => $kind, 'title' => trim(preg_replace('/\s+/', ' ', $title) ?? $title), 'detail' => $detail, 'minutes' => $minutes,
             'tone' => $urgent ? 'red' : $tone, 'notReady' => $notReady, 'href' => $href,
             'rank' => $urgent ? 3 : ($tone === 'red' ? 2 : ($tone === 'amber' ? 1 : 0)),
+            // The doctor's own waiting patients carry the triage zone the Queue board shows them (zone word only); other rows have none.
+            ...($kind === 'consult' ? ['triage' => $triage] : []),
         ];
     }
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowRight, ChevronRight } from '@lucide/vue';
+import { ArrowRight, Check, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
@@ -38,6 +38,8 @@ const props = defineProps<{
         areas: Array<{ area: string; count: number }>;
     } | null;
     next: NextBlock;
+    room: { name: string | null; source: string | null; href: string } | null;
+    mmc: { set: boolean; verified: boolean; href: string } | null;
     heroLinks: Array<{ title: string; href: string }>;
     forYou: Array<{
         kind: string;
@@ -237,6 +239,8 @@ const { notice: liveNotice } = useLiveRefresh([
     'branchWatch',
     'desk',
     'forYou',
+    'room',
+    'mmc',
 ]);
 
 const greetingText = computed(() =>
@@ -286,6 +290,24 @@ const greetingText = computed(() =>
                 />
                 <p v-else class="space-muted">
                     Nothing is planned for you today.
+                </p>
+                <p v-if="room" class="day-fact" data-test="day-room">
+                    <span class="space-muted">My room today</span>
+                    <strong v-if="room.name">{{ room.name }}</strong>
+                    <Link v-else :href="room.href" class="text-link"
+                        >No room chosen yet</Link
+                    >
+                </p>
+                <p v-if="mmc" class="day-fact" data-test="day-mmc">
+                    <Check
+                        v-if="mmc.verified"
+                        class="size-4 text-success"
+                        aria-hidden="true"
+                    />
+                    <strong v-if="mmc.verified">MMC verified</strong>
+                    <Link v-else :href="mmc.href" class="text-link">{{
+                        mmc.set ? 'MMC not verified yet' : 'MMC number not set'
+                    }}</Link>
                 </p>
                 <nav
                     v-if="quickLinks.length"

@@ -1523,3 +1523,12 @@
         grid-row: span 2;
     }
 }
+
+/* CL3 role homes C: the doctor's facts line in the hero (My room today, MMC verified). */
+.space-shell[data-classic-frame] .day-fact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+}

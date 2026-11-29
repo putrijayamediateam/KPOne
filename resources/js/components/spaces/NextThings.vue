@@ -16,6 +16,11 @@ export type NextThing = {
     tone: 'plain' | 'amber' | 'red';
     notReady: string | null;
     href: string;
+    // The doctor's own waiting patients only: the zone word the Queue board shows them (never a reading).
+    triage?: {
+        zone: 'red' | 'yellow' | 'green' | null;
+        triaged: boolean;
+    } | null;
 };
 export type NextBlock = {
     live: Record<string, number> | null;
@@ -59,11 +64,25 @@ const strip = computed(() =>
 // The patients waiting, longest first, from the same rows as Your next things (no new request or prop).
 const waitingLongest = computed(() =>
     block.value.things
-        .filter((t) => t.kind === 'call')
+        .filter((t) => t.kind === 'call' || t.kind === 'consult')
         .slice()
         .sort((a, b) => b.minutes - a.minutes)
         .slice(0, 3),
 );
+// A doctor's own patients are "Waiting for me"; everyone else sees the branch's waiting list.
+const waitingHeading = computed(() =>
+    waitingLongest.value.some((t) => t.kind === 'consult')
+        ? 'Waiting for me, longest first'
+        : 'Waiting, longest first',
+);
+const zoneWord = (zone: 'red' | 'yellow' | 'green' | null) =>
+    zone
+        ? { red: 'Red zone', yellow: 'Yellow zone', green: 'Green zone' }[zone]
+        : 'Triaged';
+const zoneDot = (zone: 'red' | 'yellow' | 'green') =>
+    ({ red: 'bg-destructive', yellow: 'bg-warning', green: 'bg-success' })[
+        zone
+    ];
 const more = computed(
     () => block.value.thingsTotal - block.value.things.length,
 );
@@ -124,7 +143,7 @@ onBeforeUnmount(() => {
             </ul>
             <template v-if="waitingLongest.length">
                 <h3 class="day-sub" data-test="waiting-longest">
-                    Waiting, longest first
+                    {{ waitingHeading }}
                 </h3>
                 <ul class="space-list">
                     <li
@@ -142,6 +161,24 @@ onBeforeUnmount(() => {
                                     }}</span>
                                 </span>
                             </span>
+                            <!-- The triage zone, dot plus word (never colour alone), for the doctor's own waiting patients. -->
+                            <span
+                                v-if="t.triage?.triaged"
+                                class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium"
+                                data-test="waiting-zone"
+                                ><span
+                                    v-if="t.triage.zone"
+                                    aria-hidden="true"
+                                    class="size-2 shrink-0 rounded-full"
+                                    :class="zoneDot(t.triage.zone)"
+                                />{{ zoneWord(t.triage.zone) }}</span
+                            >
+                            <span
+                                v-else-if="t.triage"
+                                class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                                data-test="waiting-no-triage"
+                                >No triage yet</span
+                            >
                             <StatusBadge
                                 v-if="t.tone !== 'plain'"
                                 :status="t.tone"
