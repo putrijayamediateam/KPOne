@@ -23,6 +23,7 @@ use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\BranchDispensarySetting;
 use App\Domain\Queue\QueueNumberFormat;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -539,6 +540,33 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
             $this->selectBranch($other, $this->branch);
             $this->get(route('dispensary-settings.show'))->assertForbidden();
         }
+    }
+
+    public function test_cl3_settings_show_who_last_changed_the_switch_and_the_waiting_link_only_to_the_supervisor(): void
+    {
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor, $this->branch);
+        // Never changed: the starting row has no person.
+        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('settings.lastChanged', null)->where('canOpenDoctorChecks', true));
+
+        // Hand-checked example: turned on at 02:41 UTC on 30 Nov 2026 = 10:41 AM in Kuala Lumpur.
+        $this->assertSame('Asia/Kuala_Lumpur', $this->branch->timezone);
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 02:41:00', 'UTC'));
+        app(DispensarySettingsService::class)->setDoctorCheck($supervisor, ['expected_branch_id' => $this->branch->id, 'doctor_check_required' => true, 'lock_version' => 1, 'retry_key' => (string) Str::uuid()]);
+        $this->get(route('dispensary-settings.show'))->assertInertia(fn (Assert $page) => $page
+            ->where('settings.lastChanged.at', '30 Nov 2026, 10:41 AM')
+            ->where('settings.lastChanged.by', $supervisor->name));
+
+        // The Director may change the switch but does not hold the waiting list's permission, so gets no link.
+        $director = $this->actor('director');
+        $this->selectBranch($director, $this->branch);
+        $this->get(route('dispensary-settings.show'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('canOpenDoctorChecks', false)->where('settings.lastChanged.by', $supervisor->name));
+
+        // Branch scope: another branch's switch was not changed, so it shows nobody.
+        $other = Branch::query()->where('organisation_id', $this->branch->organisation_id)->whereKeyNot($this->branch->id)->firstOrFail();
+        $this->assertNull(app(DispensarySettingsService::class)->current($other)['lastChanged']);
     }
 
     public function test_check_rows_are_append_only_and_the_database_refuses_a_check_on_a_case_that_is_not_waiting(): void

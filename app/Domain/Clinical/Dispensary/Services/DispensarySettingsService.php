@@ -7,6 +7,7 @@ use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\BranchDispensarySetting;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -38,12 +39,24 @@ final class DispensarySettingsService
         return (bool) BranchDispensarySetting::query()->where('branch_id', $branch->id)->sharedLock()->value('doctor_check_required');
     }
 
-    /** @return array{doctorCheckRequired: bool, lockVersion: int} */
+    /**
+     * CL3 adds lastChanged, read only: who last turned the switch and when (branch time), from the setting row itself.
+     * Null until someone has changed it (the starting "off" row has no person).
+     *
+     * @return array{doctorCheckRequired: bool, lockVersion: int, lastChanged: array{by: ?string, at: string}|null}
+     */
     public function current(Branch $branch): array
     {
         $row = BranchDispensarySetting::query()->where('branch_id', $branch->id)->first();
+        $changed = null;
+        if ($row !== null && $row->updated_by_user_id !== null && $row->updated_at !== null) {
+            $changed = [
+                'by' => User::query()->whereKey($row->updated_by_user_id)->where('organisation_id', $branch->organisation_id)->value('name'),
+                'at' => CarbonImmutable::parse($row->updated_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
+            ];
+        }
 
-        return ['doctorCheckRequired' => (bool) $row?->doctor_check_required, 'lockVersion' => $row ? $row->lock_version : 1];
+        return ['doctorCheckRequired' => (bool) $row?->doctor_check_required, 'lockVersion' => $row ? $row->lock_version : 1, 'lastChanged' => $changed];
     }
 
     /** @param array<string, mixed> $input */
