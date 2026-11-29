@@ -169,6 +169,43 @@ class PaymentReconciliationTest extends ClinicalTestCase
         $this->assertDatabaseCount('payment_reconciliations', 0);
     }
 
+    /** CL3 (demo TerminalCheck): the month's days say whether each non-cash method that took receipts was closed. */
+    public function test_the_page_lists_the_months_days_with_whether_each_was_closed_by_this_branchs_receipts_and_closes(): void
+    {
+        $this->travelTo(CarbonImmutable::parse('2026-11-05 10:00', $this->branch->timezone));
+        $actor = $this->actor('ca');
+        $this->selectBranch($actor);
+        $patient = $this->patient($actor);
+        $card = $this->method($actor);
+        $cash = $this->method($actor, 'SYNTHETIC_CASH');
+        $cash->forceFill(['classification' => 'cash'])->save();
+        $at = fn (string $day) => CarbonImmutable::parse("{$day} 11:00", $this->branch->timezone)->utc();
+        $this->recordPayment($actor, $patient->id, $card, 1000, $at('2026-11-01'));
+        $this->recordPayment($actor, $patient->id, $card, 1000, $at('2026-11-02'));
+        $this->recordPayment($actor, $patient->id, $card, 1000, $at('2026-11-03'));
+        $this->recordPayment($actor, $patient->id, $card, 1000, $at('2026-11-05'));
+        // Neither counts on 4 Nov: a cash receipt (counted on Daily cash closing) and another branch's card receipt.
+        $this->recordPayment($actor, $patient->id, $cash, 500, $at('2026-11-04'));
+        $puchong = Branch::query()->where('organisation_id', $this->branch->organisation_id)->where('code', 'PUCHONG')->firstOrFail();
+        $this->recordPayment($actor, $patient->id, $card, 700, $at('2026-11-04'), 'posted', $puchong->id);
+        // 1 Nov closed and matching; 3 Nov closed RM 2.00 over KPOne (with its reason); 2 Nov and today not closed.
+        $this->post(route('payment-reconciliations.store'), $this->closeAttributes($this->branch->id, $card->id, ['business_date' => '2026-11-01', 'terminal_sales_count' => 1, 'terminal_sales_total' => '10.00']))->assertSessionHasNoErrors();
+        $this->post(route('payment-reconciliations.store'), $this->closeAttributes($this->branch->id, $card->id, ['business_date' => '2026-11-03', 'terminal_sales_count' => 1, 'terminal_sales_total' => '12.00',
+            'variance_reason' => 'Synthetic: RM 2.00 tip keyed on the terminal']))->assertSessionHasNoErrors();
+
+        $this->get(route('payment-reconciliations.index', ['date' => '2026-11-03']))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('days.month', '2026-11')
+            ->has('days.rows', 5)
+            ->where('days.rows.0', ['date' => '2026-11-05', 'status' => 'open', 'closedMethods' => 0, 'methodsWithReceipts' => 1])
+            ->where('days.rows.1', ['date' => '2026-11-04', 'status' => 'nothing', 'closedMethods' => 0, 'methodsWithReceipts' => 0])
+            ->where('days.rows.2', ['date' => '2026-11-03', 'status' => 'difference', 'closedMethods' => 1, 'methodsWithReceipts' => 1])
+            ->where('days.rows.3', ['date' => '2026-11-02', 'status' => 'not_recorded', 'closedMethods' => 0, 'methodsWithReceipts' => 1])
+            ->where('days.rows.4', ['date' => '2026-11-01', 'status' => 'recorded', 'closedMethods' => 1, 'methodsWithReceipts' => 1]));
+        // An earlier month lists every one of its days.
+        $this->get(route('payment-reconciliations.index', ['date' => '2026-10-10']))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('days.month', '2026-10')->has('days.rows', 31)->where('days.rows.30.date', '2026-10-01'));
+    }
+
     private function method(User $actor, string $code = 'SYNTHETIC_TERMINAL'): PaymentMethod
     {
         $method = new PaymentMethod;
