@@ -54,6 +54,34 @@ const props = defineProps<{
         averageWait: { minutes: number | null; samples: number } | null;
         cashYesterday: { status: string; text: string; href: string } | null;
     } | null;
+    financeHome: {
+        month: string;
+        money: {
+            salesToday: { text: string; href: string };
+            salesMonth: { text: string; href: string };
+            panelOwed: { text: string; over90: string | null; href: string };
+            daysToApprove: { count: number; href: string };
+        };
+        branches: Array<{
+            name: string;
+            todayText: string;
+            monthText: string;
+            percent: number | null;
+            targetText: string | null;
+        }>;
+        target: {
+            targetText: string;
+            achievedText: string;
+            percent: number;
+            branches: number;
+        } | null;
+        payLater: {
+            overdueCount: number;
+            overdueText: string;
+            href: string;
+        } | null;
+        links: Array<{ title: string; href: string }>;
+    } | null;
     panelHome: {
         branchName: string;
         work: {
@@ -352,6 +380,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'branchWatch',
     'branchMoney',
     'panelHome',
+    'financeHome',
     'desk',
     'forYou',
     'room',
@@ -628,6 +657,163 @@ const greetingText = computed(() =>
                             <span class="font-medium tabular-nums">{{
                                 panelHome.priceChanges.count
                             }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="financeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-fin-money"
+                data-test="day-finance-money"
+            >
+                <h2 id="day-fin-money">Money today, all branches</h2>
+                <ul class="space-tiles is-fill">
+                    <li>
+                        <Link
+                            :href="financeHome.money.salesToday.href"
+                            class="space-tile"
+                        >
+                            <strong>{{
+                                financeHome.money.salesToday.text
+                            }}</strong>
+                            <span class="space-muted">Sales so far today</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link
+                            :href="financeHome.money.salesMonth.href"
+                            class="space-tile"
+                        >
+                            <strong>{{
+                                financeHome.money.salesMonth.text
+                            }}</strong>
+                            <span class="space-muted">Sales this month</span>
+                        </Link>
+                    </li>
+                    <li>
+                        <Link
+                            :href="financeHome.money.panelOwed.href"
+                            class="space-tile"
+                        >
+                            <strong>{{
+                                financeHome.money.panelOwed.text
+                            }}</strong>
+                            <span class="space-muted">Panel money owed</span>
+                            <span
+                                v-if="financeHome.money.panelOwed.over90"
+                                class="text-warning-strong"
+                                >{{ financeHome.money.panelOwed.over90 }}</span
+                            >
+                        </Link>
+                    </li>
+                    <li>
+                        <Link
+                            :href="financeHome.money.daysToApprove.href"
+                            class="space-tile"
+                        >
+                            <strong>{{
+                                financeHome.money.daysToApprove.count
+                            }}</strong>
+                            <span class="space-muted"
+                                >Day closes to approve</span
+                            >
+                        </Link>
+                    </li>
+                    <li v-if="financeHome.payLater">
+                        <Link
+                            :href="financeHome.payLater.href"
+                            class="space-tile"
+                        >
+                            <strong>{{
+                                financeHome.payLater.overdueText
+                            }}</strong>
+                            <span class="space-muted"
+                                >Pay later overdue ({{
+                                    financeHome.payLater.overdueCount
+                                }})</span
+                            >
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="financeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-fin-target"
+                data-test="day-finance-target"
+            >
+                <h2 id="day-fin-target">
+                    Clinic target, {{ financeHome.month }}
+                </h2>
+                <template v-if="financeHome.target">
+                    <p class="space-muted">
+                        {{ financeHome.target.achievedText }} of
+                        {{ financeHome.target.targetText }}
+                        ({{ financeHome.target.percent }}%)
+                    </p>
+                    <div
+                        class="h-2 w-full overflow-hidden rounded-full bg-muted"
+                        role="progressbar"
+                        aria-label="Clinic target progress"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="financeHome.target.percent"
+                    >
+                        <div
+                            class="h-full rounded-full bg-primary"
+                            :style="{ width: financeHome.target.percent + '%' }"
+                        ></div>
+                    </div>
+                </template>
+                <p v-else class="space-muted">
+                    No sales target is set for this month.
+                </p>
+                <ul class="space-list">
+                    <li v-for="b in financeHome.branches" :key="b.name">
+                        <div class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{ b.name }}</span>
+                                <span class="space-row-sub"
+                                    >{{ b.todayText }} today<template
+                                        v-if="b.targetText"
+                                    >
+                                        · target {{ b.targetText }}</template
+                                    ></span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums"
+                                >{{ b.monthText
+                                }}<template v-if="b.percent !== null">
+                                    · {{ b.percent }}%</template
+                                ></span
+                            >
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="financeHome?.links.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-fin-go"
+                data-test="day-finance-go"
+            >
+                <h2 id="day-fin-go">Go to</h2>
+                <ul class="space-list">
+                    <li v-for="l in financeHome.links" :key="l.href">
+                        <Link :href="l.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main">{{
+                                    l.title
+                                }}</span></span
+                            >
                             <ChevronRight
                                 class="size-4 shrink-0 text-muted-foreground"
                                 aria-hidden="true"
