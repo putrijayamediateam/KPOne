@@ -23,10 +23,10 @@ final class DepartmentSpaceController extends Controller
 {
     public function index(Request $request, DepartmentSpaceNavigation $navigation): RedirectResponse
     {
-        $spaces = $navigation->spaces($request->user());
-        abort_if($spaces === [], 403);
+        abort_if($navigation->spaces($request->user()) === [], 403);
 
-        return to_route('spaces.show', ['space' => $spaces[0]['key']]);
+        // Owner, 29 Nov 2026: My day replaces the department spaces, so nobody lands on one from here.
+        return to_route('my-day');
     }
 
     public function show(Request $request, string $space, DepartmentSpaceNavigation $navigation, PharmacySpace $pharmacy, SpaceAskService $ask, FrontDeskSpace $frontDesk, BillingSpace $billing, ConsultationSpace $consultation, PanelSpace $panel, StockSpace $stock, HrSpace $hr, ManagementSpace $management, MeSpace $me): Response

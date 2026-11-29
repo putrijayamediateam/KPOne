@@ -14,6 +14,9 @@ use App\Models\User;
  */
 final class SpaceAskService
 {
+    /** Questions whose answer does not link to a full list page. @var list<string> */
+    private const NO_LINK = ['pharmacy.returns_waiting'];
+
     /** The page that holds the full list behind each answer: route name and query. @var array<string, array{0: string, 1: array<string, string>}> */
     private const FULL_LIST = [
         'pharmacy.longest_waiting' => ['registration.index', []],
@@ -85,7 +88,8 @@ final class SpaceAskService
             'columns' => $answer['columns'],
             'rows' => $answer['rows'],
             'asOf' => now()->setTimezone($branch->timezone)->format('g:i A'),
-            'href' => route(self::FULL_LIST[$key][0], self::FULL_LIST[$key][1], absolute: false),
+            // The Returns to check page is in no menu (owner, 29 Nov 2026), so its answer carries no link to it.
+            'href' => in_array($key, self::NO_LINK, true) ? null : route(self::FULL_LIST[$key][0], self::FULL_LIST[$key][1], absolute: false),
         ];
     }
 

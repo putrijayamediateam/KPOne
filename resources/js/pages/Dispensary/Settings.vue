@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { PageFrame } from '@/components/ui/page-frame';
@@ -136,12 +136,5 @@ const toggle = () => {
             branch. Each change is recorded in the audit log. A case already
             waiting for the doctor stays waiting if the switch is turned off.
         </div>
-        <Link
-            v-if="canOpenDoctorChecks"
-            href="/dispensary/doctor-checks"
-            class="-mt-2 inline-flex min-h-11 items-center self-start rounded-full border bg-card px-4 text-[13.5px] font-medium shadow-card hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            data-testid="doctor-check-waiting-link"
-            >See cases waiting for the doctor's check</Link
-        >
     </PageFrame>
 </template>
