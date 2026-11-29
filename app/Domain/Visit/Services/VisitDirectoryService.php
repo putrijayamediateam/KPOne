@@ -10,7 +10,9 @@ use App\Domain\Clinical\Triage\TriagePermissions;
 use App\Domain\Clinical\Triage\TriageZoneProjection;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Patient\Models\Patient;
+use App\Domain\Patient\Models\PublicPatientIntake;
 use App\Domain\Patient\Services\PatientDirectoryService;
+use App\Domain\Patient\Services\PublicIntakeReviewService;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
 use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
@@ -202,6 +204,96 @@ class VisitDirectoryService
         }
 
         return $counts;
+    }
+
+    /**
+     * REG-STAGE4: "Today by branch", counts only, for an account that sees every branch. It needs `visits.view.branch` (to
+     * open the board at all) and `branch_context.switch.organisation` (the rule Insights already uses for "all branches");
+     * any other account gets null and no table. One grouped query covers every branch, and Waiting, With doctor and Done use
+     * the same predicates as the board tabs, so the numbers cannot drift from them. Registered excludes cancelled visits.
+     * Each branch's "today" is its own local day. The QR table needs `public_intakes.review.branch` as well.
+     *
+     * @return array{branches: list<array<string, mixed>>, totals: array<string, int>, qr: array{branches: list<array<string, mixed>>, total: int}|null}|null
+     */
+    public function branchesToday(User $actor): ?array
+    {
+        if (! $actor->can('visits.view.branch') || ! $actor->can('branch_context.switch.organisation')) {
+            return null;
+        }
+        $branches = Branch::query()
+            ->where('organisation_id', $actor->organisation_id)
+            ->where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'code', 'name', 'timezone']);
+        $predicates = $this->tabPredicates();
+        $rows = collect();
+        if ($branches->isNotEmpty()) {
+            $oldest = "MIN(CASE WHEN {$predicates['waiting']} THEN COALESCE("
+                ."(SELECT q.queued_at FROM queue_entries q WHERE q.visit_id = visits.id AND q.status = 'waiting' LIMIT 1), "
+                ."(SELECT o.queued_at FROM otc_queue_entries o WHERE o.visit_id = visits.id AND o.status = 'waiting' LIMIT 1)) END)";
+            $rows = Visit::query()
+                ->toBase()
+                ->where('visits.organisation_id', $actor->organisation_id)
+                ->where(function ($scope) use ($branches): void {
+                    foreach ($branches as $branch) {
+                        [$from, $to] = $this->dateRange($branch, []);
+                        $scope->orWhere(fn ($one) => $one->where('visits.branch_id', $branch->id)->whereBetween('visits.registered_at', [$from, $to]));
+                    }
+                })
+                ->select('visits.branch_id')
+                ->selectRaw("COUNT(CASE WHEN visits.status <> 'cancelled' THEN 1 END) AS registered")
+                ->selectRaw("COUNT(CASE WHEN {$predicates['waiting']} THEN 1 END) AS waiting")
+                ->selectRaw("COUNT(CASE WHEN {$predicates['serving']} THEN 1 END) AS serving")
+                ->selectRaw("COUNT(CASE WHEN {$predicates['completed']} THEN 1 END) AS completed")
+                ->selectRaw("{$oldest} AS oldest_waiting_at")
+                ->groupBy('visits.branch_id')
+                ->get()
+                ->keyBy('branch_id');
+        }
+        $now = now();
+        $result = $branches->map(function (Branch $branch) use ($rows, $now): array {
+            $row = $rows->get($branch->id);
+
+            return [
+                'code' => $branch->code,
+                'name' => $branch->name,
+                'registered' => (int) ($row->registered ?? 0),
+                'waiting' => (int) ($row->waiting ?? 0),
+                'serving' => (int) ($row->serving ?? 0),
+                'completed' => (int) ($row->completed ?? 0),
+                'longestWaitMinutes' => ($row->oldest_waiting_at ?? null) === null
+                    ? null : max(0, (int) floor(CarbonImmutable::parse($row->oldest_waiting_at)->diffInMinutes($now, true))),
+            ];
+        })->values();
+
+        $qr = null;
+        if ($actor->can('public_intakes.review.branch')) {
+            $pending = $branches->isEmpty() ? collect() : PublicPatientIntake::query()
+                ->toBase()
+                ->where('organisation_id', $actor->organisation_id)
+                ->whereIn('branch_id', $branches->pluck('id'))
+                ->whereIn('status', PublicIntakeReviewService::REVIEWABLE_STATUSES)
+                ->selectRaw('branch_id, COUNT(*) AS pending')
+                ->groupBy('branch_id')
+                ->pluck('pending', 'branch_id');
+            $qrRows = $branches->map(fn (Branch $branch): array => [
+                'code' => $branch->code,
+                'name' => $branch->name,
+                'pending' => (int) ($pending[$branch->id] ?? 0),
+            ])->values();
+            $qr = ['branches' => array_values($qrRows->all()), 'total' => (int) $qrRows->sum('pending')];
+        }
+
+        return [
+            'branches' => array_values($result->all()),
+            'totals' => [
+                'registered' => (int) $result->sum('registered'),
+                'waiting' => (int) $result->sum('waiting'),
+                'serving' => (int) $result->sum('serving'),
+                'completed' => (int) $result->sum('completed'),
+            ],
+            'qr' => $qr,
+        ];
     }
 
     /** @return array<string, mixed> */

@@ -3,6 +3,7 @@
 namespace App\Domain\Visit\Billing\Services;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Access\StaffAccessService;
 use App\Domain\Access\TransactionalActorAuthority;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -22,7 +23,7 @@ final class PayLaterCollectionService
 {
     public const PER_PAGE = 20;
 
-    public function __construct(private BranchAccessService $branches, private TransactionalActorAuthority $authority) {}
+    public function __construct(private BranchAccessService $branches, private TransactionalActorAuthority $authority, private StaffAccessService $staff) {}
 
     /** @return array<string, mixed> */
     public function page(User $actor, int $page, bool $overdueOnly): array
@@ -44,8 +45,13 @@ final class PayLaterCollectionService
             $rows = $query->select('b.*')
                 ->orderBy('b.effective_due')->orderByRaw('b.approved_at asc nulls last')->orderBy('b.invoice_id')
                 ->offset(($page - 1) * self::PER_PAGE)->limit(self::PER_PAGE)->get();
+            // CL3 (demo BillsToCollect detail): who approved the pay later follows the staff-directory visibility rule
+            // (as receipts' "Recorded by" do); others read "Staff member".
+            $approvers = $this->staff->visibleUsers($actor)->whereIn('id', $rows->pluck('approved_by_user_id')->filter()->unique())->pluck('name', 'id');
 
             return ['branch' => $branch->name, 'today' => $today->format('j M Y'), 'overdueOnly' => $overdueOnly,
+                // CL3 (owner decision 29 Nov 2026): pay-later money received this week, from Monday 00:00 branch time.
+                'paidThisWeekSen' => $this->paidThisWeek($actor->organisation_id, $branch->id, CarbonImmutable::now($branch->timezone)),
                 'all' => $all, 'shown' => $shown, 'currentPage' => $page, 'lastPage' => $lastPage,
                 // BIL-17 / BIL-23: money due now on a completed visit, beside the rows (visit number => sen, only when
                 // above zero) so each row keeps its agreed fields. A payment pays it before pay-later.
@@ -55,6 +61,13 @@ final class PayLaterCollectionService
                 // date travels beside the rows (visit number => date) to stay visible.
                 'payLaterDue' => $rows->filter(fn (object $row): bool => (int) $row->due_now_sen > 0 && $row->pay_later_due !== null)
                     ->mapWithKeys(fn (object $row): array => [(string) $row->visit_number => CarbonImmutable::parse($row->pay_later_due, $branch->timezone)->format('j M Y')])->all(),
+                // CL3 (demo BillsToCollect detail): beside the rows (visit number => details) so each row keeps its agreed
+                // fields: the visit's doctor, who approved the pay later, and the money received so far on the invoice
+                // (receipts less reversals, integer sen).
+                'details' => $rows->mapWithKeys(fn (object $row): array => [(string) $row->visit_number => [
+                    'doctor' => $row->doctor_name, 'paidSen' => (int) $row->paid_sen,
+                    'approvedBy' => $row->approved_by_user_id === null ? null : ($approvers[$row->approved_by_user_id] ?? 'Staff member'),
+                ]])->all(),
                 // BIL-26: visit numbers on this page whose invoice must be reviewed before settlement (Outstanding bills rule).
                 'reviewRequired' => $rows->filter(fn (object $row): bool => (bool) $row->review_required)
                     ->map(fn (object $row): string => (string) $row->visit_number)->values()->all(),
@@ -95,6 +108,8 @@ final class PayLaterCollectionService
             ->join('visits as v', 'v.id', '=', 'i.visit_id')
             ->join('patients as p', 'p.id', '=', 'i.patient_id')
             ->leftJoin('patients as kp', fn ($join) => $join->on('kp.id', '=', 'p.merged_into_patient_id')->on('kp.organisation_id', '=', 'p.organisation_id'))
+            // The visit's doctor, as the Panel lists show it (PanelClaimEligibility).
+            ->leftJoin('users as d', fn ($join) => $join->on('d.id', '=', 'v.assigned_doctor_user_id')->on('d.organisation_id', '=', 'v.organisation_id'))
             ->leftJoin('patient_receivables as r', fn ($join) => $join->on('r.current_invoice_guard', '=', 'i.id')
                 ->where('r.organisation_id', $organisationId)->where('r.branch_id', $branchId)->where('r.status', 'approved')->where('r.remaining_sen', '>', 0))
             ->leftJoinSub($sum('payment_allocations'), 'paid', 'paid.invoice_id', '=', 'i.id')
@@ -109,7 +124,8 @@ final class PayLaterCollectionService
                     ->where('pr.organisation_id', $organisationId)->where('pr.branch_id', $branchId))))
             ->select(['i.id as invoice_id', 'i.invoice_number', 'v.visit_number', 'v.registered_at', 'p.full_name', 'p.patient_number',
                 // REG-5: a bill of a merged-away record lists under the kept record, noting the old KP number.
-                'kp.full_name as kept_full_name', 'kp.patient_number as kept_patient_number', 'r.approved_at'])
+                'kp.full_name as kept_full_name', 'kp.patient_number as kept_patient_number', 'r.approved_at', 'r.approved_by_user_id', 'd.name as doctor_name'])
+            ->selectRaw('coalesce(paid.amount, 0) - coalesce(reversed.amount, 0) as paid_sen')
             ->selectRaw('coalesce(r.amount_sen, 0) as amount_sen, coalesce(r.remaining_sen, 0) as remaining_sen')
             // The Outstanding bill formula (OutstandingBillService): payable, less paid, plus reversed, less approved Panel.
             ->selectRaw("case when v.status = 'completed' then greatest(kpone_invoice_payable(i.id) - coalesce(paid.amount, 0)
@@ -124,6 +140,27 @@ final class PayLaterCollectionService
             // The earlier of the pay-later due date and, when money is due now, the visit day.
             ->selectRaw('case when due_now_sen > 0 then least(coalesce(pay_later_due, visit_day), visit_day) else pay_later_due end as effective_due'), 'b')
             ->where(fn ($q) => $q->where('b.remaining_sen', '>', 0)->orWhere('b.due_now_sen', '>', 0));
+    }
+
+    /**
+     * Owner decision (29 Nov 2026, "Bayaran diterima minggu ini"): receipts against pay-later bills (invoices with an
+     * approved pay later, settled or not) received from Monday 00:00 branch time to now, less the reversals of those
+     * receipts, in integer sen, for this branch only. A receipt of an earlier week never counts, nor does its reversal.
+     */
+    private function paidThisWeek(int $organisationId, int $branchId, CarbonImmutable $now): int
+    {
+        $from = $now->startOfWeek(CarbonImmutable::MONDAY)->utc();
+        $until = $now->utc();
+        $bills = DB::table('patient_receivables')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->where('status', 'approved')->select('invoice_id');
+        $receipts = DB::table('payments')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->where('received_at', '>=', $from)->where('received_at', '<=', $until)->select('id');
+        $received = (int) DB::table('payment_allocations')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->whereIn('invoice_id', $bills)->whereIn('payment_id', $receipts)->sum('amount_sen');
+        $reversed = (int) DB::table('payment_reversals')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->whereIn('invoice_id', $bills)->whereIn('payment_id', $receipts)->sum('amount_sen');
+
+        return $received - $reversed;
     }
 
     /** @return array{count: int, totalSen: int, overdueCount: int, overdueSen: int} */

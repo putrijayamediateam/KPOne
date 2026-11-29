@@ -13,7 +13,7 @@ import {
     UserRound,
     Trash2,
 } from '@lucide/vue';
-import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import DiagnosisPresetPicker from '@/components/clinical/DiagnosisPresetPicker.vue';
 import FamilyWaitingCard from '@/components/clinical/FamilyWaitingCard.vue';
 import UnsavedClinicalWorkContinueDialog from '@/components/clinical/UnsavedClinicalWorkContinueDialog.vue';
@@ -37,6 +37,7 @@ import UserMenuContent from '@/components/UserMenuContent.vue';
 import WorkspaceBranchSwitcher from '@/components/workspace/WorkspaceBranchSwitcher.vue';
 import { getInitials } from '@/composables/useInitials';
 import { appendPresetDiagnosis } from '@/lib/diagnosis-draft';
+import { formatDate } from '@/lib/presentation';
 import { waitedDurationLabel } from '@/lib/r1c2-presentation';
 import {
     crossesRedLimit,
@@ -78,6 +79,20 @@ const canViewPatient = computed(() =>
     page.props.auth.permissions.includes('patients.view.organisation'),
 );
 const workspaceTab = ref<'treatment' | 'history'>('treatment');
+// CL3: the demo's "Past visits" card, from the history summaries this page already receives (no new data).
+const pastVisits = computed(() => props.clinical.history.slice(0, 3));
+// BP trend: the blood pressures of the last three earlier consultations, newest first.
+const bpTrend = computed(() =>
+    props.clinical.history.filter((visit) => visit.bloodPressure).slice(0, 3),
+);
+const openPreviousConsultations = () => {
+    workspaceTab.value = 'history';
+    void nextTick(() =>
+        document
+            .getElementById('consultation-treatment')
+            ?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
+    );
+};
 const patientAge = computed(() => {
     const value = props.clinical.patient.dateOfBirth;
 
@@ -1160,6 +1175,98 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     {{ panelNote }}
                                 </div>
                             </div>
+                        </div>
+                    </section>
+
+                    <section
+                        class="rounded-[14px] border bg-card p-4 shadow-card"
+                        data-testid="consultation-past-visits"
+                        aria-labelledby="past-visits-heading"
+                    >
+                        <div class="flex items-center justify-between gap-2">
+                            <h2
+                                id="past-visits-heading"
+                                class="text-[15px] font-semibold"
+                            >
+                                Past visits
+                            </h2>
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                class="h-auto min-h-11 px-2 text-link lg:min-h-0"
+                                @click="openPreviousConsultations"
+                                >Previous consultations</Button
+                            >
+                        </div>
+                        <p
+                            v-if="!pastVisits.length"
+                            class="mt-2 text-[13px] text-muted-foreground"
+                        >
+                            No earlier consultations recorded.
+                        </p>
+                        <ul v-else class="mt-2 divide-y">
+                            <li
+                                v-for="visit in pastVisits"
+                                :key="visit.viewUrl"
+                                class="flex items-baseline gap-3 py-2 text-[13px]"
+                            >
+                                <span
+                                    class="shrink-0 text-muted-foreground tabular-nums"
+                                    >{{
+                                        formatDate(
+                                            visit.startedAt,
+                                            clinical.branch.timezone,
+                                        )
+                                    }}</span
+                                >
+                                <span class="min-w-0 break-words">
+                                    <span class="block font-medium">{{
+                                        visit.primaryDiagnosis ??
+                                        visit.visitReason ??
+                                        'No reason recorded'
+                                    }}</span>
+                                    <span class="block text-muted-foreground">{{
+                                        visit.attendingClinician
+                                    }}</span>
+                                    <span
+                                        v-if="visit.bloodPressure"
+                                        class="block whitespace-nowrap text-muted-foreground tabular-nums"
+                                        >BP
+                                        {{ visit.bloodPressure.systolic }}/{{
+                                            visit.bloodPressure.diastolic
+                                        }}</span
+                                    >
+                                </span>
+                            </li>
+                        </ul>
+                        <div
+                            v-if="bpTrend.length > 1"
+                            class="mt-2 border-t pt-2 text-[13px]"
+                            data-testid="consultation-bp-trend"
+                        >
+                            <p class="text-muted-foreground">
+                                BP trend, newest first
+                            </p>
+                            <ul class="mt-1 space-y-0.5 tabular-nums">
+                                <li
+                                    v-for="visit in bpTrend"
+                                    :key="visit.viewUrl"
+                                    class="whitespace-nowrap"
+                                >
+                                    {{ visit.bloodPressure?.systolic }}/{{
+                                        visit.bloodPressure?.diastolic
+                                    }}
+                                    <span class="text-muted-foreground"
+                                        >({{
+                                            formatDate(
+                                                visit.startedAt,
+                                                clinical.branch.timezone,
+                                            )
+                                        }})</span
+                                    >
+                                </li>
+                            </ul>
                         </div>
                     </section>
 

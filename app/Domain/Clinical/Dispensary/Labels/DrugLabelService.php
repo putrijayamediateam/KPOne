@@ -116,7 +116,8 @@ final class DrugLabelService
             abort_if($viewer && ! $completed && $case->status !== DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK, 403);
             // DSP-23: a case waiting for the doctor's check prints read-only, for the CA and CA Supervisor.
             abort_unless($completed || $case->status === DispensaryCase::STATUS_AWAITING_DOCTOR_CHECK || (! $viewer && $case->status === DispensaryCase::STATUS_DISPENSING && $case->current_handler_user_id === $actor->id), 404);
-            $handoff = $case->handoffs()->orderByDesc('attempt_number')->when(! $viewer, fn ($q) => $q->lockForUpdate())->firstOrFail();
+            // reorder(): the relation sorts attempts ascending; the latest handoff must come first.
+            $handoff = $case->handoffs()->reorder('attempt_number', 'desc')->when(! $viewer, fn ($q) => $q->lockForUpdate())->firstOrFail();
             abort_unless($handoff->status === ($completed ? DispensaryHandoff::STATUS_COMPLETED : DispensaryHandoff::STATUS_OPEN), 404);
             $all = $handoff->items()->orderBy('id')->when(! $viewer, fn ($q) => $q->lockForUpdate())->get();
             if (! $completed) {

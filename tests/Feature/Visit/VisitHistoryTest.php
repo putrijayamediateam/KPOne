@@ -6,6 +6,7 @@ use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -59,6 +60,18 @@ class VisitHistoryTest extends BillingTestCase
                 ->has('history.financial.lines', 1)
                 ->where('history.financial.state.total', 4000)
                 ->where('history.canSeeFinancial', true));
+    }
+
+    public function test_the_age_counts_the_full_year_on_the_birthday_morning(): void
+    {
+        // Hand-checked example: at 07:00 in Kuala Lumpur on 30 Nov 2026 a patient born 30 Nov 1988 is 38 years old.
+        [$visit, $ca] = $this->completedVisit();
+        $this->assertSame('Asia/Kuala_Lumpur', $visit->branch->timezone);
+        DB::table('patients')->where('id', $visit->patient_id)->update(['date_of_birth' => '1988-11-30']);
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 23:00:00', 'UTC'));
+
+        $this->actingAs($ca)->get(route('visits.history', $visit))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('history.patient.age', '38 years'));
     }
 
     public function test_a_doctor_sees_the_clinical_history_but_no_financial_content(): void
