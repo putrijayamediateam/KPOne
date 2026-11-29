@@ -418,3 +418,25 @@ authorisation to build them; the coordinator records it in `docs/BASELINE.md`.
    same: the icon's contrast on its tile is 5.2:1 in light and 6.9:1 in dark (3:1 needed for an icon). A
    destructive question keeps its red tile. No assertion changed.
 17. **Classic leave warning on long forms (not built yet).** Recorded with the owner's approval on 2026-11-20 (CO-3): an unsaved-changes prompt built fresh on Classic's `OperationalConfirmDialog` (not ported from V2), on chosen pages only (consultation note, Register visit, Billing adjustments, HR forms), with the Lead UI/UX Designer's look, as its own slice after CO-10.
+
+## Clean Look Stage 2 and 3: Admin and access pages (27 to 29 Nov 2026)
+
+Haris (Lead) and Nadiah (Reviewer), for the Admin and access pages, with the owner's CL2 and CL3 rules from the coordinator (B.E.R.N.I.S.S). All changes below are merged or queued as stacked PRs; none is production-approved.
+
+**Stage 2 (look only, PR #1257, merged):** tokens, `PageFrame`, `StatusBadge` and cards for Access control, Branches, Audit logs, Approvals, Clinic management, Staff, Compliance, Patient merge, the six Agents pages, the settings layout and Appearance tabs, and the sign-in, forgot-password and verify-email pages. Security behaviour on the auth pages was kept. Two owner-approved assertion changes: `dark-1` S1-006 (Staff Create sign-in cards, `border-primary bg-primary/10`) and `ux-11` (Staff assignment badges use `StatusBadge` tones). Fixes found in review: Staff Create had to use the default page width (the narrow frame squeezed its two-column form), and the Staff directory pagination row had to wrap on phones (it made `/staff` scroll sideways at 390 px) and decode the paginator's entity labels.
+
+**Stage 3 and 4 (layout like the demo, stacked PRs):**
+- #1313: Staff directory (list and selected-person panel), Access control (role list and permission matrix), Branches (list and details), Audit logs (list and detail panel).
+- #1433 (server and frontend, existing permissions only): Audit log filters (from, to, event prefix, actor, branch; 422 on bad input; the actor filter cannot unmask financial or clinical-safety events), Branches rooms, staff counts by role, contact details, document readiness and links, Staff sign-in method, staff-since date and recent access changes (only for people the viewer can see and who hold `audit.view.organisation`), Access control role detail, the authority-over-people list from `PermissionCatalogue`, people counts and a matrix edge fade.
+- #1443: Agents index three-pane (the switch only uses the existing confirm dialog and `POST /agents/{id}/enabled`: permission, lock version and audit unchanged) and Compliance left nav with count chips (new read-only `navCounts` prop), KPI strip and licence rows.
+- #1455: Approvals three-pane inbox from `ApprovalInbox::page()`; the server already filters by permission and branch.
+- #1467: Agents office (detail column, strip, legend, compact "AI agent" tags except the selected agent) and Agents daily summary (day list, runs rail, section codes).
+
+**Decisions and limits to remember:**
+- "Open the approval inbox" on the Agents pages goes to `/agents/inbox` (agent suggestions), not `/approvals`.
+- Every figure in the agent office keeps a visible "AI agent" label (test `ag-3`); do not hide it to save space.
+- Not built (demo-only): the demo's staff edit-in-place (save, role toggles, active switch), approve/return/withdraw on Approvals and the decided rows, audit "Context" block, branch report numbers per room, "Where each thing is changed" and "How the log works" (a promise about audit behaviour: owner's call), sign-in branch chips, the "KPOne calls no AI service" line. The Clinic management hub has no matching demo board and was left as it is.
+- Data note: `ca_supervisor` lists `coverage.approve.branch` twice in the role snapshot because `BillingPermissions.php:15` spreads a set that already contains it; the Access control parity test requires the page to show it as given.
+- Stacked PRs: every push to a base branch needs the base merged into the PR above it (the attest check compares merge bases); a push cancels the previous CI run, so cancelled "failures" are not test failures.
+- Open follow-ups: collapse the older run block on the Daily summary (Daniel's note), break long permission names after "." and "_" at 390 (needs a change to the parity test), per-tab counts for Fridge log and Audits.
+- Working in this container needed PHP 8.4 (`kphp`, Docker) and a task-owned Postgres 18 with `max_locks_per_transaction` raised (migrate:fresh runs out of shared memory at the default); one container per worker.
