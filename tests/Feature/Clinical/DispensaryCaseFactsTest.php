@@ -72,6 +72,12 @@ class DispensaryCaseFactsTest extends ClinicalTestCase
             ->where('facts', ['queueNumber' => $queueNumber, 'coverage' => 'Self-pay'])
             ->missing('dispensary.facts'));
 
+        // The doctor's view-only page gets the same two facts (the side cards are hidden in the page for viewOnly).
+        $this->selectBranch($f['doctor'], $f['visit']->branch);
+        $this->actingAs($f['doctor'])->get(route('dispensary.show', $f['case']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Dispensary/Completed')->where('dispensary.viewOnly', true)
+            ->where('facts', ['queueNumber' => $queueNumber, 'coverage' => 'Self-pay']));
+
         // A CA at another branch still gets 404 before any fact is read.
         $other = Branch::query()->where('organisation_id', $f['visit']->organisation_id)->whereKeyNot($f['visit']->branch_id)->firstOrFail();
         $elsewhere = $this->actor('ca', $other);

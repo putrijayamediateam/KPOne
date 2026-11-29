@@ -120,3 +120,22 @@ export const batchesLine = (
 
     return `Batches: ${batches.map((b) => `${b.label} (${b.quantity} ${unit})`).join(', ')}`;
 };
+
+/** The return check outcomes, said the same way in the check panel and on the Completed page's "What the check does" card. */
+export const RETURN_CHECK_OUTCOMES: Record<
+    'dispose' | 'quarantine' | 'refuse',
+    { label: string; help: string }
+> = {
+    dispose: {
+        label: 'Dispose',
+        help: 'The returned units are destroyed. No stock goes back.',
+    },
+    quarantine: {
+        label: 'Quarantine',
+        help: 'The units go to a returns location, on hold for a later decision. They can never be dispensed from there.',
+    },
+    refuse: {
+        label: 'Refuse',
+        help: 'The return was recorded by mistake. Nothing changes in stock; the record stays as refused.',
+    },
+};

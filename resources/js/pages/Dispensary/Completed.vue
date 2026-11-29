@@ -5,6 +5,7 @@ import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { RETURN_CHECK_OUTCOMES } from '@/lib/dispensary-returns';
 import type { DispensaryReturnsPanel } from '@/lib/dispensary-returns';
 import type { DispensarySupervisorCheck } from '@/types';
 import MedicineReturnsSection from './Partials/MedicineReturnsSection.vue';
@@ -121,7 +122,10 @@ defineProps<{
         />
         <!-- CL3 (demo PharmacyCompleted): the case on the left; what the return check does and the labels on the right. -->
         <div
-            class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start"
+            class="grid gap-4 lg:items-start"
+            :class="
+                !dispensary.viewOnly && 'lg:grid-cols-[minmax(0,1fr)_300px]'
+            "
         >
             <div class="min-w-0">
                 <!-- CL3: the completed time and the read-only note in one status card, as in the demo. -->
@@ -172,24 +176,14 @@ defineProps<{
                     <h2 class="text-[15px] font-semibold">
                         What the check does
                     </h2>
+                    <!-- Daniel: the same words as the check panel's outcomes (one source). -->
                     <dl class="grid gap-1.5 text-[13px]">
-                        <div>
-                            <dt class="font-semibold">Dispose</dt>
-                            <dd class="text-muted-foreground">
-                                No stock change
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="font-semibold">Quarantine</dt>
-                            <dd class="text-muted-foreground">
-                                Goes to Patient Returns, never dispensed again
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="font-semibold">Refuse</dt>
-                            <dd class="text-muted-foreground">
-                                Recorded by mistake; frees the quantity
-                            </dd>
+                        <div
+                            v-for="(o, key) in RETURN_CHECK_OUTCOMES"
+                            :key="key"
+                        >
+                            <dt class="font-semibold">{{ o.label }}</dt>
+                            <dd class="text-muted-foreground">{{ o.help }}</dd>
                         </div>
                     </dl>
                     <p class="text-xs text-muted-foreground">
