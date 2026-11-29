@@ -24,3 +24,12 @@ test('the service stands behind the overview permission and reads no new data', 
     assert.match(service, /DirectorOverviewService::PERMISSION/);
     assert.doesNotMatch(service, /DB::|::create\(|->update\(/);
 });
+
+test('Daniel on #1493: Panel totals once, one Go to card, "of target" and "No target set", the branch named on the money card', () => {
+    assert.match(page, /v-for="r in financeHome \? \[\] :/);
+    assert.match(page, /v-if="shortcuts\.length && !financeHome"/);
+    assert.match(page, /financeGo/);
+    assert.match(page, /% of target/);
+    assert.match(page, /No target set/);
+    assert.match(page, /branchToday\?\.branchName/);
+});

@@ -293,6 +293,13 @@ const moneyRows = computed(() => {
 });
 
 // The Panel Officer's home: Panel work (counts), the Panel figures and the price changes waiting, each only when the server sent it.
+const financeGo = computed(() => {
+    const f = props.financeHome;
+    if (!f) return [];
+    const seen = new Set(f.links.map((l) => l.href));
+
+    return [...f.links, ...props.shortcuts.filter((s) => !seen.has(s.href))];
+});
 const financeRows = computed(() => {
     const f = props.financeHome;
 
@@ -664,7 +671,10 @@ const greetingText = computed(() =>
             </section>
 
             <section
-                v-if="panelHome?.figures || panelHome?.priceChanges"
+                v-if="
+                    (panelHome?.figures && !financeHome) ||
+                    panelHome?.priceChanges
+                "
                 class="space-card shadow-card"
                 aria-labelledby="day-panel-figures"
                 data-test="day-panel-figures"
@@ -672,7 +682,9 @@ const greetingText = computed(() =>
                 <h2 id="day-panel-figures">Panel figures</h2>
                 <ul class="space-list">
                     <li
-                        v-for="r in panelHome?.figures?.rows ?? []"
+                        v-for="r in financeHome
+                            ? []
+                            : (panelHome?.figures?.rows ?? [])"
                         :key="r.key"
                     >
                         <Link :href="r.href" class="space-row">
@@ -791,13 +803,15 @@ const greetingText = computed(() =>
                                         v-if="b.targetText"
                                     >
                                         · target {{ b.targetText }}</template
+                                    ><template v-else>
+                                        · No target set</template
                                     ></span
                                 >
                             </span>
                             <span class="font-medium tabular-nums"
                                 >{{ b.monthText
                                 }}<template v-if="b.percent !== null">
-                                    · {{ b.percent }}%</template
+                                    · {{ b.percent }}% of target</template
                                 ></span
                             >
                         </div>
@@ -806,14 +820,14 @@ const greetingText = computed(() =>
             </section>
 
             <section
-                v-if="financeHome?.links.length"
+                v-if="financeGo.length"
                 class="space-card shadow-card"
                 aria-labelledby="day-fin-go"
                 data-test="day-finance-go"
             >
                 <h2 id="day-fin-go">Go to</h2>
                 <ul class="space-list">
-                    <li v-for="l in financeHome.links" :key="l.href">
+                    <li v-for="l in financeGo" :key="l.href">
                         <Link :href="l.href" class="space-row">
                             <span class="space-row-text"
                                 ><span class="space-row-main">{{
@@ -835,7 +849,9 @@ const greetingText = computed(() =>
                 aria-labelledby="day-money"
                 data-test="day-branch-money"
             >
-                <h2 id="day-money">Branch money and stock</h2>
+                <h2 id="day-money">
+                    {{ branchToday?.branchName ?? 'Branch' }} money and stock
+                </h2>
                 <ul class="space-list">
                     <li v-for="r in moneyRows" :key="r.key">
                         <Link :href="r.href" class="space-row">
@@ -969,7 +985,7 @@ const greetingText = computed(() =>
             </p>
 
             <section
-                v-if="shortcuts.length"
+                v-if="shortcuts.length && !financeHome"
                 class="space-card shadow-card"
                 aria-labelledby="day-shortcuts"
             >

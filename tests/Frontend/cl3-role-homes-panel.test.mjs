@@ -12,7 +12,7 @@ test('the Panel home shows Panel work, Panel figures and price changes only when
     assert.match(day, /Panel work at \{\{ panelHome\?\.branchName \}\}/);
     assert.match(
         day,
-        /v-if="panelHome\?\.figures \|\| panelHome\?\.priceChanges"[\s\S]*?data-test="day-panel-figures"/,
+        /v-if="\(panelHome\?\.figures && !financeHome\) \|\| panelHome\?\.priceChanges"[\s\S]*?data-test="day-panel-figures"/,
     );
     assert.match(day, /Panel price changes waiting/);
 });
