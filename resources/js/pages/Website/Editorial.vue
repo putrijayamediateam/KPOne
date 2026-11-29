@@ -793,6 +793,7 @@ const inputClass =
                         <EditorialDraftPreview
                             :revision="preview"
                             :type="page.type"
+                            :branches="page.branches"
                         />
                         <section
                             class="space-y-3 rounded-[14px] border bg-card p-5"

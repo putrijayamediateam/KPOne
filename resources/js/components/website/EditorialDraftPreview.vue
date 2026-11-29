@@ -1,9 +1,19 @@
 <script setup lang="ts">
 import type { EditorialRevision } from '@/types/website-editorial';
-defineProps<{
+const props = defineProps<{
     revision: EditorialRevision;
     type: 'promotion' | 'activity' | 'faq';
+    branches?: { id: number; name: string }[];
 }>();
+// Show branch names (never internal ids); an id the page does not list stays as a neutral word.
+const branchNames = () =>
+    props.revision.branchIds
+        .map(
+            (id) =>
+                props.branches?.find((branch) => branch.id === id)?.name ??
+                'Another branch',
+        )
+        .join(', ') || 'None';
 const label = (key: string) =>
     key.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 </script>
@@ -87,8 +97,8 @@ const label = (key: string) =>
                     {{ revision.content.linked_service_public_id ?? 'None' }}
                 </dd></template
             ><template v-else
-                ><dt>Saved branch ids</dt>
-                <dd>{{ revision.branchIds.join(', ') || 'None' }}</dd></template
+                ><dt>Saved branches</dt>
+                <dd>{{ branchNames() }}</dd></template
             >
             <dt>Sort order</dt>
             <dd>{{ revision.content.sort_order }}</dd>
