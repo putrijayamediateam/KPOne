@@ -34,9 +34,19 @@ const selected = computed(
         props.methods[0] ??
         null,
 );
-const select = (method: PaymentMethodRow) => {
+// Below 1280 px the Edit method panel only appears once a row has been chosen, then scrolls into view.
+const chosen = ref(false);
+const select = async (method: PaymentMethodRow) => {
     selectedId.value = method.id;
     showAdd.value = false;
+    chosen.value = true;
+
+    if (window.matchMedia('(max-width: 1279px)').matches) {
+        await nextTick();
+        document
+            .getElementById('selected-method-title')
+            ?.scrollIntoView({ block: 'nearest' });
+    }
 };
 const openAdd = async () => {
     showAdd.value = true;
@@ -269,179 +279,6 @@ const confirmDeactivate = () => {
         </ul>
         <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <section
-                v-if="showAdd"
-                id="add-payment-method"
-                class="rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
-            >
-                <h2 class="text-[15px] font-semibold">Add Payment Method</h2>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    New methods are inactive until published. Codes cannot be
-                    changed after creation.
-                </p>
-                <form
-                    class="mt-4 grid gap-3 md:grid-cols-2"
-                    @submit.prevent="create"
-                >
-                    <label class="grid gap-1 text-xs">
-                        Code
-                        <Input
-                            id="payment-method-code"
-                            v-model="createForm.code"
-                            autocomplete="off"
-                            maxlength="40"
-                            placeholder="e.g. CASH or BANK_TRANSFER"
-                        />
-                        <InputError :message="createForm.errors.code" />
-                    </label>
-                    <label class="grid gap-1 text-xs">
-                        Name
-                        <Input
-                            v-model="createForm.name"
-                            autocomplete="off"
-                            maxlength="100"
-                        />
-                        <InputError :message="createForm.errors.name" />
-                    </label>
-                    <label class="grid gap-1 text-xs md:col-span-2">
-                        Description (optional)
-                        <Input
-                            v-model="createForm.description"
-                            autocomplete="off"
-                            maxlength="500"
-                        />
-                        <InputError :message="createForm.errors.description" />
-                    </label>
-                    <label class="flex items-center gap-2 text-xs">
-                        <Checkbox
-                            :model-value="createForm.requires_reference"
-                            @update:model-value="
-                                createForm.requires_reference = $event === true
-                            "
-                        />
-                        Requires a transaction reference
-                    </label>
-                    <label class="grid gap-1 text-xs">
-                        Display order
-                        <Input
-                            v-model.number="createForm.sort_order"
-                            type="number"
-                            min="0"
-                            max="32767"
-                        />
-                        <InputError :message="createForm.errors.sort_order" />
-                    </label>
-                    <div class="md:col-span-2">
-                        <Button type="submit" :disabled="createForm.processing">
-                            Add Payment Method
-                        </Button>
-                    </div>
-                </form>
-            </section>
-            <section
-                v-else-if="selected"
-                aria-labelledby="selected-method-title"
-                class="space-y-4 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
-            >
-                <div>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Edit method
-                    </p>
-                    <h2
-                        id="selected-method-title"
-                        class="text-[17px] font-semibold"
-                    >
-                        {{ selected.name }}
-                    </h2>
-                </div>
-                <dl class="grid gap-3 text-sm">
-                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
-                        <dt class="text-xs text-muted-foreground">Name</dt>
-                        <dd>{{ selected.name }}</dd>
-                    </div>
-                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
-                        <dt class="text-xs text-muted-foreground">
-                            Code · fixed once created
-                        </dt>
-                        <dd class="font-mono">{{ selected.code }}</dd>
-                    </div>
-                </dl>
-                <div class="grid gap-2">
-                    <span class="text-sm font-medium"
-                        >Counts in reports as</span
-                    >
-                    <div
-                        role="radiogroup"
-                        aria-label="Classification"
-                        class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
-                    >
-                        <button
-                            v-for="option in [
-                                { value: 'cash', label: 'Cash' },
-                                { value: 'non_cash', label: 'Non-cash' },
-                                { value: null, label: 'Not classified' },
-                            ]"
-                            :key="option.label"
-                            type="button"
-                            role="radio"
-                            :aria-checked="choice === option.value"
-                            :class="[
-                                'min-h-11 rounded-full px-4 text-[13px] lg:min-h-8',
-                                choice === option.value
-                                    ? 'bg-card font-semibold text-foreground shadow-card'
-                                    : 'font-medium text-muted-foreground',
-                            ]"
-                            @click="
-                                pickChoice(
-                                    option.value as 'cash' | 'non_cash' | null,
-                                )
-                            "
-                        >
-                            {{ option.label }}
-                        </button>
-                    </div>
-                    <p class="text-xs text-muted-foreground">
-                        Not classified counts as Non-cash. Reports use the
-                        current classification; stored receipts are unchanged.
-                    </p>
-                    <InputError
-                        :message="classificationForm.errors.classification"
-                    />
-                    <InputError
-                        :message="classificationForm.errors.lock_version"
-                    />
-                </div>
-                <div class="flex items-center justify-between gap-3">
-                    <span class="text-sm">Ask for a reference</span>
-                    <Switch
-                        :model-value="selected.requiresReference"
-                        label="Ask for a reference"
-                        on-word="Required"
-                        off-word="No"
-                        @update:model-value="toggleReference(selected)"
-                    />
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        type="button"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="
-                            classificationForm.processing ||
-                            choice === selected.classification
-                        "
-                        @click="savePanelClassification"
-                        >Save classification</Button
-                    >
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 lg:min-h-9"
-                        @click="beginEdit(selected)"
-                        >Edit</Button
-                    >
-                </div>
-            </section>
-
-            <section
                 class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-1 xl:row-start-1"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -667,6 +504,179 @@ const confirmDeactivate = () => {
                         </table>
                     </div>
                 </template>
+            </section>
+            <section
+                v-if="showAdd"
+                id="add-payment-method"
+                class="rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
+            >
+                <h2 class="text-[15px] font-semibold">Add Payment Method</h2>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    New methods are inactive until published. Codes cannot be
+                    changed after creation.
+                </p>
+                <form
+                    class="mt-4 grid gap-3 md:grid-cols-2"
+                    @submit.prevent="create"
+                >
+                    <label class="grid gap-1 text-xs">
+                        Code
+                        <Input
+                            id="payment-method-code"
+                            v-model="createForm.code"
+                            autocomplete="off"
+                            maxlength="40"
+                            placeholder="e.g. CASH or BANK_TRANSFER"
+                        />
+                        <InputError :message="createForm.errors.code" />
+                    </label>
+                    <label class="grid gap-1 text-xs">
+                        Name
+                        <Input
+                            v-model="createForm.name"
+                            autocomplete="off"
+                            maxlength="100"
+                        />
+                        <InputError :message="createForm.errors.name" />
+                    </label>
+                    <label class="grid gap-1 text-xs md:col-span-2">
+                        Description (optional)
+                        <Input
+                            v-model="createForm.description"
+                            autocomplete="off"
+                            maxlength="500"
+                        />
+                        <InputError :message="createForm.errors.description" />
+                    </label>
+                    <label class="flex items-center gap-2 text-xs">
+                        <Checkbox
+                            :model-value="createForm.requires_reference"
+                            @update:model-value="
+                                createForm.requires_reference = $event === true
+                            "
+                        />
+                        Requires a transaction reference
+                    </label>
+                    <label class="grid gap-1 text-xs">
+                        Display order
+                        <Input
+                            v-model.number="createForm.sort_order"
+                            type="number"
+                            min="0"
+                            max="32767"
+                        />
+                        <InputError :message="createForm.errors.sort_order" />
+                    </label>
+                    <div class="md:col-span-2">
+                        <Button type="submit" :disabled="createForm.processing">
+                            Add Payment Method
+                        </Button>
+                    </div>
+                </form>
+            </section>
+            <section
+                v-else-if="selected"
+                :class="chosen ? '' : 'hidden xl:block'"
+                aria-labelledby="selected-method-title"
+                class="space-y-4 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
+            >
+                <div>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Edit method
+                    </p>
+                    <h2
+                        id="selected-method-title"
+                        class="text-[17px] font-semibold"
+                    >
+                        {{ selected.name }}
+                    </h2>
+                </div>
+                <dl class="grid gap-3 text-sm">
+                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
+                        <dt class="text-xs text-muted-foreground">Name</dt>
+                        <dd>{{ selected.name }}</dd>
+                    </div>
+                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
+                        <dt class="text-xs text-muted-foreground">
+                            Code · fixed once created
+                        </dt>
+                        <dd class="font-mono">{{ selected.code }}</dd>
+                    </div>
+                </dl>
+                <div class="grid gap-2">
+                    <span class="text-sm font-medium"
+                        >Counts in reports as</span
+                    >
+                    <div
+                        role="radiogroup"
+                        aria-label="Classification"
+                        class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                    >
+                        <button
+                            v-for="option in [
+                                { value: 'cash', label: 'Cash' },
+                                { value: 'non_cash', label: 'Non-cash' },
+                                { value: null, label: 'Not classified' },
+                            ]"
+                            :key="option.label"
+                            type="button"
+                            role="radio"
+                            :aria-checked="choice === option.value"
+                            :class="[
+                                'min-h-11 rounded-full px-4 text-[13px] lg:min-h-8',
+                                choice === option.value
+                                    ? 'bg-card font-semibold text-foreground shadow-card'
+                                    : 'font-medium text-muted-foreground',
+                            ]"
+                            @click="
+                                pickChoice(
+                                    option.value as 'cash' | 'non_cash' | null,
+                                )
+                            "
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        Not classified counts as Non-cash. Reports use the
+                        current classification; stored receipts are unchanged.
+                    </p>
+                    <InputError
+                        :message="classificationForm.errors.classification"
+                    />
+                    <InputError
+                        :message="classificationForm.errors.lock_version"
+                    />
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="text-sm">Ask for a reference</span>
+                    <Switch
+                        :model-value="selected.requiresReference"
+                        label="Ask for a reference"
+                        on-word="Required"
+                        off-word="No"
+                        @update:model-value="toggleReference(selected)"
+                    />
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        type="button"
+                        class="min-h-11 lg:min-h-9"
+                        :disabled="
+                            classificationForm.processing ||
+                            choice === selected.classification
+                        "
+                        @click="savePanelClassification"
+                        >Save classification</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 lg:min-h-9"
+                        @click="beginEdit(selected)"
+                        >Edit details</Button
+                    >
+                </div>
             </section>
         </div>
 
