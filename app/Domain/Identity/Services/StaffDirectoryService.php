@@ -83,6 +83,35 @@ class StaffDirectoryService
             ->through(fn (User $user): array => $this->summary($viewer, $user));
     }
 
+    /**
+     * Stage 3: what the Staff directory's selected-person panel needs beyond the list row: sign-in method, the
+     * account's creation date and recent access changes. Read-only, for one person the viewer may already see.
+     * recentAudit is null (not an empty list) for a viewer without audit access, so the screen can hide the card.
+     *
+     * @return array{id:int,signInConfiguration:string,createdAt:string|null,recentAudit:list<array{id:int,event:string,roleNames:list<string>,actor:string|null,occurredAt:string}>|null}|null
+     */
+    public function selectedDetail(User $viewer, int $subjectId): ?array
+    {
+        $subject = $this->access->visibleUsers($viewer)->whereKey($subjectId)->first();
+
+        if (! $subject instanceof User || ! $viewer->can('view', $subject)) {
+            return null;
+        }
+
+        $subject->load([
+            'staffProfile.branchAssignments:id,staff_profile_id',
+        ]);
+
+        return [
+            'id' => $subject->id,
+            'signInConfiguration' => $subject->password
+                ? 'password'
+                : ($subject->google_subject ? 'google_linked' : 'google_awaiting_first_sign_in'),
+            'createdAt' => $subject->created_at?->toIso8601String(),
+            'recentAudit' => $viewer->can('audit.view.organisation') ? $this->recentAudit($viewer, $subject) : null,
+        ];
+    }
+
     /** @return array<string, mixed> */
     public function detail(User $viewer, User $subject): array
     {

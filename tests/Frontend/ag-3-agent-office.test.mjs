@@ -76,13 +76,18 @@ test('the click panel shows title, current task, last steps and pending proposal
         logic,
         /\/agents\/office\/agents\/\$\{encodeURIComponent\(code\)\}/,
     );
-    assert.match(page, /Last steps/);
+    // The body of the detail lives in one component, used by the column beside the floor and by the sheet.
+    const body = read(
+        'resources/js/components/agents/office/AgentOfficeDetail.vue',
+    );
+
+    assert.match(body, /Last steps/);
     assert.match(
-        page,
+        body,
         /Waiting for a decision \(\{\{ detail\.pendingTotal \}\}\)/,
     );
     assert.match(page, /selectedAgent\.jobTitle/);
-    assert.match(page, /selectedAgent\.currentTask/);
+    assert.match(body, /agent\.currentTask/);
 });
 
 test('agents are keyboard reachable and motion respects reduced-motion', () => {

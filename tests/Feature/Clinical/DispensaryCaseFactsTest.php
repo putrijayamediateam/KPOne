@@ -3,6 +3,7 @@
 namespace Tests\Feature\Clinical;
 
 use App\Domain\Clinical\Dispensary\Services\DispensaryDirectoryService;
+use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Queue\Display\RoomCallService;
 use App\Domain\Queue\QueueNumberFormat;
@@ -57,6 +58,31 @@ class DispensaryCaseFactsTest extends ClinicalTestCase
         $this->selectBranch($other['ca'], $branch);
         $this->actingAs($other['ca'])->get(route('dispensary.show', $other['case']))->assertInertia(fn (Assert $page) => $page
             ->where('dispensary.facts.lastCall.at', '10:50 AM'));
+    }
+
+    public function test_the_completed_page_gets_only_the_queue_number_and_how_the_visit_paid(): void
+    {
+        $f = $this->prepared();
+        $queueNumber = QueueNumberFormat::format((int) $f['visit']->queueEntry()->value('queue_number'));
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+        app(DispensaryService::class)->complete($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version]);
+
+        $this->actingAs($f['ca'])->get(route('dispensary.show', $f['case']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Dispensary/Completed')
+            ->where('facts', ['queueNumber' => $queueNumber, 'coverage' => 'Self-pay'])
+            ->missing('dispensary.facts'));
+
+        // The doctor's view-only page gets the same two facts (the side cards are hidden in the page for viewOnly).
+        $this->selectBranch($f['doctor'], $f['visit']->branch);
+        $this->actingAs($f['doctor'])->get(route('dispensary.show', $f['case']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Dispensary/Completed')->where('dispensary.viewOnly', true)
+            ->where('facts', ['queueNumber' => $queueNumber, 'coverage' => 'Self-pay']));
+
+        // A CA at another branch still gets 404 before any fact is read.
+        $other = Branch::query()->where('organisation_id', $f['visit']->organisation_id)->whereKeyNot($f['visit']->branch_id)->firstOrFail();
+        $elsewhere = $this->actor('ca', $other);
+        $this->selectBranch($elsewhere, $other);
+        $this->actingAs($elsewhere)->get(route('dispensary.show', $f['case']))->assertNotFound();
     }
 
     public function test_a_panel_visit_reads_panel_and_its_name_and_an_unknown_birth_date_gives_no_age(): void

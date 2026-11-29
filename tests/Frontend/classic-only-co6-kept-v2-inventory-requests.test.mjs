@@ -24,7 +24,7 @@ test('2b: Classic Inventory operations keep their requests section', () => {
     assert.doesNotMatch(classicPanel, /hideRequests/);
     assert.match(
         classicPanel,
-        /<section class="space-y-3 rounded-xl border bg-card p-4">\s*<h3 class="font-semibold">Stock Requests & Transfers<\/h3>/,
+        /data-testid="transfer-layout"\s*>\s*<h3\s+class="col-span-full text-\[17px\] font-semibold tracking-tight"\s*>\s*Stock Requests & Transfers\s*<\/h3>/,
     );
     assert.ok(
         !read('resources/js/pages/Inventory/Index.vue').includes(

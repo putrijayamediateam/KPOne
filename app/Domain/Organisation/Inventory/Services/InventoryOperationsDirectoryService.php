@@ -4,7 +4,11 @@ namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAccessService;
+use App\Domain\Organisation\BusinessDetails\BranchLetterheadAssembler;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
+use App\Domain\Organisation\Models\Branch;
+use App\Domain\Shared\PrintedPhone;
+use App\Domain\Visit\Billing\Services\ExactMoney;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
@@ -31,10 +35,12 @@ final class InventoryOperationsDirectoryService
         $purchaseOrders = DB::table('inventory_purchase_orders as po')->join('inventory_suppliers as supplier', 'supplier.id', '=', 'po.supplier_id')->join('inventory_locations as location', 'location.id', '=', 'po.destination_location_id')
             ->leftJoin('inventory_purchase_requests as from_request', 'from_request.purchase_order_id', '=', 'po.id')
             ->where('po.organisation_id', $organisationId)->where(fn (Builder $query) => $query->where('location.branch_id', $branch->id)->when($mayUseWarehouse, fn (Builder $locations) => $locations->orWhereNull('location.branch_id')))->orderByDesc('po.created_at')->limit(50)
-            ->get(['po.id', 'po.public_id as publicId', 'po.order_number as number', 'po.status', 'po.lock_version as lockVersion', 'supplier.public_id as supplierPublicId', 'supplier.name as supplier', 'location.public_id as destinationPublicId', 'location.name as destination', 'po.created_at as createdAt', 'po.created_by_user_id', 'po.submitted_by_user_id', 'from_request.request_number as fromRequest', 'po.close_kind as closeKind', 'po.short_close_reason as shortCloseReason', 'po.short_close_note as shortCloseNote', 'po.closed_by_user_id', 'po.closed_at']);
+            ->get(['po.id', 'po.public_id as publicId', 'po.order_number as number', 'po.status', 'po.lock_version as lockVersion', 'supplier.public_id as supplierPublicId', 'supplier.name as supplier', 'location.public_id as destinationPublicId', 'location.name as destination', 'po.created_at as createdAt', 'po.created_by_user_id', 'po.submitted_by_user_id', 'po.submitted_at', 'po.approved_by_user_id', 'po.approved_at', 'from_request.request_number as fromRequest', 'po.close_kind as closeKind', 'po.short_close_reason as shortCloseReason', 'po.short_close_note as shortCloseNote', 'po.closed_by_user_id', 'po.closed_at']);
         $closerIds = $purchaseOrders->where('closeKind', 'short')->pluck('closed_by_user_id')->filter()->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
         $closers = $closerIds === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $closerIds)->pluck('name', 'id');
-        $purchaseOrderLines = $this->purchaseOrderLines($organisationId, array_values($purchaseOrders->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()));
+        // CL3: estimated prices leave the server only for holders of the cost permission, as on the PO print.
+        $mayViewCost = $actor->can(SupplierTermsService::COST_PERMISSION);
+        $purchaseOrderLines = $this->purchaseOrderLines($organisationId, array_values($purchaseOrders->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()), $mayViewCost);
         $stockRequests = DB::table('inventory_stock_requests as request')->join('inventory_locations as source', 'source.id', '=', 'request.source_location_id')->join('inventory_locations as destination', 'destination.id', '=', 'request.destination_location_id')
             ->where('request.organisation_id', $organisationId)->where(fn (Builder $query) => $query->where('request.requesting_branch_id', $branch->id)->orWhere('source.branch_id', $branch->id)->orWhere('destination.branch_id', $branch->id))->orderByDesc('request.created_at')->limit(50)
             ->get(['request.id', 'request.public_id as publicId', 'request.request_number as number', 'request.status', 'request.lock_version as lockVersion', 'source.name as source', 'destination.name as destination', 'request.created_at as createdAt',
@@ -50,6 +56,21 @@ final class InventoryOperationsDirectoryService
                 return $row;
             });
         $stockRequestIds = array_values($stockRequests->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
+        // CL3: the people on each order, by name only under the staff-visibility rule ("Staff member" otherwise). Transfers
+        // stay identifiers only (STK-6), so they carry no names.
+        $peopleIds = $purchaseOrders->flatMap(fn (object $row): array => [$row->created_by_user_id, $row->submitted_by_user_id, $row->approved_by_user_id])
+            ->filter()->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+        $names = $peopleIds === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $peopleIds)->pluck('name', 'id');
+        $person = function (mixed $userId, mixed $at) use ($names, $branch): ?array {
+            if ($userId === null) {
+                return null;
+            }
+
+            return [
+                'name' => (string) $names->get((int) $userId, 'Staff member'),
+                'on' => $at === null ? null : CarbonImmutable::parse((string) $at, 'UTC')->setTimezone($branch->timezone)->format('j M Y'),
+            ];
+        };
         $stockRequestLines = $this->requestLines($organisationId, $stockRequestIds);
         $transferDifferences = $this->transferDifferences($actor, $stockRequestIds);
         $stocktakes = DB::table('inventory_stocktakes as stocktake')->join('inventory_locations as location', 'location.id', '=', 'stocktake.inventory_location_id')->where('stocktake.organisation_id', $organisationId)->whereIn('stocktake.inventory_location_id', $visibleLocationIds)->orderByDesc('stocktake.created_at')->limit(50)
@@ -72,26 +93,42 @@ final class InventoryOperationsDirectoryService
                 'adjust' => false,
                 'manageReorder' => $actor->can(InventoryControlService::REORDER_PERMISSION),
             ],
+            // CL3: the letterhead for the in-page printable order preview, only for those who may already print an order.
+            'orderLetterhead' => $this->orderLetterhead($actor, $branch),
             'suppliers' => app(InventoryPickerService::class)->choices($actor, $branch, 'suppliers', 'operations'),
             'locations' => app(InventoryPickerService::class)->choices($actor, $branch, 'locations', 'operations'),
             'skus' => app(InventoryPickerService::class)->choices($actor, $branch, 'skus', 'operations'),
             'batches' => app(InventoryPickerService::class)->choices($actor, $branch, 'batches', 'operations'),
             // STK-19: whoever raised or submitted an order may not approve it, or cancel it once approved.
-            'purchaseOrders' => $purchaseOrders->map(function ($row) use ($purchaseOrderLines, $actor, $closers, $branch): array {
+            'purchaseOrders' => $purchaseOrders->map(function ($row) use ($purchaseOrderLines, $actor, $closers, $branch, $person, $mayViewCost): array {
                 $raised = (int) $row->created_by_user_id === $actor->id || (int) $row->submitted_by_user_id === $actor->id;
+                $people = [
+                    'prepared' => $person($row->created_by_user_id, $row->createdAt),
+                    'submitted' => $person($row->submitted_by_user_id, $row->submitted_at),
+                    'approved' => $person($row->approved_by_user_id, $row->approved_at),
+                ];
                 // STK-21: who closed an order short and when, the name following the staff-visibility rule.
                 $closedShort = $row->closeKind === 'short' ? [
                     'closedBy' => $closers->get((int) $row->closed_by_user_id, 'Staff member'),
                     'closedOn' => CarbonImmutable::parse((string) $row->closed_at, 'UTC')->setTimezone($branch->timezone)->format('j M Y'),
                 ] : [];
-                unset($row->created_by_user_id, $row->submitted_by_user_id, $row->closed_by_user_id, $row->closed_at);
+                unset($row->created_by_user_id, $row->submitted_by_user_id, $row->submitted_at, $row->approved_by_user_id, $row->approved_at, $row->closed_by_user_id, $row->closed_at);
 
                 $document = $this->documentWithLines($row, $purchaseOrderLines);
                 // STK-21: what is still to come on each line, worked out exactly in thousandths.
                 $document['lines'] = array_map(fn (array $line): array => [...$line, 'outstandingQuantity' => StockUnitQuantity::format(
                     StockUnitQuantity::scaled((string) $line['orderedQuantity'], true) - StockUnitQuantity::scaled((string) $line['receivedQuantity'], true))], $document['lines']);
 
-                return [...$document, ...$closedShort, 'raisedByYou' => $raised];
+                // CL3: the estimated order total in sen for cost holders, null when any line has no estimate.
+                $estimate = null;
+                if ($mayViewCost) {
+                    $estimate = ['totalSen' => 0, 'unpricedLines' => 0];
+                    foreach ($document['lines'] as $line) {
+                        $line['estimatedLineSen'] === null ? $estimate['unpricedLines']++ : $estimate['totalSen'] += $line['estimatedLineSen'];
+                    }
+                }
+
+                return [...$document, ...$closedShort, 'raisedByYou' => $raised, 'people' => $people, 'estimate' => $estimate];
             })->all(),
             'stockRequests' => $stockRequests->map(fn ($row): array => [...$this->documentWithLines($row, $stockRequestLines), 'differences' => $transferDifferences[(int) $row->id] ?? []])->all(),
             'stocktakes' => $stocktakes->map(fn ($row): array => $this->documentWithLines($row, $stocktakeLines))->all(),
@@ -103,15 +140,39 @@ final class InventoryOperationsDirectoryService
         ];
     }
 
+    /** @return array{clinicName: string, address: string, phone: string|null}|null */
+    private function orderLetterhead(User $actor, Branch $branch): ?array
+    {
+        if (! $actor->can(ProcurementService::CREATE_PERMISSION) && ! $actor->can(ProcurementService::APPROVE_PERMISSION)) {
+            return null;
+        }
+        $details = app(BranchLetterheadAssembler::class)->assemble($branch, static fn (string $asset): string => '')->toArray()['details'];
+        $address = implode(', ', array_filter([$details['address_line_1'] ?? '', $details['address_line_2'] ?? '', trim(($details['postcode'] ?? '').' '.($details['city'] ?? ''))], fn (?string $part): bool => $part !== null && trim($part) !== ''));
+
+        return ['clinicName' => (string) $details['clinic_name'], 'address' => $address, 'phone' => PrintedPhone::format($details['phone'] ?? null)];
+    }
+
     /**
      * @param  list<int>  $purchaseOrderIds
      * @return array<int, list<array<string, mixed>>>
      */
-    private function purchaseOrderLines(int $organisationId, array $purchaseOrderIds): array
+    private function purchaseOrderLines(int $organisationId, array $purchaseOrderIds, bool $withCost = false): array
     {
-        return $this->groupLines(DB::table('inventory_purchase_order_lines as line')->join('inventory_skus as sku', 'sku.id', '=', 'line.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
+        $lines = $this->groupLines(DB::table('inventory_purchase_order_lines as line')->join('inventory_skus as sku', 'sku.id', '=', 'line.inventory_sku_id')->join('inventory_items as item', 'item.id', '=', 'sku.inventory_item_id')
             ->where('line.organisation_id', $organisationId)->whereIn('line.purchase_order_id', $purchaseOrderIds)->orderBy('line.purchase_order_id')->orderBy('line.id')
-            ->get(['line.purchase_order_id as parentId', 'line.public_id as publicId', 'sku.public_id as skuPublicId', 'sku.sku_code as sku', 'sku.stock_unit as stockUnit', 'line.ordered_quantity as orderedQuantity', 'line.received_quantity as receivedQuantity', 'line.not_delivered_quantity as notDeliveredQuantity', 'item.generic_name as item']));
+            ->get(['line.purchase_order_id as parentId', 'line.public_id as publicId', 'sku.public_id as skuPublicId', 'sku.sku_code as sku', 'sku.stock_unit as stockUnit', 'line.ordered_quantity as orderedQuantity', 'line.received_quantity as receivedQuantity', 'line.not_delivered_quantity as notDeliveredQuantity', 'item.generic_name as item', 'line.estimated_unit_cost_sen']));
+
+        // Cost never leaves the server for someone without the cost permission; holders get exact sen per unit and per line.
+        return array_map(fn (array $group): array => array_map(function (array $line) use ($withCost): array {
+            $unitSen = $line['estimated_unit_cost_sen'] === null ? null : (int) $line['estimated_unit_cost_sen'];
+            unset($line['estimated_unit_cost_sen']);
+            if (! $withCost) {
+                return $line;
+            }
+            $quantity = StockUnitQuantity::scaled((string) $line['orderedQuantity'], true);
+
+            return [...$line, 'estimatedUnitSen' => $unitSen, 'estimatedLineSen' => $unitSen === null || $quantity === 0 ? null : ExactMoney::line($quantity, $unitSen)];
+        }, $group), $lines);
     }
 
     /**

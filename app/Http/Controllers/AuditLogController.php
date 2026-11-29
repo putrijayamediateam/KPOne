@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Access\BranchAccessService;
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Models\ClinicalEncounter;
@@ -17,44 +18,76 @@ use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Services\CallNextService;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AuditLogController extends Controller
 {
-    public function __invoke(Request $request): Response
+    private const DISPLAY_TIMEZONE = 'Asia/Kuala_Lumpur';
+
+    /** Events whose actor is masked on this page; an actor filter must never unmask them. */
+    private const CLINICAL_SAFETY_EVENTS = [
+        'allergy_profile.updated',
+        'allergy_record.created',
+        'allergy_record.updated',
+        'allergy_record.entered_in_error',
+        'encounter.allergy_reviewed',
+        'problem.created',
+        'problem.updated',
+        'problem.resolved',
+        'problem.entered_in_error',
+        'treatment_plan.created',
+        'treatment_plan.updated',
+        'treatment_plan.sent_to_dispensary',
+        'dispensary.started',
+        'dispensary.updated',
+        'dispensary.returned_to_doctor',
+        'dispensary.partial_acknowledged',
+        'dispensary.completed',
+        'inventory.dispensed',
+        'consultation.checked_out',
+        'consultation.checkout_reopened',
+    ];
+
+    public function __invoke(Request $request, BranchAccessService $access): Response
     {
+        $branchOptions = $access->availableBranches($request->user())->values();
+        $filters = $request->validate([
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'event' => ['nullable', 'string', 'max:80', 'regex:/^[a-z0-9_.]+$/'],
+            'actor' => ['nullable', 'integer', 'min:1', 'max:2147483647'],
+            'branch' => ['nullable', 'integer', Rule::in($branchOptions->pluck('id')->all())],
+        ]);
+
         $paginator = AuditLog::query()
             ->where('organisation_id', $request->user()->organisation_id)
             ->with(['actor:id,name', 'branch:id,code,name'])
+            ->when($filters['from'] ?? null, fn ($query, string $from) => $query->where(
+                'occurred_at', '>=', CarbonImmutable::parse($from, self::DISPLAY_TIMEZONE)->startOfDay()->utc(),
+            ))
+            ->when($filters['to'] ?? null, fn ($query, string $to) => $query->where(
+                'occurred_at', '<=', CarbonImmutable::parse($to, self::DISPLAY_TIMEZONE)->endOfDay()->utc(),
+            ))
+            ->when($filters['event'] ?? null, fn ($query, string $event) => $query->where(
+                'event', 'like', addcslashes($event, '%_\\').'%',
+            ))
+            ->when($filters['branch'] ?? null, fn ($query, int $branch) => $query->where('branch_id', $branch))
+            ->when($filters['actor'] ?? null, fn ($query, int $actor) => $query
+                ->where('actor_user_id', $actor)
+                ->where('event', 'not like', 'billing.%')
+                ->whereNotIn('event', self::CLINICAL_SAFETY_EVENTS))
             ->latest('occurred_at')
-            ->paginate(25);
+            ->latest('id')
+            ->paginate(25)
+            ->withQueryString();
         $logs = [
             'data' => $paginator->getCollection()->map(function (AuditLog $log): array {
                 $isFinancialEvent = str_starts_with($log->event, 'billing.');
-                $isClinicalSafetyEvent = $isFinancialEvent || in_array($log->event, [
-                    'allergy_profile.updated',
-                    'allergy_record.created',
-                    'allergy_record.updated',
-                    'allergy_record.entered_in_error',
-                    'encounter.allergy_reviewed',
-                    'problem.created',
-                    'problem.updated',
-                    'problem.resolved',
-                    'problem.entered_in_error',
-                    'treatment_plan.created',
-                    'treatment_plan.updated',
-                    'treatment_plan.sent_to_dispensary',
-                    'dispensary.started',
-                    'dispensary.updated',
-                    'dispensary.returned_to_doctor',
-                    'dispensary.partial_acknowledged',
-                    'dispensary.completed',
-                    'inventory.dispensed',
-                    'consultation.checked_out',
-                    'consultation.checkout_reopened',
-                ], true);
+                $isClinicalSafetyEvent = $isFinancialEvent || in_array($log->event, self::CLINICAL_SAFETY_EVENTS, true);
                 $isPatient = $log->subject_type === (new Patient)->getMorphClass();
                 $isVisit = $log->subject_type === (new Visit)->getMorphClass();
                 $isQueue = $log->subject_type === (new QueueEntry)->getMorphClass();
@@ -106,7 +139,21 @@ class AuditLogController extends Controller
             'next_page_url' => $paginator->nextPageUrl(),
         ];
 
-        return Inertia::render('AuditLogs/Index', ['logs' => $logs]);
+        return Inertia::render('AuditLogs/Index', [
+            'logs' => $logs,
+            'filters' => [
+                'from' => $filters['from'] ?? null,
+                'to' => $filters['to'] ?? null,
+                'event' => $filters['event'] ?? null,
+                'actor' => isset($filters['actor']) ? (int) $filters['actor'] : null,
+                'branch' => isset($filters['branch']) ? (int) $filters['branch'] : null,
+            ],
+            'branchOptions' => $branchOptions->map(fn ($branch) => [
+                'id' => $branch->id,
+                'code' => $branch->code,
+                'name' => $branch->name,
+            ])->values(),
+        ]);
     }
 
     /** Q-4c: a short structural note for events that need one; never patient, clinical or financial content. */

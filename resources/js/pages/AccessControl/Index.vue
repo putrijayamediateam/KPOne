@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { KeyRound } from '@lucide/vue';
+import { Head, usePage } from '@inertiajs/vue3';
+import { ChevronDown, KeyRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import {
     Card,
@@ -20,6 +20,8 @@ defineOptions({
 const props = defineProps<{
     roles: Array<{ id: number; name: string; permissions: string[] }>;
     permissions: string[];
+    authorityPermissions?: string[];
+    peopleByRole?: Record<string, number>;
 }>();
 
 // Stage 3: the demo's role list plus a role-by-permission matrix. Everything is computed in the browser from the
@@ -71,6 +73,46 @@ const matrixPermissions = computed(() => {
         .sort(([a], [b]) => a.localeCompare(b))
         .flatMap(([name, count]) => Array.from({ length: count }, () => name));
 });
+const peopleOf = (roleId: number) => props.peopleByRole?.[roleId];
+const authority = computed(() => props.authorityPermissions ?? []);
+const showAuthority = ref(false);
+const heldByRoles = (permission: string) =>
+    props.roles
+        .filter((role) => role.permissions.includes(permission))
+        .map((role) => formatRoleLabel(role.name));
+const activeRole = computed(
+    () => props.roles.find((role) => role.id === activeId.value) ?? null,
+);
+// The selected role in numbers only: how many permissions it holds in each area (names stay in the matrix).
+const activeAreas = computed(() => {
+    const counts = new Map<string, number>();
+
+    for (const name of new Set(activeRole.value?.permissions ?? [])) {
+        const key = name.split('.')[0] ?? name;
+        counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+
+    return [...counts.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, count]) => ({
+            title: groupTitle(key),
+            count,
+        }));
+});
+const ACRONYMS: Record<string, string> = {
+    hr: 'HR',
+    qr: 'QR',
+    tv: 'TV',
+    mc: 'MC',
+    sop: 'SOP',
+};
+const groupTitle = (key: string) =>
+    ACRONYMS[key] ??
+    key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+const branchName = computed(
+    () => usePage().props.branchContext?.active?.name ?? null,
+);
 const groups = computed(() => {
     const byGroup = new Map<string, string[]>();
 
@@ -80,7 +122,7 @@ const groups = computed(() => {
     }
 
     return [...byGroup.entries()].map(([key, rows]) => ({
-        title: key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+        title: groupTitle(key),
         rows,
     }));
 });
@@ -97,6 +139,13 @@ const groups = computed(() => {
             </h1>
             <p class="text-[13px] text-muted-foreground">
                 Roles group permissions; permission scope remains explicit.
+            </p>
+            <p
+                v-if="branchName"
+                class="text-[12.5px] text-muted-foreground"
+                data-test="page-branch"
+            >
+                {{ branchName }}
             </p>
         </header>
 
@@ -140,7 +189,19 @@ const groups = computed(() => {
                         <span
                             class="block text-[12.5px] text-muted-foreground tabular-nums"
                         >
-                            {{ role.permissions.length }} permissions
+                            {{ role.permissions.length }}
+                            {{
+                                role.permissions.length === 1
+                                    ? 'permission'
+                                    : 'permissions'
+                            }}<template v-if="peopleOf(role.id) !== undefined">
+                                · {{ peopleOf(role.id) }}
+                                {{
+                                    peopleOf(role.id) === 1
+                                        ? 'person'
+                                        : 'people'
+                                }}</template
+                            >
                         </span>
                     </span>
                 </button>
@@ -168,6 +229,113 @@ const groups = computed(() => {
                     >
                 </div>
 
+                <Card
+                    v-if="authority.length"
+                    class="min-w-0 gap-0 p-0"
+                    data-test="access-authority"
+                >
+                    <button
+                        type="button"
+                        class="flex min-h-14 w-full items-center gap-3 rounded-[14px] px-5 py-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :aria-expanded="showAuthority"
+                        aria-controls="access-authority-panel"
+                        @click="showAuthority = !showAuthority"
+                    >
+                        <span class="flex-1">
+                            <span class="block text-[15px] font-semibold"
+                                >Permissions that grant authority over
+                                people</span
+                            >
+                            <span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >The declared set used to decide who may manage
+                                whom</span
+                            >
+                        </span>
+                        <span
+                            class="text-[17px] font-bold text-foreground tabular-nums"
+                            >{{ authority.length }}</span
+                        >
+                        <ChevronDown
+                            class="size-4 flex-none text-muted-foreground transition-transform"
+                            :class="showAuthority ? 'rotate-180' : ''"
+                            aria-hidden="true"
+                        />
+                    </button>
+                    <ul
+                        v-if="showAuthority"
+                        id="access-authority-panel"
+                        class="border-t"
+                    >
+                        <li
+                            v-for="permission in authority"
+                            :key="permission"
+                            class="flex flex-col gap-1 border-b px-5 py-3 last:border-b-0 sm:flex-row sm:items-center sm:gap-4"
+                        >
+                            <span
+                                class="min-w-0 flex-1 font-mono text-[13px] [overflow-wrap:anywhere]"
+                                >{{ permission }}</span
+                            >
+                            <span
+                                class="text-[12.5px] text-muted-foreground sm:max-w-[45%] sm:text-right"
+                                >{{
+                                    heldByRoles(permission).join(', ') ||
+                                    'No role holds it'
+                                }}</span
+                            >
+                            <span
+                                class="inline-flex w-fit items-center rounded-lg bg-info-wash px-2 py-0.5 text-[12.5px] font-semibold text-info"
+                                ><span
+                                    class="mr-1.5 size-1.5 rounded-full bg-current"
+                                    aria-hidden="true"
+                                ></span
+                                >Authority</span
+                            >
+                        </li>
+                    </ul>
+                </Card>
+
+                <Card
+                    v-if="activeRole"
+                    class="min-w-0 gap-2 px-5 py-4"
+                    data-test="access-role-detail"
+                >
+                    <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                        <h2 class="text-[17px] font-semibold">
+                            {{ formatRoleLabel(activeRole.name) }}
+                        </h2>
+                        <span
+                            class="text-[12.5px] text-muted-foreground tabular-nums"
+                            >{{
+                                activeRole.permissions.length
+                            }}
+                            permissions<template
+                                v-if="peopleOf(activeRole.id) !== undefined"
+                            >
+                                · {{ peopleOf(activeRole.id) }}
+                                {{
+                                    peopleOf(activeRole.id) === 1
+                                        ? 'person'
+                                        : 'people'
+                                }}</template
+                            ></span
+                        >
+                    </div>
+                    <ul class="flex flex-wrap gap-2">
+                        <li
+                            v-for="area in activeAreas"
+                            :key="area.title"
+                            class="inline-flex items-center gap-2 rounded-[12px] bg-card-quiet px-3 py-1.5 text-[13px]"
+                        >
+                            {{ area.title }}
+                            <span
+                                class="font-semibold text-foreground tabular-nums"
+                                >{{ area.count }}</span
+                            >
+                        </li>
+                    </ul>
+                </Card>
+
                 <Card class="min-w-0" data-test="access-matrix">
                     <CardHeader
                         ><CardTitle class="text-[17px]"
@@ -190,101 +358,117 @@ const groups = computed(() => {
                                 />
                             </label>
                         </div>
-                        <div
-                            class="max-h-[620px] overflow-auto border-t"
-                            tabindex="0"
-                            role="region"
-                            aria-label="Role permission matrix"
-                        >
-                            <table
-                                class="w-full min-w-max border-collapse text-left"
+                        <div class="relative border-t">
+                            <div
+                                class="max-h-[620px] overflow-auto"
+                                tabindex="0"
+                                role="region"
+                                aria-label="Role permission matrix"
                             >
-                                <thead class="sticky top-0 z-10 bg-card">
-                                    <tr>
-                                        <th
-                                            scope="col"
-                                            class="bg-card px-4 py-2 text-[12.5px] font-semibold text-muted-foreground sm:px-5"
-                                        >
-                                            Permission
-                                        </th>
-                                        <th
-                                            v-for="role in roles"
-                                            :key="role.id"
-                                            scope="col"
-                                            :title="formatRoleLabel(role.name)"
-                                            class="w-11 px-0 py-2 text-center text-[12.5px] font-semibold"
-                                            :class="
-                                                role.id === activeId
-                                                    ? 'bg-card-quiet text-foreground'
-                                                    : 'text-muted-foreground'
-                                            "
-                                        >
-                                            {{ initials(role.name) }}
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template
-                                        v-for="group in groups"
-                                        :key="group.title"
-                                    >
+                                <table
+                                    class="w-full min-w-max border-collapse text-left"
+                                >
+                                    <thead class="sticky top-0 z-10 bg-card">
                                         <tr>
                                             <th
-                                                :colspan="roles.length + 1"
-                                                scope="colgroup"
-                                                class="bg-card-quiet px-4 pt-3 pb-1.5 text-left text-[12.5px] font-semibold text-muted-foreground sm:px-5"
+                                                scope="col"
+                                                class="bg-card px-4 py-2 text-[12.5px] font-semibold text-muted-foreground sm:px-5"
                                             >
-                                                {{ group.title }}
+                                                Permission
                                             </th>
-                                        </tr>
-                                        <tr
-                                            v-for="(
-                                                name, rowIndex
-                                            ) in group.rows"
-                                            :key="`${name}-${rowIndex}`"
-                                            class="border-b"
-                                        >
                                             <th
-                                                scope="row"
-                                                class="min-w-60 px-4 py-2 font-mono text-[13px] font-normal text-foreground sm:px-5"
-                                            >
-                                                {{ name }}
-                                            </th>
-                                            <td
-                                                v-for="(role, index) in roles"
+                                                v-for="role in roles"
                                                 :key="role.id"
-                                                class="h-10 text-center"
+                                                scope="col"
+                                                :title="
+                                                    formatRoleLabel(role.name)
+                                                "
+                                                class="w-11 px-0 py-2 text-center text-[12.5px] font-semibold"
                                                 :class="
                                                     role.id === activeId
-                                                        ? 'bg-card-quiet'
-                                                        : ''
+                                                        ? 'bg-card-quiet text-foreground'
+                                                        : 'text-muted-foreground'
                                                 "
                                             >
-                                                <span
-                                                    v-if="
-                                                        heldBy[index]?.has(name)
-                                                    "
-                                                    class="inline-block size-3 rounded-full bg-primary"
-                                                    role="img"
-                                                    aria-label="Holds this permission"
-                                                ></span>
-                                                <span
-                                                    v-else
-                                                    class="inline-block size-3 rounded-full border border-input"
-                                                    role="img"
-                                                    aria-label="Does not hold this permission"
-                                                ></span>
-                                            </td>
+                                                {{ initials(role.name) }}
+                                            </th>
                                         </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                            <p
-                                v-if="groups.length === 0"
-                                class="px-5 py-8 text-center text-[13px] text-muted-foreground"
-                            >
-                                No permissions match.
-                            </p>
+                                    </thead>
+                                    <tbody>
+                                        <template
+                                            v-for="group in groups"
+                                            :key="group.title"
+                                        >
+                                            <tr>
+                                                <th
+                                                    :colspan="roles.length + 1"
+                                                    scope="colgroup"
+                                                    class="bg-card-quiet px-4 pt-3 pb-1.5 text-left text-[12.5px] font-semibold text-muted-foreground sm:px-5"
+                                                >
+                                                    {{ group.title }}
+                                                </th>
+                                            </tr>
+                                            <tr
+                                                v-for="(
+                                                    name, rowIndex
+                                                ) in group.rows"
+                                                :key="`${name}-${rowIndex}`"
+                                                class="border-b"
+                                            >
+                                                <th
+                                                    scope="row"
+                                                    class="px-4 py-2 font-mono text-[13px] font-normal text-foreground sm:px-5"
+                                                >
+                                                    <span
+                                                        class="block w-36 [overflow-wrap:anywhere] sm:w-auto sm:min-w-60"
+                                                        >{{ name }}</span
+                                                    >
+                                                </th>
+                                                <td
+                                                    v-for="(
+                                                        role, index
+                                                    ) in roles"
+                                                    :key="role.id"
+                                                    class="h-10 text-center"
+                                                    :class="
+                                                        role.id === activeId
+                                                            ? 'bg-card-quiet'
+                                                            : ''
+                                                    "
+                                                >
+                                                    <span
+                                                        v-if="
+                                                            heldBy[index]?.has(
+                                                                name,
+                                                            )
+                                                        "
+                                                        class="inline-block size-3 rounded-full bg-primary"
+                                                        role="img"
+                                                        aria-label="Holds this permission"
+                                                    ></span>
+                                                    <span
+                                                        v-else
+                                                        class="text-muted-foreground"
+                                                        role="img"
+                                                        aria-label="Does not hold this permission"
+                                                        >–</span
+                                                    >
+                                                </td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                                <p
+                                    v-if="groups.length === 0"
+                                    class="px-5 py-8 text-center text-[13px] text-muted-foreground"
+                                >
+                                    No permissions match.
+                                </p>
+                            </div>
+                            <div
+                                class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent sm:hidden"
+                                aria-hidden="true"
+                            ></div>
                         </div>
                         <p
                             class="px-4 pb-4 text-[12.5px] text-muted-foreground sm:px-5"

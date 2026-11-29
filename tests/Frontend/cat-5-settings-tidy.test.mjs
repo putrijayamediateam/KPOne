@@ -163,7 +163,7 @@ for (const [name, page, label] of [
     test(`${name}: tabs are 44 px tall and search has a visible label on a phone`, () => {
         assert.match(
             page,
-            /'(flex )?min-h-11 (shrink-0 )?(items-center gap-3 )?border-b-2 px-5 py-3/,
+            /'(flex )?min-h-11 (shrink-0 )?((items-center gap-3 )?border-b-2 px-5 py-3|rounded-full px-4 text-\[13px\] font-medium capitalize lg:min-h-8)/,
         );
         assert.match(page, /class="text-xs font-medium md:sr-only"/);
     });

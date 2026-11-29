@@ -5,6 +5,7 @@ import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { RETURN_CHECK_OUTCOMES } from '@/lib/dispensary-returns';
 import type { DispensaryReturnsPanel } from '@/lib/dispensary-returns';
 import type { DispensarySupervisorCheck } from '@/types';
 import MedicineReturnsSection from './Partials/MedicineReturnsSection.vue';
@@ -25,6 +26,8 @@ defineProps<{
     returns?: DispensaryReturnsPanel;
     // DSP-23: set when a CA Supervisor checked the case instead of the doctor.
     supervisorCheck?: DispensarySupervisorCheck | null;
+    // CL3: the queue number and how the visit paid, for the header line.
+    facts?: { queueNumber: string | null; coverage: string };
 }>();
 </script>
 
@@ -53,7 +56,15 @@ defineProps<{
                 ·
                 <span class="whitespace-nowrap">{{
                     dispensary.visit.visitNumber
-                }}</span></template
+                }}</span
+                ><template v-if="facts?.queueNumber">
+                    ·
+                    <span class="whitespace-nowrap">{{
+                        facts.queueNumber
+                    }}</span></template
+                ><template v-if="facts?.coverage">
+                    · {{ facts.coverage }}</template
+                ></template
             >
             <template #actions>
                 <Button
@@ -109,39 +120,104 @@ defineProps<{
             class="mb-4"
             :check="supervisorCheck"
         />
-        <!-- CL3: the completed time and the read-only note in one status card, as in the demo. -->
-        <section
-            v-if="dispensary.completedAt || !dispensary.viewOnly"
-            class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 shadow-card"
-            data-testid="dispensary-completed-status"
+        <!-- CL3 (demo PharmacyCompleted): the case on the left; what the return check does and the labels on the right. -->
+        <div
+            class="grid gap-4 lg:items-start"
+            :class="
+                !dispensary.viewOnly && 'lg:grid-cols-[minmax(0,1fr)_300px]'
+            "
         >
-            <p
-                v-if="dispensary.completedAt"
-                class="inline-flex items-center gap-1.5 rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-semibold text-success"
-            >
-                <span
-                    class="size-1.5 rounded-full bg-current"
-                    aria-hidden="true"
-                ></span
-                >Completed {{ dispensary.completedAt }}
-            </p>
-            <p
-                v-if="!dispensary.viewOnly"
-                class="min-w-60 flex-1 text-sm text-muted-foreground"
-            >
-                This case is read-only. Fulfilment has finished and it cannot be
-                returned to the doctor.
-                <template v-if="returns?.lines.length"
-                    >If the patient brings medicine back, record it under
-                    Medicine returns.</template
+            <div class="min-w-0">
+                <!-- CL3: the completed time and the read-only note in one status card, as in the demo. -->
+                <section
+                    v-if="dispensary.completedAt || !dispensary.viewOnly"
+                    class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border bg-card px-4 py-3 shadow-card"
+                    data-testid="dispensary-completed-status"
                 >
-            </p>
-        </section>
-        <MedicineReturnsSection
-            v-if="returns && returns.lines.length"
-            class="mt-4! rounded-xl border bg-card p-4 shadow-card sm:p-5"
-            :returns="returns"
-            :view-only="dispensary.viewOnly"
-        />
+                    <p
+                        v-if="dispensary.completedAt"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-semibold text-success"
+                    >
+                        <span
+                            class="size-1.5 rounded-full bg-current"
+                            aria-hidden="true"
+                        ></span
+                        >Completed {{ dispensary.completedAt }}
+                    </p>
+                    <p
+                        v-if="!dispensary.viewOnly"
+                        class="min-w-60 flex-1 text-sm text-muted-foreground"
+                    >
+                        This case is read-only. Fulfilment has finished and it
+                        cannot be returned to the doctor.
+                        <template v-if="returns?.lines.length"
+                            >If the patient brings medicine back, record it
+                            under Medicine returns.</template
+                        >
+                    </p>
+                </section>
+                <MedicineReturnsSection
+                    v-if="returns && returns.lines.length"
+                    class="mt-4! rounded-xl border bg-card p-4 shadow-card sm:p-5"
+                    :returns="returns"
+                    :view-only="dispensary.viewOnly"
+                />
+            </div>
+            <aside
+                v-if="!dispensary.viewOnly"
+                class="flex flex-col gap-4 lg:mt-4"
+                data-testid="dispensary-completed-side"
+            >
+                <section
+                    v-if="returns && returns.lines.length"
+                    class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm shadow-card"
+                    data-testid="return-check-explainer"
+                >
+                    <h2 class="text-[15px] font-semibold">
+                        What the check does
+                    </h2>
+                    <!-- Daniel: the same words as the check panel's outcomes (one source). -->
+                    <dl class="grid gap-1.5 text-[13px]">
+                        <div
+                            v-for="(o, key) in RETURN_CHECK_OUTCOMES"
+                            :key="key"
+                        >
+                            <dt class="font-semibold">{{ o.label }}</dt>
+                            <dd class="text-muted-foreground">{{ o.help }}</dd>
+                        </div>
+                    </dl>
+                    <p class="text-xs text-muted-foreground">
+                        Controlled medicines are never quarantined. No refund in
+                        KPOne.
+                    </p>
+                    <Link
+                        v-if="returns.canCheck"
+                        href="/dispensary/returns-to-check"
+                        class="inline-flex min-h-8 items-center self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+                        >All returns to check ›</Link
+                    >
+                </section>
+                <section
+                    v-if="dispensary.labelUrl"
+                    class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm shadow-card"
+                    data-testid="completed-labels-card"
+                >
+                    <h2 class="text-[15px] font-semibold">Labels</h2>
+                    <p class="text-xs text-muted-foreground">
+                        A reprint shows REPRINT and is logged. It prints the
+                        saved lines as they are now.
+                    </p>
+                    <a
+                        :href="dispensary.labelUrl"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="inline-flex min-h-8 items-center self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+                        >Open label preview ›<span class="sr-only">
+                            (opens in a new tab)</span
+                        ></a
+                    >
+                </section>
+            </aside>
+        </div>
     </main>
 </template>

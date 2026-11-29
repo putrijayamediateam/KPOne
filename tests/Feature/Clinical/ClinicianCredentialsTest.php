@@ -119,6 +119,32 @@ class ClinicianCredentialsTest extends VisitTestCase
         $this->assertSame(1, DB::table('clinician_credential_commands')->count());
     }
 
+    public function test_review_page_reads_counts_and_a_values_free_change_history_newest_first(): void
+    {
+        $director = $this->actor('director');
+        $doctor = $this->actor('resident_doctor');
+        $this->selectBranch($director);
+        $service = app(ClinicianCredentialService::class);
+        $command = $this->command();
+        $service->save($director, $doctor->id, $command);
+        $service->save($director, $doctor->id, $this->command(['lock_version' => 1, 'verified' => false]));
+        $this->get('/clinician-credentials')->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('counts.verified', 0)
+            ->where('counts.notVerified', fn ($n) => $n >= 1)
+            ->where('clinicians', function ($clinicians) use ($doctor, $director, $command): bool {
+                $row = collect($clinicians)->firstWhere('userId', $doctor->id);
+                $this->assertCount(2, $row['history']);
+                $this->assertSame(2, $row['history'][0]['version']);
+                $this->assertSame(['verified'], $row['history'][0]['fields']);
+                $this->assertSame($director->name, $row['history'][0]['by']);
+                $this->assertStringNotContainsString($command['mmc_number'], json_encode($row['history']));
+
+                return true;
+            }));
+        $this->selectBranch($doctor);
+        $this->get('/clinician-credentials/me')->assertOk()->assertInertia(fn (Assert $p) => $p->where('counts', null)->where('clinicians.0.history', []));
+    }
+
     public function test_own_read_is_minimized_other_roles_and_stale_branch_or_revoked_permission_cannot_write(): void
     {
         $director = $this->actor('director');
