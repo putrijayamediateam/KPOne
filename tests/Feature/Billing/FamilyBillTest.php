@@ -15,6 +15,7 @@ use App\Domain\Visit\Billing\Models\PriceBook;
 use App\Domain\Visit\Billing\Models\PriceEntry;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Billing\Services\FinancialLedger;
+use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
 use Illuminate\Database\QueryException;
@@ -234,6 +235,31 @@ class FamilyBillTest extends BillingTestCase
     }
 
     /** @return array{Visit, Invoice} */
+    /** CL3 (demo FamilyBill): a member above the Panel's limit per visit is flagged, and each member carries the family role. */
+    public function test_members_carry_the_panel_limit_warning_and_the_family_role_by_the_existing_viewing_rules(): void
+    {
+        $doctor = $this->doctor();
+        $ca = $this->actor('ca');
+        [$first] = $this->invoiceFor($doctor, $ca, 4000);
+        [$second] = $this->invoiceFor($doctor, $ca, 2500);
+        $this->link($ca, $first, $second);
+        // Hand check: the first member's RM 40.00 invoice is above its Panel's RM 30.00 limit; the second is Self-pay.
+        $panel = Panel::factory()->create(['organisation_id' => $first->organisation_id, 'visit_limit_sen' => 3000]);
+        DB::table('visits')->where('id', $first->id)->update(['coverage_type' => 'panel', 'panel_id' => $panel->id, 'coverage_panel_name_snapshot' => $panel->name]);
+
+        $this->selectBranch($ca);
+        $this->assertTrue($ca->can('coverage.propose.branch') || $ca->can('coverage.approve.branch'));
+        $this->get(route('billing.family', $second))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('family.members.0.panelLimit', ['limitSen' => 3000, 'totalSen' => 4000, 'over' => true])
+            ->where('family.members.1.panelLimit', null)
+            ->where('family.members.0.familyRole', $ca->can('patients.view.organisation') ? 'parent' : null)
+            ->where('family.members.1.familyRole', $ca->can('patients.view.organisation') ? 'child' : null));
+
+        // Within the limit, nothing is flagged.
+        DB::table('panels')->where('id', $panel->id)->update(['visit_limit_sen' => 4000]);
+        $this->get(route('billing.family', $second))->assertInertia(fn (Assert $page) => $page->where('family.members.0.panelLimit', null));
+    }
+
     private function invoiceFor(User $doctor, User $ca, int $price): array
     {
         [, , $visit, $queue] = $this->servingFixture($doctor, $ca);

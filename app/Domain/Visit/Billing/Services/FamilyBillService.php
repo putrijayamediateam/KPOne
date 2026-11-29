@@ -49,7 +49,14 @@ final class FamilyBillService
             $paused = $this->gate->paused($branch, now($branch->timezone)->toDateString());
             $visits = Visit::query()->whereIn('id', $invoices->pluck('visit_id'))
                 ->with('patient:id,patient_number,full_name')->get()->keyBy('id');
-            $members = $invoices->map(function (Invoice $invoice) use ($states, $lines, $showLines, $branch, $visits): array {
+            // CL3 (demo FamilyBill): the Panel limit warning follows the Billing page's rule (coverage.propose or approve);
+            // the family role (FAM-1) only for those who may view patients, as the patient page shows it.
+            $limits = $actor->can('coverage.propose.branch') || $actor->can('coverage.approve.branch') ? app(PanelVisitLimit::class) : null;
+            $roles = $actor->can('patients.view.organisation')
+                ? DB::table('patient_family_members')->where('organisation_id', $actor->organisation_id)->whereNull('left_at')
+                    ->whereIn('patient_id', $visits->pluck('patient_id'))->pluck('role', 'patient_id')
+                : collect();
+            $members = $invoices->map(function (Invoice $invoice) use ($states, $lines, $showLines, $branch, $visits, $limits, $roles): array {
                 $state = $states[$invoice->id];
                 $member = $visits[$invoice->visit_id];
 
@@ -58,6 +65,13 @@ final class FamilyBillService
                     'patientName' => $member->patient->full_name,
                     'patientNumber' => $member->patient->patient_number,
                     'coverage' => $member->coverage_type === 'panel' ? $member->coverage_panel_name_snapshot : 'Self-pay',
+                    'familyRole' => $roles[$member->patient_id] ?? null,
+                    // Shown only when the invoice total is above the Panel's limit per visit (a warning; it blocks nothing).
+                    'panelLimit' => (function () use ($limits, $member, $state): ?array {
+                        $limit = $limits?->forInvoiceTotal($member, (int) $state['total']);
+
+                        return $limit !== null && $limit['over'] ? $limit : null;
+                    })(),
                     'billingUrl' => route('billing.show', $member, absolute: false),
                     'invoice' => [
                         'publicId' => $invoice->public_id,

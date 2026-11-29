@@ -388,6 +388,10 @@ export type FamilyBillMember = {
     patientName: string;
     patientNumber: string;
     coverage: string | null;
+    /** CL3: the family role (FAM-1), for those who may view patients. */
+    familyRole?: 'parent' | 'child' | 'grandparent' | 'other_relative' | null;
+    /** CL3: set only when the invoice total is above the Panel's limit per visit. */
+    panelLimit?: { limitSen: number; totalSen: number; over: boolean } | null;
     billingUrl: string;
     invoice: {
         publicId: string;
