@@ -366,7 +366,13 @@ const toggleCharge = (charge: ChargeRow) => {
                                 >Current price</span
                             >
                             <span class="text-right font-medium tabular-nums"
-                                >{{ priceText(charge) }}
+                                ><StatusBadge
+                                    v-if="charge.currentPrice === null"
+                                    status="no_price"
+                                    label="No price"
+                                    tone="warning"
+                                    class="mr-1.5"
+                                />{{ priceText(charge) }}
                                 <span
                                     v-if="scheduledText(charge)"
                                     class="block text-xs font-normal text-muted-foreground"
@@ -481,6 +487,13 @@ const toggleCharge = (charge: ChargeRow) => {
                                     <span class="whitespace-nowrap">{{
                                         priceText(charge)
                                     }}</span>
+                                    <StatusBadge
+                                        v-if="charge.currentPrice === null"
+                                        status="no_price"
+                                        label="No price"
+                                        tone="warning"
+                                        class="mt-1"
+                                    />
                                     <span
                                         v-if="scheduledText(charge)"
                                         class="block min-w-32 text-xs text-muted-foreground"
@@ -668,6 +681,7 @@ const toggleCharge = (charge: ChargeRow) => {
                         <Button
                             type="submit"
                             size="sm"
+                            variant="outline"
                             class="justify-self-start"
                             :disabled="bookForm.processing"
                             >Create price book</Button
