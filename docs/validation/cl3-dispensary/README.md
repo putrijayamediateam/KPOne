@@ -98,3 +98,9 @@ summary cards side by side. No overflow and no page errors.
 Shot on `kpone_cl3_shots` (a completed case with returns) as a synthetic CA (1440 light, 1440 dark, 390), CA
 Supervisor (1440, with the All returns to check link) and doctor (view only, no side cards). Shots in
 `completed-data/`; `measurements.txt` records which cards each person sees. No overflow and no page errors.
+
+## Labels with server data (`feature/cl3-dispensary-labels-data`)
+
+Shot on `kpone_cl3_shots` as a synthetic CA after two recorded prints of a completed case. Shots in `labels-data/`:
+the Label limits and Print log panels under the labels (1440 light, dark, 390) and the print view, where both
+panels are hidden (`measurements.txt` records their computed display). No overflow and no page errors.
