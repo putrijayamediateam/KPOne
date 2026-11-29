@@ -199,8 +199,9 @@ final class DispensaryReturnService
         $rows = collect($paginator->items());
         $people = $rows->pluck('recorded_by_user_id')->merge($view === 'checked' ? $rows->pluck('checked_by_user_id') : [])->unique();
         $names = $this->staff->visibleUsers($actor)->whereIn('id', $people)->pluck('name', 'id');
+        // CL3: the queue number is for the page only; waitingTotal() (no counts) skips the lookup.
         $visitIds = [];
-        foreach ($rows as $row) {
+        foreach ($withCounts ? $rows : [] as $row) {
             $visitIds[(int) $row->visit_id] = true;
         }
         $queueNumbers = app(DispensaryListService::class)->queueNumbers(array_keys($visitIds));

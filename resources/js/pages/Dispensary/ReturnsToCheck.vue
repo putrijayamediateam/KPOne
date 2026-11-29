@@ -210,7 +210,7 @@ const rowLine = (row: Row) =>
         .join(' · ');
 const returnedOf = (row: Row) =>
     row.dispensed
-        ? `${row.quantity} of ${row.dispensed} ${row.unit} dispensed`
+        ? `${row.quantity} ${row.unit} returned (${row.dispensed} dispensed)`
         : `${row.quantity} ${row.unit}`;
 const facts = (row: Row) => [
     { key: 'Patient', value: row.patient },
@@ -257,14 +257,15 @@ const help = computed(() =>
                 class="flex min-w-0 flex-col gap-0.5 rounded-xl border bg-card px-4 py-3 shadow-card"
                 :data-testid="`returns-summary-${tile.key}`"
             >
+                <!-- The label comes first for screen readers; the figure is shown on top. -->
+                <dt class="order-2 text-xs text-muted-foreground">
+                    {{ tile.label }}
+                </dt>
                 <dd
                     class="order-1 text-xl font-semibold text-foreground tabular-nums"
                 >
                     {{ tile.value }}
                 </dd>
-                <dt class="order-2 text-xs text-muted-foreground">
-                    {{ tile.label }}
-                </dt>
                 <dd
                     v-if="tile.note"
                     class="order-3 text-xs text-muted-foreground tabular-nums"
@@ -385,7 +386,6 @@ const help = computed(() =>
                 <aside
                     id="return-detail"
                     class="sticky top-4 flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-5 shadow-card"
-                    aria-live="polite"
                     data-testid="return-detail"
                 >
                     <div class="flex flex-wrap items-start gap-2">

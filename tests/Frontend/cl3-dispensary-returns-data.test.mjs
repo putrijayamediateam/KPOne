@@ -64,7 +64,7 @@ test('CL3: the detail facts and the row line', () => {
 
     assert.ok(
         page.includes(
-            '`${row.quantity} of ${row.dispensed} ${row.unit} dispensed`',
+            '`${row.quantity} ${row.unit} returned (${row.dispensed} dispensed)`',
         ),
     );
     assert.ok(page.includes('`waiting ${duration(row.waitingMinutes)}`'));

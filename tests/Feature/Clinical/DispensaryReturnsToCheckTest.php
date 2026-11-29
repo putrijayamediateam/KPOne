@@ -179,8 +179,9 @@ class DispensaryReturnsToCheckTest extends VisitTestCase
         ReturnsLocationFixture::create($w['supervisor'], $w['f']['visit']->branch);
         $this->travelTo(CarbonImmutable::parse('2026-11-12 02:20:00', 'UTC'));
         $service->check($w['supervisor'], $w['case'], $b->public_id, ['expected_branch_id' => $w['f']['visit']->branch_id, 'retry_key' => (string) Str::uuid(), 'outcome' => 'dispose', 'refuse_reason' => null, 'refuse_note' => null, 'location_public_id' => null, 'batch_public_id' => null]);
-        // The queue number is the Dispensary list's own lookup (this OTC fixture has no queue entry, so it is null).
-        $queue = app(DispensaryListService::class)->queueNumbers([(int) $w['f']['visit']->id])[(int) $w['f']['visit']->id] ?? null;
+        // Synthetic fixture row: the visit took OTC number 7 that day, so the list shows B-007 (the Dispensary list's lookup).
+        DB::table('otc_queue_entries')->insert(['organisation_id' => $w['f']['visit']->organisation_id, 'branch_id' => $w['f']['visit']->branch_id, 'visit_id' => $w['f']['visit']->id, 'operational_date' => '2026-11-12', 'queue_number' => 7, 'status' => 'removed', 'queued_at' => now()->utc(), 'queued_by_user_id' => $w['f']['ca']->id, 'removed_at' => now()->utc(), 'removal_reason' => 'dispensing', 'updated_by_user_id' => $w['f']['ca']->id, 'lock_version' => 1, 'created_at' => now()->utc(), 'updated_at' => now()->utc()]);
+        $this->assertSame([(int) $w['f']['visit']->id => 'B-007'], app(DispensaryListService::class)->queueNumbers([(int) $w['f']['visit']->id]));
 
         $this->travelTo(CarbonImmutable::parse('2026-11-12 03:30:00', 'UTC'));
         $this->actingAs($w['supervisor'])->get(route('dispensary.returns-to-check'))->assertOk()
@@ -189,7 +190,7 @@ class DispensaryReturnsToCheckTest extends VisitTestCase
                 ->where('returns.rows.0.publicId', $w['return']->public_id)
                 ->where('returns.rows.0.quantity', '2')
                 ->where('returns.rows.0.dispensed', '3')
-                ->where('returns.rows.0.queueNumber', $queue)
+                ->where('returns.rows.0.queueNumber', 'B-007')
                 ->where('returns.rows.0.waitingMinutes', 90));
         // The medicine filter narrows the rows only; the strip still counts the whole branch.
         $this->get(route('dispensary.returns-to-check', ['controlled' => 'no']))
@@ -198,10 +199,14 @@ class DispensaryReturnsToCheckTest extends VisitTestCase
         $this->get(route('dispensary.returns-to-check', ['view' => 'checked']))
             ->assertInertia(fn (Assert $page) => $page->where('returns.rows.0.publicId', $b->public_id)->where('returns.rows.0.waitingMinutes', null));
 
-        // Next month (1 Dec, Kuala Lumpur time): nothing checked this month; A has waited 19 days 1 h 30 min = 27450 min.
-        $this->travelTo(CarbonImmutable::parse('2026-12-01 03:30:00', 'UTC'));
+        // The month follows Kuala Lumpur time: 30 Nov 15:30 UTC is still November there (23:30), so B still counts;
+        // 16:30 UTC is 1 Dec 00:30 there, so nothing is checked this month. A has waited 18 days 14 h 30 min = 26790 min.
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 15:30:00', 'UTC'));
         $this->get(route('dispensary.returns-to-check'))
-            ->assertInertia(fn (Assert $page) => $page->where('returns.summary.checked', 0)->where('returns.summary.oldestWaitingMinutes', 27450));
+            ->assertInertia(fn (Assert $page) => $page->where('returns.summary.checked', 1));
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 16:30:00', 'UTC'));
+        $this->get(route('dispensary.returns-to-check'))
+            ->assertInertia(fn (Assert $page) => $page->where('returns.summary.checked', 0)->where('returns.summary.oldestWaitingMinutes', 26790));
 
         // Another branch's CA Supervisor counts nothing from this branch.
         $other = Branch::query()->whereKeyNot($w['f']['visit']->branch_id)->firstOrFail();
