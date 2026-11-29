@@ -48,6 +48,7 @@ test('behaviour: a role without either permission sees no header links; each lin
             'usePage',
             `${js.replace('export default fn;', '')}; return fn;`,
         );
+
         return run(
             (getter) => getter,
             () => ({ props: { auth: { permissions } } }),
