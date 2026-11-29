@@ -295,7 +295,11 @@ const moneyRows = computed(() => {
 // The Panel Officer's home: Panel work (counts), the Panel figures and the price changes waiting, each only when the server sent it.
 const financeGo = computed(() => {
     const f = props.financeHome;
-    if (!f) return [];
+
+    if (!f) {
+        return [];
+    }
+
     const seen = new Set(f.links.map((l) => l.href));
 
     return [...f.links, ...props.shortcuts.filter((s) => !seen.has(s.href))];
