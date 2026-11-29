@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { Plus } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
+import CatalogueAddMenu from '@/components/catalogue/CatalogueAddMenu.vue';
 import CatalogueFormSectionHeading from '@/components/catalogue/CatalogueFormSectionHeading.vue';
 import CatalogueOptionPicker from '@/components/catalogue/CatalogueOptionPicker.vue';
+import CatalogueTabs from '@/components/catalogue/CatalogueTabs.vue';
 import ConsultationTariffPanel from '@/components/catalogue/ConsultationTariffPanel.vue';
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
 import type { PanelPriceLine } from '@/components/catalogue/PanelPricesReadOnly.vue';
@@ -111,6 +112,16 @@ const selected = computed(
         null,
 );
 const dialogOpen = ref(false);
+// Arriving from the other tab's Add menu (`?add=1`): open the add dialog once and take the marker out of the address.
+onMounted(() => {
+    const url = new URL(window.location.href);
+
+    if (url.searchParams.get('add') === '1') {
+        url.searchParams.delete('add');
+        window.history.replaceState(window.history.state, '', url.toString());
+        openCreate();
+    }
+});
 const editing = ref<ServiceRow | null>(null);
 const editLoading = ref(false);
 const editLoadError = ref('');
@@ -283,16 +294,14 @@ const toggleDescription = computed(() => {
 <template>
     <PageFrame width="wide">
         <PageHeader
-            title="Clinical Service Catalogue"
+            title="Catalogue"
             description="Create and manage clinical services available for ordering on a Treatment Plan."
         >
             <template #actions>
-                <Button size="sm" @click="openCreate">
-                    <Plus class="size-4" aria-hidden="true" /> Add clinical
-                    service
-                </Button>
+                <CatalogueAddMenu current="service" @add="openCreate" />
             </template>
         </PageHeader>
+        <CatalogueTabs current="service" />
 
         <section
             class="flex flex-wrap gap-2"

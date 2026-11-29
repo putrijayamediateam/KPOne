@@ -84,18 +84,17 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     Consultation: ['doctor', 'call in', 'hold', 'queue'],
     'QR Intake': ['check-in', 'QR', 'pending patients'],
     'Patient Records': ['patient', 'search patient', 'duplicate', 'merge'],
-    'Medicine Catalogue': [
+    Catalogue: [
         'drug',
         'medicine',
         'controlled',
         'allergy',
         'barcode',
-    ],
-    'Clinical Service Catalogue': [
         'procedure',
         'treatment',
         'service',
         'tariff',
+        'clinical service',
     ],
     Pricing: ['price list', 'price book', 'publish price', 'charge'],
     'Medicine details': [
