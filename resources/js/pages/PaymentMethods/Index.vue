@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
-import { StatusBadge } from '@/components/ui/status';
+import { Switch } from '@/components/ui/switch';
 
 type PaymentMethodRow = {
     id: number;
@@ -25,10 +25,70 @@ const props = defineProps<{ methods: PaymentMethodRow[] }>();
 
 // The demo's "+ Add payment method" button opens the same form. It starts open when nothing is configured yet.
 const showAdd = ref(props.methods.length === 0);
+// The demo selects a row and edits it in the side panel; the first method is selected by default.
+const selectedId = ref<number | null>(props.methods[0]?.id ?? null);
+const selected = computed(
+    () =>
+        props.methods.find((method) => method.id === selectedId.value) ??
+        props.methods[0] ??
+        null,
+);
+const select = (method: PaymentMethodRow) => {
+    selectedId.value = method.id;
+    showAdd.value = false;
+};
 const openAdd = async () => {
     showAdd.value = true;
     await nextTick();
     document.getElementById('payment-method-code')?.focus();
+};
+const strip = computed(() => [
+    { key: 'all', value: props.methods.length, label: 'Methods' },
+    {
+        key: 'active',
+        value: props.methods.filter((method) => method.isActive).length,
+        label: 'Active',
+    },
+    {
+        key: 'cash',
+        value: props.methods.filter(
+            (method) => method.classification === 'cash',
+        ).length,
+        label: 'Cash',
+    },
+    {
+        key: 'non_cash',
+        value: props.methods.filter(
+            (method) => method.classification === 'non_cash',
+        ).length,
+        label: 'Non-cash',
+    },
+    {
+        key: 'none',
+        value: props.methods.filter((method) => method.classification === null)
+            .length,
+        label: 'Not classified',
+    },
+]);
+// The side panel's choice for "Counts in reports as"; it saves through the same classification route as the dialog.
+const panelChoice = ref<'cash' | 'non_cash' | null>(null);
+const panelChoiceFor = ref<number | null>(null);
+const choice = computed(() => {
+    const method = selected.value;
+
+    if (method === null) {
+        return null;
+    }
+
+    return panelChoiceFor.value === method.id
+        ? panelChoice.value
+        : method.classification;
+});
+const pickChoice = (value: 'cash' | 'non_cash' | null) => {
+    if (selected.value) {
+        panelChoiceFor.value = selected.value.id;
+        panelChoice.value = value;
+    }
 };
 
 const createForm = useForm({
@@ -75,6 +135,31 @@ const saveClassification = () => {
                 classificationForm.reset();
             },
         },
+    );
+};
+const savePanelClassification = () => {
+    const method = selected.value;
+
+    if (!method) {
+        return;
+    }
+
+    classificationForm.classification = choice.value;
+    classificationForm.lock_version = method.lockVersion;
+    classifying.value = method;
+    saveClassification();
+    panelChoiceFor.value = null;
+};
+const toggleReference = (method: PaymentMethodRow) => {
+    router.patch(
+        `/payment-methods/${method.id}`,
+        {
+            name: method.name,
+            description: method.description,
+            requires_reference: !method.requiresReference,
+            sort_order: method.sortOrder,
+        },
+        { preserveScroll: true },
     );
 };
 const editingId = ref<number | null>(null);
@@ -132,10 +217,27 @@ const changeStatus = (method: PaymentMethodRow) => {
             including historical periods. Stored payments and receipts never
             change. Not classified is counted as Non-cash in reports.
         </p>
+        <ul
+            class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+            aria-label="Payment method counts"
+        >
+            <li
+                v-for="item in strip"
+                :key="item.key"
+                class="flex items-baseline gap-2 rounded-[14px] border bg-card px-4 py-3"
+            >
+                <span class="text-xl font-semibold tabular-nums">{{
+                    item.value
+                }}</span>
+                <span class="text-[13px] text-muted-foreground">{{
+                    item.label
+                }}</span>
+            </li>
+        </ul>
         <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <section
+                v-if="showAdd"
                 id="add-payment-method"
-                :class="showAdd ? '' : 'hidden xl:block'"
                 class="rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
             >
                 <h2 class="text-[15px] font-semibold">Add Payment Method</h2>
@@ -202,6 +304,109 @@ const changeStatus = (method: PaymentMethodRow) => {
                     </div>
                 </form>
             </section>
+            <section
+                v-else-if="selected"
+                aria-labelledby="selected-method-title"
+                class="space-y-4 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
+            >
+                <div>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Edit method
+                    </p>
+                    <h2
+                        id="selected-method-title"
+                        class="text-[17px] font-semibold"
+                    >
+                        {{ selected.name }}
+                    </h2>
+                </div>
+                <dl class="grid gap-3 text-sm">
+                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
+                        <dt class="text-xs text-muted-foreground">Name</dt>
+                        <dd>{{ selected.name }}</dd>
+                    </div>
+                    <div class="rounded-[10px] bg-card-quiet px-3 py-2">
+                        <dt class="text-xs text-muted-foreground">
+                            Code · fixed once created
+                        </dt>
+                        <dd class="font-mono">{{ selected.code }}</dd>
+                    </div>
+                </dl>
+                <div class="grid gap-2">
+                    <span class="text-sm font-medium"
+                        >Counts in reports as</span
+                    >
+                    <div
+                        role="radiogroup"
+                        aria-label="Classification"
+                        class="inline-flex flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                    >
+                        <button
+                            v-for="option in [
+                                { value: 'cash', label: 'Cash' },
+                                { value: 'non_cash', label: 'Non-cash' },
+                                { value: null, label: 'Not classified' },
+                            ]"
+                            :key="option.label"
+                            type="button"
+                            role="radio"
+                            :aria-checked="choice === option.value"
+                            :class="[
+                                'min-h-11 rounded-full px-4 text-[13px] lg:min-h-8',
+                                choice === option.value
+                                    ? 'bg-card font-semibold text-foreground shadow-card'
+                                    : 'font-medium text-muted-foreground',
+                            ]"
+                            @click="
+                                pickChoice(
+                                    option.value as 'cash' | 'non_cash' | null,
+                                )
+                            "
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        Not classified counts as Non-cash. Reports use the
+                        current classification; stored receipts are unchanged.
+                    </p>
+                    <InputError
+                        :message="classificationForm.errors.classification"
+                    />
+                    <InputError
+                        :message="classificationForm.errors.lock_version"
+                    />
+                </div>
+                <div class="flex items-center justify-between gap-3">
+                    <span class="text-sm">Ask for a reference</span>
+                    <Switch
+                        :model-value="selected.requiresReference"
+                        label="Ask for a reference"
+                        on-word="Required"
+                        off-word="No"
+                        @update:model-value="toggleReference(selected)"
+                    />
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        type="button"
+                        class="min-h-11 lg:min-h-9"
+                        :disabled="
+                            classificationForm.processing ||
+                            choice === selected.classification
+                        "
+                        @click="savePanelClassification"
+                        >Save classification</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 lg:min-h-9"
+                        @click="beginEdit(selected)"
+                        >Edit</Button
+                    >
+                </div>
+            </section>
 
             <section
                 class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-1 xl:row-start-1"
@@ -236,13 +441,25 @@ const changeStatus = (method: PaymentMethodRow) => {
                         <li
                             v-for="method in methods"
                             :key="method.id"
+                            :class="
+                                selected?.id === method.id
+                                    ? 'ring-2 ring-ring'
+                                    : ''
+                            "
                             class="rounded-[12px] border bg-card-quiet p-3"
                         >
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="font-medium break-words">
+                                    <button
+                                        type="button"
+                                        class="min-h-11 text-left font-medium break-words"
+                                        :aria-pressed="
+                                            selected?.id === method.id
+                                        "
+                                        @click="select(method)"
+                                    >
                                         {{ method.name }}
-                                    </p>
+                                    </button>
                                     <p
                                         class="font-mono text-xs text-muted-foreground"
                                     >
@@ -255,10 +472,12 @@ const changeStatus = (method: PaymentMethodRow) => {
                                         {{ method.description }}
                                     </p>
                                 </div>
-                                <StatusBadge
-                                    :status="
-                                        method.isActive ? 'Active' : 'Inactive'
-                                    "
+                                <Switch
+                                    :model-value="method.isActive"
+                                    :label="`${method.name} active`"
+                                    on-word="Active"
+                                    off-word="Inactive"
+                                    @update:model-value="changeStatus(method)"
                                 />
                             </div>
                             <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -309,18 +528,6 @@ const changeStatus = (method: PaymentMethodRow) => {
                                     @click="beginEdit(method)"
                                     >Edit</Button
                                 >
-                                <Button
-                                    :variant="
-                                        method.isActive ? 'outline' : 'default'
-                                    "
-                                    class="min-h-11 flex-1"
-                                    @click="changeStatus(method)"
-                                    >{{
-                                        method.isActive
-                                            ? 'Deactivate'
-                                            : 'Publish'
-                                    }}</Button
-                                >
                             </div>
                         </li>
                     </ul>
@@ -355,9 +562,16 @@ const changeStatus = (method: PaymentMethodRow) => {
                                         {{ method.code }}
                                     </td>
                                     <td class="py-3 pr-3">
-                                        <div class="font-medium">
+                                        <button
+                                            type="button"
+                                            class="min-h-11 text-left font-medium underline-offset-2 hover:underline lg:min-h-0"
+                                            :aria-pressed="
+                                                selected?.id === method.id
+                                            "
+                                            @click="select(method)"
+                                        >
                                             {{ method.name }}
-                                        </div>
+                                        </button>
                                         <div
                                             v-if="method.description"
                                             class="text-xs text-muted-foreground"
@@ -394,11 +608,13 @@ const changeStatus = (method: PaymentMethodRow) => {
                                         {{ method.sortOrder }}
                                     </td>
                                     <td class="py-3 pr-3">
-                                        <StatusBadge
-                                            :status="
-                                                method.isActive
-                                                    ? 'Active'
-                                                    : 'Inactive'
+                                        <Switch
+                                            :model-value="method.isActive"
+                                            :label="`${method.name} active`"
+                                            on-word="Active"
+                                            off-word="Inactive"
+                                            @update:model-value="
+                                                changeStatus(method)
                                             "
                                         />
                                     </td>
@@ -410,21 +626,6 @@ const changeStatus = (method: PaymentMethodRow) => {
                                                 @click="beginEdit(method)"
                                             >
                                                 Edit
-                                            </Button>
-                                            <Button
-                                                size="sm"
-                                                :variant="
-                                                    method.isActive
-                                                        ? 'outline'
-                                                        : 'default'
-                                                "
-                                                @click="changeStatus(method)"
-                                            >
-                                                {{
-                                                    method.isActive
-                                                        ? 'Deactivate'
-                                                        : 'Publish'
-                                                }}
                                             </Button>
                                         </div>
                                     </td>
