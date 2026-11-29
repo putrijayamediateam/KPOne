@@ -3,8 +3,10 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import ReleaseStructuredValue from '@/components/website/ReleaseStructuredValue.vue';
 import WebsiteBuilds from '@/components/website/WebsiteBuilds.vue';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type { WebsiteBuildPage } from '@/types/website-builds';
 import type { ReleasePage } from '@/types/website-releases';
 const props = defineProps<{
@@ -24,6 +26,13 @@ defineOptions({
 });
 const page = ref<ReleasePage | null>(props.releases);
 const blocked = ref(false);
+const showFrozen = ref(false);
+const stateTone = (state: string) =>
+    state === 'approved'
+        ? 'success'
+        : state === 'prepared'
+          ? 'warning'
+          : 'neutral';
 const data = () => ({
     expected_branch_id: page.value?.branchId ?? 0,
     lock_version: page.value?.detail?.lockVersion ?? 0,
@@ -86,6 +95,11 @@ onUnmounted(remove);
     >
         <PageHeader title="Website releases">
             <template #actions>
+                <Button v-if="page" as-child variant="outline"
+                    ><Link href="/website/releases/output-plans"
+                        >Website output plans</Link
+                    ></Button
+                >
                 <Button
                     v-if="page"
                     :disabled="blocked || form.processing"
@@ -94,6 +108,7 @@ onUnmounted(remove);
                 >
             </template>
         </PageHeader>
+        <WebsiteSectionNav current="releases" />
         <div class="rounded-[14px] bg-card-quiet p-4 text-sm">
             Private evidence and structured preview only. Nothing is public.
             Approval covers these exact frozen contents, not future edits. KPOne
@@ -131,11 +146,6 @@ onUnmounted(remove);
                 <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Saved releases
                 </h2>
-                <Link
-                    href="/website/releases/output-plans"
-                    class="text-link underline-offset-4 hover:underline"
-                    >Website output plans</Link
-                >
                 <ul>
                     <li v-for="plan in props.outputPlans ?? []" :key="plan.id">
                         <Link
@@ -150,14 +160,26 @@ onUnmounted(remove);
                     No release has been prepared. Only saved, complete EN and BM
                     content can be frozen.
                 </p>
-                <div class="grid min-w-0 gap-3 md:grid-cols-2">
+                <div
+                    v-if="page.releases.length"
+                    class="min-w-0 divide-y overflow-hidden rounded-[14px] border bg-card"
+                >
                     <Link
                         v-for="release in page.releases"
                         :key="release.id"
                         :href="`/website/releases/${release.id}`"
-                        class="min-w-0 rounded-[14px] border bg-card p-4"
+                        class="block min-w-0 px-4 py-3 hover:bg-muted"
                         ><strong>{{ release.number }}</strong> ·
-                        {{ release.state }}
+                        <StatusBadge
+                            :status="release.state"
+                            :tone="
+                                release.state === 'approved'
+                                    ? 'success'
+                                    : release.state === 'prepared'
+                                      ? 'warning'
+                                      : 'neutral'
+                            "
+                        />
                         <p class="text-sm">
                             Prepared by {{ release.creator }} ·
                             {{ release.createdAt }}
@@ -179,8 +201,14 @@ onUnmounted(remove);
                 <section
                     class="min-w-0 space-y-2 rounded-[14px] border bg-card p-4"
                 >
-                    <h2 class="text-xl font-semibold">
-                        {{ page.detail.number }} · {{ page.detail.state }}
+                    <h2
+                        class="flex flex-wrap items-center gap-2 text-xl font-semibold"
+                    >
+                        {{ page.detail.number }} ·
+                        <StatusBadge
+                            :status="page.detail.state"
+                            :tone="stateTone(page.detail.state)"
+                        />
                     </h2>
                     <p class="font-mono text-xs break-all">
                         Manifest SHA-256: {{ page.detail.hash }}
@@ -227,7 +255,13 @@ onUnmounted(remove);
                             "
                             @click="decide('approve')"
                             >Approve exact contents</Button
-                        ></template
+                        >
+                        <p
+                            v-if="form.confirmation !== page.detail.number"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            Type the release number to enable.
+                        </p></template
                     ><template
                         v-if="
                             ['prepared', 'approved'].includes(page.detail.state)
@@ -279,7 +313,22 @@ onUnmounted(remove);
                     <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
                         Frozen structured content · EN and BM
                     </h2>
-                    <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="sm:hidden"
+                        :aria-expanded="showFrozen"
+                        @click="showFrozen = !showFrozen"
+                        >{{
+                            showFrozen
+                                ? 'Hide frozen content'
+                                : 'Show frozen content'
+                        }}</Button
+                    >
+                    <div
+                        class="min-w-0 gap-4 sm:grid lg:grid-cols-2"
+                        :class="showFrozen ? 'grid' : 'hidden'"
+                    >
                         <article
                             v-for="item in page.detail.items"
                             :key="`${item.key}-${item.language}`"
