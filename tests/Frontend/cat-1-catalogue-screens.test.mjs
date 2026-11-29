@@ -169,13 +169,8 @@ test('catalogue filters have connected labels and the lists follow the list widt
             name,
             'OperationalSelect',
         );
-        // Clean Look stage 3: Medicine uses PageFrame (which sets the page width) instead of its own max-w-7xl wrapper.
-        assert.match(
-            source,
-            name === 'Medicine'
-                ? /<PageFrame width="wide">/
-                : /max-w-7xl min-w-0/,
-        );
+        // Clean Look stage 3: Medicine and Clinical Service use PageFrame (which sets the page width) instead of their own max-w-7xl wrapper.
+        assert.match(source, /<PageFrame width="wide">/);
         assert.match(source, /<Plus class="size-4" aria-hidden="true" \/>/);
     }
 });
