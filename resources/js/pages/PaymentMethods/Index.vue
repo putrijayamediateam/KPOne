@@ -311,9 +311,7 @@ const changeStatus = (method: PaymentMethodRow) => {
                                 >
                                 <Button
                                     :variant="
-                                        method.isActive
-                                            ? 'destructive'
-                                            : 'default'
+                                        method.isActive ? 'outline' : 'default'
                                     "
                                     class="min-h-11 flex-1"
                                     @click="changeStatus(method)"
@@ -417,7 +415,7 @@ const changeStatus = (method: PaymentMethodRow) => {
                                                 size="sm"
                                                 :variant="
                                                     method.isActive
-                                                        ? 'destructive'
+                                                        ? 'outline'
                                                         : 'default'
                                                 "
                                                 @click="changeStatus(method)"
