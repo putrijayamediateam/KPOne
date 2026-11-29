@@ -373,7 +373,11 @@ const labelError = (index: number) =>
                                     <circle cx="10.5" cy="10.5" r="6.5" />
                                     <path d="m16 16 4 4" /></svg
                             ></Button>
-                            <Button size="sm" class="xl:hidden" @click="openAdd"
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="xl:hidden"
+                                @click="openAdd"
                                 >Add new</Button
                             >
                         </div>
@@ -392,54 +396,50 @@ const labelError = (index: number) =>
                         <article
                             v-for="option in options"
                             :key="option.id"
-                            class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border bg-card p-4"
+                            class="flex min-w-0 items-center gap-2 rounded-xl border bg-card py-1 pr-1 pl-4"
                             data-testid="settings-card"
                         >
-                            <div class="flex items-start justify-between gap-2">
-                                <p
-                                    class="min-w-0 text-sm font-medium [overflow-wrap:anywhere]"
-                                >
-                                    {{ option.label }}
-                                </p>
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            class="min-h-11 min-w-11 shrink-0"
-                                            :aria-label="`More actions for ${option.label}`"
-                                            :disabled="busy !== null"
-                                            data-action="row-menu"
-                                        >
-                                            <Ellipsis
-                                                class="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem
-                                            @select="openRename(option)"
-                                            >Rename</DropdownMenuItem
-                                        >
-                                        <DropdownMenuItem
-                                            v-if="option.active"
-                                            @select="toggle(option)"
-                                            >Archive</DropdownMenuItem
-                                        >
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                            <div class="flex items-center gap-3">
-                                <Switch
-                                    :model-value="option.active"
-                                    :label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
-                                    on-word="Active"
-                                    off-word="Archived"
-                                    :disabled="busy !== null"
-                                    @update:model-value="toggle(option)"
-                                />
-                            </div>
+                            <p
+                                class="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]"
+                            >
+                                {{ option.label }}
+                            </p>
+                            <Switch
+                                :model-value="option.active"
+                                :label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
+                                on-word="Active"
+                                off-word="Archived"
+                                :disabled="busy !== null"
+                                @update:model-value="toggle(option)"
+                            />
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        class="min-h-11 min-w-11 shrink-0"
+                                        :aria-label="`More actions for ${option.label}`"
+                                        :disabled="busy !== null"
+                                        data-action="row-menu"
+                                    >
+                                        <Ellipsis
+                                            class="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem
+                                        @select="openRename(option)"
+                                        >Rename</DropdownMenuItem
+                                    >
+                                    <DropdownMenuItem
+                                        v-if="option.active"
+                                        @select="toggle(option)"
+                                        >Archive</DropdownMenuItem
+                                    >
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </article>
                     </section>
                     <div class="mt-4 hidden min-w-0 md:block">
