@@ -116,6 +116,7 @@ for (const [name, page, label] of [
 
     test(`${name}: the switch keeps a visible track in dark mode and a status word`, () => {
         assert.doesNotMatch(page, /bg-emerald-500/);
+
         // Clean Look stage 3: Medicine details uses the shared Switch (track and word live in the component).
         if (/<Switch\b/.test(page)) {
             assert.equal((page.match(/<Switch\b/g) ?? []).length, 2);
