@@ -62,7 +62,17 @@ class MedicineCatalogueController extends Controller
             array_values($medicineRows->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()),
         );
 
+        // Read only: whole-catalogue counts for the summary strip, independent of the search and status filters.
+        $counts = MedicineCatalogueItem::query()->where('organisation_id', $actor->organisation_id)
+            ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE is_active) AS active, COUNT(*) FILTER (WHERE is_controlled) AS controlled')->first();
+
         return Inertia::render('Medicine/Index', [
+            'counts' => [
+                'all' => (int) ($counts->total ?? 0),
+                'active' => (int) ($counts->active ?? 0),
+                'inactive' => (int) ($counts->total ?? 0) - (int) ($counts->active ?? 0),
+                'controlled' => (int) ($counts->controlled ?? 0),
+            ],
             'medicines' => [
                 'data' => $medicineRows->map(fn (MedicineCatalogueItem $medicine): array => [
                     'publicId' => $medicine->public_id,

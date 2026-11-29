@@ -32,6 +32,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
@@ -86,6 +87,12 @@ type SetupOptions = {
 };
 
 const props = defineProps<{
+    counts: {
+        all: number;
+        active: number;
+        inactive: number;
+        controlled: number;
+    };
     medicines: {
         data: MedicineRow[];
         total: number;
@@ -116,6 +123,14 @@ const visit = (overrides: Record<string, string | number> = {}) => {
     );
 };
 
+// Clean Look: choosing a row shows it in the side panel (wide screens); edits still use the existing dialogs.
+const selectedId = ref<string | null>(null);
+const selected = computed(
+    () =>
+        props.medicines.data.find((row) => row.publicId === selectedId.value) ??
+        props.medicines.data[0] ??
+        null,
+);
 const dialogOpen = ref(false);
 const editing = ref<MedicineRow | null>(null);
 const editingSkuLabel = ref('');
@@ -526,9 +541,7 @@ const toggleDescription = computed(() => {
 </script>
 
 <template>
-    <main
-        class="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8"
-    >
+    <PageFrame width="wide">
         <PageHeader
             title="Medicine Catalogue"
             description="Create and manage the organisation Medicine Catalogue."
@@ -540,348 +553,573 @@ const toggleDescription = computed(() => {
             </template>
         </PageHeader>
 
-        <form
-            class="grid gap-3 sm:flex sm:flex-wrap sm:items-end"
-            @submit.prevent="visit()"
+        <section
+            class="flex flex-wrap gap-2"
+            aria-label="Summary"
+            data-testid="medicine-strip"
         >
-            <div class="grid w-full gap-2 sm:max-w-xs">
-                <Label for="medicine-search">Search</Label>
-                <Input
-                    id="medicine-search"
-                    v-model="search"
-                    placeholder="Code or name"
-                    autocomplete="off"
-                />
-            </div>
-            <div class="grid w-full gap-2 sm:max-w-44">
-                <Label id="medicine-status-label" for="medicine-status"
-                    >Status</Label
-                >
-                <OperationalSelect
-                    id="medicine-status"
-                    v-model="status"
-                    label="Status"
-                    labelledby="medicine-status-label"
-                    :options="statusOptions"
-                />
-            </div>
-            <Button size="sm" type="submit" class="min-h-11 sm:min-h-8"
-                >Apply</Button
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    counts.all
+                }}</span
+                >medicines</span
             >
-        </form>
-
-        <section class="grid gap-3 lg:hidden" aria-label="Medicine Catalogue">
-            <EmptyState
-                v-if="medicines.data.length === 0"
-                title="No medicines match this filter."
-                description="Change the search or status, or add a medicine."
-            />
-            <article
-                v-for="row in medicines.data"
-                :key="row.publicId"
-                class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
-                data-testid="medicine-card"
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    counts.active
+                }}</span
+                >active</span
             >
-                <div class="flex min-w-0 items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h2 class="text-sm font-medium break-words">
-                            {{ row.displayName }}
-                        </h2>
-                        <p
-                            class="text-xs break-words text-muted-foreground tabular-nums"
-                        >
-                            {{ row.code }}
-                        </p>
-                    </div>
-                    <div class="flex shrink-0 flex-wrap justify-end gap-1">
-                        <StatusBadge
-                            :status="row.isActive ? 'active' : 'inactive'"
-                            :tone="row.isActive ? 'success' : 'neutral'"
-                        />
-                        <Badge
-                            v-if="row.isControlled"
-                            variant="outline"
-                            class="border-border bg-card text-foreground"
-                            >Controlled</Badge
-                        >
-                    </div>
-                </div>
-                <p class="text-xs break-words text-muted-foreground">
-                    {{
-                        [row.strengthText, row.dosageForm, row.orderUnit]
-                            .filter(Boolean)
-                            .join(' · ')
-                    }}
-                </p>
-                <p
-                    v-if="row.allergyGroups.length"
-                    class="text-xs break-words text-muted-foreground"
-                >
-                    Drug groups: {{ row.allergyGroups.slice(0, 3).join(', ')
-                    }}<template v-if="row.allergyGroups.length > 3">
-                        +{{ row.allergyGroups.length - 3 }} more</template
-                    >
-                </p>
-                <p
-                    v-if="row.allergyAliases.length"
-                    class="text-xs break-words text-muted-foreground"
-                >
-                    Other names: {{ row.allergyAliases.slice(0, 3).join(', ')
-                    }}<span
-                        v-if="row.allergyAliases.length > 3"
-                        class="whitespace-nowrap"
-                    >
-                        +{{ row.allergyAliases.length - 3 }} more</span
-                    >
-                </p>
-                <dl v-if="setup.canManagePrices" class="grid gap-1 text-sm">
-                    <div class="flex items-center justify-between gap-3">
-                        <dt class="text-muted-foreground">Self-pay</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{
-                                row.selfPayAmountRm
-                                    ? `RM ${row.selfPayAmountRm}`
-                                    : '—'
-                            }}
-                        </dd>
-                    </div>
-                    <div class="flex items-center justify-between gap-3">
-                        <dt class="text-muted-foreground">Default Panel</dt>
-                        <dd class="font-medium tabular-nums">
-                            {{
-                                row.panelDefaultAmountRm
-                                    ? `RM ${row.panelDefaultAmountRm}`
-                                    : '—'
-                            }}
-                        </dd>
-                    </div>
-                </dl>
-                <div class="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        class="min-h-11 flex-1"
-                        :aria-label="`Edit ${row.displayName}`"
-                        @click="openEdit(row)"
-                        >Edit</Button
-                    >
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                class="min-h-11 min-w-11"
-                                :aria-label="`More actions for ${row.displayName}`"
-                                data-action="medicine-row-menu"
-                            >
-                                <Ellipsis class="size-4" aria-hidden="true" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" class="w-56">
-                            <DropdownMenuItem
-                                class="min-h-11"
-                                @select="requestToggle(row)"
-                                >{{
-                                    row.isActive ? 'Deactivate' : 'Activate'
-                                }}</DropdownMenuItem
-                            >
-                            <DropdownMenuItem
-                                class="min-h-11"
-                                :aria-label="`Drug groups for ${row.displayName}`"
-                                @select="openGroups(row)"
-                                >Drug groups</DropdownMenuItem
-                            >
-                            <DropdownMenuItem
-                                class="min-h-11"
-                                :aria-label="`Other names for ${row.displayName}`"
-                                @select="openAliases(row)"
-                                >Other names</DropdownMenuItem
-                            >
-                            <DropdownMenuItem
-                                class="min-h-11"
-                                @select="pendingControlled.row = row"
-                                >{{
-                                    row.isControlled
-                                        ? 'Unmark controlled'
-                                        : 'Mark controlled'
-                                }}</DropdownMenuItem
-                            >
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            </article>
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    counts.inactive
+                }}</span
+                >inactive</span
+            >
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    counts.controlled
+                }}</span
+                >controlled</span
+            >
         </section>
 
-        <div class="hidden min-w-0 lg:block">
-            <OperationalTable
-                label="Medicine Catalogue"
-                variant="catalogue"
-                :columns="setup.canManagePrices ? 8 : 7"
-                min-width="960px"
-                :empty="medicines.data.length === 0"
-                empty-message="No medicines match this filter."
-            >
-                <template #head>
-                    <tr>
-                        <th class="min-w-32">Code</th>
-                        <th class="min-w-56">Name</th>
-                        <th>Strength</th>
-                        <th>Dosage form</th>
-                        <th>Order unit</th>
-                        <th v-if="setup.canManagePrices">Prices</th>
-                        <th>Status</th>
-                        <th class="text-right">Actions</th>
-                    </tr>
-                </template>
-                <template #body>
-                    <tr v-for="row in medicines.data" :key="row.publicId">
-                        <td class="font-medium whitespace-nowrap tabular-nums">
-                            {{ row.code }}
-                        </td>
-                        <td>
-                            {{ row.displayName }}
-                            <span
-                                v-if="row.allergyGroups.length"
-                                class="mt-0.5 block text-xs text-muted-foreground"
-                                data-testid="allergy-groups"
-                                >Drug groups:
-                                {{ row.allergyGroups.join(', ') }}</span
-                            >
-                            <span
-                                v-if="row.allergyAliases.length"
-                                class="mt-0.5 block text-xs text-muted-foreground"
-                                data-testid="allergy-aliases"
-                                >Other names:
-                                {{ row.allergyAliases.join(', ') }}</span
-                            >
-                        </td>
-                        <td>{{ row.strengthText ?? '—' }}</td>
-                        <td>{{ row.dosageForm ?? '—' }}</td>
-                        <td>{{ row.orderUnit }}</td>
-                        <td v-if="setup.canManagePrices" class="min-w-44">
-                            <div class="grid gap-1">
-                                <div
-                                    class="flex items-center justify-between gap-3"
-                                >
-                                    <span class="text-muted-foreground"
-                                        >Self-pay</span
-                                    >
-                                    <span
-                                        class="font-medium whitespace-nowrap tabular-nums"
-                                    >
-                                        {{
-                                            row.selfPayAmountRm
-                                                ? `RM ${row.selfPayAmountRm}`
-                                                : '—'
-                                        }}
-                                    </span>
-                                </div>
-                                <div
-                                    class="flex items-center justify-between gap-3"
-                                >
-                                    <span class="text-muted-foreground"
-                                        >Default Panel</span
-                                    >
-                                    <span
-                                        class="font-medium whitespace-nowrap tabular-nums"
-                                    >
-                                        {{
-                                            row.panelDefaultAmountRm
-                                                ? `RM ${row.panelDefaultAmountRm}`
-                                                : '—'
-                                        }}
-                                    </span>
-                                </div>
-                            </div>
-                        </td>
-                        <td class="whitespace-nowrap">
-                            <StatusBadge
-                                :status="row.isActive ? 'active' : 'inactive'"
-                                :tone="row.isActive ? 'success' : 'neutral'"
-                            />
-                            <Badge
-                                v-if="row.isControlled"
-                                variant="outline"
-                                class="ml-1 border-border bg-card text-foreground"
-                                data-testid="controlled-badge"
-                                >Controlled</Badge
-                            >
-                        </td>
-                        <td class="text-right">
-                            <div class="flex items-center justify-end gap-1">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    :aria-label="`Edit ${row.displayName}`"
-                                    @click="openEdit(row)"
-                                    >Edit</Button
-                                >
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button
-                                            size="icon"
-                                            variant="ghost"
-                                            class="size-8"
-                                            :aria-label="`More actions for ${row.displayName}`"
-                                            data-action="medicine-row-menu"
-                                        >
-                                            <Ellipsis
-                                                class="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent
-                                        align="end"
-                                        class="w-56"
-                                    >
-                                        <DropdownMenuItem
-                                            @select="requestToggle(row)"
-                                            >{{
-                                                row.isActive
-                                                    ? 'Deactivate'
-                                                    : 'Activate'
-                                            }}</DropdownMenuItem
-                                        >
-                                        <DropdownMenuItem
-                                            data-action="edit-allergy-groups"
-                                            :aria-label="`Drug groups for ${row.displayName}`"
-                                            @select="openGroups(row)"
-                                            >Drug groups</DropdownMenuItem
-                                        >
-                                        <DropdownMenuItem
-                                            data-action="edit-allergy-aliases"
-                                            :aria-label="`Other names for ${row.displayName}`"
-                                            @select="openAliases(row)"
-                                            >Other names</DropdownMenuItem
-                                        >
-                                        <DropdownMenuItem
-                                            data-action="toggle-controlled"
-                                            :aria-label="`${row.isControlled ? 'Unmark' : 'Mark'} ${row.displayName} as a controlled medicine`"
-                                            @select="
-                                                pendingControlled.row = row
-                                            "
-                                        >
-                                            {{
-                                                row.isControlled
-                                                    ? 'Unmark controlled'
-                                                    : 'Mark controlled'
-                                            }}
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </div>
-                        </td>
-                    </tr>
-                </template>
-            </OperationalTable>
-        </div>
+        <div
+            class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
+        >
+            <div class="grid min-w-0 gap-4">
+                <form
+                    class="grid gap-3 sm:flex sm:flex-wrap sm:items-end"
+                    @submit.prevent="visit()"
+                >
+                    <div class="grid w-full gap-2 sm:max-w-xs">
+                        <Label for="medicine-search">Search</Label>
+                        <Input
+                            id="medicine-search"
+                            v-model="search"
+                            placeholder="Code or name"
+                            autocomplete="off"
+                        />
+                    </div>
+                    <div class="grid w-full gap-2 sm:max-w-44">
+                        <Label id="medicine-status-label" for="medicine-status"
+                            >Status</Label
+                        >
+                        <OperationalSelect
+                            id="medicine-status"
+                            v-model="status"
+                            label="Status"
+                            labelledby="medicine-status-label"
+                            :options="statusOptions"
+                        />
+                    </div>
+                    <Button size="sm" type="submit" class="min-h-11 sm:min-h-8"
+                        >Apply</Button
+                    >
+                </form>
 
-        <CompactPagination
-            :current-page="medicines.currentPage"
-            :last-page="medicines.lastPage"
-            :total="medicines.total"
-            @change="(page) => visit({ page })"
-        />
+                <section
+                    class="grid gap-3 lg:hidden"
+                    aria-label="Medicine Catalogue"
+                >
+                    <EmptyState
+                        v-if="medicines.data.length === 0"
+                        title="No medicines match this filter."
+                        description="Change the search or status, or add a medicine."
+                    />
+                    <article
+                        v-for="row in medicines.data"
+                        :key="row.publicId"
+                        class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
+                        data-testid="medicine-card"
+                    >
+                        <div
+                            class="flex min-w-0 items-start justify-between gap-3"
+                        >
+                            <div class="min-w-0">
+                                <h2 class="text-sm font-medium break-words">
+                                    {{ row.displayName }}
+                                </h2>
+                                <p
+                                    class="text-xs break-words text-muted-foreground tabular-nums"
+                                >
+                                    {{ row.code }}
+                                </p>
+                            </div>
+                            <div
+                                class="flex shrink-0 flex-wrap justify-end gap-1"
+                            >
+                                <StatusBadge
+                                    :status="
+                                        row.isActive ? 'active' : 'inactive'
+                                    "
+                                    :tone="row.isActive ? 'success' : 'neutral'"
+                                />
+                                <Badge
+                                    v-if="row.isControlled"
+                                    variant="outline"
+                                    class="border-border bg-card text-foreground"
+                                    >Controlled</Badge
+                                >
+                            </div>
+                        </div>
+                        <p class="text-xs break-words text-muted-foreground">
+                            {{
+                                [
+                                    row.strengthText,
+                                    row.dosageForm,
+                                    row.orderUnit,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                            }}
+                        </p>
+                        <p
+                            v-if="row.allergyGroups.length"
+                            class="text-xs break-words text-muted-foreground"
+                        >
+                            Drug groups:
+                            {{ row.allergyGroups.slice(0, 3).join(', ')
+                            }}<template v-if="row.allergyGroups.length > 3">
+                                +{{
+                                    row.allergyGroups.length - 3
+                                }}
+                                more</template
+                            >
+                        </p>
+                        <p
+                            v-if="row.allergyAliases.length"
+                            class="text-xs break-words text-muted-foreground"
+                        >
+                            Other names:
+                            {{ row.allergyAliases.slice(0, 3).join(', ')
+                            }}<span
+                                v-if="row.allergyAliases.length > 3"
+                                class="whitespace-nowrap"
+                            >
+                                +{{ row.allergyAliases.length - 3 }} more</span
+                            >
+                        </p>
+                        <dl
+                            v-if="setup.canManagePrices"
+                            class="grid gap-1 text-sm"
+                        >
+                            <div
+                                class="flex items-center justify-between gap-3"
+                            >
+                                <dt class="text-muted-foreground">Self-pay</dt>
+                                <dd class="font-medium tabular-nums">
+                                    {{
+                                        row.selfPayAmountRm
+                                            ? `RM ${row.selfPayAmountRm}`
+                                            : '—'
+                                    }}
+                                </dd>
+                            </div>
+                            <div
+                                class="flex items-center justify-between gap-3"
+                            >
+                                <dt class="text-muted-foreground">
+                                    Default Panel
+                                </dt>
+                                <dd class="font-medium tabular-nums">
+                                    {{
+                                        row.panelDefaultAmountRm
+                                            ? `RM ${row.panelDefaultAmountRm}`
+                                            : '—'
+                                    }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <div class="flex items-center gap-2">
+                            <Button
+                                variant="outline"
+                                class="min-h-11 flex-1"
+                                :aria-label="`Edit ${row.displayName}`"
+                                @click="openEdit(row)"
+                                >Edit</Button
+                            >
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        class="min-h-11 min-w-11"
+                                        :aria-label="`More actions for ${row.displayName}`"
+                                        data-action="medicine-row-menu"
+                                    >
+                                        <Ellipsis
+                                            class="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" class="w-56">
+                                    <DropdownMenuItem
+                                        class="min-h-11"
+                                        @select="requestToggle(row)"
+                                        >{{
+                                            row.isActive
+                                                ? 'Deactivate'
+                                                : 'Activate'
+                                        }}</DropdownMenuItem
+                                    >
+                                    <DropdownMenuItem
+                                        class="min-h-11"
+                                        :aria-label="`Drug groups for ${row.displayName}`"
+                                        @select="openGroups(row)"
+                                        >Drug groups</DropdownMenuItem
+                                    >
+                                    <DropdownMenuItem
+                                        class="min-h-11"
+                                        :aria-label="`Other names for ${row.displayName}`"
+                                        @select="openAliases(row)"
+                                        >Other names</DropdownMenuItem
+                                    >
+                                    <DropdownMenuItem
+                                        class="min-h-11"
+                                        @select="pendingControlled.row = row"
+                                        >{{
+                                            row.isControlled
+                                                ? 'Unmark controlled'
+                                                : 'Mark controlled'
+                                        }}</DropdownMenuItem
+                                    >
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </article>
+                </section>
+
+                <div class="hidden min-w-0 lg:block">
+                    <OperationalTable
+                        label="Medicine Catalogue"
+                        variant="catalogue"
+                        :columns="setup.canManagePrices ? 8 : 7"
+                        min-width="960px"
+                        :empty="medicines.data.length === 0"
+                        empty-message="No medicines match this filter."
+                    >
+                        <template #head>
+                            <tr>
+                                <th class="min-w-32">Code</th>
+                                <th class="min-w-56">Name</th>
+                                <th>Strength</th>
+                                <th>Dosage form</th>
+                                <th>Order unit</th>
+                                <th v-if="setup.canManagePrices">Prices</th>
+                                <th>Status</th>
+                                <th class="text-right">Actions</th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="row in medicines.data"
+                                :key="row.publicId"
+                                :class="
+                                    selected?.publicId === row.publicId
+                                        ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                        : ''
+                                "
+                            >
+                                <td
+                                    class="font-medium whitespace-nowrap tabular-nums"
+                                >
+                                    {{ row.code }}
+                                </td>
+                                <td>
+                                    <button
+                                        type="button"
+                                        class="text-left font-medium hover:underline"
+                                        :aria-pressed="
+                                            selected?.publicId === row.publicId
+                                        "
+                                        @click="selectedId = row.publicId"
+                                    >
+                                        {{ row.displayName }}
+                                    </button>
+                                    <span
+                                        v-if="row.allergyGroups.length"
+                                        class="mt-0.5 block text-xs text-muted-foreground"
+                                        data-testid="allergy-groups"
+                                        >Drug groups:
+                                        {{ row.allergyGroups.join(', ') }}</span
+                                    >
+                                    <span
+                                        v-if="row.allergyAliases.length"
+                                        class="mt-0.5 block text-xs text-muted-foreground"
+                                        data-testid="allergy-aliases"
+                                        >Other names:
+                                        {{
+                                            row.allergyAliases.join(', ')
+                                        }}</span
+                                    >
+                                </td>
+                                <td>{{ row.strengthText ?? '—' }}</td>
+                                <td>{{ row.dosageForm ?? '—' }}</td>
+                                <td>{{ row.orderUnit }}</td>
+                                <td
+                                    v-if="setup.canManagePrices"
+                                    class="min-w-44"
+                                >
+                                    <div class="grid gap-1">
+                                        <div
+                                            class="flex items-center justify-between gap-3"
+                                        >
+                                            <span class="text-muted-foreground"
+                                                >Self-pay</span
+                                            >
+                                            <span
+                                                class="font-medium whitespace-nowrap tabular-nums"
+                                            >
+                                                {{
+                                                    row.selfPayAmountRm
+                                                        ? `RM ${row.selfPayAmountRm}`
+                                                        : '—'
+                                                }}
+                                            </span>
+                                        </div>
+                                        <div
+                                            class="flex items-center justify-between gap-3"
+                                        >
+                                            <span class="text-muted-foreground"
+                                                >Default Panel</span
+                                            >
+                                            <span
+                                                class="font-medium whitespace-nowrap tabular-nums"
+                                            >
+                                                {{
+                                                    row.panelDefaultAmountRm
+                                                        ? `RM ${row.panelDefaultAmountRm}`
+                                                        : '—'
+                                                }}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    <StatusBadge
+                                        :status="
+                                            row.isActive ? 'active' : 'inactive'
+                                        "
+                                        :tone="
+                                            row.isActive ? 'success' : 'neutral'
+                                        "
+                                    />
+                                    <Badge
+                                        v-if="row.isControlled"
+                                        variant="outline"
+                                        class="ml-1 border-border bg-card text-foreground"
+                                        data-testid="controlled-badge"
+                                        >Controlled</Badge
+                                    >
+                                </td>
+                                <td class="text-right">
+                                    <div
+                                        class="flex items-center justify-end gap-1"
+                                    >
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            :aria-label="`Edit ${row.displayName}`"
+                                            @click="openEdit(row)"
+                                            >Edit</Button
+                                        >
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger as-child>
+                                                <Button
+                                                    size="icon"
+                                                    variant="ghost"
+                                                    class="size-8"
+                                                    :aria-label="`More actions for ${row.displayName}`"
+                                                    data-action="medicine-row-menu"
+                                                >
+                                                    <Ellipsis
+                                                        class="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent
+                                                align="end"
+                                                class="w-56"
+                                            >
+                                                <DropdownMenuItem
+                                                    @select="requestToggle(row)"
+                                                    >{{
+                                                        row.isActive
+                                                            ? 'Deactivate'
+                                                            : 'Activate'
+                                                    }}</DropdownMenuItem
+                                                >
+                                                <DropdownMenuItem
+                                                    data-action="edit-allergy-groups"
+                                                    :aria-label="`Drug groups for ${row.displayName}`"
+                                                    @select="openGroups(row)"
+                                                    >Drug
+                                                    groups</DropdownMenuItem
+                                                >
+                                                <DropdownMenuItem
+                                                    data-action="edit-allergy-aliases"
+                                                    :aria-label="`Other names for ${row.displayName}`"
+                                                    @select="openAliases(row)"
+                                                    >Other
+                                                    names</DropdownMenuItem
+                                                >
+                                                <DropdownMenuItem
+                                                    data-action="toggle-controlled"
+                                                    :aria-label="`${row.isControlled ? 'Unmark' : 'Mark'} ${row.displayName} as a controlled medicine`"
+                                                    @select="
+                                                        pendingControlled.row =
+                                                            row
+                                                    "
+                                                >
+                                                    {{
+                                                        row.isControlled
+                                                            ? 'Unmark controlled'
+                                                            : 'Mark controlled'
+                                                    }}
+                                                </DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </div>
+
+                <CompactPagination
+                    :current-page="medicines.currentPage"
+                    :last-page="medicines.lastPage"
+                    :total="medicines.total"
+                    @change="(page) => visit({ page })"
+                />
+            </div>
+            <aside
+                v-if="selected"
+                class="grid min-w-0 gap-4 max-xl:hidden"
+                aria-label="Selected medicine"
+                data-testid="medicine-panel"
+            >
+                <section
+                    class="grid gap-4 rounded-xl border bg-card p-4 shadow-card"
+                >
+                    <div>
+                        <p class="text-xs text-muted-foreground">Selected</p>
+                        <h2 class="text-lg font-semibold break-words">
+                            {{ selected.displayName }}
+                        </h2>
+                        <p
+                            class="text-[12.5px] break-words text-muted-foreground"
+                        >
+                            {{
+                                [
+                                    selected.genericName,
+                                    `base stock unit: ${selected.orderUnit}`,
+                                ]
+                                    .filter(Boolean)
+                                    .join(' · ')
+                            }}
+                        </p>
+                    </div>
+                    <div class="grid gap-1">
+                        <p class="text-[12.5px] font-medium">Indication</p>
+                        <p class="text-sm break-words">
+                            {{ selected.defaultIndication || '—' }}
+                        </p>
+                    </div>
+                    <div class="grid gap-2">
+                        <p class="text-[12.5px] font-medium">Drug groups</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            <span
+                                v-for="group in selected.allergyGroups"
+                                :key="group"
+                                class="rounded-full bg-muted px-2.5 py-0.5 text-[12.5px]"
+                                >{{ group }}</span
+                            >
+                            <span
+                                v-if="selected.allergyGroups.length === 0"
+                                class="text-sm text-muted-foreground"
+                                >None</span
+                            >
+                        </div>
+                        <p class="text-[12.5px] font-medium">Other names</p>
+                        <div class="flex flex-wrap gap-1.5">
+                            <span
+                                v-for="alias in selected.allergyAliases"
+                                :key="alias"
+                                class="rounded-full bg-muted px-2.5 py-0.5 text-[12.5px]"
+                                >{{ alias }}</span
+                            >
+                            <span
+                                v-if="selected.allergyAliases.length === 0"
+                                class="text-sm text-muted-foreground"
+                                >None</span
+                            >
+                        </div>
+                    </div>
+                    <div
+                        class="flex items-center justify-between gap-3 rounded-xl bg-card-quiet p-3"
+                    >
+                        <span class="text-sm font-medium"
+                            >Controlled medicine</span
+                        >
+                        <span class="text-sm">{{
+                            selected.isControlled ? 'Yes' : 'No'
+                        }}</span>
+                    </div>
+                    <dl v-if="setup.canManagePrices" class="grid gap-1 text-sm">
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-muted-foreground">Self-pay</dt>
+                            <dd class="font-medium tabular-nums">
+                                {{
+                                    selected.selfPayAmountRm
+                                        ? `RM ${selected.selfPayAmountRm}`
+                                        : '—'
+                                }}
+                            </dd>
+                        </div>
+                        <div class="flex items-center justify-between gap-3">
+                            <dt class="text-muted-foreground">Default Panel</dt>
+                            <dd class="font-medium tabular-nums">
+                                {{
+                                    selected.panelDefaultAmountRm
+                                        ? `RM ${selected.panelDefaultAmountRm}`
+                                        : '—'
+                                }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <Button
+                        type="button"
+                        class="min-h-11"
+                        :aria-label="`Edit ${selected.displayName}`"
+                        @click="openEdit(selected)"
+                        >Edit medicine</Button
+                    >
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            @click="openGroups(selected)"
+                            >Drug groups</Button
+                        ><Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            @click="openAliases(selected)"
+                            >Other names</Button
+                        >
+                    </div>
+                </section>
+            </aside>
+        </div>
 
         <Dialog v-model:open="dialogOpen">
             <DialogContent
@@ -1585,5 +1823,5 @@ const toggleDescription = computed(() => {
             "
             @confirm="confirmControlled"
         />
-    </main>
+    </PageFrame>
 </template>
