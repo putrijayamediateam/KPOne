@@ -52,3 +52,5 @@ Bills to collect updated with the "Pay later received this week" card (`feature/
 Manage payments strip and inline activity (`feature/cl3-billing-manage-data` @ `80244a55c`): `manage-strip-activity-*.png` (CA, open visit with a reversal) and `manage-refunded-*.png` (Finance Officer, completed visit with an approved refund). Synthetic data.
 
 Cash count reason and note (`feature/cl3-billing-cashclose-reason` @ `085aabce6`): `cashclose-reason-form-*.png` (the CA filling the count) and `cashclose-reason-recorded-*.png` (the CA Supervisor seeing the recorded reason and note). Synthetic data.
+
+Family bill data (`feature/cl3-billing-family-data` @ `b20964b17`): `family-data-*.png`. One member on a synthetic Panel above its RM 50.00 limit, the family roles, Family pays for, and Helpful info open. Synthetic data.
