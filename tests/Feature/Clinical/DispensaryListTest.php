@@ -119,6 +119,10 @@ class DispensaryListTest extends ClinicalTestCase
             ->where('list.rows.0.medicineCount', 2)
             ->where('list.rows.0.labelUrl', route('dispensary.labels', $f['case']))
             ->where('list.rows.0.labelAction', 'reprint'));
+        // The link must open: the label page reads the latest (completed) handoff too, not the returned attempt 1.
+        $this->actingAs($f['ca'])->get(route('dispensary.labels', $f['case']))->assertOk();
+        $this->selectBranch($f['doctor'], $f['visit']->branch);
+        $this->actingAs($f['doctor'])->get(route('dispensary.labels', $f['case']))->assertOk();
     }
 
     public function test_each_case_sits_in_one_tab_with_the_counts(): void
