@@ -208,6 +208,34 @@ final class TreatmentUsageTest extends VisitTestCase
         $this->refused(fn () => $service->record($ca, $this->entry($f, '0.001')), 'quantity');
     }
 
+    public function test_cl3_today_counts_this_branch_entries_recorded_on_its_own_day(): void
+    {
+        $f = $this->fx()->received('10.000');
+        $service = app(Service::class);
+        $ca = $this->as($this->fx()->actor('ca'));
+        $first = $service->record($ca, $this->entry($f, '1.000'));
+        $service->record($ca, $this->entry($f, '1.000'));
+        $service->record($ca, $this->entry($f, '1.000', ['kind' => 'waste', 'reason' => 'spilled_or_broken']));
+        // Recorded the day before in the branch's own calendar, so it is not today's (entries are append-only, so the
+        // clock moves rather than the row).
+        $this->travelTo(now('Asia/Kuala_Lumpur')->subDay()->setTime(12, 0));
+        $service->record($ca, $this->entry($f, '1.000'));
+        $this->travelBack();
+        $service->reverse($this->as($this->fx()->actor('ca_supervisor')), $first, $this->undo());
+
+        // Hand check: four entries, one moved to yesterday, leaves 2 used and 1 wasted today; 1 of today's was reversed.
+        $today = $service->page($ca, [])['today'];
+        $this->assertSame(['used' => 2, 'wasted' => 1, 'reversed' => 1], ['used' => $today['used'], 'wasted' => $today['wasted'], 'reversed' => $today['reversed']]);
+        $this->assertSame(now('Asia/Kuala_Lumpur')->format('j M Y'), $today['date']);
+
+        // Another branch sees only its own day: none of these entries.
+        $other = Branch::query()->where('organisation_id', $this->organisation->id)->where('code', 'SUNGAI_BESI')->sole();
+        $foreign = $this->fx()->actor('ca', $other);
+        app(BranchAccessService::class)->select($foreign, $other);
+        $elsewhere = $service->page($foreign, [])['today'];
+        $this->assertSame([0, 0, 0], [$elsewhere['used'], $elsewhere['wasted'], $elsewhere['reversed']]);
+    }
+
     public function test_retry_keys_replay_and_refuse_a_changed_payload(): void
     {
         $f = $this->fx()->received('5.000');
