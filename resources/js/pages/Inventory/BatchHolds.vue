@@ -177,7 +177,7 @@ watch(
                         class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[38px]"
                         :class="
                             (holds.show ?? 'all') === view
-                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                                ? 'bg-info-wash font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
                                 : 'bg-muted text-foreground/80 hover:bg-accent'
                         "
                         @click="search(1, view)"
@@ -186,8 +186,9 @@ watch(
                     </button>
                 </div>
                 <p class="text-[12.5px] text-muted-foreground">
-                    {{ holds.total }} batches · 25 per page. Search includes
-                    batches beyond this page.
+                    {{ holds.total }}
+                    {{ holds.total === 1 ? 'batch' : 'batches' }} · 25 per page.
+                    Search includes batches beyond this page.
                 </p>
                 <ul aria-label="Batch holds">
                     <li
