@@ -43,3 +43,4 @@ Recalls by role (#1370 layout): `recalls-director-*` (Start a recall; the Direct
 `fu2-health-*` (#1471: selected tile and period chip with a pale fill; dot on "No use in this period").
 `controlled-medicines-*` (Controlled medicines list above the dates on the register page; second CA Supervisor).
 `controlled-medicines-3-*` (#1488 after Daniel: three controlled medicines, outline chips, "Needs another checker").
+`readiness-checklist-waiting-1440-light` (#1480 after Daniel: "1 to sign" beside the amber check).
