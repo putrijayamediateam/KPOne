@@ -19,6 +19,7 @@ import CallNextControl from '@/components/queue/CallNextControl.vue';
 import QueueCallDialog from '@/components/queue/QueueCallDialog.vue';
 import QueueRowDetailsDialog from '@/components/queue/QueueRowDetailsDialog.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
+import RoomsTodayCard from '@/components/queue/RoomsTodayCard.vue';
 import { Button } from '@/components/ui/button';
 import { OperationalSelect } from '@/components/ui/select';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
@@ -1042,6 +1043,10 @@ onBeforeUnmount(() => {
                         @processing="busyKey = $event ? 'call-next' : null"
                     />
                 </div>
+                <RoomsTodayCard
+                    v-if="live.scope === 'branch'"
+                    :branch-id="live.branch.id"
+                />
             </aside>
         </div>
 
