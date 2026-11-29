@@ -29,3 +29,15 @@ with a difference and one supplier return were added through the domain services
 
 Receiving (VerifiedReceivingForm) is a class-only restyle inside the PO card; no open order was left to receive, so it
 has no shot here.
+
+## Stage 3 rule change: data the demo shows (branches feature/cl3-stock-po-data and feature/cl3-stock-replen-data)
+
+| Shot | What it shows |
+|---|---|
+| data/po-data-director-* | Order status strip, Approval card (prepared / submitted / approved), estimated price per unit and line and the estimated total: Director, a cost holder |
+| data/po-data-supervisor-* | The same order for a CA Supervisor: people shown, no prices |
+| data/transfers-data-* | Transfer lines table (requested / sent / received); differences side column (empty here) |
+| data/receiving-form-* | Receiving rules as a ticked list, quiet line cards, lot cells, dashed add-lot row |
+
+"Stock other branches need" steppers and related links have no shot: the demo data has no branch needing stock, so the
+side card does not appear.
