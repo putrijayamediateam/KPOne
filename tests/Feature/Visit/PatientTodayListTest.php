@@ -15,7 +15,8 @@ class PatientTodayListTest extends VisitTestCase
     {
         $ca = $this->actor('ca');
         $numbers = [];
-        $start = now();
+        // 10:00 in Kuala Lumpur (02:00 UTC): the whole test stays on one local and one UTC day, whenever CI runs.
+        $start = Carbon::now('Asia/Kuala_Lumpur')->setTime(10, 0)->utc();
         for ($i = 1; $i <= 9; $i++) {
             Carbon::setTestNow($start->copy()->addMinutes($i));
             $patient = $this->patient($ca, ['full_name' => "Synthetic Today Patient $i"]);
