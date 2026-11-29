@@ -1027,7 +1027,14 @@
     gap: 8px;
 }
 .space-shell[data-classic-frame] .space-tiles.is-three .space-tile {
-    padding: 12px;
+    padding: 12px 10px;
+    font-size: 13px;
+}
+.space-shell[data-classic-frame]
+    .space-tiles.is-three
+    .space-tile
+    .space-muted {
+    white-space: nowrap;
 }
 .space-shell[data-classic-frame] .space-tiles.is-three .space-tile strong {
     font-size: 24px;

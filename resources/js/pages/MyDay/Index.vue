@@ -939,17 +939,17 @@ const greetingText = computed(() =>
                                     >{{ b.todayText }} today</span
                                 >
                                 <span class="space-row-sub">{{
-                                    b.targetText
+                                    (b.targetText
                                         ? 'Target ' + b.targetText
-                                        : 'No target set'
+                                        : 'No target set') +
+                                    (b.percent !== null
+                                        ? ' · ' + b.percent + '% of target'
+                                        : '')
                                 }}</span>
                             </span>
-                            <span class="font-medium tabular-nums"
-                                >{{ b.monthText
-                                }}<template v-if="b.percent !== null">
-                                    · {{ b.percent }}% of target</template
-                                ></span
-                            >
+                            <span class="font-medium tabular-nums">{{
+                                b.monthText
+                            }}</span>
                         </div>
                     </li>
                 </ul>
