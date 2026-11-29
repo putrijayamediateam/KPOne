@@ -668,12 +668,36 @@ const greetingText = computed(() =>
                         </Link>
                     </li>
                 </ul>
+                <ul
+                    v-if="financeHome && panelHome?.priceChanges"
+                    class="space-list"
+                >
+                    <li>
+                        <Link
+                            :href="panelHome.priceChanges.href"
+                            class="space-row"
+                        >
+                            <span class="space-row-text">
+                                <span class="space-row-main"
+                                    >Panel price changes waiting</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                panelHome.priceChanges.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
             </section>
 
             <section
                 v-if="
-                    (panelHome?.figures && !financeHome) ||
-                    panelHome?.priceChanges
+                    !financeHome &&
+                    (panelHome?.figures || panelHome?.priceChanges)
                 "
                 class="space-card shadow-card"
                 aria-labelledby="day-panel-figures"
@@ -799,14 +823,13 @@ const greetingText = computed(() =>
                             <span class="space-row-text">
                                 <span class="space-row-main">{{ b.name }}</span>
                                 <span class="space-row-sub"
-                                    >{{ b.todayText }} today<template
-                                        v-if="b.targetText"
-                                    >
-                                        · target {{ b.targetText }}</template
-                                    ><template v-else>
-                                        · No target set</template
-                                    ></span
+                                    >{{ b.todayText }} today</span
                                 >
+                                <span class="space-row-sub">{{
+                                    b.targetText
+                                        ? 'Target ' + b.targetText
+                                        : 'No target set'
+                                }}</span>
                             </span>
                             <span class="font-medium tabular-nums"
                                 >{{ b.monthText
@@ -821,7 +844,7 @@ const greetingText = computed(() =>
 
             <section
                 v-if="financeGo.length"
-                class="space-card shadow-card"
+                class="space-card shadow-card max-md:order-last"
                 aria-labelledby="day-fin-go"
                 data-test="day-finance-go"
             >
