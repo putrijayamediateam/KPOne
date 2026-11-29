@@ -37,6 +37,28 @@ const props = defineProps<{
         areas: Array<{ area: string; count: number }>;
     } | null;
     next: NextBlock;
+    branchToday: {
+        branchName: string;
+        patientsToday: { today: number; lastWeek: number; href: string } | null;
+        averageWait: { minutes: number | null; samples: number } | null;
+        approvalsWaiting: number | null;
+        cashYesterday: { status: string; text: string; href: string } | null;
+    } | null;
+    branchWatch: {
+        lowStock: { count: number; href: string } | null;
+        staffOnShift: { count: number; href: string } | null;
+        notReady: { count: number; href: string } | null;
+    } | null;
+    desk: {
+        total: number;
+        sources: Array<{
+            label: string;
+            area: string;
+            count: number;
+            oldest: string | null;
+            href: string;
+        }>;
+    } | null;
     routine: InstanceType<typeof MyRoutine>['$props']['routine'];
     shortcuts: Array<{ title: string; href: string }>;
 }>();
@@ -88,6 +110,119 @@ const dayTiles = computed(() => {
 
     // A tile that reads 0 is left out; its card below already says there is nothing.
     return t.filter((tile) => tile.value > 0);
+});
+
+// "<Branch> today": the tiles this person may see, each from a figure the server already computed behind its own permission.
+const branchTiles = computed(() => {
+    const b = props.branchToday;
+    const t: Array<{
+        key: string;
+        label: string;
+        value: string;
+        note: string | null;
+        href: string | null;
+        word?: boolean;
+    }> = [];
+
+    if (!b) {
+        return t;
+    }
+
+    if (b.patientsToday) {
+        t.push({
+            key: 'patients',
+            label: 'Patients today',
+            value: String(b.patientsToday.today),
+            note: `${b.patientsToday.lastWeek} at this time last week`,
+            href: b.patientsToday.href,
+        });
+    }
+
+    if (b.averageWait) {
+        t.push({
+            key: 'wait',
+            label: 'Average wait',
+            value:
+                b.averageWait.minutes === null
+                    ? '–'
+                    : `${b.averageWait.minutes} min`,
+            note:
+                b.averageWait.minutes === null
+                    ? 'Not enough calls yet today'
+                    : null,
+            href: null,
+        });
+    }
+
+    if (b.approvalsWaiting !== null) {
+        t.push({
+            key: 'approvals',
+            label: 'Waiting for my approval',
+            value: String(b.approvalsWaiting),
+            note: null,
+            href: '/approvals',
+        });
+    }
+
+    if (b.cashYesterday) {
+        t.push({
+            key: 'cash',
+            label: "Yesterday's cash closing",
+            value: b.cashYesterday.text,
+            word: true,
+            note: null,
+            href: b.cashYesterday.href,
+        });
+    }
+
+    return t;
+});
+
+const watchRows = computed(() => {
+    const w = props.branchWatch;
+    const rows: Array<{
+        key: string;
+        label: string;
+        count: number;
+        href: string;
+        action: string;
+    }> = [];
+
+    if (!w) {
+        return rows;
+    }
+
+    if (w.lowStock) {
+        rows.push({
+            key: 'stock',
+            label: 'Low stock',
+            count: w.lowStock.count,
+            href: w.lowStock.href,
+            action: 'Open',
+        });
+    }
+
+    if (w.staffOnShift) {
+        rows.push({
+            key: 'staff',
+            label: 'Staff on shift',
+            count: w.staffOnShift.count,
+            href: w.staffOnShift.href,
+            action: 'View',
+        });
+    }
+
+    if (w.notReady) {
+        rows.push({
+            key: 'notready',
+            label: 'Not ready to call',
+            count: w.notReady.count,
+            href: w.notReady.href,
+            action: 'Open',
+        });
+    }
+
+    return rows;
 });
 
 // Three quick links for the hero, from the shortcuts the page already has.
@@ -173,6 +308,93 @@ const greetingText = computed(() =>
             </ul>
 
             <NextThings :next="next" />
+
+            <section
+                v-if="branchTiles.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-branch"
+                data-test="day-branch-today"
+            >
+                <h2 id="day-branch">{{ branchToday?.branchName }} today</h2>
+                <ul class="space-tiles is-fill">
+                    <li v-for="t in branchTiles" :key="t.key">
+                        <component
+                            :is="t.href ? Link : 'div'"
+                            :href="t.href ?? undefined"
+                            class="space-tile"
+                        >
+                            <strong :class="{ 'is-word': t.word }">{{
+                                t.value
+                            }}</strong>
+                            <span class="space-muted">{{ t.label }}</span>
+                            <span v-if="t.note" class="space-muted">{{
+                                t.note
+                            }}</span>
+                        </component>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="desk"
+                class="space-card shadow-card"
+                aria-labelledby="day-desk"
+                data-test="day-desk"
+            >
+                <h2 id="day-desk">Approvals on your desk</h2>
+                <p class="space-muted mb-4">
+                    {{ desk.total }} waiting for your decision. You never decide
+                    something you recorded yourself.
+                </p>
+                <ul class="space-list">
+                    <li v-for="s in desk.sources" :key="s.label">
+                        <Link :href="s.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    s.label
+                                }}</span>
+                                <span class="space-row-sub"
+                                    >{{ s.area
+                                    }}<template v-if="s.oldest">
+                                        · {{ s.oldest }}</template
+                                    ></span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                s.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="watchRows.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-watch"
+                data-test="day-branch-watch"
+            >
+                <h2 id="day-watch">Branch watch</h2>
+                <ul class="space-list">
+                    <li v-for="r in watchRows" :key="r.key">
+                        <Link :href="r.href" class="space-row">
+                            <span>{{ r.label }}</span>
+                            <span class="flex items-center gap-3">
+                                <span class="font-medium tabular-nums">{{
+                                    r.count
+                                }}</span>
+                                <span class="text-sm text-link">{{
+                                    r.action
+                                }}</span>
+                            </span>
+                        </Link>
+                    </li>
+                </ul>
+            </section>
 
             <MeHome
                 v-if="today.ring || today.week"
