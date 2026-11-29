@@ -29,6 +29,7 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
+import { Switch } from '@/components/ui/switch';
 import { OperationalTable } from '@/components/ui/table';
 
 type Option = {
@@ -42,6 +43,7 @@ const props = defineProps<{
     type: string;
     tabs: Record<string, string>;
     q: string;
+    counts: Record<string, { active: number; archived: number }>;
     options: Option[];
     pagination: { currentPage: number; lastPage: number; total: number };
 }>();
@@ -54,7 +56,6 @@ watch(
         search.value = value;
     },
 );
-const adding = ref(false);
 const renaming = ref(false);
 const selected = ref<Option | null>(null);
 const batch = computed(() => ['precaution', 'indication'].includes(props.type));
@@ -150,22 +151,35 @@ const go = (number = 1) =>
         },
         { preserveScroll: true, preserveState: true },
     );
-const openAdd = () => {
+// The Add panel is always on the page (Clean Look): start a fresh form with a new retry key.
+const resetAdd = () => {
     addForm.reset();
     addForm.clearErrors();
     addForm.expected_branch_id = props.branchId;
     addForm.idempotency_key = crypto.randomUUID();
     dialogType.value = props.type;
-    adding.value = true;
+};
+watch(
+    () => props.type,
+    () => resetAdd(),
+);
+const tabCounts = computed(
+    () => props.counts[props.type] ?? { active: 0, archived: 0 },
+);
+// Below the xl width the Add panel sits under the list: the header button brings it into view.
+const addPanel = ref<HTMLElement | null>(null);
+const openAdd = () => {
+    addPanel.value?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    addPanel.value?.querySelector<HTMLInputElement>('input')?.focus({
+        preventScroll: true,
+    });
 };
 const save = () =>
     addForm.post(
         `/inventory-services-settings/medicine-details/${dialogType.value}`,
         {
             preserveScroll: true,
-            onSuccess: () => {
-                adding.value = false;
-            },
+            onSuccess: () => resetAdd(),
         },
     );
 const openRename = (option: Option) => {
@@ -261,15 +275,15 @@ const labelError = (index: number) =>
                 {{ generalError }}
             </p>
             <div
-                class="mt-6 flex flex-wrap items-center justify-between gap-3 border-b"
+                class="mt-6 grid min-w-0 gap-4 xl:grid-cols-[240px_minmax(0,1fr)_320px] xl:items-start"
             >
                 <nav
                     ref="tabStrip"
                     aria-label="Medicine details tabs"
-                    class="flex max-w-full overflow-x-auto"
+                    class="flex max-w-full overflow-x-auto border-b xl:flex-col xl:overflow-visible xl:rounded-xl xl:border xl:bg-card xl:p-3 xl:shadow-card"
                     :class="
                         moreTabsRight
-                            ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
+                            ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)] xl:[mask-image:none]'
                             : ''
                     "
                     data-testid="medicine-details-tabs"
@@ -282,214 +296,117 @@ const labelError = (index: number) =>
                         :href="`/inventory-services-settings/medicine-details?type=${type}`"
                         :aria-current="props.type === type ? 'page' : undefined"
                         :class="[
-                            'min-h-11 shrink-0 border-b-2 px-5 py-3 text-sm font-medium',
+                            'flex min-h-11 shrink-0 items-center gap-3 border-b-2 px-5 py-3 text-sm font-medium xl:justify-between xl:rounded-lg xl:border-b-0 xl:px-3 xl:py-2',
                             props.type === type
-                                ? 'border-foreground'
-                                : 'border-transparent text-muted-foreground',
+                                ? 'border-foreground xl:bg-accent xl:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                : 'border-transparent text-muted-foreground xl:text-foreground',
                         ]"
-                        >{{ label }}</Link
+                        ><span>{{ label }}</span
+                        ><span
+                            class="text-xs font-normal text-muted-foreground"
+                            :data-testid="`tab-count-${type}`"
+                            >{{ counts[type]?.active ?? 0 }}</span
+                        ></Link
                     >
                 </nav>
-                <div class="mb-2 ml-auto flex max-w-full items-center gap-2">
-                    <form
-                        v-if="searching"
-                        class="flex min-w-0 items-center gap-2"
-                        @submit.prevent="go()"
-                    >
-                        <label
-                            for="option-search"
-                            class="text-xs font-medium md:sr-only"
-                            >Search {{ plural }}</label
-                        ><input
-                            id="option-search"
-                            v-model="search"
-                            type="search"
-                            maxlength="200"
-                            :placeholder="`Search ${plural}`"
-                            class="h-9 min-w-0 rounded-md border bg-background px-3 text-sm"
-                        /><Button
-                            type="submit"
-                            variant="ghost"
-                            size="sm"
-                            :aria-label="`Search ${plural}`"
-                            class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
-                            ><svg
-                                viewBox="0 0 24 24"
-                                class="size-5"
-                                fill="none"
-                                stroke="currentColor"
-                                stroke-width="2"
-                                aria-hidden="true"
+                <div
+                    class="min-w-0 md:rounded-xl md:border md:bg-card md:p-4 md:shadow-card"
+                >
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <h3 class="text-base font-semibold">{{ title }}</h3>
+                        <span
+                            class="text-[12.5px] text-muted-foreground"
+                            data-testid="tab-summary"
+                            >{{ tabCounts.active }} active ·
+                            {{ tabCounts.archived }} archived</span
+                        >
+                        <div class="ml-auto flex max-w-full items-center gap-2">
+                            <form
+                                v-if="searching"
+                                class="flex min-w-0 items-center gap-2"
+                                @submit.prevent="go()"
                             >
-                                <circle cx="10.5" cy="10.5" r="6.5" />
-                                <path d="m16 16 4 4" /></svg
-                        ></Button>
-                    </form>
-                    <Button
-                        v-else
-                        variant="ghost"
-                        size="sm"
-                        :aria-label="`Search ${plural}`"
-                        class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
-                        @click="searching = true"
-                        ><svg
-                            viewBox="0 0 24 24"
-                            class="size-5"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            aria-hidden="true"
-                        >
-                            <circle cx="10.5" cy="10.5" r="6.5" />
-                            <path d="m16 16 4 4" /></svg
-                    ></Button>
-                    <Button size="sm" @click="openAdd">Add new</Button>
-                </div>
-            </div>
-            <section
-                class="mt-4 grid grid-cols-1 gap-3 md:hidden"
-                aria-label="Medicine details options"
-                data-testid="settings-cards"
-            >
-                <EmptyState
-                    v-if="options.length === 0"
-                    :title="emptyTitle"
-                    :description="emptyDescription"
-                />
-                <article
-                    v-for="option in options"
-                    :key="option.id"
-                    class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border bg-card p-4"
-                    data-testid="settings-card"
-                >
-                    <div class="flex items-start justify-between gap-2">
-                        <p
-                            class="min-w-0 text-sm font-medium [overflow-wrap:anywhere]"
-                        >
-                            {{ option.label }}
-                        </p>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger as-child>
-                                <Button
+                                <label
+                                    for="option-search"
+                                    class="text-xs font-medium md:sr-only"
+                                    >Search {{ plural }}</label
+                                ><input
+                                    id="option-search"
+                                    v-model="search"
+                                    type="search"
+                                    maxlength="200"
+                                    :placeholder="`Search ${plural}`"
+                                    class="h-9 min-w-0 rounded-md border bg-background px-3 text-sm"
+                                /><Button
+                                    type="submit"
                                     variant="ghost"
-                                    size="icon"
-                                    class="min-h-11 min-w-11 shrink-0"
-                                    :aria-label="`More actions for ${option.label}`"
-                                    :disabled="busy !== null"
-                                    data-action="row-menu"
-                                >
-                                    <Ellipsis
-                                        class="size-4"
+                                    size="sm"
+                                    :aria-label="`Search ${plural}`"
+                                    class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
+                                    ><svg
+                                        viewBox="0 0 24 24"
+                                        class="size-5"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        stroke-width="2"
                                         aria-hidden="true"
-                                    />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem @select="openRename(option)"
-                                    >Rename</DropdownMenuItem
+                                    >
+                                        <circle cx="10.5" cy="10.5" r="6.5" />
+                                        <path d="m16 16 4 4" /></svg
+                                ></Button>
+                            </form>
+                            <Button
+                                v-else
+                                variant="ghost"
+                                size="sm"
+                                :aria-label="`Search ${plural}`"
+                                class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
+                                @click="searching = true"
+                                ><svg
+                                    viewBox="0 0 24 24"
+                                    class="size-5"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="2"
+                                    aria-hidden="true"
                                 >
-                                <DropdownMenuItem
-                                    v-if="option.active"
-                                    @select="toggle(option)"
-                                    >Archive</DropdownMenuItem
-                                >
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                                    <circle cx="10.5" cy="10.5" r="6.5" />
+                                    <path d="m16 16 4 4" /></svg
+                            ></Button>
+                            <Button size="sm" class="xl:hidden" @click="openAdd"
+                                >Add new</Button
+                            >
+                        </div>
                     </div>
-                    <div class="flex items-center gap-3">
-                        <button
-                            type="button"
-                            role="switch"
-                            :aria-checked="option.active"
-                            :aria-label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
-                            :disabled="busy !== null"
-                            :class="[
-                                'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full ring-1 ring-border transition-colors disabled:opacity-50',
-                                option.active
-                                    ? 'bg-success'
-                                    : 'bg-muted-foreground/40',
-                            ]"
-                            @click="toggle(option)"
+
+                    <section
+                        class="mt-4 grid grid-cols-1 gap-3 md:hidden"
+                        aria-label="Medicine details options"
+                        data-testid="settings-cards"
+                    >
+                        <EmptyState
+                            v-if="options.length === 0"
+                            :title="emptyTitle"
+                            :description="emptyDescription"
+                        />
+                        <article
+                            v-for="option in options"
+                            :key="option.id"
+                            class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border bg-card p-4"
+                            data-testid="settings-card"
                         >
-                            <span
-                                :class="[
-                                    'size-5 rounded-full bg-white shadow-sm transition-transform',
-                                    option.active
-                                        ? 'translate-x-6'
-                                        : 'translate-x-1',
-                                ]"
-                            />
-                        </button>
-                        <span class="text-sm" data-testid="status-word">{{
-                            option.active ? 'Active' : 'Archived'
-                        }}</span>
-                    </div>
-                </article>
-            </section>
-            <div class="mt-4 hidden min-w-0 md:block">
-                <OperationalTable
-                    label="Medicine details options"
-                    class="[&_table]:table-fixed"
-                    :columns="3"
-                    :empty="options.length === 0"
-                    :empty-message="`${emptyTitle}. ${emptyDescription}`"
-                    min-width="0"
-                >
-                    <template #head>
-                        <tr>
-                            <th>Name</th>
-                            <th class="w-44">Status</th>
-                            <th class="w-24 text-right">Actions</th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr v-for="option in options" :key="option.id">
-                            <td class="[overflow-wrap:anywhere]">
-                                {{ option.label }}
-                            </td>
-                            <td>
-                                <div class="flex items-center gap-3">
-                                    <button
-                                        type="button"
-                                        role="switch"
-                                        :aria-checked="option.active"
-                                        :aria-label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
-                                        :disabled="busy !== null"
-                                        :class="[
-                                            'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full ring-1 ring-border transition-colors disabled:opacity-50',
-                                            option.active
-                                                ? 'bg-success'
-                                                : 'bg-muted-foreground/40',
-                                        ]"
-                                        @click="toggle(option)"
-                                    >
-                                        <span
-                                            :class="[
-                                                'size-5 rounded-full bg-white shadow-sm transition-transform',
-                                                option.active
-                                                    ? 'translate-x-6'
-                                                    : 'translate-x-1',
-                                            ]"
-                                        />
-                                    </button>
-                                    <span
-                                        class="text-sm"
-                                        data-testid="status-word"
-                                        >{{
-                                            option.active
-                                                ? 'Active'
-                                                : 'Archived'
-                                        }}</span
-                                    >
-                                </div>
-                            </td>
-                            <td class="text-right">
+                            <div class="flex items-start justify-between gap-2">
+                                <p
+                                    class="min-w-0 text-sm font-medium [overflow-wrap:anywhere]"
+                                >
+                                    {{ option.label }}
+                                </p>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger as-child>
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            class="size-9"
+                                            class="min-h-11 min-w-11 shrink-0"
                                             :aria-label="`More actions for ${option.label}`"
                                             :disabled="busy !== null"
                                             data-action="row-menu"
@@ -512,71 +429,168 @@ const labelError = (index: number) =>
                                         >
                                     </DropdownMenuContent>
                                 </DropdownMenu>
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <Switch
+                                    :model-value="option.active"
+                                    :label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
+                                    on-word="Active"
+                                    off-word="Archived"
+                                    :disabled="busy !== null"
+                                    @update:model-value="toggle(option)"
+                                />
+                            </div>
+                        </article>
+                    </section>
+                    <div class="mt-4 hidden min-w-0 md:block">
+                        <OperationalTable
+                            label="Medicine details options"
+                            class="[&_table]:table-fixed"
+                            :columns="3"
+                            :empty="options.length === 0"
+                            :empty-message="`${emptyTitle}. ${emptyDescription}`"
+                            min-width="0"
+                        >
+                            <template #head>
+                                <tr>
+                                    <th>Name</th>
+                                    <th class="w-44">Status</th>
+                                    <th class="w-24 text-right">Actions</th>
+                                </tr>
+                            </template>
+                            <template #body>
+                                <tr v-for="option in options" :key="option.id">
+                                    <td class="[overflow-wrap:anywhere]">
+                                        {{ option.label }}
+                                    </td>
+                                    <td>
+                                        <div class="flex items-center gap-3">
+                                            <Switch
+                                                :model-value="option.active"
+                                                :label="`${option.active ? 'Archive' : 'Restore'} ${option.label}`"
+                                                on-word="Active"
+                                                off-word="Archived"
+                                                :disabled="busy !== null"
+                                                @update:model-value="
+                                                    toggle(option)
+                                                "
+                                            />
+                                        </div>
+                                    </td>
+                                    <td class="text-right">
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger as-child>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    class="size-9"
+                                                    :aria-label="`More actions for ${option.label}`"
+                                                    :disabled="busy !== null"
+                                                    data-action="row-menu"
+                                                >
+                                                    <Ellipsis
+                                                        class="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                                <DropdownMenuItem
+                                                    @select="openRename(option)"
+                                                    >Rename</DropdownMenuItem
+                                                >
+                                                <DropdownMenuItem
+                                                    v-if="option.active"
+                                                    @select="toggle(option)"
+                                                    >Archive</DropdownMenuItem
+                                                >
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </td>
+                                </tr>
+                            </template>
+                        </OperationalTable>
+                    </div>
+                    <CompactPagination
+                        class="mt-4"
+                        :current-page="pagination.currentPage"
+                        :last-page="pagination.lastPage"
+                        :total="pagination.total"
+                        @change="go"
+                    />
+                </div>
+                <aside
+                    id="add-option-panel"
+                    ref="addPanel"
+                    aria-label="Add new"
+                    class="grid min-w-0 scroll-mt-20 gap-4"
+                >
+                    <form
+                        class="grid gap-3 rounded-xl border bg-card p-4 shadow-card"
+                        @submit.prevent="save"
+                    >
+                        <h2 class="text-base font-semibold">
+                            Add {{ title?.toLowerCase() }}
+                        </h2>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{
+                                batch
+                                    ? `You can add more than one ${title?.toLowerCase()} at one time`
+                                    : 'Add an option for future selections.'
+                            }}
+                        </p>
+                        <label
+                            v-for="(_, index) in addForm.labels"
+                            :key="index"
+                            class="grid gap-2 text-sm"
+                            >{{ title }} name<input
+                                v-model="addForm.labels[index]"
+                                required
+                                maxlength="200"
+                                :placeholder="`Enter ${title?.toLowerCase()} name`"
+                                class="h-11 rounded-md border bg-background px-3" /><InputError
+                                :message="labelError(index)"
+                        /></label>
+                        <InputError
+                            :message="addForm.errors.labels"
+                        /><InputError :message="generalError" /><Button
+                            v-if="batch"
+                            type="button"
+                            variant="outline"
+                            class="w-fit"
+                            :disabled="
+                                addForm.labels.length >= 20 ||
+                                addForm.processing
+                            "
+                            @click="addForm.labels.push('')"
+                            >Add more {{ title?.toLowerCase() }}</Button
+                        >
+                        <p class="text-xs text-muted-foreground">
+                            A name that already exists, active or archived, is
+                            refused.
+                        </p>
+                        <Button type="submit" :disabled="addForm.processing"
+                            >Add new</Button
+                        >
+                    </form>
+                    <section
+                        class="grid gap-2 rounded-xl border bg-card p-4 shadow-card"
+                    >
+                        <h2 class="text-[15px] font-semibold">Good to know</h2>
+                        <p class="rounded-xl bg-card-quiet p-3 text-[13px]">
+                            Renaming changes the picker for new prescriptions.
+                            Medicines already saved keep the words they were
+                            saved with.
+                        </p>
+                        <p class="rounded-xl bg-card-quiet p-3 text-[13px]">
+                            Archive hides an option from the picker. Nothing is
+                            deleted, and you can restore it.
+                        </p>
+                    </section>
+                </aside>
             </div>
-            <CompactPagination
-                class="mt-4"
-                :current-page="pagination.currentPage"
-                :last-page="pagination.lastPage"
-                :total="pagination.total"
-                @change="go"
-            />
         </section>
     </PageFrame>
-    <Dialog v-model:open="adding"
-        ><DialogContent class="sm:max-w-lg"
-            ><DialogHeader
-                ><DialogTitle>Add {{ title?.toLowerCase() }}</DialogTitle
-                ><DialogDescription>{{
-                    batch
-                        ? `You can add more than one ${title?.toLowerCase()} at one time`
-                        : 'Add an option for future selections.'
-                }}</DialogDescription></DialogHeader
-            >
-            <form class="grid gap-4" @submit.prevent="save">
-                <div class="max-h-[50vh] overflow-y-auto">
-                    <label
-                        v-for="(_, index) in addForm.labels"
-                        :key="index"
-                        class="mb-3 grid gap-2 text-sm"
-                        >{{ title }} name<input
-                            v-model="addForm.labels[index]"
-                            required
-                            maxlength="200"
-                            :placeholder="`Enter ${title?.toLowerCase()} name`"
-                            class="h-11 rounded-md border bg-background px-3" /><InputError
-                            :message="labelError(index)"
-                    /></label>
-                </div>
-                <InputError :message="addForm.errors.labels" /><InputError
-                    :message="generalError"
-                /><Button
-                    v-if="batch"
-                    type="button"
-                    variant="outline"
-                    class="w-fit"
-                    :disabled="
-                        addForm.labels.length >= 20 || addForm.processing
-                    "
-                    @click="addForm.labels.push('')"
-                    >Add more {{ title?.toLowerCase() }}</Button
-                ><DialogFooter
-                    ><Button
-                        type="button"
-                        variant="ghost"
-                        :disabled="addForm.processing"
-                        @click="adding = false"
-                        >Cancel</Button
-                    ><Button type="submit" :disabled="addForm.processing"
-                        >Confirm</Button
-                    ></DialogFooter
-                >
-            </form>
-        </DialogContent></Dialog
-    >
     <Dialog v-model:open="renaming"
         ><DialogContent class="sm:max-w-lg"
             ><DialogHeader
