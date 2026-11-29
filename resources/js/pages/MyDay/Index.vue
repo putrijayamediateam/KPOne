@@ -570,7 +570,7 @@ const greetingText = computed(() =>
                 <h2 id="day-panel-work">
                     Panel work at {{ panelHome?.branchName }}
                 </h2>
-                <ul class="space-tiles is-fill">
+                <ul class="space-tiles is-fill is-three">
                     <li v-for="t in panelTiles" :key="t.key">
                         <Link :href="t.href" class="space-tile">
                             <strong>{{ t.value }}</strong>
