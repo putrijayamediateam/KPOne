@@ -259,9 +259,15 @@ const inputClass =
                         :disabled="!page.canManage || form.processing"
                         class="min-w-0 space-y-5 rounded-[14px] border bg-card p-5"
                     >
-                        <legend class="px-2 font-semibold">
+                        <legend class="sr-only">
                             {{ language.toUpperCase() }} draft fields
                         </legend>
+                        <p
+                            aria-hidden="true"
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            {{ language.toUpperCase() }} draft fields
+                        </p>
                         <label
                             v-for="(limit, key) in page.textLimits"
                             :key="key"
@@ -291,10 +297,14 @@ const inputClass =
                             :key="key"
                             class="min-w-0 space-y-3 rounded-[10px] border bg-card-quiet p-3"
                         >
-                            <legend>
+                            <legend class="sr-only">
                                 {{ label(key) }} (up to {{ limits[0] }}, max
                                 {{ limits[1] }} each)
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                {{ label(key) }} (up to {{ limits[0] }}, max
+                                {{ limits[1] }} each)
+                            </p>
                             <div
                                 v-for="(_, index) in form.content[key]"
                                 :key="index"
@@ -357,9 +367,12 @@ const inputClass =
                             :key="key"
                             class="min-w-0 space-y-3 rounded-[10px] border bg-card-quiet p-3"
                         >
-                            <legend>
+                            <legend class="sr-only">
                                 {{ label(key) }} (up to {{ limits[0] }})
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                {{ label(key) }} (up to {{ limits[0] }})
+                            </p>
                             <div
                                 v-for="(card, index) in form.content[key]"
                                 :key="index"
@@ -431,9 +444,12 @@ const inputClass =
                             >
                         </fieldset>
                         <fieldset class="min-w-0 space-y-2">
-                            <legend>
+                            <legend class="sr-only">
                                 Coverage branches (one or more for completeness)
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                Coverage branches (one or more for completeness)
+                            </p>
                             <label
                                 v-for="branch in page.branches"
                                 :key="branch.id"
@@ -482,9 +498,12 @@ const inputClass =
                         <fieldset
                             class="min-w-0 space-y-3 rounded-[10px] border bg-card-quiet p-3"
                         >
-                            <legend>
+                            <legend class="sr-only">
                                 Poster gallery (up to 8, saved in this order)
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                Poster gallery (up to 8, saved in this order)
+                            </p>
                             <div
                                 v-for="(id, index) in form.content
                                     .gallery_public_ids"
