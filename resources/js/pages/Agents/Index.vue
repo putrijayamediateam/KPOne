@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDateTime } from '@/lib/presentation';
@@ -38,12 +39,40 @@ type ActivityRow = {
     errorCode: string | null;
 };
 
-defineProps<{
+const props = defineProps<{
     canManage: boolean;
     canConnect: boolean;
     agents: AgentRow[];
     activity: ActivityRow[];
 }>();
+
+// Stage 3: three panes like the demo. Everything here is computed from the props already sent.
+const selectedId = ref<number | null>(null);
+const current = computed(
+    () =>
+        props.agents.find((agent) => agent.id === selectedId.value) ??
+        props.agents[0] ??
+        null,
+);
+const enabledCount = computed(
+    () => props.agents.filter((agent) => agent.isEnabled).length,
+);
+const countLight = (light: Light) =>
+    props.agents.filter((agent) => agent.light === light).length;
+const currentRuns = computed(() =>
+    current.value
+        ? props.activity.filter(
+              (run) => run.agent === current.value?.displayName,
+          )
+        : [],
+);
+const initials = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word.charAt(0).toUpperCase())
+        .join('');
 
 const lightLabels: Record<Light, string> = {
     green: 'Working',
@@ -115,15 +144,23 @@ const toggle = () => {
 
 <template>
     <Head title="AI agents" />
-    <main
-        class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:px-8"
-    >
+    <PageFrame width="wide">
         <PageHeader
             title="AI agents"
             description="The AI agents registered in KPOne and what they did recently."
         >
-            <template v-if="canConnect" #actions>
-                <Button variant="outline" class="max-lg:min-h-11" as-child>
+            <template #actions>
+                <Button class="max-lg:min-h-11" as-child>
+                    <Link href="/agents/office" data-test="agent-office-link">
+                        Open agent office
+                    </Link>
+                </Button>
+                <Button
+                    v-if="canConnect"
+                    variant="outline"
+                    class="max-lg:min-h-11"
+                    as-child
+                >
                     <Link
                         href="/agents/connected-apps"
                         data-test="connected-apps-link"
@@ -139,181 +176,317 @@ const toggle = () => {
             KPOne sends nothing to any AI service.
         </p>
 
-        <section
-            class="rounded-[14px] border bg-card p-4"
-            aria-labelledby="agents"
+        <div
+            class="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_320px]"
         >
-            <h2 id="agents" class="text-sm font-semibold">Registered agents</h2>
-            <div
-                v-if="agents.length === 0"
-                class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
+            <section
+                class="min-w-0 rounded-[14px] border bg-card p-3 shadow-card"
+                aria-labelledby="agents"
             >
-                No AI agents are registered yet.
-            </div>
-            <ul v-else class="mt-3 grid gap-3 md:grid-cols-2">
-                <li
-                    v-for="agent in agents"
-                    :key="agent.id"
-                    class="flex min-w-0 flex-col gap-3 rounded-lg border p-3"
-                    :data-test="`agent-${agent.code}`"
+                <div class="flex items-center justify-between px-2 pb-2">
+                    <h2
+                        id="agents"
+                        class="text-[17px] font-semibold tracking-[-0.01em]"
+                    >
+                        Registered agents
+                    </h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >{{ enabledCount }} on</span
+                    >
+                </div>
+                <div
+                    v-if="agents.length === 0"
+                    class="rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
                 >
-                    <div class="flex min-w-0 items-start gap-3">
-                        <span
-                            class="mt-1.5 size-2.5 shrink-0 rounded-full"
-                            :class="lightClasses[agent.light]"
-                            :title="lightLabels[agent.light]"
-                            aria-hidden="true"
-                        />
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-medium">{{
-                                    agent.displayName
-                                }}</span>
-                                <StatusBadge
-                                    status="ai_agent"
-                                    label="AI agent"
-                                    tone="accent"
-                                />
-                                <StatusBadge
-                                    :status="
-                                        agent.isEnabled ? 'enabled' : 'disabled'
-                                    "
-                                    :label="
-                                        agent.isEnabled ? 'Enabled' : 'Disabled'
-                                    "
-                                    :tone="
-                                        agent.isEnabled ? 'success' : 'neutral'
-                                    "
-                                />
-                            </div>
-                            <p class="text-sm text-muted-foreground">
-                                {{ agent.jobTitle }}
-                                <template v-if="agent.department">
-                                    · {{ agent.department }}
-                                </template>
-                            </p>
-                            <p class="text-[12.5px] text-muted-foreground">
-                                {{
-                                    agent.kind === 'build'
-                                        ? 'Build agent (shown in the office only)'
-                                        : 'Runtime agent'
-                                }}
-                                · {{ lightLabels[agent.light] }}
-                            </p>
-                        </div>
-                    </div>
-                    <dl class="grid gap-1 text-[12.5px]">
-                        <div class="flex flex-wrap gap-1">
-                            <dt class="text-muted-foreground">Data sources:</dt>
-                            <dd
-                                v-if="agent.tools.length"
-                                class="min-w-0 break-words"
-                            >
-                                {{ agent.tools.join(', ') }}
-                            </dd>
-                            <dd v-else>None</dd>
-                        </div>
-                        <div v-if="agent.currentTask" class="flex gap-1">
-                            <dt class="text-muted-foreground">Now:</dt>
-                            <dd>{{ agent.currentTask }}</dd>
-                        </div>
-                        <div v-if="agent.lastStep" class="flex flex-wrap gap-1">
-                            <dt class="text-muted-foreground">Last step:</dt>
-                            <dd class="min-w-0 break-words">
-                                {{ agent.lastStep }}
-                                <span class="text-muted-foreground">
-                                    ({{ formatDateTime(agent.lastStepAt) }})
-                                </span>
-                            </dd>
-                        </div>
-                    </dl>
-                    <div v-if="canManage">
-                        <Button
-                            size="sm"
-                            :variant="agent.isEnabled ? 'outline' : 'default'"
-                            :data-test="`toggle-${agent.code}`"
-                            @click="askToggle(agent)"
+                    No AI agents are registered yet.
+                </div>
+                <ul v-else class="flex flex-col gap-1">
+                    <li
+                        v-for="agent in agents"
+                        :key="agent.id"
+                        class="flex min-w-0 items-center gap-2 rounded-[12px] px-2 py-1.5 transition-colors"
+                        :class="
+                            current?.id === agent.id
+                                ? 'bg-muted shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                : 'hover:bg-muted/60'
+                        "
+                        :data-test="`agent-${agent.code}`"
+                    >
+                        <button
+                            type="button"
+                            class="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            :aria-pressed="current?.id === agent.id"
+                            @click="selectedId = agent.id"
                         >
-                            {{
+                            <span
+                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
+                                aria-hidden="true"
+                                >{{ initials(agent.displayName) }}</span
+                            >
+                            <span class="min-w-0 flex-1">
+                                <span class="flex items-center gap-1.5">
+                                    <span
+                                        class="size-2 shrink-0 rounded-full"
+                                        :class="lightClasses[agent.light]"
+                                        :title="lightLabels[agent.light]"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="truncate font-medium">{{
+                                        agent.displayName
+                                    }}</span>
+                                </span>
+                                <span
+                                    class="block truncate text-[12.5px] text-muted-foreground"
+                                    >{{ agent.jobTitle }}</span
+                                >
+                            </span>
+                        </button>
+                        <button
+                            v-if="canManage"
+                            type="button"
+                            role="switch"
+                            class="relative inline-flex h-[26px] w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-lg:my-2.5"
+                            :class="
+                                agent.isEnabled
+                                    ? 'bg-success'
+                                    : 'bg-muted-foreground/40'
+                            "
+                            :aria-checked="agent.isEnabled"
+                            :aria-label="
                                 agent.isEnabled
                                     ? `Disable ${agent.displayName}`
                                     : `Enable ${agent.displayName}`
-                            }}
-                        </Button>
-                    </div>
-                </li>
-            </ul>
-        </section>
+                            "
+                            :data-test="`toggle-${agent.code}`"
+                            @click="askToggle(agent)"
+                        >
+                            <span
+                                class="inline-block size-[22px] rounded-full bg-white shadow transition-transform"
+                                :class="
+                                    agent.isEnabled
+                                        ? 'translate-x-[20px]'
+                                        : 'translate-x-[2px]'
+                                "
+                            />
+                        </button>
+                        <StatusBadge
+                            v-else
+                            :status="agent.isEnabled ? 'enabled' : 'disabled'"
+                            :label="agent.isEnabled ? 'Enabled' : 'Disabled'"
+                            :tone="agent.isEnabled ? 'success' : 'neutral'"
+                        />
+                    </li>
+                </ul>
+            </section>
 
-        <section
-            class="rounded-[14px] border bg-card p-4"
-            aria-labelledby="activity"
-        >
-            <h2 id="activity" class="text-sm font-semibold">Recent activity</h2>
-            <p class="mt-1 text-[12.5px] text-muted-foreground">
-                The latest 25 agent tasks. Times are shown in Malaysia time.
-            </p>
-            <div
-                v-if="activity.length === 0"
-                class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
-            >
-                No agent has run yet.
-            </div>
-            <div v-else class="mt-3 overflow-x-auto">
-                <table class="w-full min-w-[720px] text-left text-sm">
-                    <thead>
-                        <tr
-                            class="border-b text-[12.5px] text-muted-foreground"
+            <div class="flex min-w-0 flex-col gap-4">
+                <div
+                    class="grid grid-cols-2 gap-2.5 2xl:grid-cols-4"
+                    data-test="agents-strip"
+                >
+                    <div
+                        v-for="item in [
+                            { v: agents.length, k: 'Registered' },
+                            { v: countLight('green'), k: lightLabels.green },
+                            {
+                                v: countLight('yellow'),
+                                k: lightLabels.yellow,
+                            },
+                            { v: countLight('red'), k: lightLabels.red },
+                        ]"
+                        :key="item.k"
+                        class="flex min-w-0 items-baseline gap-2 rounded-[14px] border bg-card px-4 py-2.5 shadow-card"
+                    >
+                        <span
+                            class="text-lg font-semibold tracking-[-0.02em] tabular-nums"
+                            >{{ item.v }}</span
                         >
-                            <th class="py-2 pr-3 font-medium">Agent</th>
-                            <th class="py-2 pr-3 font-medium">Task</th>
-                            <th class="py-2 pr-3 font-medium">Branch</th>
-                            <th class="py-2 pr-3 font-medium">Status</th>
-                            <th class="py-2 pr-3 font-medium">Started</th>
-                            <th class="py-2 font-medium">Last step</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="run in activity"
+                        <span class="text-[12.5px] text-muted-foreground">{{
+                            item.k
+                        }}</span>
+                    </div>
+                </div>
+
+                <section
+                    class="min-w-0 rounded-[14px] border bg-card p-4 shadow-card"
+                    aria-labelledby="activity"
+                >
+                    <h2 id="activity" class="text-[17px] font-semibold">
+                        Recent activity
+                        <template v-if="current">
+                            · {{ current.displayName }}
+                        </template>
+                    </h2>
+                    <p class="mt-1 text-[12.5px] text-muted-foreground">
+                        The latest 25 agent tasks. Times are shown in Malaysia
+                        time.
+                    </p>
+                    <div
+                        v-if="activity.length === 0"
+                        class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
+                    >
+                        No agent has run yet.
+                    </div>
+                    <div
+                        v-else-if="currentRuns.length === 0"
+                        class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
+                    >
+                        No runs yet.
+                    </div>
+                    <ul v-else class="mt-3 flex flex-col">
+                        <li
+                            v-for="run in currentRuns"
                             :key="run.id"
-                            class="border-b last:border-0"
+                            class="grid gap-x-3 gap-y-1 border-b py-2.5 text-sm last:border-0 md:grid-cols-[150px_minmax(0,1fr)_auto] md:items-start"
                         >
-                            <td class="py-2 pr-3">{{ run.agent ?? '—' }}</td>
-                            <td class="py-2 pr-3">
+                            <span
+                                class="text-[13px] text-muted-foreground tabular-nums"
+                                >{{ formatDateTime(run.startedAt) }}</span
+                            >
+                            <span class="min-w-0 font-medium">
                                 {{ taskLabel(run.taskType) }}
-                                <div
-                                    class="text-[12.5px] text-muted-foreground"
-                                >
-                                    {{
+                                <span
+                                    class="block text-[12.5px] font-normal text-muted-foreground"
+                                    >{{
                                         run.scheduled
                                             ? 'Scheduled'
                                             : 'Asked by staff'
                                     }}
-                                </div>
-                            </td>
-                            <td class="py-2 pr-3">{{ run.branch ?? 'All' }}</td>
-                            <td class="py-2 pr-3">
+                                    · {{ run.branch ?? 'All' }}</span
+                                >
+                                <span
+                                    class="block text-[12.5px] font-normal break-words text-muted-foreground"
+                                    >{{ run.lastStep ?? '—' }}</span
+                                >
+                            </span>
+                            <span class="md:justify-self-end">
                                 <StatusBadge
                                     :status="run.status"
                                     :tone="runTone(run.status)"
                                 />
-                                <div
+                                <span
                                     v-if="run.errorCode"
-                                    class="font-mono text-[12.5px] text-muted-foreground"
+                                    class="block font-mono text-[12.5px] text-muted-foreground"
+                                    >{{ run.errorCode }}</span
                                 >
-                                    {{ run.errorCode }}
-                                </div>
-                            </td>
-                            <td class="py-2 pr-3 whitespace-nowrap">
-                                {{ formatDateTime(run.startedAt) }}
-                            </td>
-                            <td class="py-2">{{ run.lastStep ?? '—' }}</td>
-                        </tr>
-                    </tbody>
-                </table>
+                            </span>
+                        </li>
+                    </ul>
+                </section>
             </div>
-        </section>
+
+            <aside
+                v-if="current"
+                class="flex min-w-0 flex-col gap-3.5 lg:col-span-2 xl:col-span-1"
+                data-test="agent-detail"
+            >
+                <section
+                    class="flex flex-col gap-2.5 rounded-[14px] border bg-card p-4 shadow-card"
+                >
+                    <div class="flex items-center gap-3">
+                        <span
+                            class="flex size-11 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold"
+                            aria-hidden="true"
+                            >{{ initials(current.displayName) }}</span
+                        >
+                        <div class="min-w-0">
+                            <span
+                                class="block font-mono text-[12.5px] text-muted-foreground"
+                                >{{ current.code }}</span
+                            >
+                            <h2
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                {{ current.displayName }}
+                            </h2>
+                        </div>
+                    </div>
+                    <p class="text-sm text-muted-foreground">
+                        {{ current.jobTitle }}
+                        <template v-if="current.department">
+                            · {{ current.department }}
+                        </template>
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <StatusBadge
+                            status="ai_agent"
+                            label="AI agent"
+                            tone="accent"
+                        />
+                        <StatusBadge
+                            :status="current.isEnabled ? 'enabled' : 'disabled'"
+                            :label="current.isEnabled ? 'Enabled' : 'Disabled'"
+                            :tone="current.isEnabled ? 'success' : 'neutral'"
+                        />
+                    </div>
+                    <dl class="flex flex-col text-[13px]">
+                        <div
+                            class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
+                        >
+                            <dt class="text-muted-foreground">Office light</dt>
+                            <dd class="text-right font-medium">
+                                {{ lightLabels[current.light] }}
+                            </dd>
+                        </div>
+                        <div
+                            class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
+                        >
+                            <dt class="text-muted-foreground">Kind</dt>
+                            <dd class="text-right font-medium">
+                                {{
+                                    current.kind === 'build'
+                                        ? 'Build agent (shown in the office only)'
+                                        : 'Runtime agent'
+                                }}
+                            </dd>
+                        </div>
+                        <div
+                            v-if="current.currentTask"
+                            class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
+                        >
+                            <dt class="text-muted-foreground">Now:</dt>
+                            <dd class="text-right font-medium">
+                                {{ current.currentTask }}
+                            </dd>
+                        </div>
+                        <div
+                            v-if="current.lastStep"
+                            class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
+                        >
+                            <dt class="text-muted-foreground">Last step:</dt>
+                            <dd
+                                class="min-w-0 text-right font-medium break-words"
+                            >
+                                {{ current.lastStep }}
+                                <span
+                                    class="block text-[12.5px] font-normal text-muted-foreground"
+                                    >({{
+                                        formatDateTime(current.lastStepAt)
+                                    }})</span
+                                >
+                            </dd>
+                        </div>
+                    </dl>
+                    <span class="pt-1 text-[13px] font-medium"
+                        >Data sources:</span
+                    >
+                    <div
+                        v-if="current.tools.length"
+                        class="flex flex-wrap gap-1.5"
+                    >
+                        <span
+                            v-for="tool in current.tools"
+                            :key="tool"
+                            class="rounded-[8px] bg-card-quiet px-2 py-0.5 font-mono text-[12.5px]"
+                            >{{ tool }}</span
+                        >
+                    </div>
+                    <span v-else class="text-[13px] text-muted-foreground"
+                        >None</span
+                    >
+                </section>
+            </aside>
+        </div>
 
         <OperationalConfirmDialog
             :open="confirming !== null"
@@ -334,5 +507,5 @@ const toggle = () => {
             @update:open="closeDialog"
             @confirm="toggle"
         />
-    </main>
+    </PageFrame>
 </template>
