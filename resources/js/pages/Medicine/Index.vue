@@ -808,7 +808,7 @@ const toggleDescription = computed(() => {
                             <tr>
                                 <th class="min-w-32">Code</th>
                                 <th class="min-w-56">Name</th>
-                                <th>Strength</th>
+                                <th class="max-2xl:hidden">Strength</th>
                                 <th class="max-2xl:hidden">Dosage form</th>
                                 <th class="max-2xl:hidden">Order unit</th>
                                 <th v-if="setup.canManagePrices">Prices</th>
@@ -859,7 +859,9 @@ const toggleDescription = computed(() => {
                                         }}</span
                                     >
                                 </td>
-                                <td>{{ row.strengthText ?? '—' }}</td>
+                                <td class="max-2xl:hidden">
+                                    {{ row.strengthText ?? '—' }}
+                                </td>
                                 <td class="max-2xl:hidden">
                                     {{ row.dosageForm ?? '—' }}
                                 </td>
