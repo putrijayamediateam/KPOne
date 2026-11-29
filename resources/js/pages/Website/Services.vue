@@ -290,7 +290,12 @@ const inputClass =
                             v-model="filters.archived"
                             type="checkbox"
                         />Show archived</label
-                    ><Button type="submit">Apply filters</Button>
+                    ><Button
+                        type="submit"
+                        variant="outline"
+                        class="w-full sm:w-auto"
+                        >Apply filters</Button
+                    >
                 </form>
                 <p
                     v-if="!page.items.length"
@@ -344,11 +349,10 @@ const inputClass =
                                 "
                             />
                             <StatusBadge
-                                :status="item.archived ? 'archived' : 'draft'"
-                                :tone="item.archived ? 'neutral' : 'warning'"
-                                :label="
-                                    item.archived ? 'Archived' : 'Private draft'
-                                "
+                                v-if="item.archived"
+                                status="archived"
+                                tone="neutral"
+                                label="Archived"
                             />
                         </span>
                     </li>
