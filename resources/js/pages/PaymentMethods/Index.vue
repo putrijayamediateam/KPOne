@@ -5,6 +5,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { Switch } from '@/components/ui/switch';
@@ -201,6 +202,38 @@ const changeStatus = (method: PaymentMethodRow) => {
         `/payment-methods/${method.id}/${method.isActive ? 'deactivate' : 'publish'}`,
         {},
         { preserveScroll: true },
+    );
+};
+// Deactivating takes a method off the till, so the Active switch asks first; publishing does not.
+const deactivating = ref<PaymentMethodRow | null>(null);
+const deactivateBusy = ref(false);
+const switchStatus = (method: PaymentMethodRow) => {
+    if (method.isActive) {
+        deactivating.value = method;
+
+        return;
+    }
+
+    changeStatus(method);
+};
+const confirmDeactivate = () => {
+    const method = deactivating.value;
+
+    if (!method) {
+        return;
+    }
+
+    deactivateBusy.value = true;
+    router.post(
+        `/payment-methods/${method.id}/deactivate`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                deactivateBusy.value = false;
+                deactivating.value = null;
+            },
+        },
     );
 };
 </script>
@@ -477,7 +510,7 @@ const changeStatus = (method: PaymentMethodRow) => {
                                     :label="`${method.name} active`"
                                     on-word="Active"
                                     off-word="Inactive"
-                                    @update:model-value="changeStatus(method)"
+                                    @update:model-value="switchStatus(method)"
                                 />
                             </div>
                             <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
@@ -759,5 +792,20 @@ const changeStatus = (method: PaymentMethodRow) => {
                 </form>
             </section>
         </div>
+        <OperationalConfirmDialog
+            :open="deactivating !== null"
+            title="Deactivate this payment method?"
+            :description="`${deactivating?.name ?? ''} will no longer be offered at checkout. Stored payments and receipts do not change.`"
+            confirm-label="Deactivate"
+            processing-label="Deactivating…"
+            :processing="deactivateBusy"
+            destructive
+            @update:open="
+                (value) => {
+                    if (!value) deactivating = null;
+                }
+            "
+            @confirm="confirmDeactivate"
+        />
     </PageFrame>
 </template>
