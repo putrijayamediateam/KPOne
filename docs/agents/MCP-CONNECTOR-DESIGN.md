@@ -121,6 +121,8 @@ the `asOf` time (branch-local) and, where relevant, `limits` (for example "showi
 | 10 | `stock_balances_and_counts` | Quantity against reorder level per branch, and counts due | Existing `inventory.branch_balances` and `inventory.stock_counts` |
 | 11 | `system_health` | Counts only: errors since a time, failed scheduled runs, pending migrations | Existing `system.health` |
 
+**Branch roles (INS-BM-6, 2026-11-28):** since INS-BM-2 the agent gateway refuses any branchless read by a branch-only person (no `branch_context.switch.organisation`). `list_branches` is the one exception: it implements `OwnBranchesTool`, takes no branch and lists only the branches where the person has an assignment in effect today, so it keeps working if the connector is ever given to a branch role. Every other tool is read one assigned branch at a time, and `system_health` (organisation-wide) stays refused for branch roles. Giving the connector to any role besides the Director is still a separate owner decision and permission migration.
+
 **What no tool returns in v1:** patient names or identifiers (including initials), any clinical text, diagnosis, medicine
 given to a person, staff personal data (names, pay, leave, files), contact details, free text typed by staff, and invoice
 or receipt numbers. Panel names and medicine names are organisation reference data and are included; they are

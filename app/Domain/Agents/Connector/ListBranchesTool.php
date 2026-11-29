@@ -4,12 +4,16 @@ namespace App\Domain\Agents\Connector;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Agents\AgentPermissions;
-use App\Domain\Agents\Tools\AgentTool;
+use App\Domain\Agents\Tools\OwnBranchesTool;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 
-/** `connector.list_branches`: the active branches the signed-in Director works at (code and label only). */
-final class ListBranchesTool implements AgentTool
+/**
+ * `connector.list_branches`: the active branches the signed-in person works at today (code and label only). It takes no
+ * branch and lists only the requester's own branches, so it is an OwnBranchesTool (INS-BM-6): a branch-only person
+ * may call it with no branch.
+ */
+final class ListBranchesTool implements OwnBranchesTool
 {
     public function __construct(private BranchAccessService $branches) {}
 
@@ -39,7 +43,7 @@ final class ListBranchesTool implements AgentTool
 
         return [
             'branches' => $rows,
-            'definitions' => 'Active branches the signed-in Director has an effective assignment at. Ask other tools about a branch by its code.',
+            'definitions' => 'Active branches the signed-in person has an effective assignment at. Ask other tools about a branch by its code.',
         ];
     }
 }
