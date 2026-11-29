@@ -913,6 +913,17 @@ const attention = computed(() => [
                             class="flex min-h-9 items-center justify-between gap-3 border-b border-[#f1f1f4] text-[13px]"
                         >
                             <span class="text-muted-foreground"
+                                >Not counted</span
+                            ><span class="text-right font-medium">{{
+                                dashboard.staffCost.waiting > 0
+                                    ? `${dashboard.staffCost.waiting} ${dashboard.staffCost.waiting === 1 ? 'run' : 'runs'} waiting for approval`
+                                    : 'None'
+                            }}</span>
+                        </div>
+                        <div
+                            class="flex min-h-9 items-center justify-between gap-3 border-b border-[#f1f1f4] text-[13px]"
+                        >
+                            <span class="text-muted-foreground"
                                 >Corrections</span
                             ><span class="text-right font-medium"
                                 >Includes corrections approved later</span
@@ -991,6 +1002,10 @@ const attention = computed(() => [
                         <h2 id="h-att" class="flex-1 text-[15px] font-semibold">
                             Needs attention
                         </h2>
+                        <span
+                            class="rounded-full border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-xs font-semibold text-[#6d28d9]"
+                            >Proposal: needs owner approval</span
+                        >
                     </div>
                     <Link
                         v-for="a in attention"
