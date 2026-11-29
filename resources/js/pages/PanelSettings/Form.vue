@@ -511,5 +511,10 @@ const submit = () => {
                 </label>
             </section>
         </div>
+        <div class="sm:hidden">
+            <Button type="submit" class="w-full" :disabled="form.processing"
+                >Save</Button
+            >
+        </div>
     </form>
 </template>

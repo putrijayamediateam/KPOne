@@ -159,13 +159,13 @@ const fieldAnnouncedErrors = new Set(['submitted_date', 'remarks', 'photos']);
                     </div>
                     <h3 class="mb-3 font-semibold">Treatment items</h3>
                     <div class="overflow-x-auto">
-                        <table class="w-full text-left text-sm">
+                        <table class="w-full text-left text-[13px] sm:text-sm">
                             <thead class="border-y bg-muted/50">
                                 <tr>
-                                    <th class="p-3">Item name</th>
-                                    <th class="p-3 text-right">Rate</th>
-                                    <th class="p-3 text-right">Qty</th>
-                                    <th class="p-3 text-right">Total</th>
+                                    <th class="p-2 sm:p-3">Item name</th>
+                                    <th class="p-2 text-right sm:p-3">Rate</th>
+                                    <th class="p-2 text-right sm:p-3">Qty</th>
+                                    <th class="p-2 text-right sm:p-3">Total</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -174,17 +174,17 @@ const fieldAnnouncedErrors = new Set(['submitted_date', 'remarks', 'photos']);
                                     :key="line.id"
                                     class="border-b"
                                 >
-                                    <td class="p-3">{{ line.name }}</td>
+                                    <td class="p-2 sm:p-3">{{ line.name }}</td>
                                     <td
-                                        class="p-3 text-right whitespace-nowrap"
+                                        class="p-2 text-right whitespace-nowrap sm:p-3"
                                     >
                                         {{ myr(line.unitPriceSen) }}
                                     </td>
-                                    <td class="p-3 text-right">
+                                    <td class="p-2 text-right sm:p-3">
                                         {{ Number(line.quantity) }}
                                     </td>
                                     <td
-                                        class="p-3 text-right whitespace-nowrap"
+                                        class="p-2 text-right whitespace-nowrap sm:p-3"
                                     >
                                         {{ myr(line.totalSen) }}
                                     </td>
@@ -367,6 +367,16 @@ const fieldAnnouncedErrors = new Set(['submitted_date', 'remarks', 'photos']);
                         </ul>
                     </div>
                 </section>
+            </div>
+            <div class="sm:hidden">
+                <Button
+                    type="submit"
+                    class="w-full"
+                    :disabled="form.processing"
+                    >{{
+                        form.processing ? 'Creating…' : 'Create claim'
+                    }}</Button
+                >
             </div>
         </form>
     </main>
