@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import { formatDate } from '@/lib/presentation';
 import type { PatientDetail, PatientIdentifier } from '@/types';
 
@@ -261,16 +262,31 @@ const formatTime = (value: string) =>
                             visit.visitNumber
                         }}</span></span
                     >
-                    <span class="text-muted-foreground"
-                        >{{
-                            visitTypeLabels[visit.visitType] ?? visit.visitType
-                        }}
-                        ·
-                        {{ coverageLabels[visit.coverage] ?? visit.coverage }} ·
-                        {{
-                            visitStatusLabels[visit.status] ?? visit.status
-                        }}</span
-                    >
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="text-muted-foreground"
+                            >{{
+                                visitTypeLabels[visit.visitType] ??
+                                visit.visitType
+                            }}
+                            ·
+                            {{
+                                coverageLabels[visit.coverage] ?? visit.coverage
+                            }}</span
+                        >
+                        <StatusBadge
+                            :status="visit.status"
+                            :label="
+                                visitStatusLabels[visit.status] ?? visit.status
+                            "
+                            :tone="
+                                visit.status === 'completed'
+                                    ? 'success'
+                                    : visit.status === 'cancelled'
+                                      ? 'danger'
+                                      : 'neutral'
+                            "
+                        />
+                    </span>
                 </li>
             </ul>
         </section>
