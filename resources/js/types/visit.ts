@@ -48,6 +48,11 @@ export type VisitRow = {
     canWhatsapp: boolean;
     /** The assigned doctor's room today, for a waiting consultation (Call in to Room N); null when none. */
     callRoom?: string | null;
+    details?: {
+        phone: string | null;
+        memberReference: string | null;
+        timeline: Array<{ at: string; what: string }>;
+    } | null;
     visitNumber: string;
     patientNumber: string;
     patientName: string;

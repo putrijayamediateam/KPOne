@@ -8,10 +8,12 @@ use App\Domain\Clinical\Dispensary\Services\DispensaryDirectoryService;
 use App\Domain\Clinical\Models\ConsultationCheckout;
 use App\Domain\Clinical\Triage\TriagePermissions;
 use App\Domain\Clinical\Triage\TriageZoneProjection;
+use App\Domain\Clinical\Triage\VisitTriageAssessment;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Patient\Models\Patient;
 use App\Domain\Patient\Models\PublicPatientIntake;
 use App\Domain\Patient\Services\PatientDirectoryService;
+use App\Domain\Patient\Services\PatientIdentityService;
 use App\Domain\Patient\Services\PublicIntakeReviewService;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
 use App\Domain\Queue\Display\DoctorRoomService;
@@ -69,7 +71,7 @@ class VisitDirectoryService
                 'visit_reason',
                 'assigned_doctor_user_id',
                 'coverage_type',
-                'coverage_panel_name_snapshot', 'coverage_panel_note',
+                'coverage_panel_name_snapshot', 'coverage_panel_note', 'coverage_member_reference',
                 'registered_at',
                 'status',
                 'lock_version',
@@ -141,6 +143,15 @@ class VisitDirectoryService
         // TRI-1c: the zone chip, only for CA, CA Supervisor and the patient's own doctor (one query).
         $triageZones = app(TriageZoneProjection::class)->forVisits($actor, $paginator->getCollection()
             ->map(fn (Visit $visit): array => TriageZoneProjection::subject($visit, $this->visibleQueueEntry($actor, $visit, $queueHints)))->all());
+        // Registration board = demo, expanded row: when the latest triage was recorded, only for visits whose zone this
+        // viewer may already see (the same gate as the zone chip), one query for the page.
+        $triagedIds = collect($triageZones)->filter(fn (array $zone): bool => $zone['triaged'])->keys()->all();
+        $triageTimes = $triagedIds === [] ? collect() : VisitTriageAssessment::query()
+            ->from('visit_triage_assessments as t')
+            ->where('t.organisation_id', $actor->organisation_id)
+            ->whereIn('t.visit_id', $triagedIds)
+            ->whereRaw('t.sequence = (SELECT max(m.sequence) FROM visit_triage_assessments m WHERE m.visit_id = t.visit_id)')
+            ->get(['t.visit_id', 't.recorded_at'])->keyBy('visit_id');
         foreach ($paginator->getCollection() as $visit) {
             $visit->setRelation('callReadiness', $readiness[$visit->queueEntry?->id] ?? null);
             $visit->setRelation('triageZone', $triageZones[$visit->id] ?? null);
@@ -158,13 +169,14 @@ class VisitDirectoryService
 
         return [
             'data' => $paginator->getCollection()
-                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints, $roomNames): array {
+                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints, $roomNames, $triageTimes): array {
                     $visit->setRelation('branch', $branch);
 
                     return [
                         ...$this->row($actor, $visit, $branch, $eligibleDoctorIds, $actionHints, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $queueHints),
                         'callRoom' => $visit->assigned_doctor_user_id !== null && $visit->queueEntry?->status === QueueEntry::STATUS_WAITING
                             ? ($roomNames[(int) $visit->assigned_doctor_user_id] ?? null) : null,
+                        'details' => $this->expandedDetails($visit, $branch, $triageTimes->get($visit->id)?->recorded_at),
                     ];
                 })
                 ->values(),
@@ -172,6 +184,42 @@ class VisitDirectoryService
             'total' => $paginator->total(),
             'currentPage' => $paginator->currentPage(),
             'lastPage' => $paginator->lastPage(),
+        ];
+    }
+
+    /**
+     * Registration board = demo, expanded row: read-only facts already on this visit's own records. The phone is masked
+     * here (last four digits only), the member reference is the Panel's own text, and the timeline is built from stored
+     * timestamps in the branch's time zone. The triage step appears only when the zone itself is visible to this viewer.
+     *
+     * @return array{phone: string|null, memberReference: string|null, timeline: list<array{at: string, what: string}>}
+     */
+    private function expandedDetails(Visit $visit, Branch $branch, mixed $triageAt): array
+    {
+        $steps = [['Registered', $visit->registered_at]];
+        $entry = $visit->queueEntry;
+        if ($entry instanceof QueueEntry) {
+            $steps[] = ['Sent to waiting', $entry->queued_at];
+        }
+        if ($triageAt !== null) {
+            $steps[] = ['Triaged', CarbonImmutable::parse($triageAt)];
+        }
+        if ($entry instanceof QueueEntry && $entry->called_at !== null) {
+            $steps[] = ['Called in', $entry->called_at];
+        }
+        if ($visit->completed_at !== null) {
+            $steps[] = ['Completed', $visit->completed_at];
+        }
+        $steps = collect($steps)
+            ->sortBy(fn (array $step) => CarbonImmutable::parse($step[1])->getTimestamp())->values();
+
+        return [
+            'phone' => app(PatientIdentityService::class)->maskPhone($visit->patient->mobile_phone),
+            'memberReference' => $visit->coverage_type === 'panel' ? $visit->coverage_member_reference : null,
+            'timeline' => array_values($steps->map(fn (array $step): array => [
+                'at' => CarbonImmutable::parse($step[1])->setTimezone($branch->timezone)->format('H:i'),
+                'what' => $step[0],
+            ])->all()),
         ];
     }
 
