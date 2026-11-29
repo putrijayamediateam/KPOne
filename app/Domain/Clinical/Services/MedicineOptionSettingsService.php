@@ -41,7 +41,7 @@ final class MedicineOptionSettingsService
             $counts = [];
             foreach (CatalogueOption::query()->where('organisation_id', $actor->organisation_id)->whereIn('option_type', array_keys(self::TABS))
                 ->selectRaw('option_type, is_active, COUNT(*) AS total')->groupBy('option_type', 'is_active')->get() as $row) {
-                $counts[$row->option_type][$row->is_active ? 'active' : 'archived'] = (int) $row->total;
+                $counts[$row->option_type][$row->is_active ? 'active' : 'archived'] = (int) $row->getAttribute('total');
             }
             $paginator = $query->orderBy('label')->orderBy('id')->paginate(25, ['*'], 'page', $page);
 
