@@ -1,0 +1,3 @@
+case-1440-light: overflow 0px; KP number KP-00000001 · 36 y · Queue number A-001 | Self-pay | Called to the dispensary 2:02 PM · on the TV as A-001 | Call again; errors none
+case-1440-dark: overflow 0px; KP number KP-00000001 · 36 y · Queue number A-001 | Self-pay | Called to the dispensary 2:02 PM · on the TV as A-001 | Call again; errors none
+case-390-light: overflow 0px; KP number KP-00000001 · 36 y · Queue number A-001 | Self-pay | Called to the dispensary 2:02 PM · on the TV as A-001 | Call again; errors none

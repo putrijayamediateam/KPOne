@@ -75,3 +75,9 @@ At 1440 the order is unchanged. No overflow and no page errors.
 After the owner's Stage 3 rule change (both sides), shot on `kpone_cl3_shots` as a synthetic CA Supervisor.
 Shots in `doctor-checks-data/`: the summary strip (branch total, longest wait), queue number, medicine count and
 wait on each row, and the How it works panel with the Dispensary settings link. No overflow and no page errors.
+
+## Case page with server data (`feature/cl3-dispensary-case-data`)
+
+Shot on `kpone_cl3_shots` as a synthetic CA after one recorded TV call to the dispensary. Shots in `case-data/`:
+age and queue number beside the KP number, the Pays row, the last TV call line with Call again, and Helpful info.
+`measurements.txt` records the shown facts. No overflow and no page errors.
