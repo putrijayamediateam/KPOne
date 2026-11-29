@@ -69,6 +69,13 @@ const props = defineProps<{
         branchName: string;
         q: string;
         stockQ: string;
+        /** CL3: this branch's entries recorded on its own calendar day. */
+        today?: {
+            date: string;
+            used: number;
+            wasted: number;
+            reversed: number;
+        };
         canRecord: boolean;
         canReverse: boolean;
         reasons: Record<string, string[]>;
@@ -196,6 +203,30 @@ watch(
             title="Treatment room usage"
             :description="usage.branchName"
         />
+        <!-- CL3 (demo "Recorded today"): counts for this branch's own day, from the server. -->
+        <ul
+            v-if="usage.today"
+            class="grid grid-cols-3 gap-2 sm:gap-3"
+            :aria-label="`Recorded today, ${usage.today.date}`"
+            data-testid="usage-today"
+        >
+            <li
+                v-for="[count, label] in [
+                    [usage.today.used, 'Used today'],
+                    [usage.today.wasted, 'Wasted today'],
+                    [usage.today.reversed, 'Reversed today'],
+                ] as const"
+                :key="label"
+                class="flex min-w-0 flex-col gap-1 rounded-xl bg-card px-3 py-3 shadow-card sm:px-5 sm:py-[18px]"
+            >
+                <p
+                    class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
+                >
+                    {{ count }}
+                </p>
+                <p class="text-xs text-muted-foreground">{{ label }}</p>
+            </li>
+        </ul>
         <!-- CL3 (demo Treatment room usage): stock to pick on the left, the entries in the middle, the rules on
              the right (first on a phone); two columns when this person cannot record. -->
         <div
