@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { Check, LoaderCircle, MapPin, Search, UserPlus } from '@lucide/vue';
+import { Check, LoaderCircle, Search, UserPlus, X } from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -9,7 +9,6 @@ import {
     ref,
     watch,
 } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import AdultConfirmation from '@/components/patient/AdultConfirmation.vue';
 import FamilyPanel from '@/components/patient/FamilyPanel.vue';
@@ -451,6 +450,11 @@ const startQuickCreate = () => {
 const visitReady = computed(
     () => selectedPatient.value !== null || quickMode.value,
 );
+const dialogDateLabel = new Date().toLocaleDateString('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'short',
+});
 const patientSummaryName = computed(
     () =>
         selectedPatient.value?.fullName ||
@@ -566,28 +570,38 @@ const checkSummary = computed(() => {
 
 <template>
     <Head title="Register visit" />
+    <!-- Clean Look port (demo RegisterVisit): a dialog-style card over a dimmed page; Close and Cancel go back to Registration. -->
+    <div aria-hidden="true" class="fixed inset-0 z-20 bg-black/30"></div>
     <main
-        class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 md:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="register-visit-title"
+        class="relative z-30 mx-auto my-10 flex max-h-[calc(100vh-72px)] w-[min(760px,calc(100%-32px))] flex-col gap-4 overflow-y-auto rounded-[20px] border border-white/65 bg-card/95 px-6 pt-[22px] pb-6 shadow-[0_24px_64px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-xl max-sm:rounded-b-none max-sm:px-4"
     >
-        <!-- Clean Look (spec section 6): page header; the one filled button is Register at the bottom. -->
-        <BackLink href="/registration" label="Registration" />
-        <header class="flex flex-wrap items-start justify-between gap-4">
-            <div class="min-w-0 space-y-1">
+        <header class="flex items-start gap-3">
+            <div class="flex min-w-0 flex-col gap-1">
                 <h1
-                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
+                    id="register-visit-title"
+                    class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
                 >
                     Register visit
                 </h1>
-                <p
-                    class="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground"
-                >
-                    <MapPin class="size-3.5" />
-                    {{ options.branch.name }} · current branch
+                <p class="text-[13px] text-muted-foreground">
+                    {{ options.branch.name }} · {{ dialogDateLabel }} · search
+                    first, then register
                 </p>
             </div>
+            <Link
+                href="/registration"
+                aria-label="Close"
+                class="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-muted/70 max-lg:size-11"
+                ><X class="size-4"
+            /></Link>
         </header>
 
-        <section class="overflow-hidden rounded-lg border bg-card shadow-card">
+        <section
+            class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+        >
             <div class="flex items-center justify-between px-4 pt-4 pb-2">
                 <div>
                     <h2 class="font-semibold">1. Patient</h2>
@@ -945,7 +959,7 @@ const checkSummary = computed(() => {
             class="space-y-3 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0"
             @submit.prevent="submit"
         >
-            <section class="rounded-lg border bg-card shadow-card">
+            <section class="rounded-[14px] border bg-card shadow-card">
                 <div class="px-4 pt-4 pb-2">
                     <h2 class="font-semibold">2. Visit</h2>
                     <p class="text-xs text-muted-foreground">
@@ -1113,7 +1127,7 @@ const checkSummary = computed(() => {
             </section>
 
             <!-- CL3 (demo Register visit): 3. Who pays. The same Coverage toggle and Panel fields, in their own section. -->
-            <section class="rounded-lg border bg-card shadow-card">
+            <section class="rounded-[14px] border bg-card shadow-card">
                 <div class="px-4 pt-4 pb-2">
                     <h2 class="font-semibold">3. Who pays</h2>
                 </div>
@@ -1225,7 +1239,7 @@ const checkSummary = computed(() => {
 
             <!-- CL3: 4. Check and register. A read-only summary of what will be saved, from the form itself. -->
             <section
-                class="rounded-lg border bg-card shadow-card"
+                class="rounded-[14px] border bg-card shadow-card"
                 aria-labelledby="register-check-heading"
             >
                 <div class="px-4 pt-4 pb-2">
@@ -1264,22 +1278,13 @@ const checkSummary = computed(() => {
                 "
             />
             <div
-                class="sticky bottom-3 z-10 flex items-center justify-between gap-4 rounded-lg border bg-card p-3 shadow-pop max-lg:top-16 max-lg:bottom-auto max-lg:order-first"
+                class="sticky bottom-0 z-10 flex items-center justify-end gap-3 bg-card/95 py-2 max-lg:top-0 max-lg:bottom-auto max-lg:order-first"
             >
-                <div class="hidden min-w-0 sm:block">
-                    <p class="truncate text-sm font-medium">
-                        {{ patientSummaryName }}
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ options.branch.name }} ·
-                        {{
-                            form.visit_type === 'consultation'
-                                ? 'Consultation'
-                                : 'OTC'
-                        }}
-                    </p>
-                </div>
-                <Button as-child variant="ghost" size="lg" class="ml-auto"
+                <Button
+                    as-child
+                    variant="secondary"
+                    size="lg"
+                    class="ml-auto rounded-full"
                     ><Link href="/registration">Cancel</Link></Button
                 >
                 <Button
