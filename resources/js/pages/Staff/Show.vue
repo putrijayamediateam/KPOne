@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import {
-    ArrowLeft,
     Building2,
     History,
     KeyRound,
@@ -10,6 +9,7 @@ import {
     UserRound,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -95,6 +95,7 @@ const setPrimary = (assignmentId: number) => {
 <template>
     <Head :title="staff.name" />
     <PageFrame>
+        <BackLink href="/staff" label="Directory" />
         <PageHeader :title="staff.name">
             <template #title-extra>
                 <StatusBadge
@@ -110,11 +111,6 @@ const setPrimary = (assignmentId: number) => {
                 >
             </template>
             <template #actions>
-                <Button variant="outline" as-child
-                    ><Link href="/staff"
-                        ><ArrowLeft class="size-4" /> Directory</Link
-                    ></Button
-                >
                 <Button v-if="staff.can.update" variant="outline" as-child
                     ><Link :href="`/staff/${staff.id}/edit`"
                         ><Pencil class="size-4" /> Edit profile</Link

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft, ChevronRight } from '@lucide/vue';
+import { ChevronRight } from '@lucide/vue';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
-import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -450,13 +450,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
     <main
         class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
     >
-        <ActionLink
-            href="/inventory"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" />
-            Inventory</ActionLink
-        >
+        <BackLink href="/inventory" label="Inventory" />
         <PageHeader
             title="Purchase requests"
             :description="`Ask for stock at ${requests.branchName}. Another person turns a request into a draft purchase order, which then goes through the usual approval.`"

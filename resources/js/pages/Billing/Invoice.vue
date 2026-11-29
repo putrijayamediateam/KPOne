@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { ArrowLeft, FileText, UserRound } from '@lucide/vue';
+import { FileText, UserRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import ForeignPatientNote from '@/components/billing/ForeignPatientNote.vue';
 import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import InvoiceActivityDrawer from '@/components/billing/InvoiceActivityDrawer.vue';
@@ -109,12 +110,7 @@ const totals = computed(() => {
         <!-- CL3 (demo InvoiceView): back link above; title and subline; the page's actions on the right. -->
         <header class="flex flex-col gap-2 px-4 pt-4 pb-2 sm:px-6 lg:px-8">
             <div class="flex">
-                <ActionLink
-                    :href="invoice.links.back"
-                    variant="outline"
-                    aria-label="Back to Registration"
-                    ><ArrowLeft class="size-3.5"
-                /></ActionLink>
+                <BackLink :href="invoice.links.back" label="Registration" />
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h1

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import { computed, nextTick, reactive, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -263,13 +263,11 @@ const waitingReason = computed(
     <main
         class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
-        <ActionLink
+        <BackLink
             href="/inventory/controlled-register"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" /> Controlled
-            register</ActionLink
-        >
+            label="Controlled
+            register"
+        />
         <PageHeader
             :title="register.sku.medicine"
             :description="

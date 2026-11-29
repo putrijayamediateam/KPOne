@@ -1,10 +1,10 @@
 <script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+import BackLink from '@/components/BackLink.vue';
 /**
  * BIL-37: the Resident Doctor's read-only bill of their own patient's visit. View only: no money action, no print.
  * The server records every open before it builds this page.
  */
-import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { myr } from '@/types/billing';
@@ -73,14 +73,8 @@ const statusLabel = (totals: Totals): string =>
 <template>
     <Head title="Bill (read only)" />
     <main class="mx-auto grid w-full max-w-4xl gap-4 px-4 py-6">
-        <ReadOnlyBanner>
-            <Link
-                :href="backUrl"
-                class="inline-flex h-11 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
-                data-testid="review-back"
-                ><ArrowLeft class="size-4" aria-hidden="true" />Back</Link
-            >
-        </ReadOnlyBanner>
+        <BackLink :href="backUrl" label="Back" data-testid="review-back" />
+        <ReadOnlyBanner />
 
         <PageHeader
             title="Bill"

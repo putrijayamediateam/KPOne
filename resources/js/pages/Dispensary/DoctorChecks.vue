@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { Head } from '@inertiajs/vue3';
+import BackLink from '@/components/BackLink.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state';
@@ -78,12 +78,11 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
     <main
         class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 md:px-6"
     >
-        <Link
+        <BackLink
             href="/dispensary"
-            class="-mb-3 inline-flex min-h-7 items-center gap-1 self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+            label="Dispensary"
             data-testid="doctor-checks-back"
-            ><ArrowLeft class="size-3.5" aria-hidden="true" />Dispensary</Link
-        >
+        />
         <PageHeader title="Waiting for doctor's check" :description="help" />
         <p class="text-xs text-muted-foreground">
             Check a case only when the doctor can't. Open the case to verify or

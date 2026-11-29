@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
-    ArrowLeft,
     CheckCircle2,
     ChevronDown,
     Eye,
@@ -18,6 +17,7 @@ import {
     Undo2,
 } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import AllergyMatchMark from '@/components/dispensary/AllergyMatchMark.vue';
 import DoctorCheckActions from '@/components/dispensary/DoctorCheckActions.vue';
 import PackQuantityField from '@/components/dispensary/PackQuantityField.vue';
@@ -1519,13 +1519,18 @@ const exceptionStatusLabels: Record<string, string> = {
         <!-- DD-25: the page title names the task; the patient card below is the one place that names the patient. -->
         <!-- DSP-26: the Resident Doctor's view-only header; the CA's header below is unchanged. -->
         <!-- CL3 (demo PharmacyCase): the way back to the Dispensary list sits above the title. -->
-        <Link
+        <BackLink
             v-if="!dispensary.viewOnly"
             href="/dispensary"
-            class="mb-1 inline-flex min-h-7 items-center gap-1 text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+            label="Dispensary"
             data-testid="dispensary-back"
-            ><ArrowLeft class="size-3.5" aria-hidden="true" />Dispensary</Link
-        >
+        />
+        <BackLink
+            v-else-if="dispensary.backLink"
+            :href="dispensary.backLink.href"
+            :label="dispensary.backLink.label"
+            data-testid="dispensary-back"
+        />
         <PageHeader
             v-if="dispensary.viewOnly"
             class="mb-4 border-b pb-3"
@@ -1590,20 +1595,7 @@ const exceptionStatusLabels: Record<string, string> = {
             v-if="dispensary.viewOnly"
             class="mb-4"
             message="View only. You cannot change this case."
-        >
-            <Button
-                v-if="dispensary.backLink"
-                as-child
-                variant="outline"
-                size="sm"
-            >
-                <Link :href="dispensary.backLink.href"
-                    ><ArrowLeft class="size-4" />{{
-                        dispensary.backLink.label
-                    }}</Link
-                >
-            </Button>
-        </ReadOnlyBanner>
+        />
         <!-- DSP-23, Daniel's note 5: the waiting banner, with the hand-over instruction in a warning box. -->
         <section
             v-if="waitingForCheck"

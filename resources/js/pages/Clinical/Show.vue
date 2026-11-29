@@ -2,7 +2,6 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
     AlertTriangle,
-    ArrowLeft,
     ClipboardCheck,
     ExternalLink,
     LoaderCircle,
@@ -14,6 +13,7 @@ import {
     Trash2,
 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import DiagnosisPresetPicker from '@/components/clinical/DiagnosisPresetPicker.vue';
 import FamilyWaitingCard from '@/components/clinical/FamilyWaitingCard.vue';
 import UnsavedClinicalWorkContinueDialog from '@/components/clinical/UnsavedClinicalWorkContinueDialog.vue';
@@ -740,12 +740,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
             class="flex flex-wrap items-center justify-between gap-3 px-1 py-1"
         >
             <div class="flex flex-wrap items-center gap-2">
-                <Link
-                    href="/queue"
-                    class="inline-flex items-center gap-1 text-xs font-medium text-success hover:underline"
-                >
-                    <ArrowLeft class="size-3.5" /> My Queue
-                </Link>
+                <BackLink href="/queue" label="My Queue" />
                 <span class="rounded-md border bg-card px-2 py-1 text-xs">{{
                     clinical.encounter.attendingClinician
                 }}</span>

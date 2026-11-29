@@ -41,7 +41,10 @@ test('one header with the back link in its actions, from a fixed list of targets
         template.indexOf('<PageHeader'),
         template.indexOf('</PageHeader>'),
     );
-    assert.match(header, /<template #actions>[\s\S]*\{\{ back\.label \}\}/);
+    // Owner, 29 Nov 2026: the one shared back button sits top-left above the title, not in the header actions.
+    assert.doesNotMatch(header, /back\.label/);
+    assert.match(template, /<BackLink :href="back\.href" :label="back\.label"/);
+    assert.ok(template.indexOf('<BackLink') < template.indexOf('<PageHeader'));
     assert.match(
         page,
         /href: '\/pricing\/price-check',\s*label: 'Back to price list check'/,

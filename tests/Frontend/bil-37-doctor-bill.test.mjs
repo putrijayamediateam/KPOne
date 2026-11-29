@@ -12,7 +12,7 @@ const read = (path) =>
 
 test('BIL-37: the bill page is read only, with the shared banner and no form, button or print', () => {
     const source = read('resources/js/pages/Billing/Review.vue');
-    assert.match(source, /<ReadOnlyBanner>/);
+    assert.match(source, /<ReadOnlyBanner\s*\/>/);
     assert.doesNotMatch(
         source,
         /<form|<button|useForm|router\.(post|put|patch|delete)|window\.print|printUrl/,

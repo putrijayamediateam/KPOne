@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Ban, ListOrdered, Pencil } from '@lucide/vue';
+import { Ban, ListOrdered, Pencil } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { StatusBadge } from '@/components/ui/status';
@@ -101,6 +102,7 @@ const dispensaryStatusLabel: Record<string, string> = {
     <main
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
+        <BackLink href="/registration" label="Console" />
         <div
             class="flex flex-col justify-between gap-3 md:flex-row md:items-start"
         >
@@ -128,11 +130,7 @@ const dispensaryStatusLabel: Record<string, string> = {
                 </p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <Button variant="outline" as-child
-                    ><Link href="/registration"
-                        ><ArrowLeft class="size-4" /> Console</Link
-                    ></Button
-                ><Button v-if="visit.can.triage" variant="outline" as-child
+                <Button v-if="visit.can.triage" variant="outline" as-child
                     ><Link :href="`/visits/${visit.visitNumber}/triage`"
                         >Triage</Link
                     ></Button

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { Head, useForm, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { OperationalSelect } from '@/components/ui/select';
@@ -101,6 +101,7 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
     <main
         class="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
+        <BackLink :href="`/visits/${visit.visitNumber}`" label="Back" />
         <div class="flex justify-between gap-4">
             <div>
                 <h1
@@ -112,11 +113,6 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
                     {{ visit.visitNumber }} · {{ visit.patient.fullName }}
                 </p>
             </div>
-            <Button variant="outline" as-child
-                ><Link :href="`/visits/${visit.visitNumber}`"
-                    ><ArrowLeft class="size-4" /> Back</Link
-                ></Button
-            >
         </div>
         <form class="space-y-4" @submit.prevent="submit">
             <section class="rounded-lg border bg-card p-4 shadow-card">

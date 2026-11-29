@@ -35,13 +35,12 @@ test('REG-1: the visit result action row wraps on a phone instead of widening th
         .filter(
             (node) =>
                 node.tag === 'div' &&
-                routeOf(node).includes('/registration') &&
                 routeOf(node).includes('/registration/create'),
         )
         .at(-1);
     assert.ok(
         actionRow,
-        'the Console / Edit / Register another Patient / Send to Waiting row exists',
+        'the Edit / Register another Patient / Send to Waiting row exists (Console is the BackLink above, owner 29 Nov 2026)',
     );
 
     const tokens = classes(actionRow);

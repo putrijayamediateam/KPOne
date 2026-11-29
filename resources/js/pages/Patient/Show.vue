@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { BadgeCheck, Pencil, Plus } from '@lucide/vue';
 import { ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import PatientChangeHistory from '@/components/patient/PatientChangeHistory.vue';
 import type { PatientChangeHistoryData } from '@/components/patient/PatientChangeHistory.vue';
@@ -133,6 +134,7 @@ const formatTime = (value: string) =>
 <template>
     <Head :title="patient.patientNumber" />
     <PageFrame width="wide">
+        <BackLink href="/patients" label="Patients" />
         <PageHeader
             :title="patient.identity.fullName"
             :eyebrow="patient.patientNumber"

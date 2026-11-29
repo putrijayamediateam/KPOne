@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ClipboardCheck, Clock3, UserRound } from '@lucide/vue';
+import BackLink from '@/components/BackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -43,6 +44,7 @@ const purposeLabel: Record<string, string> = {
 <template>
     <Head title="QR Intake" />
     <main class="flex flex-1 flex-col gap-6 p-4 md:p-7">
+        <BackLink href="/registration?tab=qr-intake" label="Registration" />
         <header class="space-y-1">
             <div class="flex items-center gap-2">
                 <ClipboardCheck class="size-6 text-pink-700" />
