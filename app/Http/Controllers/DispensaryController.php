@@ -180,7 +180,10 @@ class DispensaryController extends Controller
         ['labels' => $labels, 'batchNotes' => $batchNotes, 'reprints' => $reprints] = $directory->labelsWithBatchNotes($request->user(), $dispensaryCase, $itemPublicId);
 
         // DSP-26: a separate prop, so the label payload keeps its keys; the Resident Doctor previews and never prints.
-        return Inertia::render('Dispensary/Labels', ['labels' => $labels, 'labelBatchNotes' => $batchNotes, 'labelReprints' => $reprints, 'labelCanPrint' => $request->user()->can(DrugLabelService::PERMISSION)]);
+        return Inertia::render('Dispensary/Labels', ['labels' => $labels, 'labelBatchNotes' => $batchNotes, 'labelReprints' => $reprints, 'labelCanPrint' => $request->user()->can(DrugLabelService::PERMISSION),
+            // CL3: screen-only panels under the labels (separate props, so the label payload keeps its keys).
+            'labelLimitsSummary' => DrugLabelLayout::limitsSummary(),
+            'labelPrintLog' => app(DrugLabelService::class)->printLog($request->user(), $dispensaryCase)]);
     }
 
     /**
