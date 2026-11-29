@@ -4,6 +4,7 @@ namespace Tests\Feature\Inventory;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\PermissionCatalogue;
+use App\Domain\Access\StaffAccessService;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Services\GovernedStockService as Service;
 use App\Domain\Organisation\Inventory\Services\InventoryBatchHoldService;
@@ -585,6 +586,48 @@ class GovernedStockTest extends VisitTestCase
         $search = $s->page($actor, 'count', ['q' => $f['sku']->sku_code]);
         $this->assertCount(1, $search['cases']['rows']);
         $this->assertCount(1, $search['targets']['rows']);
+    }
+
+    public function test_cl3_each_case_names_its_people_by_the_staff_directory_rule_and_stays_blind(): void
+    {
+        $f = $this->f();
+        $s = app(Service::class);
+        $done = $this->countCase($f, '8.000', '8.000');
+        $this->approve($done);
+        $g = $this->f();
+        app(BranchAccessService::class)->select($g['proposer'], $this->branch);
+        $waiting = $s->propose($g['proposer'], 'count', $this->proposal($g));
+
+        $viewer = $f['proposer'];
+        $rows = collect($s->page($viewer, 'count', [])['cases']['rows'])->keyBy('id');
+        $people = $rows[$done]['people'];
+        $recounter = DB::table('inventory_governed_actions')->where('case_id', $done)->where('action', 'recounted')->value('actor_user_id');
+        $approver = DB::table('inventory_governed_actions')->where('case_id', $done)->where('action', 'approved')->value('actor_user_id');
+        $visible = app(StaffAccessService::class)->visibleUsers($viewer)->pluck('name', 'id');
+        // The viewer proposed and counted; the others read their name only where the viewer may already see them.
+        $this->assertSame('You', $people['proposer']);
+        $this->assertSame('You', $people['counter']);
+        $this->assertSame($visible[$recounter] ?? 'Staff member', $people['recounter']);
+        $this->assertSame($visible[$approver] ?? 'Staff member', $people['approver']);
+
+        // A case still waiting for its count names only its proposer, and no quantity leaves the server.
+        $open = $rows[$waiting];
+        $this->assertSame($visible[$g['proposer']->id] ?? 'Staff member', $open['people']['proposer']);
+        $this->assertNull($open['people']['counter']);
+        $this->assertNull($open['people']['recounter']);
+        $this->assertNull($open['people']['approver']);
+        $this->assertTrue($open['blind']);
+        $this->assertArrayNotHasKey('expected_quantity', $open);
+        $this->assertArrayNotHasKey('last_quantity', $open);
+
+        // A viewer who may see the whole staff directory reads every name.
+        $director = $this->actorAt('director');
+        $named = collect($s->page($director, 'count', [])['cases']['rows'])->keyBy('id')[$done]['people'];
+        $this->assertTrue($director->can('staff.view.organisation'));
+        $this->assertSame($f['proposer']->name, $named['proposer']);
+        $this->assertSame($f['proposer']->name, $named['counter']);
+        $this->assertSame(User::findOrFail($recounter)->name, $named['recounter']);
+        $this->assertSame(User::findOrFail($approver)->name, $named['approver']);
     }
 
     public function test_reversal_overflow_and_unexpected_movement_types_remain_refused(): void

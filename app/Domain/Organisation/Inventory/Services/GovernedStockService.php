@@ -285,6 +285,9 @@ final class GovernedStockService
         // reach only someone who may approve, and only once the counts are done (the count stays blind).
         $reports = DB::table('inventory_difference_reports')->whereIn('case_id', $p->pluck('id'))->orderBy('id')->get(['case_id', 'reporter_user_id', 'observed', 'rough_quantity', 'note_encrypted'])->groupBy('case_id');
         $reporterName = app(InventoryStaffNames::class)->resolver($actor, $reports->flatten()->pluck('reporter_user_id')->unique()->values()->all());
+        // CL3 (demo "Who does what"): the people behind each case, in words, by the same staff-directory rule as the
+        // reporters above. Names only; no quantity, so a blind count stays blind.
+        $personName = app(InventoryStaffNames::class)->resolver($actor, [...$p->pluck('proposer_user_id')->all(), ...$histories->flatten()->pluck('actor_user_id')->all()]);
         $rows = [];
         foreach ($p->items() as $row) {
             $history = $histories->get($row->id, collect());
@@ -309,7 +312,8 @@ final class GovernedStockService
                     return $copy;
                 }, $historyRows);
             }
-            $rows[] = [...$values, 'blind' => $row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true), 'history' => $historyRows, 'reports' => $reportRows, 'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true) && ($row->state !== 'awaiting_recount' || $history->firstWhere('action', 'counted')?->actor_user_id !== $actor->id) && ! in_array($actor->id, $reporters, true), 'canApprove' => $actor->can(self::APPROVE) && $row->state === 'awaiting_approval' && ! in_array($actor->id, $excluded, true), 'canReverse' => $actor->can(InventoryControlService::ADJUST_PERMISSION) && $row->state === 'posted' && $row->kind !== 'reversal' && ! in_array($row->id, $reversed, true)];
+            $people = ['proposer' => $personName($row->proposer_user_id), 'counter' => $personName($history->firstWhere('action', 'counted')?->actor_user_id), 'recounter' => $personName($history->firstWhere('action', 'recounted')?->actor_user_id), 'approver' => $personName($history->firstWhere('action', 'approved')?->actor_user_id)];
+            $rows[] = [...$values, 'people' => $people, 'blind' => $row->kind === 'count' && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true), 'history' => $historyRows, 'reports' => $reportRows, 'canCount' => $actor->can(InventoryControlService::STOCKTAKE_PERMISSION) && in_array($row->state, ['awaiting_count', 'awaiting_recount'], true) && ($row->state !== 'awaiting_recount' || $history->firstWhere('action', 'counted')?->actor_user_id !== $actor->id) && ! in_array($actor->id, $reporters, true), 'canApprove' => $actor->can(self::APPROVE) && $row->state === 'awaiting_approval' && ! in_array($actor->id, $excluded, true), 'canReverse' => $actor->can(InventoryControlService::ADJUST_PERMISSION) && $row->state === 'posted' && $row->kind !== 'reversal' && ! in_array($row->id, $reversed, true)];
         }
         $targets = DB::table('inventory_stock_balances as r')->join('inventory_locations as l', 'l.id', '=', 'r.inventory_location_id')->join('inventory_skus as s', 's.id', '=', 'r.inventory_sku_id')->join('inventory_items as i', 'i.id', '=', 's.inventory_item_id')->join('inventory_batches as b', 'b.id', '=', 'r.inventory_batch_id')
             ->where('r.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('l.is_active', true)->where('s.is_active', true)->where('i.is_active', true);
