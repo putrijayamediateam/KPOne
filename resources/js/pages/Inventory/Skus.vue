@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ArrowLeft, Lock } from '@lucide/vue';
+import { Lock } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import PackConversionBlock from '@/components/inventory/PackConversionBlock.vue';
 import type { PackConversion } from '@/components/inventory/PackConversionBlock.vue';
-import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
@@ -241,13 +241,7 @@ const errorFor = (field: string) =>
     <main
         class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
     >
-        <ActionLink
-            href="/inventory"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start lg:justify-self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" />
-            Inventory</ActionLink
-        >
+        <BackLink href="/inventory" label="Inventory" />
         <PageHeader
             title="SKUs"
             :description="`${skus.branchName} · Names, barcode, storage and active status for each stock item.`"

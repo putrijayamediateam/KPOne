@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft, Check } from '@lucide/vue';
+import { Check } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
@@ -193,20 +194,15 @@ const anchorBillingUrl = computed(
         class="mx-auto w-full max-w-6xl space-y-4 px-4 py-6 md:px-6 lg:px-8 max-lg:[&_[data-slot=button]]:min-h-11 max-lg:[&_input]:min-h-11 max-lg:[&_select]:min-h-11"
         data-testid="family-bill"
     >
+        <BackLink
+            :href="anchorBillingUrl"
+            label="Back to billing"
+            data-testid="family-bill-back"
+        />
         <PageHeader
             title="Family bill"
             :description="`${family.branch} · ${names}`"
-        >
-            <template #actions>
-                <ActionLink
-                    :href="anchorBillingUrl"
-                    variant="outline"
-                    data-testid="family-bill-back"
-                    ><ArrowLeft class="size-3.5" aria-hidden="true" />Back to
-                    billing</ActionLink
-                >
-            </template>
-        </PageHeader>
+        />
 
         <p
             class="rounded-xl border bg-card-quiet px-4 py-3 text-sm text-muted-foreground"

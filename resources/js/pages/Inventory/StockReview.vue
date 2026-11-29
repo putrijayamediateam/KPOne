@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Info } from '@lucide/vue';
+import { Info } from '@lucide/vue';
 import { nextTick, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import DifferenceRowMenu from '@/components/inventory/DifferenceRowMenu.vue';
 import ReportDifferenceSheet from '@/components/inventory/ReportDifferenceSheet.vue';
@@ -9,7 +10,6 @@ import type {
     DifferenceState,
     DifferenceTarget,
 } from '@/components/inventory/ReportDifferenceSheet.vue';
-import { ActionLink } from '@/components/ui/action-link';
 import { DateField } from '@/components/ui/date-field';
 import {
     Dialog,
@@ -221,13 +221,7 @@ watch(
     <main
         class="mx-auto grid w-full max-w-[1600px] grid-cols-[minmax(0,1fr)] items-start gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-5 lg:gap-y-0 lg:px-8 lg:py-6 lg:[&>*]:col-start-1 lg:[&>*]:mb-4 [&>a]:justify-self-start"
     >
-        <ActionLink
-            href="/inventory"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" />
-            Inventory</ActionLink
-        >
+        <BackLink href="/inventory" label="Inventory" />
         <PageHeader class="lg:col-span-2" title="Stock review">
             <template #description>
                 {{ review.branchName }} · Branch-local date:

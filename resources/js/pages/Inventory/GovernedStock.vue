@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -359,13 +359,7 @@ const differences = computed(() =>
     <main
         class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
-        <ActionLink
-            href="/inventory"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" />
-            Inventory</ActionLink
-        >
+        <BackLink href="/inventory" label="Inventory" />
         <PageHeader :title="title" :description="stock.branchName" />
         <nav aria-label="Other stock control" class="kp-control-group">
             <ActionLink

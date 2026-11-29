@@ -1,11 +1,11 @@
 <script setup lang="ts">
+import { Head } from '@inertiajs/vue3';
+import BackLink from '@/components/BackLink.vue';
 /**
  * DSP-25 (owner decision 4; answers P5, 15 and 16): the Director's read-only view of a dispensary case, at any branch.
  * The server recorded this view before building the page. Nothing here is editable: no buttons except Back, no inputs,
  * no action bar, and the data carries no URL or version a form could post (Daniel: render nothing disabled).
  */
-import { Head } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { PageHeader } from '@/components/ui/page-header';
 
@@ -123,14 +123,13 @@ const visitUrl = `/visits/${props.review.visit.visitNumber}`;
 <template>
     <Head title="Dispensary case (read only)" />
     <main class="mx-auto grid w-full max-w-5xl gap-4 px-4 py-6">
-        <ReadOnlyBanner>
-            <a
-                :href="visitUrl"
-                class="inline-flex h-11 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
-                data-testid="review-back"
-                ><ArrowLeft class="size-4" aria-hidden="true" />Back to visit</a
-            >
-        </ReadOnlyBanner>
+        <BackLink
+            :href="visitUrl"
+            label="Back to visit"
+            plain
+            data-testid="review-back"
+        />
+        <ReadOnlyBanner />
 
         <PageHeader
             title="Dispensary case"

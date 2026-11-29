@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { ArrowLeft, ClipboardList, Stethoscope } from '@lucide/vue';
-import { ActionLink } from '@/components/ui/action-link';
+import { ClipboardList, Stethoscope } from '@lucide/vue';
+import BackLink from '@/components/BackLink.vue';
 import { formatDateTime } from '@/lib/presentation';
 import type { ClinicalHistoryDetailPage } from '@/types';
 
@@ -22,10 +22,11 @@ const display = (value: number | string | null, suffix = '') =>
     <main class="flex flex-1 flex-col gap-5 p-4 md:p-6">
         <header class="flex flex-wrap items-start justify-between gap-3">
             <div>
-                <ActionLink :href="historical.navigation.backUrl" class="mb-2">
-                    <ArrowLeft class="size-3.5" />
-                    {{ historical.navigation.backLabel }}
-                </ActionLink>
+                <BackLink
+                    :href="historical.navigation.backUrl"
+                    :label="historical.navigation.backLabel"
+                    class="mb-2"
+                />
                 <div class="flex items-center gap-3">
                     <div class="rounded-lg bg-success-wash p-2 text-success">
                         <Stethoscope class="size-5" />

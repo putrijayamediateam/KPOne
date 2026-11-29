@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import {
-    ArrowLeft,
-    Check,
-    LoaderCircle,
-    MapPin,
-    Search,
-    UserPlus,
-} from '@lucide/vue';
+import { Check, LoaderCircle, MapPin, Search, UserPlus } from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -16,6 +9,7 @@ import {
     ref,
     watch,
 } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import AdultConfirmation from '@/components/patient/AdultConfirmation.vue';
 import FamilyPanel from '@/components/patient/FamilyPanel.vue';
@@ -576,6 +570,7 @@ const checkSummary = computed(() => {
         class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
         <!-- Clean Look (spec section 6): page header; the one filled button is Register at the bottom. -->
+        <BackLink href="/registration" label="Registration" />
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0 space-y-1">
                 <h1
@@ -590,11 +585,6 @@ const checkSummary = computed(() => {
                     {{ options.branch.name }} · current branch
                 </p>
             </div>
-            <Button variant="outline" as-child
-                ><Link href="/registration"
-                    ><ArrowLeft class="size-4" /> Console</Link
-                ></Button
-            >
         </header>
 
         <section class="overflow-hidden rounded-lg border bg-card shadow-card">

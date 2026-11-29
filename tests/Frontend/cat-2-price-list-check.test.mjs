@@ -55,9 +55,14 @@ test('the header has one h1 and the back link in its actions, never above the ti
         template.indexOf('<PageHeader'),
         template.indexOf('</PageHeader>'),
     );
-    assert.match(header, /<template #actions>[\s\S]*Back to Pricing/);
+    // Owner, 29 Nov 2026: the one shared back button sits top-left above the title, not in the header actions.
+    assert.doesNotMatch(header, /Back to Pricing/);
+    assert.match(
+        template,
+        /<BackLink href="\/pricing" label="Back to Pricing"/,
+    );
     assert.ok(
-        template.indexOf('Back to Pricing') > template.indexOf('<PageHeader'),
+        template.indexOf('Back to Pricing') < template.indexOf('<PageHeader'),
     );
     const pricingHeader = pricing.slice(
         pricing.indexOf('<PageHeader'),

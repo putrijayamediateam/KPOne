@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { PageHeader } from '@/components/ui/page-header';
@@ -130,16 +130,8 @@ const emptyDescription = computed(() =>
     <main
         class="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-4 py-6 md:px-6"
     >
-        <PageHeader title="Price history" :description="subtitle">
-            <template #actions>
-                <Button variant="outline" size="sm" as-child>
-                    <Link :href="back.href" data-action="back">
-                        <ArrowLeft class="size-4" aria-hidden="true" />
-                        {{ back.label }}
-                    </Link>
-                </Button>
-            </template>
-        </PageHeader>
+        <BackLink :href="back.href" :label="back.label" data-action="back" />
+        <PageHeader title="Price history" :description="subtitle" />
 
         <div
             v-if="!result.charge.isActive"

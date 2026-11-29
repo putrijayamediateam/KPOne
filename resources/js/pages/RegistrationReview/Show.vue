@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import {
-    ArrowLeft,
     CheckCircle2,
     LoaderCircle,
     ShieldAlert,
     UserCheck,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import RegistrationContactFields from '@/components/patient/RegistrationContactFields.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
@@ -351,12 +351,11 @@ watch(
             class="flex flex-col justify-between gap-3 md:flex-row md:items-start"
         >
             <div>
-                <Link
+                <BackLink
                     href="/registration?tab=qr-intake"
-                    class="mb-2 inline-flex items-center gap-1 text-[13px] font-medium text-link hover:underline"
-                >
-                    <ArrowLeft class="size-3.5" /> Registration · QR Intake
-                </Link>
+                    label="Registration · QR Intake"
+                    class="mb-2"
+                />
                 <p class="text-sm text-muted-foreground">
                     {{ visitOptions.branch.name }}
                 </p>
