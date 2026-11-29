@@ -44,4 +44,38 @@ class PanelInvoiceTotalsTest extends BillingTestCase
         $this->get(route('panel-invoices.index', ['panel' => 'Some Other Panel']))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('total', 0)->where('totals.invoiceTotalSen', 0)->where('totals.panelAmountSen', 0));
     }
+
+    public function test_your_downloads_lists_only_the_persons_own_exports_with_filters_and_row_count(): void
+    {
+        [, , $visit, $invoice] = $this->finalizedFixture(10000);
+        $finance = $this->actor('finance_officer');
+        $officer = $this->actor('panel_officer');
+        $other = $this->actor('panel_officer');
+        $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic Panel Downloads']);
+        DB::table('billing_approval_limits')->insert(['organisation_id' => $this->organisation->id, 'branch_id' => $this->branch->id, 'user_id' => $officer->id, 'capability' => 'panel', 'limit_sen' => 3000]);
+        $service = app(ResponsibilityService::class);
+        $this->selectBranch($finance);
+        $proposal = $service->propose($finance, $visit, $invoice->refresh(), 'panel', ['expected_branch_id' => $this->branch->id, 'lock_version' => $invoice->lock_version, 'amount_sen' => 3000, 'panel_id' => $panel->id, 'reason' => 'Synthetic panel']);
+        $this->selectBranch($officer);
+        $service->approve($officer, $visit, $invoice->refresh(), 'panel', $proposal->public_id, ['expected_branch_id' => $this->branch->id, 'lock_version' => $invoice->lock_version, 'proposal_lock_version' => $proposal->lock_version]);
+        app(PanelClaimService::class)->prepare($officer, $proposal->refresh(), ['expected_branch_id' => $this->branch->id]);
+
+        // No download yet: the list is empty.
+        $this->selectBranch($officer, $this->branch);
+        $this->get(route('panel-invoices.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('downloads', []));
+
+        // One download by this officer: one row, with the Panel, the dates and the row count (1), and no invoice data.
+        $params = ['panel' => 'Synthetic Panel Downloads'];
+        $this->get(route('panel-invoices.download', $params))->assertOk();
+        $this->get(route('panel-invoices.index', $params))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('downloads', 1)
+            ->where('downloads.0.panel', 'Synthetic Panel Downloads')
+            ->where('downloads.0.rowCount', 1)
+            ->has('downloads.0.at')
+            ->missing('downloads.0.invoiceNumber'));
+
+        // Another officer at the same branch sees none of it.
+        $this->selectBranch($other, $this->branch);
+        $this->get(route('panel-invoices.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('downloads', []));
+    }
 }

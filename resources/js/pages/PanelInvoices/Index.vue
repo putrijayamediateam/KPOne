@@ -54,6 +54,14 @@ const props = defineProps<{
         panelAmountSen: number;
         panelAdjustmentSen: number;
     };
+    // The person's own recent downloads at this branch (filters and row count only), from the audit trail.
+    downloads: {
+        panel: string;
+        from: string;
+        to: string;
+        rowCount: number;
+        at: string;
+    }[];
     currentPage: number;
     lastPage: number;
     truncated: boolean;
@@ -514,5 +522,36 @@ const canDownload = computed(() => props.ready && props.total > 0);
                 </div>
             </section>
         </template>
+        <section
+            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+            data-testid="panel-invoice-downloads"
+        >
+            <h2 class="text-lg font-semibold tracking-[-0.015em]">
+                Your downloads
+            </h2>
+            <p
+                v-if="downloads.length === 0"
+                class="text-sm text-muted-foreground"
+            >
+                No downloads yet.
+            </p>
+            <ul v-else class="divide-y text-sm">
+                <li
+                    v-for="(download, i) in downloads"
+                    :key="i"
+                    class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
+                >
+                    <span class="min-w-0 font-medium wrap-anywhere">
+                        {{ download.panel }} · {{ download.from }} to
+                        {{ download.to }}
+                    </span>
+                    <span class="text-muted-foreground tabular-nums">
+                        {{ download.rowCount.toLocaleString() }}
+                        invoice{{ download.rowCount === 1 ? '' : 's' }} ·
+                        {{ download.at }}
+                    </span>
+                </li>
+            </ul>
+        </section>
     </PageFrame>
 </template>

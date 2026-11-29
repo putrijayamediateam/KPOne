@@ -50,6 +50,7 @@ final class PanelInvoiceReportService
                 'can' => ['clinicalFilters' => $actor->can('panel.claims.clinical_filters.branch'), 'recordRemittances' => $actor->can(PanelRemittanceService::PERMISSION), 'reversePayments' => $actor->can(PanelPaymentCorrectionService::PERMISSION)],
                 'maxRows' => self::MAX_ROWS,
                 'downloadUrl' => null,
+                'downloads' => $this->ownDownloads($actor, $branch),
             ];
             if (! $filters['ready']) {
                 return $base + ['ready' => false, 'rows' => [], 'total' => 0, 'totals' => self::totals([]), 'currentPage' => 1, 'lastPage' => 1, 'truncated' => false];
@@ -67,6 +68,35 @@ final class PanelInvoiceReportService
                 'downloadUrl' => route('panel-invoices.download', $filters['query']),
             ]);
         });
+    }
+
+    /**
+     * Clean Look Stage 3: "Your downloads". The person's own recent exports at this branch, read from the audit trail
+     * the CSV already writes (filters and row count only, never the rows). Someone else's downloads are never listed.
+     *
+     * @return list<array{panel: string, from: string, to: string, rowCount: int, at: string}>
+     */
+    private function ownDownloads(User $actor, Branch $branch): array
+    {
+        return DB::table('audit_logs')
+            ->where('event', 'panel_invoices.exported')
+            ->where('actor_user_id', $actor->id)
+            ->where('organisation_id', $actor->organisation_id)
+            ->where('branch_id', $branch->id)
+            ->orderByDesc('occurred_at')->orderByDesc('id')
+            ->limit(5)
+            ->get(['metadata', 'occurred_at'])
+            ->map(function (object $row) use ($branch): array {
+                $meta = is_string($row->metadata) ? (json_decode($row->metadata, true) ?: []) : [];
+
+                return [
+                    'panel' => (string) ($meta['panel'] ?? ''),
+                    'from' => (string) ($meta['from'] ?? ''),
+                    'to' => (string) ($meta['to'] ?? ''),
+                    'rowCount' => (int) ($meta['row_count'] ?? 0),
+                    'at' => CarbonImmutable::parse((string) $row->occurred_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
+                ];
+            })->all();
     }
 
     /**
