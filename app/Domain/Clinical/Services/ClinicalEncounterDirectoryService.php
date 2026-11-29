@@ -225,7 +225,7 @@ class ClinicalEncounterDirectoryService
                 'isPrimary' => $diagnosis->is_primary,
             ])->values(),
             'navigation' => [
-                'backLabel' => $currentCare ? 'Current consultation' : 'My Queue',
+                'backLabel' => $currentCare ? 'Current consultation' : 'My queue',
                 'backUrl' => $currentCare
                     ? route('encounters.show', $currentCare->visit)
                     : route('queue.index'),
