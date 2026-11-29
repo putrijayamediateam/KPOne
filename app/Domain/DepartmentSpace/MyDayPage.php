@@ -5,7 +5,9 @@ namespace App\Domain\DepartmentSpace;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\ClinicManagementNavigation;
 use App\Domain\Approvals\ApprovalInbox;
+use App\Domain\Identity\Services\ClinicianCredentialService;
 use App\Domain\MyDay\MyRoutineService;
+use App\Domain\Queue\Display\DoctorRoomService;
 use App\Models\User;
 
 /**
@@ -24,6 +26,8 @@ final class MyDayPage
         private MyRoutineService $routine,
         private RoleNextThings $nextThings,
         private RoleHomeBranch $branchHome,
+        private DoctorRoomService $rooms,
+        private ClinicianCredentialService $clinician,
     ) {}
 
     /** @return array<string, mixed> */
@@ -56,6 +60,8 @@ final class MyDayPage
             ],
             'waiting' => $this->waiting($actor),
             'next' => $this->nextThings->for($actor),
+            'room' => $this->room($actor),
+            'mmc' => $this->clinician->ownStatus($actor),
             'heroLinks' => array_map(static fn (array $l): array => ['title' => $l['title'], 'href' => $l['href']], $hero),
             'forYou' => $this->forYou($actor, $me),
             'branchToday' => $this->branchHome->today($actor),
@@ -182,5 +188,22 @@ final class MyDayPage
         }
 
         return array_slice($items, 0, 5);
+    }
+
+    /**
+     * "My room today": the consultation room the doctor is in today, from the same rule the Queue board uses (their own pick, else
+     * today's approved roster). Only for someone who may choose a room; `name` is null when none is set yet.
+     *
+     * @return array{name: string|null, source: string|null, href: string}|null
+     */
+    private function room(User $actor): ?array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        if ($branch === null || ! $actor->can(DoctorRoomService::PERMISSION)) {
+            return null;
+        }
+        $current = $this->rooms->resolve($actor->id, $branch, $this->rooms->operationalDate($branch));
+
+        return ['name' => $current['room']?->name, 'source' => $current['source'], 'href' => route('queue.index', absolute: false)];
     }
 }
