@@ -395,7 +395,9 @@ const confirmDeactivate = () => {
                                 <tr
                                     class="border-b text-xs text-muted-foreground"
                                 >
-                                    <th class="py-2 pr-3 font-medium">Code</th>
+                                    <th class="py-2 pr-3 pl-3 font-medium">
+                                        Code
+                                    </th>
                                     <th class="py-2 pr-3 font-medium">Name</th>
                                     <th class="py-2 pr-3 font-medium">
                                         Classification
@@ -421,7 +423,9 @@ const confirmDeactivate = () => {
                                     "
                                     class="border-b last:border-0"
                                 >
-                                    <td class="py-3 pr-3 font-mono text-xs">
+                                    <td
+                                        class="py-3 pr-3 pl-3 font-mono text-xs"
+                                    >
                                         {{ method.code }}
                                     </td>
                                     <td class="py-3 pr-3">
