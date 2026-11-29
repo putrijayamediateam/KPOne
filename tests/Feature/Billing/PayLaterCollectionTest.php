@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Domain\Access\StaffAccessService;
 use App\Domain\Clinical\Services\CompleteConsultationService;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Organisation;
@@ -141,6 +142,30 @@ class PayLaterCollectionTest extends BillingTestCase
         $this->selectBranch($foreign, $foreignBranch);
         $this->get(route('billing.pay-later-collections'))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('collections.branch', 'Synthetic foreign branch')->where('collections.all.count', 0)->count('collections.data', 0));
+    }
+
+    /** CL3 (demo BillsToCollect detail): beside the rows, each bill's doctor, who approved the pay later, and the money received so far. */
+    public function test_details_beside_the_rows_give_the_doctor_the_approver_by_the_staff_rule_and_the_money_received_so_far(): void
+    {
+        $f = $this->collectionFixture();
+        $doctor = $this->doctor->name;
+
+        // Hand check: the overdue RM 40.00 bill has RM 30.00 pay later and nothing paid yet (0 sen); the partial bill was
+        // paid RM 25.00 at the counter (RM 20.00 due now, then RM 5.00 off its RM 20.00 pay later): 2,500 sen received.
+        // The approver follows the staff-directory rule (StaffAccessService::visibleUsers): a CA of the same branch sees
+        // the CA Supervisor's name; someone the viewer may not see reads "Staff member".
+        $this->selectBranch($this->ca);
+        $this->assertTrue(app(StaffAccessService::class)->canView($this->ca, $this->supervisor));
+        $before = $this->financialRows();
+        $this->get(route('billing.pay-later-collections'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where("collections.details.{$f['overdue']->visit_number}", ['doctor' => $doctor, 'paidSen' => 0, 'approvedBy' => $this->supervisor->name])
+            ->where("collections.details.{$f['partial']->visit_number}", ['doctor' => $doctor, 'paidSen' => 2500, 'approvedBy' => $this->supervisor->name]));
+        $this->assertSame($before, $this->financialRows(), 'reading the list changes nothing');
+        // Another branch sees none of these details.
+        $puchong = Branch::query()->where('organisation_id', $this->branch->organisation_id)->where('code', 'PUCHONG')->firstOrFail();
+        $other = $this->actor('ca', $puchong);
+        $this->selectBranch($other, $puchong);
+        $this->get(route('billing.pay-later-collections'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('collections.details', []));
     }
 
     /**

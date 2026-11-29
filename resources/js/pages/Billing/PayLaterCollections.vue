@@ -30,6 +30,15 @@ const props = defineProps<{
         payLaterDue?: Record<string, string>;
         /** BIL-26: visit numbers on this page whose invoice must be reviewed before settlement. */
         reviewRequired?: string[];
+        // CL3 (demo BillsToCollect detail): beside the rows, by visit number.
+        details?: Record<
+            string,
+            {
+                doctor: string | null;
+                approvedBy: string | null;
+                paidSen: number;
+            }
+        >;
         data: Array<{
             patientName: string;
             patientNumber: string;
@@ -47,6 +56,8 @@ const props = defineProps<{
 }>();
 
 // BIL-23: money due now on a completed visit (after a receipt correction) and what the bill still owes in all.
+const detailOf = (row: { visitNumber: string }) =>
+    props.collections.details?.[row.visitNumber];
 const dueNowOf = (row: { visitNumber: string }) =>
     props.collections.dueNow?.[row.visitNumber] ?? 0;
 const owedOf = (row: { visitNumber: string; remainingSen: number }) =>
@@ -282,6 +293,29 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                             }}
                         </dd>
                     </div>
+                    <div
+                        v-if="detailOf(row)?.approvedBy"
+                        class="flex flex-wrap justify-between gap-x-3"
+                    >
+                        <dt class="text-muted-foreground">Approved by</dt>
+                        <dd>{{ detailOf(row)?.approvedBy }}</dd>
+                    </div>
+                    <div
+                        v-if="detailOf(row)?.doctor"
+                        class="flex flex-wrap justify-between gap-x-3"
+                    >
+                        <dt class="text-muted-foreground">Doctor</dt>
+                        <dd>{{ detailOf(row)?.doctor }}</dd>
+                    </div>
+                    <div
+                        v-if="detailOf(row)"
+                        class="flex flex-wrap justify-between gap-x-3"
+                    >
+                        <dt class="text-muted-foreground">Paid so far</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(detailOf(row)?.paidSen ?? 0) }}
+                        </dd>
+                    </div>
                 </dl>
                 <ActionLink
                     :href="row.url"
@@ -341,6 +375,11 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                                 class="block font-mono text-xs text-muted-foreground"
                                 >{{ row.invoiceNumber }}</span
                             >
+                            <span
+                                v-if="detailOf(row)?.doctor"
+                                class="block text-xs text-muted-foreground"
+                                >{{ detailOf(row)?.doctor }}</span
+                            >
                         </td>
                         <td class="whitespace-nowrap">{{ row.visitDate }}</td>
                         <td class="whitespace-nowrap">
@@ -362,6 +401,12 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                             {{
                                 row.approvedSen > 0 ? myr(row.approvedSen) : '–'
                             }}
+                            <span
+                                v-if="detailOf(row)?.approvedBy"
+                                class="block text-xs whitespace-normal text-muted-foreground"
+                                >Approved by
+                                {{ detailOf(row)?.approvedBy }}</span
+                            >
                         </td>
                         <td class="text-right whitespace-nowrap tabular-nums">
                             {{
@@ -404,6 +449,12 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                                     before collecting.</span
                                 >
                             </span>
+                            <span
+                                v-if="detailOf(row)"
+                                class="block text-xs font-normal text-muted-foreground"
+                                >Paid so far
+                                {{ myr(detailOf(row)?.paidSen ?? 0) }}</span
+                            >
                         </td>
                         <td class="text-right">
                             <ActionLink
