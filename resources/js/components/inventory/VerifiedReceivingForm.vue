@@ -363,7 +363,7 @@ watch(
                         >
                         <button
                             type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                            class="inline-flex min-h-11 items-center justify-center self-end rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
                             :disabled="line.lots.length === 1"
                             @click="line.lots.splice(number, 1)"
                         >
