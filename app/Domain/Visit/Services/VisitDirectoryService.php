@@ -17,6 +17,7 @@ use App\Domain\Patient\Services\PatientIdentityService;
 use App\Domain\Patient\Services\PublicIntakeReviewService;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
 use App\Domain\Queue\Display\DoctorRoomService;
+use App\Domain\Queue\Models\BranchRoom;
 use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Policies\QueueEntryPolicy;
@@ -161,11 +162,13 @@ class VisitDirectoryService
         // Room N". It is the room Call In itself resolves (DoctorRoomService::roomFor), looked up once per distinct
         // doctor on this page, never per row. Read-only; a doctor with no room gets null and the action stays "Call In".
         $rooms = app(DoctorRoomService::class);
-        $roomNames = $paginator->getCollection()
+        $waitingDoctorIds = $paginator->getCollection()
             ->filter(fn (Visit $visit): bool => $visit->assigned_doctor_user_id !== null
                 && $visit->queueEntry?->status === QueueEntry::STATUS_WAITING)
-            ->pluck('assigned_doctor_user_id')->unique()->values()
-            ->mapWithKeys(fn ($doctorId): array => [(int) $doctorId => $rooms->roomFor((int) $doctorId, $branch, $rooms->operationalDate($branch))?->name]);
+            ->pluck('assigned_doctor_user_id')->map(fn ($id): int => (int) $id)->unique()->values()->all();
+        $waitingDoctorIds = array_values($waitingDoctorIds);
+        $roomNames = collect($rooms->roomsFor($waitingDoctorIds, $branch, $rooms->operationalDate($branch)))
+            ->map(fn (?BranchRoom $room): ?string => $room?->name);
 
         return [
             'data' => $paginator->getCollection()

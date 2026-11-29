@@ -95,4 +95,40 @@ class BoardCallRoomTest extends QueueTestCase
         $this->assertCount(4, $rows->where('callRoom', 'Room 3'));
         $this->assertSame(1, $assignmentQueries);
     }
+
+    public function test_the_batch_lookup_equals_the_single_lookup_and_costs_the_same_for_one_doctor_or_many(): void
+    {
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $room = app(QueueDisplayAdministrationService::class)->createRoom($supervisor, $this->branch, [
+            'kind' => 'consultation', 'name' => 'Room 4', 'sort_order' => 1,
+        ]);
+        $doctors = [$this->doctor(), $this->doctor(), $this->doctor(), $this->doctor()];
+        app(DoctorRoomService::class)->select($doctors[0], $room->id, $this->branch->id);
+        app(DoctorRoomService::class)->select($doctors[2], $room->id, $this->branch->id);
+        $service = app(DoctorRoomService::class);
+        $date = $service->operationalDate($this->branch);
+        $ids = array_map(fn ($doctor): int => $doctor->id, $doctors);
+
+        // Call In asks one doctor; the board asks everyone at once: the answers must be identical.
+        $many = $service->roomsFor($ids, $this->branch, $date);
+        foreach ($ids as $id) {
+            $this->assertSame($service->roomFor($id, $this->branch, $date)?->id, $many[$id]?->id);
+        }
+        $this->assertSame($room->id, $many[$ids[0]]->id);
+        $this->assertNull($many[$ids[1]]);
+        $this->assertSame($room->id, $many[$ids[2]]->id);
+
+        $count = function (array $who) use ($service, $date): int {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $service->roomsFor($who, $this->branch, $date);
+            $n = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $n;
+        };
+        $service->roomsFor($ids, $this->branch, $date); // warm
+        $this->assertSame($count([$ids[0]]), $count($ids));
+    }
 }
