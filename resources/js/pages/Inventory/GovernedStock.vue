@@ -689,7 +689,8 @@ const differences = computed(() =>
                         Cases and next action
                     </h2>
                     <p class="text-[12.5px] text-muted-foreground">
-                        {{ stock.cases.total }} cases · Page
+                        {{ stock.cases.total }}
+                        {{ stock.cases.total === 1 ? 'case' : 'cases' }} · Page
                         {{ stock.cases.page }} of {{ stock.cases.lastPage }} ·
                         25 per page.
                     </p>
@@ -843,8 +844,9 @@ const differences = computed(() =>
                         }}
                     </h2>
                     <p class="text-[12.5px] text-muted-foreground">
-                        {{ stock.targets.total }} targets · Page
-                        {{ stock.targets.page }} of
+                        {{ stock.targets.total }}
+                        {{ stock.targets.total === 1 ? 'target' : 'targets' }} ·
+                        Page {{ stock.targets.page }} of
                         {{ stock.targets.lastPage }} · 25 per page. Search finds
                         targets beyond this page.
                     </p>
