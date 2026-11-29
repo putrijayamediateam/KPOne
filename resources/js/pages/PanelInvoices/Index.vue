@@ -196,18 +196,6 @@ const canDownload = computed(() => props.ready && props.total > 0);
                 <Button type="button" variant="outline" @click="reset">
                     Reset filters
                 </Button>
-                <div class="ml-auto">
-                    <Button
-                        v-if="canDownload && downloadUrl"
-                        as-child
-                        variant="outline"
-                    >
-                        <a :href="downloadUrl" download>Download CSV</a>
-                    </Button>
-                    <Button v-else type="button" variant="outline" disabled
-                        >Download CSV</Button
-                    >
-                </div>
             </div>
         </form>
 
@@ -224,188 +212,218 @@ const canDownload = computed(() => props.ready && props.total > 0);
             </p>
         </div>
         <template v-else>
-            <p
-                v-if="truncated"
-                class="rounded-lg border bg-warning-wash p-3 text-sm text-warning"
+            <section
+                class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
             >
-                Only the first {{ maxRows.toLocaleString() }} invoices are shown
-                and downloaded. Narrow the date range to see the rest.
-            </p>
-            <div
-                v-if="rows.length === 0"
-                class="rounded-[14px] bg-card p-8 text-center text-sm text-muted-foreground shadow-card"
-            >
-                No invoices match these filters.
-            </div>
-            <ul
-                v-else
-                class="grid gap-3 md:grid-cols-2 lg:hidden"
-                data-testid="panel-invoice-cards"
-            >
-                <li
-                    v-for="row in rows"
-                    :key="row.invoiceNumber"
-                    class="min-w-0 rounded-[14px] border bg-card p-4 text-sm shadow-card"
-                >
-                    <div class="flex min-w-0 items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="font-medium wrap-anywhere">
-                                {{ row.patientName }}
-                            </p>
-                            <p class="text-xs text-muted-foreground">
-                                {{ row.visitDate }} · {{ row.visitTime }}
-                            </p>
-                        </div>
-                        <span class="shrink-0 font-mono text-xs">{{
-                            row.invoiceNumber
-                        }}</span>
-                    </div>
-                    <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
-                        <div class="min-w-0">
-                            <dt class="text-xs text-muted-foreground">
-                                Member reference
-                            </dt>
-                            <dd class="wrap-anywhere">
-                                {{ row.memberReference || 'N/A' }}
-                            </dd>
-                        </div>
-                        <div class="min-w-0">
-                            <dt class="text-xs text-muted-foreground">Visit</dt>
-                            <dd class="wrap-anywhere">
-                                {{ row.visitNumber }} · {{ row.visitType }}
-                            </dd>
-                        </div>
-                        <div class="min-w-0">
-                            <dt class="text-xs text-muted-foreground">
-                                Doctor
-                            </dt>
-                            <dd class="wrap-anywhere">
-                                {{ row.doctorName || '—' }}
-                            </dd>
-                        </div>
-                        <div class="min-w-0">
-                            <dt class="text-xs text-muted-foreground">Claim</dt>
-                            <dd class="wrap-anywhere">
-                                {{ claimLabel(row) }}
-                            </dd>
-                        </div>
-                        <div class="min-w-0">
-                            <dt class="text-xs text-muted-foreground">
-                                Invoice total
-                            </dt>
-                            <dd class="tabular-nums">
-                                {{ myr(row.invoiceTotalSen) }}
-                            </dd>
-                        </div>
-                        <div class="min-w-0">
-                            <dt class="text-xs text-muted-foreground">
-                                Panel amount
-                            </dt>
-                            <dd class="font-medium tabular-nums">
-                                {{ myr(row.panelAmountSen) }}
-                            </dd>
-                        </div>
-                        <div class="col-span-2 min-w-0">
-                            <dt class="text-xs text-muted-foreground">
-                                Panel adjustment (included in Panel amount)
-                            </dt>
-                            <dd class="tabular-nums">
-                                {{ adjustment(row.panelAdjustmentSen) }}
-                            </dd>
-                        </div>
-                    </dl>
-                </li>
-            </ul>
-            <div
-                v-if="rows.length > 0"
-                class="hidden overflow-x-auto rounded-xl border bg-card lg:block"
-            >
-                <table class="w-full min-w-[1000px] text-left text-sm">
-                    <thead>
-                        <tr class="border-b text-xs text-muted-foreground">
-                            <th class="p-3 font-medium">Invoice</th>
-                            <th class="p-3 font-medium">Visit</th>
-                            <th class="p-3 font-medium">Patient</th>
-                            <th class="p-3 font-medium">Member reference</th>
-                            <th class="p-3 font-medium">Doctor</th>
-                            <th class="p-3 font-medium">Type</th>
-                            <th class="p-3 text-right font-medium">
-                                Invoice total
-                            </th>
-                            <th class="p-3 text-right font-medium">
-                                Panel amount
-                            </th>
-                            <th class="p-3 text-right font-medium">
-                                Panel adjustment (included in Panel amount)
-                            </th>
-                            <th class="p-3 font-medium">Claim</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="row in rows"
-                            :key="row.invoiceNumber"
-                            class="border-b last:border-0"
+                <div class="flex flex-wrap items-center gap-3">
+                    <h2 class="text-lg font-semibold tracking-[-0.015em]">
+                        Panel invoices
+                    </h2>
+                    <div class="ml-auto">
+                        <Button
+                            v-if="canDownload && downloadUrl"
+                            as-child
+                            variant="outline"
                         >
-                            <td class="p-3 font-mono text-xs">
-                                {{ row.invoiceNumber }}
-                            </td>
-                            <td class="p-3">
-                                {{ row.visitDate }}
-                                <div class="text-xs text-muted-foreground">
-                                    {{ row.visitTime }} · {{ row.visitNumber }}
-                                </div>
-                            </td>
-                            <td class="p-3">{{ row.patientName }}</td>
-                            <td class="p-3">
-                                {{ row.memberReference || 'N/A' }}
-                            </td>
-                            <td class="p-3">{{ row.doctorName || '—' }}</td>
-                            <td class="p-3">{{ row.visitType }}</td>
-                            <td class="p-3 text-right tabular-nums">
-                                {{ myr(row.invoiceTotalSen) }}
-                            </td>
-                            <td class="p-3 text-right tabular-nums">
-                                {{ myr(row.panelAmountSen) }}
-                            </td>
-                            <td class="p-3 text-right tabular-nums">
-                                {{
-                                    row.panelAdjustmentSen === 0
-                                        ? myr(0)
-                                        : `${row.panelAdjustmentSen > 0 ? '+' : '−'}${myr(Math.abs(row.panelAdjustmentSen))}`
-                                }}
-                            </td>
-                            <td class="p-3">{{ claimLabel(row) }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="flex items-center justify-between text-sm">
-                <span class="text-muted-foreground">
-                    {{ total.toLocaleString() }} invoice{{
-                        total === 1 ? '' : 's'
-                    }}
-                </span>
-                <div v-if="lastPage > 1" class="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        :disabled="currentPage <= 1"
-                        @click="search(currentPage - 1)"
-                    >
-                        Previous
-                    </Button>
-                    <span>{{ currentPage }} / {{ lastPage }}</span>
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        :disabled="currentPage >= lastPage"
-                        @click="search(currentPage + 1)"
-                    >
-                        Next
-                    </Button>
+                            <a :href="downloadUrl" download>Download CSV</a>
+                        </Button>
+                        <Button v-else type="button" variant="outline" disabled
+                            >Download CSV</Button
+                        >
+                    </div>
                 </div>
-            </div>
+                <p
+                    v-if="truncated"
+                    class="rounded-lg border bg-warning-wash p-3 text-sm text-warning"
+                >
+                    Only the first {{ maxRows.toLocaleString() }} invoices are
+                    shown and downloaded. Narrow the date range to see the rest.
+                </p>
+                <div
+                    v-if="rows.length === 0"
+                    class="rounded-[14px] bg-card p-8 text-center text-sm text-muted-foreground shadow-card"
+                >
+                    No invoices match these filters.
+                </div>
+                <ul
+                    v-else
+                    class="grid gap-3 md:grid-cols-2 lg:hidden"
+                    data-testid="panel-invoice-cards"
+                >
+                    <li
+                        v-for="row in rows"
+                        :key="row.invoiceNumber"
+                        class="min-w-0 rounded-[14px] border bg-card p-4 text-sm shadow-card"
+                    >
+                        <div
+                            class="flex min-w-0 items-start justify-between gap-3"
+                        >
+                            <div class="min-w-0">
+                                <p class="font-medium wrap-anywhere">
+                                    {{ row.patientName }}
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ row.visitDate }} · {{ row.visitTime }}
+                                </p>
+                            </div>
+                            <span class="shrink-0 font-mono text-xs">{{
+                                row.invoiceNumber
+                            }}</span>
+                        </div>
+                        <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-2">
+                            <div class="min-w-0">
+                                <dt class="text-xs text-muted-foreground">
+                                    Member reference
+                                </dt>
+                                <dd class="wrap-anywhere">
+                                    {{ row.memberReference || 'N/A' }}
+                                </dd>
+                            </div>
+                            <div class="min-w-0">
+                                <dt class="text-xs text-muted-foreground">
+                                    Visit
+                                </dt>
+                                <dd class="wrap-anywhere">
+                                    {{ row.visitNumber }} · {{ row.visitType }}
+                                </dd>
+                            </div>
+                            <div class="min-w-0">
+                                <dt class="text-xs text-muted-foreground">
+                                    Doctor
+                                </dt>
+                                <dd class="wrap-anywhere">
+                                    {{ row.doctorName || '—' }}
+                                </dd>
+                            </div>
+                            <div class="min-w-0">
+                                <dt class="text-xs text-muted-foreground">
+                                    Claim
+                                </dt>
+                                <dd class="wrap-anywhere">
+                                    {{ claimLabel(row) }}
+                                </dd>
+                            </div>
+                            <div class="min-w-0">
+                                <dt class="text-xs text-muted-foreground">
+                                    Invoice total
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{ myr(row.invoiceTotalSen) }}
+                                </dd>
+                            </div>
+                            <div class="min-w-0">
+                                <dt class="text-xs text-muted-foreground">
+                                    Panel amount
+                                </dt>
+                                <dd class="font-medium tabular-nums">
+                                    {{ myr(row.panelAmountSen) }}
+                                </dd>
+                            </div>
+                            <div class="col-span-2 min-w-0">
+                                <dt class="text-xs text-muted-foreground">
+                                    Panel adjustment (included in Panel amount)
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{ adjustment(row.panelAdjustmentSen) }}
+                                </dd>
+                            </div>
+                        </dl>
+                    </li>
+                </ul>
+                <div
+                    v-if="rows.length > 0"
+                    class="hidden overflow-x-auto rounded-xl border bg-card lg:block"
+                >
+                    <table class="w-full min-w-[1000px] text-left text-sm">
+                        <thead>
+                            <tr class="border-b text-xs text-muted-foreground">
+                                <th class="p-3 font-medium">Invoice</th>
+                                <th class="p-3 font-medium">Visit</th>
+                                <th class="p-3 font-medium">Patient</th>
+                                <th class="p-3 font-medium">
+                                    Member reference
+                                </th>
+                                <th class="p-3 font-medium">Doctor</th>
+                                <th class="p-3 font-medium">Type</th>
+                                <th class="p-3 text-right font-medium">
+                                    Invoice total
+                                </th>
+                                <th class="p-3 text-right font-medium">
+                                    Panel amount
+                                </th>
+                                <th class="p-3 text-right font-medium">
+                                    Panel adjustment (included in Panel amount)
+                                </th>
+                                <th class="p-3 font-medium">Claim</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in rows"
+                                :key="row.invoiceNumber"
+                                class="border-b last:border-0"
+                            >
+                                <td class="p-3 font-mono text-xs">
+                                    {{ row.invoiceNumber }}
+                                </td>
+                                <td class="p-3">
+                                    {{ row.visitDate }}
+                                    <div class="text-xs text-muted-foreground">
+                                        {{ row.visitTime }} ·
+                                        {{ row.visitNumber }}
+                                    </div>
+                                </td>
+                                <td class="p-3">{{ row.patientName }}</td>
+                                <td class="p-3">
+                                    {{ row.memberReference || 'N/A' }}
+                                </td>
+                                <td class="p-3">{{ row.doctorName || '—' }}</td>
+                                <td class="p-3">{{ row.visitType }}</td>
+                                <td class="p-3 text-right tabular-nums">
+                                    {{ myr(row.invoiceTotalSen) }}
+                                </td>
+                                <td class="p-3 text-right tabular-nums">
+                                    {{ myr(row.panelAmountSen) }}
+                                </td>
+                                <td class="p-3 text-right tabular-nums">
+                                    {{
+                                        row.panelAdjustmentSen === 0
+                                            ? myr(0)
+                                            : `${row.panelAdjustmentSen > 0 ? '+' : '−'}${myr(Math.abs(row.panelAdjustmentSen))}`
+                                    }}
+                                </td>
+                                <td class="p-3">{{ claimLabel(row) }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="flex items-center justify-between text-sm">
+                    <span class="text-muted-foreground">
+                        {{ total.toLocaleString() }} invoice{{
+                            total === 1 ? '' : 's'
+                        }}
+                    </span>
+                    <div v-if="lastPage > 1" class="flex items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :disabled="currentPage <= 1"
+                            @click="search(currentPage - 1)"
+                        >
+                            Previous
+                        </Button>
+                        <span>{{ currentPage }} / {{ lastPage }}</span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :disabled="currentPage >= lastPage"
+                            @click="search(currentPage + 1)"
+                        >
+                            Next
+                        </Button>
+                    </div>
+                </div>
+            </section>
         </template>
     </PageFrame>
 </template>
