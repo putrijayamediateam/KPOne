@@ -10,8 +10,9 @@ const scan = readFileSync(
     'utf8',
 );
 
-// Daniel: a page with a solid main action beside the scanner can show "Look up" as outline. The default stays solid.
-test('ScanInput: Look up takes an optional outline variant, solid by default', () => {
+// Daniel: "Look up" is outline, so it never competes with a page's main action. CL3 (29 Nov, Daniel and the
+// coordinator): the default changed from solid to outline, once, in this shared component.
+test('ScanInput: Look up is outline by default and still takes a variant', () => {
     assert.match(scan, /lookupVariant\?: 'default' \| 'outline';/);
-    assert.match(scan, /:variant="lookupVariant \?\? 'default'"/);
+    assert.match(scan, /:variant="lookupVariant \?\? 'outline'"/);
 });

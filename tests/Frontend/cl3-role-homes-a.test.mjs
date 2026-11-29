@@ -37,7 +37,6 @@ test('each branch tile and watch row is built from a figure the server already c
         'patientsToday',
         'averageWait',
         'cashYesterday',
-        'lowStock',
         'staffOnShift',
         'notReady',
     ]) {
@@ -55,4 +54,53 @@ test('the approvals count is shown once: the strip tile and Waiting for me give 
     );
     assert.match(desk, /href="\/approvals"/);
     assert.match(desk, /Open Approvals &amp; tasks/);
+});
+
+const live = readFileSync('resources/js/composables/useLiveRefresh.ts', 'utf8');
+const guard = readFileSync('resources/js/lib/liveRefreshGuard.ts', 'utf8');
+const meHome = readFileSync(
+    'resources/js/components/spaces/MeHome.vue',
+    'utf8',
+);
+
+test('role homes B: My day refreshes itself about every 10 seconds with the Registration board care', () => {
+    assert.match(page, /useLiveRefresh\(\[/);
+    assert.doesNotMatch(page, /<SpaceAsOf/);
+    assert.match(live, /PERIOD = 10_000/);
+    assert.match(live, /document\.hidden/);
+    assert.match(guard, /role="menu"/);
+    assert.match(guard, /input, textarea, select/);
+    assert.match(live, /Math\.min\(60_000/);
+    assert.match(live, /MAX_FAILURES = 3/);
+    assert.match(live, /Live refresh paused/);
+});
+
+test('role homes B: hero links with arrows, the For you card and the Apply word on the leave tile', () => {
+    assert.match(page, /props\.heroLinks\.length \? props\.heroLinks/);
+    assert.match(page, /day-pill-arrow/);
+    assert.match(page, /data-test="day-for-you"/);
+    assert.match(meHome, /data-test="me-tile-action"/);
+});
+
+test('role homes B: a refresh that Inertia cancels is not counted as a failure', () => {
+    assert.match(live, /onCancel: \(\) => \{\s*cancelled = true;/);
+    assert.match(live, /if \(cancelled\) \{[\s\S]*?\} else if \(succeeded\)/);
+    assert.match(
+        live,
+        /\} else if \(succeeded\) \{[\s\S]*?\} else \{[\s\S]*?failures/,
+    );
+});
+
+test('Daniel on #1484: the money card is Branch money and stock, amber figures carry a word, and stock is counted in one place', () => {
+    assert.match(page, /Branch money and stock/);
+    assert.doesNotMatch(page, /Branch money and targets/);
+    assert.match(page, /item\$\{m\.reorder\.count === 1 \? '' : 's'\}/);
+    assert.match(page, /batch\$\{m\.expiring\.count === 1 \? '' : 'es'\}/);
+    assert.match(page, /label: 'Cash difference this month'/);
+    // Branch watch no longer has its own low stock row (the card carries the stock figures from one rule).
+    const watch = page.slice(
+        page.indexOf('const watchRows'),
+        page.indexOf('// Three quick links'),
+    );
+    assert.doesNotMatch(watch, /lowStock|Low stock/);
 });

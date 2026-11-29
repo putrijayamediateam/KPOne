@@ -49,6 +49,8 @@ final class StockHealthService
             'days' => ['nullable', 'integer', 'in:'.implode(',', self::PERIODS)],
             'q' => ['nullable', 'string', 'max:100'],
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
+            // CL3 (demo tiles as filters): one of the three summary groups, across every page.
+            'show' => ['nullable', 'string', 'in:no_use,slow,expiry_loss'],
         ])->validate();
         $days = (int) ($data['days'] ?? self::DEFAULT_PERIOD);
         $organisationId = (int) $actor->organisation_id;
@@ -78,8 +80,9 @@ final class StockHealthService
             // Whole days of usable stock at the period's average daily use, rounded down.
             $daysOnHand = $usedMilli === 0 ? null : intdiv($usableNow * $days, $usedMilli);
             $noUse = $usedMilli === 0 && $usableNow > 0;
+            $slow = $daysOnHand !== null && $daysOnHand > self::SLOW_DAYS;
             $summary['noUse'] += $noUse ? 1 : 0;
-            $summary['slow'] += $daysOnHand !== null && $daysOnHand > self::SLOW_DAYS ? 1 : 0;
+            $summary['slow'] += $slow ? 1 : 0;
             $summary['expiryLoss'] += $expiredMilli > 0 ? 1 : 0;
             $rows[] = [
                 'key' => $key,
@@ -94,6 +97,8 @@ final class StockHealthService
                 'averageOnHand' => StockUnitQuantity::format($average),
                 'daysOnHand' => $daysOnHand,
                 'noUse' => $noUse,
+                'slow' => $slow,
+                'expiryLoss' => $expiredMilli > 0,
                 // Two decimals, rounded down, as a string so the browser never does the arithmetic.
                 'turnover' => $average === 0 ? null : $this->ratio($usedMilli, $average, 100),
                 'expired' => StockUnitQuantity::format($expiredMilli),
@@ -106,6 +111,12 @@ final class StockHealthService
         if ($needle !== '') {
             $rows = array_values(array_filter($rows, fn (array $row): bool => str_contains(mb_strtolower($row['skuCode'].' '.$row['itemName'].' '.$row['location'].' '.$row['locationCode']), $needle)));
         }
+        // CL3: the chosen summary group, by the same rule as its count.
+        $show = $data['show'] ?? null;
+        if ($show !== null) {
+            $flag = ['no_use' => 'noUse', 'slow' => 'slow', 'expiry_loss' => 'expiryLoss'][$show];
+            $rows = array_values(array_filter($rows, fn (array $row): bool => $row[$flag]));
+        }
         // Stock nobody used first, then the most days on hand, then by code and location.
         usort($rows, fn (array $a, array $b): int => [$b['noUse'], $b['daysOnHand'] ?? -1, $a['skuCode'], $a['location']] <=> [$a['noUse'], $a['daysOnHand'] ?? -1, $b['skuCode'], $b['location']]);
 
@@ -117,7 +128,7 @@ final class StockHealthService
             'branchName' => $branch->name,
             'periods' => self::PERIODS,
             'slowDays' => self::SLOW_DAYS,
-            'filters' => ['days' => $days, 'q' => $data['q'] ?? ''],
+            'filters' => ['days' => $days, 'q' => $data['q'] ?? '', 'show' => $show],
             'summary' => $summary,
             'rows' => array_slice($rows, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
             'page' => $page,

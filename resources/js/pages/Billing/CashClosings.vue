@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import { formatDate } from '@/lib/presentation';
 import { myr } from '@/types/billing';
 
@@ -18,6 +19,8 @@ type Closing = {
     countedCashSen: number;
     varianceSen: number;
     varianceReason: string | null;
+    varianceReasonCode?: string | null;
+    note?: string | null;
     countedBy: string;
     countedAt: string;
     state: 'waiting' | 'approved' | 'returned' | 'replaced';
@@ -28,6 +31,14 @@ type Closing = {
     canApproveNow: boolean;
     countedByYou: boolean;
 };
+
+type DayStatus =
+    | 'approved'
+    | 'waiting'
+    | 'returned'
+    | 'not_counted'
+    | 'open'
+    | 'before_start';
 
 const props = defineProps<{
     cashClosing: {
@@ -43,6 +54,18 @@ const props = defineProps<{
         locked?: boolean;
         can: { count: boolean; approve: boolean };
         closings: Closing[];
+        // CL3 (owner approval 29 Nov 2026): the fixed reasons for a difference.
+        reasons?: Array<{ code: string; label: string }>;
+    };
+    // CL3 (demo CashClosing): the month's days, newest first, by the month view's rule.
+    cashClosingDays?: {
+        month: string;
+        rows: Array<{
+            date: string;
+            status: DayStatus;
+            differenceSen: number | null;
+            changed: boolean;
+        }>;
     };
 }>();
 
@@ -58,6 +81,8 @@ const form = useForm({
     business_date: props.cashClosing.businessDate,
     counted_cash: '',
     variance_reason: '',
+    variance_reason_code: '',
+    note: '',
     idempotency_key: crypto.randomUUID(),
 });
 
@@ -85,11 +110,55 @@ const difference = computed(() => {
 const signed = (sen: number) =>
     sen === 0 ? myr(0) : `${myr(Math.abs(sen))} ${sen < 0 ? 'short' : 'over'}`;
 
+// The month page's own labels and tones (CashClosingMonth), so both pages read the same.
+const dayStatus: Record<
+    DayStatus,
+    { label: string; tone: 'success' | 'warning' | 'danger' | 'neutral' }
+> = {
+    approved: { label: 'Approved', tone: 'success' },
+    waiting: { label: 'Waiting for approval', tone: 'warning' },
+    returned: { label: 'Returned', tone: 'danger' },
+    not_counted: { label: 'Not counted', tone: 'danger' },
+    open: { label: 'Open', tone: 'neutral' },
+    before_start: { label: 'Not in use yet', tone: 'neutral' },
+};
+const asUtcDate = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+
+    return new Date(Date.UTC(y, m - 1, d));
+};
+const dayLabel = (iso: string) =>
+    asUtcDate(iso).toLocaleDateString('en-GB', {
+        weekday: 'short',
+        day: 'numeric',
+        timeZone: 'UTC',
+    });
+const daysTitle = computed(() =>
+    props.cashClosingDays
+        ? asUtcDate(`${props.cashClosingDays.month}-01`).toLocaleDateString(
+              'en-GB',
+              { month: 'long', year: 'numeric', timeZone: 'UTC' },
+          )
+        : '',
+);
+// Days before cash closing started were never due: the month view still lists them; this short list leaves them out.
+const dayRows = computed(() =>
+    (props.cashClosingDays?.rows ?? []).filter(
+        (row) => row.status !== 'before_start',
+    ),
+);
+const dayDifference = (sen: number | null) =>
+    sen === null
+        ? '—'
+        : sen === 0
+          ? 'Matches'
+          : `${myr(Math.abs(sen))} ${sen < 0 ? 'short' : 'over'}`;
+
 const statusText = computed(
     () =>
         ({
             not_counted: 'Not counted yet',
-            waiting: 'Counted, waiting for approval',
+            waiting: 'Waiting for approval',
             returned: 'Returned, count again',
             approved: 'Closed and approved',
         })[day.value.status],
@@ -114,11 +183,18 @@ const recordCount = () =>
             ...data,
             counted_cash: data.counted_cash.trim(),
             variance_reason: data.variance_reason.trim() || null,
+            variance_reason_code: data.variance_reason_code || null,
+            note: data.note.trim() || null,
         }))
         .post('/cash-closings', {
             preserveScroll: true,
             onSuccess: () => {
-                form.reset('counted_cash', 'variance_reason');
+                form.reset(
+                    'counted_cash',
+                    'variance_reason',
+                    'variance_reason_code',
+                    'note',
+                );
                 form.idempotency_key = crypto.randomUUID();
             },
         });
@@ -171,10 +247,13 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
 
         <!-- CL3 (demo CashClosing): the day on the left, the count in the middle, the counts and decisions on the right. -->
         <div
-            class="grid items-start gap-4 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,340px)]"
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)_minmax(0,340px)]"
             data-testid="cash-columns"
         >
-            <aside class="grid gap-4" data-testid="cash-left">
+            <aside
+                class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"
+                data-testid="cash-left"
+            >
                 <section class="grid gap-3 rounded-xl border bg-card p-4">
                     <form
                         class="flex flex-wrap items-end gap-2"
@@ -214,15 +293,21 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                         class="w-full"
                         :message="errors.business_date"
                     />
-                    <p
+                    <div
                         v-if="day.status === 'waiting'"
-                        class="w-full text-sm text-warning-strong"
+                        class="w-full rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm"
+                        role="note"
                         data-testid="cash-closing-paused"
                     >
-                        Waiting for approval: new payments and changes to this
-                        day's bills are paused until it is approved or returned
-                        for a recount. Registration and consultations carry on.
-                    </p>
+                        <p class="font-medium text-warning-strong">
+                            Waiting for approval
+                        </p>
+                        <p class="mt-1 text-muted-foreground">
+                            New payments and changes to this day's bills are
+                            paused until it is approved or returned for a
+                            recount. Registration and consultations carry on.
+                        </p>
+                    </div>
                     <p
                         v-else-if="day.locked"
                         class="w-full text-sm text-success"
@@ -232,6 +317,51 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                         or voided. Only a refund is possible.
                     </p>
                 </section>
+                <nav
+                    v-if="dayRows.length"
+                    class="rounded-xl border bg-card p-2"
+                    :aria-label="`Days in ${daysTitle}`"
+                    data-testid="cash-days"
+                >
+                    <h2 class="px-2 pt-1 pb-2 text-[15px] font-semibold">
+                        {{ daysTitle }}
+                    </h2>
+                    <ul class="grid grid-cols-[minmax(0,1fr)] gap-0.5">
+                        <li v-for="row in dayRows" :key="row.date">
+                            <Link
+                                :href="`/cash-closings?date=${row.date}`"
+                                class="flex min-h-11 min-w-0 items-center gap-2 rounded-lg px-2 text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                :class="
+                                    row.date === day.businessDate &&
+                                    'bg-primary/10 font-medium'
+                                "
+                                :aria-current="
+                                    row.date === day.businessDate
+                                        ? 'date'
+                                        : undefined
+                                "
+                            >
+                                <span class="grid min-w-0 flex-1 py-1">
+                                    <span class="tabular-nums">{{
+                                        dayLabel(row.date)
+                                    }}</span>
+                                    <span
+                                        class="text-xs text-muted-foreground tabular-nums"
+                                        >{{
+                                            dayDifference(row.differenceSen)
+                                        }}</span
+                                    >
+                                </span>
+                                <StatusBadge
+                                    class="shrink-0"
+                                    :status="row.status"
+                                    :label="dayStatus[row.status].label"
+                                    :tone="dayStatus[row.status].tone"
+                                />
+                            </Link>
+                        </li>
+                    </ul>
+                </nav>
             </aside>
 
             <section class="grid gap-4" data-testid="cash-main">
@@ -326,18 +456,57 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                         for="variance-reason"
                     >
                         Reason for the difference
-                        <textarea
+                        <select
                             id="variance-reason"
-                            v-model="form.variance_reason"
-                            maxlength="1000"
-                            rows="2"
-                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
+                            v-model="form.variance_reason_code"
+                            class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm"
                             required
+                        >
+                            <option value="" disabled>Choose a reason</option>
+                            <option
+                                v-for="reason in day.reasons ?? []"
+                                :key="reason.code"
+                                :value="reason.code"
+                            >
+                                {{ reason.label }}
+                            </option>
+                        </select>
+                        <InputError
+                            :message="
+                                form.errors.variance_reason_code ??
+                                form.errors.variance_reason
+                            "
+                        />
+                    </label>
+                    <label
+                        class="grid gap-1 text-sm font-medium"
+                        for="count-note"
+                    >
+                        <span
+                            >Note
+                            <span class="font-normal text-muted-foreground"
+                                >·
+                                {{
+                                    form.variance_reason_code === 'other' &&
+                                    difference !== null &&
+                                    difference !== 0
+                                        ? 'needed for Other'
+                                        : 'optional'
+                                }}</span
+                            ></span
+                        >
+                        <textarea
+                            id="count-note"
+                            v-model="form.note"
+                            maxlength="500"
+                            rows="2"
+                            placeholder="Anything the approver should know"
+                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
                         />
                         <span class="text-xs font-normal text-muted-foreground">
                             Do not enter patient names or identifiers.
                         </span>
-                        <InputError :message="form.errors.variance_reason" />
+                        <InputError :message="form.errors.note" />
                     </label>
                     <Button
                         type="submit"
@@ -434,6 +603,9 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                     </div>
                     <p v-if="closing.varianceReason" class="mt-2 text-sm">
                         Reason: {{ closing.varianceReason }}
+                    </p>
+                    <p v-if="closing.note" class="mt-2 text-sm break-words">
+                        Note: {{ closing.note }}
                     </p>
                     <p
                         v-if="closing.decidedBy"

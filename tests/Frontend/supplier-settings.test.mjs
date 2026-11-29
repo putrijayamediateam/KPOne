@@ -11,7 +11,7 @@ test('Suppliers preserves the visible Yezza settings layout and multi-contact se
         assert.ok(page.includes(text), `Missing ${text}`);
     }
 
-    assert.match(page, /role="switch"/);
+    assert.match(page, /role="switch"|<Switch\b/);
     assert.match(page, /aria-current="page"/);
     assert.match(page, /v-for="\(contact, index\) in form\.contacts"/);
     assert.match(page, /country: 'MY'/);

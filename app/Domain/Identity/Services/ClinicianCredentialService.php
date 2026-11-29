@@ -47,6 +47,26 @@ final class ClinicianCredentialService
         });
     }
 
+    /**
+     * The signed-in clinician's own MMC status for My day: whether a professional profile with an MMC number exists and whether the
+     * Director has verified it. The number itself never leaves here. Null for anyone who cannot start an encounter or has no staff view.
+     *
+     * @return array{set: bool, verified: bool, href: string}|null
+     */
+    public function ownStatus(User $actor): ?array
+    {
+        if (! $actor->is_active || ! $actor->can('staff.view.own') || ! $actor->can('encounters.start.own')) {
+            return null;
+        }
+        $profile = ClinicianProfessionalProfile::query()->where('organisation_id', $actor->organisation_id)->where('user_id', $actor->id)->first();
+
+        return [
+            'set' => $profile !== null && trim((string) $profile->mmc_number) !== '',
+            'verified' => $profile !== null && $profile->verified === true,
+            'href' => route('clinician-credentials.own', absolute: false),
+        ];
+    }
+
     /** @param array<string, mixed> $attributes */
     public function save(User $actor, int $subjectId, array $attributes): void
     {

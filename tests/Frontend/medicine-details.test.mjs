@@ -33,7 +33,7 @@ test('Medicine details retains the seven screenshot tabs and approved archive-on
         'Add new',
         'Rename',
         'Archive',
-        'Confirm',
+        // Clean Look stage 3: Add is an inline panel with an Add new button, so the dialog's Confirm is gone.
         'Cancel',
         'Save',
         // CAT-5: sentence-case headers (design guide section 15); B.E.R.N.I.S.S for the owner, 2026-11-06.

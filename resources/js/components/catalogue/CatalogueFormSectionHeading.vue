@@ -1,6 +1,6 @@
 <script setup lang="ts">
 defineProps<{
-    number: string;
+    number?: string;
     title: string;
     description: string;
 }>();
@@ -9,6 +9,7 @@ defineProps<{
 <template>
     <div class="flex items-start gap-3 border-b pb-3">
         <span
+            v-if="number"
             class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
             aria-hidden="true"
         >

@@ -3,7 +3,9 @@ import { Head } from '@inertiajs/vue3';
 import { ArrowLeft, FileText, UserRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ForeignPatientNote from '@/components/billing/ForeignPatientNote.vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import InvoiceActivityDrawer from '@/components/billing/InvoiceActivityDrawer.vue';
+import InvoiceActivityList from '@/components/billing/InvoiceActivityList.vue';
 import InvoiceBillTo from '@/components/billing/InvoiceBillTo.vue';
 import InvoiceNotes from '@/components/billing/InvoiceNotes.vue';
 import IssuePrintButton from '@/components/billing/IssuePrintButton.vue';
@@ -229,6 +231,21 @@ const totals = computed(() => {
                     </div>
                 </section>
                 <OutstandingBills :groups="invoice.outstanding" />
+                <!-- CL3 (demo InvoiceView): the visit's timeline and the page's helpful info. -->
+                <div
+                    v-if="invoice.links.activity"
+                    class="rounded-xl border bg-card p-4"
+                    data-testid="invoice-timeline"
+                >
+                    <InvoiceActivityList :context="invoice.links.activity" />
+                </div>
+                <HelpfulInfo
+                    about="A completed visit's invoice and receipt, with Bill to and every recorded print."
+                    :tips="[
+                        'First print of a version is ORIGINAL. A reprint of the same content is COPY. If the invoice changes, it prints as REVISED with a new version.',
+                        'Bill to prints on the invoice only. It does not change the Panel, the claim or who pays.',
+                    ]"
+                />
             </aside>
 
             <!-- BIL-37 (Daniel): for the doctor the items card would only repeat the Bill page line; the card next to

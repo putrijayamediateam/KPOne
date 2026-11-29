@@ -11,7 +11,6 @@ import {
     ShieldOff,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -26,6 +25,7 @@ import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.v
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import OperationalSelect from '@/components/ui/select/OperationalSelect.vue';
+import { StatusBadge } from '@/components/ui/status';
 import { formatDateTime } from '@/lib/presentation';
 
 type LinkRow = {
@@ -62,6 +62,58 @@ const branchOptions = computed(() =>
     props.branches.map((branch) => ({ value: branch.id, label: branch.name })),
 );
 const copiedPublicId = ref<string | null>(null);
+// Clean Look: one branch at a time. The current link is the active one, otherwise the newest; the list keeps every link
+// of that branch for audit.
+const byBranch = computed(() => {
+    const groups = new Map<
+        string,
+        { code: string; name: string; links: LinkRow[] }
+    >();
+
+    for (const link of props.links) {
+        const group = groups.get(link.branch.code) ?? {
+            code: link.branch.code,
+            name: link.branch.name,
+            links: [],
+        };
+        group.links.push(link);
+        groups.set(link.branch.code, group);
+    }
+
+    return [...groups.values()];
+});
+const chosenCode = ref<string | null>(null);
+const selectedGroup = computed(
+    () =>
+        byBranch.value.find((group) => group.code === chosenCode.value) ??
+        byBranch.value[0] ??
+        null,
+);
+const current = computed(
+    () =>
+        selectedGroup.value?.links.find((link) => link.status === 'active') ??
+        selectedGroup.value?.links[0] ??
+        null,
+);
+const strip = computed(() => ({
+    active: props.links.filter((link) => link.status === 'active').length,
+    rotate: props.links.filter(
+        (link) => link.status === 'active' && link.requiresRotation,
+    ).length,
+    ended: props.links.filter((link) => link.status !== 'active').length,
+}));
+const statusLabel = (status: LinkRow['status']) =>
+    status === 'active'
+        ? 'Active'
+        : status === 'expired'
+          ? 'Expired'
+          : 'Revoked';
+const statusTone = (status: LinkRow['status']) =>
+    status === 'active'
+        ? 'success'
+        : status === 'expired'
+          ? 'warning'
+          : 'neutral';
 
 const csrfToken = () =>
     document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')
@@ -217,7 +269,7 @@ const printQr = (link: LinkRow) => {
 
 <template>
     <Head title="QR check-in links" />
-    <PageFrame>
+    <PageFrame width="wide">
         <PageHeader
             title="QR check-in links"
             description="Issue and revoke branch-bound public landing links. No Patient information is staged until staff review and confirmation."
@@ -275,194 +327,318 @@ const printQr = (link: LinkRow) => {
             </CardContent>
         </Card>
 
-        <Card>
-            <CardHeader
-                ><CardTitle class="text-base">Create branch link</CardTitle
-                ><CardDescription
-                    >Each branch can have one active link. Use Rotate to replace
-                    an existing link.</CardDescription
-                ></CardHeader
+        <section
+            class="flex flex-wrap gap-2"
+            aria-label="Summary"
+            data-testid="qr-strip"
+        >
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    strip.active
+                }}</span
+                >active</span
             >
-            <CardContent
-                ><form
-                    class="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] md:items-end"
-                    @submit.prevent="create"
-                >
-                    <div class="space-y-2">
-                        <Label id="checkin-branch-label" for="checkin-branch"
-                            >Branch</Label
-                        ><OperationalSelect
-                            id="checkin-branch"
-                            v-model="form.branch_id"
-                            :options="branchOptions"
-                            label="Branch"
-                            labelledby="checkin-branch-label"
-                            placeholder="Select branch"
-                            :invalid="Boolean(form.errors.branch_id)"
-                        />
-                        <p
-                            v-if="form.errors.branch_id"
-                            role="alert"
-                            class="text-sm text-destructive"
-                        >
-                            {{ form.errors.branch_id }}
-                        </p>
-                    </div>
-                    <div class="space-y-2">
-                        <Label for="checkin-label">Label</Label
-                        ><Input
-                            id="checkin-label"
-                            v-model="form.label"
-                            maxlength="120"
-                            required
-                        />
-                        <p
-                            v-if="form.errors.label"
-                            role="alert"
-                            class="text-sm text-destructive"
-                        >
-                            {{ form.errors.label }}
-                        </p>
-                    </div>
-                    <Button :disabled="creating" class="cursor-pointer"
-                        ><Link2 class="size-4" />Create link</Button
-                    >
-                </form></CardContent
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    strip.rotate
+                }}</span
+                >to rotate</span
             >
-        </Card>
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    strip.ended
+                }}</span
+                >expired or revoked</span
+            >
+        </section>
 
-        <div class="grid gap-4 lg:grid-cols-2">
-            <Card v-for="link in links" :key="link.publicId">
-                <CardHeader
-                    ><div class="flex items-start justify-between gap-3">
-                        <div>
-                            <CardTitle>{{ link.branch.name }}</CardTitle
-                            ><CardDescription
-                                >{{ link.label }} ·
-                                {{ link.branch.code }}</CardDescription
-                            >
-                        </div>
-                        <Badge
-                            :variant="
-                                link.status === 'active'
-                                    ? 'secondary'
-                                    : 'outline'
-                            "
-                            >{{
-                                link.status === 'active'
-                                    ? 'Active'
-                                    : link.status === 'expired'
-                                      ? 'Expired'
-                                      : 'Revoked'
-                            }}</Badge
-                        >
-                    </div></CardHeader
+        <div
+            class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start"
+        >
+            <div class="grid min-w-0 gap-4">
+                <nav
+                    v-if="byBranch.length > 1"
+                    aria-label="Branches"
+                    class="flex flex-wrap gap-2"
                 >
-                <CardContent class="space-y-4 text-sm"
-                    ><dl class="grid grid-cols-2 gap-3 text-muted-foreground">
-                        <div>
-                            <dt>Created</dt>
-                            <dd class="mt-1 text-foreground">
-                                {{ formatDateTime(link.createdAt) }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Revoked</dt>
-                            <dd class="mt-1 text-foreground">
-                                {{ formatDateTime(link.revokedAt) }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Expires</dt>
-                            <dd class="mt-1 text-foreground">
-                                {{ formatDateTime(link.expiresAt) }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <div
-                        v-if="link.activeQr"
+                    <button
+                        v-for="group in byBranch"
+                        :key="group.code"
+                        type="button"
+                        :aria-pressed="selectedGroup?.code === group.code"
                         :class="[
-                            'grid gap-4 rounded-xl border bg-muted/20 p-4',
-                            shownAbove(link) ? '' : 'sm:grid-cols-[9rem_1fr]',
+                            'min-h-11 rounded-full border px-4 text-sm font-medium lg:min-h-9',
+                            selectedGroup?.code === group.code
+                                ? 'bg-accent shadow-card'
+                                : 'bg-card hover:bg-muted/50',
                         ]"
+                        @click="chosenCode = group.code"
+                    >
+                        {{ group.name }}
+                    </button>
+                </nav>
+
+                <Card v-if="current" :key="current.publicId">
+                    <CardContent
+                        class="grid gap-5 pt-6 text-sm sm:grid-cols-[13rem_1fr]"
                     >
                         <img
-                            v-if="!shownAbove(link)"
-                            :src="link.activeQr.qrDataUri"
-                            :alt="`Public intake QR for ${link.branch.name}`"
-                            class="aspect-square w-36 rounded-lg border bg-white p-2"
+                            v-if="current.activeQr && !shownAbove(current)"
+                            :src="current.activeQr.qrDataUri"
+                            :alt="`Public intake QR for ${current.branch.name}`"
+                            class="aspect-square w-52 rounded-xl border bg-white p-3"
+                        />
+                        <div
+                            v-else
+                            class="hidden sm:block"
+                            aria-hidden="true"
                         />
                         <div class="min-w-0 space-y-3">
-                            <p class="text-sm font-medium">Current active QR</p>
-                            <p class="text-xs text-muted-foreground">
-                                Viewing, copying, downloading, or printing does
-                                not rotate this link.
+                            <StatusBadge
+                                status="qr_link"
+                                :label="statusLabel(current.status)"
+                                :tone="statusTone(current.status)"
+                            />
+                            <h2 class="text-xl font-semibold">
+                                {{ current.branch.name }} · {{ current.label }}
+                            </h2>
+                            <p class="text-muted-foreground">
+                                Created
+                                {{ formatDateTime(current.createdAt) }} ·
+                                expires {{ formatDateTime(current.expiresAt) }}
                             </p>
-                            <div class="flex flex-wrap gap-2">
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    @click="copyLink(link.activeQr)"
-                                    ><Clipboard class="size-4" />{{
-                                        copiedPublicId === link.publicId
-                                            ? 'Copied'
-                                            : 'Copy link'
-                                    }}</Button
-                                ><Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    @click="downloadQr(link)"
-                                    ><Download class="size-4" />Download</Button
-                                ><Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    @click="printQr(link)"
-                                    ><Printer class="size-4" />Print</Button
-                                >
-                            </div>
+                            <template v-if="current.activeQr">
+                                <p class="text-sm font-medium">
+                                    Current active QR
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    Viewing, copying, downloading, or printing
+                                    does not rotate this link.
+                                </p>
+                                <p class="text-xs text-muted-foreground">
+                                    The code travels after the # and never
+                                    reaches server logs. Patients see the form
+                                    in Bahasa Melayu.
+                                </p>
+                            </template>
+                            <p
+                                v-else-if="current.requiresRotation"
+                                class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                            >
+                                This older QR cannot be shown again because it
+                                was created before secure storage was added.
+                                Rotate it to make a new QR. The old QR stops
+                                working, so print the new one.
+                            </p>
+                            <p v-else class="text-xs text-muted-foreground">
+                                Historical link retained for audit. It cannot be
+                                used.
+                            </p>
                         </div>
-                    </div>
-                    <p
-                        v-else-if="link.requiresRotation"
-                        class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
-                    >
-                        This older QR cannot be shown again because it was
-                        created before secure storage was added. Rotate it to
-                        make a new QR. The old QR stops working, so print the
-                        new one.
-                    </p>
-                    <p v-else class="text-xs text-muted-foreground">
-                        Historical link retained for audit. It cannot be used.
-                    </p>
-                    <div
-                        v-if="link.status === 'active'"
-                        class="flex flex-wrap gap-2"
-                    >
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="cursor-pointer"
-                            @click="pending = { type: 'rotate', link }"
-                            ><RotateCw class="size-4" />Rotate</Button
-                        ><Button
-                            type="button"
-                            variant="destructive"
-                            class="cursor-pointer"
-                            @click="pending = { type: 'revoke', link }"
-                            ><ShieldOff class="size-4" />Revoke</Button
-                        >
-                    </div></CardContent
+                    </CardContent>
+                </Card>
+                <Card v-else
+                    ><CardContent
+                        class="py-10 text-center text-sm text-muted-foreground"
+                        >No public check-in links have been issued.</CardContent
+                    ></Card
                 >
-            </Card>
-            <Card v-if="links.length === 0"
-                ><CardContent
-                    class="py-10 text-center text-sm text-muted-foreground"
-                    >No public check-in links have been issued.</CardContent
-                ></Card
-            >
+
+                <section
+                    v-if="current?.activeQr"
+                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card xl:hidden"
+                >
+                    <h2 class="text-base font-semibold">Use this QR</h2>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="copyLink(current.activeQr)"
+                        ><Clipboard class="size-4" />{{
+                            copiedPublicId === current.publicId
+                                ? 'Copied'
+                                : 'Copy link'
+                        }}</Button
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="downloadQr(current)"
+                        ><Download class="size-4" />Download</Button
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="printQr(current)"
+                        ><Printer class="size-4" />Print</Button
+                    >
+                    <p class="text-xs text-muted-foreground">
+                        Print gives a poster titled "Branch check-in QR" with
+                        the branch name.
+                    </p>
+                </section>
+                <section
+                    v-if="selectedGroup"
+                    class="grid gap-1 rounded-xl border bg-card p-4 shadow-card"
+                    aria-label="Link history"
+                >
+                    <div class="flex flex-wrap items-baseline gap-2 pb-1">
+                        <h2 class="text-base font-semibold">
+                            Link history · {{ selectedGroup.name }}
+                        </h2>
+                        <span class="text-[12.5px] text-muted-foreground"
+                            >newest first · kept for audit</span
+                        >
+                    </div>
+                    <div
+                        v-for="link in selectedGroup.links"
+                        :key="link.publicId"
+                        class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t py-2 text-sm first:border-t-0"
+                        data-testid="link-history-row"
+                    >
+                        <div class="min-w-0">
+                            <p class="font-medium">{{ link.label }}</p>
+                            <p class="text-xs text-muted-foreground">
+                                Created {{ formatDateTime(link.createdAt) }} ·
+                                expires {{ formatDateTime(link.expiresAt) }}
+                                <template v-if="link.revokedAt">
+                                    · revoked
+                                    {{
+                                        formatDateTime(link.revokedAt)
+                                    }}</template
+                                >
+                            </p>
+                        </div>
+                        <StatusBadge
+                            status="qr_link"
+                            :label="statusLabel(link.status)"
+                            :tone="statusTone(link.status)"
+                        />
+                    </div>
+                </section>
+            </div>
+
+            <aside class="grid min-w-0 gap-4" aria-label="Use and change">
+                <section
+                    v-if="current?.activeQr"
+                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card max-xl:hidden"
+                >
+                    <h2 class="text-base font-semibold">Use this QR</h2>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="copyLink(current.activeQr)"
+                        ><Clipboard class="size-4" />{{
+                            copiedPublicId === current.publicId
+                                ? 'Copied'
+                                : 'Copy link'
+                        }}</Button
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="downloadQr(current)"
+                        ><Download class="size-4" />Download</Button
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="printQr(current)"
+                        ><Printer class="size-4" />Print</Button
+                    >
+                    <p class="text-xs text-muted-foreground">
+                        Print gives a poster titled "Branch check-in QR" with
+                        the branch name.
+                    </p>
+                </section>
+                <section
+                    v-if="current?.status === 'active'"
+                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card"
+                >
+                    <h2 class="text-[15px] font-semibold">Change the link</h2>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 cursor-pointer"
+                        @click="pending = { type: 'rotate', link: current }"
+                        ><RotateCw class="size-4" />Rotate link</Button
+                    >
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Makes a new code at once. Posters with the old QR stop
+                        working, so reprint them.
+                    </p>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 cursor-pointer text-destructive"
+                        @click="pending = { type: 'revoke', link: current }"
+                        ><ShieldOff class="size-4" />Revoke link</Button
+                    >
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Stops QR check-in at this branch until a new link is
+                        created. Both ask to confirm.
+                    </p>
+                </section>
+                <Card>
+                    <CardHeader
+                        ><CardTitle class="text-base"
+                            >Create branch link</CardTitle
+                        ><CardDescription
+                            >Each branch can have one active link. Use Rotate to
+                            replace an existing link.</CardDescription
+                        ></CardHeader
+                    >
+                    <CardContent
+                        ><form class="grid gap-4" @submit.prevent="create">
+                            <div class="space-y-2">
+                                <Label
+                                    id="checkin-branch-label"
+                                    for="checkin-branch"
+                                    >Branch</Label
+                                ><OperationalSelect
+                                    id="checkin-branch"
+                                    v-model="form.branch_id"
+                                    :options="branchOptions"
+                                    label="Branch"
+                                    labelledby="checkin-branch-label"
+                                    placeholder="Select branch"
+                                    :invalid="Boolean(form.errors.branch_id)"
+                                />
+                                <p
+                                    v-if="form.errors.branch_id"
+                                    role="alert"
+                                    class="text-sm text-destructive"
+                                >
+                                    {{ form.errors.branch_id }}
+                                </p>
+                            </div>
+                            <div class="space-y-2">
+                                <Label for="checkin-label">Label</Label
+                                ><Input
+                                    id="checkin-label"
+                                    v-model="form.label"
+                                    maxlength="120"
+                                    required
+                                />
+                                <p
+                                    v-if="form.errors.label"
+                                    role="alert"
+                                    class="text-sm text-destructive"
+                                >
+                                    {{ form.errors.label }}
+                                </p>
+                            </div>
+                            <Button :disabled="creating" class="cursor-pointer"
+                                ><Link2 class="size-4" />Create link</Button
+                            >
+                        </form></CardContent
+                    >
+                </Card>
+            </aside>
         </div>
 
         <OperationalConfirmDialog
@@ -485,7 +661,7 @@ const printQr = (link: LinkRow) => {
             "
             :processing="actionProcessing"
             :error="actionError"
-            :destructive="pending?.type === 'revoke'"
+            :destructive="true"
             @update:open="
                 (open) => {
                     if (!open) pending = null;

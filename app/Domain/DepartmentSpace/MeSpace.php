@@ -225,7 +225,7 @@ final class MeSpace
      * The four tiles. Each reads its own page's data under that page's permission and is null without it.
      *
      * @param  array{days: list<array<string, mixed>>, summary: string}|null  $week
-     * @return array<string, array{title: string, text: string, href: string}|null>
+     * @return array<string, array{title: string, text: string, href: string, action?: array{label: string, href: string}|null}|null>
      */
     public function tiles(User $actor, ?array $week): array
     {
@@ -238,7 +238,7 @@ final class MeSpace
         $claims = $this->claimCounts($actor);
 
         return [
-            'leave' => $leaveText === null ? null : ['title' => 'My leave', 'text' => $leaveText, 'href' => route('hr.leave.index', absolute: false)],
+            'leave' => $leaveText === null ? null : ['title' => 'My leave', 'text' => $leaveText, 'href' => route('hr.leave.index', absolute: false), 'action' => $actor->can('hr.leave.request.own') && ! isset($leave['notSetUp']) ? ['label' => 'Apply', 'href' => route('hr.leave.index', absolute: false)] : null],
             'claims' => $claims === null ? null : ['title' => 'My claims', 'text' => $claims['text'], 'href' => route('hr.claims.index', absolute: false)],
             'roster' => $shift === null ? null : ['title' => 'My roster', 'text' => $shift['text'], 'href' => route('hr.roster.index', absolute: false)],
             'attendance' => $week === null ? null : ['title' => 'My attendance', 'text' => $week['summary'], 'href' => route('hr.attendance.index', absolute: false)],
