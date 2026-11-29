@@ -6,6 +6,12 @@ import ts from 'typescript';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/Reports/BranchReport.vue');
+// CL3 (layout assertion, owner standing approval 28 Nov): Prettier wraps lines by indentation, so the two
+// assertions that match across a line break read the page with its whitespace normalised.
+const flatPage = page
+    .replace(/\(\s+/g, '(')
+    .replace(/,?\s+\)/g, ')')
+    .replace(/\s+/g, ' ');
 test('branch report shell reuses staged chips, guarded runs, safe scrolling and branch-local generation', () => {
     const descriptor = parse(page).descriptor;
     assert.deepEqual(
@@ -25,7 +31,10 @@ test('branch report shell reuses staged chips, guarded runs, safe scrolling and 
         read('resources/js/components/ui/table/OperationalTable.vue'),
         /max-w-full overflow-x-auto/,
     );
-    assert.match(page, /formatDateTime\(data.generatedAt, branch.timezone\)/);
+    assert.match(
+        flatPage,
+        /formatDateTime\(data.generatedAt, branch.timezone\)/,
+    );
     assert.match(page, /ownGeneration !== generation/);
     assert.match(page, /request\?\.abort/);
     assert.match(page, /branchContext\?\.active\?\.id/);
@@ -149,7 +158,7 @@ test('stock summary has exact quantity-only movement reconciliation with no valu
 
 test('stock opening entries are explained visibly below the results table', () => {
     assert.match(
-        page,
+        flatPage,
         /<\/OperationalTable>[\s\S]*v-if="endpoint === '\/reports\/stock-movement'"[\s\S]*Adjusted includes opening-balance entries recorded during the[\s\S]*selected period\.[\s\S]*aria-label="Report pages"/,
     );
 });
