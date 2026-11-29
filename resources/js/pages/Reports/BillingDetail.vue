@@ -626,6 +626,34 @@ function applyTime() {
                                             </td>
                                         </tr>
                                     </tbody>
+                                    <tfoot
+                                        v-if="data.rows.length"
+                                        class="border-t-2 bg-card-quiet font-semibold"
+                                        data-testid="report-total-row"
+                                    >
+                                        <tr>
+                                            <td colspan="5" class="p-3">
+                                                Total, all {{ data.count }}
+                                                {{
+                                                    data.count === 1
+                                                        ? 'invoice'
+                                                        : 'invoices'
+                                                }}
+                                            </td>
+                                            <td
+                                                v-for="column in columns"
+                                                :key="column.key"
+                                                class="p-3 text-right tabular-nums"
+                                            >
+                                                {{
+                                                    shown(
+                                                        column.key,
+                                                        data.totals[column.key],
+                                                    )
+                                                }}
+                                            </td>
+                                        </tr>
+                                    </tfoot>
                                 </table>
                             </div>
                         </ScrollFade>

@@ -75,6 +75,36 @@ const signed = (value: string) =>
         : value.startsWith('-')
           ? `−${value.slice(1)}`
           : `+${value}`;
+// Clean Look Stage 3: the table's Total row shows the report's own totals, computed on the server across every page
+// (the same figures as the cards above). A column with no matching total stays empty; nothing is summed here.
+const TOTAL_ALIASES: Record<string, string> = {
+    'Original receipt (MYR)': 'Original receipts (MYR)',
+    'Reversed (MYR)': 'Reversed receipts (MYR)',
+};
+const totalCells = computed<string[] | null>(() => {
+    const result = data.value;
+
+    if (!result) {
+        return null;
+    }
+
+    const found = result.columns.map((column, j) => {
+        if (j === 0) {
+            return '';
+        }
+
+        const key = column in result.totals ? column : TOTAL_ALIASES[column];
+        const value = key === undefined ? undefined : result.totals[key];
+
+        return value === undefined
+            ? ''
+            : column === ADJUSTMENTS
+              ? signed(value)
+              : value;
+    });
+
+    return found.some((value) => value !== '') ? found : null;
+});
 // The first column (date or row) stays in view while a wide report scrolls sideways.
 // Opaque backgrounds mix the header and hover tints over the card so scrolled cells never show through.
 // DD-97: a clear edge (a solid line and a soft shadow strip) so columns that
@@ -462,6 +492,32 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                                 j === adjustmentColumn
                                                     ? signed(cell)
                                                     : cell
+                                            }}</template>
+                                        </td>
+                                    </tr>
+                                    <tr
+                                        v-if="totalCells && data.rows.length"
+                                        class="border-t-2 bg-card-quiet font-semibold"
+                                        data-testid="report-total-row"
+                                    >
+                                        <td
+                                            v-for="(value, j) in totalCells"
+                                            :key="j"
+                                            class="tabular-nums"
+                                            :class="[
+                                                {
+                                                    'text-right':
+                                                        numeric[j] && j > 0,
+                                                },
+                                                j === 0
+                                                    ? `${stickyCell} whitespace-nowrap`
+                                                    : '',
+                                            ]"
+                                        >
+                                            <template v-if="j === 0"
+                                                >Total</template
+                                            ><template v-else>{{
+                                                value
                                             }}</template>
                                         </td>
                                     </tr>
