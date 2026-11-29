@@ -221,6 +221,7 @@ watch(
                     required
                     class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
             /></label>
+            <h3 class="text-[15px] font-semibold">Lines on the order</h3>
             <fieldset
                 v-for="(line, index) in form.lines"
                 :id="`receiving-line-${line.line_public_id}`"

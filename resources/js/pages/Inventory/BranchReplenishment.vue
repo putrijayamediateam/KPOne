@@ -371,6 +371,18 @@ const generalError = computed(
                     >
                 </li>
             </ul>
+            <Button
+                v-if="ticked.length"
+                type="button"
+                variant="outline"
+                class="min-h-11 self-start lg:min-h-9"
+                data-testid="replenishment-clear"
+                @click="
+                    ticked = [];
+                    sideQuantities = {};
+                "
+                >Clear ticks</Button
+            >
             <nav
                 class="flex flex-col gap-1 border-t border-border pt-3"
                 aria-label="Related"
