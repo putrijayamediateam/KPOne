@@ -55,6 +55,9 @@ const {
 } = usePayrollRunPage(props);
 
 // Layout only: these read what the page already has; no figure is worked out here.
+const anyCheck = computed(() =>
+    props.run.people.some((p) => p.errors.length || p.warnings.length),
+);
 const warningCount = computed(() =>
     props.run.people.reduce((n, p) => n + p.warnings.length, 0),
 );
@@ -223,9 +226,7 @@ const strip = computed(() => [
                         class="mt-2 flex items-baseline justify-between gap-3 border-t pt-2"
                         data-test="run-total-cost"
                     >
-                        <span class="text-sm font-semibold"
-                            >Total cost to the clinic</span
-                        >
+                        <span class="text-sm font-semibold">Total cost</span>
                         <span
                             class="text-xl font-semibold whitespace-nowrap tabular-nums"
                             >{{ myr(run.totalCostSen) }}</span
@@ -791,7 +792,7 @@ const strip = computed(() => [
                                 </th>
                                 <th
                                     scope="col"
-                                    class="px-3 py-2 text-right font-medium"
+                                    class="py-2 pr-6 pl-3 text-right font-medium whitespace-nowrap"
                                 >
                                     Employee contributions
                                 </th>
@@ -807,7 +808,11 @@ const strip = computed(() => [
                                 >
                                     Net
                                 </th>
-                                <th scope="col" class="px-3 py-2 font-medium">
+                                <th
+                                    v-if="anyCheck"
+                                    scope="col"
+                                    class="px-3 py-2 font-medium"
+                                >
                                     To check
                                 </th>
                             </tr>
@@ -866,7 +871,7 @@ const strip = computed(() => [
                                 >
                                     {{ myr(p.totals.net) }}
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="anyCheck" class="px-3 py-2">
                                     <div class="flex flex-wrap gap-1">
                                         <StatusBadge
                                             v-for="e in p.errors"
@@ -924,7 +929,7 @@ const strip = computed(() => [
                                 >
                                     {{ myr(run.total.net) }}
                                 </td>
-                                <td class="px-3 py-2"></td>
+                                <td v-if="anyCheck" class="px-3 py-2"></td>
                             </tr>
                         </tfoot>
                     </table>
