@@ -3,6 +3,8 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type { Asset } from '@/types/website';
 const props = defineProps<{
     library: {
@@ -19,6 +21,18 @@ defineOptions({
     },
 });
 const blocked = ref(false);
+const filter = ref<'all' | 'active' | 'retired'>('all');
+const shown = computed(() =>
+    props.library.assets.filter(
+        (asset) =>
+            filter.value === 'all' ||
+            (filter.value === 'retired') === asset.retired,
+    ),
+);
+const count = (kind: 'all' | 'active' | 'retired') =>
+    props.library.assets.filter(
+        (asset) => kind === 'all' || (kind === 'retired') === asset.retired,
+    ).length;
 const fileInput = ref<HTMLInputElement | null>(null);
 const values = () => ({
     expected_branch_id: props.library.branchId,
@@ -106,7 +120,17 @@ const inputClass =
         <PageHeader
             title="Media library"
             description="Private website media only. Nothing is public yet."
-        />
+        >
+            <template v-if="!blocked" #actions>
+                <Button
+                    type="submit"
+                    form="website-media-form"
+                    :disabled="form.processing || !form.image"
+                    >Upload private image</Button
+                >
+            </template>
+        </PageHeader>
+        <WebsiteSectionNav current="media" />
         <p v-if="blocked" role="status">
             Branch changed. Loaded assets and upload drafts cleared. Reload to
             continue.
@@ -119,7 +143,100 @@ const inputClass =
             >
                 <p v-for="error in errors" :key="error">{{ error }}</p>
             </div>
+            <p class="text-sm text-muted-foreground">
+                Retiring an asset prevents new attachments. Existing draft
+                revisions keep their image. There is no hard-delete action.
+            </p>
+            <div
+                class="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1"
+                role="group"
+                aria-label="Show images"
+            >
+                <Button
+                    v-for="[kind, text] in [
+                        ['all', 'All'],
+                        ['active', 'Active'],
+                        ['retired', 'Retired'],
+                    ] as const"
+                    :key="kind"
+                    type="button"
+                    size="sm"
+                    :variant="filter === kind ? 'outline' : 'ghost'"
+                    :class="
+                        filter === kind
+                            ? 'border-transparent bg-card shadow-card'
+                            : ''
+                    "
+                    :aria-pressed="filter === kind"
+                    @click="filter = kind"
+                    >{{ text }} {{ count(kind) }}</Button
+                >
+            </div>
+            <div class="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
+                <article
+                    v-for="asset in shown"
+                    :key="asset.publicId"
+                    class="min-w-0 space-y-3 rounded-[14px] border bg-card p-4"
+                >
+                    <img
+                        :src="`/website/media/${asset.publicId}/image`"
+                        :alt="asset.altEn"
+                        class="aspect-[4/3] w-full rounded-[10px] bg-card-quiet object-contain"
+                    />
+                    <p v-if="asset.retired" class="font-semibold">
+                        <StatusBadge
+                            status="retired"
+                            tone="neutral"
+                            label="Retired · cannot be attached"
+                        />
+                    </p>
+                    <dl
+                        class="space-y-2 text-sm [overflow-wrap:anywhere] break-words"
+                    >
+                        <div>
+                            <dt class="text-muted-foreground">Alt · EN</dt>
+                            <dd>{{ asset.altEn }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-muted-foreground">Alt · BM</dt>
+                            <dd>{{ asset.altBm }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-muted-foreground">Rights</dt>
+                            <dd>{{ asset.rightsReference }}</dd>
+                        </div>
+                        <div v-if="asset.identifiablePerson">
+                            <dt class="text-muted-foreground">
+                                Identifiable person · consent reference
+                            </dt>
+                            <dd>{{ asset.consentReference }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-muted-foreground">
+                                Sanitised file
+                            </dt>
+                            <dd>
+                                {{ asset.mime }} · {{ asset.width }} ×
+                                {{ asset.height }} · {{ asset.bytes }} bytes
+                            </dd>
+                        </div>
+                        <div>
+                            <dt class="text-muted-foreground">SHA-256</dt>
+                            <dd class="font-mono text-xs">
+                                {{ asset.sha256 }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <Button
+                        variant="outline"
+                        :disabled="asset.retired || retirement.processing"
+                        @click="retire(asset)"
+                        >Retire asset</Button
+                    >
+                </article>
+            </div>
             <form
+                id="website-media-form"
                 class="grid min-w-0 gap-4 rounded-[14px] border bg-card p-5 md:grid-cols-2"
                 @submit.prevent="upload"
             >
@@ -179,77 +296,7 @@ const inputClass =
                         :required="form.identifiable_person"
                         :class="inputClass"
                 /></label>
-                <div>
-                    <Button
-                        type="submit"
-                        :disabled="form.processing || !form.image"
-                        >Upload private image</Button
-                    >
-                </div>
             </form>
-            <p class="text-sm text-muted-foreground">
-                Retiring an asset prevents new attachments. Existing draft
-                revisions keep their image. There is no hard-delete action.
-            </p>
-            <div class="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
-                <article
-                    v-for="asset in library.assets"
-                    :key="asset.publicId"
-                    class="min-w-0 space-y-3 rounded-[14px] border bg-card p-4"
-                >
-                    <img
-                        :src="`/website/media/${asset.publicId}/image`"
-                        :alt="asset.altEn"
-                        class="h-40 w-full rounded bg-muted object-contain"
-                    />
-                    <p v-if="asset.retired" class="font-semibold">
-                        Retired · cannot be attached
-                    </p>
-                    <dl
-                        class="space-y-2 text-sm [overflow-wrap:anywhere] break-words"
-                    >
-                        <div>
-                            <dt class="text-muted-foreground">Alt · EN</dt>
-                            <dd>{{ asset.altEn }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Alt · BM</dt>
-                            <dd>{{ asset.altBm }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">Rights</dt>
-                            <dd>{{ asset.rightsReference }}</dd>
-                        </div>
-                        <div v-if="asset.identifiablePerson">
-                            <dt class="text-muted-foreground">
-                                Identifiable person · consent reference
-                            </dt>
-                            <dd>{{ asset.consentReference }}</dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">
-                                Sanitised file
-                            </dt>
-                            <dd>
-                                {{ asset.mime }} · {{ asset.width }} ×
-                                {{ asset.height }} · {{ asset.bytes }} bytes
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-muted-foreground">SHA-256</dt>
-                            <dd class="font-mono text-xs">
-                                {{ asset.sha256 }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <Button
-                        variant="outline"
-                        :disabled="asset.retired || retirement.processing"
-                        @click="retire(asset)"
-                        >Retire asset</Button
-                    >
-                </article>
-            </div>
             <nav v-if="library.pages > 1" class="flex flex-wrap gap-3 text-sm">
                 <Link
                     v-if="library.page > 1"
