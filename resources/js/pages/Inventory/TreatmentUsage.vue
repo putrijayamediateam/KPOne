@@ -334,12 +334,16 @@ watch(
                                 {{ row.stock_unit }}
                                 <span
                                     v-if="!row.usable"
-                                    class="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground"
-                                    >{{
+                                    class="ml-1 inline-flex items-center gap-1.5 rounded-full bg-warning-wash px-2 py-0.5 align-middle text-xs font-medium whitespace-nowrap text-warning-strong"
+                                    ><span
+                                        class="size-1.5 rounded-full bg-current"
+                                        aria-hidden="true"
+                                    ></span
+                                    ><span class="first-letter:uppercase">{{
                                         ineligibleBatchLabels[
                                             row.eligibility_reason ?? ''
                                         ] ?? 'not usable'
-                                    }}</span
+                                    }}</span></span
                                 >
                             </p>
                         </div>
