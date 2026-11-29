@@ -20,6 +20,44 @@ defineOptions({
 });
 const doctor = computed(() => props.people.type === 'doctor_profile');
 const title = computed(() => (doctor.value ? 'Doctor profiles' : 'Careers'));
+// The preview lists fields in the form's order (name first), not in stored-key order.
+const previewOrder = computed(() =>
+    doctor.value
+        ? [
+              'display_name',
+              'professional_title',
+              'biography',
+              'public_registration_text',
+              'registration_display_reference',
+              'profile_consent_reference',
+              'qualifications',
+              'areas_of_practice',
+              'languages_spoken',
+              'sort_order',
+              'include_on_website',
+          ]
+        : [
+              'title',
+              'summary',
+              'location_note',
+              'employment_type',
+              'closing_date',
+              'apply_url',
+              'apply_email',
+              'responsibilities',
+              'requirements',
+              'sort_order',
+              'open',
+          ],
+);
+const previewEntries = computed(() => {
+    const content = preview.value.content as Record<string, unknown>;
+    const order = previewOrder.value;
+    const rank = (key: string) =>
+        order.includes(key) ? order.indexOf(key) : order.length;
+
+    return Object.entries(content).sort(([a], [b]) => rank(a) - rank(b));
+});
 const base = computed(() =>
     doctor.value ? '/website/doctor-profiles' : '/website/careers',
 );
@@ -580,7 +618,7 @@ const inputClass =
                             />
                             <dl class="space-y-3">
                                 <div
-                                    v-for="(value, key) in preview.content"
+                                    v-for="[key, value] in previewEntries"
                                     :key="key"
                                 >
                                     <dt
