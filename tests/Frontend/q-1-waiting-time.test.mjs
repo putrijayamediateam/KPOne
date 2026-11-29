@@ -153,9 +153,6 @@ const renderBoard = async (rows) => {
         '@/components/ui/disclosure': { DisclosureText: passthrough },
         '@/components/ui/dropdown-menu': stubs,
         '@/components/ui/tooltip': stubs,
-        '@/lib/presentation': {
-            doctorDisplayName: (name) => name ?? 'Unassigned',
-        },
         '@/lib/waiting-time': helper,
     };
     const componentModule = { exports: {} };

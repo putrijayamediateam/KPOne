@@ -32,9 +32,9 @@ test('no doctor reads Unassigned', () => {
     assert.equal(doctorDisplayName('   '), 'Unassigned');
 });
 
-test('the three doctor displays use the helper', () => {
+test('the Registration board shows the doctor through the helper', () => {
+    // The Registration board's own layout; the Queue board's table is left as it was.
     for (const path of [
-        'resources/js/components/patient-board/PatientBoard.vue',
         'resources/js/components/patient-board/RegistrationBoardRows.vue',
     ]) {
         const file = read(path);

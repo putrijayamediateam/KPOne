@@ -8,20 +8,27 @@ const read = (path) =>
 const board = read('resources/js/components/patient-board/PatientBoard.vue');
 const show = read('resources/js/pages/Clinical/Show.vue');
 
-test('the board status word uses tokens: neutral waiting, warning On Hold, accent serving, muted quiet states', () => {
-    // Registration board = demo (owner's standing approval, layout only): the grey pill became a plain word, so the
-    // border and fill are gone and the same text tokens stay.
-    assert.match(board, /waiting: 'text-foreground'/);
-    assert.match(board, /held: 'text-warning-strong'/);
-    assert.match(board, /serving: 'text-info'/);
+test('the board status chips use tokens: neutral waiting, warning On Hold, accent serving, outline quiet states', () => {
+    assert.match(board, /waiting: 'border-border bg-muted text-foreground'/);
+    assert.match(
+        board,
+        /held: 'border-warning\/25 bg-warning\/10 text-warning-strong'/,
+    );
+    assert.match(
+        board,
+        /serving: 'border-info\/25 bg-info-wash text-info'/,
+    );
 
     for (const tone of ['neutral', 'cancelled', 'removed']) {
-        assert.match(board, new RegExp(`${tone}: 'text-muted-foreground'`));
+        assert.match(
+            board,
+            new RegExp(`${tone}: 'border-border text-muted-foreground'`),
+        );
     }
 
     assert.match(
         board,
-        /class="inline-flex items-center text-\[13px\] font-medium"\s*:class="statusClass\(row\.statusTone\)"/,
+        /class="inline-flex rounded-md border px-2 py-0\.5 text-\[11px\] font-normal"\s*:class="statusClass\(row\.statusTone\)"/,
     );
 });
 

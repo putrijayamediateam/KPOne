@@ -2,7 +2,6 @@
 import { Link, router } from '@inertiajs/vue3';
 import {
     AlertTriangle,
-    ChevronRight,
     Clock3,
     Ellipsis,
     LoaderCircle,
@@ -28,7 +27,6 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { doctorDisplayName, formatElapsedMinutes } from '@/lib/presentation';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
 import type { PatientBoardRow } from '@/types';
@@ -137,17 +135,6 @@ const openHistory = (event: MouseEvent, row: PatientBoardRow) => {
     router.visit(row.historyUrl);
 };
 
-// Registration board = demo: a row opens to its details (a read-only block the server sends with the row).
-const expandedKeys = ref<string[]>([]);
-const isExpanded = (row: PatientBoardRow) =>
-    expandedKeys.value.includes(row.key);
-const toggleExpanded = (row: PatientBoardRow) => {
-    expandedKeys.value = isExpanded(row)
-        ? expandedKeys.value.filter((key) => key !== row.key)
-        : [...expandedKeys.value, row.key];
-};
-const triagedAt = (row: PatientBoardRow) =>
-    row.details?.timeline?.find((step) => step.what === 'Triaged')?.at ?? null;
 const paymentTooltip = (row: PatientBoardRow) =>
     [row.coverageLabel, row.panelNote].filter(Boolean).join('\n');
 
@@ -170,7 +157,7 @@ const mainAction = (
 ): MainAction | null => {
     if (row.can.call) {
         return {
-            label: row.callRoom ? `Call in to ${row.callRoom}` : 'Call In',
+            label: 'Call In',
             primary: true,
             disabled: !!row.callHold?.active,
             title: row.callHold?.active
@@ -228,12 +215,12 @@ const editHref = (number: string) => `${visitHref(number)}/edit`;
 // quiet states are outline only: muted text on a muted fill measured 4.44:1, outline 4.58:1 light, 7.85:1 dark.
 const statusClass = (tone: PatientBoardRow['statusTone']) =>
     ({
-        neutral: 'text-muted-foreground',
-        waiting: 'text-foreground',
-        serving: 'text-info',
-        held: 'text-warning-strong',
-        cancelled: 'text-muted-foreground',
-        removed: 'text-muted-foreground',
+        neutral: 'border-border text-muted-foreground',
+        waiting: 'border-border bg-muted text-foreground',
+        serving: 'border-info/25 bg-info-wash text-info',
+        held: 'border-warning/25 bg-warning/10 text-warning-strong',
+        cancelled: 'border-border text-muted-foreground',
+        removed: 'border-border text-muted-foreground',
     })[tone];
 // Q-1: the waiting-time chip turns amber, then red, past the fixed limits.
 const durationClass = (tone: WaitingTone) =>
@@ -301,12 +288,10 @@ const triageTextClass = (zone: TriageZone | null) =>
                     <th class="w-[300px] px-3 py-2 text-right">Actions</th>
                 </tr>
             </thead>
-            <tbody
-                v-for="row in rows"
-                :key="row.key"
-                class="border-b border-border/60 last:border-0"
-            >
+            <tbody>
                 <tr
+                    v-for="row in rows"
+                    :key="row.key"
                     class="border-b border-border/60 transition-colors last:border-0 hover:bg-muted/20"
                     :class="row.historyUrl ? 'cursor-pointer' : ''"
                     :data-history-url="row.historyUrl ?? undefined"
@@ -314,21 +299,6 @@ const triageTextClass = (zone: TriageZone | null) =>
                 >
                     <td class="px-3 py-2.5 align-middle" data-label="Patient">
                         <div class="flex min-w-0 items-center gap-2.5">
-                            <button
-                                type="button"
-                                class="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted max-md:size-11"
-                                :aria-expanded="isExpanded(row)"
-                                :aria-controls="`details-${row.key}`"
-                                :aria-label="`${isExpanded(row) ? 'Hide' : 'Show'} details for ${row.patientName}`"
-                                data-testid="board-expand"
-                                @click="toggleExpanded(row)"
-                            >
-                                <ChevronRight
-                                    class="size-4 transition-transform"
-                                    :class="isExpanded(row) ? 'rotate-90' : ''"
-                                    aria-hidden="true"
-                                />
-                            </button>
                             <span
                                 class="grid size-8 shrink-0 place-items-center rounded-full bg-muted/75 text-muted-foreground max-2xl:hidden"
                                 aria-hidden="true"
@@ -390,7 +360,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         tabindex="0"
                                     >
                                         <span class="line-clamp-2">{{
-                                            doctorDisplayName(row.doctorName)
+                                            row.doctorName ?? 'Unassigned'
                                         }}</span>
                                     </span>
                                 </TooltipTrigger>
@@ -398,7 +368,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     side="top"
                                     class="max-w-56 rounded-lg px-2 py-1 text-[11px] shadow-lg"
                                 >
-                                    {{ doctorDisplayName(row.doctorName) }}
+                                    {{ row.doctorName ?? 'Unassigned' }}
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>
@@ -482,21 +452,13 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         row.durationLabel.startsWith('Waiting')
                                     )
                                 "
-                                class="inline-flex items-center text-[13px] font-medium"
+                                class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-normal"
                                 :class="statusClass(row.statusTone)"
                                 ><span
                                     v-if="row.statusTone === 'held'"
                                     aria-hidden="true"
                                     class="mr-1.5 inline-block size-1.5 shrink-0 self-center rounded-full bg-current"
                                 />{{ row.statusLabel }}</span
-                            >
-                            <!-- Registration board = demo: a plain status word, then coloured flags. Long wait uses the same
-                                 30 and 60 minute limits as the Duration chip (Q-1). -->
-                            <span
-                                v-if="rowWaitingTone(row) !== 'normal'"
-                                class="inline-flex rounded-md border border-warning/25 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning-strong"
-                                data-testid="long-wait-flag"
-                                >Long wait</span
                             >
                             <span
                                 v-if="row.priority === 'urgent'"
@@ -862,146 +824,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </div>
                     </td>
                 </tr>
-                <tr
-                    v-if="isExpanded(row)"
-                    class="border-b border-border/60 bg-card-quiet"
-                    :data-expanded-for="row.visitNumber"
-                >
-                    <td colspan="9" class="px-5 py-4">
-                        <div
-                            :id="`details-${row.key}`"
-                            class="grid gap-x-8 gap-y-4 text-[13px] md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
-                        >
-                            <dl
-                                class="grid grid-cols-[8.5rem_minmax(0,1fr)] gap-x-3 gap-y-2"
-                            >
-                                <template v-if="row.triage?.triaged">
-                                    <dt class="text-muted-foreground">
-                                        Triage
-                                    </dt>
-                                    <dd>
-                                        {{ triageLabel(row.triage.zone) }}
-                                        <template v-if="row.visitNotes">
-                                            · {{ row.visitNotes }}</template
-                                        >
-                                        <template v-if="triagedAt(row)">
-                                            · {{ triagedAt(row) }}</template
-                                        >
-                                    </dd>
-                                </template>
-                                <dt class="text-muted-foreground">Who pays</dt>
-                                <dd>
-                                    {{ row.coverageLabel }}
-                                    <template
-                                        v-if="row.details?.memberReference"
-                                    >
-                                        ·
-                                        {{
-                                            row.details.memberReference
-                                        }}</template
-                                    >
-                                    <span
-                                        v-if="row.panelNote"
-                                        class="block text-muted-foreground"
-                                        >{{ row.panelNote }}</span
-                                    >
-                                </dd>
-                                <template
-                                    v-if="
-                                        typeof row.waitingMinutes === 'number'
-                                    "
-                                >
-                                    <dt class="text-muted-foreground">
-                                        Waiting
-                                    </dt>
-                                    <dd>
-                                        {{
-                                            formatElapsedMinutes(
-                                                row.waitingMinutes,
-                                            )
-                                        }}
-                                    </dd>
-                                </template>
-                                <dt class="text-muted-foreground">
-                                    Doctor and room
-                                </dt>
-                                <dd>
-                                    {{ doctorDisplayName(row.doctorName) }}
-                                    <template v-if="row.callRoom">
-                                        · {{ row.callRoom }}</template
-                                    >
-                                </dd>
-                                <dt class="text-muted-foreground">Reason</dt>
-                                <dd>
-                                    {{ row.visitNotes ?? 'No reason recorded' }}
-                                </dd>
-                                <dt class="text-muted-foreground">Phone</dt>
-                                <dd class="tabular-nums">
-                                    {{ row.details?.phone ?? 'Not recorded' }}
-                                </dd>
-                            </dl>
-                            <div class="flex flex-col gap-3">
-                                <div v-if="row.details?.timeline?.length">
-                                    <div
-                                        class="mb-1.5 text-[12px] font-semibold text-muted-foreground"
-                                    >
-                                        Today
-                                    </div>
-                                    <ol class="flex flex-col gap-1">
-                                        <li
-                                            v-for="step in row.details.timeline"
-                                            :key="step.at + step.what"
-                                            class="flex gap-3"
-                                        >
-                                            <span
-                                                class="w-11 shrink-0 text-muted-foreground tabular-nums"
-                                                >{{ step.at }}</span
-                                            >
-                                            <span>{{ step.what }}</span>
-                                        </li>
-                                    </ol>
-                                </div>
-                                <div class="flex flex-wrap gap-2">
-                                    <Button
-                                        as-child
-                                        size="sm"
-                                        variant="outline"
-                                        class="rounded-full"
-                                    >
-                                        <Link :href="visitHref(row.visitNumber)"
-                                            >Visit details</Link
-                                        >
-                                    </Button>
-                                    <Button
-                                        v-if="row.triageViewUrl"
-                                        as-child
-                                        size="sm"
-                                        variant="outline"
-                                        class="rounded-full"
-                                    >
-                                        <Link :href="row.triageViewUrl"
-                                            >Triage</Link
-                                        >
-                                    </Button>
-                                    <Button
-                                        v-if="row.can.update"
-                                        as-child
-                                        size="sm"
-                                        variant="outline"
-                                        class="rounded-full"
-                                    >
-                                        <Link :href="editHref(row.visitNumber)"
-                                            >Edit visit</Link
-                                        >
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    </td>
-                </tr>
-            </tbody>
-            <tbody v-if="!rows.length">
-                <tr class="board-empty-row">
+                <tr v-if="!rows.length" class="board-empty-row">
                     <td
                         colspan="9"
                         class="px-4 py-12 text-center text-sm text-muted-foreground"

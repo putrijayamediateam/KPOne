@@ -76,7 +76,8 @@ const mainAction = (row: PatientBoardRow): MainAction => {
     if (row.can.call) {
         return {
             kind: 'emit',
-            label: 'Call in',
+            // The assigned doctor's room today (the room Call In itself resolves), when there is one.
+            label: row.callRoom ? `Call in to ${row.callRoom}` : 'Call in',
             event: 'call',
             disabled: !!row.callHold?.active,
             title: row.callHold?.active
@@ -119,7 +120,7 @@ const mainAction = (row: PatientBoardRow): MainAction => {
 
     return {
         kind: 'link',
-        label: 'View visit',
+        label: 'Open visit',
         href: visitHref(row.visitNumber),
     };
 };
@@ -229,12 +230,12 @@ const editHref = (number: string) => `${visitHref(number)}/edit`;
 // quiet states are outline only: muted text on a muted fill measured 4.44:1, outline 4.58:1 light, 7.85:1 dark.
 const statusClass = (tone: PatientBoardRow['statusTone']) =>
     ({
-        neutral: 'border-border text-muted-foreground',
-        waiting: 'border-border bg-muted text-foreground',
-        serving: 'border-info/25 bg-info-wash text-info',
-        held: 'border-warning/25 bg-warning/10 text-warning-strong',
-        cancelled: 'border-border text-muted-foreground',
-        removed: 'border-border text-muted-foreground',
+        neutral: 'text-muted-foreground',
+        waiting: 'text-foreground',
+        serving: 'text-info',
+        held: 'text-warning-strong',
+        cancelled: 'text-muted-foreground',
+        removed: 'text-muted-foreground',
     })[tone];
 // Q-1: the waiting-time chip turns amber, then red, past the fixed limits.
 const durationClass = (tone: WaitingTone) =>
@@ -245,6 +246,9 @@ const durationClass = (tone: WaitingTone) =>
     })[tone];
 const rowWaitingTone = (row: PatientBoardRow) =>
     waitingTone(row.waitingMinutes);
+// The time the latest triage was recorded, from the row's own timeline (only present where the zone is visible).
+const triagedAt = (row: PatientBoardRow) =>
+    row.details?.timeline?.find((step) => step.what === 'Triaged')?.at ?? null;
 // TRI-1c: the triage zone chip. A readings-only triage (no approved guideline yet) shows "Triaged".
 type TriageZone = 'red' | 'yellow' | 'green';
 const triageLabel = (zone: TriageZone | null) =>
@@ -332,14 +336,15 @@ const triageTextClass = (zone: TriageZone | null) =>
                             <div
                                 class="truncate text-[12px] text-muted-foreground tabular-nums"
                             >
-                                {{ row.patientNumber }} ·
+                                {{ row.patientNumber }} · arrived
                                 {{ row.arrivedTime }}
                             </div>
                         </td>
                         <td class="px-3 py-2 align-middle" data-label="Status">
                             <div class="flex flex-wrap items-center gap-1.5">
+                                <!-- Registration board = demo: the status is a plain word; the flags beside it are coloured. -->
                                 <span
-                                    class="inline-flex rounded-full border px-2 py-0.5 text-[11.5px] font-medium"
+                                    class="inline-flex items-center text-[13px] font-medium"
                                     :class="statusClass(row.statusTone)"
                                     >{{ row.statusLabel }}</span
                                 >
@@ -709,7 +714,119 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         {{ row.completedAt }}
                                     </dd>
                                 </div>
+                                <div v-if="row.triage?.triaged">
+                                    <dt
+                                        class="text-[11.5px] text-muted-foreground"
+                                    >
+                                        Triage
+                                    </dt>
+                                    <dd>
+                                        {{ triageLabel(row.triage.zone) }}
+                                        <template v-if="triagedAt(row)">
+                                            · {{ triagedAt(row) }}</template
+                                        >
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[11.5px] text-muted-foreground"
+                                    >
+                                        Who pays
+                                    </dt>
+                                    <dd>
+                                        {{ row.coverageLabel }}
+                                        <template
+                                            v-if="row.details?.memberReference"
+                                        >
+                                            · {{ row.details.memberReference }}
+                                        </template>
+                                        <span
+                                            v-if="row.panelNote"
+                                            class="block text-muted-foreground"
+                                            >{{ row.panelNote }}</span
+                                        >
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[11.5px] text-muted-foreground"
+                                    >
+                                        Doctor and room
+                                    </dt>
+                                    <dd>
+                                        {{ doctorDisplayName(row.doctorName) }}
+                                        <template v-if="row.callRoom">
+                                            · {{ row.callRoom }}</template
+                                        >
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[11.5px] text-muted-foreground"
+                                    >
+                                        Phone
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            row.details?.phone ?? 'Not recorded'
+                                        }}
+                                    </dd>
+                                </div>
                             </dl>
+                            <div
+                                v-if="row.details?.timeline?.length"
+                                class="mt-3"
+                            >
+                                <div
+                                    class="mb-1 text-[11.5px] text-muted-foreground"
+                                >
+                                    Today
+                                </div>
+                                <ol class="flex flex-col gap-0.5 text-[13px]">
+                                    <li
+                                        v-for="step in row.details.timeline"
+                                        :key="step.at + step.what"
+                                        class="flex gap-3"
+                                    >
+                                        <span
+                                            class="w-11 shrink-0 text-muted-foreground tabular-nums"
+                                            >{{ step.at }}</span
+                                        >
+                                        <span>{{ step.what }}</span>
+                                    </li>
+                                </ol>
+                            </div>
+                            <div class="mt-3 flex flex-wrap items-center gap-2">
+                                <Button
+                                    as-child
+                                    size="sm"
+                                    variant="outline"
+                                    class="rounded-full"
+                                    ><Link :href="visitHref(row.visitNumber)"
+                                        >Visit details</Link
+                                    ></Button
+                                >
+                                <Button
+                                    v-if="row.triageViewUrl"
+                                    as-child
+                                    size="sm"
+                                    variant="outline"
+                                    class="rounded-full"
+                                    ><Link :href="row.triageViewUrl"
+                                        >Triage</Link
+                                    ></Button
+                                >
+                                <Button
+                                    v-if="row.can.update"
+                                    as-child
+                                    size="sm"
+                                    variant="outline"
+                                    class="rounded-full"
+                                    ><Link :href="editHref(row.visitNumber)"
+                                        >Edit visit</Link
+                                    ></Button
+                                >
+                            </div>
                             <div class="mt-3 flex flex-wrap items-center gap-2">
                                 <span
                                     v-if="row.triage && !row.triage.triaged"

@@ -2,20 +2,32 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Registration board = demo: a waiting consultation reads "Call in to Room N" when the assigned doctor has a room today;
-// otherwise the action stays "Call In". The server sends callRoom (read-only, per doctor, the room Call In resolves).
+// Registration board = demo (the rows layout, RegistrationBoardRows.vue): a waiting consultation reads "Call in to Room N"
+// when the assigned doctor has a room today; otherwise "Call in". The server sends callRoom (read-only, batched per page,
+// the room Call In resolves). The Queue board's table (PatientBoard.vue) is not changed by this work.
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
-const board = read('resources/js/components/patient-board/PatientBoard.vue');
+const rows = read(
+    'resources/js/components/patient-board/RegistrationBoardRows.vue',
+);
+const table = read('resources/js/components/patient-board/PatientBoard.vue');
 const index = read('resources/js/pages/Registration/Index.vue');
 const types = read('resources/js/types/patientBoard.ts');
 const visit = read('resources/js/types/visit.ts');
 
-test('the main action names the room and falls back to Call In', () => {
+test('the main action names the room and falls back to Call in', () => {
     assert.match(
-        board,
-        /label: row\.callRoom \? `Call in to \$\{row\.callRoom\}` : 'Call In',/,
+        rows,
+        /label: row\.callRoom \? `Call in to \$\{row\.callRoom\}` : 'Call in',/,
     );
+});
+
+test('a visit with nothing else to do reads Open visit', () => {
+    assert.match(
+        rows,
+        /kind: 'link',\s+label: 'Open visit',\s+href: visitHref\(row\.visitNumber\),/,
+    );
+    assert.doesNotMatch(rows, /'View visit'/);
 });
 
 test('callRoom flows from the visit row to the board row and is optional', () => {
@@ -24,7 +36,21 @@ test('callRoom flows from the visit row to the board row and is optional', () =>
     assert.match(visit, /callRoom\?: string \| null;/);
 });
 
-test('the status word is plain text with a Long wait flag beside Urgent', () => {
-    assert.match(board, /data-testid="long-wait-flag"/);
-    assert.match(board, /rowWaitingTone\(row\) !== 'normal'/);
+test('the status is a plain word; the flags beside it keep their colour', () => {
+    assert.match(rows, /waiting: 'text-foreground'/);
+    assert.match(rows, /held: 'text-warning-strong'/);
+    assert.match(
+        rows,
+        /class="inline-flex items-center text-\[13px\] font-medium"\s*:class="statusClass\(row\.statusTone\)"/,
+    );
+    assert.match(rows, />Urgent</);
+    assert.match(rows, />Not ready to call</);
+});
+
+test('the Queue board table is untouched by this work', () => {
+    assert.doesNotMatch(
+        table,
+        /callRoom|doctorDisplayName|data-testid="long-wait-flag"/,
+    );
+    assert.match(table, /label: 'Call In',/);
 });
