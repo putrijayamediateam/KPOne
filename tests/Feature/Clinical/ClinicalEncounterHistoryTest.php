@@ -65,6 +65,40 @@ class ClinicalEncounterHistoryTest extends ClinicalTestCase
             ->missing('historical.actions'));
     }
 
+    public function test_the_history_summary_carries_the_primary_diagnosis_and_blood_pressure_of_each_earlier_consultation(): void
+    {
+        $doctor = $this->doctor();
+        $ca = $this->actor('ca');
+        $patient = $this->patient($ca);
+        [$historicalVisit, $historicalQueue, $historical] = $this->servingEncounterForPatient($ca, $doctor, $patient);
+        app(ClinicalEncounterService::class)->update($doctor, $historicalVisit, $this->aggregate($historical, [
+            'diagnoses' => [
+                ['diagnosis_text' => 'Synthetic secondary', 'diagnosis_code' => null, 'code_system' => null, 'is_primary' => false],
+                ['diagnosis_text' => 'Synthetic primary diagnosis', 'diagnosis_code' => null, 'code_system' => null, 'is_primary' => true],
+            ],
+            'vitals' => [
+                'systolic_bp' => 132,
+                'diastolic_bp' => 84,
+                'pulse_bpm' => 72,
+                'temperature_celsius' => 36.8,
+                'spo2_percent' => 98,
+                'weight_kg' => 60,
+                'height_cm' => 160,
+            ],
+        ]));
+        $this->holdEncounter($doctor, $historicalVisit, $historicalQueue, $historical->refresh());
+        [$currentVisit] = $this->servingEncounterForPatient($ca, $doctor, $patient, confirmRepeat: true);
+        $this->selectBranch($doctor);
+
+        $this->get(route('encounters.show', $currentVisit))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('clinical.history.0.primaryDiagnosis', 'Synthetic primary diagnosis')
+                ->where('clinical.history.0.bloodPressure.systolic', 132)
+                ->where('clinical.history.0.bloodPressure.diastolic', 84)
+                ->missing('clinical.history.0.vitals')
+                ->missing('clinical.history.0.diagnoses'));
+    }
+
     public function test_a_completed_previous_visit_links_to_the_invoices_page_as_its_full_page(): void
     {
         $doctor = $this->doctor();
