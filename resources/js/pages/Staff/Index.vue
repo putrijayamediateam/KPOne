@@ -665,6 +665,7 @@ const pageLabel = (label: string) =>
                             v-for="role in selected.roles"
                             :key="role"
                             variant="secondary"
+                            class="rounded-full bg-muted px-3 py-1.5 text-[12.5px] font-normal text-foreground"
                             >{{ formatRoleLabel(role) }}</Badge
                         >
                         <span

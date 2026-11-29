@@ -189,9 +189,12 @@ const groups = computed(() => {
                         <span
                             class="block text-[12.5px] text-muted-foreground tabular-nums"
                         >
-                            {{ role.permissions.length }} permissions<template
-                                v-if="peopleOf(role.id) !== undefined"
-                            >
+                            {{ role.permissions.length }}
+                            {{
+                                role.permissions.length === 1
+                                    ? 'permission'
+                                    : 'permissions'
+                            }}<template v-if="peopleOf(role.id) !== undefined">
                                 · {{ peopleOf(role.id) }}
                                 {{
                                     peopleOf(role.id) === 1
