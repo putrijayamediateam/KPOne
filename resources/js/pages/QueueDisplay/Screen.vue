@@ -750,7 +750,9 @@ onBeforeUnmount(() => {
                     v-if="videoUrl"
                     class="order-2 min-h-0 overflow-hidden rounded-[28px] bg-black"
                     :class="
-                        posters.length === 0 ? 'flex-1' : 'w-[38%] shrink-0'
+                        posters.length === 0
+                            ? 'flex-1'
+                            : 'aspect-video w-1/2 shrink-0 self-start'
                     "
                 >
                     <iframe
