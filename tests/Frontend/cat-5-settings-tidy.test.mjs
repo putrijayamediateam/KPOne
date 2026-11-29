@@ -49,7 +49,7 @@ test('Business details fields use the shared components, and every starred field
         assert.match(
             businessTemplate,
             new RegExp(
-                `id="${id}"\\s+v-model="form\\.${id}"\\s+aria-required="true"`,
+                `id="${id}"\\s+v-model="form\\.${id}"\\s+:class="rowInput"\\s+aria-required="true"`,
             ),
         );
     }
@@ -59,14 +59,11 @@ test('Business details fields use the shared components, and every starred field
         /:aria-required="\s*field\.required \? 'true' : undefined\s*"/,
     );
     // The "*" is visual only; screen readers get aria-required instead.
-    assert.match(
-        businessTemplate,
-        /<span v-if="field\.required" aria-hidden="true"\s*> \*<\/span\s*>/,
-    );
+    assert.match(businessTemplate, /:required="field\.required"/);
     assert.equal(
         (
             businessTemplate.match(
-                /<span aria-hidden="true"> \*<\/span\s*>/g,
+                /label="(?:Clinic name|Legal name)"\s+required/g,
             ) ?? []
         ).length,
         2,
@@ -85,11 +82,12 @@ test('Business details fields use the shared components, and every starred field
         /<OperationalSelect\s+id="registration_type"[\s\S]*labelledby="registration_type-label"/,
     );
     assert.match(businessTemplate, /<Textarea\s+id="footer_text"/);
-    // Phones: the form grids are one shrinkable column.
+    // Phones: the settings rows are one shrinkable column (demo port: rows replace the two form grids).
     assert.equal(
         (businessTemplate.match(/class="grid grid-cols-1 gap/g) ?? []).length,
-        2,
+        0,
     );
+    assert.ok((businessTemplate.match(/<SettingsRow/g) ?? []).length >= 9);
 });
 
 for (const [name, page, label] of [

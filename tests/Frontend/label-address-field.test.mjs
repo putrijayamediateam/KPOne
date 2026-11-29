@@ -12,11 +12,11 @@ const page = read('resources/js/pages/BusinessDetails/Index.vue').replace(
 test('Business details has an optional short address for drug labels, limited to 96 characters', () => {
     assert.match(
         page,
-        /<Label for="label_address" >Address on drug labels \(optional\)<\/Label >/,
+        /label="Address on drug labels \(optional\)"\s+for="label_address"/,
     );
     assert.match(
         page,
-        /id="label_address" v-model="form\.label_address" name="label_address" maxlength="96"/,
+        /id="label_address" v-model="form\.label_address" :class="rowInput" name="label_address" maxlength="96"/,
     );
     assert.match(
         page,
