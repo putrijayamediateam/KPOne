@@ -135,6 +135,28 @@ const breakdownKind = (label: string): 'panel' | 'due' | null =>
 const toggleBreakdown = (kind: 'panel' | 'due') =>
     (openBreakdown.value = openBreakdown.value === kind ? null : kind);
 watch(data, () => (openBreakdown.value = null));
+// The breakdown's Total row: the amount is the card's own server total (so it cannot disagree with the card); the count
+// adds the rows' counts.
+const breakdownTotal = computed(() => {
+    const result = data.value;
+    const kind = openBreakdown.value;
+    const rows =
+        kind === 'panel'
+            ? (result?.breakdowns?.panel ?? [])
+            : (result?.breakdowns?.due ?? []);
+
+    if (!result || !kind || rows.length === 0) {
+        return null;
+    }
+
+    return {
+        count: rows.reduce(
+            (sum, row) => sum + ('invoices' in row ? row.invoices : row.bills),
+            0,
+        ),
+        amount: result.totals[kind === 'panel' ? PANEL_LABEL : DUE_LABEL] ?? '',
+    };
+});
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -476,6 +498,21 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                         class="text-right whitespace-nowrap tabular-nums"
                                     >
                                         {{ item.amount }}
+                                    </td>
+                                </tr>
+                                <tr
+                                    v-if="breakdownTotal"
+                                    class="border-t-2 bg-card-quiet font-semibold"
+                                    data-testid="breakdown-total-row"
+                                >
+                                    <td>Total</td>
+                                    <td class="text-right tabular-nums">
+                                        {{ breakdownTotal.count }}
+                                    </td>
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ breakdownTotal.amount }}
                                     </td>
                                 </tr>
                             </template>
