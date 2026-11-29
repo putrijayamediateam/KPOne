@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAuthorityService;
 use App\Domain\Access\TransactionalActorAuthority;
 use App\Domain\Audit\AuditRecorder;
+use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Identity\Models\ClinicianProfessionalProfile;
 use App\Domain\Identity\Models\StaffProfile;
 use App\Domain\Organisation\Models\Branch;
@@ -37,14 +38,52 @@ final class ClinicianCredentialService
             $users = $query->orderBy('id')->paginate(25, ['id', 'name', 'is_active'], 'page', $page);
             $profiles = ClinicianProfessionalProfile::query()->where('organisation_id', $actor->organisation_id)->whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
 
-            return ['branchId' => $branch->id, 'canManage' => ! $own, 'clinicians' => $users->map(function (User $user) use ($profiles): array {
+            $history = $own ? collect() : $this->history($actor, $profiles->pluck('id')->all());
+            $counts = $own ? null : $this->counts($actor);
+
+            return ['branchId' => $branch->id, 'canManage' => ! $own, 'counts' => $counts, 'clinicians' => $users->map(function (User $user) use ($profiles, $history): array {
                 $p = $profiles->get($user->id);
 
                 return ['userId' => $user->id, 'accountName' => $user->name, 'active' => $user->is_active,
                     'professionalName' => $p->professional_name ?? '', 'mmcNumber' => $p->mmc_number ?? '',
-                    'verified' => $p->verified ?? false, 'lockVersion' => $p->lock_version ?? 0];
+                    'verified' => $p->verified ?? false, 'lockVersion' => $p->lock_version ?? 0,
+                    'history' => $p ? ($history->get($p->id) ?? collect())->values()->all() : []];
             })->all(), 'pagination' => ['currentPage' => $users->currentPage(), 'lastPage' => $users->lastPage()]];
         });
+    }
+
+    /**
+     * Read only: the last five saves per profile from the audit trail. The audit stores which fields changed, never the values.
+     *
+     * @param  list<int>  $profileIds
+     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, array<string, mixed>>>
+     */
+    private function history(User $actor, array $profileIds): \Illuminate\Support\Collection
+    {
+        if ($profileIds === []) {
+            return collect();
+        }
+
+        $rows = AuditLog::query()->where('organisation_id', $actor->organisation_id)->where('event', 'clinician_credentials.updated')
+            ->where('subject_type', (new ClinicianProfessionalProfile)->getMorphClass())->whereIn('subject_id', $profileIds)
+            ->orderByDesc('occurred_at')->orderByDesc('id')->limit(500)->get(['id', 'actor_user_id', 'subject_id', 'metadata', 'occurred_at']);
+        $names = User::query()->whereIn('id', $rows->pluck('actor_user_id')->filter()->unique())->pluck('name', 'id');
+
+        return $rows->groupBy('subject_id')->map(fn ($group) => $group->take(5)->map(fn (AuditLog $row): array => [
+            'at' => $row->occurred_at?->utc()->toIso8601String(),
+            'by' => $names[$row->actor_user_id] ?? 'Unknown',
+            'fields' => array_values(array_intersect(['professional_name', 'mmc_number', 'verified'], (array) ($row->metadata['fields'] ?? []))),
+            'version' => (int) ($row->metadata['record_version'] ?? 0),
+        ]));
+    }
+
+    /** @return array{clinicians: int, verified: int, notVerified: int} */
+    private function counts(User $actor): array
+    {
+        $ids = User::query()->where('organisation_id', $actor->organisation_id)->whereHas('staffProfile')->permission('encounters.start.own')->pluck('id');
+        $verified = ClinicianProfessionalProfile::query()->where('organisation_id', $actor->organisation_id)->whereIn('user_id', $ids)->where('verified', true)->count();
+
+        return ['clinicians' => $ids->count(), 'verified' => $verified, 'notVerified' => $ids->count() - $verified];
     }
 
     /** @param array<string, mixed> $attributes */
