@@ -66,3 +66,16 @@ test('choosing Today or QR Intake leaves the all-branch counts', () => {
         /const selectView = \(value: string\) => \{[^]*?branchScope\.value = 'mine';/,
     );
 });
+
+test('Long wait is a dot-and-word chip, the threshold is stated, and a phone gets cards', () => {
+    assert.match(panel, /rounded-full bg-red-100/);
+    assert.match(panel, /size-1\.5 rounded-full bg-current/);
+    assert.ok(
+        panel
+            .replace(/\s+/g, ' ')
+            .includes('waiting {{ WAITING_RED_MINUTES }} minutes or more'),
+    );
+    assert.match(panel, /<ul class="[^"]*sm:hidden"/);
+    assert.match(panel, /class="hidden overflow-x-auto sm:block"/);
+    assert.match(panel, /data-branch-card/);
+});

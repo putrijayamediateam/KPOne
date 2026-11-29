@@ -45,7 +45,7 @@ const isLong = (minutes: number | null) =>
                 Today by branch
             </h2>
             <div
-                class="overflow-x-auto"
+                class="hidden overflow-x-auto sm:block"
                 role="region"
                 tabindex="0"
                 aria-label="Today by branch, scrolls sideways on a narrow screen"
@@ -136,7 +136,11 @@ const isLong = (minutes: number | null) =>
                                 }}
                                 <span
                                     v-if="isLong(branch.longestWaitMinutes)"
-                                    class="block text-[11.5px] font-semibold"
+                                    class="mt-1 ml-auto flex w-fit items-center gap-1.5 rounded-full bg-red-100 px-2 py-0.5 text-[11.5px] font-semibold text-red-800 dark:bg-red-950/70 dark:text-red-200"
+                                    ><span
+                                        class="size-1.5 rounded-full bg-current"
+                                        aria-hidden="true"
+                                    ></span
                                     >Long wait</span
                                 >
                             </td>
@@ -167,6 +171,106 @@ const isLong = (minutes: number | null) =>
                     </tfoot>
                 </table>
             </div>
+            <!-- Phone: one card per branch with labelled numbers, so Branch, Waiting and Longest wait are always visible. -->
+            <ul class="divide-y divide-border/60 border-t sm:hidden">
+                <li
+                    v-for="branch in today.branches"
+                    :key="branch.code"
+                    class="px-5 py-3"
+                    :data-branch-card="branch.code"
+                >
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-semibold">{{ branch.name }}</span>
+                        <span
+                            v-if="isLong(branch.longestWaitMinutes)"
+                            class="flex items-center gap-1.5 rounded-full bg-red-100 px-2 py-0.5 text-[11.5px] font-semibold text-red-800 dark:bg-red-950/70 dark:text-red-200"
+                            ><span
+                                class="size-1.5 rounded-full bg-current"
+                                aria-hidden="true"
+                            ></span
+                            >Long wait</span
+                        >
+                    </div>
+                    <dl
+                        class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]"
+                    >
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">Waiting</dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{ branch.waiting }}
+                            </dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">Registered</dt>
+                            <dd class="tabular-nums">
+                                {{ branch.registered }}
+                            </dd>
+                        </div>
+                        <div class="col-span-2 flex justify-between">
+                            <dt class="text-muted-foreground">Longest wait</dt>
+                            <dd
+                                class="font-semibold tabular-nums"
+                                :class="
+                                    isLong(branch.longestWaitMinutes)
+                                        ? 'text-red-700 dark:text-red-300'
+                                        : ''
+                                "
+                            >
+                                {{
+                                    branch.longestWaitMinutes === null
+                                        ? '—'
+                                        : formatElapsedMinutes(
+                                              branch.longestWaitMinutes,
+                                          )
+                                }}
+                            </dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">With doctor</dt>
+                            <dd class="tabular-nums">{{ branch.serving }}</dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">Done</dt>
+                            <dd class="tabular-nums">{{ branch.completed }}</dd>
+                        </div>
+                    </dl>
+                </li>
+                <li class="bg-card-quiet px-5 py-3">
+                    <div class="font-semibold">Total</div>
+                    <dl
+                        class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px]"
+                    >
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">Waiting</dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{ today.totals.waiting }}
+                            </dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">Registered</dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{ today.totals.registered }}
+                            </dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">With doctor</dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{ today.totals.serving }}
+                            </dd>
+                        </div>
+                        <div class="flex justify-between">
+                            <dt class="text-muted-foreground">Done</dt>
+                            <dd class="font-semibold tabular-nums">
+                                {{ today.totals.completed }}
+                            </dd>
+                        </div>
+                    </dl>
+                </li>
+            </ul>
+            <p class="border-t px-5 py-2 text-[12px] text-muted-foreground">
+                Long wait: a patient has been waiting
+                {{ WAITING_RED_MINUTES }} minutes or more.
+            </p>
         </section>
 
         <section
