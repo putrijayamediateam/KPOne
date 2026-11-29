@@ -39,7 +39,7 @@ final class QueueDisplaySavedService
         return [
             'savedAt' => $settings->updated_at === null
                 ? null
-                : Carbon::parse($settings->updated_at)->setTimezone($branch->timezone)->format('j M Y, H:i'),
+                : Carbon::parse($settings->updated_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
             'savedBy' => (string) $name,
         ];
     }

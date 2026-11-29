@@ -41,7 +41,7 @@ class QueueDisplaySavedTest extends QueueTestCase
         $result = app(QueueDisplaySavedService::class)->forBranch($supervisor, $this->branch);
 
         $this->assertSame('You', $result['savedBy']);
-        $this->assertSame('29 Nov 2026, 13:07', $result['savedAt']);
+        $this->assertSame('29 Nov 2026, 1:07 PM', $result['savedAt']);
         CarbonImmutable::setTestNow();
     }
 
