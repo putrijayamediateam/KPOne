@@ -394,11 +394,6 @@ const homeTiles = computed<HomeTile[]>(() => {
             props.pharmacy.toDispense?.total,
             props.pharmacy.toDispense?.seeAllHref,
         );
-        add(
-            'ph-returns',
-            'Returns to check',
-            props.pharmacy.returnsToCheck?.total,
-        );
         add('ph-low', 'Low stock', props.pharmacy.stockWatch?.lowStock);
     }
 
@@ -714,21 +709,6 @@ const { measure, fadeStyle } = useScrollStrip(side, '[aria-current="page"]');
                     </template>
                 </section>
                 <section
-                    v-if="pharmacy.returnsToCheck"
-                    class="space-card shadow-card"
-                    aria-labelledby="returns"
-                >
-                    <h2 id="returns">
-                        Returns to check ({{ pharmacy.returnsToCheck.total }})
-                    </h2>
-                    <p
-                        v-if="pharmacy.returnsToCheck.total === 0"
-                        class="space-muted"
-                    >
-                        Nothing is waiting for a check.
-                    </p>
-                </section>
-                <section
                     v-if="pharmacy.stockWatch"
                     class="space-card shadow-card"
                     aria-labelledby="stock-watch"
@@ -768,11 +748,7 @@ const { measure, fadeStyle } = useScrollStrip(side, '[aria-current="page"]');
                     </ul>
                 </section>
                 <section
-                    v-if="
-                        !pharmacy.toDispense &&
-                        !pharmacy.returnsToCheck &&
-                        !pharmacy.stockWatch
-                    "
+                    v-if="!pharmacy.toDispense && !pharmacy.stockWatch"
                     class="space-card shadow-card"
                 >
                     <p class="space-muted">

@@ -330,7 +330,7 @@ export const useAttendancePage = (props: AttendanceProps) => {
     // ---- Clock in and out ----
     // One Clock in (owner, 18 Nov 2026): every press is on Me, through the shared camera dialog, which also runs the
     // branch's location check. This page links there and keeps the history, corrections, overtime and HR tabs.
-    const clockOnMe = '/spaces/me';
+    const clockOnMe = '/my-day';
 
     // ---- Corrections ----
     const correction = reactive({

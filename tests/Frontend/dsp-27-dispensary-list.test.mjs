@@ -12,7 +12,8 @@ test('DSP-27: three status tabs with counts, and no Ready to hand over tab (C1)'
         page,
         /label: 'To prepare', count: props\.list\.counts\.prepare/,
     );
-    assert.match(page, /label: "Waiting for doctor's check",/);
+    // Owner, 29 Nov 2026: the Waiting for doctor's check tab is hidden (the list and `check` data stay).
+    assert.ok(!page.includes(`label: "Waiting for doctor's check"`));
     assert.match(page, /label: 'Done today', count: props\.list\.counts\.done/);
     assert.ok(!page.includes('Ready to hand over'));
 });
