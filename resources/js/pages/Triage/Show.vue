@@ -69,6 +69,17 @@ const props = defineProps<{
     };
     lowerReasons: Option[];
     higherReasons: Option[];
+    // CL3: the queue board's patient details (Q-16c), opened and audited by the server for the same people.
+    patient: {
+        ageYears: number | null;
+        sex: string;
+        allergyStatus: string;
+        allergies: string[];
+        lastVisit: { visitNumber: string; on: string | null } | null;
+        coverageLabel: string;
+        memberReference: string | null;
+        reason: string | null;
+    } | null;
 }>();
 
 const fields = [
@@ -664,6 +675,70 @@ const submit = () => {
                 aria-label="Helpful information"
                 class="flex min-w-0 flex-[1_1_280px] flex-col gap-3 lg:max-w-[320px]"
             >
+                <section
+                    v-if="patient"
+                    class="rounded-xl border bg-card px-4 py-4 text-sm shadow-card"
+                    aria-labelledby="triage-patient-heading"
+                    data-testid="triage-patient-card"
+                >
+                    <h2
+                        id="triage-patient-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Patient details
+                    </h2>
+                    <dl
+                        class="mt-2 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2"
+                    >
+                        <dt class="text-muted-foreground">Age, sex</dt>
+                        <dd>
+                            {{
+                                patient.ageYears === null
+                                    ? 'Age unknown'
+                                    : patient.ageYears
+                            }}
+                            · {{ patient.sex }}
+                        </dd>
+                        <dt class="text-muted-foreground">Allergies</dt>
+                        <dd data-testid="triage-patient-allergies">
+                            <span
+                                v-if="patient.allergies.length > 0"
+                                class="font-semibold text-destructive"
+                                >{{ patient.allergies.join(', ') }}</span
+                            >
+                            <template
+                                v-else-if="
+                                    patient.allergyStatus ===
+                                    'no_known_allergies'
+                                "
+                                >None known</template
+                            >
+                            <StatusBadge
+                                v-else
+                                status="unknown"
+                                tone="warning"
+                                label="Not yet reviewed"
+                            />
+                        </dd>
+                        <dt class="text-muted-foreground">Who pays</dt>
+                        <dd>
+                            {{ patient.coverageLabel }}
+                            <span v-if="patient.memberReference">
+                                · {{ patient.memberReference }}
+                            </span>
+                        </dd>
+                        <dt class="text-muted-foreground">Reason</dt>
+                        <dd>{{ patient.reason ?? 'None given' }}</dd>
+                        <dt class="text-muted-foreground">Last visit</dt>
+                        <dd>
+                            {{
+                                patient.lastVisit
+                                    ? `${patient.lastVisit.visitNumber}${patient.lastVisit.on ? ` on ${patient.lastVisit.on}` : ''}`
+                                    : 'No earlier visit'
+                            }}
+                        </dd>
+                    </dl>
+                </section>
                 <section
                     v-if="latest"
                     aria-labelledby="latest-triage"
