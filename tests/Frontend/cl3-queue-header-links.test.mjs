@@ -30,3 +30,46 @@ test('the header links are plain navigation: no request, no state change', () =>
     );
     assert.doesNotMatch(block, /router\.(post|put|patch|delete)/);
 });
+
+test('behaviour: a role without either permission sees no header links; each link follows its own permission', async () => {
+    const ts = (await import('typescript')).default;
+    const start = page.indexOf('const headerLinks = computed(() => {');
+    const end = page.indexOf('\n});', start) + 4;
+    const body = page.slice(start, end).replace('const headerLinks = ', '');
+    const js = ts.transpileModule(`const fn = ${body}; export default fn;`, {
+        compilerOptions: {
+            module: ts.ModuleKind.ESNext,
+            target: ts.ScriptTarget.ES2022,
+        },
+    }).outputText;
+    const links = async (permissions) => {
+        const run = new Function(
+            'computed',
+            'usePage',
+            `${js.replace('export default fn;', '')}; return fn;`,
+        );
+        return run(
+            (getter) => getter,
+            () => ({ props: { auth: { permissions } } }),
+        )();
+    };
+    assert.deepEqual(await links([]), []);
+    assert.deepEqual(await links(['patients.view.organisation']), []);
+    assert.deepEqual(
+        (await links(['visits.view.branch'])).map((l) => l.label),
+        ['Visits today'],
+    );
+    assert.deepEqual(
+        (await links(['queue_display.manage.branch'])).map((l) => l.label),
+        ['Waiting-room TV'],
+    );
+    assert.deepEqual(
+        (
+            await links([
+                'visits.view.branch',
+                'queue_display.manage.organisation',
+            ])
+        ).map((l) => l.label),
+        ['Visits today', 'Waiting-room TV'],
+    );
+});
