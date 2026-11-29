@@ -61,7 +61,10 @@ export type StaffFilePageProps = {
         isSelf: boolean;
         workers: { id: string; name: string }[];
         staffList: {
-            rows: Pick<WorkerHeader, 'id' | 'name' | 'kind' | 'role' | 'status' | 'statusLabel'>[];
+            rows: Pick<
+                WorkerHeader,
+                'id' | 'name' | 'kind' | 'role' | 'status' | 'statusLabel'
+            >[];
             total: number;
             capped: boolean;
         };
