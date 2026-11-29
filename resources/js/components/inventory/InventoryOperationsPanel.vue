@@ -27,8 +27,8 @@ import {
     stockRequestActionAllowed,
 } from '@/lib/inventory-operation-transitions';
 import { requestJson } from '@/lib/json-client';
-import { formatDate } from '@/lib/presentation';
-import { trimQuantity } from '@/lib/supplier-terms';
+import { formatDate, formatStatusLabel } from '@/lib/presentation';
+import { formatRinggit, trimQuantity } from '@/lib/supplier-terms';
 import type { TransferReceiptLinePayload } from '@/lib/transfer-receipt';
 import type {
     InventoryDocument as DocumentRow,
@@ -387,6 +387,32 @@ const selectedStockRequestId = computed(
         props.operations.stockRequests[0]?.publicId ??
         null,
 );
+// CL3: counts per order status for the strip above the list, worked out in the browser from the listed orders.
+const purchaseOrderStrip = computed(() => {
+    const tiles = new Map<
+        string,
+        { status: string; label: string; count: number }
+    >();
+
+    for (const row of props.operations.purchaseOrders) {
+        const label =
+            purchaseOrderStatusLabel(row) ?? formatStatusLabel(row.status);
+        const tile = tiles.get(label) ?? { status: label, label, count: 0 };
+        tile.count++;
+        tiles.set(label, tile);
+    }
+
+    return [...tiles.values()].slice(0, 4);
+});
+const purchaseOrderSteps = [
+    { key: 'prepared', label: 'Prepared by' },
+    { key: 'submitted', label: 'Submitted by' },
+    { key: 'approved', label: 'Approved by' },
+];
+const transferQuantity = (value: string | null | undefined, unit?: string) =>
+    value === null || value === undefined
+        ? '—'
+        : `${trimQuantity(value)}${unit ? ` ${unit}` : ''}`;
 const canRequest = (
     row: DocumentRow,
     action: 'decide' | 'dispatch' | 'receive',
@@ -948,6 +974,26 @@ const saveReorder = () =>
                 >
                     Purchase Orders & Receiving
                 </h3>
+                <dl
+                    v-if="purchaseOrderStrip.length"
+                    class="col-span-full grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                    data-testid="po-strip"
+                >
+                    <div
+                        v-for="tile in purchaseOrderStrip"
+                        :key="tile.status"
+                        class="flex flex-col-reverse justify-end rounded-[10px] bg-card-quiet px-3.5 py-2.5"
+                    >
+                        <dt class="text-[12.5px] text-muted-foreground">
+                            {{ tile.label }}
+                        </dt>
+                        <dd
+                            class="text-lg font-semibold tracking-tight tabular-nums"
+                        >
+                            {{ tile.count }}
+                        </dd>
+                    </div>
+                </dl>
                 <ul
                     v-if="operations.purchaseOrders.length"
                     class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
@@ -1024,6 +1070,24 @@ const saveReorder = () =>
                         }}</span>
                         <template v-if="line.item"> · {{ line.sku }}</template>
                         · {{ lineProgress(row, line) }}
+                        <span
+                            v-if="line.estimatedUnitSen !== undefined"
+                            class="ms-auto text-right tabular-nums"
+                            data-testid="po-line-estimate"
+                            ><template v-if="line.estimatedUnitSen === null"
+                                >No price yet</template
+                            ><template v-else
+                                >Est. RM&nbsp;{{
+                                    formatRinggit(line.estimatedUnitSen)
+                                }}
+                                per {{ line.stockUnit }} ·
+                                <span class="font-semibold text-foreground"
+                                    >RM&nbsp;{{
+                                        formatRinggit(line.estimatedLineSen)
+                                    }}</span
+                                ></template
+                            ></span
+                        >
                     </p>
                     <div
                         v-if="row.closeKind === 'short'"
@@ -1183,6 +1247,66 @@ const saveReorder = () =>
                     class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
                     :aria-label="`${row.number} actions`"
                 >
+                    <section
+                        v-if="row.people"
+                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        data-testid="po-people"
+                    >
+                        <h4 class="text-[15px] font-semibold">Approval</h4>
+                        <dl class="flex flex-col">
+                            <div
+                                v-for="step in purchaseOrderSteps"
+                                :key="step.key"
+                                class="flex min-h-11 items-center justify-between gap-3"
+                            >
+                                <dt
+                                    class="shrink-0 font-medium whitespace-nowrap"
+                                >
+                                    {{ step.label }}
+                                </dt>
+                                <dd
+                                    class="text-right text-[12.5px] text-muted-foreground"
+                                >
+                                    <template v-if="row.people[step.key]"
+                                        >{{ row.people[step.key]?.name
+                                        }}<template
+                                            v-if="row.people[step.key]?.on"
+                                            >,
+                                            {{
+                                                row.people[step.key]?.on
+                                            }}</template
+                                        ></template
+                                    ><template v-else>Not yet</template>
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section
+                        v-if="row.estimate"
+                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        data-testid="po-estimate"
+                    >
+                        <p class="flex items-baseline justify-between gap-3">
+                            <span class="text-muted-foreground"
+                                >Estimated total</span
+                            ><span
+                                class="font-bold whitespace-nowrap tabular-nums"
+                                >RM&nbsp;{{
+                                    formatRinggit(row.estimate.totalSen)
+                                }}</span
+                            >
+                        </p>
+                        <p
+                            v-if="row.estimate.unpricedLines"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            {{
+                                row.estimate.unpricedLines === 1
+                                    ? '1 line has no price yet.'
+                                    : `${row.estimate.unpricedLines} lines have no price yet.`
+                            }}
+                        </p>
+                    </section>
                     <div
                         class="flex flex-wrap gap-2.5 rounded-[10px] border border-border p-3.5 empty:hidden"
                     >
@@ -1370,7 +1494,7 @@ const saveReorder = () =>
             </section>
 
             <section
-                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)]"
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
                 data-testid="transfer-layout"
             >
                 <h3
@@ -1433,6 +1557,95 @@ const saveReorder = () =>
                     <p class="text-[12.5px] text-muted-foreground">
                         {{ row.source }} → {{ row.destination }}
                     </p>
+                    <table
+                        v-if="row.lines.length"
+                        class="w-full text-sm"
+                        data-testid="transfer-lines"
+                    >
+                        <caption class="sr-only">
+                            Lines of
+                            {{
+                                row.number
+                            }}
+                        </caption>
+                        <thead>
+                            <tr
+                                class="text-left text-[12.5px] text-muted-foreground"
+                            >
+                                <th scope="col" class="py-1 pr-2 font-semibold">
+                                    Item
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="py-1 pr-2 text-right font-semibold"
+                                >
+                                    Requested
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="py-1 pr-2 text-right font-semibold"
+                                >
+                                    Sent
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="py-1 text-right font-semibold"
+                                >
+                                    Received
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="line in row.lines"
+                                :key="`transfer-line-${line.publicId}`"
+                                class="border-b border-border align-top last:border-0"
+                            >
+                                <td class="py-2 pr-2 break-words">
+                                    <span class="block font-medium">{{
+                                        line.item ?? line.sku
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ line.sku
+                                        }}<template v-if="line.batch">
+                                            · {{ line.batch }}</template
+                                        ></span
+                                    >
+                                </td>
+                                <td
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        transferQuantity(
+                                            line.requestedQuantity,
+                                            line.stockUnit,
+                                        )
+                                    }}
+                                </td>
+                                <td
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        transferQuantity(
+                                            line.dispatchedQuantity,
+                                            line.stockUnit,
+                                        )
+                                    }}
+                                </td>
+                                <td
+                                    class="py-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        transferQuantity(
+                                            line.receivedQuantity,
+                                            line.stockUnit,
+                                        )
+                                    }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                     <div class="flex flex-wrap gap-2.5">
                         <Button
                             v-if="canRequest(row, 'decide')"
@@ -1460,21 +1673,6 @@ const saveReorder = () =>
                                     row,
                                     lines,
                                     differences,
-                                    retryKey,
-                                )
-                        "
-                    />
-                    <TransferDifferences
-                        :differences="row.differences ?? []"
-                        :number="row.number"
-                        :busy="busy"
-                        @resolve="
-                            (difference, outcome, reference, retryKey) =>
-                                confirmTransferDifference(
-                                    row,
-                                    difference,
-                                    outcome,
-                                    reference,
                                     retryKey,
                                 )
                         "
@@ -1510,6 +1708,29 @@ const saveReorder = () =>
                         >
                     </form>
                 </article>
+                <aside
+                    v-for="row in operations.stockRequests"
+                    v-show="selectedStockRequestId === row.publicId"
+                    :key="`transfer-side-${row.publicId}`"
+                    class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
+                    :aria-label="`${row.number} differences`"
+                >
+                    <TransferDifferences
+                        :differences="row.differences ?? []"
+                        :number="row.number"
+                        :busy="busy"
+                        @resolve="
+                            (difference, outcome, reference, retryKey) =>
+                                confirmTransferDifference(
+                                    row,
+                                    difference,
+                                    outcome,
+                                    reference,
+                                    retryKey,
+                                )
+                        "
+                    />
+                </aside>
                 <form
                     v-if="operations.permissions.createRequests"
                     class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
