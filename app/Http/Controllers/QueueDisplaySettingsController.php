@@ -7,6 +7,7 @@ use App\Domain\Queue\Display\QueueCallStatsService;
 use App\Domain\Queue\Display\QueueDisplayAccess;
 use App\Domain\Queue\Display\QueueDisplayAdministrationService;
 use App\Domain\Queue\Display\QueueDisplayFeedService;
+use App\Domain\Queue\Display\QueueDisplaySavedService;
 use App\Domain\Queue\Models\BranchDisplaySetting;
 use App\Domain\Queue\Models\BranchRoom;
 use Illuminate\Http\RedirectResponse;
@@ -19,7 +20,7 @@ use Inertia\Response;
 
 class QueueDisplaySettingsController extends Controller
 {
-    public function index(Request $request, QueueDisplayAccess $access, QueueDisplayFeedService $feed, QueueCallStatsService $callStats): Response
+    public function index(Request $request, QueueDisplayAccess $access, QueueDisplayFeedService $feed, QueueCallStatsService $callStats, QueueDisplaySavedService $saved): Response
     {
         $branches = $access->manageableBranches($request->user());
         $branch = $branches->firstWhere('id', (int) $request->query('branch')) ?? $branches->first();
@@ -45,6 +46,8 @@ class QueueDisplaySettingsController extends Controller
             'settings' => $feed->settings($branch),
             // Q-16f: today's call counts for this branch. Counts only; never on the TV feed.
             'callsToday' => $callStats->today($branch),
+            // CL3-QUEUE: who last saved these settings and when (staff-visibility rule); never on the TV feed.
+            'settingsSaved' => $saved->forBranch($request->user(), $branch),
             'youtubeUrl' => $this->youtubeUrl($branch),
             'maxPosters' => BranchDisplaySetting::MAX_POSTERS,
             'screenUrl' => route('queue-display.screen', ['branch' => $branch->id], absolute: false),
