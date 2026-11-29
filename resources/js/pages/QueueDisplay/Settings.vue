@@ -555,8 +555,8 @@ const removePoster = (posterId: string) => {
                     <figcaption class="p-2">
                         <Button
                             size="sm"
-                            variant="destructive"
-                            class="w-full"
+                            variant="outline"
+                            class="w-full text-destructive max-lg:min-h-11"
                             @click="removePoster(poster.id)"
                             >Remove</Button
                         >
