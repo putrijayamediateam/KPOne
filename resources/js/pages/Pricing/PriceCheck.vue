@@ -447,7 +447,7 @@ const emptyDescription = computed(() =>
                             :columns="5"
                             :empty="result.rows.length === 0"
                             :empty-message="`${emptyTitle} ${emptyDescription}`"
-                            min-width="960px"
+                            min-width="720px"
                         >
                             <template #head>
                                 <tr>
