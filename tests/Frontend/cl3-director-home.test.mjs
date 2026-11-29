@@ -21,6 +21,7 @@ test('the Director dashboard has every demo block and the owner wording', () => 
     ]) {
         assert.ok(dash.includes(t), t);
     }
+
     assert.match(dash, /Good (morning|afternoon)|greeting/);
 });
 
