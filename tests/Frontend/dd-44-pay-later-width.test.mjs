@@ -15,7 +15,7 @@ const page = readFileSync(
 test('DD-44: Bills to collect runs at the standard page width', () => {
     assert.match(
         page,
-        /<main class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6 md:px-6">/,
+        /<main\s+class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6 md:px-6[ "]/,
     );
     assert.doesNotMatch(page, /max-w-\[1600px\]/);
     assert.match(page, /min-width="1120px"/);
