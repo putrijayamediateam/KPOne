@@ -14,6 +14,7 @@ use App\Domain\Patient\Models\PublicPatientIntake;
 use App\Domain\Patient\Services\PatientDirectoryService;
 use App\Domain\Patient\Services\PublicIntakeReviewService;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
+use App\Domain\Queue\Display\DoctorRoomService;
 use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Policies\QueueEntryPolicy;
@@ -145,12 +146,26 @@ class VisitDirectoryService
             $visit->setRelation('triageZone', $triageZones[$visit->id] ?? null);
         }
 
+        // Registration board = demo: the doctor's room today for a waiting consultation, so the action reads "Call in to
+        // Room N". It is the room Call In itself resolves (DoctorRoomService::roomFor), looked up once per distinct
+        // doctor on this page, never per row. Read-only; a doctor with no room gets null and the action stays "Call In".
+        $rooms = app(DoctorRoomService::class);
+        $roomNames = $paginator->getCollection()
+            ->filter(fn (Visit $visit): bool => $visit->assigned_doctor_user_id !== null
+                && $visit->queueEntry?->status === QueueEntry::STATUS_WAITING)
+            ->pluck('assigned_doctor_user_id')->unique()->values()
+            ->mapWithKeys(fn ($doctorId): array => [(int) $doctorId => $rooms->roomFor((int) $doctorId, $branch, $rooms->operationalDate($branch))?->name]);
+
         return [
             'data' => $paginator->getCollection()
-                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints): array {
+                ->map(function (Visit $visit) use ($actor, $branch, $eligibleDoctorIds, &$actionHints, $checkouts, $cases, $queueHints, $roomNames): array {
                     $visit->setRelation('branch', $branch);
 
-                    return $this->row($actor, $visit, $branch, $eligibleDoctorIds, $actionHints, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $queueHints);
+                    return [
+                        ...$this->row($actor, $visit, $branch, $eligibleDoctorIds, $actionHints, $checkouts->get($visit->id), $cases->get($visit->id) ?? collect(), $queueHints),
+                        'callRoom' => $visit->assigned_doctor_user_id !== null && $visit->queueEntry?->status === QueueEntry::STATUS_WAITING
+                            ? ($roomNames[(int) $visit->assigned_doctor_user_id] ?? null) : null,
+                    ];
                 })
                 ->values(),
             'tabCounts' => $tabCounts,

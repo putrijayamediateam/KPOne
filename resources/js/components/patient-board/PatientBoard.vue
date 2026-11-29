@@ -158,7 +158,7 @@ const mainAction = (
 ): MainAction | null => {
     if (row.can.call) {
         return {
-            label: 'Call In',
+            label: row.callRoom ? `Call in to ${row.callRoom}` : 'Call In',
             primary: true,
             disabled: !!row.callHold?.active,
             title: row.callHold?.active
@@ -216,12 +216,12 @@ const editHref = (number: string) => `${visitHref(number)}/edit`;
 // quiet states are outline only: muted text on a muted fill measured 4.44:1, outline 4.58:1 light, 7.85:1 dark.
 const statusClass = (tone: PatientBoardRow['statusTone']) =>
     ({
-        neutral: 'border-border text-muted-foreground',
-        waiting: 'border-border bg-muted text-foreground',
-        serving: 'border-info/25 bg-info-wash text-info',
-        held: 'border-warning/25 bg-warning/10 text-warning-strong',
-        cancelled: 'border-border text-muted-foreground',
-        removed: 'border-border text-muted-foreground',
+        neutral: 'text-muted-foreground',
+        waiting: 'text-foreground',
+        serving: 'text-info',
+        held: 'text-warning-strong',
+        cancelled: 'text-muted-foreground',
+        removed: 'text-muted-foreground',
     })[tone];
 // Q-1: the waiting-time chip turns amber, then red, past the fixed limits.
 const durationClass = (tone: WaitingTone) =>
@@ -453,13 +453,21 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         row.durationLabel.startsWith('Waiting')
                                     )
                                 "
-                                class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-normal"
+                                class="inline-flex items-center text-[13px] font-medium"
                                 :class="statusClass(row.statusTone)"
                                 ><span
                                     v-if="row.statusTone === 'held'"
                                     aria-hidden="true"
                                     class="mr-1.5 inline-block size-1.5 shrink-0 self-center rounded-full bg-current"
                                 />{{ row.statusLabel }}</span
+                            >
+                            <!-- Registration board = demo: a plain status word, then coloured flags. Long wait uses the same
+                                 30 and 60 minute limits as the Duration chip (Q-1). -->
+                            <span
+                                v-if="rowWaitingTone(row) !== 'normal'"
+                                class="inline-flex rounded-md border border-warning/25 bg-warning/10 px-2 py-0.5 text-[11px] font-medium text-warning-strong"
+                                data-testid="long-wait-flag"
+                                >Long wait</span
                             >
                             <span
                                 v-if="row.priority === 'urgent'"
