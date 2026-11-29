@@ -235,7 +235,7 @@ const save = () => {
                         type="button"
                         :aria-pressed="selected?.userId === clinician.userId"
                         :class="[
-                            'flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm',
+                            'flex min-h-11 w-full min-w-0 flex-col items-start gap-1 rounded-lg px-3 py-2 text-left text-sm',
                             selected?.userId === clinician.userId
                                 ? 'bg-accent shadow-[inset_3px_0_0_0_var(--accent-blue)]'
                                 : 'hover:bg-muted/50',
