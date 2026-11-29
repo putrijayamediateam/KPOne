@@ -31,6 +31,7 @@ import type {
     MyRequest,
     PendingRow,
     ApprovedRow,
+    DecidedRow,
     LeaveTypeOption,
     Balance,
     Settings,
@@ -52,7 +53,11 @@ const props = defineProps<{
             types: LeaveTypeOption[];
             requests: MyRequest[];
         } | null;
-        approvals: { pending: PendingRow[]; approved: ApprovedRow[] } | null;
+        approvals: {
+            pending: PendingRow[];
+            approved: ApprovedRow[];
+            decided: DecidedRow[];
+        } | null;
         calendar: Calendar | null;
         settings: Settings | null;
         rejectReasons: Option[];
@@ -508,10 +513,40 @@ const {
                         </p>
                         <p
                             v-if="selectedPending.leftAfter !== null"
-                            class="text-xs text-muted-foreground tabular-nums"
+                            class="text-[13px] text-muted-foreground tabular-nums sm:text-sm"
                         >
+                            <template v-if="selectedPending.balanceNow !== null"
+                                >Balance now: {{ selectedPending.balanceNow }} ·
+                            </template>
                             Left after this: {{ selectedPending.leftAfter }}
                         </p>
+                        <div
+                            v-if="selectedPending.rosterOn.length"
+                            class="text-[13px] text-muted-foreground sm:text-sm"
+                            data-test="roster-on"
+                        >
+                            <p class="font-medium text-foreground">
+                                Roster on those days<template
+                                    v-if="selectedPending.rosterBranch"
+                                >
+                                    at
+                                    {{ selectedPending.rosterBranch }}</template
+                                >
+                            </p>
+                            <ul class="tabular-nums">
+                                <li
+                                    v-for="d in selectedPending.rosterOn"
+                                    :key="d.date"
+                                >
+                                    {{ d.label }}: {{ d.rostered }}
+                                    {{
+                                        d.rostered === 1
+                                            ? 'other rostered'
+                                            : 'others rostered'
+                                    }}, {{ d.onLeave }} on leave
+                                </li>
+                            </ul>
+                        </div>
                         <p
                             v-if="selectedPending.reason"
                             class="text-xs break-words text-muted-foreground"
@@ -589,6 +624,42 @@ const {
                     </div>
                 </article>
             </div>
+
+            <h2 class="text-base font-semibold">Decided this week</h2>
+            <p
+                v-if="leave.approvals.decided.length === 0"
+                class="text-sm text-muted-foreground"
+                data-test="decided-empty"
+            >
+                Nothing was decided in the last 7 days.
+            </p>
+            <ul
+                v-else
+                class="flex flex-col divide-y rounded-xl border bg-card"
+                data-test="decided-list"
+            >
+                <li
+                    v-for="r in leave.approvals.decided"
+                    :key="r.publicId"
+                    class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
+                >
+                    <span class="min-w-0"
+                        ><span class="font-medium">{{ r.person }}</span> ·
+                        {{ r.type }} · {{ r.dates }} · {{ r.days }}
+                        {{ r.days === '1' ? 'day' : 'days' }}</span
+                    >
+                    <span class="flex items-center gap-2">
+                        <StatusBadge
+                            :status="r.status"
+                            :label="r.statusLabel"
+                            :tone="statusTone[r.status]"
+                        />
+                        <span class="text-xs text-muted-foreground"
+                            >Decided {{ r.decidedOn }}</span
+                        >
+                    </span>
+                </li>
+            </ul>
 
             <h2 class="text-base font-semibold">Approved leave</h2>
             <p

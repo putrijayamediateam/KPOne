@@ -58,7 +58,16 @@ export type PendingRow = RequestRow & {
     evidenceNeeded: boolean;
     evidenceReference: string | null;
     reason: string | null;
+    balanceNow: string | null;
+    rosterBranch: string;
     leftAfter: string | null;
+    // Other people rostered (approved roster) and on approved leave at the branch, per day of the request. Counts only.
+    rosterOn: {
+        date: string;
+        label: string;
+        rostered: number;
+        onLeave: number;
+    }[];
     warnings: string[];
     // G2b: unpaid leave whose month's payroll is already locked, for the monthly-paid.
     lockedMonth?: string | null;
@@ -70,6 +79,10 @@ export type ApprovedRow = RequestRow & {
     // G2b: the locked payroll month that took this leave off pay, if any.
     takenInMonth?: string | null;
     evidence: Evidence;
+};
+export type DecidedRow = RequestRow & {
+    person: string;
+    decidedOn: string;
 };
 export type LeaveTypeOption = {
     id: number;
@@ -188,7 +201,11 @@ type LeavePageProps = {
             types: LeaveTypeOption[];
             requests: MyRequest[];
         } | null;
-        approvals: { pending: PendingRow[]; approved: ApprovedRow[] } | null;
+        approvals: {
+            pending: PendingRow[];
+            approved: ApprovedRow[];
+            decided: DecidedRow[];
+        } | null;
         calendar: Calendar | null;
         settings: Settings | null;
         rejectReasons: Option[];
