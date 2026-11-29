@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, nextTick, reactive, ref } from 'vue';
 import InvoiceAdjustmentThreshold from '@/components/billing/InvoiceAdjustmentThreshold.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -37,12 +37,22 @@ const selected = computed(
         null,
 );
 const summary = (value: number | null, allowed: boolean) =>
-    allowed &&
-    typeof value === 'number' &&
-    Number.isSafeInteger(value) &&
-    value >= 0
-        ? myr(value)
-        : '—';
+    !allowed
+        ? 'No approval permission'
+        : typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+          ? myr(value)
+          : '—';
+// Below 1280 px the side panel sits under the list, so bring it into view when an approver is chosen.
+const chooseApprover = async (id: number) => {
+    selectedId.value = id;
+
+    if (window.matchMedia('(max-width: 1279px)').matches) {
+        await nextTick();
+        document
+            .getElementById('approver-panel-title')
+            ?.scrollIntoView({ block: 'nearest' });
+    }
+};
 const fieldErrors = reactive<Record<string, string | undefined>>({});
 const formValues = reactive<Record<string, string>>({});
 
@@ -182,10 +192,10 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     Approver
                                 </th>
                                 <th class="py-2 pr-3 font-medium">
-                                    Panel approval limit
+                                    Panel limit
                                 </th>
                                 <th class="py-2 pr-3 font-medium">
-                                    Pay later approval limit
+                                    Pay later limit
                                 </th>
                             </tr>
                         </thead>
@@ -206,7 +216,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                         type="button"
                                         class="min-h-11 text-left lg:min-h-0"
                                         :aria-pressed="selected?.id === row.id"
-                                        @click="selectedId = row.id"
+                                        @click="chooseApprover(row.id)"
                                     >
                                         <span class="block font-medium">{{
                                             row.name
@@ -288,7 +298,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     :disabled="isBlank(row, 'panel')"
                                     @click="saveLimit(row, 'panel')"
                                 >
-                                    Save
+                                    Save limit
                                 </Button>
                                 <Button
                                     size="sm"
@@ -366,7 +376,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     :disabled="isBlank(row, 'deferment')"
                                     @click="saveLimit(row, 'deferment')"
                                 >
-                                    Save
+                                    Save limit
                                 </Button>
                                 <Button
                                     size="sm"

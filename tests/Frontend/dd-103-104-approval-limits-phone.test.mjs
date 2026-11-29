@@ -18,7 +18,7 @@ test('DD-103 (Clean Look): a selectable approver list and a side panel with the 
     // The approver table is read-only; the name is a button that selects the approver.
     assert.match(flat, /<table class="w-full text-left text-sm">/);
     assert.match(flat, /:aria-pressed="selected\?\.id === row\.id"/);
-    assert.match(flat, /@click="selectedId = row\.id"/);
+    assert.match(flat, /@click="chooseApprover\(row\.id\)"/);
     // The selected approver's two limits are edited in the aside, with the same labels as before.
     assert.match(flat, /<aside v-if="selected"/);
 
