@@ -66,8 +66,20 @@ const visit = (page = 1) =>
         { preserveScroll: true },
     );
 
-const quantity = (value: string, unit: string) =>
-    `${trimQuantity(value)} ${unit}`;
+// CL3 (Daniel): a whole word unit reads in the plural for any amount other than exactly one ("0 capsules",
+// "200 capsules", "1 capsule"); short or mixed units such as "ml" are shown as stored.
+const pluralUnit = (amount: string, unit: string) => {
+    if (amount === '1' || !/^[a-z]{3,}$/i.test(unit) || /s$/i.test(unit)) {
+        return unit;
+    }
+
+    return /(x|ch|sh)$/i.test(unit) ? `${unit}es` : `${unit}s`;
+};
+const quantity = (value: string, unit: string) => {
+    const amount = trimQuantity(value);
+
+    return `${amount} ${pluralUnit(amount, unit)}`;
+};
 
 // Tick suggestions that go from one of our locations to one of theirs, then check and send them as a stock request.
 const ticked = ref<string[]>([]);
@@ -107,6 +119,36 @@ const draft = reactive<{
     }[];
 }>({ from: '', fromName: '', to: '', toName: '', lines: [] });
 
+// CL3: the side card's − / + set the quantity the request sheet starts with, in whole units between 1 and what this
+// branch can spare. The sheet stays editable and the server still checks every quantity.
+const sideQuantities = ref<Record<string, number>>({});
+const wholeUnits = (value: string): number | null =>
+    /^\d+(\.0+)?$/.test(value) ? Number(value.split('.')[0]) : null;
+const sideQuantity = (row: Row): string =>
+    sideQuantities.value[row.key] === undefined
+        ? trimQuantity(row.suggestedQuantity)
+        : String(sideQuantities.value[row.key]);
+const stepLimits = (row: Row) => {
+    const suggested = wholeUnits(row.suggestedQuantity);
+    const spare = Math.floor(Number(row.from.spare));
+
+    return suggested === null
+        ? null
+        : { start: suggested, max: Math.max(spare, 1) };
+};
+const step = (row: Row, by: 1 | -1) => {
+    const limits = stepLimits(row);
+
+    if (!limits) {
+        return;
+    }
+
+    const current = sideQuantities.value[row.key] ?? limits.start;
+    sideQuantities.value[row.key] = Math.min(
+        limits.max,
+        Math.max(1, current + by),
+    );
+};
 const requestThese = () => {
     if (!tickedRows.value.length || !onePair.value) {
         return;
@@ -121,7 +163,7 @@ const requestThese = () => {
         sku: row.skuPublicId,
         label: `${row.skuCode} · ${row.itemName}`,
         unit: row.stockUnit,
-        quantity: trimQuantity(row.suggestedQuantity),
+        quantity: sideQuantity(row),
         suggested: trimQuantity(row.suggestedQuantity),
         spare: trimQuantity(row.from.spare),
     }));
@@ -220,7 +262,7 @@ const generalError = computed(
             <Button
                 v-if="suggestions.canRequest && suggestions.rows.length"
                 type="button"
-                class="ms-auto min-h-11 w-full sm:w-auto lg:min-h-9"
+                class="ms-auto min-h-11 max-lg:hidden lg:min-h-9"
                 :disabled="!ticked.length || !onePair"
                 data-testid="replenishment-request-these"
                 @click="requestThese"
@@ -297,10 +339,56 @@ const generalError = computed(
                     :key="`ticked-${row.key}`"
                     class="flex min-h-11 items-center justify-between gap-3 py-1.5"
                 >
-                    <span class="min-w-0 break-words"
+                    <span class="min-w-0 flex-1 break-words"
                         >{{ row.skuCode }} · {{ row.itemName }}</span
                     >
                     <span
+                        v-if="stepLimits(row)"
+                        class="flex shrink-0 items-center gap-1"
+                        data-testid="replenishment-stepper"
+                    >
+                        <button
+                            type="button"
+                            class="inline-flex size-11 items-center justify-center rounded-full border border-input text-base font-semibold hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:size-9"
+                            :aria-label="`One less ${row.skuCode}`"
+                            :disabled="sideQuantity(row) === '1'"
+                            @click="step(row, -1)"
+                        >
+                            −
+                        </button>
+                        <span
+                            class="flex min-w-10 flex-col items-center text-center"
+                            aria-live="polite"
+                            ><span class="font-semibold tabular-nums">{{
+                                sideQuantity(row)
+                            }}</span
+                            ><span
+                                v-if="
+                                    sideQuantity(row) !==
+                                    trimQuantity(row.suggestedQuantity)
+                                "
+                                class="text-[12px] whitespace-nowrap text-muted-foreground"
+                                data-testid="replenishment-changed"
+                                >{{
+                                    `Changed from ${trimQuantity(row.suggestedQuantity)}`
+                                }}</span
+                            ></span
+                        >
+                        <button
+                            type="button"
+                            class="inline-flex size-11 items-center justify-center rounded-full border border-input text-base font-semibold hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:size-9"
+                            :aria-label="`One more ${row.skuCode}`"
+                            :disabled="
+                                Number(sideQuantity(row)) >=
+                                (stepLimits(row)?.max ?? 0)
+                            "
+                            @click="step(row, 1)"
+                        >
+                            +
+                        </button>
+                    </span>
+                    <span
+                        v-else
                         class="font-semibold whitespace-nowrap tabular-nums"
                         >{{
                             quantity(row.suggestedQuantity, row.stockUnit)
@@ -308,6 +396,39 @@ const generalError = computed(
                     >
                 </li>
             </ul>
+            <Button
+                v-if="ticked.length"
+                type="button"
+                variant="outline"
+                class="min-h-11 self-start lg:min-h-9"
+                data-testid="replenishment-clear"
+                @click="
+                    ticked = [];
+                    sideQuantities = {};
+                "
+                >Clear ticks</Button
+            >
+            <nav
+                class="flex flex-col gap-1 border-t border-border pt-3"
+                aria-label="Related"
+                data-testid="replenishment-related"
+            >
+                <h3 class="text-[13px] font-semibold text-muted-foreground">
+                    Related
+                </h3>
+                <ActionLink
+                    href="/inventory"
+                    variant="ghost"
+                    class="min-h-11 justify-start px-0 lg:min-h-9"
+                    >Inventory operations</ActionLink
+                >
+                <ActionLink
+                    href="/inventory/reorder-suggestions"
+                    variant="ghost"
+                    class="min-h-11 justify-start px-0 lg:min-h-9"
+                    >Reorder suggestions</ActionLink
+                >
+            </nav>
         </aside>
 
         <p
@@ -514,6 +635,20 @@ const generalError = computed(
             :total="suggestions.total"
             @change="(page) => visit(page)"
         />
+
+        <div
+            v-if="suggestions.canRequest && suggestions.rows.length"
+            class="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden"
+        >
+            <Button
+                type="button"
+                class="min-h-11 w-full"
+                :disabled="!ticked.length || !onePair"
+                data-testid="replenishment-request-these-mobile"
+                @click="requestThese"
+                >Request these</Button
+            >
+        </div>
 
         <Dialog v-model:open="sendOpen">
             <DialogContent
