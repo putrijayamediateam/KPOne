@@ -55,6 +55,8 @@ class PanelClaimsController extends Controller
             'treatment' => ['sometimes', 'nullable', 'string', 'max:100'],
             'invoice_no' => ['sometimes', 'nullable', 'string', 'max:30'],
             'name' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'q' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'selected' => ['sometimes', 'nullable', 'uuid'],
             'doctor' => ['sometimes', 'nullable', 'string', 'max:100'],
             'visit_type' => ['sometimes', 'nullable', 'in:consultation,otc'],
             'visit_from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],

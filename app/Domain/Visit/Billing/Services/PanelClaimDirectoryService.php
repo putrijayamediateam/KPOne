@@ -101,6 +101,10 @@ final class PanelClaimDirectoryService
                 'summary' => $this->summary($base, $invoices, $overdueIds),
                 'tabs' => $this->tabCounts($base, $invoices, $filters, $overdueIds),
                 'panels' => DB::table('panels')->where('organisation_id', $actor->organisation_id)->where('is_active', true)->orderBy('name')->pluck('name')->all(),
+                // Claims per Panel in the chosen date window (all statuses), for the left rail.
+                // Claims list detail panel: a short read of the chosen claim, same branch scope as the list. No identity fields.
+                'selected' => $this->selectedClaim($actor, $branch, (string) ($filters['selected'] ?? '')),
+                'panelCounts' => $base()->reorder()->selectRaw('panel_name_snapshot as panel_name, count(*) as total')->groupBy('panel_name_snapshot')->pluck('total', 'panel_name')->map(static fn ($n): int => (int) $n)->all(),
                 'filters' => [
                     'tab' => $tab,
                     'range' => $range,
@@ -112,6 +116,8 @@ final class PanelClaimDirectoryService
                     'amountMax' => (string) ($filters['amount_max'] ?? ''),
                     'invoiceNo' => (string) ($filters['invoice_no'] ?? ''),
                     'name' => (string) ($filters['name'] ?? ''),
+                    'q' => (string) ($filters['q'] ?? ''),
+                    'selected' => (string) ($filters['selected'] ?? ''),
                     'doctor' => (string) ($filters['doctor'] ?? ''),
                     'visitType' => (string) ($filters['visit_type'] ?? ''),
                     'visitFrom' => (string) ($filters['visit_from'] ?? ''),
@@ -224,6 +230,14 @@ final class PanelClaimDirectoryService
         }
         if (($filters['name'] ?? '') !== '') {
             $query->whereRaw('lower(p.full_name) like ?', [$this->likeTerm((string) $filters['name'])]);
+        }
+        // One search across patient name and invoice number (claim list header search).
+        if (trim((string) ($filters['q'] ?? '')) !== '') {
+            $term = trim((string) $filters['q']);
+            $query->where(function ($group) use ($term): void {
+                $group->whereRaw('lower(p.full_name) like ?', [$this->likeTerm($term)])
+                    ->orWhere('i.invoice_number', $term);
+            });
         }
         if (($filters['doctor'] ?? '') !== '') {
             $query->whereRaw('lower(d.name) like ?', [$this->likeTerm((string) $filters['doctor'])]);
@@ -399,6 +413,17 @@ final class PanelClaimDirectoryService
         }
         if (($filters['name'] ?? '') !== '') {
             $query->whereRaw('lower(patient_name_snapshot) like ?', [$this->likeTerm((string) $filters['name'])]);
+        }
+        // One search across patient name, invoice number and claim number (claim list header search).
+        if (trim((string) ($filters['q'] ?? '')) !== '') {
+            $term = trim((string) $filters['q']);
+            $query->where(function ($group) use ($term): void {
+                $group->whereRaw('lower(patient_name_snapshot) like ?', [$this->likeTerm($term)])
+                    ->orWhere('invoice_number', $term);
+                if (preg_match('/^\d{1,12}$/', $term) === 1) {
+                    $group->orWhere('id', (int) $term);
+                }
+            });
         }
         if (($filters['amount_min'] ?? '') !== '') {
             $query->where('claim_amount_sen', '>=', (int) round(((float) $filters['amount_min']) * 100));
@@ -587,6 +612,60 @@ final class PanelClaimDirectoryService
                 ],
             ];
         });
+    }
+
+    /**
+     * A short read of one claim for the list's detail panel. It uses the same organisation and branch scope as the
+     * list, shows only saved claim evidence, and carries no patient identity fields (those stay on the claim page,
+     * behind panel.claims.patient_identity.view.branch and its view audit).
+     *
+     * @return array<string, mixed>|null
+     */
+    private function selectedClaim(User $actor, Branch $branch, string $publicId): ?array
+    {
+        if ($publicId === '') {
+            return null;
+        }
+        $claim = PanelClaim::query()->where('public_id', $publicId)
+            ->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
+            ->with(['lines', 'documents'])->first();
+        if ($claim === null) {
+            return null;
+        }
+        $events = DB::table('panel_claim_events')
+            ->where('panel_claim_id', $claim->id)->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)
+            ->orderByDesc('occurred_at')->orderByDesc('id')->limit(5)
+            ->get(['event_type', 'amount_sen', 'note', 'occurred_at', 'actor_user_id']);
+        $actorNames = $this->staffNames($actor, $events->pluck('actor_user_id')->all());
+
+        return [
+            'publicId' => $claim->public_id,
+            'claimNo' => (string) $claim->id,
+            'invoiceNumber' => (string) $claim->invoice_number,
+            'panelName' => (string) $claim->panel_name_snapshot,
+            'memberReference' => $claim->member_reference,
+            'status' => self::statusLabel($claim),
+            'showUrl' => route('panel-claims.show', $claim),
+            'invoiceTotalSen' => (int) $claim->invoice_total_sen,
+            'claimAmountSen' => (int) $claim->claim_amount_sen,
+            // The part of the invoice the Panel does not pay (never below zero).
+            'notClaimedSen' => max(0, (int) $claim->invoice_total_sen - (int) $claim->claim_amount_sen),
+            'lines' => $claim->lines->map(static fn ($line): array => [
+                'number' => $line->line_number, 'name' => $line->display_name,
+                'quantity' => (string) $line->quantity, 'totalSen' => $line->line_total_sen,
+            ])->all(),
+            'documents' => $claim->documents->map(static fn ($document): array => [
+                'publicId' => $document->public_id, 'name' => $document->original_name,
+                'url' => route('panel-claims.documents.show', [$claim, $document]),
+            ])->all(),
+            'events' => $events->map(fn (object $event): array => [
+                'type' => (string) $event->event_type,
+                'amountSen' => $event->amount_sen === null ? null : (int) $event->amount_sen,
+                'note' => $event->note === null || $event->note === PanelClaimService::AUTO_NOTE ? null : (string) $event->note,
+                'occurredAt' => CarbonImmutable::parse((string) $event->occurred_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
+                'actor' => $actorNames[(int) $event->actor_user_id] ?? 'Staff member',
+            ])->all(),
+        ];
     }
 
     /** @return array<string, mixed> */
