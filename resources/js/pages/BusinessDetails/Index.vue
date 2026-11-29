@@ -7,6 +7,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
@@ -129,6 +130,9 @@ const saveFooter = () => {
     });
 };
 const blocked = ref(false);
+// Clean Look: one view at a time. "This branch" holds the letterhead details and the print footer; "Clinic-wide" holds the
+// organisation's legal name and registration. All fields stay in the page, so the single Save still sends everything.
+const view = ref<'branch' | 'clinic'>('branch');
 const fileInput = ref<{ clear: () => void } | null>(null);
 const preview = ref('');
 const clearPreview = () => {
@@ -266,15 +270,33 @@ const generalError = computed(
         (form.errors as Record<string, string>).expected_branch_id ||
         form.errors.idempotency_key,
 );
+// A validation error in the view that is hidden would go unseen, so show the view that holds it.
+watch(
+    () => form.errors,
+    (errors) => {
+        const keys = Object.keys(errors);
+
+        if (keys.length === 0) {
+            return;
+        }
+
+        const organisationKeys = [
+            'legal_name',
+            'registration_type',
+            'registration_number',
+        ];
+        view.value = keys.some((key) => !organisationKeys.includes(key))
+            ? 'branch'
+            : 'clinic';
+    },
+);
 const reload = () =>
     router.get('/business-details', {}, { preserveState: false });
 </script>
 
 <template>
     <Head title="Business details" />
-    <main
-        class="mx-auto w-full max-w-4xl min-w-0 flex-1 p-4 pb-0 md:p-6 md:pb-0 lg:px-8"
-    >
+    <PageFrame width="default">
         <PageHeader
             title="Business details"
             :description="`Clinic name, address, contact and logo used on invoices, receipts and letters · ${letterhead.branchName}`"
@@ -434,6 +456,39 @@ const reload = () =>
                 </li>
             </ul>
         </section>
+        <div
+            class="mb-4 inline-flex rounded-full bg-muted p-[3px]"
+            role="group"
+            aria-label="Details shown"
+            data-testid="view-switch"
+        >
+            <button
+                type="button"
+                :aria-pressed="view === 'branch'"
+                :class="[
+                    'min-h-11 rounded-full px-4 text-[13px] lg:min-h-8',
+                    view === 'branch'
+                        ? 'bg-card font-semibold shadow-card'
+                        : 'font-medium text-muted-foreground',
+                ]"
+                @click="view = 'branch'"
+            >
+                This branch
+            </button>
+            <button
+                type="button"
+                :aria-pressed="view === 'clinic'"
+                :class="[
+                    'min-h-11 rounded-full px-4 text-[13px] lg:min-h-8',
+                    view === 'clinic'
+                        ? 'bg-card font-semibold shadow-card'
+                        : 'font-medium text-muted-foreground',
+                ]"
+                @click="view = 'clinic'"
+            >
+                Clinic-wide
+            </button>
+        </div>
         <p v-if="!canEdit" class="mb-3 text-xs text-muted-foreground">
             You can view these details. Only an authorised editor can save
             changes. The print footer below can be edited separately.
@@ -444,6 +499,7 @@ const reload = () =>
                 class="min-w-0 space-y-3 disabled:opacity-100"
             >
                 <section
+                    v-show="view === 'branch'"
                     class="rounded-lg border bg-card p-4 md:p-5"
                     aria-labelledby="clinic-details-heading"
                 >
@@ -669,6 +725,7 @@ const reload = () =>
                     </div>
                 </section>
                 <section
+                    v-show="view === 'clinic'"
                     class="rounded-lg border bg-card p-4 md:p-5"
                     aria-labelledby="organisation-details-heading"
                 >
@@ -769,6 +826,7 @@ const reload = () =>
             </footer>
         </form>
         <form
+            v-show="view === 'branch'"
             @submit.prevent="saveFooter"
             class="my-4 rounded-lg border bg-card p-4 md:p-5"
             novalidate
@@ -830,7 +888,7 @@ const reload = () =>
                 >
             </div>
         </form>
-    </main>
+    </PageFrame>
 </template>
 
 <style scoped>

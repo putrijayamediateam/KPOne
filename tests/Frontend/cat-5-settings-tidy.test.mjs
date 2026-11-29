@@ -34,7 +34,8 @@ test('Business details uses PageHeader with the back link as a small ghost butto
         header,
         /<StatusBadge\s+v-if="!canEdit"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
     );
-    assert.match(businessTemplate, /max-w-4xl/);
+    // Clean Look stage 3: the page width comes from PageFrame instead of a max-w-4xl wrapper.
+    assert.match(businessTemplate, /<PageFrame width="default">/);
     assert.doesNotMatch(businessTemplate, /max-w-\[1440px\]/);
 });
 
