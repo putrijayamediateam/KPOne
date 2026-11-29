@@ -33,3 +33,4 @@ Recalls by role (#1370 layout): `recalls-director-*` (Start a recall; the Direct
 `usage-today-*` (today strip and Expired or held note), `count-people-*` (Who does what names, Differences after recount, rule cards; Finance Officer view).
 `holds-filter-*` (All / Held with counts, Selected batch with history, Who can do what; Finance Officer; `-held-` the Held view).
 `recalls-next-*` (What to do with the stock and Lift the recall card; Finance Officer).
+`health-filters-*` (No use tile pressed, list filtered, Related card), `health-row-open-1440-light` (a row opened to its next steps).
