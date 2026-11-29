@@ -237,6 +237,51 @@ class CashClosingTest extends ClinicalTestCase
             ->where('cashClosing.status', 'approved')->where('cashClosing.changedSinceApproval', true)->where('cashClosing.closings.0.expectedCashSen', 3550)); // BIL-32 (owner approved 2026-11-23): was 4250 with the late receipt.
     }
 
+    /** CL3 (owner approval 29 Nov 2026): a difference may carry a reason from the fixed list and any count an optional note. */
+    public function test_a_count_may_carry_a_listed_reason_and_a_note_validated_and_audited_without_the_note_text(): void
+    {
+        $ca = $this->actor('ca');
+        $this->receipts($ca); // Expected RM 35.50.
+        $this->selectBranch($ca);
+        $base = fn (array $extra): array => [...$this->countInput('30.50', null), ...$extra];
+        $this->post(route('cash-closings.store'), $base(['variance_reason_code' => 'not_a_reason']))->assertSessionHasErrors('variance_reason_code');
+        $this->post(route('cash-closings.store'), $base(['variance_reason_code' => 'other']))->assertSessionHasErrors('note');
+        $this->post(route('cash-closings.store'), $base(['variance_reason_code' => 'counting_error', 'note' => str_repeat('a', 501)]))->assertSessionHasErrors('note');
+        $this->assertSame(0, CashClosing::query()->count());
+
+        // RM 5.00 short with a listed reason and a note: the reason's label is kept as the reason text too.
+        $this->post(route('cash-closings.store'), $base(['variance_reason_code' => 'change_given_wrongly', 'note' => 'Synthetic: the 3 pm patient was given RM 5 too much']))->assertSessionHasNoErrors();
+        $closing = CashClosing::query()->sole();
+        $this->assertSame(-500, $closing->variance_sen);
+        $this->assertSame('change_given_wrongly', $closing->variance_reason_code);
+        $this->assertSame('Change given wrongly', $closing->variance_reason);
+        $this->assertSame('Synthetic: the 3 pm patient was given RM 5 too much', $closing->note);
+        $audit = DB::table('audit_logs')->where('event', 'billing.cash_counted')->where('subject_id', $closing->id)->sole();
+        $this->assertStringContainsString('"variance_reason_code":"change_given_wrongly"', (string) $audit->metadata);
+        $this->assertStringContainsString('"note_set":true', (string) $audit->metadata);
+        $this->assertStringNotContainsString('given RM 5 too much', (string) $audit->metadata);
+        $this->get(route('cash-closings.index', ['date' => $this->day->toDateString()]))->assertInertia(fn (Assert $page) => $page
+            ->where('cashClosing.closings.0.varianceReasonCode', 'change_given_wrongly')
+            ->where('cashClosing.closings.0.note', 'Synthetic: the 3 pm patient was given RM 5 too much')
+            ->where('cashClosing.reasons.0', ['code' => 'change_given_wrongly', 'label' => 'Change given wrongly']));
+
+        // PostgreSQL keeps the stored codes to the list even without the service.
+        $this->assertDatabaseRefuses('23514', fn () => DB::table('cash_closings')->insert([...$this->rawClosing($closing, 9), 'variance_reason_code' => 'not_a_reason']));
+        // A count that matches keeps no reason code, but keeps its note.
+        $this->post(route('cash-closings.store'), [...$this->countInput('35.50', null), 'variance_reason_code' => 'counting_error', 'note' => 'Synthetic: recounted twice'])->assertSessionHasNoErrors();
+        $matching = CashClosing::query()->where('revision', 2)->sole();
+        $this->assertNull($matching->variance_reason_code);
+        $this->assertNull($matching->variance_reason);
+        $this->assertSame('Synthetic: recounted twice', $matching->note);
+
+        // Another branch never sees these counts or their notes.
+        $puchong = Branch::query()->where('organisation_id', $this->branch->organisation_id)->where('code', 'PUCHONG')->firstOrFail();
+        $other = $this->actor('ca_supervisor', $puchong);
+        $this->selectBranch($other, $puchong);
+        $this->get(route('cash-closings.index', ['date' => $this->day->toDateString()]))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('cashClosing.closings', []))->assertDontSee('recounted twice');
+    }
+
     /** Cash receipts for the day: RM 10.00 and RM 25.50 posted; excluded: a reversed one, a card one, the day before, the day after, another branch. */
     private function receipts(User $actor): PaymentMethod
     {

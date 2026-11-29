@@ -19,6 +19,8 @@ type Closing = {
     countedCashSen: number;
     varianceSen: number;
     varianceReason: string | null;
+    varianceReasonCode?: string | null;
+    note?: string | null;
     countedBy: string;
     countedAt: string;
     state: 'waiting' | 'approved' | 'returned' | 'replaced';
@@ -52,6 +54,8 @@ const props = defineProps<{
         locked?: boolean;
         can: { count: boolean; approve: boolean };
         closings: Closing[];
+        // CL3 (owner approval 29 Nov 2026): the fixed reasons for a difference.
+        reasons?: Array<{ code: string; label: string }>;
     };
     // CL3 (demo CashClosing): the month's days, newest first, by the month view's rule.
     cashClosingDays?: {
@@ -77,6 +81,8 @@ const form = useForm({
     business_date: props.cashClosing.businessDate,
     counted_cash: '',
     variance_reason: '',
+    variance_reason_code: '',
+    note: '',
     idempotency_key: crypto.randomUUID(),
 });
 
@@ -177,11 +183,18 @@ const recordCount = () =>
             ...data,
             counted_cash: data.counted_cash.trim(),
             variance_reason: data.variance_reason.trim() || null,
+            variance_reason_code: data.variance_reason_code || null,
+            note: data.note.trim() || null,
         }))
         .post('/cash-closings', {
             preserveScroll: true,
             onSuccess: () => {
-                form.reset('counted_cash', 'variance_reason');
+                form.reset(
+                    'counted_cash',
+                    'variance_reason',
+                    'variance_reason_code',
+                    'note',
+                );
                 form.idempotency_key = crypto.randomUUID();
             },
         });
@@ -443,18 +456,57 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                         for="variance-reason"
                     >
                         Reason for the difference
-                        <textarea
+                        <select
                             id="variance-reason"
-                            v-model="form.variance_reason"
-                            maxlength="1000"
-                            rows="2"
-                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
+                            v-model="form.variance_reason_code"
+                            class="h-10 rounded-[10px] border border-input bg-field-fill px-3 text-sm"
                             required
+                        >
+                            <option value="" disabled>Choose a reason</option>
+                            <option
+                                v-for="reason in day.reasons ?? []"
+                                :key="reason.code"
+                                :value="reason.code"
+                            >
+                                {{ reason.label }}
+                            </option>
+                        </select>
+                        <InputError
+                            :message="
+                                form.errors.variance_reason_code ??
+                                form.errors.variance_reason
+                            "
+                        />
+                    </label>
+                    <label
+                        class="grid gap-1 text-sm font-medium"
+                        for="count-note"
+                    >
+                        <span
+                            >Note
+                            <span class="font-normal text-muted-foreground"
+                                >·
+                                {{
+                                    form.variance_reason_code === 'other' &&
+                                    difference !== null &&
+                                    difference !== 0
+                                        ? 'needed for Other'
+                                        : 'optional'
+                                }}</span
+                            ></span
+                        >
+                        <textarea
+                            id="count-note"
+                            v-model="form.note"
+                            maxlength="500"
+                            rows="2"
+                            placeholder="Anything the approver should know"
+                            class="rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm"
                         />
                         <span class="text-xs font-normal text-muted-foreground">
                             Do not enter patient names or identifiers.
                         </span>
-                        <InputError :message="form.errors.variance_reason" />
+                        <InputError :message="form.errors.note" />
                     </label>
                     <Button
                         type="submit"
@@ -551,6 +603,9 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                     </div>
                     <p v-if="closing.varianceReason" class="mt-2 text-sm">
                         Reason: {{ closing.varianceReason }}
+                    </p>
+                    <p v-if="closing.note" class="mt-2 text-sm break-words">
+                        Note: {{ closing.note }}
                     </p>
                     <p
                         v-if="closing.decidedBy"
