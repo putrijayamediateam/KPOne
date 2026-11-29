@@ -216,9 +216,11 @@ final class TreatmentUsageTest extends VisitTestCase
         $first = $service->record($ca, $this->entry($f, '1.000'));
         $service->record($ca, $this->entry($f, '1.000'));
         $service->record($ca, $this->entry($f, '1.000', ['kind' => 'waste', 'reason' => 'spilled_or_broken']));
-        $old = $service->record($ca, $this->entry($f, '1.000'));
-        // Recorded the day before in the branch's own calendar, so it is not today's.
-        DB::table('inventory_treatment_usages')->where('id', $old)->update(['created_at' => now()->subDay()->utc()]);
+        // Recorded the day before in the branch's own calendar, so it is not today's (entries are append-only, so the
+        // clock moves rather than the row).
+        $this->travelTo(now('Asia/Kuala_Lumpur')->subDay()->setTime(12, 0));
+        $service->record($ca, $this->entry($f, '1.000'));
+        $this->travelBack();
         $service->reverse($this->as($this->fx()->actor('ca_supervisor')), $first, $this->undo());
 
         // Hand check: four entries, one moved to yesterday, leaves 2 used and 1 wasted today; 1 of today's was reversed.
