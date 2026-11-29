@@ -1545,9 +1545,25 @@
     white-space: nowrap;
 }
 @media (max-width: 479px) {
+    /* Every waiting row (one chip or two) puts its chips under the name, so the rows line up. */
     .space-shell[data-classic-frame]
         .space-main.is-day
-        .space-row:has([data-slot='status-badge'])
+        .space-row:has(> .day-chips) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        row-gap: 4px;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips)
+        > .space-chevron {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips)
         > .day-chips {
         grid-column: 1;
         grid-row: 2;
