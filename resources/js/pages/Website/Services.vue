@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/ui/status';
 import ServiceDraftPreview from '@/components/website/ServiceDraftPreview.vue';
 import WebsiteNotice from '@/components/website/WebsiteNotice.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
+import { formatDateTime } from '@/lib/presentation';
 import type {
     ServiceContent,
     ServiceRevision,
@@ -786,7 +787,7 @@ const inputClass =
                             >
                                 {{ revision.language.toUpperCase() }} · revision
                                 {{ revision.number }} ·
-                                {{ revision.createdAt }} UTC</button
+                                {{ formatDateTime(revision.createdAt) }}</button
                             ><Button
                                 v-if="selected"
                                 variant="outline"
