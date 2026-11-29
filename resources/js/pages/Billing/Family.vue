@@ -160,6 +160,21 @@ const initials = (name: string) =>
         .slice(0, 2)
         .map((part) => part[0]?.toUpperCase() ?? '')
         .join('');
+// CL3 (demo FamilyBill): "Family pays for <given name>", the name before bin, binti and the like.
+const givenName = (name: string) => {
+    const parts = name.split(/\s+/).filter(Boolean);
+    const link = parts.findIndex((part) =>
+        NAME_LINKS.includes(part.toLowerCase().replace(/\.$/, '')),
+    );
+
+    return (link > 0 ? parts.slice(0, link) : parts).join(' ');
+};
+const roleLabel: Record<string, string> = {
+    parent: 'Parent',
+    child: 'Child',
+    grandparent: 'Grandparent',
+    other_relative: 'Other relative',
+};
 const fieldClass =
     'mt-1 h-10 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
@@ -231,7 +246,11 @@ const anchorBillingUrl = computed(
                             <p class="text-[13px] text-muted-foreground">
                                 {{ member.patientNumber }} ·
                                 {{ member.invoice.number }} ·
-                                {{ member.coverage ?? 'Self-pay' }}
+                                {{ member.coverage ?? 'Self-pay'
+                                }}<template v-if="member.familyRole">
+                                    ·
+                                    {{ roleLabel[member.familyRole] }}</template
+                                >
                             </p>
                         </div>
                         <div class="flex flex-wrap gap-2">
@@ -284,6 +303,22 @@ const anchorBillingUrl = computed(
                             }}</span>
                         </li>
                     </ul>
+                    <div
+                        v-if="member.panelLimit"
+                        role="note"
+                        class="mt-2 rounded-lg border border-warning/25 bg-warning-wash p-2 text-xs text-warning-strong"
+                        data-testid="family-bill-panel-limit"
+                    >
+                        <p class="font-semibold">
+                            Above the Panel's limit per visit
+                        </p>
+                        <p>
+                            This visit's total is
+                            {{ myr(member.panelLimit.totalSen) }}; the Panel's
+                            limit is {{ myr(member.panelLimit.limitSen) }}. This
+                            is a warning only. You can continue.
+                        </p>
+                    </div>
                     <dl class="mt-2 grid gap-1 border-t pt-2 text-sm">
                         <div class="flex justify-between gap-3">
                             <dt class="text-muted-foreground">Invoice total</dt>
@@ -292,7 +327,10 @@ const anchorBillingUrl = computed(
                             </dd>
                         </div>
                         <div class="flex justify-between gap-3 font-semibold">
-                            <dt>Due now</dt>
+                            <dt>
+                                Family pays for
+                                {{ givenName(member.patientName) }}
+                            </dt>
                             <dd class="whitespace-nowrap tabular-nums">
                                 {{ myr(member.invoice.state.due_now) }}
                             </dd>
@@ -340,6 +378,25 @@ const anchorBillingUrl = computed(
                         in this order until the money runs out.
                     </p>
                 </div>
+                <details
+                    class="rounded-xl border bg-card p-4 text-sm sm:p-5"
+                    data-testid="family-bill-info"
+                >
+                    <summary class="cursor-pointer font-semibold">
+                        Helpful info
+                    </summary>
+                    <div class="mt-2 grid gap-2 text-xs text-muted-foreground">
+                        <p>
+                            One payment at the counter for the whole family.
+                            Each person keeps their own invoice and receipt.
+                        </p>
+                        <p>Panel shares and limits apply per invoice.</p>
+                        <p>
+                            To remove someone, use Remove from family bill; they
+                            then pay on their own billing page.
+                        </p>
+                    </div>
+                </details>
                 <p
                     v-if="error"
                     role="alert"
