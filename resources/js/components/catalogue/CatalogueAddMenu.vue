@@ -18,7 +18,7 @@ const emit = defineEmits<{ add: [] }>();
 const page = usePage();
 const navigation = computed(
     () =>
-        (page.props.navigation ?? {}) as {
+        (page.props.workspace?.navigation ?? {}) as {
             medicineCatalogue?: boolean;
             clinicalServiceCatalogue?: boolean;
         },
