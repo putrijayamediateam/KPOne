@@ -44,8 +44,8 @@ defineProps<{
             </div>
         </dl>
 
-        <p v-if="detailError" class="text-destructive" role="alert">
-            {{ detailError }}
+        <p v-if="detailError" class="text-muted-foreground" role="alert">
+            {{ detailError }} Try again in a few seconds.
         </p>
 
         <section class="grid gap-2">

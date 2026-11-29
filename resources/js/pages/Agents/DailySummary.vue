@@ -183,6 +183,22 @@ const runs = computed<Run[]>(() => {
     return list.sort((a, b) => a.slot.localeCompare(b.slot));
 });
 const runTime = (slot: Stamp['slot']) => (slot === '0700' ? '07:00' : '14:00');
+// The runs rail shows the time only (the chosen day is already in the header), so the time and agent fit.
+const builtTime = (value: string) =>
+    new Intl.DateTimeFormat('en-MY', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+        timeZone: 'Asia/Kuala_Lumpur',
+    }).format(new Date(value));
+// Older runs fold away: the rail keeps the latest few and offers the rest on request.
+const RUNS_SHOWN = 6;
+const showAllRuns = ref(false);
+const shownRuns = computed(() =>
+    showAllRuns.value || runs.value.length <= RUNS_SHOWN
+        ? runs.value
+        : runs.value.slice(-RUNS_SHOWN),
+);
 
 const ringgit = (sen: number) =>
     `RM ${(sen / 100).toLocaleString('en-MY', {
@@ -887,7 +903,7 @@ const RIZAL_SHOWN = 5;
                     </p>
                     <ul v-else>
                         <li
-                            v-for="run in runs"
+                            v-for="run in shownRuns"
                             :key="run.key"
                             class="flex min-h-12 items-center gap-3 border-b py-2 last:border-b-0"
                         >
@@ -903,7 +919,7 @@ const RIZAL_SHOWN = 5;
                                     class="block text-[12.5px] text-muted-foreground"
                                     >{{
                                         run.builtAt
-                                            ? `Built ${formatDateTime(run.builtAt)}`
+                                            ? `Built ${builtTime(run.builtAt)}`
                                             : 'Not built yet'
                                     }}<template v-if="run.scope">
                                         · {{ run.scope }}</template
@@ -917,6 +933,19 @@ const RIZAL_SHOWN = 5;
                             />
                         </li>
                     </ul>
+                    <button
+                        v-if="runs.length > RUNS_SHOWN"
+                        type="button"
+                        class="mt-2 min-h-11 rounded-[10px] px-2 text-[13px] font-medium text-link focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        :aria-expanded="showAllRuns"
+                        @click="showAllRuns = !showAllRuns"
+                    >
+                        {{
+                            showAllRuns
+                                ? 'Show fewer runs'
+                                : `Show earlier runs (${runs.length - RUNS_SHOWN})`
+                        }}
+                    </button>
                 </section>
             </aside>
         </div>
