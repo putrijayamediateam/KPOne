@@ -9,6 +9,7 @@ import {
     Volume2,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { formatClinicHourMinute } from '@/lib/clinic-time';
 import { statusAnnouncement } from '@/lib/public-intake-announcement';
 
 const props = defineProps<{
@@ -37,15 +38,10 @@ const props = defineProps<{
 type Coordinates = { latitude: number; longitude: number };
 type Branch = (typeof props.status.branches)[number];
 const refreshing = ref(false);
-// CL3-QUEUE (demo status header): when this page last heard from the server, from the phone's own clock. Nothing is stored or sent.
+// CL3-QUEUE (demo status header): when this page last heard from the server, shown in the clinic's own time zone (not the
+// device's). Nothing is stored or sent.
 const updatedAt = ref(new Date());
-const updatedLabel = computed(() =>
-    updatedAt.value.toLocaleTimeString('ms-MY', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: false,
-    }),
-);
+const updatedLabel = computed(() => formatClinicHourMinute(updatedAt.value));
 const patientLocation = ref<Coordinates | null>(null);
 const locationMessage = ref('');
 const locating = ref(false);
@@ -255,13 +251,13 @@ onBeforeUnmount(() => {
                     <p class="text-sm text-muted-foreground">
                         {{ status.branch }}
                     </p>
+                    <p
+                        class="text-xs text-muted-foreground tabular-nums"
+                        data-testid="status-updated"
+                    >
+                        Dikemas kini {{ updatedLabel }}
+                    </p>
                 </div>
-                <p
-                    class="ml-auto self-start text-xs text-muted-foreground tabular-nums"
-                    data-testid="status-updated"
-                >
-                    Dikemas kini {{ updatedLabel }}
-                </p>
             </header>
             <div class="space-y-4 text-center">
                 <div
