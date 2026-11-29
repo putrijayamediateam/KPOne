@@ -5,10 +5,12 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import { Switch } from '@/components/ui/switch';
 
 const props = defineProps<{
     branchId: number;
+    canCheckoutSettings: boolean;
     requirements: {
         requireDateOfBirth: boolean;
         requireNationality: boolean;
@@ -133,6 +135,38 @@ const submit = () => {
     <Head title="Registration settings" />
     <PageFrame width="narrow">
         <nav
+            aria-label="Clinic settings"
+            class="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-muted p-[3px]"
+        >
+            <span
+                aria-current="page"
+                class="flex min-h-11 items-center rounded-full bg-card px-4 text-[13px] font-semibold text-foreground shadow-card lg:min-h-8"
+                >Registration settings</span
+            >
+            <Link
+                href="/consultation-settings"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
+                >Consultation settings</Link
+            >
+            <Link
+                href="/consultation-settings/phrases"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
+                >Prescribing phrases</Link
+            >
+            <Link
+                v-if="canCheckoutSettings"
+                href="/checkout-settings"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
+                >Checkout settings</Link
+            >
+            <span
+                v-else
+                aria-disabled="true"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-muted-foreground lg:min-h-8"
+                >Checkout settings</span
+            >
+        </nav>
+        <nav
             aria-label="Breadcrumb"
             class="-mb-3 flex flex-wrap gap-2 text-[13px] text-muted-foreground"
         >
@@ -162,7 +196,9 @@ const submit = () => {
                     form="registration-settings-form"
                     class="min-h-11 lg:min-h-9"
                     :disabled="form.processing"
-                    >{{ form.processing ? 'Saving…' : 'Save' }}</Button
+                    >{{
+                        form.processing ? 'Saving…' : 'Save requirements'
+                    }}</Button
                 >
             </template>
         </PageHeader>
@@ -223,19 +259,21 @@ const submit = () => {
                                 <span class="text-sm font-medium">{{
                                     choice.label
                                 }}</span>
-                                <span
-                                    :class="[
-                                        'rounded-full px-2 py-px text-xs font-semibold',
+                                <StatusBadge
+                                    :status="
                                         form[choice.key]
-                                            ? 'bg-success-wash text-success'
-                                            : 'bg-muted text-muted-foreground',
-                                    ]"
-                                    >{{
+                                            ? 'required'
+                                            : 'optional'
+                                    "
+                                    :label="
                                         form[choice.key]
                                             ? 'Required'
                                             : 'Optional'
-                                    }}</span
-                                >
+                                    "
+                                    :tone="
+                                        form[choice.key] ? 'success' : 'neutral'
+                                    "
+                                />
                             </div>
                             <p
                                 :id="`${choice.key}-help`"
@@ -357,7 +395,7 @@ const submit = () => {
                     variant="outline"
                     :disabled="autoForm.processing"
                     class="min-h-11 lg:min-h-9"
-                    >Save</Button
+                    >Save doctor assignment</Button
                 >
             </form>
         </section>
