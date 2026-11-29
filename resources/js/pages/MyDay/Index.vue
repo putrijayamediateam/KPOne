@@ -914,10 +914,10 @@ const greetingText = computed(() =>
                         <div class="space-row">
                             <span class="space-row-text">
                                 <span class="space-row-main">{{ b.name }}</span>
-                                <span class="space-row-sub"
+                                <span class="space-row-sub block"
                                     >{{ b.todayText }} today</span
                                 >
-                                <span class="space-row-sub">{{
+                                <span class="space-row-sub block">{{
                                     (b.targetText
                                         ? 'Target ' + b.targetText
                                         : 'No target set') +
