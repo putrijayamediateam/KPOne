@@ -547,6 +547,7 @@ const unusedSuggestions = computed(() => {
                                                 :status="item.status.code"
                                                 :label="item.status.words"
                                                 :tone="tone(item.status.code)"
+                                                :dot="!isExpired(item.status)"
                                                 :class="
                                                     isExpired(item.status)
                                                         ? 'font-semibold'
@@ -687,6 +688,7 @@ const unusedSuggestions = computed(() => {
                                                 :status="row.status.code"
                                                 :label="row.status.words"
                                                 :tone="tone(row.status.code)"
+                                                :dot="!isExpired(row.status)"
                                                 :class="
                                                     isExpired(row.status)
                                                         ? 'font-semibold'

@@ -80,6 +80,13 @@ const lightLabels: Record<Light, string> = {
     red: 'Last run failed',
     grey: 'Idle',
 };
+// The narrow list shows a short state word; the detail card and the strip keep the full wording.
+const lightShort: Record<Light, string> = {
+    green: 'Working',
+    yellow: 'Waiting',
+    red: 'Failed',
+    grey: 'Idle',
+};
 const lightClasses: Record<Light, string> = {
     green: 'bg-success',
     yellow: 'bg-warning',
@@ -238,7 +245,7 @@ const toggle = () => {
                                 <span
                                     class="block truncate text-[12.5px] text-muted-foreground"
                                     >{{ agent.jobTitle }} ·
-                                    {{ lightLabels[agent.light] }}</span
+                                    {{ lightShort[agent.light] }}</span
                                 >
                             </span>
                         </button>
