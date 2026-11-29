@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ArrowLeft, Lock } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PackConversionBlock from '@/components/inventory/PackConversionBlock.vue';
 import type { PackConversion } from '@/components/inventory/PackConversionBlock.vue';
@@ -88,6 +88,16 @@ const storageLabel = (value: string) =>
     storageTypes.find((type) => type.value === value)?.label ?? value;
 
 const editing = ref<string | null>(null);
+// CL3 (demo layout): from lg the page is a list of SKUs on the left and the chosen SKU's card on the right; below lg
+// every card shows, as before. The first SKU is chosen until another is picked.
+const chosen = ref<string | null>(null);
+const chosenSku = computed(
+    () =>
+        props.skus.rows.find((row) => row.publicId === chosen.value)
+            ?.publicId ??
+        props.skus.rows[0]?.publicId ??
+        null,
+);
 const form = useForm({
     generic_name: '',
     brand_name: '',
@@ -229,12 +239,12 @@ const errorFor = (field: string) =>
 <template>
     <Head title="SKUs" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
+        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
     >
         <ActionLink
             href="/inventory"
             variant="ghost"
-            class="-ml-3 min-h-11 self-start"
+            class="-ml-3 min-h-11 self-start lg:justify-self-start"
             ><ArrowLeft class="size-4" aria-hidden="true" />
             Inventory</ActionLink
         >
@@ -251,7 +261,7 @@ const errorFor = (field: string) =>
         </p>
 
         <form
-            class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-1"
             role="search"
             @submit.prevent="visit()"
         >
@@ -278,19 +288,20 @@ const errorFor = (field: string) =>
 
         <p
             v-if="skus.rows.length === 0"
-            class="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
+            class="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card lg:col-span-1! lg:col-start-2"
         >
             No SKUs match.
         </p>
         <ul
             v-else
-            class="divide-y overflow-hidden rounded-xl border bg-card shadow-card"
+            class="divide-y overflow-hidden rounded-xl border bg-card shadow-card lg:col-span-1! lg:col-start-2 lg:row-span-3 lg:divide-y-0"
             aria-label="SKUs"
         >
             <li
                 v-for="sku in skus.rows"
                 :key="sku.publicId"
                 class="space-y-3 p-4 sm:p-5"
+                :class="chosenSku === sku.publicId ? '' : 'lg:hidden'"
             >
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <div class="min-w-0">
@@ -760,6 +771,45 @@ const errorFor = (field: string) =>
                 </div>
             </li>
         </ul>
+        <nav
+            v-if="skus.rows.length > 0"
+            aria-label="Pick a SKU"
+            class="hidden overflow-hidden rounded-xl border bg-card shadow-card lg:col-span-1! lg:col-start-1 lg:block"
+        >
+            <ul class="divide-y">
+                <li v-for="sku in skus.rows" :key="sku.publicId">
+                    <button
+                        type="button"
+                        class="flex w-full cursor-pointer items-start gap-2 px-4 py-2.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+                        :class="
+                            chosenSku === sku.publicId ? 'bg-primary/10' : ''
+                        "
+                        :aria-pressed="chosenSku === sku.publicId"
+                        @click="chosen = sku.publicId"
+                    >
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-medium break-words">{{
+                                sku.item.genericName
+                            }}</span>
+                            <span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >{{ sku.skuCode }} · {{ sku.stockUnit }}</span
+                            >
+                        </span>
+                        <span
+                            v-if="!sku.active"
+                            class="shrink-0 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium"
+                            >Inactive</span
+                        >
+                        <span
+                            v-if="sku.barcodeShared"
+                            class="shrink-0 rounded-lg bg-warning-wash px-2 py-0.5 text-xs font-medium text-warning-strong"
+                            >Barcode clash</span
+                        >
+                    </button>
+                </li>
+            </ul>
+        </nav>
         <CompactPagination
             v-if="skus.total > 0"
             :current-page="skus.page"
