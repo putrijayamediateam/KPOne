@@ -125,7 +125,7 @@ test('Patient card and small type use existing patient permission, with clinical
 });
 
 test('Payment badge is read-only, Panel note is conditional, and visit metadata has a slim card', () => {
-    assert.ok(show.includes('{{ clinical.visit.paymentMethodLabel }}'));
+    assert.match(show, /\{\{\s*clinical\.visit\.paymentMethodLabel\s*\}\}/);
     assert.ok(show.includes('v-if="clinical.visit.isPanel && panelNote"'));
     assert.ok(show.includes('data-testid="consultation-payment-method"'));
     assert.ok(show.includes('data-testid="consultation-panel-note"'));
@@ -146,10 +146,9 @@ test('Payment badge is read-only, Panel note is conditional, and visit metadata 
 
 test('Yezza grid aligns patient halves and groups the full record into one card', () => {
     assert.ok(show.includes('data-testid="consultation-patient-grid"'));
-    assert.ok(show.includes('sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]'));
     assert.ok(safety.includes('sm:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]'));
     assert.ok(safety.includes('sm:items-stretch'));
-    assert.ok(show.includes('sm:border-l'));
+    assert.ok(safety.includes('sm:border-l'));
     assert.ok(show.includes('Queue No:'));
     const card = show.slice(
         show.indexOf('data-testid="consultation-record-card"'),
@@ -184,9 +183,17 @@ test('Focus mode retains branch/account access and a one-line name while hiding 
     assert.ok(show.includes('<WorkspaceBranchSwitcher'));
     assert.ok(show.includes('<UserMenuContent :user="user"'));
     assert.ok(show.includes('aria-label="Open user menu"'));
-    assert.ok(show.includes('class="truncate text-[14px] font-semibold"'));
+    assert.ok(
+        show.includes(
+            'class="truncate text-[14px] font-semibold xl:text-base xl:break-words xl:whitespace-normal"',
+        ),
+    );
     assert.ok(show.includes(':title="clinical.patient.name"'));
-    assert.ok(show.includes('const panelNote = computed(() => props.clinical.visit.panelNote)'));
+    assert.ok(
+        show.includes(
+            'const panelNote = computed(() => props.clinical.visit.panelNote)',
+        ),
+    );
     assert.ok(show.includes('data-testid="consultation-vitals-bar"'));
     assert.ok(show.includes('title="Record vital signs"'));
 });

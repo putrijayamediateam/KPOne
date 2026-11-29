@@ -41,7 +41,7 @@ test('My memos: Open, the PDF link, then the one primary "I have read this", dis
     );
     assert.match(page, /:disabled="\s*!ready\(memo\)/);
     assert.match(page, />I have read this|'I have read this'/);
-    assert.match(page, /:aria-describedby="\s*ready\(memo\) \? undefined/);
+    assert.match(page, /:aria-describedby="\s*ready\(memo\)\s*\?\s*undefined/);
     // The hint names the missing step.
     assert.match(script, /'Open the memo first\.' : 'Open the PDF first\.'/);
     // A memo with no PDF needs only the memo opened.
@@ -53,14 +53,14 @@ test('My memos: Open, the PDF link, then the one primary "I have read this", dis
     assert.doesNotMatch(source.page, /v-html/);
     assert.match(
         page,
-        /This memo was replaced by a newer memo\. Please read the\s+newer one\./,
+        /This memo was replaced by a newer memo\.\s+Please\s+read\s+the\s+newer\s+one\./,
     );
     assert.match(page, /This memo was replaced and no longer takes\s+reads\./);
     assert.match(page, /This memo is closed\. It no longer takes new reads\./);
     // Only an open, unread memo offers the button.
     assert.match(
         page,
-        /v-if="memo\.status === 'open' && !memo\.acknowledgedOn"/,
+        /v-if="\s*memo\.status === 'open'\s*&&\s*!memo\.acknowledgedOn\s*"/,
     );
     assert.doesNotMatch(source.page, /variant="default"/);
 });
@@ -69,25 +69,30 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
     const page = template('page');
     assert.match(
         page,
-        /\{\{ memo\.read \}\} of \{\{ memo\.expected \}\} expected now\s+have read/,
+        /\{\{\s*memo\.read\s*\}\}\s+of\s+\{\{\s*memo\.expected\s*\}\}\s+expected now\s+have read/,
     );
     assert.match(page, /Who hasn't read yet \(\$\{memo\.notYet\.length\}\)/);
     assert.match(
         page,
-        /\{\{ p\.name \}\}<\/span>[\s\S]{0,120}\{\{ p\.role[\s\S]{0,400}published \{\{ p\.publishedOn \}\}/,
+        /\{\{\s*p\.name\s*\}\}\s*<\/span>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}published\s+\{\{\s*p\.publishedOn\s*\}\}/,
     );
     const notYet = page.slice(page.indexOf('data-test="memo-not-yet"'));
     assert.doesNotMatch(
         notYet.slice(0, 800),
         /danger|text-red|bg-red|destructive/,
     );
-    assert.match(page, /The people\s+below are asked to read the newer memo\./);
+    assert.match(
+        page,
+        /The\s+people\s+below\s+are\s+asked\s+to\s+read\s+the\s+newer\s+memo\./,
+    );
 
-    for (const label of [
-        'Write a memo',
-        'Replace with a new memo',
-        'Withdraw',
-    ]) {
+    // Write a memo is the one filled button of the HR view; the row actions stay outline.
+    assert.match(
+        page,
+        /<Button\s+class="max-lg:min-h-11"\s+data-test="memo-publish"[\s\S]{0,80}>Write a memo</,
+    );
+
+    for (const label of ['Replace with a new memo', 'Withdraw']) {
         assert.match(
             page,
             new RegExp(`variant="outline"[\\s\\S]{0,260}>${label}<`),
@@ -99,7 +104,7 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
     assert.match(page, /title="No memos yet\."/);
     assert.match(
         page,
-        /Its replacement was withdrawn on\s+\{\{ memo\.replacementWithdrawnOn \}\}; this memo applies again\./,
+        /Its\s+replacement\s+was\s+withdrawn\s+on\s+\{\{\s*memo\.replacementWithdrawnOn\s*\}\};\s+this\s+memo\s+applies\s+again\./,
     );
 });
 

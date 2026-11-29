@@ -33,7 +33,7 @@ test('SOPs to read: an outline Open, then the one primary "I have read and under
     const page = template('page');
     assert.match(
         page,
-        /<Button as-child variant="outline"[\s\S]{0,200}:href="openUrl\(sop\.versionId\)"[\s\S]{0,300}@click="markOpened\(sop\.versionId\)"/,
+        /<Button\s+as-child\s+variant="outline"[\s\S]{0,300}:href="openUrl\(sop\.versionId\)"[\s\S]{0,400}@click="markOpened\(sop\.versionId\)"/,
     );
     assert.match(page, /:disabled="\s*!isOpened\(sop\)/);
     assert.match(page, /I have read and understood/);
@@ -41,11 +41,11 @@ test('SOPs to read: an outline Open, then the one primary "I have read and under
     assert.match(page, /:aria-describedby="\s*isOpened\(sop\)/);
     assert.match(
         page,
-        /Version \{\{ sop\.version \}\} is new\. Please read it again\./,
+        /Version\s+\{\{\s*sop\.version\s*\}\}\s+is\s+new\.\s+Please\s+read\s+it\s+again\./,
     );
     assert.match(
         page,
-        /You acknowledged version \{\{ sop\.earlier\.version \}\}/,
+        /You\s+acknowledged\s+version\s+\{\{\s*sop\.earlier\.version\s*\}\}/,
     );
     assert.match(page, /Acknowledged on \{\{ sop\.acknowledgedOn \}\}\./);
     assert.match(page, /title="No SOPs for your role yet\."/);
@@ -61,18 +61,24 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
     );
     assert.match(
         page,
-        /Who hasn't acknowledged version \{\{ sop\.version \}\}/,
+        /Who\s+hasn't\s+acknowledged\s+version\s+\{\{\s*sop\.version\s*\}\}/,
     );
     assert.match(
         page,
-        /\{\{ p\.name \}\}<\/span>[\s\S]{0,120}\{\{ p\.role[\s\S]{0,400}published \{\{ p\.publishedOn \}\}/,
+        /\{\{\s*p\.name\s*\}\}<\/span>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}published\s+\{\{\s*p\.publishedOn\s*\}\}/,
     );
     assert.doesNotMatch(source.page, /danger|text-red|bg-red|destructive/);
 
-    for (const label of ['Publish an SOP', 'New version', 'Withdraw']) {
+    // Publish an SOP is the one filled button of the HR view; the row actions stay outline.
+    assert.match(
+        page,
+        /<Button\s+class="max-lg:min-h-11"\s+data-test="sop-publish"[\s\S]{0,80}>Publish an SOP</,
+    );
+
+    for (const label of ['New version', 'Withdraw']) {
         assert.match(
             page,
-            new RegExp(`variant="outline"[\\s\\S]{0,200}>${label}<`),
+            new RegExp(`variant="outline"[\\s\\S]{0,320}>${label}<`),
             label,
         );
     }
