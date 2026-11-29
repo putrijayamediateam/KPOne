@@ -102,6 +102,10 @@ class BranchesTodayTest extends QueueTestCase
             $this->assertSame(2, $today['totals']['waiting']);
             // Counts only: nothing in the payload names a patient or a visit.
             $json = json_encode($today);
+            $this->assertDoesNotMatchRegularExpression('/\+?60\d{8,}/', $json);
+            foreach ($today['branches'] as $row) {
+                $this->assertSame(['code', 'name', 'registered', 'waiting', 'serving', 'completed', 'longestWaitMinutes'], array_keys($row));
+            }
             $this->assertStringNotContainsString('KPV-', $json);
             $this->assertStringNotContainsString('Synthetic Visit Patient', $json);
         } finally {
@@ -142,6 +146,13 @@ class BranchesTodayTest extends QueueTestCase
         $this->assertSame(2, collect($qr['branches'])->firstWhere('code', $this->branch->code)['pending']);
         $this->assertSame(2, collect($qr['branches'])->firstWhere('code', $other->code)['pending']);
         $this->assertSame(4, $qr['total']);
+        // Counts only: the intakes carry a synthetic name and no payload field reaches the counts.
+        $json = json_encode($qr);
+        $this->assertStringNotContainsString('Synthetic Branches Today Person', $json);
+        $this->assertSame([], array_diff(array_keys($qr), ['branches', 'total']));
+        foreach ($qr['branches'] as $row) {
+            $this->assertSame(['code', 'name', 'pending'], array_keys($row));
+        }
     }
 
     public function test_registration_page_passes_the_table_only_to_the_all_branch_account(): void
