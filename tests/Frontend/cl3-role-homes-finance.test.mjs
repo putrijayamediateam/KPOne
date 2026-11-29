@@ -26,7 +26,7 @@ test('the service stands behind the overview permission and reads no new data', 
 });
 
 test('Daniel on #1493: Panel totals once, one Go to card, "of target" and "No target set", the branch named on the money card', () => {
-    assert.match(page, /v-for="r in financeHome \? \[\] :/);
+    assert.match(page, /v-for="r in financeHome\s*\? \[\]/);
     assert.match(page, /v-if="shortcuts\.length && !financeHome"/);
     assert.match(page, /financeGo/);
     assert.match(page, /% of target/);
