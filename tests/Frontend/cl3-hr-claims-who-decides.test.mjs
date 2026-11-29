@@ -4,10 +4,10 @@ import test from 'node:test';
 
 const page = readFileSync('resources/js/pages/HR/Claims.vue', 'utf8');
 
-test('who decides is a disclosure that starts closed below sm', () => {
-    assert.match(page, /<details/);
-    assert.match(page, /matchMedia\('\(min-width: 640px\)'\)/);
-    assert.match(page, /min-h-11/);
+test('who decides uses the shared disclosure, and a row says why it is not yours to decide', () => {
+    assert.match(page, /<InfoDisclosure/);
+    assert.match(page, /data-test="approval-row-hint"/);
+    assert.match(page, /v-if="row\.refusal"/);
 });
 
 test('the approvals tab says who decides, from the real rules', () => {
