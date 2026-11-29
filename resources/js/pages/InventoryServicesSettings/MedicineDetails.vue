@@ -25,6 +25,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
@@ -207,7 +208,7 @@ const rename = () => {
         },
     );
 };
-const toggle = (option: Option) => {
+const applyToggle = (option: Option) => {
     if (busy.value !== null) {
         return;
     }
@@ -232,6 +233,25 @@ const toggle = (option: Option) => {
             },
         },
     );
+};
+// Owner decision 2026-11-29: archiving asks first (same pattern as Payment methods); restoring does not.
+const archiving = ref<Option | null>(null);
+const toggle = (option: Option) => {
+    if (option.active) {
+        archiving.value = option;
+
+        return;
+    }
+
+    applyToggle(option);
+};
+const confirmArchive = () => {
+    const option = archiving.value;
+    archiving.value = null;
+
+    if (option) {
+        applyToggle(option);
+    }
 };
 const labelError = (index: number) =>
     (addForm.errors as Record<string, string>)[`labels.${index}`];
@@ -590,6 +610,19 @@ const labelError = (index: number) =>
                 </aside>
             </div>
         </section>
+        <OperationalConfirmDialog
+            :open="archiving !== null"
+            :title="`Archive this ${title?.toLowerCase() ?? 'option'}?`"
+            :description="`${archiving?.label ?? ''} will be hidden from the picker for new prescriptions. Nothing is deleted, and you can restore it.`"
+            confirm-label="Archive"
+            destructive
+            @update:open="
+                (value) => {
+                    if (!value) archiving = null;
+                }
+            "
+            @confirm="confirmArchive"
+        />
     </PageFrame>
     <Dialog v-model:open="renaming"
         ><DialogContent class="sm:max-w-lg"
