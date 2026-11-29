@@ -79,8 +79,9 @@ final class ClinicManagementNavigation
             [$branch && $actor->can('public_intakes.review.branch'), 'QR Intake', 'Review patients who checked in by QR before they join the queue.', 'registration-review.index'],
         ]);
         $add('Inventory & services', 'inventory', [
-            [$actor->can('medicines.manage.organisation'), 'Medicine Catalogue', 'Manage medicines and their catalogue details.', 'medicines.index'],
-            [$actor->can('clinical_services.manage.organisation'), 'Clinical Service Catalogue', 'Manage clinical services and consultation tariffs.', 'clinical-services.index'],
+            // Owner request 2026-11-29: one entry for both lists (Medicine and Service are tabs of the Catalogue). It opens the
+            // Medicine tab when the person may manage medicines, otherwise the Service tab.
+            [$actor->can('medicines.manage.organisation') || $actor->can('clinical_services.manage.organisation'), 'Catalogue', 'Manage medicines, clinical services and consultation tariffs.', $actor->can('medicines.manage.organisation') ? 'medicines.index' : 'clinical-services.index'],
             [$actor->can('pricing.references.manage.organisation'), 'Pricing', 'Manage charge definitions and governed price books.', 'pricing.index'],
             // CAT-12 (B.E.R.N.I.S.S for the owner; wording and group from Staff Experience): the price check page
             // shows results only with an active branch.

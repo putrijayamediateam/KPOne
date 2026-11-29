@@ -171,7 +171,12 @@ test('catalogue filters have connected labels and the lists follow the list widt
         );
         // Clean Look stage 3: Medicine and Clinical Service use PageFrame (which sets the page width) instead of their own max-w-7xl wrapper.
         assert.match(source, /<PageFrame width="wide">/);
-        assert.match(source, /<Plus class="size-4" aria-hidden="true" \/>/);
+        // Catalogue tabs (owner request 2026-11-29): the single Add button, with its Plus icon, is the shared menu.
+        assert.match(
+            source,
+            /<CatalogueAddMenu\s+current="(medicine|service)"\s+@add="openCreate"/,
+        );
+        assert.match(source, /<CatalogueTabs current="(medicine|service)" \/>/);
     }
 });
 

@@ -52,8 +52,7 @@ class ClinicManagementTest extends VisitTestCase
             '/checkout-settings' => ['panels.manage.organisation'],
             '/payment-methods' => ['payment_methods.manage.organisation'],
             '/billing-approval-limits' => ['billing.approval_limits.manage.organisation'],
-            '/medicines' => ['medicines.manage.organisation'],
-            '/clinical-services' => ['clinical_services.manage.organisation'],
+            '/medicines' => ['medicines.manage.organisation', 'clinical_services.manage.organisation'], // one Catalogue entry for both tabs
             '/pricing' => ['pricing.references.manage.organisation'],
             '/pricing/price-check' => ['pricing.references.manage.organisation'],
             '/inventory-services-settings/medicine-details' => ['catalogue.settings.manage.organisation'],
@@ -194,7 +193,7 @@ class ClinicManagementTest extends VisitTestCase
         $this->get('/clinic-management')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('groups', function ($groups): bool {
                 $hrefs = collect($groups)->flatMap(fn ($group) => $group['links'])->pluck('href')->all();
-                foreach (['/medicines', '/clinical-services', '/pricing', '/queue-display-settings'] as $expected) {
+                foreach (['/medicines', '/pricing', '/queue-display-settings'] as $expected) {
                     $this->assertContains($expected, $hrefs);
                 }
 
@@ -258,6 +257,28 @@ class ClinicManagementTest extends VisitTestCase
                 $response->assertForbidden();
             }
         }
+    }
+
+    public function test_the_two_catalogues_are_one_hub_entry_that_follows_the_existing_permissions(): void
+    {
+        $links = fn () => collect($this->get('/clinic-management')->assertOk()->viewData('page')['props']['groups'])->flatMap(fn ($group) => $group['links']);
+
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $entries = $links()->where('title', 'Catalogue');
+        $this->assertCount(1, $entries);
+        $this->assertSame('/medicines', $entries->first()['href']);
+        $this->assertNull($links()->firstWhere('title', 'Medicine Catalogue'));
+        $this->assertNull($links()->firstWhere('title', 'Clinical Service Catalogue'));
+
+        // Only the service permission: the single entry opens the Service tab, and the medicine page stays forbidden.
+        $actor = $this->actor('ca');
+        $actor->givePermissionTo('clinical_services.manage.organisation');
+        $this->selectBranch($actor);
+        $this->assertSame('/clinical-services', $links()->firstWhere('title', 'Catalogue')['href']);
+        $this->get('/medicines')->assertForbidden();
+        $actor->revokePermissionTo('clinical_services.manage.organisation');
+        $this->assertNull($links()->firstWhere('title', 'Catalogue'));
     }
 
     public function test_business_details_hub_link_uses_the_existing_permission_rather_than_a_role_name(): void
