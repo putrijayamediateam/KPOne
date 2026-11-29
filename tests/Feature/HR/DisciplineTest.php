@@ -234,6 +234,66 @@ class DisciplineTest extends VisitTestCase
     // ---- fixture ----
 
     /** @return array<string, string> */
+    public function test_the_open_case_beside_the_list_is_the_same_read_as_the_case_page(): void
+    {
+        $staff = $this->actor('ca');
+        $case = $this->openCase($this->file($staff));
+        $viewed = fn (): int => DB::table('audit_logs')->where('event', 'hr.discipline.case_viewed')->count();
+        $this->assertSame(0, $viewed());
+
+        // A list without an id reads and records nothing; a malformed id is ignored.
+        $this->selectBranch($this->hr);
+        $this->get(route('hr.discipline.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('discipline.open', null)->has('discipline.cases', 1)
+            ->missing('discipline.cases.0.allegation'));
+        $this->get(route('hr.discipline.index', ['open' => 'not-a-uuid']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('discipline.open', null));
+        $this->assertSame(0, $viewed());
+
+        // The open beside the list is the case page's own read: the same payload, recorded once, before it is shown.
+        $shown = null;
+        $this->get(route('hr.discipline.show', $case))->assertOk()->assertInertia(function (Assert $page) use (&$shown) {
+            $shown = $page->toArray()['props']['case'];
+        });
+        $this->assertSame(1, $viewed());
+        $opened = null;
+        $this->get(route('hr.discipline.index', ['open' => $case]))->assertOk()->assertInertia(function (Assert $page) use (&$opened) {
+            $opened = $page->toArray()['props']['discipline']['open'];
+        });
+        $this->assertSame(2, $viewed()); // one more row for the one open, none for the list itself
+        $this->assertSame($shown, $opened);
+        $this->assertSame(self::ALLEGATION, $opened['allegation']);
+
+        // Staff and everyone else without the grant are refused as the case page refuses, and nothing is returned.
+        foreach (['ca', 'ca_supervisor', 'finance_officer'] as $role) {
+            $this->selectBranch($this->actor($role));
+            $this->get(route('hr.discipline.index', ['open' => $case]))->assertForbidden();
+        }
+        $this->assertSame(2, $viewed());
+        $unknown = (string) Str::uuid(); // an unknown id gets the answer the case page gives
+        $this->selectBranch($this->hr);
+        $this->get(route('hr.discipline.show', $unknown))->assertNotFound();
+        $this->get(route('hr.discipline.index', ['open' => $unknown]))->assertNotFound();
+    }
+
+    public function test_a_case_about_another_hr_manager_cannot_be_opened_beside_the_list_by_an_hr_manager(): void
+    {
+        $otherHr = $this->actor('hr_manager');
+        $hrFile = $this->file($otherHr, $this->director);
+        $this->selectBranch($this->director);
+        $this->post(route('hr.discipline.store'), $this->openInput($hrFile))->assertSessionHasNoErrors();
+        $case = (string) DB::table('hr_discipline_cases')->value('public_id');
+
+        // Only a Director handles a case about an HR Manager: the same refusal as the case page, and nothing is recorded.
+        $this->selectBranch($this->hr);
+        $this->get(route('hr.discipline.index', ['open' => $case]))->assertForbidden();
+        $this->selectBranch($otherHr);
+        $this->get(route('hr.discipline.index', ['open' => $case]))->assertForbidden();
+        $this->assertSame(0, DB::table('audit_logs')->where('event', 'hr.discipline.case_viewed')->count());
+
+        $this->selectBranch($this->director);
+        $this->get(route('hr.discipline.index', ['open' => $case]))->assertOk()->assertInertia(fn (Assert $page) => $page->where('discipline.open.id', $case));
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'hr.discipline.case_viewed')->count());
+    }
+
     private function openInput(Worker $worker): array
     {
         return ['worker_id' => $worker->public_id, 'incident_on' => '2026-11-03', 'allegation' => self::ALLEGATION, 'idempotency_key' => (string) Str::uuid()];

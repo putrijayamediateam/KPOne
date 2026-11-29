@@ -18,8 +18,35 @@ export type CaseRow = {
     entries: number;
 };
 
+/** The open case beside the list: the case page's own read (the timeline text is shown; files and letters stay on the case page). */
+export type OpenCase = {
+    id: string;
+    person: string;
+    status: Tab;
+    allegation: string | null;
+    incidentOn: string;
+    openedBy: string;
+    openedOn: string | null;
+    outcome: {
+        code: string;
+        label: string;
+        note: string | null;
+        by: string;
+        on: string | null;
+    } | null;
+    timeline: {
+        kind: string;
+        label: string;
+        body: string | null;
+        occurredOn: string | null;
+        by: string;
+        on: string | null;
+    }[];
+};
+
 export type DisciplinePageProps = {
     discipline: {
+        open: OpenCase | null;
         tab: Tab;
         counts: Record<Tab, number>;
         cases: CaseRow[];
@@ -44,6 +71,17 @@ export function useDisciplinePage(props: DisciplinePageProps) {
     ]);
     const selectTab = (value: string | number) =>
         router.get('/hr/discipline', { tab: value }, { preserveScroll: true });
+    // Choosing a row opens that case beside the list. The server records the view, so nothing opens by itself.
+    const openCase = (id: string) =>
+        router.get(
+            '/hr/discipline',
+            { tab: props.discipline.tab, open: id },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['discipline'],
+            },
+        );
 
     const form = reactive({
         open: false,
@@ -110,6 +148,7 @@ export function useDisciplinePage(props: DisciplinePageProps) {
         failure,
         tabs,
         selectTab,
+        openCase,
         form,
         startCase,
         submit,
