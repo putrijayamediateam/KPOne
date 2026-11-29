@@ -200,9 +200,9 @@ const {
                     class="rounded-lg border border-warning/40 bg-warning/10 p-2 text-sm"
                     data-test="needs-you-no-working-days"
                 >
-                    A branch has no working days set in Leave settings, so its
-                    applications are never closed automatically. Set the working
-                    days to start the 3-day count.
+                    A branch has no working days set in KPOne HR leave settings,
+                    so its applications are never closed automatically. Set the
+                    working days to start the 3-day count.
                 </p>
                 <div
                     v-for="group in [

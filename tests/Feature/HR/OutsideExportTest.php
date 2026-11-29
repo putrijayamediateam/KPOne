@@ -70,7 +70,7 @@ class OutsideExportTest extends VisitTestCase
         $this->assertContains([(string) $worker->public_id, $this->ca->name, 'Staff', "'=Clinic Assistant", 'Permanent', '2026-08-06', '2026-11-30', '', '', $this->branch->name, 'On probation'],
             $rows);
         $this->assertTrue(collect($rows)->contains(fn (array $r): bool => ($r[1] ?? null) === 'Synthetic Locum' && $r[2] === 'Locum' && $r[10] === 'No employment period'));
-        $this->assertSame('Export', $rows[0][0]);
+        $this->assertSame('KPOne HR export', $rows[0][0]);
         $this->assertTrue(collect($rows)->contains(fn (array $r): bool => ($r[0] ?? null) === (string) $rehired->public_id && $r[10] === 'Starting'), 'rehired with a future start');
 
         // Leave touching November, approved only, with all of its days; never the reason.
@@ -88,7 +88,7 @@ class OutsideExportTest extends VisitTestCase
         $overtime = $this->rows($this->download('overtime', '2026-11')->assertOk()->streamedContent());
         // Daniel (M4): in every HR export the title row comes first and the Note second, as one cell.
         foreach (['staff' => $rows, 'leave' => $leave, 'overtime' => $overtime] as $kind => $file) {
-            $this->assertSame('Export', $file[0][0], $kind);
+            $this->assertSame('KPOne HR export', $file[0][0], $kind);
             $this->assertSame(['Note', 'Synthetic data only until the PDPA review. No identity numbers, bank details or documents.'], $file[1], $kind);
         }
         $this->assertSame(['KPOne ID', 'Name', 'Date', 'Day type', 'Approved minutes'], $overtime[3]);
