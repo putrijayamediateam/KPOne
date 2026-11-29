@@ -64,7 +64,7 @@ abstract class BranchReportService
         $count = count($data['rows']);
         $this->guardWindow($count, $page, $download);
 
-        return ['count' => $count, 'columns' => $data['columns'], 'rows' => $download ? $data['rows'] : array_slice($data['rows'], ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE), 'totals' => $data['totals']];
+        return ['count' => $count, 'columns' => $data['columns'], 'rows' => $download ? $data['rows'] : array_slice($data['rows'], ($page - 1) * self::PAGE_SIZE, self::PAGE_SIZE), 'totals' => $data['totals'], 'breakdowns' => $data['breakdowns'] ?? []];
     }
 
     /** The export cap (downloads) and an unavailable page (screen), refused before any row is released. */
@@ -159,7 +159,7 @@ abstract class BranchReportService
             }
             abort_if(app(AuditRecorder::class)->record('reports.'.$this->key().($download ? '.exported' : '.viewed'), null, ['dataset' => $this->key(), 'branch_id' => $branch->id, 'from' => $filters['from'], 'to' => $filters['to'], 'methods' => $filters['methods'], 'visit_types' => $filters['visit_types'], 'page' => $download ? null : $page, 'row_count' => count($data['rows'])], $actor) === null, 503, 'Unable to audit report access. Try again later.');
 
-            return $download ? $file : [...$base, 'result' => ['generatedAt' => $generated, 'count' => $count, 'page' => $page, 'pages' => $pages, 'columns' => $data['columns'], 'rows' => $data['rows'], 'totals' => $data['totals']]];
+            return $download ? $file : [...$base, 'result' => ['generatedAt' => $generated, 'count' => $count, 'page' => $page, 'pages' => $pages, 'columns' => $data['columns'], 'rows' => $data['rows'], 'totals' => $data['totals'], 'breakdowns' => $data['breakdowns'] ?? []]];
         }, 3);
     }
 }
