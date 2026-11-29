@@ -52,8 +52,7 @@ class ClinicManagementTest extends VisitTestCase
             '/checkout-settings' => ['panels.manage.organisation'],
             '/payment-methods' => ['payment_methods.manage.organisation'],
             '/billing-approval-limits' => ['billing.approval_limits.manage.organisation'],
-            '/medicines' => ['medicines.manage.organisation'],
-            '/clinical-services' => ['clinical_services.manage.organisation'],
+            '/medicines' => ['medicines.manage.organisation', 'clinical_services.manage.organisation'], // one Catalogue entry for both tabs
             '/pricing' => ['pricing.references.manage.organisation'],
             '/pricing/price-check' => ['pricing.references.manage.organisation'],
             '/inventory-services-settings/medicine-details' => ['catalogue.settings.manage.organisation'],
@@ -194,7 +193,7 @@ class ClinicManagementTest extends VisitTestCase
         $this->get('/clinic-management')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('groups', function ($groups): bool {
                 $hrefs = collect($groups)->flatMap(fn ($group) => $group['links'])->pluck('href')->all();
-                foreach (['/medicines', '/clinical-services', '/pricing', '/queue-display-settings'] as $expected) {
+                foreach (['/medicines', '/pricing', '/queue-display-settings'] as $expected) {
                     $this->assertContains($expected, $hrefs);
                 }
 
