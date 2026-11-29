@@ -147,7 +147,14 @@ const inputClass =
                 Retiring an asset prevents new attachments. Existing draft
                 revisions keep their image. There is no hard-delete action.
             </p>
+            <p
+                v-if="!library.assets.length"
+                class="rounded-[14px] border bg-card p-6 text-sm text-muted-foreground"
+            >
+                No images yet. Upload one below; it stays private.
+            </p>
             <div
+                v-if="library.assets.length"
                 class="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1"
                 role="group"
                 aria-label="Show images"
