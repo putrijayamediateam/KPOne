@@ -173,12 +173,15 @@ const {
                 class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
             >
                 <ul
-                    class="flex min-w-0 flex-col divide-y rounded-xl border bg-card"
+                    class="flex min-w-0 flex-col divide-y overflow-hidden rounded-xl border bg-card"
                 >
                     <li
                         v-for="c in appraisals.cycles"
                         :key="c.id"
                         class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                        :class="
+                            appraisals.cycle?.id === c.id ? 'bg-primary/10' : ''
+                        "
                         data-test="appraisal-cycle"
                     >
                         <div class="min-w-0">
@@ -241,7 +244,7 @@ const {
                         <li
                             v-for="p in appraisals.cycle.people"
                             :key="p.id"
-                            class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                            class="flex flex-col items-stretch justify-between gap-3 px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center"
                             data-test="cycle-person"
                         >
                             <div class="min-w-0">
@@ -274,7 +277,7 @@ const {
                                 v-if="!p.refusal"
                                 as-child
                                 variant="outline"
-                                class="max-lg:min-h-11"
+                                class="max-lg:min-h-11 max-sm:w-full"
                             >
                                 <Link
                                     :href="`/hr/appraisals/${p.id}`"
