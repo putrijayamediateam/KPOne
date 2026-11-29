@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import ServiceDraftPreview from '@/components/website/ServiceDraftPreview.vue';
+import WebsiteNotice from '@/components/website/WebsiteNotice.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type {
     ServiceContent,
@@ -222,13 +223,13 @@ const inputClass =
             This FAQ links to an inactive or unavailable service. Clear or
             change its link and save; both languages will be updated together.
         </p>
-        <p class="rounded-[14px] bg-warning-wash p-4 text-sm text-warning">
+        <WebsiteNotice>
             Nothing is public yet. Private drafts only; no publishing or public
             URL. Manual content only, independent of clinical and pricing
             catalogues. Do not include patient data, personal testimonials
             naming patients or medical claims such as guaranteed cures. Price
             text is manual and is not verified or filled by KPOne.
-        </p>
+        </WebsiteNotice>
         <p v-if="blocked" role="status">
             Branch changed. Loaded drafts, parent, branch and gallery selections
             and history cleared. Reload to continue.
@@ -363,7 +364,7 @@ const inputClass =
                     class="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border bg-card p-3"
                 >
                     <div
-                        class="flex w-full min-w-0 flex-col gap-1 rounded-[20px] bg-muted p-1 sm:inline-flex sm:w-auto sm:flex-row sm:rounded-full"
+                        class="flex w-full min-w-0 gap-1 rounded-full bg-muted p-1 sm:inline-flex sm:w-auto"
                         role="group"
                         aria-label="Draft language"
                     >
@@ -372,7 +373,7 @@ const inputClass =
                             :key="lang"
                             type="button"
                             size="sm"
-                            class="h-auto min-h-11 w-full flex-col gap-0.5 py-1.5 sm:min-h-9 sm:w-auto sm:flex-row sm:gap-2 sm:py-0"
+                            class="h-auto min-h-11 min-w-0 flex-1 flex-col gap-0.5 px-2 py-1.5 sm:min-h-9 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:py-0"
                             :variant="language === lang ? 'outline' : 'ghost'"
                             :class="
                                 language === lang

@@ -122,11 +122,8 @@ const inputClass =
             description="Private website media only. Nothing is public yet."
         >
             <template v-if="!blocked" #actions>
-                <Button
-                    type="submit"
-                    form="website-media-form"
-                    :disabled="form.processing || !form.image"
-                    >Upload private image</Button
+                <Button as="a" href="#website-media-form" variant="outline"
+                    >Go to upload</Button
                 >
             </template>
         </PageHeader>
@@ -147,7 +144,14 @@ const inputClass =
                 Retiring an asset prevents new attachments. Existing draft
                 revisions keep their image. There is no hard-delete action.
             </p>
+            <p
+                v-if="!library.assets.length"
+                class="rounded-[14px] border bg-card p-6 text-sm text-muted-foreground"
+            >
+                No images yet. Upload one below; it stays private.
+            </p>
             <div
+                v-if="library.assets.length"
                 class="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1"
                 role="group"
                 aria-label="Show images"
@@ -254,7 +258,10 @@ const inputClass =
                         ref="fileInput"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        :class="inputClass"
+                        :class="[
+                            inputClass,
+                            'file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-3 file:py-1 file:text-sm file:font-medium file:text-foreground',
+                        ]"
                         @change="
                             form.image =
                                 ($event.target as HTMLInputElement)
@@ -296,6 +303,19 @@ const inputClass =
                         :required="form.identifiable_person"
                         :class="inputClass"
                 /></label>
+                <div class="flex flex-wrap items-center gap-3 md:col-span-2">
+                    <Button
+                        type="submit"
+                        :disabled="form.processing || !form.image"
+                        >Upload private image</Button
+                    >
+                    <p
+                        v-if="!form.image"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        Choose an image and fill the required fields.
+                    </p>
+                </div>
             </form>
             <nav v-if="library.pages > 1" class="flex flex-wrap gap-3 text-sm">
                 <Link

@@ -1,12 +1,29 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 
 // Clean Look (Stage 3): the demo's "Website sections" strip. Links are only shown when the account may open the page,
 // using the same permissions the routes enforce; the server stays the authority.
 defineProps<{ current: string }>();
 
 const page = usePage();
+const strip = ref<HTMLElement | null>(null);
+// On a phone the strip scrolls sideways: bring the current section into view on load.
+onMounted(async () => {
+    await nextTick();
+
+    const element = strip.value?.querySelector<HTMLElement>(
+        '[aria-current="page"]',
+    );
+
+    if (strip.value && element) {
+        const box = strip.value.getBoundingClientRect();
+        const target = element.getBoundingClientRect();
+
+        strip.value.scrollLeft +=
+            target.left - box.left - (box.width - target.width) / 2;
+    }
+});
 const can = (permission: string) =>
     page.props.auth.permissions.includes(permission);
 const view = 'website.content.view.organisation';
@@ -79,6 +96,7 @@ const sections = computed(() =>
 
 <template>
     <nav
+        ref="strip"
         aria-label="Website sections"
         class="-mx-1 flex gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] px-1 pb-1 lg:[mask-image:none]"
         data-test="website-section-nav"
