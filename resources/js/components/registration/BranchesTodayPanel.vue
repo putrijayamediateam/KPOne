@@ -127,22 +127,26 @@ const isLong = (minutes: number | null) =>
                                         : ''
                                 "
                             >
-                                {{
-                                    branch.longestWaitMinutes === null
-                                        ? '—'
-                                        : formatElapsedMinutes(
-                                              branch.longestWaitMinutes,
-                                          )
-                                }}
-                                <span
-                                    v-if="isLong(branch.longestWaitMinutes)"
-                                    class="mt-1 ml-auto flex w-fit items-center gap-1.5 rounded-full bg-red-100 px-2 py-0.5 text-[11.5px] font-semibold text-red-800 dark:bg-red-950/70 dark:text-red-200"
-                                    ><span
-                                        class="size-1.5 rounded-full bg-current"
-                                        aria-hidden="true"
-                                    ></span
-                                    >Long wait</span
+                                <div
+                                    class="flex items-center justify-end gap-2.5"
                                 >
+                                    <span>{{
+                                        branch.longestWaitMinutes === null
+                                            ? '—'
+                                            : formatElapsedMinutes(
+                                                  branch.longestWaitMinutes,
+                                              )
+                                    }}</span>
+                                    <span
+                                        v-if="isLong(branch.longestWaitMinutes)"
+                                        class="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-red-100 px-2 py-0.5 text-[11.5px] font-semibold text-red-800 dark:bg-red-950/70 dark:text-red-200"
+                                        ><span
+                                            class="size-1.5 rounded-full bg-current"
+                                            aria-hidden="true"
+                                        ></span
+                                        >Long wait</span
+                                    >
+                                </div>
                             </td>
                         </tr>
                     </tbody>
