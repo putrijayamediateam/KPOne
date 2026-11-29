@@ -437,7 +437,9 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                 :key="row.invoiceNumber"
                                 class="border-b last:border-0"
                             >
-                                <td class="p-3 font-mono text-xs">
+                                <td
+                                    class="p-3 font-mono text-xs whitespace-nowrap"
+                                >
                                     <Link
                                         v-if="row.invoiceUrl"
                                         :href="row.invoiceUrl"
