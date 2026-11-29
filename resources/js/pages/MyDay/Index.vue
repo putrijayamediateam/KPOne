@@ -229,7 +229,7 @@ const branchTiles = computed(() => {
             key: 'patients-month',
             label: 'Patients this month',
             value: b.patientsToday.thisMonth.toLocaleString('en-MY'),
-            note: null,
+            note: 'so far this month',
             href: b.patientsToday.href,
         });
     }
@@ -595,6 +595,50 @@ const greetingText = computed(() =>
             <NextThings :next="next" />
 
             <section
+                v-if="storeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-store"
+                data-test="day-store-work"
+            >
+                <h2 id="day-store">Store requests and orders</h2>
+                <ul class="space-list">
+                    <li v-if="storeHome.requests">
+                        <Link :href="storeHome.requests.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Stock requests to prepare</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                storeHome.requests.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-if="storeHome.orders">
+                        <Link :href="storeHome.orders.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Purchase orders waiting for the
+                                    Director</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                storeHome.orders.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
                 v-if="branchTiles.length"
                 class="space-card shadow-card"
                 aria-labelledby="day-branch"
@@ -860,50 +904,6 @@ const greetingText = computed(() =>
                             </div>
                         </li>
                     </template>
-                </ul>
-            </section>
-
-            <section
-                v-if="storeHome"
-                class="space-card shadow-card"
-                aria-labelledby="day-store"
-                data-test="day-store-work"
-            >
-                <h2 id="day-store">Store requests and orders</h2>
-                <ul class="space-list">
-                    <li v-if="storeHome.requests">
-                        <Link :href="storeHome.requests.href" class="space-row">
-                            <span class="space-row-text"
-                                ><span class="space-row-main"
-                                    >Stock requests to prepare</span
-                                ></span
-                            >
-                            <span class="font-medium tabular-nums">{{
-                                storeHome.requests.count
-                            }}</span>
-                            <ChevronRight
-                                class="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                        </Link>
-                    </li>
-                    <li v-if="storeHome.orders">
-                        <Link :href="storeHome.orders.href" class="space-row">
-                            <span class="space-row-text"
-                                ><span class="space-row-main"
-                                    >Purchase orders waiting for the
-                                    Director</span
-                                ></span
-                            >
-                            <span class="font-medium tabular-nums">{{
-                                storeHome.orders.count
-                            }}</span>
-                            <ChevronRight
-                                class="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                        </Link>
-                    </li>
                 </ul>
             </section>
 
