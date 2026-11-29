@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
+import { SettingsGroup, SettingsRow } from '@/components/ui/settings-list';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
@@ -295,6 +296,15 @@ watch(
             : 'clinic';
     },
 );
+// Demo look: borderless, right-aligned values inside a settings row.
+const rowInput =
+    'h-11 border-0 bg-transparent px-0 text-right text-muted-foreground shadow-none hover:border-0 focus-visible:ring-0';
+// "Change logo" sits on the clinic-wide card; the logo controls live on the branch view, so open them there.
+const changeLogo = async () => {
+    view.value = 'branch';
+    await nextTick();
+    document.getElementById('logo')?.focus();
+};
 const reload = () =>
     router.get('/business-details', {}, { preserveState: false });
 </script>
@@ -341,7 +351,7 @@ const reload = () =>
             <span class="ml-2 text-xs">Reload discards unsaved changes.</span>
         </p>
         <section
-            class="mb-4 rounded-lg border bg-card p-4 md:p-5"
+            class="rounded-[14px] bg-card p-4 shadow-card md:p-5"
             aria-labelledby="document-readiness-heading"
             data-testid="document-readiness"
         >
@@ -363,7 +373,7 @@ const reload = () =>
                 <li
                     v-for="row in readiness"
                     :key="row.branchId"
-                    class="grid min-w-0 gap-1 rounded-md border p-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] md:items-center md:gap-3"
+                    class="grid min-w-0 gap-1 rounded-[10px] bg-muted/40 p-3 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)_auto] md:items-center md:gap-3"
                     data-testid="readiness-row"
                 >
                     <p class="min-w-0 text-sm font-medium break-words">
@@ -508,276 +518,264 @@ const reload = () =>
                 :disabled="!canEdit || form.processing || blocked"
                 class="min-w-0 space-y-3 disabled:opacity-100"
             >
-                <section
-                    v-show="view === 'branch'"
-                    class="rounded-lg border bg-card p-4 md:p-5"
-                    aria-labelledby="clinic-details-heading"
-                >
-                    <h2
-                        id="clinic-details-heading"
-                        class="mb-4 text-sm font-semibold"
+                <div v-show="view === 'branch'" class="flex flex-col gap-6">
+                    <SettingsGroup
+                        :title="`${letterhead.branchName} branch`"
+                        aria-labelledby="clinic-details-heading"
                     >
-                        Clinic details
-                    </h2>
-                    <div
-                        class="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2"
+                        <h2 id="clinic-details-heading" class="sr-only">
+                            Clinic details
+                        </h2>
+                        <SettingsRow
+                            label="Clinic name *"
+                            for="clinic_name"
+                            :error="form.errors.clinic_name"
+                        >
+                            <Input
+                                id="clinic_name"
+                                v-model="form.clinic_name"
+                                :class="rowInput"
+                                aria-required="true"
+                                name="clinic_name"
+                                maxlength="200"
+                                :aria-invalid="!!form.errors.clinic_name"
+                            />
+                        </SettingsRow>
+                        <SettingsRow
+                            v-for="field in addressFields"
+                            :key="field.key"
+                            :label="field.label + (field.required ? ' *' : '')"
+                            :for="field.key"
+                            :error="form.errors[field.key]"
+                        >
+                            <Input
+                                :id="field.key"
+                                v-model="form[field.key]"
+                                :class="rowInput"
+                                :aria-required="
+                                    field.required ? 'true' : undefined
+                                "
+                                :name="field.key"
+                                :maxlength="field.max"
+                                :aria-invalid="!!form.errors[field.key]"
+                            />
+                        </SettingsRow>
+                        <SettingsRow
+                            label="Phone (optional)"
+                            for="phone"
+                            :error="form.errors.phone"
+                        >
+                            <Input
+                                id="phone"
+                                v-model="form.phone"
+                                :class="rowInput"
+                                name="phone"
+                                type="tel"
+                                maxlength="40"
+                                :aria-invalid="!!form.errors.phone"
+                                aria-describedby="phone-help"
+                            />
+                        </SettingsRow>
+                        <SettingsRow
+                            label="Second phone (optional)"
+                            for="phone_secondary"
+                            :error="form.errors.phone_secondary"
+                        >
+                            <Input
+                                id="phone_secondary"
+                                v-model="form.phone_secondary"
+                                :class="rowInput"
+                                name="phone_secondary"
+                                type="tel"
+                                maxlength="40"
+                                :aria-invalid="!!form.errors.phone_secondary"
+                                aria-describedby="phone_secondary-help"
+                            />
+                        </SettingsRow>
+                        <SettingsRow
+                            label="Clinic email (optional)"
+                            for="email"
+                            :error="form.errors.email"
+                        >
+                            <Input
+                                id="email"
+                                v-model="form.email"
+                                :class="rowInput"
+                                name="email"
+                                type="email"
+                                maxlength="254"
+                                :aria-invalid="!!form.errors.email"
+                            />
+                        </SettingsRow>
+                        <template #note>
+                            <span id="phone-help"
+                                >Include the country code for numbers outside
+                                Malaysia.</span
+                            >
+                            <span id="phone_secondary-help">
+                                The second phone is for documents that show two
+                                numbers, as "Tel: A / B".</span
+                            >
+                        </template>
+                    </SettingsGroup>
+                    <section
+                        class="rounded-[14px] bg-card p-4 shadow-card md:p-5"
+                        aria-labelledby="logo-heading"
                     >
-                        <div class="min-w-0 space-y-3">
-                            <div class="grid gap-2">
-                                <Label for="clinic_name"
-                                    >Clinic name<span aria-hidden="true">
-                                        *</span
-                                    ></Label
+                        <h3
+                            id="logo-heading"
+                            class="mb-2 text-sm leading-none font-medium"
+                        >
+                            Company logo
+                        </h3>
+                        <p class="mb-3 text-xs text-muted-foreground">
+                            One logo for all branches. JPG or PNG, up to 2 MB
+                            and 4096 × 4096 pixels. Preferred aspect ratio 16:9.
+                        </p>
+                        <div class="flex flex-wrap items-start gap-3">
+                            <div
+                                class="flex h-24 w-40 items-center justify-center overflow-hidden rounded-[14px] bg-muted/50 p-2"
+                            >
+                                <img
+                                    v-if="logoUrl"
+                                    :src="logoUrl"
+                                    alt="Company logo preview"
+                                    class="max-h-full max-w-full object-contain"
+                                    @error="previewError"
+                                />
+                                <span
+                                    v-else
+                                    class="text-xs text-muted-foreground"
+                                    >No logo</span
                                 >
-                                <Input
-                                    id="clinic_name"
-                                    v-model="form.clinic_name"
-                                    aria-required="true"
-                                    name="clinic_name"
-                                    maxlength="200"
-                                    :aria-invalid="!!form.errors.clinic_name"
-                                    aria-describedby="clinic_name-error"
-                                />
-                                <InputError
-                                    id="clinic_name-error"
-                                    :message="form.errors.clinic_name"
-                                />
                             </div>
                             <div
-                                v-for="field in addressFields"
-                                :key="field.key"
-                                class="grid gap-2"
+                                v-if="canEdit"
+                                class="min-w-0 flex-1 basis-40 space-y-2"
                             >
-                                <Label :for="field.key"
-                                    >{{ field.label
-                                    }}<span
-                                        v-if="field.required"
-                                        aria-hidden="true"
-                                    >
-                                        *</span
-                                    ></Label
-                                >
-                                <Input
-                                    :id="field.key"
-                                    v-model="form[field.key]"
-                                    :aria-required="
-                                        field.required ? 'true' : undefined
+                                <!-- CAT-10 (Daniel): a real button, with the file's state on its own line and the error under it. -->
+                                <FileChooseButton
+                                    id="logo"
+                                    ref="fileInput"
+                                    accept="image/jpeg,image/png"
+                                    :label="
+                                        logoUrl ? 'Replace logo' : 'Choose logo'
                                     "
-                                    :name="field.key"
-                                    :maxlength="field.max"
-                                    :aria-invalid="!!form.errors[field.key]"
-                                    :aria-describedby="`${field.key}-error`"
-                                />
-                                <InputError
-                                    :id="`${field.key}-error`"
-                                    :message="form.errors[field.key]"
-                                />
+                                    :status="logoStatus"
+                                    status-id="logo-file-name"
+                                    aria-describedby="logo-error"
+                                    data-testid="choose-logo"
+                                    @change="chooseLogo"
+                                >
+                                    <InputError
+                                        id="logo-error"
+                                        :message="form.errors.logo"
+                                    />
+                                </FileChooseButton>
+                                <Button
+                                    v-if="logoUrl"
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 text-xs sm:min-h-9"
+                                    @click="removeLogo"
+                                    >Remove logo</Button
+                                >
                             </div>
                         </div>
-                        <div class="min-w-0 space-y-4">
-                            <div class="grid gap-2">
-                                <Label for="phone">Phone (optional)</Label>
-                                <Input
-                                    id="phone"
-                                    v-model="form.phone"
-                                    name="phone"
-                                    type="tel"
-                                    maxlength="40"
-                                    :aria-invalid="!!form.errors.phone"
-                                    aria-describedby="phone-help phone-error"
-                                />
-                                <p
-                                    id="phone-help"
-                                    class="mt-1 text-xs text-muted-foreground"
-                                >
-                                    Include the country code for numbers outside
-                                    Malaysia.
-                                </p>
-                                <InputError
-                                    id="phone-error"
-                                    :message="form.errors.phone"
-                                />
-                            </div>
-                            <div class="grid gap-2">
-                                <Label for="phone_secondary"
-                                    >Second phone (optional)</Label
-                                >
-                                <Input
-                                    id="phone_secondary"
-                                    v-model="form.phone_secondary"
-                                    name="phone_secondary"
-                                    type="tel"
-                                    maxlength="40"
-                                    :aria-invalid="
-                                        !!form.errors.phone_secondary
-                                    "
-                                    aria-describedby="phone_secondary-help phone_secondary-error"
-                                />
-                                <p
-                                    id="phone_secondary-help"
-                                    class="mt-1 text-xs text-muted-foreground"
-                                >
-                                    For documents that show two numbers, as
-                                    "Tel: A / B".
-                                </p>
-                                <InputError
-                                    id="phone_secondary-error"
-                                    :message="form.errors.phone_secondary"
-                                />
-                            </div>
-                            <div class="grid gap-2">
-                                <Label for="email"
-                                    >Clinic email (optional)</Label
-                                >
-                                <Input
-                                    id="email"
-                                    v-model="form.email"
-                                    name="email"
-                                    type="email"
-                                    maxlength="254"
-                                    :aria-invalid="!!form.errors.email"
-                                    aria-describedby="email-error"
-                                />
-                                <InputError
-                                    id="email-error"
-                                    :message="form.errors.email"
-                                />
-                            </div>
-                            <div>
-                                <h3
-                                    class="mb-2 text-sm leading-none font-medium"
-                                >
-                                    Company logo
-                                </h3>
-                                <p class="mb-3 text-xs text-muted-foreground">
-                                    One logo for all branches. JPG or PNG, up to
-                                    2 MB and 4096 × 4096 pixels. Preferred
-                                    aspect ratio 16:9.
-                                </p>
-                                <div class="flex flex-wrap items-start gap-3">
-                                    <div
-                                        class="flex h-24 w-40 items-center justify-center overflow-hidden rounded-lg border bg-muted/30 p-2"
-                                    >
-                                        <img
-                                            v-if="logoUrl"
-                                            :src="logoUrl"
-                                            alt="Company logo preview"
-                                            class="max-h-full max-w-full object-contain"
-                                            @error="previewError"
-                                        />
-                                        <span
-                                            v-else
-                                            class="text-xs text-muted-foreground"
-                                            >No logo</span
-                                        >
-                                    </div>
-                                    <div
-                                        v-if="canEdit"
-                                        class="min-w-0 flex-1 basis-40 space-y-2"
-                                    >
-                                        <!-- CAT-10 (Daniel): a real button, with the file's state on its own line and the error under it. -->
-                                        <FileChooseButton
-                                            id="logo"
-                                            ref="fileInput"
-                                            accept="image/jpeg,image/png"
-                                            :label="
-                                                logoUrl
-                                                    ? 'Replace logo'
-                                                    : 'Choose logo'
-                                            "
-                                            :status="logoStatus"
-                                            status-id="logo-file-name"
-                                            aria-describedby="logo-error"
-                                            data-testid="choose-logo"
-                                            @change="chooseLogo"
-                                        >
-                                            <InputError
-                                                id="logo-error"
-                                                :message="form.errors.logo"
-                                            />
-                                        </FileChooseButton>
-                                        <Button
-                                            v-if="logoUrl"
-                                            type="button"
-                                            variant="outline"
-                                            class="min-h-11 text-xs sm:min-h-9"
-                                            @click="removeLogo"
-                                            >Remove logo</Button
-                                        >
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mt-5 grid gap-3 border-t pt-4">
-                        <h3 class="text-sm font-semibold">Drug labels</h3>
-                        <div class="grid gap-2">
-                            <Label for="label_address"
-                                >Address on drug labels (optional)</Label
-                            >
+                    </section>
+                    <SettingsGroup title="Drug labels">
+                        <SettingsRow
+                            label="Address on drug labels (optional)"
+                            for="label_address"
+                            :error="form.errors.label_address"
+                        >
                             <Input
                                 id="label_address"
                                 v-model="form.label_address"
+                                :class="rowInput"
                                 name="label_address"
                                 maxlength="96"
                                 :aria-invalid="!!form.errors.label_address"
-                                aria-describedby="label_address-help label_address-error"
+                                aria-describedby="label_address-help"
                             />
-                            <p
-                                id="label_address-help"
-                                class="mt-1 text-sm text-muted-foreground"
+                        </SettingsRow>
+                        <template #note>
+                            <span id="label_address-help"
+                                >Used only on drug labels. Leave empty to print
+                                the full address. Up to 96 characters.</span
                             >
-                                Used only on drug labels. Leave empty to print
-                                the full address. Up to 96 characters.
-                            </p>
-                            <InputError
-                                id="label_address-error"
-                                :message="form.errors.label_address"
-                            />
-                        </div>
-                    </div>
-                </section>
-                <section
-                    v-show="view === 'clinic'"
-                    class="rounded-lg border bg-card p-4 md:p-5"
-                    aria-labelledby="organisation-details-heading"
-                >
-                    <h2
-                        id="organisation-details-heading"
-                        class="mb-1 text-sm font-semibold"
+                        </template>
+                    </SettingsGroup>
+                </div>
+                <div v-show="view === 'clinic'" class="flex flex-col gap-6">
+                    <section
+                        class="flex flex-wrap items-center gap-4 rounded-[14px] bg-card p-5 shadow-card"
+                        aria-label="Clinic"
                     >
-                        Organisation details
-                    </h2>
-                    <p class="mb-4 text-xs text-muted-foreground">
-                        Legal identity and registration are shared across
-                        branches.
-                    </p>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div class="grid gap-2 md:col-span-2">
-                            <Label for="legal_name"
-                                >Legal name<span aria-hidden="true">
-                                    *</span
-                                ></Label
+                        <span
+                            aria-hidden="true"
+                            class="flex size-14 flex-none items-center justify-center overflow-hidden rounded-[14px] bg-background text-[17px] font-bold text-primary shadow-card"
+                        >
+                            <img
+                                v-if="logoUrl"
+                                :src="logoUrl"
+                                alt=""
+                                class="max-h-full max-w-full object-contain"
+                            />
+                            <template v-else>{{
+                                form.legal_name.slice(0, 2).toUpperCase() ||
+                                'KP'
+                            }}</template>
+                        </span>
+                        <span class="min-w-[200px] flex-1">
+                            <h2
+                                id="organisation-details-heading"
+                                class="text-[19px] font-semibold tracking-tight"
                             >
+                                {{ form.legal_name || 'Organisation details' }}
+                            </h2>
+                            <span class="text-[13px] text-muted-foreground"
+                                >Printed on invoices, receipts and letters ·
+                                {{ readiness.length }}
+                                {{
+                                    readiness.length === 1
+                                        ? 'branch'
+                                        : 'branches'
+                                }}</span
+                            >
+                        </span>
+                        <Button
+                            v-if="canEdit"
+                            type="button"
+                            variant="ghost"
+                            class="min-h-11 px-1.5 font-medium text-primary"
+                            @click="changeLogo"
+                            >Change logo</Button
+                        >
+                    </section>
+                    <SettingsGroup title="Clinic">
+                        <SettingsRow
+                            label="Legal name *"
+                            for="legal_name"
+                            :error="form.errors.legal_name"
+                        >
                             <Input
                                 id="legal_name"
                                 v-model="form.legal_name"
+                                :class="rowInput"
                                 aria-required="true"
                                 name="legal_name"
                                 maxlength="200"
                                 :aria-invalid="!!form.errors.legal_name"
-                                aria-describedby="legal_name-error"
                             />
-                            <InputError
-                                id="legal_name-error"
-                                :message="form.errors.legal_name"
-                            />
-                        </div>
-                        <div class="grid gap-2">
-                            <Label
-                                id="registration_type-label"
-                                for="registration_type"
-                                >Registration type</Label
+                        </SettingsRow>
+                        <SettingsRow
+                            label="Registration type"
+                            for="registration_type"
+                            :error="form.errors.registration_type"
+                        >
+                            <span id="registration_type-label" class="sr-only"
+                                >Registration type</span
                             >
                             <OperationalSelect
                                 id="registration_type"
@@ -791,32 +789,27 @@ const reload = () =>
                                 :invalid="!!form.errors.registration_type"
                                 :options="registrationTypes"
                             />
-                            <InputError
-                                id="registration_type-error"
-                                :message="form.errors.registration_type"
-                            />
-                        </div>
-                        <div class="grid gap-2">
-                            <Label for="registration_number"
-                                >Registration number (optional)</Label
-                            >
+                        </SettingsRow>
+                        <SettingsRow
+                            label="Registration number (optional)"
+                            for="registration_number"
+                            :error="form.errors.registration_number"
+                        >
                             <Input
                                 id="registration_number"
                                 v-model="form.registration_number"
+                                :class="rowInput"
                                 name="registration_number"
                                 maxlength="80"
-                                :aria-invalid="
-                                    !!form.errors.registration_number
-                                "
-                                aria-describedby="registration_number-error"
+                                :aria-invalid="!!form.errors.registration_number"
                             />
-                            <InputError
-                                id="registration_number-error"
-                                :message="form.errors.registration_number"
-                            />
-                        </div>
-                    </div>
-                </section>
+                        </SettingsRow>
+                        <template #note
+                            >Legal identity and registration are shared across
+                            branches.</template
+                        >
+                    </SettingsGroup>
+                </div>
             </fieldset>
             <footer
                 v-if="canEdit"
@@ -843,7 +836,7 @@ const reload = () =>
         <form
             v-show="view === 'branch'"
             @submit.prevent="saveFooter"
-            class="my-4 rounded-lg border bg-card p-4 md:p-5"
+            class="rounded-[14px] bg-card p-4 shadow-card md:p-5"
             novalidate
             aria-labelledby="print-footer-heading"
         >
