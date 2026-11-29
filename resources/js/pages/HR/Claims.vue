@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ClaimSheet from '@/components/hr/claims/ClaimSheet.vue';
 import ReceiptList from '@/components/hr/claims/ReceiptList.vue';
 import { paidLine, statusTone } from '@/components/hr/claims/types';
+import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -55,10 +56,7 @@ const updateTabFade = () => {
         nav.scrollWidth > nav.clientWidth + 1 &&
         nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
 };
-// "Who decides" is open on wide screens and a closed disclosure on phones, so the first claim is not pushed down the page.
-const whoDecidesOpen = ref(true);
 onMounted(() => {
-    whoDecidesOpen.value = window.matchMedia('(min-width: 640px)').matches;
     updateTabFade();
     window.addEventListener('resize', updateTabFade);
     tabStrip.value
@@ -264,34 +262,8 @@ const {
             <h2 id="approvals-title" class="text-base font-semibold">
                 Waiting for approval
             </h2>
-            <details
-                class="group rounded-xl border bg-card text-sm"
-                :open="whoDecidesOpen"
-                data-test="who-decides"
-                @toggle="
-                    whoDecidesOpen = ($event.target as HTMLDetailsElement).open
-                "
-            >
-                <summary
-                    class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-xl px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
-                >
-                    Who decides
-                    <svg
-                        aria-hidden="true"
-                        class="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                    >
-                        <path d="m6 9 6 6 6-6" />
-                    </svg>
-                </summary>
-                <ul
-                    class="list-disc space-y-1 px-4 pb-4 pl-9 text-muted-foreground"
-                >
+            <InfoDisclosure title="Who decides" data-test="who-decides">
+                <ul class="list-disc space-y-1 pl-5">
                     <li>
                         The Director and the HR Manager approve or reject a
                         claim. Nobody decides their own.
@@ -308,7 +280,7 @@ const {
                         never the claimant or the person who approved it.
                     </li>
                 </ul>
-            </details>
+            </InfoDisclosure>
 
             <EmptyState
                 v-if="!claims.approvals.claims.length"
@@ -348,6 +320,12 @@ const {
                                 <span
                                     class="truncate text-[12.5px] text-muted-foreground"
                                     >{{ row.category }}</span
+                                >
+                                <span
+                                    v-if="row.refusal"
+                                    class="truncate text-[12.5px] text-warning"
+                                    data-test="approval-row-hint"
+                                    >{{ row.refusal }}</span
                                 >
                             </span>
                             <span
