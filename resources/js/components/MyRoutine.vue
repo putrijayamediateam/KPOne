@@ -299,13 +299,14 @@ const restore = (id: string) =>
             data-test="routine-suggestions"
         >
             <p class="text-sm font-medium">Suggestions</p>
-            <ul class="flex flex-wrap gap-2">
-                <li v-for="s in routine.suggestions" :key="s">
+            <!-- Two columns, so six suggestions take three short rows instead of a tall stack in the narrow routine card. -->
+            <ul class="grid grid-cols-2 gap-2">
+                <li v-for="s in routine.suggestions" :key="s" class="min-w-0">
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
-                        class="rounded-full max-lg:min-h-11"
+                        class="h-auto min-h-9 w-full justify-start rounded-2xl px-3 py-1.5 text-left text-xs leading-snug whitespace-normal max-lg:min-h-11"
                         :disabled="busy"
                         @click="addSuggestion(s)"
                         >+ {{ s }}</Button

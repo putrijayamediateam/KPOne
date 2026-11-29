@@ -25,3 +25,20 @@ test('a suggestion chip is a 44 px target on a phone', () => {
     );
     assert.match(chip, /max-lg:min-h-11/);
 });
+
+test('Daniel on #1487: the suggestions sit in two columns and wrap their text, so the routine card stays short', () => {
+    const chip = routine.slice(
+        routine.indexOf('data-test="routine-suggestions"'),
+    );
+    assert.match(chip, /<ul class="grid grid-cols-2 gap-2">/);
+    assert.match(chip, /whitespace-normal/);
+    assert.match(chip, /max-lg:min-h-11/);
+});
+
+test('Daniel on #1487: the hero stretches to the row so a taller routine card leaves no gap under it', () => {
+    const css = readFileSync('resources/css/space-shell-layout.css', 'utf8');
+    assert.match(
+        css,
+        /\.day-hero \{\s*grid-column: span 2;[\s\S]*?align-self: stretch/,
+    );
+});
