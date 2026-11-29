@@ -1,0 +1,5 @@
+{"canEdit":true,
+ "letterhead":{"branchId":1,"branchName":"Cheras","organisation":{"legal_name":"Klinik Putrijaya","registration_type":"BRN","registration_number":"[YOUR SSM NO.]"},
+  "details":{"clinic_name":"Klinik Putrijaya Cheras","address_line_1":"[BRANCH ADDRESS]","address_line_2":null,"postcode":"56000","city":"Kuala Lumpur","state":"WP Kuala Lumpur","country":"Malaysia","phone":"03-2000 0001","phone_secondary":null,"email":"cheras@example.test","label_address":null},
+  "logo":null,"organisationVersion":1,"branchVersion":1,"configured":true,"footerText":"This is a computer-generated document.","footerVersion":1},
+ "readiness":[{"branchId":1,"name":"Cheras","isActive":true,"status":"ready","missing":[],"blockedLetters":[],"logoState":"none","detailsComplete":true,"hasFooter":true},{"branchId":2,"name":"Sungai Besi","isActive":false,"status":"needs_footer","missing":["Footer"],"blockedLetters":[],"logoState":"none","detailsComplete":true,"hasFooter":false}]}
