@@ -1447,12 +1447,12 @@ const saveReorder = () =>
                     >
                         <div
                             v-if="operations.orderLetterhead"
-                            class="relative overflow-hidden rounded-[10px] border border-border bg-white p-3.5 text-[12px] leading-normal text-neutral-700"
+                            class="relative overflow-hidden rounded-[10px] border border-border bg-white p-3.5 text-[12px] leading-normal text-neutral-700 [&>p:not([aria-hidden])]:relative [&>p:not([aria-hidden])]:z-10"
                         >
                             <p
                                 v-if="!isOrderStatus(row.status)"
                                 aria-hidden="true"
-                                class="pointer-events-none absolute inset-0 flex -rotate-12 items-center justify-center text-center text-[18px] font-extrabold text-neutral-900/10"
+                                class="pointer-events-none absolute inset-0 z-0 flex -rotate-12 items-center justify-center text-center text-[18px] font-extrabold text-neutral-900/[0.06]"
                             >
                                 {{ previewBanner(row.status) }}
                             </p>
@@ -1473,12 +1473,10 @@ const saveReorder = () =>
                             <p class="my-2 text-center font-bold underline">
                                 PURCHASE ORDER
                             </p>
-                            <p class="flex justify-between gap-2">
-                                <span>Supplier: {{ row.supplier }}</span
-                                ><span class="whitespace-nowrap">{{
-                                    row.number
-                                }}</span>
+                            <p class="whitespace-nowrap">
+                                PO No: {{ row.number }}
                             </p>
+                            <p>Supplier: {{ row.supplier }}</p>
                             <p>Deliver to: {{ row.destination }}</p>
                             <p
                                 class="mt-2 flex justify-between gap-2 border-t border-neutral-200 pt-2"
