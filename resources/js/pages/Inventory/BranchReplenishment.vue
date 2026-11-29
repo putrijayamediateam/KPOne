@@ -66,8 +66,20 @@ const visit = (page = 1) =>
         { preserveScroll: true },
     );
 
-const quantity = (value: string, unit: string) =>
-    `${trimQuantity(value)} ${unit}`;
+// CL3 (Daniel): a whole word unit reads in the plural for any amount other than exactly one ("0 capsules",
+// "200 capsules", "1 capsule"); short or mixed units such as "ml" are shown as stored.
+const pluralUnit = (amount: string, unit: string) => {
+    if (amount === '1' || !/^[a-z]{3,}$/i.test(unit) || /s$/i.test(unit)) {
+        return unit;
+    }
+
+    return /(x|ch|sh)$/i.test(unit) ? `${unit}es` : `${unit}s`;
+};
+const quantity = (value: string, unit: string) => {
+    const amount = trimQuantity(value);
+
+    return `${amount} ${pluralUnit(amount, unit)}`;
+};
 
 // Tick suggestions that go from one of our locations to one of theirs, then check and send them as a stock request.
 const ticked = ref<string[]>([]);
@@ -250,7 +262,7 @@ const generalError = computed(
             <Button
                 v-if="suggestions.canRequest && suggestions.rows.length"
                 type="button"
-                class="ms-auto min-h-11 w-full sm:w-auto lg:min-h-9"
+                class="ms-auto min-h-11 max-lg:hidden lg:min-h-9"
                 :disabled="!ticked.length || !onePair"
                 data-testid="replenishment-request-these"
                 @click="requestThese"
@@ -345,9 +357,22 @@ const generalError = computed(
                             −
                         </button>
                         <span
-                            class="min-w-10 text-center font-semibold tabular-nums"
+                            class="flex min-w-10 flex-col items-center text-center"
                             aria-live="polite"
-                            >{{ sideQuantity(row) }}</span
+                            ><span class="font-semibold tabular-nums">{{
+                                sideQuantity(row)
+                            }}</span
+                            ><span
+                                v-if="
+                                    sideQuantity(row) !==
+                                    trimQuantity(row.suggestedQuantity)
+                                "
+                                class="text-[12px] whitespace-nowrap text-muted-foreground"
+                                data-testid="replenishment-changed"
+                                >{{
+                                    `Changed from ${trimQuantity(row.suggestedQuantity)}`
+                                }}</span
+                            ></span
                         >
                         <button
                             type="button"
@@ -610,6 +635,20 @@ const generalError = computed(
             :total="suggestions.total"
             @change="(page) => visit(page)"
         />
+
+        <div
+            v-if="suggestions.canRequest && suggestions.rows.length"
+            class="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden"
+        >
+            <Button
+                type="button"
+                class="min-h-11 w-full"
+                :disabled="!ticked.length || !onePair"
+                data-testid="replenishment-request-these-mobile"
+                @click="requestThese"
+                >Request these</Button
+            >
+        </div>
 
         <Dialog v-model:open="sendOpen">
             <DialogContent
