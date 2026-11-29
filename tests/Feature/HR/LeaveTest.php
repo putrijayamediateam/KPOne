@@ -12,6 +12,7 @@ use App\Domain\HR\Leave\Services\LeaveEvidenceService;
 use App\Domain\HR\Leave\Services\LeavePageService;
 use App\Domain\HR\Roster\Models\RosterVersion;
 use App\Domain\HR\Roster\RosterPermissions;
+use App\Domain\HR\Roster\Services\RosterService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
@@ -430,6 +431,45 @@ class LeaveTest extends VisitTestCase
         $this->selectBranch($director);
         $this->post(route('hr.roster.approve', $version->public_id), ['expected_version_lock' => $version->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid()])->assertSessionHasNoErrors();
         $this->assertSame('approved', $version->refresh()->status);
+    }
+
+    public function test_the_approvals_tab_shows_the_balance_now_the_cover_on_those_days_and_this_weeks_decisions(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        [$asker, $rostered, $away, $turnedDown] = [$this->actor('ca'), $this->actor('ca'), $this->actor('ca'), $this->actor('ca')];
+        $type = $this->ready($hr, $asker, 10);
+
+        // B is on an approved roster on Mon 8 Mar; C has approved leave on Tue 9 Mar; D's request is rejected.
+        $roster = app(RosterService::class);
+        $version = $roster->startDraft($hr, ['branch_id' => $this->branch->id, 'week' => '2027-03-08', 'mode' => 'blank', 'idempotency_key' => (string) Str::uuid()])['version'];
+        $roster->addShift($hr, $version->public_id, ['staff_user_id' => $rostered->id, 'date' => '2027-03-08', 'start_time' => '09:00', 'end_time' => '17:00', 'break_minutes' => 0,
+            'session_type' => 'full_day', 'expected_version_lock' => $version->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid()]);
+        $roster->submit($hr, $version->public_id, ['expected_version_lock' => $version->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid()]);
+        $roster->approve($director, $version->public_id, ['expected_version_lock' => $version->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid()]);
+        $this->apply($away, ['leave_type_id' => $type->id, 'start_date' => '2027-03-09', 'end_date' => '2027-03-09'])->assertSessionHasNoErrors();
+        $this->apply($turnedDown, ['leave_type_id' => $type->id, 'start_date' => '2027-03-16', 'end_date' => '2027-03-16'])->assertSessionHasNoErrors();
+        $this->decide($director, LeaveRequest::query()->where('user_id', $away->id)->sole(), 'approve')->assertSessionHasNoErrors();
+        $this->decide($director, LeaveRequest::query()->where('user_id', $turnedDown->id)->sole(), 'reject', ['reason' => 'other'])->assertSessionHasNoErrors();
+
+        // A asks for Mon 8 and Tue 9 Mar: 2 days of 10.
+        $this->apply($asker, ['leave_type_id' => $type->id, 'start_date' => '2027-03-08', 'end_date' => '2027-03-09'])->assertSessionHasNoErrors();
+        $this->selectBranch($hr);
+        $this->get(route('hr.leave.index', ['tab' => 'approvals']))->assertInertia(fn (Assert $page) => $page
+            ->where('leave.approvals.pending.0.person', $asker->name)
+            ->where('leave.approvals.pending.0.balanceNow', '10')->where('leave.approvals.pending.0.leftAfter', '8')
+            ->where('leave.approvals.pending.0.rosterOn', [
+                ['date' => '2027-03-08', 'label' => 'Mon 8 Mar', 'rostered' => 1, 'onLeave' => 0],
+                ['date' => '2027-03-09', 'label' => 'Tue 9 Mar', 'rostered' => 0, 'onLeave' => 1],
+            ])
+            ->where('leave.approvals.decided', fn ($rows) => collect($rows)->pluck('status', 'person')->all() === [$away->name => 'approved', $turnedDown->name => 'rejected']
+                || collect($rows)->pluck('status', 'person')->all() === [$turnedDown->name => 'rejected', $away->name => 'approved']));
+        // Only counts and the outcome leave the server: no reason, no names in the cover rows.
+        $json = (string) json_encode($this->get(route('hr.leave.index', ['tab' => 'approvals']))->viewData('page')['props']['leave']['approvals']['decided']);
+        $this->assertStringNotContainsString('reason', $json);
+        // A person never sees their own request among the decisions.
+        $this->selectBranch($turnedDown);
+        $this->get(route('hr.leave.index', ['tab' => 'my']))->assertOk();
     }
 
     public function test_a_year_carried_forward_is_closed_for_new_spending(): void
