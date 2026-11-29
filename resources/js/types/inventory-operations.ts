@@ -30,7 +30,15 @@ export type InventoryDocumentLine = {
     varianceQuantity?: string | null;
     expectedQuantity?: string;
     batch?: string | null;
+    /** CL3: estimated cost in sen, sent only to holders of the cost permission. */
+    estimatedUnitSen?: number | null;
+    estimatedLineSen?: number | null;
 };
+/** CL3: who did a step and on which local date; the name follows the staff-visibility rule. */
+export type InventoryDocumentPerson = {
+    name: string;
+    on: string | null;
+} | null;
 
 export type InventoryTransferDifference = {
     publicId: string;
@@ -73,10 +81,20 @@ export type InventoryDocument = {
     atRequesting?: boolean;
     atSource?: boolean;
     atDestination?: boolean;
+    // CL3: the people on an order (prepared, submitted, approved); transfers carry no names (STK-6).
+    people?: Record<string, InventoryDocumentPerson>;
+    // CL3: the estimated order total for cost holders; null for everyone else.
+    estimate?: { totalSen: number; unpricedLines: number } | null;
 };
 
 export type InventoryOperations = {
     expectedBranchId: number;
+    /** CL3: letterhead for the printable order preview; null for anyone who may not print an order. */
+    orderLetterhead?: {
+        clinicName: string;
+        address: string;
+        phone: string | null;
+    } | null;
     permissions: Record<string, boolean>;
     suppliers: InventoryOption[];
     locations: InventoryOption[];

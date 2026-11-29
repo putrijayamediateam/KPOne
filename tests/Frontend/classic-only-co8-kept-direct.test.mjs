@@ -8,7 +8,7 @@ const read = (path) =>
 
 test('Classic agent office shows each step summary as the server sent it (ag-13 line 56)', () => {
     assert.match(
-        read('resources/js/pages/Agents/Office.vue'),
+        read('resources/js/components/agents/office/AgentOfficeDetail.vue'),
         /\{\{ step\.summary \}\}/,
     );
 });

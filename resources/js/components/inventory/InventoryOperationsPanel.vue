@@ -27,9 +27,13 @@ import {
     stockRequestActionAllowed,
 } from '@/lib/inventory-operation-transitions';
 import { requestJson } from '@/lib/json-client';
-import { formatDate } from '@/lib/presentation';
-import { trimQuantity } from '@/lib/supplier-terms';
-import type { TransferReceiptLinePayload } from '@/lib/transfer-receipt';
+import { formatDate, formatStatusLabel } from '@/lib/presentation';
+import { formatRinggit, trimQuantity } from '@/lib/supplier-terms';
+import { transferDifferenceKindLabels } from '@/lib/transfer-receipt';
+import type {
+    TransferDifferenceKind,
+    TransferReceiptLinePayload,
+} from '@/lib/transfer-receipt';
 import type {
     InventoryDocument as DocumentRow,
     InventoryOperations,
@@ -367,6 +371,85 @@ const purchaseOrderStatusLabel = (row: DocumentRow) =>
 /** "40 unit" for a quantity in the line's stock unit, without trailing zeros. */
 const lineQuantity = (value: string | null | undefined, unit?: string) =>
     `${trimQuantity(value ?? '0')}${unit ? ` ${unit}` : ''}`;
+// Clean Look stage 3: the list picks the order or transfer shown beside it. Every row stays mounted (v-show), so
+// typed receipt and dispatch fields survive switching between rows.
+const pickedPurchaseOrderId = ref<string | null>(null);
+const selectedPurchaseOrderId = computed(
+    () =>
+        props.operations.purchaseOrders.find(
+            (row) => row.publicId === pickedPurchaseOrderId.value,
+        )?.publicId ??
+        props.operations.purchaseOrders[0]?.publicId ??
+        null,
+);
+const pickedStockRequestId = ref<string | null>(null);
+const selectedStockRequestId = computed(
+    () =>
+        props.operations.stockRequests.find(
+            (row) => row.publicId === pickedStockRequestId.value,
+        )?.publicId ??
+        props.operations.stockRequests[0]?.publicId ??
+        null,
+);
+// CL3: counts per order status for the strip above the list, worked out in the browser from the listed orders.
+const purchaseOrderStrip = computed(() => {
+    const tiles = new Map<
+        string,
+        { status: string; label: string; count: number }
+    >();
+
+    for (const row of props.operations.purchaseOrders) {
+        const label =
+            purchaseOrderStatusLabel(row) ?? formatStatusLabel(row.status);
+        const tile = tiles.get(label) ?? { status: label, label, count: 0 };
+        tile.count++;
+        tiles.set(label, tile);
+    }
+
+    return [...tiles.values()].slice(0, 4);
+});
+// CL3: the preview marks a sheet that is not yet an order, with the same words as the PO print.
+const orderStatuses = [
+    'approved',
+    'partially_received',
+    'fully_received',
+    'closed',
+];
+const isOrderStatus = (status: string) => orderStatuses.includes(status);
+const previewBanner = (status: string) =>
+    ({
+        draft: 'NOT APPROVED, NOT AN ORDER',
+        submitted: 'WAITING FOR APPROVAL, NOT AN ORDER',
+        cancelled: 'CANCELLED, NOT AN ORDER',
+    })[status] ?? 'NOT APPROVED, NOT AN ORDER';
+const purchaseOrderSteps = [
+    { key: 'prepared', label: 'Prepared by' },
+    { key: 'submitted', label: 'Submitted by' },
+    { key: 'approved', label: 'Approved by' },
+];
+// CL3: every open difference across the listed transfers, newest transfer first; picking one shows its transfer.
+const openTransferDifferences = computed(() =>
+    props.operations.stockRequests.flatMap((row) =>
+        (row.differences ?? [])
+            .filter((difference) => difference.status === 'open')
+            .map((difference) => ({
+                publicId: difference.publicId,
+                request: row.publicId,
+                number: row.number,
+                kind:
+                    transferDifferenceKindLabels[
+                        difference.kind as TransferDifferenceKind
+                    ] ?? difference.kind,
+                sku: difference.sku,
+                quantity: difference.quantity,
+                unit: difference.unit,
+            })),
+    ),
+);
+const transferQuantity = (value: string | null | undefined, unit?: string) =>
+    value === null || value === undefined
+        ? '—'
+        : `${trimQuantity(value)}${unit ? ` ${unit}` : ''}`;
 const canRequest = (
     row: DocumentRow,
     action: 'decide' | 'dispatch' | 'receive',
@@ -918,103 +1001,92 @@ const saveReorder = () =>
             </div>
         </div>
 
-        <div class="grid gap-4 xl:grid-cols-2">
-            <section class="space-y-3 rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Purchase Orders & Receiving</h3>
-                <form
-                    v-if="operations.permissions.createPurchaseOrders"
-                    class="grid gap-2 sm:grid-cols-2"
-                    @submit.prevent="createPurchaseOrder"
+        <div class="flex min-w-0 flex-col gap-4">
+            <section
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                data-testid="po-layout"
+            >
+                <h3
+                    class="col-span-full text-[17px] font-semibold tracking-tight"
                 >
-                    <InventorySearchSelect
-                        v-model="purchaseOrder.supplier"
-                        label="Supplier"
-                        :options="supplierOptions"
-                        kind="suppliers"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <InventorySearchSelect
-                        v-model="purchaseOrder.destination"
-                        label="Destination"
-                        :options="locationOptions"
-                        kind="locations"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <p
-                        id="po-estimate-help"
-                        class="text-[12.5px] text-muted-foreground sm:col-span-2"
+                    Purchase Orders & Receiving
+                </h3>
+                <dl
+                    v-if="purchaseOrderStrip.length"
+                    class="col-span-full grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                    data-testid="po-strip"
+                >
+                    <div
+                        v-for="tile in purchaseOrderStrip"
+                        :key="tile.status"
+                        class="flex flex-col-reverse justify-end rounded-[10px] bg-card-quiet px-3.5 py-2.5"
                     >
-                        Estimated cost is for one stock unit (for example one
-                        tablet), not one box.
-                    </p>
-                    <fieldset
-                        v-for="(line, index) in purchaseOrder.lines"
-                        :key="line.key"
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
-                    >
-                        <legend class="px-1 text-[13px] font-semibold">
-                            Order line {{ index + 1 }}
-                        </legend>
-                        <InventorySearchSelect
-                            v-model="line.sku"
-                            :label="`SKU ${index + 1}`"
-                            :options="skuOptions"
-                            kind="skus"
-                            context="operations"
-                            :expected-branch-id="operations.expectedBranchId"
-                        />
-                        <Input
-                            v-model="line.quantity"
-                            :aria-label="`Ordered quantity ${index + 1}`"
-                            placeholder="Quantity"
-                            inputmode="decimal"
-                            required
-                        />
-                        <Input
-                            v-model="line.estimatedUnitCostRm"
-                            :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
-                            aria-describedby="po-estimate-help"
-                            placeholder="Estimated cost per stock unit (RM)"
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            step="0.01"
-                        />
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            :disabled="purchaseOrder.lines.length === 1"
-                            @click="removePurchaseOrderLine(index)"
-                            >Remove</Button
+                        <dt class="text-[12.5px] text-muted-foreground">
+                            {{ tile.label }}
+                        </dt>
+                        <dd
+                            class="text-lg font-semibold tracking-tight tabular-nums"
                         >
-                    </fieldset>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        :disabled="busy"
-                        @click="addPurchaseOrderLine"
-                        >Add PO line</Button
+                            {{ tile.count }}
+                        </dd>
+                    </div>
+                </dl>
+                <ul
+                    v-if="operations.purchaseOrders.length"
+                    class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
+                    aria-label="Purchase Orders"
+                >
+                    <li
+                        v-for="row in operations.purchaseOrders"
+                        :key="`po-pick-${row.publicId}`"
                     >
-                    <Button type="submit" :disabled="busy" class="sm:col-span-2"
-                        >Create PO draft</Button
-                    >
-                </form>
+                        <button
+                            type="button"
+                            class="flex min-h-11 w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedPurchaseOrderId === row.publicId
+                                    ? 'bg-info-wash'
+                                    : ''
+                            "
+                            :aria-current="
+                                selectedPurchaseOrderId === row.publicId
+                                    ? 'true'
+                                    : undefined
+                            "
+                            data-testid="po-pick"
+                            @click="pickedPurchaseOrderId = row.publicId"
+                        >
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-medium break-words"
+                                    >{{ row.number }} · {{ row.supplier }}</span
+                                >
+                                <span
+                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] break-words text-muted-foreground"
+                                    ><StatusBadge
+                                        :status="row.status"
+                                        :label="purchaseOrderStatusLabel(row)"
+                                    /><span>{{ row.destination }}</span></span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
                 <article
                     v-for="row in operations.purchaseOrders"
+                    v-show="selectedPurchaseOrderId === row.publicId"
                     :key="row.publicId"
-                    class="space-y-2 rounded-[10px] border p-3"
+                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-mono text-sm">{{ row.number }}</span
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span
+                            class="text-lg font-semibold tracking-tight break-words"
+                            >{{ row.number }}</span
                         ><StatusBadge
                             :status="row.status"
                             :label="purchaseOrderStatusLabel(row)"
                         />
                     </div>
-                    <p class="text-sm">
+                    <p class="text-[12.5px] text-muted-foreground">
                         {{ row.supplier }} → {{ row.destination }}
                     </p>
                     <p
@@ -1027,7 +1099,7 @@ const saveReorder = () =>
                     <p
                         v-for="line in row.lines"
                         :key="line.publicId"
-                        class="text-[12.5px] text-muted-foreground"
+                        class="flex min-h-11 flex-wrap items-center gap-x-1 border-b border-border px-1 py-2 text-[12.5px] text-muted-foreground last-of-type:border-0"
                         data-testid="po-line-progress"
                     >
                         <span class="text-foreground">{{
@@ -1035,6 +1107,24 @@ const saveReorder = () =>
                         }}</span>
                         <template v-if="line.item"> · {{ line.sku }}</template>
                         · {{ lineProgress(row, line) }}
+                        <span
+                            v-if="line.estimatedUnitSen !== undefined"
+                            class="ms-auto text-right tabular-nums"
+                            data-testid="po-line-estimate"
+                            ><template v-if="line.estimatedUnitSen === null"
+                                >No price yet</template
+                            ><template v-else
+                                >Est. RM&nbsp;{{
+                                    formatRinggit(line.estimatedUnitSen)
+                                }}
+                                per {{ line.stockUnit }} ·
+                                <span class="font-semibold text-foreground"
+                                    >RM&nbsp;{{
+                                        formatRinggit(line.estimatedLineSen)
+                                    }}</span
+                                ></template
+                            ></span
+                        >
                     </p>
                     <div
                         v-if="row.closeKind === 'short'"
@@ -1104,101 +1194,6 @@ const saveReorder = () =>
                             >Update draft</Button
                         >
                     </form>
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            v-if="canPurchase(row, 'submit')"
-                            size="sm"
-                            @click="transitionPurchaseOrder(row, 'submit')"
-                            >Submit</Button
-                        >
-                        <Button
-                            v-if="canPurchase(row, 'approve')"
-                            size="sm"
-                            @click="
-                                confirmPurchaseOrderTransition(row, 'approve')
-                            "
-                            >Approve</Button
-                        >
-                        <Button
-                            v-if="canPurchase(row, 'cancel')"
-                            size="sm"
-                            variant="secondary"
-                            @click="
-                                confirmPurchaseOrderTransition(row, 'cancel')
-                            "
-                            >Cancel</Button
-                        >
-                        <a
-                            v-if="
-                                operations.permissions.createPurchaseOrders ||
-                                operations.permissions.approvePurchaseOrders
-                            "
-                            :href="`/inventory/purchase-orders/${row.publicId}/print`"
-                            class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent lg:min-h-9"
-                            :aria-label="`Print purchase order ${row.number}`"
-                            >Print PO</a
-                        >
-                        <p
-                            v-if="
-                                needsAnotherApprover(row, 'approve') &&
-                                purchaseOrderActionAllowed(
-                                    row.status,
-                                    'approve',
-                                    operations.permissions,
-                                )
-                            "
-                            class="w-full text-sm text-muted-foreground"
-                        >
-                            You raised or submitted this order, so a different
-                            Finance Officer or Director must approve it.
-                        </p>
-                        <p
-                            v-if="
-                                needsAnotherApprover(row, 'cancel') &&
-                                purchaseOrderActionAllowed(
-                                    row.status,
-                                    'cancel',
-                                    operations.permissions,
-                                )
-                            "
-                            class="w-full text-sm text-muted-foreground"
-                        >
-                            You raised or submitted this order, so a different
-                            Finance Officer or Director must cancel it now that
-                            it is approved.
-                        </p>
-                        <Button
-                            v-if="canPurchase(row, 'short_close')"
-                            size="sm"
-                            variant="secondary"
-                            class="min-h-11 lg:min-h-9"
-                            @click="openShortClose(row)"
-                            >Close the rest</Button
-                        >
-                        <p
-                            v-if="
-                                needsAnotherApprover(row, 'short_close') &&
-                                purchaseOrderActionAllowed(
-                                    row.status,
-                                    'short_close',
-                                    operations.permissions,
-                                )
-                            "
-                            class="w-full text-sm text-muted-foreground"
-                        >
-                            You raised or submitted this order, so a different
-                            Finance Officer or Director must close the rest of
-                            it.
-                        </p>
-                        <Button
-                            v-if="canPurchase(row, 'close')"
-                            size="sm"
-                            @click="
-                                confirmPurchaseOrderTransition(row, 'close')
-                            "
-                            >Close</Button
-                        >
-                    </div>
                     <form
                         v-if="canPurchase(row, 'receive')"
                         class="space-y-2"
@@ -1289,17 +1284,597 @@ const saveReorder = () =>
                         :nonce="receiptMemoryContext.sessionNonce"
                     />
                 </article>
+                <aside
+                    v-for="row in operations.purchaseOrders"
+                    v-show="selectedPurchaseOrderId === row.publicId"
+                    :key="`po-actions-${row.publicId}`"
+                    class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
+                    :aria-label="`${row.number} actions`"
+                >
+                    <section
+                        v-if="row.people"
+                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        data-testid="po-people"
+                    >
+                        <h4 class="text-[15px] font-semibold">Approval</h4>
+                        <dl class="flex flex-col">
+                            <div
+                                v-for="step in purchaseOrderSteps"
+                                :key="step.key"
+                                class="flex min-h-11 items-center justify-between gap-3"
+                            >
+                                <dt
+                                    class="shrink-0 font-medium whitespace-nowrap"
+                                >
+                                    {{ step.label }}
+                                </dt>
+                                <dd
+                                    class="text-right text-[12.5px] text-muted-foreground"
+                                >
+                                    <template v-if="row.people[step.key]"
+                                        >{{ row.people[step.key]?.name
+                                        }}<template
+                                            v-if="row.people[step.key]?.on"
+                                            >,
+                                            {{
+                                                row.people[step.key]?.on
+                                            }}</template
+                                        ></template
+                                    ><template v-else>Not yet</template>
+                                </dd>
+                            </div>
+                        </dl>
+                    </section>
+                    <section
+                        v-if="row.estimate"
+                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        data-testid="po-estimate"
+                    >
+                        <p class="flex items-baseline justify-between gap-3">
+                            <span class="text-muted-foreground"
+                                >Estimated total</span
+                            ><span
+                                class="font-bold whitespace-nowrap tabular-nums"
+                                >RM&nbsp;{{
+                                    formatRinggit(row.estimate.totalSen)
+                                }}</span
+                            >
+                        </p>
+                        <p
+                            v-if="row.estimate.unpricedLines"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            {{
+                                row.estimate.unpricedLines === 1
+                                    ? '1 line has no price yet.'
+                                    : `${row.estimate.unpricedLines} lines have no price yet.`
+                            }}
+                        </p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{
+                                'KPOne pays nothing: a matched or accepted invoice is ready to pay outside KPOne.'
+                            }}
+                        </p>
+                    </section>
+                    <div
+                        class="flex flex-wrap gap-2.5 rounded-[10px] border border-border p-3.5 empty:hidden"
+                    >
+                        <Button
+                            v-if="canPurchase(row, 'submit')"
+                            size="sm"
+                            @click="transitionPurchaseOrder(row, 'submit')"
+                            >Submit</Button
+                        >
+                        <Button
+                            v-if="canPurchase(row, 'approve')"
+                            size="sm"
+                            @click="
+                                confirmPurchaseOrderTransition(row, 'approve')
+                            "
+                            >Approve</Button
+                        >
+                        <Button
+                            v-if="canPurchase(row, 'cancel')"
+                            size="sm"
+                            variant="secondary"
+                            @click="
+                                confirmPurchaseOrderTransition(row, 'cancel')
+                            "
+                            >Cancel</Button
+                        >
+                        <p
+                            v-if="
+                                needsAnotherApprover(row, 'approve') &&
+                                purchaseOrderActionAllowed(
+                                    row.status,
+                                    'approve',
+                                    operations.permissions,
+                                )
+                            "
+                            class="w-full text-sm text-muted-foreground"
+                        >
+                            You raised or submitted this order, so a different
+                            Finance Officer or Director must approve it.
+                        </p>
+                        <p
+                            v-if="
+                                needsAnotherApprover(row, 'cancel') &&
+                                purchaseOrderActionAllowed(
+                                    row.status,
+                                    'cancel',
+                                    operations.permissions,
+                                )
+                            "
+                            class="w-full text-sm text-muted-foreground"
+                        >
+                            You raised or submitted this order, so a different
+                            Finance Officer or Director must cancel it now that
+                            it is approved.
+                        </p>
+                        <Button
+                            v-if="canPurchase(row, 'short_close')"
+                            size="sm"
+                            variant="secondary"
+                            class="min-h-11 lg:min-h-9"
+                            @click="openShortClose(row)"
+                            >Close the rest</Button
+                        >
+                        <p
+                            v-if="
+                                needsAnotherApprover(row, 'short_close') &&
+                                purchaseOrderActionAllowed(
+                                    row.status,
+                                    'short_close',
+                                    operations.permissions,
+                                )
+                            "
+                            class="w-full text-sm text-muted-foreground"
+                        >
+                            You raised or submitted this order, so a different
+                            Finance Officer or Director must close the rest of
+                            it.
+                        </p>
+                        <Button
+                            v-if="canPurchase(row, 'close')"
+                            size="sm"
+                            @click="
+                                confirmPurchaseOrderTransition(row, 'close')
+                            "
+                            >Close</Button
+                        >
+                    </div>
+                    <section
+                        v-if="
+                            operations.permissions.createPurchaseOrders ||
+                            operations.permissions.approvePurchaseOrders
+                        "
+                        class="flex flex-col gap-2 rounded-[10px] border border-border p-3.5"
+                        aria-label="Printable order preview"
+                        data-testid="po-preview"
+                    >
+                        <div
+                            v-if="operations.orderLetterhead"
+                            class="relative overflow-hidden rounded-[10px] border border-border bg-white p-3.5 text-[12px] leading-normal text-neutral-700 [&>p:not([aria-hidden])]:relative [&>p:not([aria-hidden])]:z-10"
+                        >
+                            <p
+                                v-if="!isOrderStatus(row.status)"
+                                aria-hidden="true"
+                                class="pointer-events-none absolute inset-0 z-0 flex -rotate-6 items-center justify-center px-6 text-center text-[15px] leading-tight font-extrabold text-balance text-neutral-900/[0.06]"
+                            >
+                                {{ previewBanner(row.status) }}
+                            </p>
+                            <p class="font-bold text-neutral-900 uppercase">
+                                {{ operations.orderLetterhead.clinicName }}
+                            </p>
+                            <p>
+                                {{ operations.orderLetterhead.address
+                                }}<template
+                                    v-if="operations.orderLetterhead.phone"
+                                >
+                                    · Tel:
+                                    {{
+                                        operations.orderLetterhead.phone
+                                    }}</template
+                                >
+                            </p>
+                            <p class="my-2 text-center font-bold underline">
+                                PURCHASE ORDER
+                            </p>
+                            <p class="whitespace-nowrap">
+                                PO No: {{ row.number }}
+                            </p>
+                            <p>Supplier: {{ row.supplier }}</p>
+                            <p>Deliver to: {{ row.destination }}</p>
+                            <p
+                                class="mt-2 flex justify-between gap-2 border-t border-neutral-200 pt-2"
+                            >
+                                <span
+                                    >Prepared by:
+                                    {{
+                                        row.people?.prepared?.name ?? '—'
+                                    }}</span
+                                ><span
+                                    >Approved by:
+                                    {{
+                                        row.people?.approved?.name ?? '—'
+                                    }}</span
+                                >
+                            </p>
+                        </div>
+                        <a
+                            :href="`/inventory/purchase-orders/${row.publicId}/print`"
+                            class="inline-flex min-h-11 items-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent lg:min-h-9"
+                            :aria-label="`Print purchase order ${row.number}`"
+                            >Print PO</a
+                        >
+                    </section>
+                </aside>
+                <form
+                    v-if="operations.permissions.createPurchaseOrders"
+                    class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
+                    @submit.prevent="createPurchaseOrder"
+                >
+                    <InventorySearchSelect
+                        v-model="purchaseOrder.supplier"
+                        label="Supplier"
+                        :options="supplierOptions"
+                        kind="suppliers"
+                        context="operations"
+                        :expected-branch-id="operations.expectedBranchId"
+                    />
+                    <InventorySearchSelect
+                        v-model="purchaseOrder.destination"
+                        label="Destination"
+                        :options="locationOptions"
+                        kind="locations"
+                        context="operations"
+                        :expected-branch-id="operations.expectedBranchId"
+                    />
+                    <p
+                        id="po-estimate-help"
+                        class="text-[12.5px] text-muted-foreground sm:col-span-2"
+                    >
+                        Estimated cost is for one stock unit (for example one
+                        tablet), not one box.
+                    </p>
+                    <fieldset
+                        v-for="(line, index) in purchaseOrder.lines"
+                        :key="line.key"
+                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                    >
+                        <legend class="px-1 text-[13px] font-semibold">
+                            Order line {{ index + 1 }}
+                        </legend>
+                        <InventorySearchSelect
+                            v-model="line.sku"
+                            :label="`SKU ${index + 1}`"
+                            :options="skuOptions"
+                            kind="skus"
+                            context="operations"
+                            :expected-branch-id="operations.expectedBranchId"
+                        />
+                        <Input
+                            v-model="line.quantity"
+                            :aria-label="`Ordered quantity ${index + 1}`"
+                            placeholder="Quantity"
+                            inputmode="decimal"
+                            required
+                        />
+                        <Input
+                            v-model="line.estimatedUnitCostRm"
+                            :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
+                            aria-describedby="po-estimate-help"
+                            placeholder="Estimated cost per stock unit (RM)"
+                            type="number"
+                            inputmode="decimal"
+                            min="0"
+                            step="0.01"
+                        />
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            :disabled="purchaseOrder.lines.length === 1"
+                            @click="removePurchaseOrderLine(index)"
+                            >Remove</Button
+                        >
+                    </fieldset>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        :disabled="busy"
+                        @click="addPurchaseOrderLine"
+                        >Add PO line</Button
+                    >
+                    <Button type="submit" :disabled="busy" class="sm:col-span-2"
+                        >Create PO draft</Button
+                    >
+                </form>
                 <ReceivingReviews
+                    class="col-span-full"
                     :branch-id="operations.expectedBranchId"
                     :nonce="receiptMemoryContext.sessionNonce"
                 />
             </section>
 
-            <section class="space-y-3 rounded-xl border bg-card p-4">
-                <h3 class="font-semibold">Stock Requests & Transfers</h3>
+            <section
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                data-testid="transfer-layout"
+            >
+                <h3
+                    class="col-span-full text-[17px] font-semibold tracking-tight"
+                >
+                    Stock Requests & Transfers
+                </h3>
+                <ul
+                    v-if="operations.stockRequests.length"
+                    class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5"
+                    aria-label="Stock Requests & Transfers"
+                >
+                    <li
+                        v-for="row in operations.stockRequests"
+                        :key="`transfer-pick-${row.publicId}`"
+                    >
+                        <button
+                            type="button"
+                            class="flex min-h-11 w-full items-center gap-2 rounded-[10px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedStockRequestId === row.publicId
+                                    ? 'bg-info-wash'
+                                    : ''
+                            "
+                            :aria-current="
+                                selectedStockRequestId === row.publicId
+                                    ? 'true'
+                                    : undefined
+                            "
+                            data-testid="transfer-pick"
+                            @click="pickedStockRequestId = row.publicId"
+                        >
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-medium break-words">{{
+                                    row.number
+                                }}</span>
+                                <span
+                                    class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px] break-words text-muted-foreground"
+                                    ><StatusBadge :status="row.status" /><span
+                                        >{{ row.source }} →
+                                        {{ row.destination }}</span
+                                    ></span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <article
+                    v-for="row in operations.stockRequests"
+                    v-show="selectedStockRequestId === row.publicId"
+                    :key="row.publicId"
+                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
+                >
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span
+                            class="text-lg font-semibold tracking-tight break-words"
+                            >{{ row.number }}</span
+                        ><StatusBadge :status="row.status" />
+                    </div>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        {{ row.source }} → {{ row.destination }}
+                    </p>
+                    <table
+                        v-if="row.lines.length"
+                        class="w-full text-sm"
+                        data-testid="transfer-lines"
+                    >
+                        <caption class="sr-only">
+                            Lines of
+                            {{
+                                row.number
+                            }}
+                        </caption>
+                        <thead>
+                            <tr
+                                class="text-left text-[12.5px] text-muted-foreground"
+                            >
+                                <th scope="col" class="py-1 pr-2 font-semibold">
+                                    Item
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="py-1 pr-2 text-right font-semibold"
+                                >
+                                    Requested
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="py-1 pr-2 text-right font-semibold"
+                                >
+                                    Sent
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="py-1 text-right font-semibold"
+                                >
+                                    Received
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="line in row.lines"
+                                :key="`transfer-line-${line.publicId}`"
+                                class="border-b border-border align-top last:border-0"
+                            >
+                                <td class="py-2 pr-2 break-words">
+                                    <span class="block font-medium">{{
+                                        line.item ?? line.sku
+                                    }}</span>
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ line.sku
+                                        }}<template v-if="line.batch">
+                                            · {{ line.batch }}</template
+                                        ></span
+                                    >
+                                </td>
+                                <td
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        transferQuantity(
+                                            line.requestedQuantity,
+                                            line.stockUnit,
+                                        )
+                                    }}
+                                </td>
+                                <td
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        transferQuantity(
+                                            line.dispatchedQuantity,
+                                            line.stockUnit,
+                                        )
+                                    }}
+                                </td>
+                                <td
+                                    class="py-2 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{
+                                        transferQuantity(
+                                            line.receivedQuantity,
+                                            line.stockUnit,
+                                        )
+                                    }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <div class="flex flex-wrap gap-2.5">
+                        <Button
+                            v-if="canRequest(row, 'decide')"
+                            size="sm"
+                            variant="secondary"
+                            class="min-h-11 lg:min-h-9"
+                            @click="decideStockRequest(row, 'reject')"
+                            >Reject</Button
+                        >
+                        <Button
+                            v-if="canRequest(row, 'decide')"
+                            size="sm"
+                            class="min-h-11 lg:min-h-9"
+                            @click="decideStockRequest(row, 'approve')"
+                            >Approve</Button
+                        >
+                    </div>
+                    <TransferReceiptForm
+                        v-if="canRequest(row, 'receive')"
+                        :row="row"
+                        :busy="busy"
+                        @submit="
+                            (lines, differences, retryKey) =>
+                                confirmStockRequestReceipt(
+                                    row,
+                                    lines,
+                                    differences,
+                                    retryKey,
+                                )
+                        "
+                    />
+                    <form
+                        v-if="canRequest(row, 'dispatch')"
+                        class="space-y-2"
+                        @submit.prevent="confirmStockRequestDispatch(row)"
+                    >
+                        <div
+                            v-for="line in row.lines"
+                            :key="line.publicId"
+                            class="grid items-center gap-2 sm:grid-cols-[1fr_2fr]"
+                        >
+                            <span class="text-xs"
+                                >{{ line.sku }} ·
+                                {{ line.requestedQuantity }}</span
+                            >
+                            <InventorySearchSelect
+                                v-model="dispatchBatch[line.publicId]"
+                                label="Dispatch batch"
+                                :options="batchOptions(line.skuPublicId)"
+                                kind="batches"
+                                context="operations"
+                                :expected-branch-id="
+                                    operations.expectedBranchId
+                                "
+                                :sku="line.skuPublicId"
+                            />
+                        </div>
+                        <Button type="submit" size="sm" :disabled="busy"
+                            >Dispatch stock</Button
+                        >
+                    </form>
+                </article>
+                <aside
+                    v-for="row in operations.stockRequests"
+                    v-show="selectedStockRequestId === row.publicId"
+                    :key="`transfer-side-${row.publicId}`"
+                    class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-auto"
+                    :aria-label="`${row.number} differences`"
+                >
+                    <section
+                        v-if="openTransferDifferences.length"
+                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        data-testid="transfer-open-differences"
+                    >
+                        <h4 class="text-[15px] font-semibold">
+                            Open differences
+                        </h4>
+                        <button
+                            v-for="item in openTransferDifferences"
+                            :key="item.publicId"
+                            type="button"
+                            class="flex min-h-11 w-full items-center justify-between gap-2 rounded-[10px] px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                item.request === row.publicId
+                                    ? 'bg-info-wash'
+                                    : ''
+                            "
+                            @click="pickedStockRequestId = item.request"
+                        >
+                            <span class="min-w-0">
+                                <span class="block font-medium break-words">{{
+                                    item.number
+                                }}</span>
+                                <span
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >{{ item.kind }} · {{ item.sku }}</span
+                                >
+                            </span>
+                            <span
+                                class="font-semibold whitespace-nowrap tabular-nums"
+                                >{{
+                                    transferQuantity(item.quantity, item.unit)
+                                }}</span
+                            >
+                        </button>
+                    </section>
+                    <TransferDifferences
+                        :differences="row.differences ?? []"
+                        :number="row.number"
+                        :busy="busy"
+                        @resolve="
+                            (difference, outcome, reference, retryKey) =>
+                                confirmTransferDifference(
+                                    row,
+                                    difference,
+                                    outcome,
+                                    reference,
+                                    retryKey,
+                                )
+                        "
+                    />
+                </aside>
                 <form
                     v-if="operations.permissions.createRequests"
-                    class="grid gap-2 sm:grid-cols-2"
+                    class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
                     @submit.prevent="createStockRequest"
                 >
                     <InventorySearchSelect
@@ -1360,93 +1935,6 @@ const saveReorder = () =>
                         >Submit stock request</Button
                     >
                 </form>
-                <article
-                    v-for="row in operations.stockRequests"
-                    :key="row.publicId"
-                    class="space-y-2 rounded-[10px] border p-3"
-                >
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-mono text-sm">{{ row.number }}</span
-                        ><StatusBadge :status="row.status" />
-                    </div>
-                    <p class="text-sm">
-                        {{ row.source }} → {{ row.destination }}
-                    </p>
-                    <div class="flex flex-wrap gap-2">
-                        <Button
-                            v-if="canRequest(row, 'decide')"
-                            size="sm"
-                            @click="decideStockRequest(row, 'approve')"
-                            >Approve</Button
-                        >
-                        <Button
-                            v-if="canRequest(row, 'decide')"
-                            size="sm"
-                            variant="secondary"
-                            @click="decideStockRequest(row, 'reject')"
-                            >Reject</Button
-                        >
-                    </div>
-                    <TransferReceiptForm
-                        v-if="canRequest(row, 'receive')"
-                        :row="row"
-                        :busy="busy"
-                        @submit="
-                            (lines, differences, retryKey) =>
-                                confirmStockRequestReceipt(
-                                    row,
-                                    lines,
-                                    differences,
-                                    retryKey,
-                                )
-                        "
-                    />
-                    <TransferDifferences
-                        :differences="row.differences ?? []"
-                        :number="row.number"
-                        :busy="busy"
-                        @resolve="
-                            (difference, outcome, reference, retryKey) =>
-                                confirmTransferDifference(
-                                    row,
-                                    difference,
-                                    outcome,
-                                    reference,
-                                    retryKey,
-                                )
-                        "
-                    />
-                    <form
-                        v-if="canRequest(row, 'dispatch')"
-                        class="space-y-2"
-                        @submit.prevent="confirmStockRequestDispatch(row)"
-                    >
-                        <div
-                            v-for="line in row.lines"
-                            :key="line.publicId"
-                            class="grid items-center gap-2 sm:grid-cols-[1fr_2fr]"
-                        >
-                            <span class="text-xs"
-                                >{{ line.sku }} ·
-                                {{ line.requestedQuantity }}</span
-                            >
-                            <InventorySearchSelect
-                                v-model="dispatchBatch[line.publicId]"
-                                label="Dispatch batch"
-                                :options="batchOptions(line.skuPublicId)"
-                                kind="batches"
-                                context="operations"
-                                :expected-branch-id="
-                                    operations.expectedBranchId
-                                "
-                                :sku="line.skuPublicId"
-                            />
-                        </div>
-                        <Button type="submit" size="sm" :disabled="busy"
-                            >Dispatch stock</Button
-                        >
-                    </form>
-                </article>
             </section>
         </div>
 

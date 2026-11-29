@@ -60,6 +60,14 @@ export type StaffFilePageProps = {
         workPermits: string[];
         isSelf: boolean;
         workers: { id: string; name: string }[];
+        staffList: {
+            rows: Pick<
+                WorkerHeader,
+                'id' | 'name' | 'kind' | 'role' | 'status' | 'statusLabel'
+            >[];
+            total: number;
+            capped: boolean;
+        };
         worker: WorkerHeader & { lockVersion: number };
         attention: string[];
         signIn: {

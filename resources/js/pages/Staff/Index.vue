@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronRight, Plus, Search, X } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -16,8 +16,14 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
-import { formatRoleLabel } from '@/lib/displayLabels';
-import type { PaginatedStaff, StaffOptions, StaffSummary } from '@/types';
+import { formatAuditEventLabel, formatRoleLabel } from '@/lib/displayLabels';
+import { formatDate, formatDateTime } from '@/lib/presentation';
+import type {
+    PaginatedStaff,
+    StaffDetail,
+    StaffOptions,
+    StaffSummary,
+} from '@/types';
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Staff', href: '/staff' }] },
@@ -34,12 +40,21 @@ const props = defineProps<{
     };
     filterOptions: StaffOptions;
     canCreate: boolean;
+    // Stage 3: sign-in method, creation date and recent access changes for the selected person; null when none.
+    selectedDetail?: SelectedDetail | null;
     // HR-17e: HR's staff-account requests; null for anyone who may not create staff accounts.
     accountRequests?: AccountRequest[] | null;
     // HR-15a: locum sign-ins HR asked for, and the locum accounts that can be linked; same audience.
     locumSignIns?: { requests: LocumSignIn[] } | null;
 }>();
 
+type SelectedDetail = {
+    id: number;
+    signInConfiguration: StaffDetail['signInConfiguration'];
+    createdAt: string | null;
+    // null: this viewer may not read the audit log, so the card is not shown.
+    recentAudit: StaffDetail['recentAudit'] | null;
+};
 type LocumSignIn = {
     id: string;
     name: string;
@@ -190,6 +205,39 @@ watch(
         }
     },
 );
+// The extra panel data belongs to one person; show it only while it matches the selected row.
+const detail = computed<SelectedDetail | null>(() =>
+    props.selectedDetail && props.selectedDetail.id === selected.value?.id
+        ? props.selectedDetail
+        : null,
+);
+// Below xl the detail panel sits under the list: bring it into view when a person is chosen.
+const pick = (id: number) => {
+    selectedId.value = id;
+
+    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+        nextTick(() =>
+            document
+                .querySelector('[data-test="staff-detail"]')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        );
+    }
+};
+watch(selectedId, (id) => {
+    if (id !== null && props.selectedDetail?.id !== id) {
+        router.reload({
+            only: ['selectedDetail'],
+            data: { selected: id },
+            replace: true,
+        });
+    }
+});
+const signInLabel = (configuration: StaffDetail['signInConfiguration']) =>
+    ({
+        password: 'Password',
+        google_awaiting_first_sign_in: 'Google · Awaiting first sign-in',
+        google_linked: 'Google · Linked',
+    })[configuration];
 const profileHref = (member: StaffSummary) => `/staff/${member.id}`;
 const initials = (name: string) =>
     name
@@ -377,7 +425,7 @@ const pageLabel = (label: string) =>
         />
 
         <div
-            class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]"
+            class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(300px,340px)_minmax(0,1fr)_minmax(260px,300px)]"
             data-test="staff-master-detail"
         >
             <section
@@ -486,7 +534,7 @@ const pageLabel = (label: string) =>
                                 selected?.id === member.id &&
                                 'bg-accent shadow-[inset_3px_0_0_0_var(--accent-blue)]'
                             "
-                            @click="selectedId = member.id"
+                            @click="pick(member.id)"
                         >
                             <span
                                 class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
@@ -583,6 +631,9 @@ const pageLabel = (label: string) =>
                             {{ selected.email
                             }}<template v-if="selected.staffNumber">
                                 · {{ selected.staffNumber }}</template
+                            ><template v-if="detail?.createdAt">
+                                · Staff since
+                                {{ formatDate(detail.createdAt) }}</template
                             >
                         </p>
                     </div>
@@ -614,6 +665,7 @@ const pageLabel = (label: string) =>
                             v-for="role in selected.roles"
                             :key="role"
                             variant="secondary"
+                            class="rounded-full bg-muted px-3 py-1.5 text-[12.5px] font-normal text-foreground"
                             >{{ formatRoleLabel(role) }}</Badge
                         >
                         <span
@@ -680,7 +732,67 @@ const pageLabel = (label: string) =>
                         }}</span>
                     </div>
                 </section>
+
+                <section
+                    v-if="detail"
+                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-5 shadow-card"
+                    data-test="staff-signin"
+                >
+                    <h3 class="text-[17px] font-semibold">Sign-in</h3>
+                    <div
+                        class="flex min-h-12 items-center justify-between gap-3 text-sm"
+                    >
+                        <span class="text-muted-foreground"
+                            >Sign-in configuration</span
+                        >
+                        <span class="text-right font-medium">{{
+                            signInLabel(detail.signInConfiguration)
+                        }}</span>
+                    </div>
+                </section>
             </div>
+
+            <aside
+                v-if="detail && detail.recentAudit !== null"
+                class="flex min-w-0 flex-col gap-1 rounded-[14px] border bg-card p-4 shadow-card"
+                aria-labelledby="staff-recent-access"
+                data-test="staff-recent-access"
+            >
+                <h3
+                    id="staff-recent-access"
+                    class="mb-1.5 text-[15px] font-semibold"
+                >
+                    Recent access changes
+                </h3>
+                <ul v-if="detail.recentAudit.length">
+                    <li
+                        v-for="entry in detail.recentAudit"
+                        :key="entry.id"
+                        class="flex gap-2.5 border-b py-2 last:border-b-0"
+                    >
+                        <span
+                            class="mt-1.5 size-2 flex-none rounded-full bg-muted-foreground"
+                            aria-hidden="true"
+                        ></span>
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-[13px] font-medium">{{
+                                formatAuditEventLabel(
+                                    entry.event,
+                                    entry.roleNames,
+                                )
+                            }}</span>
+                            <span
+                                class="text-[12.5px] text-muted-foreground tabular-nums"
+                                >{{ entry.actor ?? 'System' }} ·
+                                {{ formatDateTime(entry.occurredAt) }}</span
+                            >
+                        </span>
+                    </li>
+                </ul>
+                <p v-else class="text-[13px] text-muted-foreground">
+                    No access changes recorded yet.
+                </p>
+            </aside>
         </div>
     </PageFrame>
 </template>
