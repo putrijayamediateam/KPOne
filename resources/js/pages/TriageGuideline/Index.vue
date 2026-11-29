@@ -111,6 +111,74 @@ const statusLabel = (status: string) =>
         discarded: 'Discarded',
     })[status] ?? status;
 
+// CL3 (owner, 29 Nov 2026): what the draft changes from the version in force, worked out from the two versions already on
+// the page. Read only; it shows what the checker should compare against the signed paper copy.
+const changes = computed(() => {
+    const from = props.inForce;
+    const to = props.draft;
+
+    if (!from || !to) {
+        return null;
+    }
+
+    const out: string[] = [];
+
+    if (from.childAgeLimitYears !== to.childAgeLimitYears) {
+        out.push(
+            `Child means under: ${from.childAgeLimitYears} → ${to.childAgeLimitYears} years`,
+        );
+    }
+
+    const lists = [
+        ['red flag', from.redFlags, to.redFlags],
+        ['yellow sign', from.yellowSigns, to.yellowSigns],
+    ] as const;
+
+    for (const [label, before, after] of lists) {
+        after
+            .filter((item) => !before.includes(item))
+            .forEach((item) => out.push(`New ${label}: ${item}`));
+        before
+            .filter((item) => !after.includes(item))
+            .forEach((item) => out.push(`Removed ${label}: ${item}`));
+    }
+
+    for (const band of BANDS) {
+        for (const reading of props.readings) {
+            for (const c of COLUMNS) {
+                const was = limitText(
+                    from.limits,
+                    band.value,
+                    reading,
+                    c.direction,
+                    c.zone,
+                );
+                const now = limitText(
+                    to.limits,
+                    band.value,
+                    reading,
+                    c.direction,
+                    c.zone,
+                );
+
+                if (was !== now) {
+                    out.push(
+                        `${band.label} · ${READING_LABELS[reading] ?? reading} · ${c.label}: ${was || 'no limit'} → ${now || 'no limit'}`,
+                    );
+                }
+            }
+        }
+    }
+
+    return out;
+});
+// CL3: the two-person rule beside the versions, from the history the page already has.
+const inForceRow = computed(() =>
+    props.inForce
+        ? (props.history.find((v) => v.id === props.inForce?.id) ?? null)
+        : null,
+);
+
 const emptyLimits = () =>
     Object.fromEntries(
         BANDS.flatMap((b) =>
@@ -295,6 +363,46 @@ const firstError = (prefix: string) =>
                         <a href="#enter-heading">Enter a new version</a>
                     </Button>
                 </section>
+                <section
+                    class="rounded-xl border bg-card p-4 text-sm shadow-card sm:p-5"
+                    aria-labelledby="two-person-heading"
+                    data-testid="guideline-two-person"
+                >
+                    <h2
+                        id="two-person-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Two-person rule
+                    </h2>
+                    <dl class="mt-2 divide-y">
+                        <div v-if="inForceRow" class="grid gap-0.5 py-2">
+                            <dt class="text-muted-foreground">
+                                Version {{ inForceRow.versionNumber }} entered
+                                by
+                            </dt>
+                            <dd class="font-medium">
+                                {{ inForceRow.enteredBy }}
+                            </dd>
+                        </div>
+                        <div v-if="inForceRow" class="grid gap-0.5 py-2">
+                            <dt class="text-muted-foreground">Approved by</dt>
+                            <dd class="font-medium">
+                                {{ inForceRow.approvedBy ?? '—' }}
+                            </dd>
+                        </div>
+                        <div v-if="draft" class="grid gap-0.5 py-2">
+                            <dt class="text-muted-foreground">
+                                Version {{ draft.versionNumber }} entered by
+                            </dt>
+                            <dd class="font-medium">{{ draft.enteredBy }}</dd>
+                        </div>
+                    </dl>
+                    <p class="mt-2 text-[12.5px] text-muted-foreground">
+                        The person who entered a version can never approve it.
+                        Approving replaces the version in force; every version
+                        is kept.
+                    </p>
+                </section>
             </aside>
             <div class="flex min-w-0 flex-col gap-6">
                 <template
@@ -370,6 +478,28 @@ const firstError = (prefix: string) =>
                                     <dd>{{ section.detail.enteredBy }}</dd>
                                 </div>
                             </dl>
+                            <div
+                                v-if="section.detail === draft && changes"
+                                class="mt-4 rounded-lg border border-info/25 bg-info-wash px-3 py-2.5 text-sm"
+                                data-testid="guideline-changes"
+                            >
+                                <h3 class="font-semibold text-info">
+                                    Changes from version
+                                    {{ inForce?.versionNumber }}
+                                </h3>
+                                <ul
+                                    v-if="changes.length"
+                                    class="mt-1 list-disc space-y-0.5 pl-5"
+                                >
+                                    <li v-for="line in changes" :key="line">
+                                        {{ line }}
+                                    </li>
+                                </ul>
+                                <p v-else class="mt-1">
+                                    No changes from version
+                                    {{ inForce?.versionNumber }}.
+                                </p>
+                            </div>
                             <div class="mt-4 grid gap-4 md:grid-cols-2">
                                 <div>
                                     <h3 class="text-[15px] font-semibold">
