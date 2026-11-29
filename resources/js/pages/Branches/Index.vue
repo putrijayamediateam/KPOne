@@ -2,8 +2,10 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Clock3, MapPin } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { StatusBadge } from '@/components/ui/status';
+import { formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Branches', href: '/branches' }] },
@@ -18,6 +20,26 @@ const props = defineProps<{
         isActive: boolean;
     }>;
     selectedBranchId: number | null;
+    // Stage 3: read-only detail per branch. A block is null when the person lacks the permission that guards it.
+    details?: Record<
+        number,
+        {
+            rooms: Array<{ id: number; name: string; kind: string }> | null;
+            staffCounts: Array<{ role: string; count: number }> | null;
+            contact: {
+                address: string | null;
+                phone: string | null;
+                email: string | null;
+            } | null;
+            readiness: {
+                status: 'ready' | 'needs_footer' | 'letters_blocked';
+                missing: string[];
+                blockedLetters: string[];
+                hasFooter: boolean;
+            } | null;
+        }
+    >;
+    links?: { businessDetails: boolean; report: boolean };
 }>();
 
 // Stage 3: a list on the left, the chosen branch's details in the middle. Choosing only changes what is shown.
@@ -31,23 +53,51 @@ const current = computed(
         null,
 );
 const initial = (name: string) => name.trim().charAt(0).toUpperCase();
+const detail = computed(() =>
+    current.value ? (props.details?.[current.value.id] ?? null) : null,
+);
+const kindLabel: Record<string, string> = {
+    consultation: 'Consultation',
+    dispensary: 'Dispensary',
+    treatment: 'Treatment',
+};
+const readinessText = computed(() => {
+    const row = detail.value?.readiness;
+
+    if (!row) {
+        return '';
+    }
+
+    if (row.status === 'letters_blocked') {
+        return `Letters blocked: ${row.blockedLetters.join(', ')}`;
+    }
+
+    return row.status === 'needs_footer'
+        ? 'Needs footer'
+        : 'Letterhead and footer are set';
+});
 </script>
 
 <template>
     <Head title="Branches" />
     <PageFrame>
-        <header class="min-w-0 space-y-1">
-            <h1
-                class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
-            >
-                Branches
-            </h1>
-            <p class="text-[13px] text-muted-foreground">
-                Locations available within your current permission scope.
-            </p>
+        <header class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0 space-y-1">
+                <h1
+                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
+                >
+                    Branches
+                </h1>
+                <p class="text-[13px] text-muted-foreground">
+                    Locations available within your current permission scope.
+                </p>
+            </div>
+            <Button v-if="links?.businessDetails" as-child>
+                <Link href="/business-details">Edit in Business details</Link>
+            </Button>
         </header>
         <div
-            class="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]"
+            class="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[280px_minmax(0,1fr)_300px]"
             data-test="branches-workspace"
         >
             <aside
@@ -89,7 +139,7 @@ const initial = (name: string) => name.trim().charAt(0).toUpperCase();
                 </button>
             </aside>
 
-            <main v-if="current" class="min-w-0">
+            <main v-if="current" class="flex min-w-0 flex-col gap-3.5">
                 <section
                     class="flex flex-col gap-4 rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
                     :aria-label="current.name"
@@ -140,6 +190,45 @@ const initial = (name: string) => name.trim().charAt(0).toUpperCase();
                                 >Klinik Putrijaya branch</span
                             >
                         </div>
+                        <div
+                            v-if="detail?.contact?.address"
+                            class="min-w-0 rounded-[12px] bg-card-quiet p-3.5"
+                        >
+                            <span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >Address</span
+                            >
+                            <span
+                                class="font-medium [overflow-wrap:anywhere]"
+                                >{{ detail.contact.address }}</span
+                            >
+                        </div>
+                        <div
+                            v-if="detail?.contact?.phone"
+                            class="min-w-0 rounded-[12px] bg-card-quiet p-3.5"
+                        >
+                            <span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >Phone</span
+                            >
+                            <span
+                                class="font-medium [overflow-wrap:anywhere] tabular-nums"
+                                >{{ detail.contact.phone }}</span
+                            >
+                        </div>
+                        <div
+                            v-if="detail?.contact?.email"
+                            class="min-w-0 rounded-[12px] bg-card-quiet p-3.5"
+                        >
+                            <span
+                                class="block text-[12.5px] text-muted-foreground"
+                                >Email</span
+                            >
+                            <span
+                                class="font-medium [overflow-wrap:anywhere]"
+                                >{{ detail.contact.email }}</span
+                            >
+                        </div>
                     </div>
                     <Link
                         :href="`/branches/${current.id}`"
@@ -147,7 +236,117 @@ const initial = (name: string) => name.trim().charAt(0).toUpperCase();
                         >View authorised branch →</Link
                     >
                 </section>
+                <section
+                    v-if="detail?.rooms"
+                    class="flex flex-col gap-0.5 rounded-[14px] border bg-card p-4 shadow-card"
+                    aria-label="Rooms"
+                    data-test="branch-rooms"
+                >
+                    <div
+                        class="mb-2 flex flex-wrap items-center gap-2.5 px-1.5"
+                    >
+                        <h2 class="text-[15px] font-semibold">Rooms</h2>
+                        <span class="text-[12.5px] text-muted-foreground"
+                            >Used by the waiting-room TV and Call In</span
+                        >
+                    </div>
+                    <p
+                        v-if="detail.rooms.length === 0"
+                        class="px-1.5 py-3 text-sm text-muted-foreground"
+                    >
+                        No rooms are set up for this branch.
+                    </p>
+                    <ul v-else class="flex flex-col">
+                        <li
+                            v-for="room in detail.rooms"
+                            :key="room.id"
+                            class="flex min-h-11 items-center gap-3 border-b px-1.5 py-1 last:border-b-0"
+                        >
+                            <span class="min-w-0 flex-1 font-medium">{{
+                                room.name
+                            }}</span>
+                            <span class="text-[12.5px] text-muted-foreground">{{
+                                kindLabel[room.kind] ?? room.kind
+                            }}</span>
+                        </li>
+                    </ul>
+                </section>
+                <section
+                    v-if="detail?.staffCounts"
+                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    aria-label="Staff assigned today"
+                    data-test="branch-staff-counts"
+                >
+                    <h2 class="px-1.5 text-[15px] font-semibold">
+                        Staff assigned today
+                    </h2>
+                    <p
+                        v-if="detail.staffCounts.length === 0"
+                        class="px-1.5 text-sm text-muted-foreground"
+                    >
+                        No staff are assigned to this branch today.
+                    </p>
+                    <div v-else class="flex flex-wrap gap-2.5 px-1.5">
+                        <div
+                            v-for="row in detail.staffCounts"
+                            :key="row.role"
+                            class="min-w-[120px] flex-1 rounded-[12px] bg-card-quiet p-3.5"
+                        >
+                            <span
+                                class="block text-lg font-semibold tabular-nums"
+                                >{{ row.count }}</span
+                            >
+                            <span class="text-[12.5px] text-muted-foreground">{{
+                                formatRoleLabel(row.role)
+                            }}</span>
+                        </div>
+                    </div>
+                    <span class="px-1.5 text-[12.5px] text-muted-foreground"
+                        >Counts of effective branch assignments by role.</span
+                    >
+                </section>
             </main>
+            <aside
+                v-if="current && (detail?.readiness || links?.report)"
+                class="flex min-w-0 flex-col gap-3.5 lg:col-span-2 xl:col-span-1"
+            >
+                <section
+                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    aria-label="Document readiness"
+                    data-test="branch-readiness"
+                >
+                    <h2 class="text-[15px] font-semibold">
+                        Document readiness
+                    </h2>
+                    <StatusBadge
+                        v-if="detail?.readiness"
+                        :status="detail.readiness.status"
+                        :tone="
+                            detail.readiness.status === 'ready'
+                                ? 'success'
+                                : detail.readiness.status === 'needs_footer'
+                                  ? 'warning'
+                                  : 'danger'
+                        "
+                        :label="readinessText"
+                        class="self-start"
+                    />
+                    <p
+                        v-if="detail?.readiness?.missing.length"
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        Missing: {{ detail.readiness.missing.join(', ') }}
+                    </p>
+                    <Button
+                        v-if="links?.report"
+                        variant="outline"
+                        class="self-start"
+                        as-child
+                    >
+                        <Link href="/insights/today">Open branch report</Link>
+                    </Button>
+                </section>
+            </aside>
         </div>
     </PageFrame>
 </template>
