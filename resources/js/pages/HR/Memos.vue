@@ -4,6 +4,7 @@
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -123,15 +124,11 @@ const selectedPublishedList = computed(() => {
             data-test="my-memos"
         >
             <h2 id="my-memos-title" class="sr-only">My memos</h2>
-            <section
-                class="flex flex-col gap-1.5 rounded-xl border bg-card p-4 text-sm"
-                aria-labelledby="memo-reading-title"
+            <InfoDisclosure
+                title="How reading works"
                 data-test="memo-how-reading-works"
             >
-                <h3 id="memo-reading-title" class="font-semibold">
-                    How reading works
-                </h3>
-                <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
+                <ul class="list-disc space-y-1 pl-5">
                     <li>
                         Open a memo to read it. Opening is recorded. Then press
                         I have read this.
@@ -145,7 +142,7 @@ const selectedPublishedList = computed(() => {
                         Nothing is sent by email or message: people see it here.
                     </li>
                 </ul>
-            </section>
+            </InfoDisclosure>
             <EmptyState
                 v-if="!memos.my.length"
                 title="No memos for you."
