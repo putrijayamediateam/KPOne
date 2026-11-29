@@ -22,6 +22,7 @@ use App\Domain\Organisation\Inventory\Services\StockUnitQuantity;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -160,7 +161,9 @@ final class DispensaryReturnService
         $from = $monthStart->utc();
         $to = $monthStart->addMonth()->utc();
 
-        $base = function (bool $checked) use ($actor, $branch, $controlled, $from, $to) {
+        // CL3: the summary strip counts the whole branch, so $filter can drop the medicine filter.
+        $base = function (bool $checked, ?string $filter = null) use ($actor, $branch, $controlled, $from, $to) {
+            $filter ??= $controlled;
             $q = DB::table('dispensary_returns as r')
                 ->join('dispensary_items as i', 'i.id', '=', 'r.dispensary_item_id')
                 ->join('dispensary_cases as c', 'c.id', '=', 'r.dispensary_case_id')
@@ -174,9 +177,9 @@ final class DispensaryReturnService
             } else {
                 $q->whereNotExists(fn ($w) => $w->selectRaw('1')->from('dispensary_return_checks as k')->whereColumn('k.dispensary_return_id', 'r.id'));
             }
-            if ($controlled === 'yes') {
+            if ($filter === 'yes') {
                 $q->where('m.is_controlled', true);
-            } elseif ($controlled === 'no') {
+            } elseif ($filter === 'no') {
                 $q->where(fn ($w) => $w->where('m.is_controlled', false)->orWhereNull('m.is_controlled'));
             }
 
@@ -184,7 +187,7 @@ final class DispensaryReturnService
         };
         $columns = ['r.id', 'r.public_id', 'r.quantity', 'r.reason', 'r.condition', 'r.recorded_by_user_id', 'r.recorded_at',
             'c.public_id as case_public_id', 'v.visit_number', 'p.full_name as patient_name',
-            'i.medicine_name_snapshot', 'i.strength_snapshot', 'i.unit_snapshot', 'm.is_controlled'];
+            'i.medicine_name_snapshot', 'i.strength_snapshot', 'i.unit_snapshot', 'i.quantity_dispensed', 'm.is_controlled', 'v.id as visit_id'];
         $query = $view === 'checked'
             ? fn () => $base(true)->orderByDesc('k.checked_at')->orderByDesc('k.id')->select([...$columns, 'k.outcome', 'k.refuse_reason', 'k.checked_by_user_id', 'k.checked_at'])
             : fn () => $base(false)->orderBy('r.recorded_at')->orderBy('r.id')->select($columns);
@@ -196,6 +199,12 @@ final class DispensaryReturnService
         $rows = collect($paginator->items());
         $people = $rows->pluck('recorded_by_user_id')->merge($view === 'checked' ? $rows->pluck('checked_by_user_id') : [])->unique();
         $names = $this->staff->visibleUsers($actor)->whereIn('id', $people)->pluck('name', 'id');
+        $visitIds = [];
+        foreach ($rows as $row) {
+            $visitIds[(int) $row->visit_id] = true;
+        }
+        $queueNumbers = app(DispensaryListService::class)->queueNumbers(array_keys($visitIds));
+        $now = CarbonImmutable::now();
 
         return [
             'branchName' => $branch->name,
@@ -207,6 +216,7 @@ final class DispensaryReturnService
                 'waiting' => $view === 'waiting' ? $paginator->total() : $base(false)->count(),
                 'checked' => $view === 'checked' ? $paginator->total() : $base(true)->count(),
             ] : null,
+            'summary' => $withCounts ? $this->summary($base, $now) : null,
             'rows' => $rows->map(fn (\stdClass $r): array => [
                 'publicId' => (string) $r->public_id,
                 'recordedAt' => CarbonImmutable::parse($r->recorded_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
@@ -214,7 +224,11 @@ final class DispensaryReturnService
                 'visitNumber' => (string) $r->visit_number,
                 'medicine' => trim($r->medicine_name_snapshot.' '.($r->strength_snapshot ?? '')),
                 'quantity' => $this->trimmed((string) $r->quantity),
+                // CL3: the line's dispensed quantity, for "2 of 3 dispensed".
+                'dispensed' => $r->quantity_dispensed === null ? null : $this->trimmed((string) $r->quantity_dispensed),
                 'unit' => (string) $r->unit_snapshot,
+                'queueNumber' => $queueNumbers[(int) $r->visit_id] ?? null,
+                'waitingMinutes' => $view === 'waiting' ? max(0, (int) CarbonImmutable::parse($r->recorded_at)->diffInMinutes($now)) : null,
                 'reason' => (string) $r->reason,
                 'condition' => (string) $r->condition,
                 'controlled' => (bool) $r->is_controlled,
@@ -231,6 +245,30 @@ final class DispensaryReturnService
             'page' => $paginator->currentPage(),
             'lastPage' => $paginator->lastPage(),
             'total' => $paginator->total(),
+        ];
+    }
+
+    /**
+     * CL3 summary strip: the whole active branch, whatever the medicine filter.
+     *
+     * @param  \Closure(bool, ?string): Builder  $base
+     * @return array{waiting: int, controlledWaiting: int, oldestWaitingMinutes: int|null, checked: int, checkedByOutcome: array<string, int>}
+     */
+    private function summary(\Closure $base, CarbonImmutable $now): array
+    {
+        $oldest = $base(false, 'all')->min('r.recorded_at');
+        $outcomes = $base(true, 'all')->groupBy('k.outcome')->selectRaw('k.outcome, count(*) as n')->pluck('n', 'outcome');
+        $byOutcome = [];
+        foreach (DispensaryReturnCheck::OUTCOMES as $outcome) {
+            $byOutcome[$outcome] = (int) ($outcomes[$outcome] ?? 0);
+        }
+
+        return [
+            'waiting' => $base(false, 'all')->count(),
+            'controlledWaiting' => $base(false, 'yes')->count(),
+            'oldestWaitingMinutes' => $oldest === null ? null : max(0, (int) CarbonImmutable::parse((string) $oldest)->diffInMinutes($now)),
+            'checked' => array_sum($byOutcome),
+            'checkedByOutcome' => $byOutcome,
         ];
     }
 

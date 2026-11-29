@@ -6,11 +6,13 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryReturn;
 use App\Domain\Clinical\Dispensary\Models\DispensaryReturnCheck;
+use App\Domain\Clinical\Dispensary\Services\DispensaryListService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryReturnService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Organisation;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -163,5 +165,49 @@ class DispensaryReturnsToCheckTest extends VisitTestCase
         $response = $this->actingAs($w['supervisor'])->get(route('dispensary.returns-to-check'));
         // Inactive sessions are refused before the page (sign-out redirect) or by the service (403); never a list.
         $this->assertContains($response->status(), [302, 403]);
+    }
+
+    public function test_cl3_the_summary_strip_counts_the_whole_branch_and_each_row_shows_its_queue_number_dispensed_and_wait(): void
+    {
+        // Hand-checked: return A (2 of 3 dispensed, controlled) recorded 12 Nov 02:00 UTC and still waiting; return B
+        // (1) recorded 02:10 and disposed 02:20. Read at 03:30: waiting 1, controlled 1, oldest 90 minutes, checked 1.
+        $this->travelTo(CarbonImmutable::parse('2026-11-12 02:00:00', 'UTC'));
+        $w = $this->waiting();
+        $service = app(DispensaryReturnService::class);
+        $this->travelTo(CarbonImmutable::parse('2026-11-12 02:10:00', 'UTC'));
+        $b = $service->record($w['f']['ca'], $w['case'], $w['item'], ['expected_branch_id' => $w['f']['visit']->branch_id, 'retry_key' => (string) Str::uuid(), 'expected_return_count' => 1, 'quantity' => '1', 'reason' => 'not_used', 'note' => null, 'condition' => 'cannot_tell']);
+        ReturnsLocationFixture::create($w['supervisor'], $w['f']['visit']->branch);
+        $this->travelTo(CarbonImmutable::parse('2026-11-12 02:20:00', 'UTC'));
+        $service->check($w['supervisor'], $w['case'], $b->public_id, ['expected_branch_id' => $w['f']['visit']->branch_id, 'retry_key' => (string) Str::uuid(), 'outcome' => 'dispose', 'refuse_reason' => null, 'refuse_note' => null, 'location_public_id' => null, 'batch_public_id' => null]);
+        // The queue number is the Dispensary list's own lookup (this OTC fixture has no queue entry, so it is null).
+        $queue = app(DispensaryListService::class)->queueNumbers([(int) $w['f']['visit']->id])[(int) $w['f']['visit']->id] ?? null;
+
+        $this->travelTo(CarbonImmutable::parse('2026-11-12 03:30:00', 'UTC'));
+        $this->actingAs($w['supervisor'])->get(route('dispensary.returns-to-check'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('returns.summary', ['waiting' => 1, 'controlledWaiting' => 1, 'oldestWaitingMinutes' => 90, 'checked' => 1, 'checkedByOutcome' => ['dispose' => 1, 'quarantine' => 0, 'refuse' => 0]])
+                ->where('returns.rows.0.publicId', $w['return']->public_id)
+                ->where('returns.rows.0.quantity', '2')
+                ->where('returns.rows.0.dispensed', '3')
+                ->where('returns.rows.0.queueNumber', $queue)
+                ->where('returns.rows.0.waitingMinutes', 90));
+        // The medicine filter narrows the rows only; the strip still counts the whole branch.
+        $this->get(route('dispensary.returns-to-check', ['controlled' => 'no']))
+            ->assertInertia(fn (Assert $page) => $page->where('returns.total', 0)->where('returns.summary.waiting', 1)->where('returns.summary.controlledWaiting', 1));
+        // The checked list carries no waiting time.
+        $this->get(route('dispensary.returns-to-check', ['view' => 'checked']))
+            ->assertInertia(fn (Assert $page) => $page->where('returns.rows.0.publicId', $b->public_id)->where('returns.rows.0.waitingMinutes', null));
+
+        // Next month (1 Dec, Kuala Lumpur time): nothing checked this month; A has waited 19 days 1 h 30 min = 27450 min.
+        $this->travelTo(CarbonImmutable::parse('2026-12-01 03:30:00', 'UTC'));
+        $this->get(route('dispensary.returns-to-check'))
+            ->assertInertia(fn (Assert $page) => $page->where('returns.summary.checked', 0)->where('returns.summary.oldestWaitingMinutes', 27450));
+
+        // Another branch's CA Supervisor counts nothing from this branch.
+        $other = Branch::query()->whereKeyNot($w['f']['visit']->branch_id)->firstOrFail();
+        $elsewhere = $this->actor('ca_supervisor', $other);
+        $this->selectBranch($elsewhere, $other);
+        $this->get(route('dispensary.returns-to-check'))
+            ->assertInertia(fn (Assert $page) => $page->where('returns.summary', ['waiting' => 0, 'controlledWaiting' => 0, 'oldestWaitingMinutes' => null, 'checked' => 0, 'checkedByOutcome' => ['dispose' => 0, 'quarantine' => 0, 'refuse' => 0]]));
     }
 }
