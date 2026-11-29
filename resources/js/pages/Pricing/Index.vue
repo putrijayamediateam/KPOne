@@ -219,7 +219,14 @@ const pendingText = computed(() => {
         props.priceBooks.find((item) => item.publicId === state.priceBook)
             ?.name ?? 'the selected price book';
 
-    return `Publish RM ${(sen / 100).toFixed(2)} for ${charge.displayName} in ${book}? This adds a new price version that billing uses from now. Earlier versions stay in the price history.`;
+    const current =
+        charge.currentPrice &&
+        charge.currentPrice.amountSen !== null &&
+        charge.currentPrice.priceBookPublicId === state.priceBook
+            ? ` Current price: RM ${(charge.currentPrice.amountSen / 100).toFixed(2)}.`
+            : '';
+
+    return `Publish RM ${(sen / 100).toFixed(2)} for ${charge.displayName} in ${book}?${current} This adds a new price version that billing uses from now. Earlier versions stay in the price history.`;
 });
 const confirmPublish = () => {
     const charge = pendingPublish.value;
@@ -489,6 +496,11 @@ const toggleCharge = (charge: ChargeRow) => {
                                     unchanged(charge)
                                 "
                                 @click="askPublish(charge)"
+                                :title="
+                                    unchanged(charge)
+                                        ? 'Same as the current price'
+                                        : undefined
+                                "
                             >
                                 {{
                                     publishForm(charge).busy
@@ -617,6 +629,11 @@ const toggleCharge = (charge: ChargeRow) => {
                                                 unchanged(charge)
                                             "
                                             @click="askPublish(charge)"
+                                            :title="
+                                                unchanged(charge)
+                                                    ? 'Same as the current price'
+                                                    : undefined
+                                            "
                                         >
                                             {{
                                                 publishForm(charge).busy
