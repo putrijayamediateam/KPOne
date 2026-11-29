@@ -1,13 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import {
-    Building2,
-    Clock,
-    LayoutGrid,
-    LogOut,
-    Settings,
-    ShieldCheck,
-} from '@lucide/vue';
+import { Building2, Clock, LogOut, Settings, ShieldCheck } from '@lucide/vue';
 import { computed, onMounted } from 'vue';
 import {
     DropdownMenuGroup,
@@ -107,17 +100,6 @@ onMounted(() => {
         >
             <Link class="block w-full cursor-pointer" href="/clinic-management">
                 <Building2 class="mr-2 h-4 w-4" />Clinic management
-            </Link>
-        </DropdownMenuItem>
-        <!-- Classic only (CO-1): the department spaces, for everyone who can enter one (built on the server). -->
-        <DropdownMenuItem
-            v-if="accountMenu?.spaces"
-            :as-child="true"
-            class="max-lg:min-h-11"
-            data-test="spaces-row"
-        >
-            <Link class="block w-full cursor-pointer" href="/spaces">
-                <LayoutGrid class="mr-2 h-4 w-4" />Spaces
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>

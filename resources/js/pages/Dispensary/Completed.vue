@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { ArrowLeft, Eye } from '@lucide/vue';
+import { Eye } from '@lucide/vue';
+import BackLink from '@/components/BackLink.vue';
 import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue';
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { Button } from '@/components/ui/button';
@@ -36,13 +37,18 @@ defineProps<{
     <main
         class="mx-auto w-full max-w-5xl px-4 py-6 max-lg:[&_[data-slot=button]]:min-h-11 max-lg:[&_[data-slot=select-trigger]]:min-h-11 max-lg:[&_input:not([type=radio]):not([type=checkbox])]:min-h-11 max-lg:[&_select]:min-h-11 max-lg:[&_textarea]:min-h-11"
     >
-        <Link
+        <BackLink
             v-if="!dispensary.viewOnly"
             href="/dispensary"
-            class="mb-1 inline-flex min-h-7 items-center gap-1 text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+            label="Dispensary"
             data-testid="dispensary-back"
-            ><ArrowLeft class="size-3.5" aria-hidden="true" />Dispensary</Link
-        >
+        />
+        <BackLink
+            v-else-if="dispensary.backLink"
+            :href="dispensary.backLink.href"
+            :label="dispensary.backLink.label"
+            data-testid="dispensary-back"
+        />
         <PageHeader
             title="Dispensary completed"
             :description="`${dispensary.patient.name} · ${dispensary.patient.patientNumber} · ${dispensary.visit.visitNumber}`"
@@ -85,17 +91,13 @@ defineProps<{
                     ></Button
                 >
                 <!-- DSP-26: for the doctor this is the back link (to the consultation or Registration). -->
-                <Button as-child variant="outline" size="sm">
-                    <Link
-                        v-if="dispensary.backLink"
-                        :href="dispensary.backLink.href"
-                        ><ArrowLeft class="size-4" />{{
-                            dispensary.backLink.label
-                        }}</Link
-                    >
-                    <Link v-else href="/registration"
-                        >Return to Registration</Link
-                    >
+                <Button
+                    v-if="!dispensary.backLink"
+                    as-child
+                    variant="outline"
+                    size="sm"
+                >
+                    <Link href="/registration">Return to Registration</Link>
                 </Button>
                 <!-- CL3: on a phone the next step, Billing, comes first. -->
                 <Button
@@ -190,12 +192,6 @@ defineProps<{
                         Controlled medicines are never quarantined. No refund in
                         KPOne.
                     </p>
-                    <Link
-                        v-if="returns.canCheck"
-                        href="/dispensary/returns-to-check"
-                        class="inline-flex min-h-8 items-center self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
-                        >All returns to check ›</Link
-                    >
                 </section>
                 <section
                     v-if="dispensary.labelUrl"

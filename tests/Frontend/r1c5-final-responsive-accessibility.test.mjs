@@ -340,6 +340,7 @@ test('Registration detail mounts a contextual closed queue status', async () => 
                 ListOrdered: passthrough('svg'),
                 Pencil: passthrough('svg'),
             },
+            '@/components/BackLink.vue': { default: passthrough('a') },
             '@/components/InputError.vue': { default: passthrough() },
             '@/components/ui/button': { Button: passthrough('button') },
             '@/components/ui/status': { StatusBadge },

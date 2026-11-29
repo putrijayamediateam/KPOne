@@ -41,7 +41,7 @@ class MeSpaceTest extends VisitTestCase
             ->has('me.ring.serverNow')
             ->has('me.time.timezone')
             ->where('me.week.days', fn ($d) => count($d) === 5 && collect($d)->pluck('day')->all() === ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']));
-        $this->get('/me')->assertRedirect('/spaces/me');
+        $this->get('/me')->assertRedirect('/my-day'); // Owner, 29 Nov 2026.
     }
 
     public function test_the_greeting_follows_the_branch_clock_and_uses_only_the_signed_in_persons_first_name(): void

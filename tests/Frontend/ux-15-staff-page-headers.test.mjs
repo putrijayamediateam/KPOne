@@ -47,8 +47,11 @@ test('UX-15: the staff page keeps its status badge, wrapping email line and acti
         /<template #description>\s*<span class="\[overflow-wrap:anywhere\]"/,
     );
 
+    // Owner, 29 Nov 2026: Directory is the shared BackLink pill above the header, not a header action.
+    assert.match(body, /<BackLink href="\/staff" label="Directory" \/>/);
+    assert.ok(body.indexOf('<BackLink') < body.indexOf('<PageHeader'));
+
     for (const action of [
-        'Directory',
         'Edit profile',
         '<RoleManagementDialog',
         '<StatusConfirmationDialog',

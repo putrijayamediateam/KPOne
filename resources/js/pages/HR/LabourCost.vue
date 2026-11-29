@@ -256,21 +256,25 @@ const muted = (value: string | null | undefined) =>
                                     >
                                 </td>
                             </template>
+                            <template v-else-if="row.state === 'few'">
+                                <td
+                                    class="text-right text-muted-foreground"
+                                    data-test="labour-cost-hidden"
+                                >
+                                    <span aria-hidden="true">—</span
+                                    ><span class="sr-only">{{
+                                        hiddenText[row.state]
+                                    }}</span>
+                                </td>
+                                <td colspan="4"></td>
+                            </template>
                             <td
                                 v-else
                                 colspan="5"
                                 class="text-muted-foreground"
                                 data-test="labour-cost-hidden"
                             >
-                                <template v-if="row.state === 'few'"
-                                    ><span aria-hidden="true">—</span
-                                    ><span class="sr-only">{{
-                                        hiddenText[row.state]
-                                    }}</span></template
-                                >
-                                <template v-else>{{
-                                    hiddenText[row.state]
-                                }}</template>
+                                {{ hiddenText[row.state] }}
                             </td>
                         </tr>
                         <tr

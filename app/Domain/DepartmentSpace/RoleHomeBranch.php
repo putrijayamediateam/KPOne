@@ -29,7 +29,7 @@ final class RoleHomeBranch
     ) {}
 
     /**
-     * @return array{branchName: string, patientsToday: array{today: int, lastWeek: int, href: string}|null, averageWait: array{minutes: int|null, samples: int}|null, cashYesterday: array{status: string, text: string, href: string}|null}|null
+     * @return array{branchName: string, patientsToday: array{today: int, lastWeek: int, thisMonth: int, href: string}|null, averageWait: array{minutes: int|null, samples: int}|null, cashYesterday: array{status: string, text: string, href: string}|null}|null
      */
     public function today(User $actor): ?array
     {
@@ -49,7 +49,7 @@ final class RoleHomeBranch
     /**
      * Registered visits (not cancelled) on the branch-local day against the same weekday a week earlier, up to the same time of day.
      *
-     * @return array{today: int, lastWeek: int, href: string}|null
+     * @return array{today: int, lastWeek: int, thisMonth: int, href: string}|null
      */
     public function patients(User $actor): ?array
     {
@@ -69,6 +69,7 @@ final class RoleHomeBranch
         return [
             'today' => $count($start, $now->addSecond()),
             'lastWeek' => $count($lastStart, $now->subDays(7)->addSecond()),
+            'thisMonth' => $count($now->startOfMonth(), $now->addSecond()),
             'href' => route('registration.index', absolute: false),
         ];
     }

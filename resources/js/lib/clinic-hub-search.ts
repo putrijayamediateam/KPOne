@@ -33,12 +33,6 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'replenish',
         'controlled drug',
     ],
-    'Returns to check': [
-        'return',
-        'returned medicine',
-        'quarantine',
-        'dispose',
-    ],
     'Finance / Billing': [
         'refund',
         'invoice',
@@ -84,18 +78,17 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     Consultation: ['doctor', 'call in', 'hold', 'queue'],
     'QR Intake': ['check-in', 'QR', 'pending patients'],
     'Patient Records': ['patient', 'search patient', 'duplicate', 'merge'],
-    'Medicine Catalogue': [
+    Catalogue: [
         'drug',
         'medicine',
         'controlled',
         'allergy',
         'barcode',
-    ],
-    'Clinical Service Catalogue': [
         'procedure',
         'treatment',
         'service',
         'tariff',
+        'clinical service',
     ],
     Pricing: ['price list', 'price book', 'publish price', 'charge'],
     'Medicine details': [
@@ -117,11 +110,11 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     Staff: ['employee', 'account', 'role', 'branch assignment', 'deactivate'],
     'Access Control': ['permission', 'roles'],
     'Audit logs': ['history', 'who changed', 'activity'],
-    'KPOne HR attendance': ['clock in', 'clock out', 'timesheet', 'overtime'],
-    'KPOne HR leave': ['annual leave', 'sick leave', 'time off'],
-    'KPOne HR roster': ['shift', 'schedule', 'rota'],
-    'KPOne HR payroll': ['payslip', 'salary', 'EPF', 'SOCSO'],
-    'KPOne HR staff claims': ['expenses', 'reimbursement'],
+    Attendance: ['clock in', 'clock out', 'timesheet', 'overtime'],
+    Leave: ['annual leave', 'sick leave', 'time off'],
+    Roster: ['shift', 'schedule', 'rota'],
+    Payroll: ['payslip', 'salary', 'EPF', 'SOCSO'],
+    'Staff claims': ['expenses', 'reimbursement'],
     'Clinic compliance': ['fridge', 'temperature', 'licence'],
     'TV Screen': ['television', 'waiting room', 'display'],
     'Queue Display settings': [

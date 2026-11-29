@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { TriangleAlert } from '@lucide/vue';
-import { ArrowLeft, Check, UserRound } from '@lucide/vue';
+import { Check, UserRound } from '@lucide/vue';
 import { computed, onUnmounted, reactive, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import BillingChargeRows from '@/components/billing/BillingChargeRows.vue';
 import BillingCompletionDialog from '@/components/billing/BillingCompletionDialog.vue';
 import DayCloseNotice from '@/components/billing/DayCloseNotice.vue';
@@ -381,16 +382,12 @@ const reverse = (receipt: Receipt) =>
         <!-- CL3 (demo PatientBilling): back link above; title and subline; the page's actions on the right. -->
         <header class="flex flex-col gap-2 px-4 pt-4 pb-2 sm:px-6 lg:px-8">
             <div class="flex">
-                <ActionLink v-if="manage" :href="base" variant="outline"
-                    ><ArrowLeft class="size-3.5" />Billing</ActionLink
-                >
-                <ActionLink
+                <BackLink v-if="manage" :href="base" label="Billing" />
+                <BackLink
                     v-else-if="billing.backLink"
                     :href="billing.backLink.href"
-                    variant="outline"
-                >
-                    <ArrowLeft class="size-3.5" />{{ billing.backLink.label }}
-                </ActionLink>
+                    :label="billing.backLink.label"
+                />
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h1

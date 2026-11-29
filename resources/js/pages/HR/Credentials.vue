@@ -551,7 +551,7 @@ const railStatus = computed(() =>
                             "
                             :description="
                                 register.total === 0
-                                    ? 'The register lists everyone with a staff file. Open staff files under KPOne HR staff files.'
+                                    ? 'The register lists everyone with a staff file. Open Staff files from the HR menu.'
                                     : 'Try another filter, or clear the filters.'
                             "
                         />

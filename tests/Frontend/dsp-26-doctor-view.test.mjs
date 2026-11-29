@@ -40,7 +40,8 @@ test('DSP-26: the case and Completed pages say "View only" and never "Every view
             /<ReadOnlyBanner v-if="dispensary\.viewOnly" class="m[by]-4" message="View only\. You cannot change this case\."/,
         );
         assert.ok(!page.includes('Every view is recorded'));
-        assert.match(page, /\{\{ dispensary\.backLink\.label \}\}/);
+        // Owner, 29 Nov 2026: the doctor's way back is the shared BackLink pill, top-left above the title.
+        assert.match(page, /:label="dispensary\.backLink\.label"/);
     }
 });
 
@@ -84,7 +85,7 @@ test('DSP-26: "View labels" follows canPreviewLabels and Print follows canPrintL
     );
     assert.match(
         completed,
-        /<Link v-if="dispensary\.backLink" :href="dispensary\.backLink\.href"/,
+        /<BackLink\s+v-else-if="dispensary\.backLink"\s+:href="dispensary\.backLink\.href"/,
     );
     assert.match(show, /canPreviewLabels\?: boolean;/);
 });

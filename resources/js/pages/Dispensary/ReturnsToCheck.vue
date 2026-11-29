@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { Head, router } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/ui/page-header';
@@ -137,12 +137,11 @@ const help = computed(() =>
     <main
         class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 md:px-6"
     >
-        <Link
+        <BackLink
             href="/dispensary"
-            class="-mb-3 inline-flex min-h-7 items-center gap-1 self-start text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
+            label="Dispensary"
             data-testid="returns-back"
-            ><ArrowLeft class="size-3.5" aria-hidden="true" />Dispensary</Link
-        >
+        />
         <PageHeader title="Returns to check" :description="help" />
         <OperationalTabs
             :model-value="view"

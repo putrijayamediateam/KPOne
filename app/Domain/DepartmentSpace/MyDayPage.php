@@ -12,7 +12,7 @@ use App\Models\User;
 
 /**
  * DAY-1a: the "My day" first page. Today (the person's own clock, shift, leave and credentials, read through the same own-HR
- * services as the Me space, under the same `.own` permissions) and Shortcuts (the person's own spaces and menus). It reads
+ * services as the Me space, under the same `.own` permissions) and Shortcuts (the person's own menus; no department space since 29 Nov 2026). It reads
  * nothing about anyone else and shows no patient, amount or reason. The routine (DAY-1b) and Waiting for me (DAY-1c) come later.
  */
 final class MyDayPage
@@ -20,7 +20,6 @@ final class MyDayPage
     public function __construct(
         private BranchAccessService $branches,
         private MeSpace $me,
-        private DepartmentSpaceNavigation $spaces,
         private ClinicManagementNavigation $management,
         private ApprovalInbox $inbox,
         private MyRoutineService $routine,
@@ -31,6 +30,10 @@ final class MyDayPage
         private RoleHomePanel $panelHome,
         private RoleHomeFinance $financeHome,
         private RoleHomeClinic $clinicHome,
+        private RoleHomeStore $storeHome,
+        private RoleHomeHr $hrHome,
+        private RoleHomeTotals $totalsHome,
+        private RoleHomeSupplierBills $billsHome,
     ) {}
 
     /** @return array<string, mixed> */
@@ -41,13 +44,8 @@ final class MyDayPage
         $me = $this->me->home($actor);
         $date = now()->setTimezone($zone)->format('D j M Y');
         $hero = $this->hero($actor);
-        $covered = array_values(array_filter(array_column($hero, 'space')));
         $shortcuts = [];
-        foreach ($this->spaces->spaces($actor) as $space) {
-            if ($space['key'] !== DepartmentSpaceNavigation::ME[0] && ! in_array($space['key'], $covered, true)) {
-                $shortcuts[] = ['title' => $space['title'], 'href' => route('spaces.show', ['space' => $space['key']], absolute: false)];
-            }
-        }
+        // Owner, 29 Nov 2026: no shortcut into a department space (My day replaces them); the pages themselves stay.
         if ($this->management->hasDestinations($actor)) {
             $shortcuts[] = ['title' => 'Clinic management', 'href' => route('clinic-management.index', absolute: false)];
         }
@@ -73,6 +71,10 @@ final class MyDayPage
             'panelHome' => $this->panelHome->for($actor),
             'financeHome' => $this->financeHome->for($actor),
             'clinicHome' => $this->clinicHome->for($actor),
+            'storeHome' => $this->storeHome->for($actor),
+            'hrHome' => $this->hrHome->for($actor),
+            'totalsHome' => $this->totalsHome->for($actor),
+            'billsHome' => $this->billsHome->for($actor),
             'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
             'shortcuts' => $shortcuts,

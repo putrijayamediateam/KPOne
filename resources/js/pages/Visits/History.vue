@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import IssuePrintButton from '@/components/billing/IssuePrintButton.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { StatusBadge } from '@/components/ui/status';
@@ -79,10 +79,10 @@ const totals = computed(() => {
     <main class="flex flex-1 flex-col gap-4 px-4 py-5 sm:px-6 lg:px-8">
         <!-- CL3 (demo VisitHistory): back link above; title, status, subline and the page's actions in one row. -->
         <div class="flex">
-            <ActionLink :href="history.links.back">
-                <ArrowLeft class="size-3.5" />
-                {{ history.links.backLabel }}
-            </ActionLink>
+            <BackLink
+                :href="history.links.back"
+                :label="history.links.backLabel"
+            />
         </div>
         <header class="flex flex-wrap items-center gap-x-3 gap-y-2">
             <h1

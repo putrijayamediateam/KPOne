@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { BadgeCheck, Pencil, Plus } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import PatientChangeHistory from '@/components/patient/PatientChangeHistory.vue';
 import type { PatientChangeHistoryData } from '@/components/patient/PatientChangeHistory.vue';
@@ -67,6 +68,10 @@ const identifierForm = useForm({
 const identifierError = () =>
     identifierForm.errors.value ??
     (identifierForm.errors as Record<string, string>).identifiers;
+// The Patients list needs its own permission, so the back pill shows only to someone who can open it.
+const canSearchPatients = computed(() =>
+    usePage().props.auth.permissions.includes('patients.search.organisation'),
+);
 const patientUrl = () =>
     '/patients/' + encodeURIComponent(props.patient.patientNumber);
 const submitIdentifier = () => {
@@ -133,6 +138,7 @@ const formatTime = (value: string) =>
 <template>
     <Head :title="patient.patientNumber" />
     <PageFrame width="wide">
+        <BackLink v-if="canSearchPatients" href="/patients" label="Patients" />
         <PageHeader
             :title="patient.identity.fullName"
             :eyebrow="patient.patientNumber"

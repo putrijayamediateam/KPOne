@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ClipboardCheck, Clock3, UserRound } from '@lucide/vue';
+import { computed } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +26,11 @@ defineProps<{
         };
     }>;
 }>();
+
+// The Registration board needs its own permission, so the back pill shows only to someone who can open it.
+const canOpenRegistration = computed(() =>
+    usePage().props.auth.permissions.includes('visits.view.branch'),
+);
 const statusLabel: Record<string, string> = {
     pending: 'Pending',
     under_review: 'Under review',
@@ -43,6 +50,11 @@ const purposeLabel: Record<string, string> = {
 <template>
     <Head title="QR Intake" />
     <main class="flex flex-1 flex-col gap-6 p-4 md:p-7">
+        <BackLink
+            v-if="canOpenRegistration"
+            href="/registration?tab=qr-intake"
+            label="Registration"
+        />
         <header class="space-y-1">
             <div class="flex items-center gap-2">
                 <ClipboardCheck class="size-6 text-pink-700" />

@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { router, useForm } from '@inertiajs/vue3';
-import { Ellipsis, Plus } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
+import { Ellipsis } from '@lucide/vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
+import CatalogueAddMenu from '@/components/catalogue/CatalogueAddMenu.vue';
 import CatalogueFormSectionHeading from '@/components/catalogue/CatalogueFormSectionHeading.vue';
 import CatalogueOptionPicker from '@/components/catalogue/CatalogueOptionPicker.vue';
+import CatalogueTabs from '@/components/catalogue/CatalogueTabs.vue';
 import InventorySkuPicker from '@/components/catalogue/InventorySkuPicker.vue';
 import LocationPicker from '@/components/catalogue/LocationPicker.vue';
 import PanelPricesReadOnly from '@/components/catalogue/PanelPricesReadOnly.vue';
@@ -132,6 +134,16 @@ const selected = computed(
         null,
 );
 const dialogOpen = ref(false);
+// Arriving from the other tab's Add menu (`?add=1`): open the add dialog once and take the marker out of the address.
+onMounted(() => {
+    const url = new URL(window.location.href);
+
+    if (url.searchParams.get('add') === '1') {
+        url.searchParams.delete('add');
+        window.history.replaceState(window.history.state, '', url.toString());
+        openCreate();
+    }
+});
 const editing = ref<MedicineRow | null>(null);
 const editingSkuLabel = ref('');
 const editLoading = ref(false);
@@ -543,15 +555,14 @@ const toggleDescription = computed(() => {
 <template>
     <PageFrame width="wide">
         <PageHeader
-            title="Medicine Catalogue"
+            title="Catalogue"
             description="Create and manage the organisation Medicine Catalogue."
         >
             <template #actions>
-                <Button size="sm" @click="openCreate">
-                    <Plus class="size-4" aria-hidden="true" /> Add medicine
-                </Button>
+                <CatalogueAddMenu current="medicine" @add="openCreate" />
             </template>
         </PageHeader>
+        <CatalogueTabs current="medicine" />
 
         <section
             class="flex flex-wrap gap-2"

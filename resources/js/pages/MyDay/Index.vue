@@ -50,9 +50,37 @@ const props = defineProps<{
     }>;
     branchToday: {
         branchName: string;
-        patientsToday: { today: number; lastWeek: number; href: string } | null;
+        patientsToday: {
+            today: number;
+            lastWeek: number;
+            thisMonth: number;
+            href: string;
+        } | null;
         averageWait: { minutes: number | null; samples: number } | null;
         cashYesterday: { status: string; text: string; href: string } | null;
+    } | null;
+    hrHome: {
+        branchName: string;
+        roster: {
+            label: string;
+            status: string;
+            shortDays: number;
+            href: string;
+        } | null;
+        credentialsDue: { count: number; href: string } | null;
+        awayToday: { count: number; href: string } | null;
+    } | null;
+    totalsHome: {
+        month: string;
+        total: string;
+        branches: Array<{ name: string; text: string }>;
+        href: string;
+    } | null;
+    billsHome: { branchName: string; waiting: number; href: string } | null;
+    storeHome: {
+        branchName: string;
+        requests: { count: number; href: string } | null;
+        orders: { count: number; href: string } | null;
     } | null;
     clinicHome: {
         scope: string;
@@ -210,9 +238,16 @@ const branchTiles = computed(() => {
     if (b.patientsToday) {
         t.push({
             key: 'patients',
-            label: 'Patients today',
+            label: 'Visits today',
             value: String(b.patientsToday.today),
             note: `${b.patientsToday.lastWeek} at this time last week`,
+            href: b.patientsToday.href,
+        });
+        t.push({
+            key: 'patients-month',
+            label: 'Visits this month',
+            value: b.patientsToday.thisMonth.toLocaleString('en-MY'),
+            note: 'so far this month',
             href: b.patientsToday.href,
         });
     }
@@ -470,6 +505,10 @@ const { notice: liveNotice } = useLiveRefresh([
     'panelHome',
     'financeHome',
     'clinicHome',
+    'storeHome',
+    'hrHome',
+    'totalsHome',
+    'billsHome',
     'desk',
     'forYou',
     'room',
@@ -575,6 +614,50 @@ const greetingText = computed(() =>
             </ul>
 
             <NextThings :next="next" />
+
+            <section
+                v-if="storeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-store"
+                data-test="day-store-work"
+            >
+                <h2 id="day-store">Store requests and orders</h2>
+                <ul class="space-list">
+                    <li v-if="storeHome.requests">
+                        <Link :href="storeHome.requests.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Stock requests to prepare</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                storeHome.requests.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-if="storeHome.orders">
+                        <Link :href="storeHome.orders.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Purchase orders waiting for the
+                                    Director</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                storeHome.orders.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
 
             <section
                 v-if="branchTiles.length"
@@ -842,6 +925,144 @@ const greetingText = computed(() =>
                             </div>
                         </li>
                     </template>
+                </ul>
+            </section>
+
+            <section
+                v-if="hrHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-hr"
+                data-test="day-hr-week"
+            >
+                <h2 id="day-hr">HR this week</h2>
+                <ul class="space-list">
+                    <li v-if="hrHome.roster">
+                        <Link :href="hrHome.roster.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Roster, {{ hrHome.roster.label }}</span
+                                ><span class="space-row-sub">{{
+                                    hrHome.roster.status
+                                }}</span></span
+                            >
+                            <span class="font-medium tabular-nums"
+                                >{{ hrHome.roster.shortDays }}
+                                {{
+                                    hrHome.roster.shortDays === 1
+                                        ? 'day'
+                                        : 'days'
+                                }}
+                                short</span
+                            >
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-if="hrHome.credentialsDue">
+                        <Link
+                            :href="hrHome.credentialsDue.href"
+                            class="space-row"
+                        >
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Credentials due soon</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                hrHome.credentialsDue.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-if="hrHome.awayToday">
+                        <Link :href="hrHome.awayToday.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Away today</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                hrHome.awayToday.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="totalsHome && !financeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-totals"
+                data-test="day-clinic-totals"
+            >
+                <h2 id="day-totals">Clinic totals, {{ totalsHome.month }}</h2>
+                <ul class="space-list">
+                    <li>
+                        <Link :href="totalsHome.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Sales this month, all branches</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                totalsHome.total
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-for="b in totalsHome.branches" :key="b.name">
+                        <div class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-sub">{{
+                                    b.name
+                                }}</span></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                b.text
+                            }}</span>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="billsHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-bills"
+                data-test="day-supplier-bills"
+            >
+                <h2 id="day-bills">Supplier bills</h2>
+                <ul class="space-list">
+                    <li>
+                        <Link :href="billsHome.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Bills waiting for approval</span
+                                ><span class="space-row-sub">{{
+                                    billsHome.branchName
+                                }}</span></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                billsHome.waiting
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
                 </ul>
             </section>
 

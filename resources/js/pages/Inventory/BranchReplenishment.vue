@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -248,13 +248,7 @@ const generalError = computed(
         <header
             class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border pb-3 lg:col-span-2"
         >
-            <ActionLink
-                href="/inventory"
-                variant="ghost"
-                class="-ml-3 min-h-11 text-[13px] text-muted-foreground"
-                ><ArrowLeft class="size-4" aria-hidden="true" />
-                Inventory</ActionLink
-            >
+            <BackLink href="/inventory" label="Inventory" />
             <span aria-hidden="true" class="text-muted-foreground">/</span>
             <span class="text-[13px] font-semibold"
                 >Stock other branches need</span

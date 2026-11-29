@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, ChevronRight, Info, TriangleAlert } from '@lucide/vue';
+import { ChevronRight, Info, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import { ActionLink } from '@/components/ui/action-link';
+import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { PageFrame } from '@/components/ui/page-frame';
@@ -433,13 +433,7 @@ const lossHelp: Record<string, string> = {
 <template>
     <Head title="Stock value and cost" />
     <PageFrame width="wide">
-        <ActionLink
-            href="/inventory"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" />
-            Inventory</ActionLink
-        >
+        <BackLink href="/inventory" label="Inventory" />
         <PageHeader
             title="Stock value and cost"
             :description="`${report.scopeLabel} · ${periodWords} · Generated ${report.generatedAt} (${report.timezone})`"

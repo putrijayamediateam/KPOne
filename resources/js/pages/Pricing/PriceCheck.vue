@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
 import { DisclosureText } from '@/components/ui/disclosure';
 import { Input } from '@/components/ui/input';
@@ -176,19 +176,11 @@ const emptyDescription = computed(() =>
 
 <template>
     <PageFrame>
+        <BackLink href="/pricing" label="Back to Pricing" />
         <PageHeader
             title="Price list check"
             description="Every active medicine and clinical service with its current prices. Fix anything flagged before using it in billing."
-        >
-            <template #actions>
-                <Button variant="outline" size="sm" as-child>
-                    <Link href="/pricing">
-                        <ArrowLeft class="size-4" aria-hidden="true" />
-                        Back to Pricing
-                    </Link>
-                </Button>
-            </template>
-        </PageHeader>
+        />
 
         <div v-if="filterError" class="grid gap-2">
             <ErrorState

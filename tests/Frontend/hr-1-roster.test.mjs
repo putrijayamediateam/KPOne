@@ -114,7 +114,7 @@ test('the hub link uses the roster permissions and never the word Scheduling', (
     const nav = read('app/Domain/Access/ClinicManagementNavigation.php');
     assert.match(
         nav,
-        /'KPOne HR roster', 'Plan branch shifts and see your own roster.', 'hr.roster.index'/,
+        /'Roster', 'Plan branch shifts and see your own roster.', 'hr.roster.index'/,
     );
     assert.match(nav, /hr\.roster\.view\.own/);
 });

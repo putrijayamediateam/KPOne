@@ -39,9 +39,6 @@ final class PharmacySpace
         if ($toDispense !== null) {
             $links[] = ['title' => 'Open Dispensary list', 'href' => route('dispensary.index', absolute: false)];
         }
-        if ($returnsToCheck !== null) {
-            $links[] = ['title' => 'Returns to check', 'href' => route('dispensary.returns-to-check', absolute: false)];
-        }
         if ($stockWatch !== null) {
             $links[] = ['title' => 'Stock review', 'href' => route('inventory.stock-review', absolute: false)];
         }
