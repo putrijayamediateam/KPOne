@@ -199,7 +199,10 @@ class TabCountsTest extends ClinicalTestCase
         foreach ($small as $source => $queries) {
             $this->assertLessThanOrEqual($queries, $large[$source], $source);
         }
-        $this->assertLessThanOrEqual(18, $large['registration']);
+        // 18 + 3: the Registration board asks for the waiting doctors' rooms (choices, roster table check, roster shifts) in
+        // a fixed number of queries, however many doctors or rows; the owner approved the fixed +3 on 29 Nov 2026. The
+        // comparison with the small fixture above still catches any per-row growth.
+        $this->assertLessThanOrEqual(21, $large['registration']);
         $this->assertLessThanOrEqual(16, $large['queue']);
         $this->assertSame(400, app(VisitDirectoryService::class)->search($ca, [])['tabCounts']['all']);
         $this->assertSame(400, app(QueueDirectoryService::class)->poll($ca)['tabCounts']['waiting']);
