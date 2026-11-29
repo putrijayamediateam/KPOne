@@ -317,7 +317,7 @@ const waitingReason = computed(
                         :class="
                             medicine.skuPublicId === register.sku.publicId
                                 ? 'bg-info-wash shadow-[inset_0_0_0_1.5px_currentColor]'
-                                : 'bg-muted'
+                                : 'border border-input bg-card'
                         "
                         ><span class="font-medium break-words">{{
                             medicine.medicine
@@ -583,7 +583,7 @@ const waitingReason = computed(
                     </p>
                     <p
                         v-if="ownReasonNeeded"
-                        class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm font-medium text-warning-strong"
+                        class="text-sm text-muted-foreground"
                         data-testid="cd-own-reason-needed"
                     >
                         Your count differs from the register. Add the reason
@@ -595,7 +595,19 @@ const waitingReason = computed(
                         class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
                         data-testid="cd-check-blocked"
                     >
-                        {{ register.checkBlockedReason }}
+                        <!-- CL3 (Daniel): the blocker named with a dot and a word, where the count would be. -->
+                        <span
+                            class="mb-1 flex items-center gap-1.5 font-semibold"
+                            ><span
+                                class="size-1.5 rounded-full bg-current"
+                                aria-hidden="true"
+                            ></span
+                            >{{
+                                register.controlled
+                                    ? 'Needs another checker'
+                                    : 'Read only'
+                            }}</span
+                        >{{ register.checkBlockedReason }}
                     </p>
                     <form
                         v-else-if="register.can.check"
