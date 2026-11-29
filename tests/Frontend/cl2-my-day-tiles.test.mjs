@@ -12,7 +12,8 @@ test('My day shows count tiles under the greeting, from props the page already h
         'tiles come after the greeting',
     );
     assert.match(day, /props\.waiting\.total/);
-    assert.match(day, /props\.next\.thingsTotal/);
+    // CL3 role homes C (Daniel, #1478): no separate Next things tile; the count is in Your next things itself.
+    assert.doesNotMatch(day, /props\.next\.thingsTotal/);
     assert.match(day, /props\.today\.credentials\.rows\.length/);
 });
 

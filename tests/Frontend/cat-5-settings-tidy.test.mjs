@@ -34,7 +34,8 @@ test('Business details uses PageHeader with the back link as a small ghost butto
         header,
         /<StatusBadge\s+v-if="!canEdit"\s+status="view_only"\s+label="View only"\s+tone="neutral"/,
     );
-    assert.match(businessTemplate, /max-w-4xl/);
+    // Clean Look stage 3: the page width comes from PageFrame instead of a max-w-4xl wrapper.
+    assert.match(businessTemplate, /<PageFrame width="default">/);
     assert.doesNotMatch(businessTemplate, /max-w-\[1440px\]/);
 });
 
@@ -116,6 +117,16 @@ for (const [name, page, label] of [
 
     test(`${name}: the switch keeps a visible track in dark mode and a status word`, () => {
         assert.doesNotMatch(page, /bg-emerald-500/);
+
+        // Clean Look stage 3: Medicine details uses the shared Switch (track and word live in the component).
+        if (/<Switch\b/.test(page)) {
+            assert.equal((page.match(/<Switch\b/g) ?? []).length, 2);
+            assert.equal((page.match(/on-word="Active"/g) ?? []).length, 2);
+            assert.equal((page.match(/off-word="Archived"/g) ?? []).length, 2);
+
+            return;
+        }
+
         assert.equal(
             (
                 page.match(
@@ -150,7 +161,10 @@ for (const [name, page, label] of [
     });
 
     test(`${name}: tabs are 44 px tall and search has a visible label on a phone`, () => {
-        assert.match(page, /'min-h-11 (shrink-0 )?border-b-2 px-5 py-3/);
+        assert.match(
+            page,
+            /'(flex )?min-h-11 (shrink-0 )?(items-center gap-3 )?border-b-2 px-5 py-3/,
+        );
         assert.match(page, /class="text-xs font-medium md:sr-only"/);
     });
 }
@@ -174,7 +188,7 @@ test('Daniel (CAT-5 review): Medicine details tabs fade at the right edge and br
     assert.match(medicine, /ref="tabStrip"/);
     assert.match(
         medicine,
-        /moreTabsRight \? '\[mask-image:linear-gradient\(to_right,#000_calc\(100%-2\.5rem\),transparent\)\]'/,
+        /moreTabsRight \? '\[mask-image:linear-gradient\(to_right,#000_calc\(100%-2\.5rem\),transparent\)\]( xl:\[mask-image:none\])?'/,
     );
     assert.match(medicine, /@scroll\.passive="updateTabFade"/);
     assert.match(medicine, /@focusin="revealFocusedTab"/);

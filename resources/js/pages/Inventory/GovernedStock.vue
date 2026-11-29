@@ -66,6 +66,15 @@ type Case = {
     canReverse: boolean;
     /** STK-45: difference reports on this case. The rough count and note arrive only for the approver. */
     reports?: DifferenceReportLine[];
+    /** Left out while a count or recount waits (STK-23 blind counts). */
+    last_quantity?: string | null;
+    /** CL3: the people behind the case, by the staff-directory rule ("You", a name or "Staff member"). */
+    people?: {
+        proposer: string | null;
+        counter: string | null;
+        recounter: string | null;
+        approver: string | null;
+    };
 };
 type DifferenceReportLine = {
     reporter: string;
@@ -321,6 +330,28 @@ const caseKindLabel = (kind: string) =>
 const hasDueColumn = computed(
     () => props.stock.mode === 'count' && Boolean(props.stock.cycle),
 );
+// CL3 (demo "Differences after recount"): counted cases on this page whose final count differs from the snapshot.
+// Only cases whose counts are in carry quantities, so a blind count never shows here.
+const differences = computed(() =>
+    props.stock.cases.rows.flatMap((row) => {
+        if (
+            row.kind !== 'count' ||
+            row.blind ||
+            row.expected_quantity == null ||
+            row.last_quantity == null
+        ) {
+            return [];
+        }
+
+        const diff =
+            Math.round(
+                (Number(row.last_quantity) - Number(row.expected_quantity)) *
+                    1000,
+            ) / 1000;
+
+        return diff === 0 ? [] : [{ row, diff }];
+    }),
+);
 </script>
 
 <template>
@@ -379,6 +410,80 @@ const hasDueColumn = computed(
                         releasing their hold.
                     </p>
                 </div>
+                <!-- CL3 (demo "Who does what"): the rules GovernedStockService and its permissions enforce. -->
+                <section
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="who-does-what-heading"
+                    data-testid="who-does-what"
+                >
+                    <h2
+                        id="who-does-what-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Who does what
+                    </h2>
+                    <ul class="space-y-1.5 text-[12.5px] text-muted-foreground">
+                        <li v-if="stock.mode === 'count'">
+                            Count and recount: a CA Supervisor or Store Admin.
+                            The recount is by someone other than the first
+                            counter.
+                        </li>
+                        <li v-else>Propose a write-off: a CA Supervisor.</li>
+                        <li>
+                            Approve: a CA Supervisor, Finance Officer or
+                            Director who did not propose, count or recount the
+                            case, or report a difference on it.
+                        </li>
+                    </ul>
+                </section>
+                <section
+                    v-if="stock.cases.rows.some((row) => row.canApprove)"
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="when-you-approve-heading"
+                >
+                    <h2
+                        id="when-you-approve-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        When you approve
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Approval posts the stock movement at once. The original
+                        evidence is never edited.
+                    </p>
+                </section>
+                <section
+                    v-if="differences.length"
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="differences-heading"
+                    data-testid="count-differences"
+                >
+                    <h2
+                        id="differences-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Differences after recount
+                    </h2>
+                    <ul class="space-y-1.5 text-[13px]">
+                        <li
+                            v-for="{ row, diff } in differences"
+                            :key="row.id"
+                            class="flex justify-between gap-3"
+                        >
+                            <span class="min-w-0 break-words"
+                                >{{ row.sku_code }} ·
+                                {{ row.batch_number }}</span
+                            >
+                            <span
+                                class="shrink-0 font-semibold whitespace-nowrap tabular-nums"
+                                :class="diff < 0 ? 'text-destructive' : ''"
+                                >{{ trimQuantity(String(Math.abs(diff))) }}
+                                {{ row.stock_unit }}
+                                {{ diff < 0 ? 'short' : 'over' }}</span
+                            >
+                        </li>
+                    </ul>
+                </section>
                 <div class="rounded-xl bg-card p-4 shadow-card">
                     <ScanInput
                         context="search"
@@ -584,7 +689,8 @@ const hasDueColumn = computed(
                         Cases and next action
                     </h2>
                     <p class="text-[12.5px] text-muted-foreground">
-                        {{ stock.cases.total }} cases · Page
+                        {{ stock.cases.total }}
+                        {{ stock.cases.total === 1 ? 'case' : 'cases' }} · Page
                         {{ stock.cases.page }} of {{ stock.cases.lastPage }} ·
                         25 per page.
                     </p>
@@ -645,6 +751,27 @@ const hasDueColumn = computed(
                             {{ row.disposal_reference }} (referenced, not
                             proven)
                         </p>
+                        <dl
+                            v-if="row.people"
+                            class="flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px]"
+                            data-testid="case-people"
+                        >
+                            <div
+                                v-for="[label, name] in [
+                                    ['Proposed by', row.people.proposer],
+                                    ['Counted by', row.people.counter],
+                                    ['Recounted by', row.people.recounter],
+                                    ['Approved by', row.people.approver],
+                                ].filter(([, name]) => name)"
+                                :key="label ?? ''"
+                                class="flex gap-1"
+                            >
+                                <dt class="text-muted-foreground">
+                                    {{ label }}
+                                </dt>
+                                <dd class="font-medium">{{ name }}</dd>
+                            </div>
+                        </dl>
                         <p class="text-[13px] font-semibold">
                             {{ states[row.state] }}
                         </p>
@@ -668,7 +795,7 @@ const hasDueColumn = computed(
                                 }}</button
                             ><button
                                 v-if="row.canApprove"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
                                 @click="showCase(row, 'approved')"
                             >
                                 Approve and post</button
@@ -717,8 +844,9 @@ const hasDueColumn = computed(
                         }}
                     </h2>
                     <p class="text-[12.5px] text-muted-foreground">
-                        {{ stock.targets.total }} targets · Page
-                        {{ stock.targets.page }} of
+                        {{ stock.targets.total }}
+                        {{ stock.targets.total === 1 ? 'target' : 'targets' }} ·
+                        Page {{ stock.targets.page }} of
                         {{ stock.targets.lastPage }} · 25 per page. Search finds
                         targets beyond this page.
                     </p>

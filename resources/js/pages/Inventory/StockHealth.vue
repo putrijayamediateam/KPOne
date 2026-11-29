@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,9 @@ type Row = {
     averageOnHand: string;
     daysOnHand: number | null;
     noUse: boolean;
+    /** CL3: the summary groups this row is in (same rules as the counts). */
+    slow?: boolean;
+    expiryLoss?: boolean;
     turnover: string | null;
     expired: string;
     expiryLossPercent: string | null;
@@ -32,7 +35,11 @@ const props = defineProps<{
         branchName: string;
         periods: number[];
         slowDays: number;
-        filters: { days: number; q: string };
+        filters: {
+            days: number;
+            q: string;
+            show?: 'no_use' | 'slow' | 'expiry_loss' | null;
+        };
         summary: { slow: number; noUse: number; expiryLoss: number };
         rows: Row[];
         page: number;
@@ -43,12 +50,30 @@ const props = defineProps<{
 
 const q = ref(props.health.filters.q);
 const days = ref(props.health.filters.days);
+type Group = 'no_use' | 'slow' | 'expiry_loss';
+const show = ref<Group | null>(props.health.filters.show ?? null);
 const visit = (page = 1) =>
     router.get(
         '/inventory/stock-health',
-        { q: q.value || undefined, days: days.value, page },
+        {
+            q: q.value || undefined,
+            days: days.value,
+            page,
+            show: show.value ?? undefined,
+        },
         { preserveScroll: true },
     );
+// CL3 (demo): a summary tile filters the whole list to its group; pressing it again shows all.
+const chooseGroup = (group: Group) => {
+    show.value = show.value === group ? null : group;
+    visit();
+};
+// CL3 (demo): a row opens to the next steps for that stock (browser state only).
+const openKey = ref<string | null>(null);
+const page = usePage();
+const canSeeMovementReport = computed(() =>
+    page.props.auth.permissions.includes('reports.stock_movement.view.branch'),
+);
 
 const choosePeriod = (period: number) => {
     days.value = period;
@@ -86,35 +111,66 @@ const plural = (count: number, one: string, many: string) =>
                     aria-label="Stock health summary"
                     data-testid="stock-health-summary"
                 >
-                    <li
-                        class="flex flex-col gap-0.5 rounded-xl bg-card px-3 py-2.5 shadow-card sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
-                    >
-                        <p class="text-lg font-semibold tabular-nums">
-                            {{ health.summary.noUse }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            With stock but no use in the period
-                        </p>
+                    <li class="flex">
+                        <button
+                            type="button"
+                            class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
+                            :class="
+                                show === 'no_use'
+                                    ? 'bg-info-wash ring-2 ring-foreground'
+                                    : 'bg-card'
+                            "
+                            :aria-pressed="show === 'no_use'"
+                            @click="chooseGroup('no_use')"
+                        >
+                            <span class="text-lg font-semibold tabular-nums">
+                                {{ health.summary.noUse }}
+                            </span>
+                            <span class="text-xs text-muted-foreground">
+                                With stock but no use in the period
+                            </span>
+                        </button>
                     </li>
-                    <li
-                        class="flex flex-col gap-0.5 rounded-xl bg-card px-3 py-2.5 shadow-card sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
-                    >
-                        <p class="text-lg font-semibold tabular-nums">
-                            {{ health.summary.slow }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            With more than {{ health.slowDays }} days on hand
-                        </p>
+                    <li class="flex">
+                        <button
+                            type="button"
+                            class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
+                            :class="
+                                show === 'slow'
+                                    ? 'bg-info-wash ring-2 ring-foreground'
+                                    : 'bg-card'
+                            "
+                            :aria-pressed="show === 'slow'"
+                            @click="chooseGroup('slow')"
+                        >
+                            <span class="text-lg font-semibold tabular-nums">
+                                {{ health.summary.slow }}
+                            </span>
+                            <span class="text-xs text-muted-foreground">
+                                With more than {{ health.slowDays }} days on
+                                hand
+                            </span>
+                        </button>
                     </li>
-                    <li
-                        class="flex flex-col gap-0.5 rounded-xl bg-card px-3 py-2.5 shadow-card sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
-                    >
-                        <p class="text-lg font-semibold tabular-nums">
-                            {{ health.summary.expiryLoss }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            With stock lost to expiry
-                        </p>
+                    <li class="flex">
+                        <button
+                            type="button"
+                            class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
+                            :class="
+                                show === 'expiry_loss'
+                                    ? 'bg-info-wash ring-2 ring-foreground'
+                                    : 'bg-card'
+                            "
+                            :aria-pressed="show === 'expiry_loss'"
+                            @click="chooseGroup('expiry_loss')"
+                        >
+                            <span class="text-lg font-semibold tabular-nums">
+                                {{ health.summary.expiryLoss }}
+                            </span>
+                            <span class="text-xs text-muted-foreground">
+                                With stock lost to expiry
+                            </span>
+                        </button>
                     </li>
                 </ul>
 
@@ -168,7 +224,7 @@ const plural = (count: number, one: string, many: string) =>
                                     class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[38px]"
                                     :class="
                                         days === period
-                                            ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                                            ? 'bg-info-wash font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
                                             : 'bg-muted text-foreground/80 hover:bg-accent'
                                     "
                                     @click="choosePeriod(period)"
@@ -207,7 +263,20 @@ const plural = (count: number, one: string, many: string) =>
                             >
                                 <div class="col-span-2 min-w-0 lg:col-span-1">
                                     <p class="font-medium break-words">
-                                        {{ row.skuCode }} · {{ row.itemName }}
+                                        <button
+                                            type="button"
+                                            class="rounded-md text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            :aria-expanded="openKey === row.key"
+                                            @click="
+                                                openKey =
+                                                    openKey === row.key
+                                                        ? null
+                                                        : row.key
+                                            "
+                                        >
+                                            {{ row.skuCode }} ·
+                                            {{ row.itemName }}
+                                        </button>
                                     </p>
                                     <p class="text-xs text-muted-foreground">
                                         {{ row.location }} ·
@@ -254,9 +323,13 @@ const plural = (count: number, one: string, many: string) =>
                                         </dt>
                                         <dd
                                             v-if="row.noUse"
-                                            class="inline-block rounded-lg bg-warning-wash px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-warning"
+                                            class="inline-flex items-center gap-1.5 rounded-lg bg-warning-wash px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-warning"
                                             data-testid="no-use"
                                         >
+                                            <span
+                                                class="size-1.5 rounded-full bg-current"
+                                                aria-hidden="true"
+                                            ></span>
                                             <span class="sm:hidden">No use</span
                                             ><span class="hidden sm:inline"
                                                 >No use in this period</span
@@ -366,6 +439,31 @@ const plural = (count: number, one: string, many: string) =>
                                         </dd>
                                     </div>
                                 </dl>
+                                <div
+                                    v-if="openKey === row.key"
+                                    class="col-span-full flex flex-wrap gap-2 pt-1 pb-1"
+                                    data-testid="stock-health-actions"
+                                >
+                                    <ActionLink
+                                        :href="`/inventory/counts?q=${encodeURIComponent(row.skuCode)}`"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-9"
+                                        >Count this stock</ActionLink
+                                    >
+                                    <ActionLink
+                                        v-if="row.expiryLoss"
+                                        :href="`/inventory/writeoffs?q=${encodeURIComponent(row.skuCode)}`"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-9"
+                                        >Write off expired stock</ActionLink
+                                    >
+                                    <ActionLink
+                                        :href="`/inventory/branch-replenishment?q=${encodeURIComponent(row.skuCode)}`"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-9"
+                                        >Can another branch use it?</ActionLink
+                                    >
+                                </div>
                             </li>
                         </ul>
                     </template>
@@ -403,6 +501,32 @@ const plural = (count: number, one: string, many: string) =>
                         No money figures: stock value waits for the clinic's
                         cost policy.
                     </p>
+                </section>
+                <section
+                    class="space-y-2 rounded-xl bg-card px-4 py-[18px] shadow-card"
+                    aria-labelledby="stock-health-related-heading"
+                >
+                    <h2
+                        id="stock-health-related-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Related
+                    </h2>
+                    <div class="flex flex-col gap-2">
+                        <ActionLink
+                            href="/inventory/reorder-suggestions"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            >Reorder suggestions</ActionLink
+                        >
+                        <ActionLink
+                            v-if="canSeeMovementReport"
+                            href="/reports/stock-movement"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            >Stock movement report</ActionLink
+                        >
+                    </div>
                 </section>
             </aside>
         </div>

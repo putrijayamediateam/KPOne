@@ -14,7 +14,7 @@ final class RegistrationSettingsController extends Controller
 {
     public function index(Request $request, RegistrationSettingsService $settings, AutoAssignSettingService $autoAssign): Response
     {
-        return Inertia::render('RegistrationSettings/Index', [...$settings->index($request->user()), 'autoAssign' => $autoAssign->panel($request->user())]);
+        return Inertia::render('RegistrationSettings/Index', [...$settings->index($request->user()), 'autoAssign' => $autoAssign->panel($request->user()), 'canCheckoutSettings' => $request->user()->can('panels.manage.organisation')]);
     }
 
     public function store(Request $request, RegistrationSettingsService $settings): RedirectResponse

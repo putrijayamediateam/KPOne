@@ -210,6 +210,11 @@ final class ControlledRegisterService
             ])->all()),
             'can' => ['check' => $actor->can(self::CHECK) && $blocked === null],
             'checkBlockedReason' => $blocked,
+            // CL3 (demo "Controlled medicines"): every register this viewer may open at the branch, the same list as
+            // the register index, by name and SKU only (no balance, so a blind checker sees nothing they should not).
+            ...($all ? [] : ['medicines' => array_values($this->registerSkus($actor, $branch)->get(['s.public_id', 's.sku_code', 'i.generic_name', 'i.strength'])
+                ->map(fn (stdClass $row): array => ['skuPublicId' => $row->public_id, 'medicine' => trim($row->generic_name.' '.($row->strength ?? '')), 'skuCode' => $row->sku_code])
+                ->sortBy(fn (array $row): string => strtolower($row['medicine'].' '.$row['skuCode']))->all())]),
             // The print lists every check signed in its dates.
             ...($all ? ['checksInRange' => array_values(DB::table('inventory_controlled_register_checks as c')->leftJoin(self::REASON_TABLE.' as r', 'r.controlled_register_check_id', '=', 'c.id')
                 ->where('c.branch_id', $branch->id)->where('c.inventory_sku_id', $sku->id)

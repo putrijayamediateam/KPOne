@@ -272,6 +272,43 @@ class BatchHoldTest extends VisitTestCase
         $this->assertTrue($page['rows'][0]['canPlace'] === false);
     }
 
+    public function test_cl3_held_filter_counts_every_page_and_each_batch_lists_its_hold_history(): void
+    {
+        $f = $this->fixture();
+        $g = $this->fixture();
+        $placer = $this->actor('ca_supervisor');
+        $this->selectBranch($placer);
+        $service = app(InventoryBatchHoldService::class);
+        $service->act($placer, $f['batch']->public_id, 'place', $this->command(0, 'damaged'));
+        $service->act($placer, $g['batch']->public_id, 'place', $this->command(0, 'recall'));
+        // Release is Finance Officer or Director, never the person who placed the hold.
+        $releaser = $this->actor('director');
+        $this->selectBranch($releaser);
+        $service->act($releaser, $g['batch']->public_id, 'release', $this->command(1, 'inspection_passed'));
+
+        // Hand check: two batches at this branch; only the first is still held.
+        $all = $service->page($releaser, []);
+        $this->assertSame(['all' => 2, 'held' => 1], $all['counts']);
+        $this->assertSame('all', $all['show']);
+        $this->assertCount(2, $all['rows']);
+        $held = $service->page($releaser, ['show' => 'held']);
+        $this->assertSame(['all' => 2, 'held' => 1], $held['counts']);
+        $this->assertSame([$f['batch']->public_id], array_column($held['rows'], 'public_id'));
+
+        // Newest first, with names by the staff-directory rule: the Director sees every name, and their own reads You.
+        $rows = collect($all['rows'])->keyBy('public_id');
+        $this->assertSame([['place', 'damaged', $placer->name]], array_map(fn ($h) => [$h['action'], $h['reason'], $h['by']], $rows[$f['batch']->public_id]['history']));
+        $this->assertSame([['release', 'inspection_passed', 'You'], ['place', 'recall', $placer->name]], array_map(fn ($h) => [$h['action'], $h['reason'], $h['by']], $rows[$g['batch']->public_id]['history']));
+        $this->assertMatchesRegularExpression('/^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2} (AM|PM)$/', $rows[$g['batch']->public_id]['history'][0]['at']);
+
+        try {
+            $service->page($releaser, ['show' => 'released']);
+            $this->fail('Unknown view accepted');
+        } catch (ValidationException) {
+            $this->assertTrue(true);
+        }
+    }
+
     public function test_audit_failure_rolls_back_hold_and_ended_assignment_or_foreign_branch_refuse(): void
     {
         $f = $this->fixture();

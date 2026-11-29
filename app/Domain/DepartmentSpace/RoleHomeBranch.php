@@ -25,6 +25,7 @@ final class RoleHomeBranch
         private PharmacySpace $pharmacy,
         private FrontDeskSpace $frontDesk,
         private RosterOnDuty $onDuty,
+        private StockSpace $stock,
     ) {}
 
     /**
@@ -106,9 +107,9 @@ final class RoleHomeBranch
     }
 
     /**
-     * Branch watch: low stock, staff on shift now (only for people who may open the whole roster) and patients marked not ready to call, each with the page that lists them.
+     * Branch watch: staff on shift now (only for people who may open the whole roster) and patients marked not ready to call, each with the page that lists them.
      *
-     * @return array{lowStock: array{count: int, href: string}|null, staffOnShift: array{count: int, href: string}|null, notReady: array{count: int, href: string}|null}|null
+     * @return array{staffOnShift: array{count: int, href: string}|null, notReady: array{count: int, href: string}|null}|null
      */
     public function watch(User $actor): ?array
     {
@@ -116,15 +117,52 @@ final class RoleHomeBranch
         if ($branch === null) {
             return null;
         }
-        $stock = $this->pharmacy->stockWatch($actor);
         $waiting = $this->frontDesk->waiting($actor);
         $notReady = $waiting === null ? null : count(array_filter($waiting['all'], static fn (array $r): bool => $r['notReady'] !== null));
         $onShift = $actor->canAny(['hr.roster.manage.organisation', 'hr.roster.approve.organisation']) ? count($this->onDuty->onDutyNow($branch, CarbonImmutable::now('UTC'))) : null;
 
         return [
-            'lowStock' => $stock === null ? null : ['count' => $stock['lowStock'], 'href' => route('inventory.stock-review', absolute: false)],
             'staffOnShift' => $onShift === null ? null : ['count' => $onShift, 'href' => route('hr.roster.index', absolute: false)],
             'notReady' => $notReady === null ? null : ['count' => $notReady, 'href' => route('registration.index', absolute: false)],
         ];
+    }
+
+    /**
+     * "Branch money and stock" (CA Supervisor and anyone else with these pages): this branch's cash difference so far this month, the
+     * items to order (at or below their reorder level and not already on order, the one stock rule for the home: Branch watch has no
+     * separate low stock figure) and the batches that expire soon, each behind the permission its own page needs, for the active
+     * branch only. A sales target is not here: the only page that shows a branch target needs `sales_targets.manage.organisation`.
+     * Null when the person may open none of the three.
+     *
+     * @return array{cash: array{month: string, text: string, direction: string, days: int, notCounted: int, href: string}|null, reorder: array{count: int, href: string}|null, expiring: array{count: int, windowDays: int, href: string}|null}|null
+     */
+    public function money(User $actor): ?array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        if ($branch === null) {
+            return null;
+        }
+        $cash = null;
+        if ($actor->canAny(['payments.reconcile.branch', 'payments.cash_closing.view.branch'])) {
+            $month = $this->closings->month($actor, null);
+            $difference = (int) $month['summary']['differenceSen'];
+            $cash = [
+                'month' => CarbonImmutable::createFromFormat('!Y-m', (string) $month['month'], $branch->timezone)->format('F Y'),
+                'text' => $difference === 0 ? 'No difference' : SpaceDisplay::rm(abs($difference)).($difference < 0 ? ' short' : ' over'),
+                'direction' => $difference === 0 ? 'none' : ($difference < 0 ? 'short' : 'over'),
+                'days' => count(array_filter((array) $month['rows'], static fn (array $r): bool => ($r['differenceSen'] ?? 0) !== 0 && $r['differenceSen'] !== null)),
+                'notCounted' => (int) $month['summary']['notCounted'],
+                'href' => route('cash-closings.month', absolute: false),
+            ];
+        }
+        $reorder = $this->stock->reorderNeeded($actor);
+        $watch = $this->pharmacy->stockWatch($actor);
+        $out = [
+            'cash' => $cash,
+            'reorder' => $reorder === null ? null : ['count' => $reorder['total'], 'href' => route('inventory.reorder-suggestions', absolute: false)],
+            'expiring' => $watch === null ? null : ['count' => $watch['expiring'], 'windowDays' => $watch['windowDays'], 'href' => route('inventory.stock-review', absolute: false)],
+        ];
+
+        return $out['cash'] === null && $out['reorder'] === null && $out['expiring'] === null ? null : $out;
     }
 }
