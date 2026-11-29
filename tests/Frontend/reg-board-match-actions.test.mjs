@@ -54,3 +54,17 @@ test('the Queue board table is untouched by this work', () => {
     );
     assert.match(table, /label: 'Call In',/);
 });
+
+test('the wait chip does not repeat Waiting, the row word is sentence case and the Panel note wraps (Daniel, 29 Nov)', () => {
+    assert.match(
+        rows,
+        /row\.statusLabel === 'Waiting'\s*\?\s*row\.durationLabel\.replace\(\/\^Waiting\\s\+\/, ''\)/,
+    );
+    assert.match(rows, />\{\{ durationChip\(row\)/);
+    assert.match(rows, /row\.statusLabel === 'Serving Now' \? 'Serving now'/);
+    assert.match(rows, />\{\{ statusWord\(row\) \}\}</);
+    assert.match(
+        rows,
+        /line-clamp-2 text-\[11\.5px\] break-words text-muted-foreground"\s*:title="row\.panelNote"/,
+    );
+});

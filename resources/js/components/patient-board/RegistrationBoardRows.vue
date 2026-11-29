@@ -237,6 +237,14 @@ const statusClass = (tone: PatientBoardRow['statusTone']) =>
         cancelled: 'text-muted-foreground',
         removed: 'text-muted-foreground',
     })[tone];
+// The status word already says Waiting, so the wait chip beside it shows only the time ("1 hr 14 min").
+const durationChip = (row: PatientBoardRow) =>
+    row.statusLabel === 'Waiting'
+        ? row.durationLabel.replace(/^Waiting\s+/, '')
+        : row.durationLabel;
+// Sentence case for the row word (the tab names are for the owner to decide).
+const statusWord = (row: PatientBoardRow) =>
+    row.statusLabel === 'Serving Now' ? 'Serving now' : row.statusLabel;
 // Q-1: the waiting-time chip turns amber, then red, past the fixed limits.
 const durationClass = (tone: WaitingTone) =>
     ({
@@ -346,7 +354,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 <span
                                     class="inline-flex items-center text-[13px] font-medium"
                                     :class="statusClass(row.statusTone)"
-                                    >{{ row.statusLabel }}</span
+                                    >{{ statusWord(row) }}</span
                                 >
                                 <span
                                     v-if="row.priority === 'urgent'"
@@ -358,7 +366,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     class="inline-flex rounded-full px-2 py-0.5 text-[11.5px] tabular-nums"
                                     :class="durationClass(rowWaitingTone(row))"
                                     :data-waiting-tone="rowWaitingTone(row)"
-                                    >{{ row.durationLabel
+                                    >{{ durationChip(row)
                                     }}<span class="sr-only">
                                         ({{
                                             waitingToneDescription(
@@ -404,7 +412,8 @@ const triageTextClass = (zone: TriageZone | null) =>
                             }}</span>
                             <span
                                 v-if="row.panelNote"
-                                class="block truncate text-[11.5px] text-muted-foreground"
+                                class="line-clamp-2 block text-[11.5px] break-words text-muted-foreground"
+                                :title="row.panelNote"
                                 >{{ row.panelNote }}</span
                             >
                         </td>
