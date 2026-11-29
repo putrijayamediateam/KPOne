@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft, Info, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
@@ -168,6 +168,64 @@ const show = () => {
         },
     );
 };
+
+// ---- Period shortcuts: fill the dates and show, using the same Show request ----
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+const periodShortcuts = computed(() => {
+    const today = props.report.filters.today;
+    const [y, m] = today.split('-').map(Number);
+    const monthStart = isoDay(new Date(Date.UTC(y, m - 1, 1)));
+    const lastMonthStart = isoDay(new Date(Date.UTC(y, m - 2, 1)));
+    const lastMonthEnd = isoDay(new Date(Date.UTC(y, m - 1, 0)));
+    const thirty = isoDay(
+        new Date(Date.parse(`${today}T00:00:00Z`) - 29 * 86_400_000),
+    );
+
+    return [
+        { label: 'This month', from: monthStart, to: today },
+        { label: 'Last month', from: lastMonthStart, to: lastMonthEnd },
+        { label: 'Last 30 days', from: thirty, to: today },
+    ];
+});
+const applyShortcut = (period: { from: string; to: string }) => {
+    from.value = period.from;
+    to.value = period.to;
+    show();
+};
+
+// ---- Related pages: only those this person may already open ----
+const inertia = usePage();
+const can = (permission: string) =>
+    inertia.props.auth.permissions.includes(permission);
+const relatedLinks = computed(() =>
+    [
+        {
+            label: 'Stock review',
+            href: '/inventory/stock-review',
+            permission: 'inventory.view.branch',
+        },
+        {
+            label: 'Stock health',
+            href: '/inventory/stock-health',
+            permission: 'inventory.view.branch',
+        },
+        {
+            label: 'Reorder suggestions',
+            href: '/inventory/reorder-suggestions',
+            permission: 'inventory.view.branch',
+        },
+        {
+            label: 'Supplier invoices',
+            href: '/inventory/supplier-invoices',
+            permission: 'inventory.view.branch',
+        },
+        {
+            label: 'Medicine sales',
+            href: '/inventory/medicine-sales',
+            permission: 'inventory.medicine_sales.view.organisation',
+        },
+    ].filter((link) => can(link.permission)),
+);
 
 // ---- STK-29: monthly journal summary download ----
 const monthNames = [
@@ -409,6 +467,33 @@ const lossHelp: Record<string, string> = {
 
         <div class="flex flex-col gap-4 xl:flex-row xl:items-start">
             <div class="flex min-w-0 flex-1 flex-col gap-4">
+                <div
+                    class="flex min-w-0 flex-wrap items-center gap-2"
+                    role="group"
+                    aria-label="Period shortcuts"
+                    data-testid="valuation-period-shortcuts"
+                >
+                    <button
+                        v-for="period in periodShortcuts"
+                        :key="period.label"
+                        type="button"
+                        class="inline-flex h-11 items-center justify-center rounded-full border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:h-9"
+                        :class="
+                            period.from === report.filters.from &&
+                            period.to === report.filters.to
+                                ? 'border-primary bg-muted'
+                                : ''
+                        "
+                        :aria-pressed="
+                            period.from === report.filters.from &&
+                            period.to === report.filters.to
+                        "
+                        :disabled="busy"
+                        @click="applyShortcut(period)"
+                    >
+                        {{ period.label }}
+                    </button>
+                </div>
                 <form
                     class="flex min-w-0 flex-wrap items-start gap-2"
                     aria-label="Report filters"
@@ -1149,7 +1234,7 @@ const lossHelp: Record<string, string> = {
                     </div>
                 </section>
             </div>
-            <aside class="xl:w-[300px] xl:flex-none">
+            <aside class="flex flex-col gap-4 xl:w-[300px] xl:flex-none">
                 <!-- STK-29: the monthly journal summary CSV, only for one calendar month. -->
                 <div
                     class="flex min-w-0 flex-col gap-1.5 rounded-[14px] border bg-card p-4 shadow-card"
@@ -1202,6 +1287,22 @@ const lossHelp: Record<string, string> = {
                     </p>
                     <p role="status" class="sr-only">{{ journalDone }}</p>
                 </div>
+                <nav
+                    v-if="relatedLinks.length"
+                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-4 shadow-card"
+                    aria-label="Related"
+                    data-testid="valuation-related"
+                >
+                    <h2 class="mb-1 text-sm font-semibold">Related</h2>
+                    <ActionLink
+                        v-for="link in relatedLinks"
+                        :key="link.href"
+                        :href="link.href"
+                        variant="ghost"
+                        class="-ml-3 min-h-11 justify-start lg:min-h-9"
+                        >{{ link.label }}</ActionLink
+                    >
+                </nav>
             </aside>
         </div>
     </PageFrame>
