@@ -47,14 +47,14 @@ const toggle = () => {
             :description="`${branch.name} · These settings apply to this branch only.`"
         />
         <section
-            class="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm sm:flex-row sm:items-start sm:justify-between"
+            class="flex flex-col gap-3 rounded-xl border bg-card p-4 text-sm shadow-card sm:min-h-19 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5"
             data-testid="doctor-check-setting"
         >
             <div class="min-w-0">
-                <h2 id="doctor-check-label" class="font-medium">
+                <h2 id="doctor-check-label" class="font-semibold">
                     Doctor checks prepared medicine before payment
                 </h2>
-                <p id="doctor-check-help" class="text-muted-foreground">
+                <p id="doctor-check-help" class="mt-0.5 text-muted-foreground">
                     When on, the CA sends each consultation case to the
                     attending doctor, who verifies it before the visit goes to
                     billing. Stock is taken out when the doctor verifies. OTC

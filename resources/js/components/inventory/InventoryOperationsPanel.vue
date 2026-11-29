@@ -1202,8 +1202,15 @@ const saveReorder = () =>
                     <form
                         v-if="canPurchase(row, 'receive')"
                         class="space-y-2"
+                        :aria-labelledby="`quick-receipt-${row.publicId}`"
                         @submit.prevent="confirmPurchaseOrderReceipt(row)"
                     >
+                        <h4
+                            :id="`quick-receipt-${row.publicId}`"
+                            class="text-sm font-semibold"
+                        >
+                            Quick receipt
+                        </h4>
                         <label class="grid gap-1 text-sm"
                             >Delivery note or supplier invoice reference
                             (required)
