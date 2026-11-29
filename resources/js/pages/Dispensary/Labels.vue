@@ -40,6 +40,14 @@ const props = defineProps<{
     }>;
 }>();
 const canPrint = computed(() => props.labelCanPrint !== false);
+// CL3 (Daniel): the latest 10 prints first; the server sends at most 30.
+const PRINT_LOG_SHOWN = 10;
+const allPrints = ref(false);
+const shownPrintLog = computed(() =>
+    allPrints.value
+        ? (props.labelPrintLog ?? [])
+        : (props.labelPrintLog ?? []).slice(0, PRINT_LOG_SHOWN),
+);
 const page = usePage();
 const batchNotes = computed(() => props.labelBatchNotes ?? []);
 const reprinted = ref<string[]>([...(props.labelReprints ?? [])]);
@@ -319,7 +327,7 @@ const printLabels = async () => {
                     browser menu is not logged.
                 </p>
                 <ul v-if="labelPrintLog?.length">
-                    <li v-for="(row, n) in labelPrintLog" :key="n">
+                    <li v-for="(row, n) in shownPrintLog" :key="n">
                         <span class="font-medium">{{ row.name }}</span>
                         <span v-if="row.printNumber > 1" class="reprint-chip"
                             >REPRINT {{ row.printNumber - 1 }}</span
@@ -329,22 +337,30 @@ const printLabels = async () => {
                         >
                     </li>
                 </ul>
-                <p v-else class="muted">Not printed yet.</p>
+                <button
+                    v-if="(labelPrintLog?.length ?? 0) > PRINT_LOG_SHOWN"
+                    type="button"
+                    class="show-all"
+                    :aria-expanded="allPrints"
+                    data-testid="label-print-log-toggle"
+                    @click="allPrints = !allPrints"
+                >
+                    {{
+                        allPrints
+                            ? 'Show fewer'
+                            : `Show all (${labelPrintLog?.length})`
+                    }}
+                </button>
+                <p v-if="!labelPrintLog?.length" class="muted">
+                    Not printed yet.
+                </p>
             </section>
         </template>
     </main>
 </template>
 
 <style scoped>
-/* CL3: the screen-only info cards under the labels, in the page's card look. */
-.info-card {
-    box-sizing: border-box;
-    padding: 16px 20px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--card);
-    box-shadow: var(--shadow-card);
-}
+/* CL3: the screen-only info cards under the labels; the card look itself comes from the .print-toolbar screen rule. */
 .info-card h2 {
     margin: 0 0 6px;
     font-size: 15px;
@@ -370,6 +386,27 @@ const printLabels = async () => {
 .info-card .muted {
     color: var(--muted-foreground);
     font-size: 12.5px;
+}
+.info-card .show-all {
+    margin-top: 8px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.info-card .show-all:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+@media screen and (max-width: 1023.98px) {
+    .info-card .show-all {
+        min-height: 44px;
+    }
 }
 .info-card .reprint-chip {
     margin-left: 6px;
