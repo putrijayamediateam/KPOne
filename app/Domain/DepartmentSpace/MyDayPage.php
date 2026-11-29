@@ -32,6 +32,7 @@ final class MyDayPage
         private RoleHomeClinic $clinicHome,
         private RoleHomeStore $storeHome,
         private RoleHomeHr $hrHome,
+        private DirectorHome $directorHome,
         private RoleHomeTotals $totalsHome,
         private RoleHomeSupplierBills $billsHome,
     ) {}
@@ -73,6 +74,7 @@ final class MyDayPage
             'clinicHome' => $this->clinicHome->for($actor),
             'storeHome' => $this->storeHome->for($actor),
             'hrHome' => $this->hrHome->for($actor),
+            'directorHome' => $this->directorHome->for($actor),
             'totalsHome' => $this->totalsHome->for($actor),
             'billsHome' => $this->billsHome->for($actor),
             'desk' => $this->desk($actor),
