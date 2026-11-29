@@ -159,7 +159,16 @@ test('Actual Little Shield saved preview escapes text and retains steps and post
         },
     };
     const html = await renderToString(
-        createSSRApp({ render: () => h(module.exports.default, { revision }) }),
+        createSSRApp({
+            render: () =>
+                h(module.exports.default, {
+                    revision,
+                    branches: [
+                        { id: 1, name: 'Cheras' },
+                        { id: 3, name: 'Puchong' },
+                    ],
+                }),
+        }),
     );
     assert.match(html, /&lt;script&gt;unsafe&lt;\/script&gt;/);
     assert.match(html, /&lt;img onerror=unsafe&gt;/);
@@ -172,7 +181,8 @@ test('Actual Little Shield saved preview escapes text and retains steps and post
         html.indexOf('synthetic-second/image') <
             html.indexOf('synthetic-first/image'),
     );
-    assert.match(html, /1, 3/);
+    assert.match(html, /Saved coverage branches: Cheras, Puchong/);
+    assert.doesNotMatch(html, /branch ids/);
 });
 
 test('Little Shield active language is visibly selected and Title is a bounded single-line input', () => {
