@@ -380,8 +380,8 @@ export function useRosterPage(props: RosterProps) {
             },
             discard: {
                 title: 'Discard this draft?',
-                description:
-                    'The draft and its changes are removed from the plan. The approved week, if any, stays.',
+                // Names the branch and week being discarded (owner-approved wording, 28 Nov 2026).
+                description: `The draft for ${p?.branch.name ?? 'this branch'}, ${props.roster.week.label}, and its changes are removed from the plan. The approved week, if any, stays.`,
                 confirm: 'Discard draft',
                 busy: 'Discarding…',
             },
