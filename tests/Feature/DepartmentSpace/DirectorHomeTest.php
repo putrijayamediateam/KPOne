@@ -34,6 +34,9 @@ class DirectorHomeTest extends VisitTestCase
         $this->assertNull($home['need']['percent']);
         $this->assertSame(['new' => 0, 'returning' => 0], array_intersect_key($home['mix'], ['new' => 1, 'returning' => 1]));
         $this->assertSame('RM 0.00', $home['panel']['stillText']);
+        $this->assertSame('RM 0.00', $home['panel']['claimsText']);
+        $this->assertSame('RM 0.00', $home['panel']['unclaimedText']);
+        $this->assertSame(0, $home['panel']['claimsPercent']);
     }
 
     public function test_first_ever_visit_is_new_and_an_earlier_visit_makes_returning(): void

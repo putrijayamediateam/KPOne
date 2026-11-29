@@ -537,6 +537,15 @@ const greetingText = computed(() =>
             <DirectorDashboard
                 v-if="directorHome"
                 :home="directorHome"
+                :name="page.props.auth.user?.name ?? ''"
+                :approvals="
+                    desk
+                        ? {
+                              total: desk.total,
+                              href: desk.sources[0]?.href ?? null,
+                          }
+                        : null
+                "
                 :timezone="today.time?.timezone ?? null"
             />
             <template v-if="!directorHome">
@@ -941,9 +950,7 @@ const greetingText = computed(() =>
                                                 v-if="b.averageWait !== null"
                                             >
                                                 · average wait
-                                                {{
-                                                    b.averageWait
-                                                }}
+                                                {{ b.averageWait }}
                                                 min</template
                                             ></span
                                         >

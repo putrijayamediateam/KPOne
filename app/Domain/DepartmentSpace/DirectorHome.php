@@ -73,11 +73,16 @@ final class DirectorHome
         $newTotal = array_sum(array_column($mix, 'new'));
         $returningTotal = array_sum(array_column($mix, 'returning'));
 
-        $panel = ['stillSen' => 0, 'over90Sen' => 0];
+        $panel = ['claimsSen' => 0, 'unclaimedSen' => 0, 'over90Sen' => 0];
+        $panelRows = [];
         foreach ($selected as $b) {
             $t = $this->panel->totals($org, $b);
-            $panel['stillSen'] += $t['awaitingDecisionSen'] + $t['acceptedOutstandingSen'] + $t['unclaimedSen'];
-            $panel['over90Sen'] += $t['awaitingDecisionOver90Sen'] + $t['acceptedOutstandingOver90Sen'] + $t['unclaimedOver90Sen'];
+            $open = $t['awaitingDecisionSen'] + $t['acceptedOutstandingSen'];
+            $over = $t['awaitingDecisionOver90Sen'] + $t['acceptedOutstandingOver90Sen'] + $t['unclaimedOver90Sen'];
+            $panel['claimsSen'] += $open;
+            $panel['unclaimedSen'] += $t['unclaimedSen'];
+            $panel['over90Sen'] += $over;
+            $panelRows[] = ['name' => $b->name, 'openText' => SpaceDisplay::rm($open), 'unclaimedText' => SpaceDisplay::rm($t['unclaimedSen']), 'over90Text' => SpaceDisplay::rm($over)];
         }
 
         return [
@@ -91,7 +96,7 @@ final class DirectorHome
             'intraday' => $period === 'day' ? $this->intraday($org, $selected) : null,
             'need' => $this->need($actor, $org, $selected),
             'mix' => ['new' => $newTotal, 'returning' => $returningTotal, 'branches' => $mix],
-            'panel' => ['stillText' => SpaceDisplay::rm($panel['stillSen']), 'over90Text' => $panel['over90Sen'] > 0 ? SpaceDisplay::rm($panel['over90Sen']) : null, 'href' => $actor->can('reports.panel_summary.view.branch') ? route('reports.panel-summary.index', absolute: false) : null],
+            'panel' => ['stillText' => SpaceDisplay::rm($panel['claimsSen'] + $panel['unclaimedSen']), 'claimsText' => SpaceDisplay::rm($panel['claimsSen']), 'unclaimedText' => SpaceDisplay::rm($panel['unclaimedSen']), 'claimsPercent' => ($panel['claimsSen'] + $panel['unclaimedSen']) > 0 ? (int) round($panel['claimsSen'] * 100 / ($panel['claimsSen'] + $panel['unclaimedSen'])) : 0, 'rows' => $panelRows, 'over90Text' => $panel['over90Sen'] > 0 ? SpaceDisplay::rm($panel['over90Sen']) : null, 'href' => $actor->can('reports.panel_summary.view.branch') ? route('reports.panel-summary.index', absolute: false) : null],
             'cards' => $all->map(fn (Branch $b): array => $this->card($org, $b, $period))->values()->all(),
             'links' => $this->links($actor),
         ];
