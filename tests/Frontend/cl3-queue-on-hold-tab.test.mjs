@@ -28,3 +28,22 @@ test('the Serving Now tab and its list are unchanged (held consultations still a
         /if \(activeTab\.value === 'serving'\) \{\s*return live\.value\.serving;\s*\}/,
     );
 });
+
+test('"visible entries" is singular for one entry', () => {
+    assert.match(page, /boardRows\.length === 1 \? 'entry' : 'entries'/);
+});
+
+test('Call next is not offered on the On Hold tab, which says why, and Resume points to the consultation page', () => {
+    assert.match(
+        page,
+        /<div v-if="activeTab !== 'held'">\s*<CallNextControl\s+v-if="live\.callNext"/,
+    );
+    assert.match(
+        page,
+        /Call next is not offered on this tab\. Choose Waiting to\s+call the next patient\./,
+    );
+    assert.match(
+        page,
+        /Resume a held consultation from its consultation\s+page\./,
+    );
+});

@@ -895,12 +895,22 @@ onBeforeUnmount(() => {
                         class="flex flex-col gap-2 px-3 py-2 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between"
                     >
                         <span class="flex gap-3"
-                            ><span>{{ boardRows.length }} visible entries</span
+                            ><span
+                                >{{ boardRows.length }} visible
+                                {{
+                                    boardRows.length === 1 ? 'entry' : 'entries'
+                                }}</span
                             ><span>{{
                                 live.scope === 'own'
                                     ? 'Clinician scope'
                                     : 'Branch scope'
                             }}</span></span
+                        >
+                        <span
+                            v-if="activeTab === 'held'"
+                            data-testid="held-resume-note"
+                            >Resume a held consultation from its consultation
+                            page.</span
                         >
                     </div>
                     <Button
@@ -1045,14 +1055,24 @@ onBeforeUnmount(() => {
                             {{ option.label }}
                         </button>
                     </div>
-                    <CallNextControl
-                        v-if="live.callNext"
-                        :block="live.callNext"
-                        :branch-id="live.branch.id"
-                        :busy="busyKey !== null"
-                        :refresh="refreshBoard"
-                        @processing="busyKey = $event ? 'call-next' : null"
-                    />
+                    <div v-if="activeTab !== 'held'">
+                        <CallNextControl
+                            v-if="live.callNext"
+                            :block="live.callNext"
+                            :branch-id="live.branch.id"
+                            :busy="busyKey !== null"
+                            :refresh="refreshBoard"
+                            @processing="busyKey = $event ? 'call-next' : null"
+                        />
+                    </div>
+                    <p
+                        v-else
+                        class="text-[13px] text-muted-foreground"
+                        data-testid="held-call-next-note"
+                    >
+                        Call next is not offered on this tab. Choose Waiting to
+                        call the next patient.
+                    </p>
                 </div>
             </aside>
         </div>
