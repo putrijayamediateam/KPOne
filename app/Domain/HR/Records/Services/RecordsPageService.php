@@ -29,6 +29,9 @@ use Illuminate\Support\Facades\DB;
  */
 final class RecordsPageService
 {
+    /** The most people the list beside a staff file carries; the open file is always among them. */
+    private const STAFF_LIST_CAP = 100;
+
     public const PROBATION_ALERT_DAYS = 14;
 
     public function __construct(private RecordSupport $support, private PayslipService $payslips) {}
@@ -85,6 +88,8 @@ final class RecordsPageService
             'workers' => Worker::query()->where('organisation_id', $worker->organisation_id)->whereKeyNot($worker->id)->with('user')->get()
                 ->map(fn (Worker $w): array => ['id' => $w->public_id, 'name' => $w->name()])->sortBy('name')->values()->all(),
             'worker' => [...$this->header($worker, $periods, $today), 'lockVersion' => $worker->lock_version],
+            // Stage 3: the staff list beside the file (same people as the Staff files tab; names, role and status only).
+            'staffList' => $this->staffList($worker, $today),
             // HR-15a: a locum file's KPOne sign-in (none, asked for, or linked).
             'signIn' => $worker->kind === 'locum' ? LocumSignIns::stateFor($worker, JobApplicationService::zone((int) $worker->organisation_id)) : null,
             'attention' => $this->attention($periods, $waiting !== null, $corrections->isNotEmpty(), $today),
@@ -168,6 +173,37 @@ final class RecordsPageService
                 'decisionLabel' => $c->decision_reason === null ? null : (RecordCorrectionService::REJECT_REASONS[$c->decision_reason] ?? $c->decision_reason),
                 'askedAt' => $c->created_at->toIso8601String(), 'lockVersion' => $c->lock_version,
             ])->values()->all(),
+        ];
+    }
+
+    /**
+     * The list beside one staff file: everyone with a staff file in the organisation, by name, with role and status in
+     * words. Read only and capped; the open file is always included. Same people as the Staff files tab.
+     *
+     * @return array{rows: array<int, array<string, mixed>>, total: int, capped: bool}
+     */
+    private function staffList(Worker $current, CarbonImmutable $today): array
+    {
+        $workers = Worker::query()->where('organisation_id', $current->organisation_id)->with('user.roles')->get()
+            ->sortBy(fn (Worker $w): string => mb_strtolower($w->name()))->values();
+        $total = $workers->count();
+        $shown = $workers->take(self::STAFF_LIST_CAP);
+        if ($total > self::STAFF_LIST_CAP && ! $shown->contains('id', $current->id)) {
+            $shown = $shown->push($current);
+        }
+        $periods = EmploymentPeriod::query()->whereIn('worker_id', $shown->pluck('id')->all())->orderByDesc('starts_on')->get()->groupBy('worker_id');
+
+        return [
+            'rows' => $shown->map(function (Worker $w) use ($periods, $today): array {
+                /** @var Collection<int, EmploymentPeriod> $own */
+                $own = $periods->get($w->id, collect());
+                $header = $this->header($w, $own, $today);
+
+                return ['id' => $header['id'], 'name' => $header['name'], 'kind' => $header['kind'], 'role' => $header['role'],
+                    'status' => $header['status'], 'statusLabel' => $header['statusLabel']];
+            })->values()->all(),
+            'total' => $total,
+            'capped' => $total > self::STAFF_LIST_CAP,
         ];
     }
 
