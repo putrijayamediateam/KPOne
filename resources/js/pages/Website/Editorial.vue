@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import EditorialDraftPreview from '@/components/website/EditorialDraftPreview.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
+import { formatDateTime } from '@/lib/presentation';
 import type {
     EditorialContent,
     EditorialRevision,
@@ -278,7 +279,12 @@ const inputClass =
                             v-model="filters.archived"
                             type="checkbox"
                         />Show archived</label
-                    ><Button type="submit">Apply filters</Button>
+                    ><Button
+                        type="submit"
+                        variant="outline"
+                        class="w-full sm:w-auto"
+                        >Apply filters</Button
+                    >
                 </form>
                 <p
                     v-if="!page.items.length"
@@ -804,7 +810,7 @@ const inputClass =
                             >
                                 {{ revision.language.toUpperCase() }} · revision
                                 {{ revision.number }} ·
-                                {{ revision.createdAt }} UTC</button
+                                {{ formatDateTime(revision.createdAt) }}</button
                             ><Button
                                 v-if="selected"
                                 variant="outline"
