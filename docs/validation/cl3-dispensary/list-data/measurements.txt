@@ -1,5 +1,5 @@
-list-1440-light: overflow 0px; details "Visit Consultation Allergies None known Items Omeprazole 20 mg × 14 capsule · Gaviscon suspension 150 ml × 1 bottle · Domperidone 10 mg × 10 tablet · Paracetamol 500 mg × 10 tablet · Simethicone 40 mg × 10 tablet"; errors none
+list-1440-light: overflow 0px; details "Visit Consultation Allergies Allergy: Synthetic penicillin Items Omeprazole 20 mg × 14 capsule · Gaviscon suspension 150 ml × 1 bottle · Domperidone 10 mg × 10 tablet · Paracetamol 500 mg × 10 tablet · Simethicone 40 mg × 10 tablet"; errors none
 list filter otc: rows 0
-list-1440-dark: overflow 0px; details "Visit Consultation Allergies None known Items Omeprazole 20 mg × 14 capsule · Gaviscon suspension 150 ml × 1 bottle · Domperidone 10 mg × 10 tablet · Paracetamol 500 mg × 10 tablet · Simethicone 40 mg × 10 tablet"; errors none
-list-390-light: overflow 0px; details "DetailsVisitConsultationAllergiesNone knownItemsOmeprazole 20 mg × 14 capsule · Gaviscon suspension 150 ml × 1 bottle · Domperidone 10 mg × 10 tablet · Paracetamol 500 mg × 10 tablet · Simethicone 40 mg × 10 tablet"; errors none
+list-1440-dark: overflow 0px; details "Visit Consultation Allergies Allergy: Synthetic penicillin Items Omeprazole 20 mg × 14 capsule · Gaviscon suspension 150 ml × 1 bottle · Domperidone 10 mg × 10 tablet · Paracetamol 500 mg × 10 tablet · Simethicone 40 mg × 10 tablet"; errors none
+list-390-light: overflow 0px; details "DetailsVisitConsultationAllergiesAllergy: Synthetic penicillinItemsOmeprazole 20 mg × 14 capsule · Gaviscon suspension 150 ml × 1 bottle · Domperidone 10 mg × 10 tablet · Paracetamol 500 mg × 10 tablet · Simethicone 40 mg × 10 tablet"; errors none
 doctor-checks-390 as abelardo25@kpone.test
