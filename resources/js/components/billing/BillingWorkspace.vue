@@ -480,9 +480,34 @@ const reverse = (receipt: Receipt) =>
             "
             data-testid="billing-columns"
         >
-            <aside v-if="!manage" class="grid min-w-0 gap-3">
-                <section class="overflow-hidden rounded-xl border bg-card">
-                    <div class="flex items-start gap-3 p-4">
+            <!-- At 390 px the patient name comes first, then Due now and Payment method (the right column), then Bill to and the notes. -->
+            <section
+                v-if="!manage"
+                class="overflow-hidden rounded-xl border bg-card lg:hidden"
+                data-testid="billing-patient-phone"
+            >
+                <div class="flex items-start gap-3 p-4">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-sm font-semibold break-words">
+                            {{ billing.patient.name }}
+                        </p>
+                        <div class="mt-1 text-xs text-muted-foreground">
+                            {{ billing.patient.patientNumber }}
+                        </div>
+                    </div>
+                    <ActionLink
+                        v-if="billing.patient.profileUrl"
+                        :href="billing.patient.profileUrl"
+                        variant="outline"
+                        >View profile</ActionLink
+                    >
+                </div>
+            </section>
+            <aside v-if="!manage" class="grid min-w-0 gap-3 max-lg:order-2">
+                <section
+                    class="overflow-hidden rounded-xl border bg-card max-lg:[&>div:first-child+div]:border-t-0"
+                >
+                    <div class="flex items-start gap-3 p-4 max-lg:hidden">
                         <div
                             class="flex h-14 w-12 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
                         >
@@ -626,7 +651,7 @@ const reverse = (receipt: Receipt) =>
             </aside>
             <section
                 v-if="!manage"
-                class="min-w-0 overflow-hidden rounded-xl border bg-card"
+                class="min-w-0 overflow-hidden rounded-xl border bg-card max-lg:order-3"
             >
                 <div
                     class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-1"
@@ -764,7 +789,7 @@ const reverse = (receipt: Receipt) =>
                 </div>
             </section>
             <aside
-                class="min-w-0 rounded-xl border bg-card p-4"
+                class="min-w-0 rounded-xl border bg-card p-4 max-lg:order-1 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0"
                 :class="
                     manage
                         ? 'space-y-3 xl:flow-root xl:[&>*:not([data-testid=billing-financial-summary])]:ml-[324px]'
@@ -774,7 +799,7 @@ const reverse = (receipt: Receipt) =>
             >
                 <!-- CL3 (demo ManagePayments): on Manage payments the patient and the summary sit in a left column from xl. -->
                 <div
-                    class="min-w-0 space-y-3"
+                    class="min-w-0 space-y-3 max-lg:contents"
                     :class="manage && 'xl:float-left xl:w-[300px]'"
                     data-testid="billing-financial-summary"
                 >
@@ -817,7 +842,7 @@ const reverse = (receipt: Receipt) =>
                     <template v-if="billing.invoice"
                         ><div
                             v-if="!manage"
-                            class="border-b pb-3"
+                            class="border-b pb-3 max-lg:-order-2"
                             data-testid="billing-due-now-hero"
                         >
                             <p class="text-[13px] text-muted-foreground">
@@ -975,7 +1000,7 @@ const reverse = (receipt: Receipt) =>
                             billing.can.panelPropose ||
                             billing.can.deferPropose)
                     "
-                    class="space-y-2 rounded-[10px] bg-card-quiet p-3"
+                    class="space-y-2 rounded-[10px] bg-card-quiet p-3 max-lg:-order-1"
                     aria-labelledby="billing-pay-with-heading"
                     data-testid="billing-pay-with"
                 >
@@ -1000,13 +1025,17 @@ const reverse = (receipt: Receipt) =>
                             class="!h-auto min-h-11 rounded-[10px] border px-2 py-2 text-[13px] leading-tight font-medium break-words lg:min-h-9"
                             :class="
                                 form.method === method.code
-                                    ? 'border-primary bg-primary/10 text-link'
+                                    ? 'border-2 border-primary bg-primary/10 font-semibold text-link'
                                     : 'border-input bg-card text-foreground hover:bg-muted'
                             "
                             :disabled="busy"
                             @click="form.method = method.code"
                         >
-                            {{ method.name }}
+                            <Check
+                                v-if="form.method === method.code"
+                                class="mr-1 inline size-3.5 align-text-bottom"
+                                aria-hidden="true"
+                            />{{ method.name }}
                         </button>
                     </div>
                     <Button

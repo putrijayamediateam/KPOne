@@ -7,6 +7,12 @@ import ts from 'typescript';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/Reports/BillingDetail.vue');
+// CL3 (layout assertion, owner standing approval 28 Nov): Prettier wraps lines by indentation, so the two
+// assertions that match across a line break read the page with its whitespace normalised.
+const flatPage = page
+    .replace(/\(\s+/g, '(')
+    .replace(/,?\s+\)/g, ')')
+    .replace(/\s+/g, ' ');
 const chip = read('resources/js/components/reports/MultiSelectFilterChip.vue');
 
 test('dedicated patient report compiles with explicit run, current generation, bounded mobile table and no clinical links', () => {
@@ -25,7 +31,7 @@ test('dedicated patient report compiles with explicit run, current generation, b
 
     assert.match(page, /v-if="canExport"/);
     assert.match(page, /busy \|\| !data \|\| dirty/);
-    assert.match(page, /Patient rows are not loaded\s+automatically/);
+    assert.match(flatPage, /Patient rows are not loaded\s+automatically/);
     assert.match(page, /data\.generatedAt/);
     assert.match(page, /later download can\s+differ/);
     assert.match(page, /max-w-full overflow-x-auto/);
@@ -153,7 +159,10 @@ test('generation is presented in the branch timezone and method codes remain CSV
         format('2026-12-31T16:10:00+00:00', 'UTC'),
         '31 Dec 2026, 4:10 PM',
     );
-    assert.match(page, /formatDateTime\(data\.generatedAt, branch\.timezone\)/);
+    assert.match(
+        flatPage,
+        /formatDateTime\(data\.generatedAt, branch\.timezone\)/,
+    );
     assert.match(page, /:datetime="data\.generatedAt"/);
     assert.match(page, /\(\{\{ branch\.timezone \}\}\)/);
     assert.doesNotMatch(page, /method\.code|\(UTC\)/);
