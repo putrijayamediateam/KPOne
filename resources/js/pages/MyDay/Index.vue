@@ -54,6 +54,24 @@ const props = defineProps<{
         averageWait: { minutes: number | null; samples: number } | null;
         cashYesterday: { status: string; text: string; href: string } | null;
     } | null;
+    clinicHome: {
+        scope: string;
+        branches: Array<{
+            name: string;
+            waiting: number;
+            withDoctor: number;
+            averageWait: number | null;
+            staffOnShift: number | null;
+        }>;
+        totals: {
+            waiting: number;
+            withDoctor: number;
+            averageWait: number | null;
+            staffOnShift: number | null;
+        };
+        queueHref: string | null;
+        rosterHref: string | null;
+    } | null;
     financeHome: {
         month: string;
         money: {
@@ -295,7 +313,11 @@ const moneyRows = computed(() => {
 // The Panel Officer's home: Panel work (counts), the Panel figures and the price changes waiting, each only when the server sent it.
 const financeGo = computed(() => {
     const f = props.financeHome;
-    if (!f) return [];
+
+    if (!f) {
+        return [];
+    }
+
     const seen = new Set(f.links.map((l) => l.href));
 
     return [...f.links, ...props.shortcuts.filter((s) => !seen.has(s.href))];
@@ -439,6 +461,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'branchMoney',
     'panelHome',
     'financeHome',
+    'clinicHome',
     'desk',
     'forYou',
     'room',
@@ -750,6 +773,96 @@ const greetingText = computed(() =>
                             />
                         </Link>
                     </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="
+                    clinicHome &&
+                    (clinicHome.scope === 'all' ||
+                        clinicHome.totals.staffOnShift !== null)
+                "
+                class="space-card shadow-card"
+                aria-labelledby="day-clinic"
+                data-test="day-clinic-now"
+            >
+                <h2 id="day-clinic">
+                    {{
+                        clinicHome.scope === 'all'
+                            ? 'Clinic overview, all branches'
+                            : (branchToday?.branchName ?? 'Branch') +
+                              ' right now'
+                    }}
+                </h2>
+                <ul class="space-list">
+                    <li v-if="clinicHome.scope === 'all'">
+                        <component
+                            :is="clinicHome.queueHref ? Link : 'div'"
+                            :href="clinicHome.queueHref ?? undefined"
+                            class="space-row"
+                        >
+                            <span class="space-row-text">
+                                <span class="space-row-main"
+                                    >Patients waiting</span
+                                >
+                                <span class="space-row-sub"
+                                    >{{ clinicHome.totals.withDoctor }} with a
+                                    doctor<template
+                                        v-if="
+                                            clinicHome.totals.averageWait !==
+                                            null
+                                        "
+                                    >
+                                        · average wait
+                                        {{ clinicHome.totals.averageWait }}
+                                        min</template
+                                    ></span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                clinicHome.totals.waiting
+                            }}</span>
+                        </component>
+                    </li>
+                    <li v-if="clinicHome.totals.staffOnShift !== null">
+                        <component
+                            :is="clinicHome.rosterHref ? Link : 'div'"
+                            :href="clinicHome.rosterHref ?? undefined"
+                            class="space-row"
+                        >
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Staff on shift now</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                clinicHome.totals.staffOnShift
+                            }}</span>
+                        </component>
+                    </li>
+                    <template v-if="clinicHome.scope === 'all'">
+                        <li v-for="b in clinicHome.branches" :key="b.name">
+                            <div class="space-row">
+                                <span class="space-row-text">
+                                    <span class="space-row-main">{{
+                                        b.name
+                                    }}</span>
+                                    <span class="space-row-sub"
+                                        >{{ b.withDoctor }} with a
+                                        doctor<template
+                                            v-if="b.averageWait !== null"
+                                        >
+                                            · average wait
+                                            {{ b.averageWait }} min</template
+                                        ></span
+                                    >
+                                </span>
+                                <span class="font-medium tabular-nums"
+                                    >{{ b.waiting }} waiting</span
+                                >
+                            </div>
+                        </li>
+                    </template>
                 </ul>
             </section>
 

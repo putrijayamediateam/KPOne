@@ -30,6 +30,7 @@ final class MyDayPage
         private ClinicianCredentialService $clinician,
         private RoleHomePanel $panelHome,
         private RoleHomeFinance $financeHome,
+        private RoleHomeClinic $clinicHome,
     ) {}
 
     /** @return array<string, mixed> */
@@ -71,6 +72,7 @@ final class MyDayPage
             'branchMoney' => $this->branchHome->money($actor),
             'panelHome' => $this->panelHome->for($actor),
             'financeHome' => $this->financeHome->for($actor),
+            'clinicHome' => $this->clinicHome->for($actor),
             'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
             'shortcuts' => $shortcuts,
