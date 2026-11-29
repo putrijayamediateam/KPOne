@@ -77,16 +77,17 @@ const loaded: Record<string, string> = {
     state: props.patient.address.state ?? '',
     country_code: props.patient.address.countryCode ?? '',
 };
-const changedLabels = computed(() =>
+const changes = computed(() =>
     Object.keys(fieldLabels)
-        .filter(
-            (key) =>
-                String(
-                    (form as unknown as Record<string, unknown>)[key] ?? '',
-                ) !== loaded[key],
-        )
-        .map((key) => fieldLabels[key]),
+        .map((key) => ({
+            key,
+            label: fieldLabels[key],
+            from: loaded[key],
+            to: String((form as unknown as Record<string, unknown>)[key] ?? ''),
+        }))
+        .filter((change) => change.to !== change.from),
 );
+// Undo all only puts the form back to the values the page loaded; it sends nothing and saves nothing.
 const undoAll = () => {
     form.reset();
     form.clearErrors();
@@ -131,11 +132,13 @@ const submit = () => {
             :eyebrow="patient.patientNumber"
             description="Identifiers are managed separately"
         />
-        <section
-            class="grid gap-0 rounded-[14px] border bg-card shadow-card md:grid-cols-2 md:divide-x"
+        <div
+            class="grid gap-4 md:grid-cols-2"
             data-testid="patient-edit-summary"
         >
-            <div class="space-y-2 p-5">
+            <section
+                class="space-y-2 rounded-[14px] border bg-card p-5 shadow-card"
+            >
                 <h2 class="text-[15px] font-semibold">Identifiers</h2>
                 <ul class="space-y-1 text-sm">
                     <li
@@ -167,27 +170,51 @@ const submit = () => {
                     class="inline-flex min-h-11 items-center text-sm font-medium text-link lg:min-h-0"
                     >Open patient page</Link
                 >
-            </div>
-            <div class="space-y-2 p-5" aria-live="polite">
+            </section>
+            <section
+                class="space-y-2 rounded-[14px] border bg-card p-5 shadow-card"
+                aria-live="polite"
+                data-testid="patient-edit-changes"
+            >
                 <h2 class="text-[15px] font-semibold">Changes</h2>
-                <p
-                    v-if="!changedLabels.length"
-                    class="text-sm text-muted-foreground"
-                >
+                <p v-if="!changes.length" class="text-sm text-muted-foreground">
                     No changes yet.
                 </p>
                 <template v-else>
                     <p class="text-sm">
-                        {{ changedLabels.length }}
-                        {{ changedLabels.length === 1 ? 'field' : 'fields' }}
-                        changed: {{ changedLabels.join(', ') }}.
+                        {{ changes.length }}
+                        {{ changes.length === 1 ? 'field' : 'fields' }}
+                        changed, not saved yet.
                     </p>
-                    <Button type="button" variant="outline" @click="undoAll"
+                    <ul class="space-y-1 text-sm">
+                        <li v-for="change in changes" :key="change.key">
+                            <span class="font-medium">{{ change.label }}</span>
+                            <span class="text-muted-foreground">
+                                changed from
+                            </span>
+                            <span class="break-words">{{
+                                change.from || 'empty'
+                            }}</span>
+                            <span class="text-muted-foreground"> to </span>
+                            <span class="break-words">{{
+                                change.to || 'empty'
+                            }}</span>
+                        </li>
+                    </ul>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 lg:min-h-9"
+                        @click="undoAll"
                         >Undo all</Button
                     >
+                    <p class="text-[13px] text-muted-foreground">
+                        Undo all only puts the form back as it was loaded.
+                        Nothing is saved.
+                    </p>
                 </template>
-            </div>
-        </section>
+            </section>
+        </div>
         <form class="space-y-5" @submit.prevent="submit">
             <PatientFormFields
                 :model="form"
