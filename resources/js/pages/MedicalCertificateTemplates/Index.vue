@@ -155,9 +155,6 @@ const selected = computed(() =>
                     System-controlled layout and plain-text wording. No editor,
                     uploads or price to patient.
                 </p>
-                <p class="text-sm [overflow-wrap:anywhere] whitespace-pre-wrap">
-                    {{ selected.wording }}
-                </p>
                 <h3 class="font-medium">Allowlisted fields</h3>
                 <ul class="flex flex-wrap gap-2">
                     <li
