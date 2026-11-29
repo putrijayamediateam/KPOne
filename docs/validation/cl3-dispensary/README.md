@@ -81,3 +81,8 @@ wait on each row, and the How it works panel with the Dispensary settings link. 
 Shot on `kpone_cl3_shots` as a synthetic CA after one recorded TV call to the dispensary. Shots in `case-data/`:
 age and queue number beside the KP number, the Pays row, the last TV call line with Call again, and Helpful info.
 `measurements.txt` records the shown facts. No overflow and no page errors.
+
+## Settings with server data (`feature/cl3-dispensary-settings-data`)
+
+Shot on `kpone_cl3_shots` as a synthetic CA Supervisor after one recorded switch change. Shots in `settings-data/`:
+the Last changed row, the who-can-change note and the link to waiting cases. No overflow and no page errors.
