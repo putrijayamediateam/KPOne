@@ -278,3 +278,11 @@ export const formatDayMonth = (value: string): string => {
 
     return match ? `${Number(match[3])}/${Number(match[2])}` : value;
 };
+
+/** REG board = demo: a doctor reads as "Dr. <name>"; a name that already starts with Dr is left as it is. */
+export const doctorDisplayName = (name: string | null | undefined): string =>
+    name === null || name === undefined || name.trim() === ''
+        ? 'Unassigned'
+        : /^dr\.?\s/i.test(name.trim())
+          ? name.trim()
+          : `Dr. ${name.trim()}`;

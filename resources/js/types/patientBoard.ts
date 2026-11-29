@@ -21,6 +21,14 @@ export type TriageZoneSummary = {
 export type PatientBoardRow = {
     key: string;
     canWhatsapp: boolean;
+    /** The doctor's room today for a waiting consultation, shown as "Call in to Room N"; null or absent when none. */
+    callRoom?: string | null;
+    /** The expanded row's read-only facts: the phone is masked by the server; the member reference is the Panel's own text. */
+    details?: {
+        phone: string | null;
+        memberReference: string | null;
+        timeline: Array<{ at: string; what: string }>;
+    } | null;
     callHold?: CallReadiness | null;
     /** Q-13: the doctor's own row whose dispensary case waits for the doctor's check. */
     dispensaryCheckWaiting?: boolean;

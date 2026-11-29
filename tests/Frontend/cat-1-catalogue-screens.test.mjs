@@ -74,7 +74,7 @@ test('DD-04: every Pricing field has a visible label connected to it', () => {
 });
 
 test('DD-04: Pricing shows charge cards on a phone and the table from 768 px', () => {
-    assert.match(pricing, /<section class="grid gap-3 md:hidden"/);
+    assert.match(pricing, /<section\s+class="grid gap-3 md:hidden"/);
     assert.match(pricing, /data-testid="charge-card"/);
     assert.match(
         pricing,

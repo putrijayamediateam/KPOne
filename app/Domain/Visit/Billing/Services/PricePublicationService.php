@@ -18,6 +18,9 @@ class PricePublicationService
 
     public function __construct(private TransactionalActorAuthority $authority, private AuditRecorder $audit) {}
 
+    // Owner decision 2026-11-29: publishing the amount that is already the current version only adds noise to the history.
+    public const UNCHANGED_AMOUNT_MESSAGE = 'This is already the published price. Enter a different amount.';
+
     public const PANEL_BY_PROPOSAL_MESSAGE = 'Panel prices are changed by proposal. Use Panel price changes.';
 
     public function publish(User $actor, PriceBook $book, ChargeDefinition $charge, mixed $amountSen, int $expectedVersion, int $expectedBranch): PriceEntry
@@ -44,6 +47,9 @@ class PricePublicationService
             $version = (int) PriceEntry::query()->where('price_book_id', $book->id)->where('charge_definition_id', $charge->id)->max('version');
             if ($version !== $expectedVersion) {
                 throw ValidationException::withMessages(['price' => 'The published price changed. Review before publishing.']);
+            }
+            if ($version > 0 && (int) PriceEntry::query()->where('price_book_id', $book->id)->where('charge_definition_id', $charge->id)->where('version', $version)->value('unit_price_sen') === $amount) {
+                throw ValidationException::withMessages(['amount_sen' => self::UNCHANGED_AMOUNT_MESSAGE]);
             }
             $entry = new PriceEntry;
             $entry->forceFill(['organisation_id' => $actor->organisation_id, 'price_book_id' => $book->id, 'charge_definition_id' => $charge->id, 'unit_price_sen' => $amount, 'version' => $version + 1, 'effective_at' => now()->utc(), 'published_by_user_id' => $actor->id])->save();
