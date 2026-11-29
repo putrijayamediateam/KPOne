@@ -38,6 +38,8 @@ class RoleHomeBranchTest extends VisitTestCase
 
     public function test_last_week_counts_the_same_weekday_up_to_the_same_time(): void
     {
+        // 10:00 in Kuala Lumpur: "now minus one minute" must stay on the same local weekday, whenever CI runs.
+        CarbonImmutable::setTestNow(CarbonImmutable::now('Asia/Kuala_Lumpur')->setTime(10, 0));
         $ca = $this->actor('ca');
         $this->selectBranch($ca);
         $visit = $this->register($ca, $this->patient($ca, ['full_name' => 'Aina Last Week']));
@@ -46,6 +48,7 @@ class RoleHomeBranchTest extends VisitTestCase
         $patients = app(RoleHomeBranch::class)->patients($ca);
         $this->assertSame(0, $patients['today']);
         $this->assertSame(1, $patients['lastWeek']);
+        CarbonImmutable::setTestNow();
     }
 
     public function test_a_person_without_the_permissions_gets_each_part_left_out(): void
