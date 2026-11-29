@@ -132,6 +132,11 @@ const initials = (text: string) =>
         .map((word) => word.charAt(0).toUpperCase())
         .join('');
 const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
+// One line: an item says how long it has waited; a group says how many wait and how long the oldest has.
+const waitingText = (entry: Entry) =>
+    entry.item
+        ? entry.item.age
+        : `${entry.source.count} waiting${entry.source.oldest ? `, oldest ${entry.source.oldest}` : ''}`;
 </script>
 
 <template>
@@ -196,11 +201,14 @@ const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
             </nav>
 
             <main class="flex min-w-0 flex-col gap-4">
-                <dl class="flex flex-wrap gap-2.5" data-test="approvals-strip">
+                <dl
+                    class="grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap"
+                    data-test="approvals-strip"
+                >
                     <div
                         v-for="stat in strip"
                         :key="stat.k"
-                        class="flex items-baseline gap-2 rounded-[14px] border bg-card px-4 py-2.5 shadow-card"
+                        class="flex flex-col gap-0.5 rounded-[14px] border bg-card px-3 py-2.5 shadow-card sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
                     >
                         <dd
                             class="order-first text-lg font-semibold tabular-nums"
@@ -221,7 +229,7 @@ const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
                         <li
                             v-for="entry in entries"
                             :key="entry.id"
-                            class="flex flex-wrap items-center gap-2 rounded-[12px] px-1 py-1"
+                            class="flex items-center rounded-[12px] px-1 py-1"
                             :class="current?.id === entry.id ? 'bg-muted' : ''"
                         >
                             <button
@@ -247,7 +255,9 @@ const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
                                     <span
                                         class="block truncate text-[12.5px] text-muted-foreground"
                                         >{{ entry.source.label
-                                        }}<template v-if="!entry.item">
+                                        }}<template v-if="branch">
+                                            · {{ branch.name }}</template
+                                        ><template v-if="!entry.item">
                                             ·
                                             <span class="tabular-nums">{{
                                                 entry.source.count
@@ -265,17 +275,6 @@ const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
                                     }}</span
                                 >
                             </button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                as-child
-                                class="flex-none"
-                                ><Link
-                                    :href="openHref(entry)"
-                                    :aria-label="`Open ${entry.item ? entry.item.reference : entry.source.label}`"
-                                    >Open</Link
-                                ></Button
-                            >
                         </li>
                         <li
                             v-if="entries.length === 0"
@@ -319,6 +318,12 @@ const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
                                     : current.source.label
                             }}
                         </h2>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ current.source.label
+                            }}<template v-if="branch">
+                                · {{ branch.name }}</template
+                            >
+                        </p>
                     </div>
                 </div>
                 <dl class="flex flex-col text-[13px]">
@@ -343,25 +348,7 @@ const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
                     >
                         <dt class="text-muted-foreground">Waiting</dt>
                         <dd class="text-right font-medium tabular-nums">
-                            {{ current.source.count }}
-                        </dd>
-                    </div>
-                    <div
-                        v-if="current.source.oldest"
-                        class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
-                    >
-                        <dt class="text-muted-foreground">Oldest</dt>
-                        <dd class="text-right font-medium">
-                            {{ current.source.oldest }}
-                        </dd>
-                    </div>
-                    <div
-                        v-if="current.item"
-                        class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
-                    >
-                        <dt class="text-muted-foreground">Age</dt>
-                        <dd class="text-right font-medium">
-                            {{ current.item.age }}
+                            {{ waitingText(current) }}
                         </dd>
                     </div>
                 </dl>
@@ -386,12 +373,26 @@ const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
             >
                 Waiting at your other branches
             </h2>
-            <ul class="space-y-1 text-sm text-muted-foreground">
+            <ul class="space-y-3">
                 <li v-for="line in otherBranches" :key="line.area">
-                    {{ line.area }}:
-                    <span v-for="(b, i) in line.branches" :key="b.name"
-                        >{{ i ? ', ' : '' }}{{ b.name }} {{ b.count }}</span
+                    <p class="text-[13px] font-medium text-foreground">
+                        {{ line.area }}
+                    </p>
+                    <ul
+                        class="mt-1 divide-y rounded-[14px] border bg-card shadow-card"
                     >
+                        <li
+                            v-for="b in line.branches"
+                            :key="b.name"
+                            class="flex min-h-11 items-center justify-between gap-3 px-4 text-sm"
+                        >
+                            <span>{{ b.name }}</span>
+                            <span
+                                class="rounded-full bg-info-wash px-2 py-0.5 text-[12.5px] font-semibold text-info tabular-nums"
+                                >{{ b.count }}</span
+                            >
+                        </li>
+                    </ul>
                 </li>
             </ul>
         </section>
