@@ -51,6 +51,8 @@ const props = defineProps<{
         approvedAt: string | null;
     }>;
     readings: string[];
+    // CL3: a replaced or discarded version opened from the Versions list (?version=id), read only.
+    selected: (Detail & { status: string }) | null;
 }>();
 
 const READING_LABELS: Record<string, string> = {
@@ -336,7 +338,25 @@ const firstError = (prefix: string) =>
                         >
                             <span
                                 class="flex flex-wrap items-center justify-between gap-2"
-                                ><span class="font-medium"
+                                ><Link
+                                    v-if="
+                                        v.status === 'replaced' ||
+                                        v.status === 'discarded'
+                                    "
+                                    :href="
+                                        selected?.id === v.id
+                                            ? '/triage-guideline'
+                                            : `/triage-guideline?version=${v.id}`
+                                    "
+                                    preserve-scroll
+                                    :aria-current="
+                                        selected?.id === v.id
+                                            ? 'true'
+                                            : undefined
+                                    "
+                                    class="font-medium text-link underline"
+                                    >Version {{ v.versionNumber }}</Link
+                                ><span v-else class="font-medium"
                                     >Version {{ v.versionNumber }}</span
                                 ><StatusBadge
                                     :status="v.status"
@@ -416,6 +436,12 @@ const firstError = (prefix: string) =>
                             id: 'draft',
                             title: 'Waiting for approval',
                             detail: draft,
+                            empty: null,
+                        },
+                        {
+                            id: 'selected',
+                            title: selected ? statusLabel(selected.status) : '',
+                            detail: selected,
                             empty: null,
                         },
                     ]"
