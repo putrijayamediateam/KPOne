@@ -8,6 +8,7 @@ import BillingCompletionDialog from '@/components/billing/BillingCompletionDialo
 import DayCloseNotice from '@/components/billing/DayCloseNotice.vue';
 import ForeignPatientNote from '@/components/billing/ForeignPatientNote.vue';
 import InvoiceActivityDrawer from '@/components/billing/InvoiceActivityDrawer.vue';
+import InvoiceActivityList from '@/components/billing/InvoiceActivityList.vue';
 import InvoiceAdjustmentDialog from '@/components/billing/InvoiceAdjustmentDialog.vue';
 import InvoiceBillTo from '@/components/billing/InvoiceBillTo.vue';
 import InvoiceNotes from '@/components/billing/InvoiceNotes.vue';
@@ -227,6 +228,26 @@ const adjustment = computed(
         },
 );
 const isCompleted = computed(() => props.billing.visit.status === 'completed');
+// CL3 (demo ManagePayments strip): from the receipts and refunds the page already holds.
+const manageStrip = computed(() => {
+    const payments = props.billing.payments;
+    const sum = (status: string) =>
+        payments
+            .filter((p) => p.status === status)
+            .reduce((total, p) => total + p.amountSen, 0);
+    const waitingForYou = (props.billing.refunds?.receipts ?? [])
+        .flatMap((receipt) => receipt.refunds)
+        .filter(
+            (refund) => refund.state === 'waiting' && refund.canDecide,
+        ).length;
+
+    return {
+        waitingForYou,
+        receivedSen: sum('posted'),
+        reversedSen: sum('reversed'),
+        dueNowSen: props.billing.invoice?.state.due_now ?? 0,
+    };
+});
 // The exact amount due now as a plain MYR figure, for the "Use amount due" shortcuts.
 const dueNowText = computed(() =>
     props.billing.invoice
@@ -1079,6 +1100,55 @@ const reverse = (receipt: Receipt) =>
                 >
                     Build a draft to see the financial summary.
                 </p>
+                <div
+                    v-if="manage && billing.invoice"
+                    class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                    data-testid="manage-strip"
+                >
+                    <div
+                        class="rounded-[10px] p-3"
+                        :class="
+                            manageStrip.waitingForYou
+                                ? 'bg-warning-wash text-warning-strong'
+                                : 'bg-card-quiet'
+                        "
+                    >
+                        <p class="text-base font-semibold tabular-nums">
+                            {{ manageStrip.waitingForYou }}
+                        </p>
+                        <p class="text-xs">
+                            {{
+                                manageStrip.waitingForYou === 1
+                                    ? 'refund waiting for you'
+                                    : 'refunds waiting for you'
+                            }}
+                        </p>
+                    </div>
+                    <div class="rounded-[10px] bg-card-quiet p-3">
+                        <p
+                            class="text-base font-semibold whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(manageStrip.receivedSen) }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">received</p>
+                    </div>
+                    <div class="rounded-[10px] bg-card-quiet p-3">
+                        <p
+                            class="text-base font-semibold whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(manageStrip.reversedSen) }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">reversed</p>
+                    </div>
+                    <div class="rounded-[10px] bg-card-quiet p-3">
+                        <p
+                            class="text-base font-semibold whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(manageStrip.dueNowSen) }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">due now</p>
+                    </div>
+                </div>
                 <section
                     v-if="billing.invoice"
                     class="overflow-hidden rounded-lg border"
@@ -1355,6 +1425,10 @@ const reverse = (receipt: Receipt) =>
                     :base="invoiceBase"
                     :invoice-lock-version="billing.invoice?.lockVersion ?? null"
                     :manage="manage"
+                />
+                <InvoiceActivityList
+                    v-if="manage && billing.invoice"
+                    :context="billing.activity"
                 />
                 <div
                     v-for="kind in ['panel', 'deferment'] as const"
