@@ -86,13 +86,16 @@ test('DD-89: a just-created link shows its QR once, above, and the row keeps its
         tight(classic),
         /constshownAbove=\(link:LinkRow\)=>issuedLink\.value!==null&&issuedLink\.value\.publicId===link\.publicId/,
     );
-    const row = classic.slice(classic.indexOf('v-if="link.activeQr"'));
-    assert.ok(row.indexOf('v-if="!shownAbove(link)"') > 0);
+    // Clean Look: the page shows one branch's current link, so the card reads `current` and the buttons are in the aside.
+    const row = classic.slice(classic.indexOf('v-if="current.activeQr'));
+    assert.ok(row.indexOf('!shownAbove(current)') >= 0);
     assert.ok(
-        row.indexOf('v-if="!shownAbove(link)"') <
-            row.indexOf('copyLink(link.activeQr)'),
-        'the row QR image is hidden, the Copy, Download and Print buttons stay',
+        classic.indexOf('!shownAbove(current)') <
+            classic.indexOf('copyLink(current.activeQr)'),
+        'the card QR image is hidden when shown above, the Copy, Download and Print buttons stay',
     );
+    assert.ok(classic.includes('downloadQr(current)'));
+    assert.ok(classic.includes('printQr(current)'));
 });
 
 test('DD-89: the big QR names its branch for screen readers, with the old wording as the fallback', () => {
