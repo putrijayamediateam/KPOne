@@ -12,6 +12,8 @@ import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
+import { formatDate } from '@/lib/presentation';
 import type { PatientDetail, PatientIdentifier } from '@/types';
 
 defineOptions({
@@ -26,6 +28,14 @@ const props = defineProps<{
     patient: PatientDetail;
     merge?: PatientMergePanelData;
     history?: PatientChangeHistoryData | null;
+    /** CL3: this branch's visits for the patient (null when the viewer may not open visits). */
+    visits?: Array<{
+        visitNumber: string;
+        registeredAt: string;
+        visitType: string;
+        status: string;
+        coverage: string;
+    }> | null;
     mergedGuardian?: {
         full_name: string | null;
         relationship: string | null;
@@ -35,6 +45,19 @@ const props = defineProps<{
     } | null;
 }>();
 const addOpen = ref(false);
+const visitTypeLabels: Record<string, string> = {
+    consultation: 'Consultation',
+    otc: 'Medicine only',
+};
+const visitStatusLabels: Record<string, string> = {
+    registered: 'Registered',
+    completed: 'Completed',
+    cancelled: 'Cancelled',
+};
+const coverageLabels: Record<string, string> = {
+    self_pay: 'Self-pay',
+    panel: 'Panel',
+};
 const correcting = ref<PatientIdentifier | null>(null);
 const identifierForm = useForm({
     identifier_type: 'nric' as 'nric' | 'passport',
@@ -212,6 +235,61 @@ const formatTime = (value: string) =>
                 </div>
             </section>
         </div>
+
+        <section
+            v-if="visits"
+            class="rounded-[14px] border bg-card shadow-card"
+            data-testid="patient-visits"
+        >
+            <div class="border-b bg-card-quiet px-5 py-4">
+                <h2 class="text-[15px] font-semibold">Visits</h2>
+                <p class="text-sm text-muted-foreground">
+                    Latest 10 visits, newest first, at this branch.
+                </p>
+            </div>
+            <p v-if="!visits.length" class="p-5 text-sm text-muted-foreground">
+                No visits recorded at this branch yet.
+            </p>
+            <ul v-else class="divide-y">
+                <li
+                    v-for="visit in visits"
+                    :key="visit.visitNumber"
+                    class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm"
+                >
+                    <span class="font-medium tabular-nums"
+                        >{{ formatDate(visit.registeredAt) }}
+                        <span class="font-mono text-xs text-muted-foreground">{{
+                            visit.visitNumber
+                        }}</span></span
+                    >
+                    <span class="flex flex-wrap items-center gap-2">
+                        <span class="text-muted-foreground"
+                            >{{
+                                visitTypeLabels[visit.visitType] ??
+                                visit.visitType
+                            }}
+                            ·
+                            {{
+                                coverageLabels[visit.coverage] ?? visit.coverage
+                            }}</span
+                        >
+                        <StatusBadge
+                            :status="visit.status"
+                            :label="
+                                visitStatusLabels[visit.status] ?? visit.status
+                            "
+                            :tone="
+                                visit.status === 'completed'
+                                    ? 'success'
+                                    : visit.status === 'cancelled'
+                                      ? 'danger'
+                                      : 'neutral'
+                            "
+                        />
+                    </span>
+                </li>
+            </ul>
+        </section>
 
         <section class="rounded-[14px] border bg-card shadow-card">
             <div
