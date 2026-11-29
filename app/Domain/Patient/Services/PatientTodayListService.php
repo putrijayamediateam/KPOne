@@ -65,12 +65,12 @@ final class PatientTodayListService
 
         usort($rows, fn (array $a, array $b): int => $b[0] <=> $a[0]);
 
-        return array_values(array_map(fn (array $row): array => [
+        return array_map(fn (array $row): array => [
             'patientNumber' => $row[1],
             'patientName' => $row[2],
             'queueNumber' => $row[3],
             'status' => $row[4],
-        ], array_slice($rows, 0, self::LIMIT)));
+        ], array_slice($rows, 0, self::LIMIT));
     }
 
     private function status(string $status): string
