@@ -183,7 +183,7 @@ watch(
 <template>
     <Head title="Treatment room usage" />
     <main
-        class="mx-auto w-full max-w-6xl space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <ActionLink
             href="/inventory"
@@ -196,210 +196,255 @@ watch(
             title="Treatment room usage"
             :description="usage.branchName"
         />
-        <p class="text-sm text-muted-foreground">
-            Record stock used in treatment (for example a dressing, a syringe or
-            nebuliser solution) or wasted, outside dispensing. Each entry takes
-            the stock out straight away. It is not linked to a patient and
-            creates no bill. Do not enter patient details. If an entry is wrong,
-            a CA Supervisor, Finance Officer or Director who did not record it
-            can reverse it once, which puts the stock back.
-        </p>
-
-        <section
-            v-if="usage.canRecord"
-            class="space-y-3"
-            aria-labelledby="stock-heading"
+        <!-- CL3 (demo Treatment room usage): stock to pick on the left, the entries in the middle, the rules on
+             the right (first on a phone); two columns when this person cannot record. -->
+        <div
+            class="grid grid-cols-[minmax(0,1fr)] items-start gap-4"
+            :class="
+                usage.canRecord
+                    ? 'xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)_minmax(240px,280px)]'
+                    : 'xl:grid-cols-[minmax(0,1fr)_minmax(240px,280px)]'
+            "
         >
-            <h2 id="stock-heading" class="text-lg font-semibold">
-                Stock on hand ({{ usage.stock.total }})
-            </h2>
-            <ScanInput
-                context="search"
-                refocus-key="treatment-usage"
-                @found="scanned"
-            />
-            <form
-                class="flex flex-wrap items-end gap-2"
-                @submit.prevent="search(1, 1)"
-            >
-                <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
-                    >Search item, SKU or batch<input
-                        v-model="stockQ"
-                        maxlength="100"
-                        type="search"
-                        class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
-                /></label>
-                <button
-                    type="submit"
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                >
-                    Search stock
-                </button>
-            </form>
-            <p
-                v-if="usage.stock.rows.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                No stock on hand matches.
-            </p>
-            <article
-                v-for="row in usage.stock.rows"
-                :key="row.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
-            >
-                <div class="min-w-0 flex-1 basis-64 text-sm">
-                    <p class="font-medium break-words">
-                        {{ row.item_name }} · {{ row.sku_code }}
-                    </p>
-                    <p class="break-words text-muted-foreground">
-                        batch {{ row.batch_number }} (expires
-                        <span class="whitespace-nowrap">{{
-                            formatDate(row.expiry_date)
-                        }}</span
-                        >) · {{ row.location }} · on hand {{ row.on_hand }}
-                        {{ row.stock_unit }}
-                        <span
-                            v-if="!row.usable"
-                            class="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground"
-                            >{{
-                                ineligibleBatchLabels[
-                                    row.eligibility_reason ?? ''
-                                ] ?? 'not usable'
-                            }}</span
-                        >
+            <aside class="order-1 xl:order-none xl:col-end-[-1] xl:row-start-1">
+                <div class="rounded-xl bg-card p-4 shadow-card">
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Record stock used in treatment (for example a dressing,
+                        a syringe or nebuliser solution) or wasted, outside
+                        dispensing. Each entry takes the stock out straight
+                        away. It is not linked to a patient and creates no bill.
+                        Do not enter patient details. If an entry is wrong, a CA
+                        Supervisor, Finance Officer or Director who did not
+                        record it can reverse it once, which puts the stock
+                        back.
                     </p>
                 </div>
-                <button
-                    v-if="row.usable"
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    @click="showRecord(row)"
-                >
-                    Record use or waste
-                </button>
-                <a
-                    v-else
-                    href="/inventory/writeoffs"
-                    class="inline-flex min-h-11 items-center text-sm underline"
-                    >Use the governed Write-off</a
-                >
-            </article>
-            <div v-if="usage.stock.lastPage > 1" class="flex gap-2">
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    :disabled="usage.stock.page <= 1"
-                    @click="search(usage.entries.page, usage.stock.page - 1)"
-                >
-                    Previous
-                </button>
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    :disabled="usage.stock.page >= usage.stock.lastPage"
-                    @click="search(usage.entries.page, usage.stock.page + 1)"
-                >
-                    Next
-                </button>
-            </div>
-        </section>
-
-        <section class="space-y-3" aria-labelledby="entries-heading">
-            <h2 id="entries-heading" class="text-lg font-semibold">
-                Entries ({{ usage.entries.total }})
-            </h2>
-            <form
-                class="flex flex-wrap items-end gap-2"
-                @submit.prevent="search(1, usage.stock.page)"
+            </aside>
+            <div
+                v-if="usage.canRecord"
+                class="order-3 min-w-0 xl:order-none xl:col-start-1 xl:row-start-1"
             >
-                <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
-                    >Search item, SKU, batch or entry number<input
-                        v-model="q"
-                        maxlength="100"
-                        type="search"
-                        class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
-                /></label>
-                <button
-                    type="submit"
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                <section
+                    class="space-y-3 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="stock-heading"
                 >
-                    Search entries
-                </button>
-            </form>
-            <p
-                v-if="usage.entries.rows.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                No treatment room usage recorded yet.
-            </p>
-            <article
-                v-for="row in usage.entries.rows"
-                :key="row.id"
-                class="space-y-2 rounded-xl border bg-card p-4"
-            >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-mono text-sm">{{
-                        row.usage_number
-                    }}</span>
-                    <span
-                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
-                        >{{
-                            row.reversal_id
-                                ? 'Reversed'
-                                : (usageKindLabels[row.kind] ?? row.kind)
-                        }}</span
+                    <h2 id="stock-heading" class="text-[15px] font-semibold">
+                        Stock on hand ({{ usage.stock.total }})
+                    </h2>
+                    <ScanInput
+                        context="search"
+                        refocus-key="treatment-usage"
+                        @found="scanned"
+                    />
+                    <form
+                        class="flex flex-wrap items-end gap-2"
+                        @submit.prevent="search(1, 1)"
                     >
-                </div>
-                <p class="text-sm break-words">
-                    {{ row.quantity }} {{ row.base_unit }} ·
-                    {{ row.item_name }} · {{ row.sku_code }} · batch
-                    {{ row.batch_number }} · {{ row.location }}
-                    <span v-if="row.room"> · {{ row.room }}</span>
-                </p>
-                <p class="text-sm text-muted-foreground">
-                    {{ usageKindLabels[row.kind] ?? row.kind }}:
-                    {{ usageReasonLabels[row.reason] ?? row.reason }} · recorded
-                    {{ row.recordedAt }} by
-                    {{ row.recorded_by_name ?? 'Staff member' }}
-                </p>
-                <p v-if="row.reversal_id" class="text-sm text-muted-foreground">
-                    Reversed {{ row.reversedAt }} by
-                    {{ row.reversed_by_name ?? 'Staff member' }}:
-                    {{
-                        usageReversalLabels[row.reversal_reason ?? ''] ??
-                        row.reversal_reason
-                    }}. The stock was put back.
-                </p>
-                <p
-                    v-else-if="usage.canReverse && row.recordedByYou"
-                    class="text-xs text-muted-foreground"
-                >
-                    You recorded this entry, so a different CA Supervisor,
-                    Finance Officer or Director must reverse it.
-                </p>
-                <button
-                    v-if="row.canReverse"
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    @click="showReverse(row)"
-                >
-                    Reverse
-                </button>
-            </article>
-            <div v-if="usage.entries.lastPage > 1" class="flex gap-2">
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    :disabled="usage.entries.page <= 1"
-                    @click="search(usage.entries.page - 1, usage.stock.page)"
-                >
-                    Previous
-                </button>
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    :disabled="usage.entries.page >= usage.entries.lastPage"
-                    @click="search(usage.entries.page + 1, usage.stock.page)"
-                >
-                    Next
-                </button>
+                        <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
+                            >Search item, SKU or batch<input
+                                v-model="stockQ"
+                                maxlength="100"
+                                type="search"
+                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
+                        /></label>
+                        <button
+                            type="submit"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                        >
+                            Search stock
+                        </button>
+                    </form>
+                    <p
+                        v-if="usage.stock.rows.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No stock on hand matches.
+                    </p>
+                    <article
+                        v-for="row in usage.stock.rows"
+                        :key="row.id"
+                        class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3"
+                    >
+                        <div class="min-w-0 flex-1 basis-64 text-sm">
+                            <p class="font-medium break-words">
+                                {{ row.item_name }} · {{ row.sku_code }}
+                            </p>
+                            <p class="break-words text-muted-foreground">
+                                batch {{ row.batch_number }} (expires
+                                <span class="whitespace-nowrap">{{
+                                    formatDate(row.expiry_date)
+                                }}</span
+                                >) · {{ row.location }} · on hand
+                                {{ row.on_hand }}
+                                {{ row.stock_unit }}
+                                <span
+                                    v-if="!row.usable"
+                                    class="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground"
+                                    >{{
+                                        ineligibleBatchLabels[
+                                            row.eligibility_reason ?? ''
+                                        ] ?? 'not usable'
+                                    }}</span
+                                >
+                            </p>
+                        </div>
+                        <button
+                            v-if="row.usable"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            @click="showRecord(row)"
+                        >
+                            Record use or waste
+                        </button>
+                        <a
+                            v-else
+                            href="/inventory/writeoffs"
+                            class="inline-flex min-h-11 items-center text-sm underline"
+                            >Use the governed Write-off</a
+                        >
+                    </article>
+                    <div v-if="usage.stock.lastPage > 1" class="flex gap-2">
+                        <button
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            :disabled="usage.stock.page <= 1"
+                            @click="
+                                search(usage.entries.page, usage.stock.page - 1)
+                            "
+                        >
+                            Previous
+                        </button>
+                        <button
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            :disabled="usage.stock.page >= usage.stock.lastPage"
+                            @click="
+                                search(usage.entries.page, usage.stock.page + 1)
+                            "
+                        >
+                            Next
+                        </button>
+                    </div>
+                </section>
             </div>
-        </section>
-
+            <div
+                class="order-2 min-w-0 xl:order-none xl:row-start-1"
+                :class="usage.canRecord ? 'xl:col-start-2' : 'xl:col-start-1'"
+            >
+                <section
+                    class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:px-5"
+                    aria-labelledby="entries-heading"
+                >
+                    <h2 id="entries-heading" class="text-[17px] font-semibold">
+                        Entries ({{ usage.entries.total }})
+                    </h2>
+                    <form
+                        class="flex flex-wrap items-end gap-2"
+                        @submit.prevent="search(1, usage.stock.page)"
+                    >
+                        <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
+                            >Search item, SKU, batch or entry number<input
+                                v-model="q"
+                                maxlength="100"
+                                type="search"
+                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
+                        /></label>
+                        <button
+                            type="submit"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                        >
+                            Search entries
+                        </button>
+                    </form>
+                    <p
+                        v-if="usage.entries.rows.length === 0"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No treatment room usage recorded yet.
+                    </p>
+                    <article
+                        v-for="row in usage.entries.rows"
+                        :key="row.id"
+                        class="space-y-2 border-t border-border/60 pt-3"
+                    >
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
+                        >
+                            <span class="font-mono text-sm">{{
+                                row.usage_number
+                            }}</span>
+                            <span
+                                class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
+                                >{{
+                                    row.reversal_id
+                                        ? 'Reversed'
+                                        : (usageKindLabels[row.kind] ??
+                                          row.kind)
+                                }}</span
+                            >
+                        </div>
+                        <p class="text-sm break-words">
+                            {{ row.quantity }} {{ row.base_unit }} ·
+                            {{ row.item_name }} · {{ row.sku_code }} · batch
+                            {{ row.batch_number }} · {{ row.location }}
+                            <span v-if="row.room"> · {{ row.room }}</span>
+                        </p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ usageKindLabels[row.kind] ?? row.kind }}:
+                            {{ usageReasonLabels[row.reason] ?? row.reason }} ·
+                            recorded {{ row.recordedAt }} by
+                            {{ row.recorded_by_name ?? 'Staff member' }}
+                        </p>
+                        <p
+                            v-if="row.reversal_id"
+                            class="text-sm text-muted-foreground"
+                        >
+                            Reversed {{ row.reversedAt }} by
+                            {{ row.reversed_by_name ?? 'Staff member' }}:
+                            {{
+                                usageReversalLabels[
+                                    row.reversal_reason ?? ''
+                                ] ?? row.reversal_reason
+                            }}. The stock was put back.
+                        </p>
+                        <p
+                            v-else-if="usage.canReverse && row.recordedByYou"
+                            class="text-xs text-muted-foreground"
+                        >
+                            You recorded this entry, so a different CA
+                            Supervisor, Finance Officer or Director must reverse
+                            it.
+                        </p>
+                        <button
+                            v-if="row.canReverse"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            @click="showReverse(row)"
+                        >
+                            Reverse
+                        </button>
+                    </article>
+                    <div v-if="usage.entries.lastPage > 1" class="flex gap-2">
+                        <button
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            :disabled="usage.entries.page <= 1"
+                            @click="
+                                search(usage.entries.page - 1, usage.stock.page)
+                            "
+                        >
+                            Previous
+                        </button>
+                        <button
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            :disabled="
+                                usage.entries.page >= usage.entries.lastPage
+                            "
+                            @click="
+                                search(usage.entries.page + 1, usage.stock.page)
+                            "
+                        >
+                            Next
+                        </button>
+                    </div>
+                </section>
+            </div>
+        </div>
         <Dialog v-model:open="open">
             <DialogContent class="max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
@@ -412,15 +457,20 @@ watch(
                 </DialogHeader>
                 <form class="space-y-3" @submit.prevent="submit">
                     <template v-if="operation === 'record'">
-                        <fieldset class="space-y-1 text-sm">
-                            <legend>What happened?</legend>
+                        <fieldset class="space-y-2 text-sm">
+                            <legend class="mb-2">What happened?</legend>
                             <label
                                 v-for="kind in [
                                     'usage',
                                     'waste',
                                 ] as UsageKind[]"
                                 :key="kind"
-                                class="mr-4 inline-flex min-h-11 items-center gap-2"
+                                class="mr-2 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl px-3.5 has-focus-visible:ring-2 has-focus-visible:ring-ring"
+                                :class="
+                                    form.kind === kind
+                                        ? 'bg-muted font-semibold shadow-[inset_0_0_0_1.5px_currentColor]'
+                                        : 'bg-card-quiet shadow-[inset_0_0_0_1px_var(--color-border)]'
+                                "
                                 ><input
                                     v-model="form.kind"
                                     type="radio"
