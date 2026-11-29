@@ -112,11 +112,17 @@ const toggle = () => {
                     Last changed
                 </dt>
                 <dd class="text-right">
+                    <!-- CL3 (Daniel): the person first, then the time. -->
                     <template v-if="settings.lastChanged"
-                        >{{ settings.lastChanged.at
-                        }}<template v-if="settings.lastChanged.by">
-                            · {{ settings.lastChanged.by }}</template
-                        ></template
+                        ><template v-if="settings.lastChanged.by"
+                            ><span class="font-medium">{{
+                                settings.lastChanged.by
+                            }}</span>
+                            ·
+                        </template>
+                        <span class="whitespace-nowrap">{{
+                            settings.lastChanged.at
+                        }}</span></template
                     >
                     <template v-else>Not changed yet</template>
                 </dd>
