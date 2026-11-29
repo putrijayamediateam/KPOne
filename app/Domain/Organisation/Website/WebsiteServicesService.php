@@ -89,7 +89,32 @@ final class WebsiteServicesService
         $parents = $revisions->map(fn ($r) => json_decode($r->content, true, 512, JSON_THROW_ON_ERROR)['parent_public_id'] ?? null)->filter()->unique()->values()->all();
         $content = $revisions->first() ? json_decode($revisions->first()->content, true, 512, JSON_THROW_ON_ERROR) : [];
 
-        return ['publicId' => $item->public_id, 'slug' => $item->slug, 'lockVersion' => $item->lock_version, 'archived' => $item->archived_at !== null, 'title' => $content['name'] ?? 'Incomplete draft', 'parentIds' => $parents];
+        return ['publicId' => $item->public_id, 'slug' => $item->slug, 'lockVersion' => $item->lock_version, 'archived' => $item->archived_at !== null, 'title' => $content['name'] ?? 'Incomplete draft', 'parentIds' => $parents, 'languages' => $this->languages($item)];
+    }
+
+    /**
+     * Per-language completeness shown on list rows (read-only; same missing-field rule as the editor).
+     *
+     * @return array<string,array{number:int,complete:bool}>
+     */
+    private function languages(\stdClass $item): array
+    {
+        $latest = DB::table('website_content_revisions')->where('item_id', $item->id)->orderByDesc('id')->get()->unique('language');
+        $result = [];
+        foreach (['en', 'bm'] as $language) {
+            $row = $latest->firstWhere('language', $language);
+            if ($row === null) {
+                $result[$language] = ['number' => 0, 'complete' => false];
+
+                continue;
+            }
+            $content = json_decode($row->content, true, 512, JSON_THROW_ON_ERROR);
+            $branches = $content['_branch_ids'] ?? [];
+            unset($content['_branch_ids']);
+            $result[$language] = ['number' => (int) $row->revision_number, 'complete' => WebsiteServiceFields::missing($item->type, $content, $branches) === []];
+        }
+
+        return $result;
     }
 
     /** @return array<string,mixed> */

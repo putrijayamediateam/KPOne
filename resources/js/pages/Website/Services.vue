@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/ui/status';
 import ServiceDraftPreview from '@/components/website/ServiceDraftPreview.vue';
 import WebsiteNotice from '@/components/website/WebsiteNotice.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
+import { formatDateTime } from '@/lib/presentation';
 import type {
     ServiceContent,
     ServiceRevision,
@@ -290,7 +291,12 @@ const inputClass =
                             v-model="filters.archived"
                             type="checkbox"
                         />Show archived</label
-                    ><Button type="submit">Apply filters</Button>
+                    ><Button
+                        type="submit"
+                        variant="outline"
+                        class="w-full sm:w-auto"
+                        >Apply filters</Button
+                    >
                 </form>
                 <p
                     v-if="!page.items.length"
@@ -305,11 +311,11 @@ const inputClass =
                     <li
                         v-for="item in page.items"
                         :key="item.publicId"
-                        class="flex min-h-14 items-center justify-between gap-3 px-4 py-3"
+                        class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3"
                     >
                         <Link
                             :href="`${base}/${item.publicId}`"
-                            class="font-semibold text-link underline-offset-4 hover:underline"
+                            class="basis-full font-semibold text-link underline-offset-4 hover:underline sm:flex-1 sm:basis-0"
                             >{{ item.title || 'Incomplete draft' }}</Link
                         >
                         <span class="flex items-center gap-3">
@@ -318,11 +324,36 @@ const inputClass =
                                 >Version {{ item.lockVersion }}</span
                             >
                             <StatusBadge
-                                :status="item.archived ? 'archived' : 'draft'"
-                                :tone="item.archived ? 'neutral' : 'warning'"
-                                :label="
-                                    item.archived ? 'Archived' : 'Private draft'
+                                v-if="item.languages"
+                                :status="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'ready'
+                                        : 'incomplete'
                                 "
+                                :tone="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'success'
+                                        : 'warning'
+                                "
+                                :label="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'EN and BM ready'
+                                        : !item.languages.en.complete &&
+                                            !item.languages.bm.complete
+                                          ? 'EN and BM missing'
+                                          : item.languages.en.complete
+                                            ? 'BM missing'
+                                            : 'EN missing'
+                                "
+                            />
+                            <StatusBadge
+                                v-if="item.archived"
+                                status="archived"
+                                tone="neutral"
+                                label="Archived"
                             />
                         </span>
                     </li>
@@ -739,6 +770,8 @@ const inputClass =
                         <ServiceDraftPreview
                             :revision="preview"
                             :category="category"
+                            :branches="page.branches"
+                            :categories="page.categories"
                         />
                         <section
                             class="space-y-3 rounded-[14px] border bg-card p-5"
@@ -756,7 +789,7 @@ const inputClass =
                             >
                                 {{ revision.language.toUpperCase() }} · revision
                                 {{ revision.number }} ·
-                                {{ revision.createdAt }} UTC</button
+                                {{ formatDateTime(revision.createdAt) }}</button
                             ><Button
                                 v-if="selected"
                                 variant="outline"
