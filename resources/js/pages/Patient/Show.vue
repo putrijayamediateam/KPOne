@@ -337,13 +337,13 @@ const formatTime = (value: string) =>
                     <div
                         v-for="tile in statTiles"
                         :key="tile.note"
-                        class="rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                        class="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[14px] border bg-card px-4 py-3 shadow-card"
                     >
                         <span
                             class="text-[20px] font-semibold whitespace-nowrap tabular-nums"
                             >{{ tile.value }}</span
                         >
-                        <span class="ml-2 text-[13px] text-muted-foreground">{{
+                        <span class="text-[13px] text-muted-foreground">{{
                             tile.note
                         }}</span>
                     </div>

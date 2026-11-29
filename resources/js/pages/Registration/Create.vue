@@ -713,7 +713,7 @@ const checkSummary = computed(() => {
                             aria-controls="patient-results"
                             aria-label="Search Patient"
                             class="h-9 w-full rounded-[10px] border border-input bg-field-fill pr-10 pl-9 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:h-11"
-                            placeholder="Name / NRIC / Phone / Patient No."
+                            placeholder="Name, NRIC or phone"
                             @keydown="handlePatientSearchKeydown" /></label
                     ><LoaderCircle
                         v-if="searching"
