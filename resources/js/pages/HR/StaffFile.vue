@@ -118,11 +118,11 @@ const {
 <template>
     <Head :title="`${w.name} · Staff file`" />
     <div
-        class="mx-auto grid w-full max-w-[1500px] gap-4 px-4 py-4 md:px-5 xl:grid-cols-[17rem_minmax(0,1fr)]"
+        class="mx-auto grid w-full max-w-[1500px] gap-4 px-4 py-4 md:px-5 xl:grid-cols-[19rem_minmax(0,1fr)]"
     >
-        <!-- From 1280 px: the people with a staff file, as in the demo. Same people as the Staff files tab. -->
+        <!-- The people with a staff file, as in the demo: beside the file from 1280 px, after it below that. Same people as the Staff files tab. -->
         <aside
-            class="hidden h-fit flex-col gap-2 rounded-xl border bg-card p-3 xl:flex"
+            class="flex h-fit flex-col gap-2 rounded-xl border bg-card p-3 max-xl:order-last"
             aria-labelledby="file-list-heading"
             data-test="file-list"
         >
@@ -141,7 +141,11 @@ const {
                 aria-label="Search name or role"
                 class="rounded-full"
             />
-            <div class="flex flex-wrap gap-1" role="group" aria-label="Show">
+            <div
+                class="flex gap-1 overflow-x-auto pb-1"
+                role="group"
+                aria-label="Show"
+            >
                 <button
                     v-for="opt in listStatuses"
                     :key="opt.value"
@@ -149,7 +153,7 @@ const {
                     class="min-h-8 rounded-full px-3 text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :class="
                         listStatus === opt.value
-                            ? 'bg-primary/10 font-medium text-link'
+                            ? 'bg-primary/10 font-medium text-foreground'
                             : 'text-muted-foreground'
                     "
                     :aria-pressed="listStatus === opt.value"
@@ -177,9 +181,15 @@ const {
                             }}</span>
                             <span
                                 class="block truncate text-xs text-muted-foreground"
-                                >{{ row.role }} · {{ row.statusLabel }}</span
+                                >{{ row.role }}</span
                             >
                         </span>
+                        <StatusBadge
+                            :status="row.status"
+                            :label="row.statusLabel"
+                            :tone="statusTone(row.status)"
+                            class="shrink-0"
+                        />
                     </Link>
                 </li>
                 <li
@@ -251,7 +261,7 @@ const {
                             :model-value="file.tab"
                             :tabs="tabs"
                             label="Staff file sections"
-                            class="min-w-0 max-lg:[&>button]:h-11"
+                            class="min-w-0 max-lg:[&>button]:h-11 [&>button[aria-selected=true]]:text-foreground"
                             @update:model-value="selectTab"
                         />
                     </div>
