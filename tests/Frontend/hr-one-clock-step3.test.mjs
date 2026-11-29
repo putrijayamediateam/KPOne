@@ -23,7 +23,7 @@ for (const [name, page] of Object.entries(pages)) {
 
     test(`${name}: the arrow is hidden from screen readers, so the name is the visible text`, () => {
         assert.equal(
-            page.match(/<ArrowRight class="size-4" aria-hidden="true"/g)
+            page.match(/<ArrowRight\s+class="size-4"\s+aria-hidden="true"/g)
                 ?.length,
             2,
         );

@@ -142,7 +142,7 @@ const recordClose = () => {
 
 <template>
     <main
-        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8"
+        class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8"
     >
         <PageHeader
             title="Terminal Reconciliation"
@@ -155,39 +155,198 @@ const recordClose = () => {
             </template>
         </PageHeader>
 
-        <section class="rounded-xl border bg-card p-4">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <h2 class="text-[15px] font-semibold">{{ branch.name }}</h2>
-                    <p class="mt-1 text-sm text-muted-foreground">
-                        Business day uses {{ branch.timezone }}. This records
-                        the terminal report only; it does not create or alter
-                        KPOne payments.
-                    </p>
-                </div>
-                <form class="flex items-end gap-2" @submit.prevent="loadDate">
-                    <label
-                        class="grid gap-1 text-sm font-medium"
-                        for="report-date"
-                    >
-                        Business date
-                        <DateField
-                            id="report-date"
-                            v-model="form.business_date"
-                            :echo="false"
-                        />
-                    </label>
-                    <Button type="submit" variant="outline">Load day</Button>
-                </form>
-            </div>
-            <InputError class="mt-2" :message="pageErrors?.date" />
-        </section>
-
-        <section
-            class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]"
+        <!-- CL3 (demo TerminalCheck): the day and the rules on the left, the history in the middle, the record form on the right. -->
+        <div
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,260px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,260px)_minmax(0,1fr)_minmax(0,380px)]"
+            data-testid="terminal-columns"
         >
+            <aside
+                class="order-1 grid content-start gap-4 max-lg:contents xl:order-none"
+                data-testid="terminal-left"
+            >
+                <section class="rounded-xl border bg-card p-4">
+                    <div
+                        class="flex flex-wrap items-start justify-between gap-4"
+                    >
+                        <div>
+                            <h2 class="text-[15px] font-semibold">
+                                {{ branch.name }}
+                            </h2>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                Business day uses {{ branch.timezone }}. This
+                                records the terminal report only; it does not
+                                create or alter KPOne payments.
+                            </p>
+                        </div>
+                        <form
+                            class="flex flex-wrap items-end gap-2"
+                            @submit.prevent="loadDate"
+                        >
+                            <label
+                                class="grid gap-1 text-sm font-medium"
+                                for="report-date"
+                            >
+                                Business date
+                                <DateField
+                                    id="report-date"
+                                    v-model="form.business_date"
+                                    :echo="false"
+                                />
+                            </label>
+                            <Button type="submit" variant="outline"
+                                >Load day</Button
+                            >
+                        </form>
+                    </div>
+                    <InputError class="mt-2" :message="pageErrors?.date" />
+                </section>
+                <section
+                    class="grid content-start gap-4 rounded-xl border bg-card p-4 max-lg:order-4"
+                >
+                    <div>
+                        <h2 class="text-[15px] font-semibold">Closing rules</h2>
+                        <ul
+                            class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground"
+                        >
+                            <li>
+                                Close the terminal first, then enter its
+                                approved sales count and gross sales total here.
+                            </li>
+                            <li>
+                                KPOne compares those values with posted receipts
+                                for the same branch, date, and payment method.
+                            </li>
+                            <li>
+                                A mismatch requires an explanation. The close is
+                                retained as evidence and is never silently
+                                overwritten.
+                            </li>
+                            <li>
+                                To correct a close or record later-entered
+                                receipts, submit a new revision. Earlier
+                                revisions remain in the history.
+                            </li>
+                            <li>
+                                Continue recording each real customer payment
+                                against its invoice in KPOne. Never enter the
+                                terminal's summary as a payment.
+                            </li>
+                        </ul>
+                    </div>
+                    <div
+                        class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm"
+                    >
+                        <h3 class="font-medium">Outside this manual close</h3>
+                        <p class="mt-1 text-muted-foreground">
+                            This does not connect to or refund the terminal,
+                            confirm bank settlement, calculate acquirer fees, or
+                            create KPOne receipts. Verify refund/void handling
+                            and net settlement in the terminal or acquirer
+                            report.
+                        </p>
+                    </div>
+                </section>
+            </aside>
+
+            <section
+                class="order-3 rounded-xl border bg-card p-4 xl:order-none"
+                data-testid="terminal-history"
+            >
+                <h2 class="text-[15px] font-semibold">
+                    Close history —
+                    <span class="whitespace-nowrap">{{
+                        formatDate(businessDate)
+                    }}</span>
+                </h2>
+                <p class="mt-1 text-sm text-muted-foreground">
+                    Latest revisions are shown first. This is summary-level
+                    evidence; no patient details are displayed.
+                </p>
+                <div v-if="reconciliations.length" class="mt-4 grid gap-3">
+                    <article
+                        v-for="close in reconciliations"
+                        :key="close.publicId"
+                        class="rounded-[10px] bg-card-quiet p-3"
+                    >
+                        <div
+                            class="flex flex-wrap items-baseline justify-between gap-2"
+                        >
+                            <h3 class="font-medium">
+                                {{ close.method }} · Revision
+                                {{ close.revision }}
+                            </h3>
+                            <span class="text-xs text-muted-foreground">{{
+                                close.reconciledAt
+                            }}</span>
+                        </div>
+                        <dl
+                            class="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2"
+                        >
+                            <dt class="text-muted-foreground">
+                                Terminal approved sales
+                            </dt>
+                            <dd class="tabular-nums">
+                                {{ close.terminalSalesCount }} ·
+                                {{ formatMoney(close.terminalSalesSen) }}
+                            </dd>
+                            <dt class="text-muted-foreground">
+                                KPOne posted receipts
+                            </dt>
+                            <dd class="tabular-nums">
+                                {{ close.kponePaymentCount }} ·
+                                {{ formatMoney(close.kponePaymentTotalSen) }}
+                            </dd>
+                            <dt class="text-muted-foreground">
+                                Difference (terminal − KPOne)
+                            </dt>
+                            <dd class="font-medium tabular-nums">
+                                {{ close.paymentCountVariance }} transactions ·
+                                {{
+                                    formatDifference(
+                                        close.paymentTotalVarianceSen,
+                                    )
+                                }}
+                            </dd>
+                            <dt class="text-muted-foreground">
+                                Terminal refunds / voids
+                            </dt>
+                            <dd class="tabular-nums">
+                                {{ close.terminalRefundsCount }} /
+                                {{ formatMoney(close.terminalRefundsSen) }} ·
+                                {{ close.terminalVoidsCount }} /
+                                {{ formatMoney(close.terminalVoidsSen) }}
+                            </dd>
+                            <dt
+                                v-if="close.terminalBatchReference"
+                                class="text-muted-foreground"
+                            >
+                                Batch reference
+                            </dt>
+                            <dd v-if="close.terminalBatchReference">
+                                {{ close.terminalBatchReference }}
+                            </dd>
+                        </dl>
+                        <p v-if="close.varianceReason" class="mt-2 text-sm">
+                            <span class="font-medium"
+                                >Difference explanation:</span
+                            >
+                            {{ close.varianceReason }}
+                        </p>
+                        <p
+                            v-if="close.notes"
+                            class="mt-1 text-sm text-muted-foreground"
+                        >
+                            {{ close.notes }}
+                        </p>
+                    </article>
+                </div>
+                <p v-else class="mt-3 text-sm text-muted-foreground">
+                    No terminal closes have been recorded for this date.
+                </p>
+            </section>
             <form
-                class="grid gap-5 rounded-xl border bg-card p-4"
+                class="order-2 grid content-start gap-5 rounded-xl border bg-card p-4 lg:col-span-2 xl:order-none xl:col-span-1"
+                data-testid="terminal-record"
                 @submit.prevent="recordClose"
             >
                 <div>
@@ -448,141 +607,6 @@ const recordClose = () => {
                     {{ form.processing ? 'Recording…' : 'Record close' }}
                 </Button>
             </form>
-
-            <aside
-                class="grid content-start gap-4 rounded-xl border bg-card p-4"
-            >
-                <div>
-                    <h2 class="text-[15px] font-semibold">Closing rules</h2>
-                    <ul
-                        class="mt-3 list-disc space-y-2 pl-5 text-sm text-muted-foreground"
-                    >
-                        <li>
-                            Close the terminal first, then enter its approved
-                            sales count and gross sales total here.
-                        </li>
-                        <li>
-                            KPOne compares those values with posted receipts for
-                            the same branch, date, and payment method.
-                        </li>
-                        <li>
-                            A mismatch requires an explanation. The close is
-                            retained as evidence and is never silently
-                            overwritten.
-                        </li>
-                        <li>
-                            To correct a close or record later-entered receipts,
-                            submit a new revision. Earlier revisions remain in
-                            the history.
-                        </li>
-                        <li>
-                            Continue recording each real customer payment
-                            against its invoice in KPOne. Never enter the
-                            terminal's summary as a payment.
-                        </li>
-                    </ul>
-                </div>
-                <div
-                    class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm"
-                >
-                    <h3 class="font-medium">Outside this manual close</h3>
-                    <p class="mt-1 text-muted-foreground">
-                        This does not connect to or refund the terminal, confirm
-                        bank settlement, calculate acquirer fees, or create
-                        KPOne receipts. Verify refund/void handling and net
-                        settlement in the terminal or acquirer report.
-                    </p>
-                </div>
-            </aside>
-        </section>
-
-        <section class="rounded-xl border bg-card p-4">
-            <h2 class="text-[15px] font-semibold">
-                Close history —
-                <span class="whitespace-nowrap">{{
-                    formatDate(businessDate)
-                }}</span>
-            </h2>
-            <p class="mt-1 text-sm text-muted-foreground">
-                Latest revisions are shown first. This is summary-level
-                evidence; no patient details are displayed.
-            </p>
-            <div v-if="reconciliations.length" class="mt-4 grid gap-3">
-                <article
-                    v-for="close in reconciliations"
-                    :key="close.publicId"
-                    class="rounded-[10px] bg-card-quiet p-3"
-                >
-                    <div
-                        class="flex flex-wrap items-baseline justify-between gap-2"
-                    >
-                        <h3 class="font-medium">
-                            {{ close.method }} · Revision {{ close.revision }}
-                        </h3>
-                        <span class="text-xs text-muted-foreground">{{
-                            close.reconciledAt
-                        }}</span>
-                    </div>
-                    <dl
-                        class="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2"
-                    >
-                        <dt class="text-muted-foreground">
-                            Terminal approved sales
-                        </dt>
-                        <dd class="tabular-nums">
-                            {{ close.terminalSalesCount }} ·
-                            {{ formatMoney(close.terminalSalesSen) }}
-                        </dd>
-                        <dt class="text-muted-foreground">
-                            KPOne posted receipts
-                        </dt>
-                        <dd class="tabular-nums">
-                            {{ close.kponePaymentCount }} ·
-                            {{ formatMoney(close.kponePaymentTotalSen) }}
-                        </dd>
-                        <dt class="text-muted-foreground">
-                            Difference (terminal − KPOne)
-                        </dt>
-                        <dd class="font-medium tabular-nums">
-                            {{ close.paymentCountVariance }} transactions ·
-                            {{
-                                formatDifference(close.paymentTotalVarianceSen)
-                            }}
-                        </dd>
-                        <dt class="text-muted-foreground">
-                            Terminal refunds / voids
-                        </dt>
-                        <dd class="tabular-nums">
-                            {{ close.terminalRefundsCount }} /
-                            {{ formatMoney(close.terminalRefundsSen) }} ·
-                            {{ close.terminalVoidsCount }} /
-                            {{ formatMoney(close.terminalVoidsSen) }}
-                        </dd>
-                        <dt
-                            v-if="close.terminalBatchReference"
-                            class="text-muted-foreground"
-                        >
-                            Batch reference
-                        </dt>
-                        <dd v-if="close.terminalBatchReference">
-                            {{ close.terminalBatchReference }}
-                        </dd>
-                    </dl>
-                    <p v-if="close.varianceReason" class="mt-2 text-sm">
-                        <span class="font-medium">Difference explanation:</span>
-                        {{ close.varianceReason }}
-                    </p>
-                    <p
-                        v-if="close.notes"
-                        class="mt-1 text-sm text-muted-foreground"
-                    >
-                        {{ close.notes }}
-                    </p>
-                </article>
-            </div>
-            <p v-else class="mt-3 text-sm text-muted-foreground">
-                No terminal closes have been recorded for this date.
-            </p>
-        </section>
+        </div>
     </main>
 </template>
