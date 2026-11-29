@@ -27,6 +27,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { doctorDisplayName } from '@/lib/presentation';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
 import type { PatientBoardRow } from '@/types';
@@ -360,7 +361,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         tabindex="0"
                                     >
                                         <span class="line-clamp-2">{{
-                                            row.doctorName ?? 'Unassigned'
+                                            doctorDisplayName(row.doctorName)
                                         }}</span>
                                     </span>
                                 </TooltipTrigger>
@@ -368,7 +369,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     side="top"
                                     class="max-w-56 rounded-lg px-2 py-1 text-[11px] shadow-lg"
                                 >
-                                    {{ row.doctorName ?? 'Unassigned' }}
+                                    {{ doctorDisplayName(row.doctorName) }}
                                 </TooltipContent>
                             </Tooltip>
                         </TooltipProvider>

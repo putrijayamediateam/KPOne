@@ -17,6 +17,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { doctorDisplayName } from '@/lib/presentation';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
 import type { PatientBoardRow } from '@/types';
@@ -386,7 +387,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </td>
                         <td class="px-3 py-2 align-middle" data-label="Doctor">
                             <span class="line-clamp-2 break-words">{{
-                                row.doctorName ?? 'Unassigned'
+                                doctorDisplayName(row.doctorName)
                             }}</span>
                         </td>
                         <td
