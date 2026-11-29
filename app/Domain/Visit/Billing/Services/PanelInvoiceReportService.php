@@ -52,7 +52,7 @@ final class PanelInvoiceReportService
                 'downloadUrl' => null,
             ];
             if (! $filters['ready']) {
-                return $base + ['ready' => false, 'rows' => [], 'total' => 0, 'currentPage' => 1, 'lastPage' => 1, 'truncated' => false];
+                return $base + ['ready' => false, 'rows' => [], 'total' => 0, 'totals' => self::totals([]), 'currentPage' => 1, 'lastPage' => 1, 'truncated' => false];
             }
             [$rows, $truncated] = $this->rows($actor, $branch, $filters);
             $total = count($rows);
@@ -63,10 +63,26 @@ final class PanelInvoiceReportService
             return array_merge($base, [
                 'ready' => true,
                 'rows' => array_slice($rows, ($current - 1) * self::PER_PAGE, self::PER_PAGE),
-                'total' => $total, 'currentPage' => $current, 'lastPage' => $lastPage, 'truncated' => $truncated,
+                'total' => $total, 'totals' => self::totals($rows), 'currentPage' => $current, 'lastPage' => $lastPage, 'truncated' => $truncated,
                 'downloadUrl' => route('panel-invoices.download', $filters['query']),
             ]);
         });
+    }
+
+    /**
+     * Clean Look Stage 3: the sums for the whole result (every page, up to MAX_ROWS), as integer sen. They add the same
+     * row figures the table and the CSV show, so the strip and the Total row can never disagree with the rows.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{invoiceTotalSen: int, panelAmountSen: int, panelAdjustmentSen: int}
+     */
+    private static function totals(array $rows): array
+    {
+        return [
+            'invoiceTotalSen' => (int) array_sum(array_column($rows, 'invoiceTotalSen')),
+            'panelAmountSen' => (int) array_sum(array_column($rows, 'panelAmountSen')),
+            'panelAdjustmentSen' => (int) array_sum(array_column($rows, 'panelAdjustmentSen')),
+        ];
     }
 
     /**

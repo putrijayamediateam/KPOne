@@ -48,6 +48,12 @@ const props = defineProps<{
     ready: boolean;
     rows: Row[];
     total: number;
+    // Sums for the whole result (every page), as integer sen, from the server.
+    totals: {
+        invoiceTotalSen: number;
+        panelAmountSen: number;
+        panelAdjustmentSen: number;
+    };
     currentPage: number;
     lastPage: number;
     truncated: boolean;
@@ -231,6 +237,60 @@ const canDownload = computed(() => props.ready && props.total > 0);
                         >
                     </div>
                 </div>
+                <dl
+                    v-if="rows.length > 0"
+                    class="flex flex-wrap gap-3"
+                    data-testid="panel-invoice-summary"
+                >
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
+                        >
+                            {{ total.toLocaleString() }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Invoices
+                        </dt>
+                    </div>
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(totals.invoiceTotalSen) }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Invoice total
+                        </dt>
+                    </div>
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(totals.panelAmountSen) }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Panel amount
+                        </dt>
+                    </div>
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                        >
+                            {{ adjustment(totals.panelAdjustmentSen) }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Panel adjustment (included in Panel amount)
+                        </dt>
+                    </div>
+                </dl>
                 <p
                     v-if="truncated"
                     class="rounded-lg border bg-warning-wash p-3 text-sm text-warning"
@@ -378,13 +438,19 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                 </td>
                                 <td class="p-3">{{ row.doctorName || '—' }}</td>
                                 <td class="p-3">{{ row.visitType }}</td>
-                                <td class="p-3 text-right tabular-nums">
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(row.invoiceTotalSen) }}
                                 </td>
-                                <td class="p-3 text-right tabular-nums">
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(row.panelAmountSen) }}
                                 </td>
-                                <td class="p-3 text-right tabular-nums">
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{
                                         row.panelAdjustmentSen === 0
                                             ? myr(0)
@@ -394,6 +460,30 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                 <td class="p-3">{{ claimLabel(row) }}</td>
                             </tr>
                         </tbody>
+                        <tfoot
+                            class="border-t-2 bg-card-quiet font-semibold"
+                            data-testid="panel-invoice-total-row"
+                        >
+                            <tr>
+                                <td colspan="6" class="p-3">Total</td>
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ myr(totals.invoiceTotalSen) }}
+                                </td>
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ myr(totals.panelAmountSen) }}
+                                </td>
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ adjustment(totals.panelAdjustmentSen) }}
+                                </td>
+                                <td class="p-3"></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
                 <div class="flex items-center justify-between text-sm">
