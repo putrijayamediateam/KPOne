@@ -271,12 +271,12 @@ const submitEdit = (row: Row) => {
                         type="search"
                         maxlength="100"
                         placeholder="Search SKU, item or supplier"
-                        class="h-11 min-w-0 flex-1 basis-60 lg:h-9"
+                        class="h-11 min-w-0 flex-1 basis-60 rounded-[14px] border-0 bg-muted lg:h-9"
                     />
                     <Button
                         type="submit"
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                         >Search</Button
                     >
                 </form>
@@ -370,8 +370,8 @@ const submitEdit = (row: Row) => {
                         <div class="flex justify-end">
                             <Button
                                 v-if="terms.canManage"
-                                variant="outline"
-                                class="h-11 rounded-full px-4 lg:h-9"
+                                variant="secondary"
+                                class="h-11 rounded-full border-0 bg-muted px-4 hover:bg-muted/70 lg:h-9"
                                 :aria-label="`Edit ${row.skuCode} from ${row.supplier}`"
                                 @click="startEdit(row)"
                                 >Edit</Button
@@ -543,8 +543,8 @@ const submitEdit = (row: Row) => {
                             <Button
                                 v-if="editingRow"
                                 type="button"
-                                variant="outline"
-                                class="h-11 rounded-full lg:h-9"
+                                variant="secondary"
+                                class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                                 @click="editing = null"
                                 >Cancel</Button
                             >
@@ -564,16 +564,16 @@ const submitEdit = (row: Row) => {
                     <h2 class="text-[15px] font-semibold">Related</h2>
                     <Button
                         as-child
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                         ><a href="/inventory/reorder-suggestions"
                             >Reorder suggestions</a
                         ></Button
                     >
                     <Button
                         as-child
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                         ><a href="/inventory/skus">SKUs</a></Button
                     >
                 </section>

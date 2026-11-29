@@ -154,7 +154,7 @@ const requestThese = () => {
             <template v-if="suggestions.canRequest" #actions>
                 <Button
                     type="button"
-                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                    class="min-h-11 w-full rounded-full border-foreground bg-foreground text-background hover:bg-foreground/85 sm:w-auto lg:min-h-9"
                     :disabled="!ticked.length || !oneLocation"
                     data-testid="reorder-request-these"
                     @click="requestThese"
@@ -230,12 +230,12 @@ const requestThese = () => {
                         type="search"
                         maxlength="100"
                         placeholder="Search SKU, item or location"
-                        class="h-11 min-w-0 flex-1 basis-60 lg:h-9"
+                        class="h-11 min-w-0 flex-1 basis-60 rounded-[14px] border-0 bg-muted lg:h-9"
                     />
                     <Button
                         type="submit"
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                         >Search</Button
                     >
                 </form>
@@ -280,12 +280,14 @@ const requestThese = () => {
                             <span v-else class="w-11 shrink-0"></span>
                             <button
                                 type="button"
-                                class="flex min-h-[52px] min-w-0 flex-1 cursor-pointer items-center gap-3 py-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="flex min-h-[52px] min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 py-1 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 :aria-expanded="openRows[row.key] === true"
                                 :aria-label="`${openRows[row.key] ? 'Hide' : 'Show'} details for ${row.skuCode} at ${row.location}`"
                                 @click="toggleRow(row.key)"
                             >
-                                <span class="min-w-0 flex-1 basis-56">
+                                <span
+                                    class="min-w-0 flex-1 basis-full sm:basis-56"
+                                >
                                     <span
                                         class="block font-medium break-words"
                                         >{{ row.itemName }}</span
@@ -319,7 +321,7 @@ const requestThese = () => {
                                     >Suggested order</span
                                 >
                                 <span
-                                    class="w-[170px] shrink-0 text-right max-sm:w-auto"
+                                    class="w-[170px] shrink-0 text-right max-sm:ml-auto max-sm:w-auto"
                                 >
                                     <span
                                         class="block font-semibold tabular-nums"
@@ -573,8 +575,8 @@ const requestThese = () => {
                     </p>
                     <Button
                         type="button"
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                         :disabled="!ticked.length"
                         @click="ticked = []"
                         >Clear ticks</Button
@@ -618,16 +620,16 @@ const requestThese = () => {
                     </p>
                     <Button
                         as-child
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                         ><a href="/inventory/stock-health"
                             >Stock health</a
                         ></Button
                     >
                     <Button
                         as-child
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                         ><a href="/inventory/branch-replenishment"
                             >Stock other branches need</a
                         ></Button
