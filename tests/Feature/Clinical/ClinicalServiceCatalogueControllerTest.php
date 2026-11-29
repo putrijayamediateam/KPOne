@@ -58,6 +58,9 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
 
         $this->post(route('clinical-services.deactivate', $service))->assertRedirect(route('clinical-services.index'));
         $this->assertFalse($service->refresh()->is_active);
+        // The strip counts the whole catalogue, whatever the search filters out.
+        $this->get(route('clinical-services.index', ['search' => 'no such service']))->assertInertia(fn ($page) => $page
+            ->has('services.data', 0)->where('counts.all', 1)->where('counts.active', 0)->where('counts.inactive', 1));
 
         $this->post(route('clinical-services.activate', $service))->assertRedirect(route('clinical-services.index'));
         $this->assertTrue($service->refresh()->is_active);
