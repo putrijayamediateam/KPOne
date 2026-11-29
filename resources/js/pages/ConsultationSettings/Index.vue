@@ -1,17 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Ellipsis } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -22,6 +14,7 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
+import { Switch } from '@/components/ui/switch';
 import { OperationalTable } from '@/components/ui/table';
 
 type Preset = {
@@ -37,6 +30,7 @@ const props = defineProps<{
     status: string;
     q: string;
     canCheckoutSettings: boolean;
+    counts: { all: number; active: number; archived: number };
     presets: Preset[];
     pagination: { currentPage: number; lastPage: number; total: number };
 }>();
@@ -66,9 +60,13 @@ const modules = [
             'Follow up patients with diabetes, hypertension and other chronic conditions.',
     },
 ];
-const adding = ref(false);
-const renaming = ref(false);
-const selected = ref<Preset | null>(null);
+// Demo layout: the Add diagnosis and Selected panels sit beside the list. Below 1280 px the Add panel opens from the button.
+const showAdd = ref(false);
+const selectedId = ref<number | null>(null);
+const selected = computed(
+    () =>
+        props.presets.find((preset) => preset.id === selectedId.value) ?? null,
+);
 const addForm = useForm({
     expected_branch_id: props.branchId,
     idempotency_key: crypto.randomUUID(),
@@ -104,30 +102,45 @@ const go = (number = 1, status = props.status) =>
     );
 const mutationUrl = (path: string) =>
     `${path}?${new URLSearchParams({ status: props.status, q: props.q }).toString()}`;
-const openAdd = () => {
-    addForm.reset();
-    addForm.clearErrors();
-    addForm.expected_branch_id = props.branchId;
-    addForm.idempotency_key = crypto.randomUUID();
-    adding.value = true;
+const openAdd = async () => {
+    showAdd.value = true;
+    await nextTick();
+    document.getElementById('add-diagnosis-name-0')?.focus();
 };
 const save = () =>
     addForm.post(mutationUrl('/consultation-settings/diagnoses'), {
         preserveScroll: true,
         onSuccess: () => {
-            adding.value = false;
+            addForm.reset();
+            addForm.clearErrors();
+            addForm.expected_branch_id = props.branchId;
+            addForm.idempotency_key = crypto.randomUUID();
+            showAdd.value = false;
         },
     });
-const openRename = (preset: Preset) => {
-    selected.value = preset;
+const fillRename = (preset: Preset) => {
     renameForm.clearErrors();
     renameForm.name = preset.name;
     renameForm.icd10_code = preset.icd10Code ?? '';
     renameForm.lock_version = preset.lockVersion;
     renameForm.expected_branch_id = props.branchId;
     renameForm.idempotency_key = crypto.randomUUID();
-    renaming.value = true;
 };
+const openRename = (preset: Preset) => {
+    selectedId.value = preset.id;
+    fillRename(preset);
+};
+watch(selected, (preset, previous) => {
+    // A saved change or an archive reloads the row with a new lock version; keep the open form in step.
+    if (
+        preset &&
+        (!previous ||
+            preset.id !== previous.id ||
+            preset.lockVersion !== previous.lockVersion)
+    ) {
+        fillRename(preset);
+    }
+});
 const rename = () => {
     if (!selected.value) {
         return;
@@ -137,12 +150,7 @@ const rename = () => {
         mutationUrl(
             `/consultation-settings/diagnoses/${selected.value.id}/rename`,
         ),
-        {
-            preserveScroll: true,
-            onSuccess: () => {
-                renaming.value = false;
-            },
-        },
+        { preserveScroll: true },
     );
 };
 const toggle = (preset: Preset) => {
@@ -224,6 +232,32 @@ const presetEmptyDescription = computed(() =>
                 settings
             </p>
             <PageHeader title="Consultation settings" />
+            <ul class="grid grid-cols-3 gap-3" aria-label="Diagnosis counts">
+                <li
+                    v-for="item in [
+                        { key: 'all', value: counts.all, label: 'Diagnoses' },
+                        {
+                            key: 'active',
+                            value: counts.active,
+                            label: 'Active',
+                        },
+                        {
+                            key: 'archived',
+                            value: counts.archived,
+                            label: 'Archived',
+                        },
+                    ]"
+                    :key="item.key"
+                    class="flex items-baseline gap-2 rounded-[14px] border bg-card px-4 py-3"
+                >
+                    <span class="text-xl font-semibold tabular-nums">{{
+                        item.value
+                    }}</span>
+                    <span class="text-[13px] text-muted-foreground">{{
+                        item.label
+                    }}</span>
+                </li>
+            </ul>
             <div
                 class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]"
             >
@@ -325,7 +359,7 @@ const presetEmptyDescription = computed(() =>
                                     <circle cx="10.5" cy="10.5" r="6.5" />
                                     <path d="m16 16 4 4" /></svg
                             ></Button>
-                            <Button size="sm" @click="openAdd"
+                            <Button size="sm" variant="outline" @click="openAdd"
                                 >Add diagnosis</Button
                             >
                         </div>
@@ -400,29 +434,15 @@ const presetEmptyDescription = computed(() =>
                                 </DropdownMenu>
                             </div>
                             <div class="flex items-center gap-3">
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    :aria-checked="preset.active"
-                                    :aria-label="`${preset.active ? 'Archive' : 'Restore'} ${preset.name}`"
+                                <Switch
+                                    :model-value="preset.active"
+                                    :label="`${preset.active ? 'Archive' : 'Restore'} ${preset.name}`"
+                                    on-word="Active"
+                                    off-word="Archived"
+                                    hide-word
                                     :disabled="busy !== null"
-                                    :class="[
-                                        'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full ring-1 ring-border transition-colors disabled:opacity-50',
-                                        preset.active
-                                            ? 'bg-success'
-                                            : 'bg-muted-foreground/40',
-                                    ]"
-                                    @click="toggle(preset)"
-                                >
-                                    <span
-                                        :class="[
-                                            'size-5 rounded-full bg-white shadow-sm transition-transform',
-                                            preset.active
-                                                ? 'translate-x-6'
-                                                : 'translate-x-1',
-                                        ]"
-                                    />
-                                </button>
+                                    @update:model-value="toggle(preset)"
+                                />
                                 <span
                                     class="text-sm"
                                     data-testid="status-word"
@@ -452,7 +472,16 @@ const presetEmptyDescription = computed(() =>
                             <template #body>
                                 <tr v-for="preset in presets" :key="preset.id">
                                     <td class="[overflow-wrap:anywhere]">
-                                        {{ preset.name }}
+                                        <button
+                                            type="button"
+                                            class="text-left underline-offset-2 hover:underline"
+                                            :aria-pressed="
+                                                selectedId === preset.id
+                                            "
+                                            @click="openRename(preset)"
+                                        >
+                                            {{ preset.name }}
+                                        </button>
                                         <span
                                             v-if="
                                                 preset.icd10Code ||
@@ -476,29 +505,17 @@ const presetEmptyDescription = computed(() =>
                                     </td>
                                     <td>
                                         <div class="flex items-center gap-3">
-                                            <button
-                                                type="button"
-                                                role="switch"
-                                                :aria-checked="preset.active"
-                                                :aria-label="`${preset.active ? 'Archive' : 'Restore'} ${preset.name}`"
+                                            <Switch
+                                                :model-value="preset.active"
+                                                :label="`${preset.active ? 'Archive' : 'Restore'} ${preset.name}`"
+                                                on-word="Active"
+                                                off-word="Archived"
+                                                hide-word
                                                 :disabled="busy !== null"
-                                                :class="[
-                                                    'relative inline-flex h-7 w-12 shrink-0 items-center rounded-full ring-1 ring-border transition-colors disabled:opacity-50',
-                                                    preset.active
-                                                        ? 'bg-success'
-                                                        : 'bg-muted-foreground/40',
-                                                ]"
-                                                @click="toggle(preset)"
-                                            >
-                                                <span
-                                                    :class="[
-                                                        'size-5 rounded-full bg-white shadow-sm transition-transform',
-                                                        preset.active
-                                                            ? 'translate-x-6'
-                                                            : 'translate-x-1',
-                                                    ]"
-                                                />
-                                            </button>
+                                                @update:model-value="
+                                                    toggle(preset)
+                                                "
+                                            />
                                             <span
                                                 class="text-sm"
                                                 data-testid="status-word"
@@ -553,184 +570,211 @@ const presetEmptyDescription = computed(() =>
                         @change="go"
                     />
                 </section>
-                <aside
-                    class="space-y-4 rounded-[14px] border bg-card p-4 md:p-5"
-                >
-                    <div>
-                        <h2 class="text-[17px] font-semibold">
-                            Clinical modules
-                        </h2>
-                        <p class="text-sm text-muted-foreground">
-                            Turn on the record types your practice uses. They
-                            stay off for general practice.
-                        </p>
-                    </div>
-                    <div
-                        class="mt-3 overflow-hidden rounded-[12px] bg-card-quiet"
+                <aside class="space-y-4">
+                    <section
+                        :class="showAdd ? '' : 'hidden xl:block'"
+                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        aria-labelledby="add-diagnosis-title"
                     >
-                        <div
-                            v-for="module in modules"
-                            :key="module.name"
-                            class="flex items-center justify-between gap-4 border-b px-4 py-3 last:border-b-0"
+                        <h2
+                            id="add-diagnosis-title"
+                            class="text-[17px] font-semibold"
                         >
-                            <div class="min-w-0">
-                                <p class="text-sm font-semibold">
-                                    {{ module.name }}
-                                </p>
-                                <p class="mt-1 text-sm text-muted-foreground">
-                                    {{ module.description }}
-                                </p>
-                                <p
-                                    class="mt-1 text-xs font-medium text-muted-foreground"
-                                >
-                                    Not available yet
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                role="switch"
-                                :aria-label="module.name"
-                                :aria-checked="false"
-                                disabled
-                                class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-muted-foreground/30"
+                            Add diagnosis
+                        </h2>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            You can add more than one diagnosis at one time
+                        </p>
+                        <form class="mt-3 grid gap-4" @submit.prevent="save">
+                            <div
+                                v-for="(_, index) in addForm.names"
+                                :key="index"
+                                class="grid gap-3"
                             >
+                                <label class="grid gap-2 text-sm font-medium">
+                                    <span
+                                        >Diagnosis<span
+                                            class="text-destructive"
+                                            aria-hidden="true"
+                                        >
+                                            *</span
+                                        ></span
+                                    >
+                                    <input
+                                        :id="`add-diagnosis-name-${index}`"
+                                        v-model="addForm.names[index]"
+                                        required
+                                        maxlength="500"
+                                        placeholder="Enter diagnosis name"
+                                        class="h-11 rounded-[10px] border border-input bg-field-fill px-3 font-normal lg:h-9"
+                                    />
+                                    <InputError :message="nameError(index)" />
+                                </label>
+                                <label class="grid gap-2 text-sm font-medium">
+                                    <span
+                                        >ICD-10 code
+                                        <span
+                                            class="font-normal text-muted-foreground"
+                                            >(optional)</span
+                                        ></span
+                                    >
+                                    <input
+                                        v-model="addForm.codes[index]"
+                                        maxlength="20"
+                                        placeholder="For example R50.9"
+                                        class="h-11 rounded-[10px] border border-input bg-field-fill px-3 font-normal lg:h-9"
+                                    />
+                                    <InputError
+                                        :message="
+                                            addForm.errors[`codes.${index}`]
+                                        "
+                                    />
+                                </label>
+                            </div>
+                            <InputError :message="addForm.errors.names" />
+                            <InputError :message="generalError" />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="min-h-11 w-fit lg:min-h-9"
+                                :disabled="
+                                    addForm.names.length >= 20 ||
+                                    addForm.processing
+                                "
+                                @click="
+                                    addForm.names.push('');
+                                    addForm.codes.push('');
+                                "
+                                >Add more diagnosis</Button
+                            >
+                            <Button
+                                type="submit"
+                                class="min-h-11 lg:min-h-9"
+                                :disabled="addForm.processing"
+                                >Confirm</Button
+                            >
+                        </form>
+                    </section>
+                    <section
+                        v-if="selected"
+                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        aria-labelledby="selected-diagnosis-title"
+                    >
+                        <h2
+                            id="selected-diagnosis-title"
+                            class="text-[17px] font-semibold [overflow-wrap:anywhere]"
+                        >
+                            Selected: {{ selected.name }}
+                        </h2>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Changes the preset name only. Saved encounter
+                            diagnoses keep their text.
+                        </p>
+                        <form class="mt-3 grid gap-4" @submit.prevent="rename">
+                            <label class="grid gap-2 text-sm font-medium">
                                 <span
-                                    class="size-4 translate-x-1 rounded-full bg-white"
+                                    >Diagnosis<span
+                                        class="text-destructive"
+                                        aria-hidden="true"
+                                    >
+                                        *</span
+                                    ></span
+                                >
+                                <input
+                                    v-model="renameForm.name"
+                                    required
+                                    maxlength="500"
+                                    class="h-11 rounded-[10px] border border-input bg-field-fill px-3 font-normal lg:h-9"
                                 />
-                            </button>
+                                <InputError :message="renameForm.errors.name" />
+                            </label>
+                            <label class="grid gap-2 text-sm font-medium">
+                                <span
+                                    >ICD-10 code
+                                    <span
+                                        class="font-normal text-muted-foreground"
+                                        >(optional)</span
+                                    ></span
+                                >
+                                <input
+                                    v-model="renameForm.icd10_code"
+                                    maxlength="20"
+                                    placeholder="For example R50.9"
+                                    class="h-11 rounded-[10px] border border-input bg-field-fill px-3 font-normal lg:h-9"
+                                />
+                                <InputError
+                                    :message="renameForm.errors.icd10_code"
+                                />
+                            </label>
+                            <p class="text-[13px] text-muted-foreground">
+                                A changed name or code goes back to a doctor for
+                                review before it is offered while typing.
+                            </p>
+                            <InputError :message="generalError" />
+                            <div class="flex flex-wrap gap-2">
+                                <Button
+                                    type="submit"
+                                    variant="outline"
+                                    class="min-h-11 lg:min-h-9"
+                                    :disabled="renameForm.processing"
+                                    >Save</Button
+                                >
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    class="min-h-11 lg:min-h-9"
+                                    :disabled="busy !== null"
+                                    @click="toggle(selected)"
+                                    >{{
+                                        selected.active ? 'Archive' : 'Restore'
+                                    }}</Button
+                                >
+                            </div>
+                        </form>
+                    </section>
+                    <section class="rounded-[14px] border bg-card p-4 md:p-5">
+                        <div>
+                            <h2 class="text-[17px] font-semibold">
+                                Clinical modules
+                            </h2>
+                            <p class="text-sm text-muted-foreground">
+                                Turn on the record types your practice uses.
+                                They stay off for general practice.
+                            </p>
                         </div>
-                    </div>
+                        <div
+                            class="mt-3 overflow-hidden rounded-[12px] bg-card-quiet"
+                        >
+                            <div
+                                v-for="module in modules"
+                                :key="module.name"
+                                class="flex items-center justify-between gap-4 border-b px-4 py-3 last:border-b-0"
+                            >
+                                <div class="min-w-0">
+                                    <p class="text-sm font-semibold">
+                                        {{ module.name }}
+                                    </p>
+                                    <p
+                                        class="mt-1 text-sm text-muted-foreground"
+                                    >
+                                        {{ module.description }}
+                                    </p>
+                                    <p
+                                        class="mt-1 text-xs font-medium text-muted-foreground"
+                                    >
+                                        Not available yet
+                                    </p>
+                                </div>
+                                <Switch
+                                    :model-value="false"
+                                    :label="module.name"
+                                    disabled
+                                />
+                            </div>
+                        </div>
+                    </section>
                 </aside>
             </div>
         </div>
     </PageFrame>
-    <Dialog v-model:open="adding"
-        ><DialogContent class="sm:max-w-lg"
-            ><DialogHeader class="border-b pb-4"
-                ><DialogTitle class="text-center">Add diagnosis</DialogTitle
-                ><DialogDescription
-                    >You can add more than one diagnosis at one
-                    time</DialogDescription
-                ></DialogHeader
-            >
-            <form class="grid gap-4" @submit.prevent="save">
-                <div class="max-h-[50vh] overflow-y-auto">
-                    <div
-                        v-for="(_, index) in addForm.names"
-                        :key="index"
-                        class="mb-3 grid gap-3"
-                    >
-                        <label class="grid gap-2 text-sm font-medium"
-                            ><span
-                                >Diagnosis<span
-                                    class="text-destructive"
-                                    aria-hidden="true"
-                                >
-                                    *</span
-                                ></span
-                            ><input
-                                v-model="addForm.names[index]"
-                                required
-                                maxlength="500"
-                                placeholder="Enter diagnosis name"
-                                class="h-11 rounded-md border bg-background px-3 font-normal" /><InputError
-                                :message="nameError(index)"
-                        /></label>
-                        <label class="grid gap-2 text-sm font-medium"
-                            ><span
-                                >ICD-10 code
-                                <span class="font-normal text-muted-foreground"
-                                    >(optional)</span
-                                ></span
-                            ><input
-                                v-model="addForm.codes[index]"
-                                maxlength="20"
-                                placeholder="For example R50.9"
-                                class="h-11 rounded-md border bg-background px-3 font-normal" /><InputError
-                                :message="addForm.errors[`codes.${index}`]"
-                        /></label>
-                    </div>
-                </div>
-                <InputError :message="addForm.errors.names" /><InputError
-                    :message="generalError"
-                /><Button
-                    type="button"
-                    variant="outline"
-                    class="w-fit"
-                    :disabled="addForm.names.length >= 20 || addForm.processing"
-                    @click="
-                        addForm.names.push('');
-                        addForm.codes.push('');
-                    "
-                    >Add more diagnosis</Button
-                ><DialogFooter class="sm:justify-between"
-                    ><Button
-                        type="button"
-                        variant="ghost"
-                        :disabled="addForm.processing"
-                        @click="adding = false"
-                        >Cancel</Button
-                    ><Button type="submit" :disabled="addForm.processing"
-                        >Confirm</Button
-                    ></DialogFooter
-                >
-            </form>
-        </DialogContent></Dialog
-    >
-    <Dialog v-model:open="renaming"
-        ><DialogContent class="sm:max-w-lg"
-            ><DialogHeader
-                ><DialogTitle>Rename diagnosis</DialogTitle
-                ><DialogDescription
-                    >Changes the preset name only. Saved encounter diagnoses
-                    keep their text.</DialogDescription
-                ></DialogHeader
-            >
-            <form class="grid gap-4" @submit.prevent="rename">
-                <label class="grid gap-2 text-sm font-medium"
-                    ><span
-                        >Diagnosis<span
-                            class="text-destructive"
-                            aria-hidden="true"
-                        >
-                            *</span
-                        ></span
-                    ><input
-                        v-model="renameForm.name"
-                        required
-                        maxlength="500"
-                        class="h-11 rounded-md border bg-background px-3 font-normal" /><InputError
-                        :message="renameForm.errors.name"
-                /></label>
-                <label class="grid gap-2 text-sm font-medium"
-                    ><span
-                        >ICD-10 code
-                        <span class="font-normal text-muted-foreground"
-                            >(optional)</span
-                        ></span
-                    ><input
-                        v-model="renameForm.icd10_code"
-                        maxlength="20"
-                        placeholder="For example R50.9"
-                        class="h-11 rounded-md border bg-background px-3 font-normal" /><InputError
-                        :message="renameForm.errors.icd10_code"
-                /></label>
-                <p class="text-[13px] text-muted-foreground">
-                    A changed name or code goes back to a doctor for review
-                    before it is offered while typing.
-                </p>
-                <InputError :message="generalError" /><DialogFooter
-                    ><Button
-                        type="button"
-                        variant="ghost"
-                        :disabled="renameForm.processing"
-                        @click="renaming = false"
-                        >Cancel</Button
-                    ><Button type="submit" :disabled="renameForm.processing"
-                        >Save</Button
-                    ></DialogFooter
-                >
-            </form></DialogContent
-        ></Dialog
-    >
 </template>

@@ -116,19 +116,30 @@ for (const [name, page, label] of [
 
     test(`${name}: the switch keeps a visible track in dark mode and a status word`, () => {
         assert.doesNotMatch(page, /bg-emerald-500/);
-        assert.equal(
-            (
-                page.match(
-                    /\.active \? 'bg-success' : 'bg-muted-foreground\/40'/g,
-                ) ?? []
-            ).length,
-            2,
-        );
-        assert.equal((page.match(/ring-1 ring-border/g) ?? []).length, 2);
-        assert.equal(
-            (page.match(/\.active \? 'Active' : 'Archived'/g) ?? []).length,
-            2,
-        );
+        // Clean Look: the row switch is either the older hand-made one (success track, visible ring, status word)
+        // or the shared Switch with the same Active / Archived words. Both appear twice (cards and table).
+        const shared = (page.match(/<Switch\b/g) ?? []).length;
+        if (shared > 0) {
+            assert.equal(
+                (page.match(/on-word="Active"\s+off-word="Archived"/g) ?? [])
+                    .length,
+                2,
+            );
+        } else {
+            assert.equal(
+                (
+                    page.match(
+                        /\.active \? 'bg-success' : 'bg-muted-foreground\/40'/g,
+                    ) ?? []
+                ).length,
+                2,
+            );
+            assert.equal((page.match(/ring-1 ring-border/g) ?? []).length, 2);
+            assert.equal(
+                (page.match(/\.active \? 'Active' : 'Archived'/g) ?? []).length,
+                2,
+            );
+        }
     });
 
     test(`${name}: the row menu is a named icon button, 36 px on desktop and 44 px on a phone`, () => {
