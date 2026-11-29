@@ -25,6 +25,7 @@ test('the report tabs scroll with the shared edge fade on Today and Overview, as
         assert.match(page, /:style="reportTabsFade"/);
         assert.match(page, /@scroll\.passive="measureReportTabs"/);
     }
+
     assert.match(
         today,
         /:aria-current="item\.id === 'today' \? 'page' : undefined"/,
