@@ -88,6 +88,11 @@ onUnmounted(remove);
     >
         <PageHeader title="Website releases">
             <template #actions>
+                <Button v-if="page" as-child variant="outline"
+                    ><Link href="/website/releases/output-plans"
+                        >Website output plans</Link
+                    ></Button
+                >
                 <Button
                     v-if="page"
                     :disabled="blocked || form.processing"
@@ -134,11 +139,6 @@ onUnmounted(remove);
                 <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Saved releases
                 </h2>
-                <Link
-                    href="/website/releases/output-plans"
-                    class="text-link underline-offset-4 hover:underline"
-                    >Website output plans</Link
-                >
                 <ul>
                     <li v-for="plan in props.outputPlans ?? []" :key="plan.id">
                         <Link
