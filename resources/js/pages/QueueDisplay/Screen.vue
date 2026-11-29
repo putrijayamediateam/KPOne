@@ -752,7 +752,7 @@ onBeforeUnmount(() => {
                     :class="
                         posters.length === 0
                             ? 'flex-1'
-                            : 'aspect-video w-1/2 shrink-0 self-center'
+                            : 'aspect-video w-1/2 shrink-0 self-start'
                     "
                 >
                     <iframe
