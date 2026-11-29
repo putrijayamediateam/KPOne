@@ -50,9 +50,19 @@ const props = defineProps<{
     }>;
     branchToday: {
         branchName: string;
-        patientsToday: { today: number; lastWeek: number; href: string } | null;
+        patientsToday: {
+            today: number;
+            lastWeek: number;
+            thisMonth: number;
+            href: string;
+        } | null;
         averageWait: { minutes: number | null; samples: number } | null;
         cashYesterday: { status: string; text: string; href: string } | null;
+    } | null;
+    storeHome: {
+        branchName: string;
+        requests: { count: number; href: string } | null;
+        orders: { count: number; href: string } | null;
     } | null;
     clinicHome: {
         scope: string;
@@ -213,6 +223,13 @@ const branchTiles = computed(() => {
             label: 'Patients today',
             value: String(b.patientsToday.today),
             note: `${b.patientsToday.lastWeek} at this time last week`,
+            href: b.patientsToday.href,
+        });
+        t.push({
+            key: 'patients-month',
+            label: 'Patients this month',
+            value: b.patientsToday.thisMonth.toLocaleString('en-MY'),
+            note: null,
             href: b.patientsToday.href,
         });
     }
@@ -470,6 +487,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'panelHome',
     'financeHome',
     'clinicHome',
+    'storeHome',
     'desk',
     'forYou',
     'room',
@@ -842,6 +860,50 @@ const greetingText = computed(() =>
                             </div>
                         </li>
                     </template>
+                </ul>
+            </section>
+
+            <section
+                v-if="storeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-store"
+                data-test="day-store-work"
+            >
+                <h2 id="day-store">Store requests and orders</h2>
+                <ul class="space-list">
+                    <li v-if="storeHome.requests">
+                        <Link :href="storeHome.requests.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Stock requests to prepare</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                storeHome.requests.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-if="storeHome.orders">
+                        <Link :href="storeHome.orders.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Purchase orders waiting for the
+                                    Director</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                storeHome.orders.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
                 </ul>
             </section>
 
