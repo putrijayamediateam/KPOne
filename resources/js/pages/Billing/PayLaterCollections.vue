@@ -113,19 +113,30 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             </div>
         </section>
 
-        <div class="flex flex-wrap items-center justify-between gap-2">
-            <label class="flex min-h-11 items-center gap-2 text-sm">
-                <input
-                    type="checkbox"
-                    :checked="collections.overdueOnly"
-                    data-testid="overdue-only"
-                    @change="
-                        visit(1, ($event.target as HTMLInputElement).checked)
-                    "
-                />
-                Show only bills past their due date
-            </label>
-            <p class="text-xs text-muted-foreground">
+        <!-- CL3 (demo BillsToCollect): the due-date filter and "About this list" as two cards above the list. -->
+        <div
+            class="grid gap-3 lg:grid-cols-[minmax(0,240px)_minmax(0,1fr)]"
+            data-testid="pay-later-filters"
+        >
+            <div class="rounded-xl border bg-card px-4 py-2">
+                <label class="flex min-h-11 items-center gap-2 text-sm">
+                    <input
+                        type="checkbox"
+                        :checked="collections.overdueOnly"
+                        data-testid="overdue-only"
+                        @change="
+                            visit(
+                                1,
+                                ($event.target as HTMLInputElement).checked,
+                            )
+                        "
+                    />
+                    Show only bills past their due date
+                </label>
+            </div>
+            <p
+                class="rounded-xl border bg-card px-4 py-3 text-xs text-muted-foreground"
+            >
                 Open the patient's billing page to record the payment. This list
                 does not record anything. Due now is money that should have been
                 paid at the visit; it counts from the visit day. A payment pays
