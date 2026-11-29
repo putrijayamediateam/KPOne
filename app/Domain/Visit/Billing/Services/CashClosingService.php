@@ -34,6 +34,18 @@ final class CashClosingService
 
     public const APPROVE_PERMISSION = 'payments.cash_closing.approve.branch';
 
+    /**
+     * CL3 (owner approval 29 Nov 2026): the fixed reasons a counter may pick for a difference. The labels are the
+     * owner's wording call; the codes are kept by migration 2026_11_29_200000. "Other" needs a note.
+     */
+    public const REASONS = [
+        'change_given_wrongly' => 'Change given wrongly',
+        'payment_not_recorded' => 'Cash taken but not recorded in KPOne',
+        'recorded_not_taken' => 'Recorded in KPOne but no cash taken',
+        'counting_error' => 'Counting error, count again',
+        'other' => 'Other (explain in the note)',
+    ];
+
     /** BIL-15: set or change a branch's cash closing start date (Finance Officer, Director). */
     public const START_DATE_PERMISSION = 'payments.cash_closing.start_date.manage.branch';
 
@@ -128,10 +140,12 @@ final class CashClosingService
             // The approved closing keeps its snapshot; flag it when today's figures no longer match (e.g. a later reversal).
             'changedSinceApproval' => $approvedClosing !== null && ($approvedClosing->expected_receipt_count !== $expected['count'] || $approvedClosing->expected_cash_sen !== $expected['sen']),
             'can' => ['count' => ! $approved && $actor->can(self::COUNT_PERMISSION), 'approve' => $canApprove],
+            'reasons' => collect(self::REASONS)->map(fn (string $label, string $code): array => ['code' => $code, 'label' => $label])->values()->all(),
             'closings' => $closings->map(fn (CashClosing $c): array => [
                 'publicId' => $c->public_id, 'revision' => $c->revision,
                 'expectedReceiptCount' => $c->expected_receipt_count, 'expectedCashSen' => $c->expected_cash_sen,
                 'countedCashSen' => $c->counted_cash_sen, 'varianceSen' => $c->variance_sen, 'varianceReason' => $c->variance_reason,
+                'varianceReasonCode' => $c->variance_reason_code, 'note' => $c->note,
                 'countedBy' => $names[$c->counted_by_user_id] ?? 'Staff member',
                 'countedAt' => $c->counted_at->setTimezone($branch->timezone)->format('j M Y, g:i A'),
                 'state' => $c->decision !== null ? $c->decision->decision : ($c->is($latest) ? 'waiting' : 'replaced'),
@@ -150,14 +164,25 @@ final class CashClosingService
     {
         $counted = $this->money($input['counted_cash'] ?? null);
         $reason = $this->text($input['variance_reason'] ?? null, 'variance_reason');
+        $code = $input['variance_reason_code'] ?? null;
+        if ($code === '') {
+            $code = null;
+        }
+        if ($code !== null && (! is_string($code) || ! array_key_exists($code, self::REASONS))) {
+            throw ValidationException::withMessages(['variance_reason_code' => 'Choose a reason from the list.']);
+        }
+        $note = $this->text($input['note'] ?? null, 'note');
+        if ($note !== null && mb_strlen($note) > 500) {
+            throw ValidationException::withMessages(['note' => 'Use at most 500 characters.']);
+        }
         $key = $this->key($input['idempotency_key'] ?? null);
 
-        return DB::transaction(function () use ($actor, $input, $counted, $reason, $key): CashClosing {
+        return DB::transaction(function () use ($actor, $input, $counted, $reason, $code, $note, $key): CashClosing {
             $branch = $this->authority->branch($actor, $input['expected_branch_id'] ?? null);
             $actor = $this->authority->lock($actor, $branch, self::COUNT_PERMISSION);
             $date = $this->localDate($branch, $input['business_date'] ?? null);
             $this->serialize($branch, $date, $key);
-            $hash = hash('sha256', json_encode([$actor->id, $branch->id, $date->toDateString(), $counted, $reason], JSON_THROW_ON_ERROR));
+            $hash = hash('sha256', json_encode([$actor->id, $branch->id, $date->toDateString(), $counted, $reason, $code, $note], JSON_THROW_ON_ERROR));
             $existing = CashClosing::query()->where('organisation_id', $branch->organisation_id)->where('idempotency_key', $key)->first();
             if ($existing !== null) {
                 return $existing->payload_hash === $hash ? $existing : throw ValidationException::withMessages(['cash_closing' => 'This request was already used for a different count. Reload and try again.']);
@@ -168,20 +193,30 @@ final class CashClosingService
             }
             $expected = $this->expected($branch, $date);
             $variance = $counted - $expected['sen'];
-            if ($variance !== 0 && $reason === null) {
+            if ($variance !== 0 && $reason === null && $code === null) {
                 throw ValidationException::withMessages(['variance_reason' => 'The counted cash differs from the expected cash. Explain the difference.']);
             }
+            if ($variance !== 0 && $code === 'other' && $note === null && $reason === null) {
+                throw ValidationException::withMessages(['note' => 'Explain the difference in the note.']);
+            }
+            // A picked reason is also kept as the reason text, so every page that shows the reason reads it unchanged.
+            $reasonText = $variance === 0 ? null : ($reason ?? ($code === null ? null : self::REASONS[$code]));
 
             $closing = new CashClosing;
             $closing->forceFill([
                 'public_id' => (string) Str::uuid(), 'organisation_id' => $branch->organisation_id, 'branch_id' => $branch->id,
                 'business_date' => $date->toDateString(), 'revision' => (int) $day->max('revision') + 1,
                 'expected_receipt_count' => $expected['count'], 'expected_cash_sen' => $expected['sen'], 'counted_cash_sen' => $counted,
-                'variance_sen' => $variance, 'variance_reason' => $variance === 0 ? null : $reason,
+                'variance_sen' => $variance, 'variance_reason' => $reasonText,
+                'variance_reason_code' => $variance === 0 ? null : $code, 'note' => $note,
                 'counted_by_user_id' => $actor->id, 'counted_at' => now()->utc(), 'idempotency_key' => $key, 'payload_hash' => $hash,
             ])->save();
             $this->audit->record('billing.cash_counted', $closing, ['business_date' => $date->toDateString(), 'revision' => $closing->revision,
-                'expected_receipt_count' => $expected['count'], 'expected_cash_sen' => $expected['sen'], 'counted_cash_sen' => $counted, 'variance_sen' => $variance], $actor, $branch);
+                'expected_receipt_count' => $expected['count'], 'expected_cash_sen' => $expected['sen'], 'counted_cash_sen' => $counted, 'variance_sen' => $variance]
+                // CL3: the picked reason code, and that a note was set; the note's text stays out of the audit, as the
+                // reason text always has. Counts without either keep exactly the earlier audit values.
+                + ($variance !== 0 && $code !== null ? ['variance_reason_code' => $code] : [])
+                + ($note !== null ? ['note_set' => true] : []), $actor, $branch);
 
             return $closing;
         }, 3);

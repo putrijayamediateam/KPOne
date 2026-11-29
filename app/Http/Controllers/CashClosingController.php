@@ -51,7 +51,7 @@ class CashClosingController extends Controller
     {
         $back = $this->back($request->input('business_date'));
         try {
-            $service->count($request->user(), $request->only(['expected_branch_id', 'business_date', 'counted_cash', 'variance_reason', 'idempotency_key']));
+            $service->count($request->user(), $request->only(['expected_branch_id', 'business_date', 'counted_cash', 'variance_reason', 'variance_reason_code', 'note', 'idempotency_key']));
         } catch (ValidationException $exception) {
             throw $exception->redirectTo($back);
         }
