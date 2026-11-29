@@ -69,3 +69,9 @@ The coordinator's three points on the Completed page, shot on `kpone_cl3_shots` 
 (view only). Shots in `completed-polish/`. `measurements.txt` records each header button's position. At 390,
 Continue to Billing is first (top 249, left 16), the KPV number wraps as a whole, and the Completed chip has a dot.
 At 1440 the order is unchanged. No overflow and no page errors.
+
+## Doctor checks with server data (`feature/cl3-dispensary-doctor-checks-data`)
+
+After the owner's Stage 3 rule change (both sides), shot on `kpone_cl3_shots` as a synthetic CA Supervisor.
+Shots in `doctor-checks-data/`: the summary strip (branch total, longest wait), queue number, medicine count and
+wait on each row, and the How it works panel with the Dispensary settings link. No overflow and no page errors.
