@@ -30,6 +30,7 @@ const props = defineProps<{
         payLaterDue?: Record<string, string>;
         /** BIL-26: visit numbers on this page whose invoice must be reviewed before settlement. */
         reviewRequired?: string[];
+        paidThisWeekSen?: number;
         // CL3 (demo BillsToCollect detail): beside the rows, by visit number.
         details?: Record<
             string,
@@ -93,7 +94,7 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
         </PageHeader>
 
         <section
-            class="grid gap-3 sm:grid-cols-2"
+            class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
             data-testid="pay-later-totals"
         >
             <div class="rounded-xl border bg-card p-4">
@@ -120,6 +121,24 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                 <p class="text-xs text-muted-foreground">
                     {{ collections.all.overdueCount }} patient
                     {{ collections.all.overdueCount === 1 ? 'bill' : 'bills' }}
+                </p>
+            </div>
+            <!-- CL3 (owner decision 29 Nov 2026): pay-later money received since Monday, less reversals. -->
+            <div
+                v-if="collections.paidThisWeekSen !== undefined"
+                class="rounded-xl border bg-card p-4"
+                data-testid="pay-later-paid-this-week"
+            >
+                <p class="text-xs text-muted-foreground">
+                    Pay later received this week
+                </p>
+                <p
+                    class="mt-1 text-2xl font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                >
+                    {{ myr(collections.paidThisWeekSen) }}
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    Since Monday, less reversals
                 </p>
             </div>
         </section>

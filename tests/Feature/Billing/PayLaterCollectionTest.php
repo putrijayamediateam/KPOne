@@ -8,6 +8,7 @@ use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Organisation;
 use App\Domain\Queue\Services\QueueEntryService;
 use App\Domain\Visit\Billing\Models\Invoice;
+use App\Domain\Visit\Billing\Models\Payment;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
 use App\Domain\Visit\Billing\Services\BillingBuilderService;
 use App\Domain\Visit\Billing\Services\ExactMoney;
@@ -15,6 +16,7 @@ use App\Domain\Visit\Billing\Services\PaymentService;
 use App\Domain\Visit\Billing\Services\ResponsibilityService;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -166,6 +168,44 @@ class PayLaterCollectionTest extends BillingTestCase
         $other = $this->actor('ca', $puchong);
         $this->selectBranch($other, $puchong);
         $this->get(route('billing.pay-later-collections'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('collections.details', []));
+    }
+
+    /** Owner decision 29 Nov 2026: "Paid this week" is pay-later money received from Monday 00:00 branch time, less reversals. */
+    public function test_paid_this_week_counts_receipts_on_pay_later_bills_since_monday_less_their_reversals(): void
+    {
+        // Last week (Friday 20 Nov): the fixture pays RM 25.00 on the partial bill and RM 40.00 on the settled bill.
+        $this->travelTo(CarbonImmutable::parse('2026-11-20 10:00', $this->branch->timezone));
+        $f = $this->collectionFixture();
+        $settledPayment = Payment::query()->where('amount_sen', 4000)->sole();
+        // This week (Wednesday 25 Nov; the week starts Monday 23 Nov): RM 5.00 more on the partial bill, RM 10.00 on the
+        // overdue bill which is then reversed, and last week's RM 40.00 reversed too.
+        $this->travelTo(CarbonImmutable::parse('2026-11-25 10:00', $this->branch->timezone));
+        $partialInvoice = Invoice::query()->where('current_visit_guard', $f['partial']->id)->sole();
+        $overdueInvoice = Invoice::query()->where('current_visit_guard', $f['overdue']->id)->sole();
+        $this->pay($f['partial'], $partialInvoice, 500);
+        $this->pay($f['overdue'], $overdueInvoice, 1000);
+        $finance = $this->actor('finance_officer');
+        $this->selectBranch($finance);
+        $settledInvoice = Invoice::query()->findOrFail(DB::table('payment_allocations')->where('payment_id', $settledPayment->id)->value('invoice_id'));
+        $settledVisit = Visit::query()->findOrFail($settledInvoice->current_visit_guard);
+        $reversals = [
+            [Payment::query()->where('amount_sen', 1000)->sole(), $f['overdue'], $overdueInvoice],
+            [$settledPayment->refresh(), $settledVisit, $settledInvoice],
+        ];
+        foreach ($reversals as [$payment, $visit, $invoice]) {
+            $this->post(route('billing.reverse', [$visit, $invoice, $payment]), ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->refresh()->lock_version,
+                'payment_lock_version' => $payment->lock_version, 'recording_error_only' => '1', 'reason' => 'Synthetic recorded by mistake'])->assertSessionHasNoErrors();
+        }
+
+        // Hand check: this week's receipts on pay-later bills are RM 5.00 + RM 10.00 = 1,500 sen, less the RM 10.00 reversed
+        // = 500 sen. Last week's RM 25.00 and RM 40.00 never count, and neither does the reversal of last week's RM 40.00.
+        $this->selectBranch($this->ca);
+        $this->get(route('billing.pay-later-collections'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('collections.paidThisWeekSen', 500));
+        // Another branch received nothing this week.
+        $puchong = Branch::query()->where('organisation_id', $this->branch->organisation_id)->where('code', 'PUCHONG')->firstOrFail();
+        $other = $this->actor('ca', $puchong);
+        $this->selectBranch($other, $puchong);
+        $this->get(route('billing.pay-later-collections'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('collections.paidThisWeekSen', 0));
     }
 
     /**

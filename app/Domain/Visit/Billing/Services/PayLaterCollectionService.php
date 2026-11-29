@@ -50,6 +50,8 @@ final class PayLaterCollectionService
             $approvers = $this->staff->visibleUsers($actor)->whereIn('id', $rows->pluck('approved_by_user_id')->filter()->unique())->pluck('name', 'id');
 
             return ['branch' => $branch->name, 'today' => $today->format('j M Y'), 'overdueOnly' => $overdueOnly,
+                // CL3 (owner decision 29 Nov 2026): pay-later money received this week, from Monday 00:00 branch time.
+                'paidThisWeekSen' => $this->paidThisWeek($actor->organisation_id, $branch->id, CarbonImmutable::now($branch->timezone)),
                 'all' => $all, 'shown' => $shown, 'currentPage' => $page, 'lastPage' => $lastPage,
                 // BIL-17 / BIL-23: money due now on a completed visit, beside the rows (visit number => sen, only when
                 // above zero) so each row keeps its agreed fields. A payment pays it before pay-later.
@@ -138,6 +140,27 @@ final class PayLaterCollectionService
             // The earlier of the pay-later due date and, when money is due now, the visit day.
             ->selectRaw('case when due_now_sen > 0 then least(coalesce(pay_later_due, visit_day), visit_day) else pay_later_due end as effective_due'), 'b')
             ->where(fn ($q) => $q->where('b.remaining_sen', '>', 0)->orWhere('b.due_now_sen', '>', 0));
+    }
+
+    /**
+     * Owner decision (29 Nov 2026, "Bayaran diterima minggu ini"): receipts against pay-later bills (invoices with an
+     * approved pay later, settled or not) received from Monday 00:00 branch time to now, less the reversals of those
+     * receipts, in integer sen, for this branch only. A receipt of an earlier week never counts, nor does its reversal.
+     */
+    private function paidThisWeek(int $organisationId, int $branchId, CarbonImmutable $now): int
+    {
+        $from = $now->startOfWeek(CarbonImmutable::MONDAY)->utc();
+        $until = $now->utc();
+        $bills = DB::table('patient_receivables')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->where('status', 'approved')->select('invoice_id');
+        $receipts = DB::table('payments')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->where('received_at', '>=', $from)->where('received_at', '<=', $until)->select('id');
+        $received = (int) DB::table('payment_allocations')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->whereIn('invoice_id', $bills)->whereIn('payment_id', $receipts)->sum('amount_sen');
+        $reversed = (int) DB::table('payment_reversals')->where('organisation_id', $organisationId)->where('branch_id', $branchId)
+            ->whereIn('invoice_id', $bills)->whereIn('payment_id', $receipts)->sum('amount_sen');
+
+        return $received - $reversed;
     }
 
     /** @return array{count: int, totalSen: int, overdueCount: int, overdueSen: int} */
