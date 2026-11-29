@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import { OperationalSelect } from '@/components/ui/select';
 import { myr } from '@/types/billing';
 
 type FollowUpClaim = {
@@ -35,6 +37,13 @@ const props = defineProps<{
     };
 }>();
 
+const panelOptions = computed(() => [
+    { value: '', label: 'All Panels' },
+    ...props.panels.map((panel) => ({
+        value: panel.code,
+        label: `${panel.name} (after ${panel.followUpDays} ${panel.followUpDays === 1 ? 'day' : 'days'})`,
+    })),
+]);
 const go = (panel: string, page = 1) =>
     router.get(
         '/panel-claims/follow-up',
@@ -59,25 +68,17 @@ const go = (panel: string, page = 1) =>
             <Button as-child variant="outline" size="sm">
                 <Link href="/panel-claims">Back to Panel Claims</Link>
             </Button>
-            <label class="grid min-w-0 gap-1 text-xs">
-                Panel
-                <select
-                    :value="filters.panel"
-                    class="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
-                    aria-label="Panel"
-                    @change="go(($event.target as HTMLSelectElement).value)"
-                >
-                    <option value="">All Panels</option>
-                    <option
-                        v-for="panel in panels"
-                        :key="panel.code"
-                        :value="panel.code"
-                    >
-                        {{ panel.name }} (after {{ panel.followUpDays }}
-                        {{ panel.followUpDays === 1 ? 'day' : 'days' }})
-                    </option>
-                </select>
-            </label>
+            <div class="grid min-w-0 gap-1 text-xs">
+                <span id="followup-panel-label">Panel</span>
+                <OperationalSelect
+                    :model-value="filters.panel"
+                    :options="panelOptions"
+                    label="Panel"
+                    labelledby="followup-panel-label"
+                    trigger-class="min-w-56"
+                    @update:model-value="(value) => go(String(value))"
+                />
+            </div>
         </div>
         <p class="text-sm text-muted-foreground">
             An action is a submission, query, decision, amount change, note,
