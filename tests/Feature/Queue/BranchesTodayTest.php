@@ -187,4 +187,38 @@ class BranchesTodayTest extends QueueTestCase
         $this->assertArrayNotHasKey('visits', $props);
         $this->assertArrayNotHasKey('qrIntakes', $props);
     }
+
+    public function test_a_full_page_load_still_carries_every_original_registration_prop(): void
+    {
+        // The page props became closures so a partial reload can skip the board query; a normal load must be unchanged.
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        $this->get('/registration')->assertInertia(fn (Assert $page) => $page
+            ->component('Registration/Index')
+            ->has('visits.data')
+            ->has('visits.total')
+            ->has('visits.tabCounts')
+            ->has('options.branch')
+            ->has('options.doctors')
+            ->where('canCreate', true)
+            ->has('qrIntakes.items')
+            ->has('qrIntakes.pendingCount')
+            ->has('branchesToday.branches'));
+
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->get('/registration')->assertInertia(fn (Assert $page) => $page
+            ->has('visits.data')
+            ->has('options.branch')
+            ->where('canCreate', true)
+            ->has('qrIntakes.items')
+            ->where('branchesToday', null));
+
+        $doctor = $this->actor('resident_doctor');
+        $this->selectBranch($doctor);
+        $this->get('/registration')->assertInertia(fn (Assert $page) => $page
+            ->has('visits.data')
+            ->where('qrIntakes', null)
+            ->where('branchesToday', null));
+    }
 }
