@@ -16,6 +16,8 @@ import InputError from '@/components/InputError.vue';
 import PatientBoard from '@/components/patient-board/PatientBoard.vue';
 import VisitCancellationDialog from '@/components/patient-board/VisitCancellationDialog.vue';
 import CallNextControl from '@/components/queue/CallNextControl.vue';
+import HelpfulInfoPanel from '@/components/queue/HelpfulInfoPanel.vue';
+import MyQueueMetrics from '@/components/queue/MyQueueMetrics.vue';
 import QueueCallDialog from '@/components/queue/QueueCallDialog.vue';
 import QueueRowDetailsDialog from '@/components/queue/QueueRowDetailsDialog.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
@@ -142,6 +144,26 @@ const tabs = computed<
     },
 ]);
 const live = ref(props.snapshot);
+// Demo MyQueue (own scope only): metric tiles and the "Helpful information" aside. Display only.
+const showHelpfulInfo = ref(true);
+const myQueueMetrics = computed(() =>
+    tabs.value
+        .filter((tab) => tab.value !== 'all')
+        .map((tab) => ({
+            value: tab.value,
+            label: tab.label,
+            count: tab.count ?? 0,
+        })),
+);
+const tabNotes: Record<string, string> = {
+    all: 'Everything active at this branch: waiting, serving and held. Urgent first, then by arrival. Live, refreshes every 3 seconds.',
+    waiting:
+        'Urgent first, then by arrival. Today before carry-over. Live, refreshes every 3 seconds.',
+    serving: 'Patients currently with a doctor, newest calls first.',
+    held: 'A doctor may hold at most three consultations; a patient held over 30 minutes is flagged.',
+    removed:
+        'Completed today. When your medicine checks wait, this tab shows a pill such as "1 to check".',
+};
 const headerLinks = computed(() => {
     const permissions = usePage().props.auth.permissions as string[];
 
@@ -843,6 +865,12 @@ onBeforeUnmount(() => {
         <!-- BIL-30 (Daniel): below the room picker, one calm line. -->
         <MySalesTarget v-if="mySalesTarget" :target="mySalesTarget" />
         <!-- Clean Look (Stage 3): the board card on the left, the Call next card on the right (demo QueueBoard). -->
+        <MyQueueMetrics
+            v-if="live.scope === 'own'"
+            :metrics="myQueueMetrics"
+            :active="activeTab"
+            @select="selectOperationalTab($event)"
+        />
         <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
             <div
                 id="queue-board-card"
@@ -1050,11 +1078,16 @@ onBeforeUnmount(() => {
             </div>
 
             <aside
-                v-if="live.scope === 'branch' || live.callNext"
+                v-if="
+                    live.scope === 'branch' ||
+                    live.callNext ||
+                    live.scope === 'own'
+                "
                 class="order-first flex flex-col gap-4 2xl:order-last 2xl:w-[330px] 2xl:shrink-0"
                 aria-label="Call next"
             >
                 <div
+                    v-if="live.scope === 'branch' || live.callNext"
                     class="flex flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card"
                 >
                     <h2 class="text-base font-semibold">Call next</h2>
@@ -1107,6 +1140,32 @@ onBeforeUnmount(() => {
                     v-if="live.scope === 'branch'"
                     :branch-id="live.branch.id"
                 />
+                <template v-if="live.scope === 'own'">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="self-end"
+                        :aria-expanded="showHelpfulInfo"
+                        @click="showHelpfulInfo = !showHelpfulInfo"
+                        >{{
+                            showHelpfulInfo
+                                ? 'Hide helpful info'
+                                : 'Show helpful info'
+                        }}</Button
+                    >
+                    <HelpfulInfoPanel
+                        v-if="showHelpfulInfo"
+                        :tab-label="
+                            tabs.find((tab) => tab.value === activeTab)
+                                ?.label ?? ''
+                        "
+                        :note="tabNotes[activeTab] ?? ''"
+                        :glance="myQueueMetrics"
+                        :related="headerLinks"
+                        tip="Red zone patients come first. Back from treatment means the MA has recorded the procedure; read it before completing."
+                    />
+                </template>
             </aside>
         </div>
 

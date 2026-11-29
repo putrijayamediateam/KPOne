@@ -739,9 +739,15 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         <header
             class="flex flex-wrap items-center justify-between gap-3 px-1 py-1"
         >
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <BackLink href="/queue" label="My queue" />
-                <span class="rounded-md border bg-card px-2 py-1 text-xs">{{
+                <p
+                    class="w-full text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
+                    data-testid="consultation-page-title"
+                >
+                    Consultation
+                </p>
+                <span class="rounded-full bg-muted px-2.5 py-1 text-xs">{{
                     clinical.encounter.attendingClinician
                 }}</span>
                 <span class="text-[11px] text-muted-foreground"
@@ -1007,7 +1013,9 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     class="min-w-0 space-y-3"
                     data-testid="consultation-patient-column"
                 >
-                    <section class="overflow-hidden rounded-lg border bg-card">
+                    <section
+                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+                    >
                         <div
                             class="grid"
                             data-testid="consultation-patient-grid"
