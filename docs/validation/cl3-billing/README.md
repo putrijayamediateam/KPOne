@@ -54,3 +54,5 @@ Manage payments strip and inline activity (`feature/cl3-billing-manage-data` @ `
 Cash count reason and note (`feature/cl3-billing-cashclose-reason` @ `085aabce6`): `cashclose-reason-form-*.png` (the CA filling the count) and `cashclose-reason-recorded-*.png` (the CA Supervisor seeing the recorded reason and note). Synthetic data.
 
 Family bill data (`feature/cl3-billing-family-data` @ `b20964b17`): `family-data-*.png`. One member on a synthetic Panel above its RM 50.00 limit, the family roles, Family pays for, and Helpful info open. Synthetic data.
+
+Visit timeline and Helpful info (`feature/cl3-billing-visit-info` @ `9caa02444`, stacked on #1470): `visit-billing-info-*.png` and `invoice-info-*.png`. Synthetic data.
