@@ -165,7 +165,7 @@ final class DispensaryListService
             return [];
         }
         $profiles = PatientAllergyProfile::query()->where('organisation_id', $actor->organisation_id)->whereIn('patient_id', $patientIds)->get(['id', 'patient_id', 'status']);
-        $names = PatientAllergyRecord::query()->whereIn('patient_allergy_profile_id', $profiles->pluck('id'))->where('status', 'active')->orderBy('id')
+        $names = PatientAllergyRecord::query()->whereIn('patient_allergy_profile_id', $profiles->pluck('id'))->where('status', PatientAllergyRecord::STATUS_ACTIVE)->orderBy('id')
             ->get(['patient_allergy_profile_id', 'allergen_text'])->groupBy('patient_allergy_profile_id');
         $out = [];
         foreach ($profiles as $profile) {

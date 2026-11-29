@@ -7,6 +7,7 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
 use App\Domain\Clinical\Dispensary\Services\DispensaryHandoffService;
+use App\Domain\Clinical\Dispensary\Services\DispensaryListService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
 use App\Domain\Clinical\Models\PatientAllergyProfile;
@@ -155,6 +156,14 @@ class DispensaryListTest extends ClinicalTestCase
         $this->listAs($ca, ['doctor' => (string) $elsewhere->id])->assertInertia(fn (Assert $page) => $page
             ->has('list.rows', 2)->where('list.doctor', ''));
 
+        // A doctor id that is not a number, and a doctor whose only case is on another tab (Done), are ignored too.
+        $this->listAs($ca, ['doctor' => 'abc'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 2)->where('list.doctor', ''));
+        $done = $this->prepared();
+        $this->completeCase($done);
+        $this->listAs($ca, ['doctor' => (string) $done['doctor']->id])->assertInertia(fn (Assert $page) => $page
+            ->has('list.rows', 2)->where('list.doctor', '')
+            ->where('list.doctors', fn ($doctors) => ! collect($doctors)->contains('id', (string) $done['doctor']->id)));
+
         // Type: both are consultation cases; Medicine only shows none, an unknown type is ignored.
         $this->listAs($ca, ['type' => 'consultation'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 2)->where('list.type', 'consultation'));
         $this->listAs($ca, ['type' => 'otc'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 0)->where('list.counts.prepare', 2));
@@ -175,6 +184,17 @@ class DispensaryListTest extends ClinicalTestCase
         $this->listAs($f['ca'])->assertInertia(fn (Assert $page) => $page
             ->where('list.rows.0.details.allergyStatus', PatientAllergyProfile::STATUS_HAS_ALLERGIES)
             ->where('list.rows.0.details.allergies', ['Synthetic allergen A']));
+    }
+
+    public function test_cl3_item_quantities_drop_trailing_zeros_only(): void
+    {
+        // Hand-checked: exact decimal:3 quantities read as people write them; null stays null.
+        $quantity = new \ReflectionMethod(DispensaryListService::class, 'quantity');
+        $service = app(DispensaryListService::class);
+        foreach (['2.000' => '2', '2.500' => '2.5', '0.250' => '0.25', '10.000' => '10', '120.000' => '120'] as $in => $out) {
+            $this->assertSame($out, $quantity->invoke($service, $in), $in);
+        }
+        $this->assertNull($quantity->invoke($service, null));
     }
 
     public function test_each_case_sits_in_one_tab_with_the_counts(): void

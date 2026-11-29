@@ -435,7 +435,11 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                             :aria-expanded="
                                                 openRow === row.publicId
                                             "
-                                            :aria-controls="`details-${row.publicId}`"
+                                            :aria-controls="
+                                                openRow === row.publicId
+                                                    ? `details-${row.publicId}`
+                                                    : undefined
+                                            "
                                             :aria-label="`Details for ${row.patientName}, ${row.visitNumber}`"
                                             data-testid="dispensary-row-toggle"
                                             @click="toggleRow(row.publicId)"
@@ -548,7 +552,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                         data-testid="dispensary-card-details"
                     >
                         <summary
-                            class="flex min-h-11 cursor-pointer list-none items-center gap-1 font-medium text-primary"
+                            class="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
                         >
                             Details<ChevronDown
                                 class="size-4 transition-transform group-open:rotate-180"
