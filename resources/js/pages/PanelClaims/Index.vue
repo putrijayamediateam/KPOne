@@ -615,7 +615,7 @@ const visitTypeLabel = (value: string) =>
 <template>
     <Head title="Panel Claims" />
     <main
-        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:grid xl:grid-cols-[12rem_minmax(0,1fr)] xl:gap-4 xl:space-y-0 xl:[&>*]:col-span-full"
     >
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -756,9 +756,67 @@ const visitTypeLabel = (value: string) =>
             </section>
         </div>
 
-        <section class="space-y-4 rounded-xl border bg-card p-4">
+        <!-- Clean Look stage 3: the demo's left rail (status with counts, then Panel) sits beside the list from 1024 px. Same filters and handlers as the tabs and the Panel select. -->
+        <aside
+            class="hidden xl:col-span-1! xl:col-start-1! xl:flex xl:flex-col xl:gap-3"
+        >
+            <nav
+                aria-label="Claim status"
+                class="flex flex-col gap-0.5 rounded-xl border bg-card p-3"
+            >
+                <span
+                    class="px-2 pb-1 text-[12.5px] font-semibold text-muted-foreground"
+                    >Status</span
+                >
+                <button
+                    v-for="tab in tabs"
+                    :key="tab.value"
+                    type="button"
+                    :aria-pressed="work.filters.tab === tab.value"
+                    class="flex min-h-9 items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
+                    @click="
+                        go({
+                            tab: tab.value,
+                            claims_page: null,
+                            allocations_page: null,
+                        })
+                    "
+                >
+                    <span class="flex-1">{{ tab.label }}</span>
+                    <span
+                        class="rounded-full bg-info-wash px-2 text-[12.5px] text-info tabular-nums"
+                        >{{ tab.count }}</span
+                    >
+                </button>
+                <span
+                    class="px-2 pt-3 pb-1 text-[12.5px] font-semibold text-muted-foreground"
+                    >Panel</span
+                >
+                <button
+                    v-for="option in panelOptions"
+                    :key="option.value"
+                    type="button"
+                    :aria-pressed="work.filters.panel === option.value"
+                    class="flex min-h-9 items-center rounded-lg px-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
+                    @click="
+                        draft.panel = option.value;
+                        go({
+                            panel: option.value,
+                            claims_page: null,
+                            allocations_page: null,
+                        });
+                    "
+                >
+                    {{ option.label }}
+                </button>
+            </nav>
+        </aside>
+        <section
+            class="space-y-4 rounded-xl border bg-card p-4 xl:col-span-1! xl:col-start-2!"
+        >
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <OperationalTabs
+                    class="xl:hidden"
                     :model-value="work.filters.tab"
                     :tabs="tabs"
                     label="Claim status"
@@ -1297,7 +1355,7 @@ const visitTypeLabel = (value: string) =>
                     class="hidden lg:block"
                     label="Approved Panel invoices without a claim"
                     :columns="shownColumnCount"
-                    min-width="1000px"
+                    min-width="820px"
                 >
                     <template #head>
                         <tr>
@@ -1339,7 +1397,11 @@ const visitTypeLabel = (value: string) =>
                             <th v-if="visibleColumns.doctor" scope="col">
                                 Doctor
                             </th>
-                            <th v-if="visibleColumns.remarks" scope="col">
+                            <th
+                                v-if="visibleColumns.remarks"
+                                scope="col"
+                                class="xl:max-[1535px]:hidden"
+                            >
                                 Remark note
                             </th>
                             <th scope="col" class="relative text-right">
@@ -1428,7 +1490,7 @@ const visitTypeLabel = (value: string) =>
                             </td>
                             <td
                                 v-if="visibleColumns.remarks"
-                                class="max-w-64 truncate"
+                                class="max-w-64 truncate xl:max-[1535px]:hidden"
                             >
                                 {{ row.remarkNote }}
                             </td>
@@ -1709,7 +1771,7 @@ const visitTypeLabel = (value: string) =>
                     class="hidden lg:block"
                     label="Panel claims"
                     :columns="shownColumnCount"
-                    min-width="1000px"
+                    min-width="820px"
                 >
                     <template #head>
                         <tr>
@@ -1749,10 +1811,18 @@ const visitTypeLabel = (value: string) =>
                                 Status
                             </th>
                             <th v-if="visibleColumns.date" scope="col">Date</th>
-                            <th v-if="visibleColumns.updatedBy" scope="col">
+                            <th
+                                v-if="visibleColumns.updatedBy"
+                                scope="col"
+                                class="xl:max-[1535px]:hidden"
+                            >
                                 Updated by
                             </th>
-                            <th v-if="visibleColumns.remarks" scope="col">
+                            <th
+                                v-if="visibleColumns.remarks"
+                                scope="col"
+                                class="xl:max-[1535px]:hidden"
+                            >
                                 Remarks
                             </th>
                             <th scope="col" class="relative text-right">
@@ -1843,12 +1913,15 @@ const visitTypeLabel = (value: string) =>
                             >
                                 {{ row.createdAt }}
                             </td>
-                            <td v-if="visibleColumns.updatedBy">
+                            <td
+                                v-if="visibleColumns.updatedBy"
+                                class="xl:max-[1535px]:hidden"
+                            >
                                 {{ row.updatedBy }}
                             </td>
                             <td
                                 v-if="visibleColumns.remarks"
-                                class="max-w-64 truncate"
+                                class="max-w-64 truncate xl:max-[1535px]:hidden"
                             >
                                 {{ row.remarks }}
                             </td>
