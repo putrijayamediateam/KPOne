@@ -666,7 +666,7 @@ const presetEmptyDescription = computed(() =>
                                 type="submit"
                                 class="min-h-11 lg:min-h-9"
                                 :disabled="addForm.processing"
-                                >Confirm</Button
+                                >Add diagnosis</Button
                             >
                         </form>
                     </section>
