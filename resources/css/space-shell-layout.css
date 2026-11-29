@@ -1324,6 +1324,9 @@
     }
     .space-shell[data-classic-frame] .space-main.is-day .day-hero {
         grid-column: span 2;
+        /* When My routine beside it is taller (suggestions), the hero fills the row instead of leaving a gap under it. */
+        align-self: stretch;
+        justify-content: center;
     }
     .space-shell[data-classic-frame]
         .space-main.is-day
