@@ -50,7 +50,7 @@ final class LocumPayPageService
             'today' => $today->format('Y-m-d'),
             'kinds' => self::options(self::KINDS), 'reasons' => self::options(LocumPayStatement::REASONS),
             'correctionReasons' => self::options(LocumPayStatement::ADJUSTMENT_REASONS), 'rejectReasons' => self::options(self::REJECT_REASONS),
-            'mine' => null, 'locums' => [], 'statement' => null, 'rates' => []];
+            'mine' => null, 'locums' => [], 'statement' => null, 'summary' => null, 'rates' => []];
 
         if ($tab === 'mine') {
             $worker = LocumPayStatement::workerForUser($org, $actor->id);
@@ -69,6 +69,10 @@ final class LocumPayPageService
 
         if ($tab === 'statements') {
             $selected = null;
+            // The month at a glance, in whole sen: what is already paid, what is still to pay, and who has no rate yet.
+            $paidSen = 0;
+            $toPaySen = 0;
+            $needRate = 0;
             foreach ($locums as $locum) {
                 $linked = LocumPayStatement::linkedUserId((int) $locum->id) !== null;
                 $paid = DB::table('hr_locum_pay_months')->where('worker_id', $locum->id)->where('month', $month.'-01')->exists();
@@ -86,6 +90,13 @@ final class LocumPayPageService
                     $month < $current => ['ready', 'Ready to mark paid'],
                     default => ['open', 'Month not ended'],
                 };
+                if ($statement['paid']) {
+                    $paidSen += (int) $statement['total'];
+                } elseif (self::rateMissing($statement)) {
+                    $needRate++;
+                } elseif ($statement['total'] > 0) {
+                    $toPaySen += (int) $statement['total'];
+                }
                 $props['locums'][] = ['id' => (string) $locum->public_id, 'name' => (string) $locum->display_name, 'linked' => $linked,
                     'status' => $status, 'statusLabel' => $label, 'totalLabel' => self::totalLabel($statement),
                     'shifts' => count($statement['lines'])];
@@ -93,6 +104,8 @@ final class LocumPayPageService
                     $selected = ['locum' => $locum, 'statement' => $statement];
                 }
             }
+            $props['summary'] = ['paidLabel' => LocumPayStatement::rm($paidSen), 'toPayLabel' => LocumPayStatement::rm($toPaySen),
+                'needRate' => $needRate, 'toPayIsSoFar' => $month >= $current];
             if ($selected !== null) {
                 $statement = $selected['statement'];
                 $props['statement'] = ['workerId' => (string) $selected['locum']->public_id, 'name' => (string) $selected['locum']->display_name,

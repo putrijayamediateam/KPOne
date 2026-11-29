@@ -3,6 +3,7 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import ReleaseStructuredValue from '@/components/website/ReleaseStructuredValue.vue';
 import type { OutputPlanPage } from '@/types/website-output-plans';
 const props = defineProps<{ outputPlans: OutputPlanPage }>();
@@ -128,15 +129,26 @@ const inputClass =
                     Saved output plans
                 </h2>
                 <p v-if="!page.plans.length">
-                    No output plan has been prepared.
+                    No output plan has been prepared. Prepare a plan from an
+                    approved release.
                 </p>
                 <div class="grid min-w-0 gap-3 md:grid-cols-2">
                     <Link
                         v-for="plan in page.plans"
                         :key="plan.id"
                         :href="`/website/releases/output-plans/${plan.id}`"
-                        class="min-w-0 rounded-[10px] border bg-card-quiet p-4 wrap-anywhere"
-                        ><strong>{{ plan.number }}</strong> · {{ plan.state }}
+                        class="min-w-0 rounded-[14px] border bg-card p-4 wrap-anywhere hover:bg-muted"
+                        ><strong>{{ plan.number }}</strong> ·
+                        <StatusBadge
+                            :status="plan.state"
+                            :tone="
+                                plan.state === 'approved'
+                                    ? 'success'
+                                    : plan.state === 'prepared'
+                                      ? 'warning'
+                                      : 'neutral'
+                            "
+                        />
                         <p>{{ plan.releaseNumber }}</p>
                         <p>
                             Prepared by {{ plan.creator }} · Approver:

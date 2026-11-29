@@ -56,7 +56,7 @@ test('the run page lists late overtime and adds it only on a draft adjustment', 
     );
     assert.match(
         source,
-        /item\.state === 'waiting'[\s\S]*?data-test="run-late-add"[\s\S]*?Add to this adjustment[\s\S]*?item\.state === 'here'[\s\S]*?data-test="run-late-added"[\s\S]*?Added to this adjustment[\s\S]*?data-test="run-late-remove"[\s\S]*?Take off/,
+        /item\.state\s*===\s*'waiting'[\s\S]*?data-test="run-late-add"[\s\S]*?Add\s+to\s+this\s+adjustment[\s\S]*?item\.state\s*===\s*'here'[\s\S]*?data-test="run-late-added"[\s\S]*?Added\s+to\s+this\s+adjustment[\s\S]*?data-test="run-late-remove"[\s\S]*?Take off/,
     );
     assert.match(source, /post\(`late\/\$\{item\.id\}`, \{\}\)/);
     assert.match(source, /post\(`late\/\$\{item\.itemId\}\/remove`, \{\}\)/);

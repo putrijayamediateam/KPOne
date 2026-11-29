@@ -10,6 +10,7 @@ import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import { OperationalSelect } from '@/components/ui/select';
 import { StatusBadge } from '@/components/ui/status';
 import { myr } from '@/types/billing';
 
@@ -278,28 +279,24 @@ const record = () => {
                 payment cannot be edited or deleted.
             </p>
             <div class="grid grid-cols-1 gap-3 md:grid-cols-4">
-                <label class="grid min-w-0 gap-1 text-xs md:col-span-2">
-                    Panel
-                    <select
-                        :value="filters.panel"
-                        class="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
-                        aria-label="Panel"
-                        @change="
-                            choosePanel(
-                                ($event.target as HTMLSelectElement).value,
-                            )
+                <div class="grid min-w-0 gap-1 text-xs md:col-span-2">
+                    <span id="remit-panel-label">Panel</span>
+                    <OperationalSelect
+                        :model-value="filters.panel"
+                        :options="[
+                            { value: '', label: 'Select a Panel' },
+                            ...panels.map((panel) => ({
+                                value: panel.code,
+                                label: panel.name,
+                            })),
+                        ]"
+                        label="Panel"
+                        labelledby="remit-panel-label"
+                        @update:model-value="
+                            (value) => choosePanel(String(value))
                         "
-                    >
-                        <option value="">Select a Panel</option>
-                        <option
-                            v-for="panel in panels"
-                            :key="panel.code"
-                            :value="panel.code"
-                        >
-                            {{ panel.name }}
-                        </option>
-                    </select>
-                </label>
+                    />
+                </div>
                 <label class="grid min-w-0 gap-1 text-xs">
                     Amount received (RM)
                     <Input

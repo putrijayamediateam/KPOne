@@ -26,6 +26,12 @@ const props = defineProps<{
     youtubeUrl: string | null;
     maxPosters: number;
     screenUrl: string;
+    // Q-16f: today's call counts for this branch, counts only.
+    callsToday?: {
+        total: number;
+        recalls: number;
+        byService: Record<string, { calls: number; recalls: number }>;
+    } | null;
 }>();
 
 const kindLabels: Record<RoomKind, string> = {
@@ -163,7 +169,7 @@ const removePoster = (posterId: string) => {
 
 <template>
     <main
-        class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8"
+        class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:[&>*:not(aside)]:col-start-1"
     >
         <PageHeader
             title="Queue Display (TV)"
@@ -549,8 +555,8 @@ const removePoster = (posterId: string) => {
                     <figcaption class="p-2">
                         <Button
                             size="sm"
-                            variant="destructive"
-                            class="w-full"
+                            variant="outline"
+                            class="w-full text-destructive max-lg:min-h-11"
                             @click="removePoster(poster.id)"
                             >Remove</Button
                         >
@@ -558,5 +564,38 @@ const removePoster = (posterId: string) => {
                 </figure>
             </div>
         </section>
+        <aside
+            class="flex flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card xl:sticky xl:top-4 xl:col-start-2 xl:row-span-6 xl:row-start-2"
+            aria-label="The TV at this branch"
+            data-testid="tv-panel"
+        >
+            <h2 class="text-base font-semibold">The TV at {{ branch.name }}</h2>
+            <dl class="flex flex-col text-[13.5px]">
+                <div class="flex justify-between gap-3 border-b py-2.5">
+                    <dt class="text-muted-foreground">Calls today</dt>
+                    <dd class="font-medium tabular-nums">
+                        {{ callsToday?.total ?? 0 }}
+                    </dd>
+                </div>
+                <div class="flex justify-between gap-3 border-b py-2.5">
+                    <dt class="text-muted-foreground">Called again today</dt>
+                    <dd class="font-medium tabular-nums">
+                        {{ callsToday?.recalls ?? 0 }}
+                    </dd>
+                </div>
+                <div class="flex justify-between gap-3 border-b py-2.5">
+                    <dt class="text-muted-foreground">Posters</dt>
+                    <dd class="font-medium tabular-nums">
+                        {{ settings.posters.length }} of {{ maxPosters }}
+                    </dd>
+                </div>
+                <div class="flex justify-between gap-3 py-2.5">
+                    <dt class="text-muted-foreground">Settings version</dt>
+                    <dd class="font-medium tabular-nums">
+                        {{ settings.lockVersion }}
+                    </dd>
+                </div>
+            </dl>
+        </aside>
     </main>
 </template>

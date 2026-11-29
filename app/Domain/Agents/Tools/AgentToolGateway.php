@@ -76,7 +76,9 @@ final class AgentToolGateway
         // `branch_context.switch.organisation`: the Branch Manager, CA, CA Supervisor, Resident Doctor, Medical Assistant)
         // reads every data source, including the organisation-permission Insights ones, only for a branch where it works
         // today, never across branches or the whole organisation. Organisation accounts are unchanged.
-        if (! $this->scope->seesOrganisation($requester) && ($branch === null || ! $this->branches->hasEffectiveAssignment($requester, $branch))) {
+        // INS-BM-6: a tool that lists only the requester's own branches (OwnBranchesTool) is the one branchless read allowed.
+        $ownBranchesOnly = $branch === null && $tool instanceof OwnBranchesTool;
+        if (! $this->scope->seesOrganisation($requester) && ! $ownBranchesOnly && ($branch === null || ! $this->branches->hasEffectiveAssignment($requester, $branch))) {
             throw new AuthorizationException('You may see this data only for your own branch.');
         }
 

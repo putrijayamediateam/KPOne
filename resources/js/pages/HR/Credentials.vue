@@ -2,6 +2,7 @@
 // HR-5a /hr/credentials: My credentials (everyone), the register and credential types (Director, HR Manager).
 // HR-PLAN 12.2 and 12.6, with Daniel's early look folded in.
 import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import RecordSheet from '@/components/hr/credentials/RecordSheet.vue';
 import StatusChip from '@/components/hr/credentials/StatusChip.vue';
 import WorkPermitWarnings from '@/components/hr/credentials/WorkPermitWarnings.vue';
@@ -70,6 +71,22 @@ const {
     archiveBusy,
     archiveType,
 } = useCredentialsPage(props);
+
+// Layout only: the rail rows are the status filter values the form already has, with the counts the page already shows.
+const railStatus = computed(() =>
+    statusOptions.map((opt) => ({
+        ...opt,
+        label: opt.value === '' ? 'All' : opt.label,
+        count:
+            opt.value === ''
+                ? null
+                : (register.value?.summary[
+                      opt.value as keyof NonNullable<
+                          typeof register.value
+                      >['summary']
+                  ] ?? 0),
+    })),
+);
 </script>
 
 <template>
@@ -311,349 +328,430 @@ const {
                 description="Add the credential types and the roles that need them under Credential types."
             />
             <template v-else>
-                <p class="text-sm font-medium" data-test="register-summary">
-                    {{ summaryLine }}
-                </p>
-                <WorkPermitWarnings
-                    :items="register.permits"
-                    heading-id="permits-title"
-                />
-                <form
-                    class="flex flex-col gap-3 rounded-xl border bg-card p-4 lg:flex-row lg:flex-wrap lg:items-end"
-                    @submit.prevent="applyFilters"
+                <div
+                    class="grid items-start gap-4 xl:grid-cols-[13.5rem_minmax(0,1fr)]"
                 >
-                    <div class="grid gap-1.5 lg:w-48">
-                        <Label for="register-branch">Branch</Label>
-                        <OperationalSelect
-                            id="register-branch"
-                            v-model="filters.branch"
-                            trigger-class="max-lg:h-11"
-                            label="Branch"
-                            :options="branchOptions"
-                        />
-                    </div>
-                    <div class="grid gap-1.5 lg:w-48">
-                        <Label for="register-role">Role</Label>
-                        <OperationalSelect
-                            id="register-role"
-                            v-model="filters.role"
-                            trigger-class="max-lg:h-11"
-                            label="Role"
-                            :options="roleOptions"
-                        />
-                    </div>
-                    <div class="grid gap-1.5 lg:w-56">
-                        <Label for="register-type">Credential</Label>
-                        <OperationalSelect
-                            id="register-type"
-                            v-model="filters.type"
-                            trigger-class="max-lg:h-11"
-                            label="Credential"
-                            :options="typeOptions"
-                        />
-                    </div>
-                    <div class="grid gap-1.5 lg:w-48">
-                        <Label for="register-status">Status</Label>
-                        <OperationalSelect
-                            id="register-status"
-                            v-model="filters.status"
-                            trigger-class="max-lg:h-11"
-                            label="Status"
-                            :options="statusOptions"
-                        />
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <Button type="submit" class="max-lg:min-h-11"
-                            >Show</Button
-                        >
-                        <Button
-                            v-if="filtered"
-                            type="button"
-                            variant="ghost"
-                            class="max-lg:min-h-11"
-                            @click="clearFilters"
-                            >Clear</Button
-                        >
-                    </div>
-                </form>
-
-                <section
-                    v-if="register.waiting.length"
-                    aria-labelledby="waiting-title"
-                    class="flex flex-col gap-3"
-                    data-test="register-waiting"
-                >
-                    <h3 id="waiting-title" class="text-sm font-semibold">
-                        Waiting for check
-                    </h3>
-                    <ul class="flex flex-col gap-3">
-                        <li
-                            v-for="w in register.waiting"
-                            :key="w.new.id"
-                            class="flex flex-col gap-3 rounded-xl border bg-card p-4"
-                            data-test="waiting-record"
-                        >
-                            <p class="text-sm">
-                                <span class="font-semibold">{{
-                                    w.person
-                                }}</span>
-                                · {{ w.name }}
-                            </p>
-                            <div class="grid gap-3 text-sm md:grid-cols-2">
-                                <div>
-                                    <p class="text-xs text-muted-foreground">
-                                        Recorded now
-                                    </p>
-                                    <p class="break-words">
-                                        {{ recordSummary(w.recorded, w) }}
-                                    </p>
-                                </div>
-                                <div>
-                                    <p class="text-xs text-muted-foreground">
-                                        New
-                                    </p>
-                                    <p class="break-words">
-                                        {{ recordSummary(w.new, w) }}
-                                    </p>
-                                    <a
-                                        v-if="w.new.documentId"
-                                        :href="`/hr/records/${w.workerId}/documents/${w.new.documentId}`"
-                                        class="inline-flex min-h-11 items-center text-sm underline underline-offset-4 lg:min-h-0"
-                                        >Open certificate</a
-                                    >
-                                </div>
-                            </div>
-                            <p class="text-xs text-muted-foreground">
-                                Entered by {{ w.enteredBy }} on
-                                {{ dateLabel(w.enteredAt) }}.
-                            </p>
-                            <p
-                                v-if="w.decideRefusal"
-                                class="text-sm text-muted-foreground"
-                            >
-                                {{ w.decideRefusal }}
-                            </p>
-                            <div v-else class="flex flex-wrap gap-2">
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    class="max-lg:min-h-11"
-                                    data-test="accept"
-                                    @click="askDecision(w, 'accept')"
-                                    >Accept</Button
-                                >
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    class="max-lg:min-h-11"
-                                    data-test="reject"
-                                    @click="askDecision(w, 'reject')"
-                                    >Reject</Button
-                                >
-                            </div>
-                        </li>
-                    </ul>
-                </section>
-
-                <EmptyState
-                    v-if="register.rows.length === 0"
-                    :title="
-                        register.total === 0
-                            ? 'No staff files yet.'
-                            : 'Nobody matches.'
-                    "
-                    :description="
-                        register.total === 0
-                            ? 'The register lists everyone with a staff file. Open staff files under KPOne HR staff files.'
-                            : 'Try another filter, or clear the filters.'
-                    "
-                />
-                <template v-else>
-                    <!-- From 1024 px: person × credential, header row and person column sticky (Daniel). -->
-                    <div
-                        class="hidden max-h-[70vh] overflow-auto rounded-xl border bg-card lg:block"
-                        data-test="register-matrix"
+                    <!-- From 1280 px: quick filters in a rail, as in the demo. They set the same filters and ask the same route as Show. -->
+                    <aside
+                        class="hidden flex-col gap-1 rounded-xl border bg-card p-3 xl:flex"
+                        aria-label="Quick filters"
+                        data-test="register-rail"
                     >
-                        <table
-                            class="w-full border-separate border-spacing-0 text-sm"
+                        <h3 class="px-2 pb-1 text-sm font-semibold">Show</h3>
+                        <button
+                            v-for="opt in railStatus"
+                            :key="opt.value"
+                            type="button"
+                            class="flex min-h-9 items-center justify-between gap-2 rounded-full px-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                filters.status === opt.value
+                                    ? 'bg-primary/10 font-medium text-link'
+                                    : ''
+                            "
+                            :aria-pressed="filters.status === opt.value"
+                            @click="
+                                filters.status = opt.value;
+                                applyFilters();
+                            "
                         >
-                            <caption class="sr-only">
-                                Credentials register
-                            </caption>
-                            <thead>
-                                <tr>
-                                    <th
-                                        scope="col"
-                                        class="sticky top-0 left-0 z-20 border-b bg-card px-3 py-2 text-left font-medium"
-                                    >
-                                        Person
-                                    </th>
-                                    <th
-                                        v-for="t in register.types"
-                                        :key="t.typeId"
-                                        scope="col"
-                                        class="sticky top-0 z-10 border-b bg-card px-3 py-2 text-left font-medium"
-                                    >
-                                        {{ t.name }}
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="sticky top-0 z-10 border-b bg-card px-3 py-2"
-                                    >
-                                        <span class="sr-only">Actions</span>
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="row in register.rows"
-                                    :key="row.id"
-                                    data-test="register-row"
+                            <span>{{ opt.label }}</span>
+                            <span
+                                v-if="opt.count !== null"
+                                class="rounded-full bg-info-wash px-2 text-xs tabular-nums"
+                                >{{ opt.count }}</span
+                            >
+                        </button>
+                        <h3 class="px-2 pt-3 pb-1 text-sm font-semibold">
+                            Branch
+                        </h3>
+                        <button
+                            v-for="opt in branchOptions"
+                            :key="opt.value"
+                            type="button"
+                            class="flex min-h-9 items-center rounded-full px-3 text-left text-sm hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                filters.branch === opt.value
+                                    ? 'bg-primary/10 font-medium text-link'
+                                    : ''
+                            "
+                            :aria-pressed="filters.branch === opt.value"
+                            @click="
+                                filters.branch = opt.value;
+                                applyFilters();
+                            "
+                        >
+                            {{ opt.label }}
+                        </button>
+                    </aside>
+                    <div class="flex min-w-0 flex-col gap-4">
+                        <p
+                            class="text-sm font-medium"
+                            data-test="register-summary"
+                        >
+                            {{ summaryLine }}
+                        </p>
+                        <WorkPermitWarnings
+                            :items="register.permits"
+                            heading-id="permits-title"
+                        />
+                        <form
+                            class="flex flex-col gap-3 rounded-xl border bg-card p-4 lg:flex-row lg:flex-wrap lg:items-end"
+                            @submit.prevent="applyFilters"
+                        >
+                            <div class="grid gap-1.5 lg:w-48">
+                                <Label for="register-branch">Branch</Label>
+                                <OperationalSelect
+                                    id="register-branch"
+                                    v-model="filters.branch"
+                                    trigger-class="max-lg:h-11"
+                                    label="Branch"
+                                    :options="branchOptions"
+                                />
+                            </div>
+                            <div class="grid gap-1.5 lg:w-48">
+                                <Label for="register-role">Role</Label>
+                                <OperationalSelect
+                                    id="register-role"
+                                    v-model="filters.role"
+                                    trigger-class="max-lg:h-11"
+                                    label="Role"
+                                    :options="roleOptions"
+                                />
+                            </div>
+                            <div class="grid gap-1.5 lg:w-56">
+                                <Label for="register-type">Credential</Label>
+                                <OperationalSelect
+                                    id="register-type"
+                                    v-model="filters.type"
+                                    trigger-class="max-lg:h-11"
+                                    label="Credential"
+                                    :options="typeOptions"
+                                />
+                            </div>
+                            <div class="grid gap-1.5 lg:w-48">
+                                <Label for="register-status">Status</Label>
+                                <OperationalSelect
+                                    id="register-status"
+                                    v-model="filters.status"
+                                    trigger-class="max-lg:h-11"
+                                    label="Status"
+                                    :options="statusOptions"
+                                />
+                            </div>
+                            <div class="flex flex-wrap gap-2">
+                                <Button type="submit" class="max-lg:min-h-11"
+                                    >Show</Button
                                 >
-                                    <th
-                                        scope="row"
-                                        class="sticky left-0 z-10 border-b bg-card px-3 py-2 text-left align-top font-medium"
+                                <Button
+                                    v-if="filtered"
+                                    type="button"
+                                    variant="ghost"
+                                    class="max-lg:min-h-11"
+                                    @click="clearFilters"
+                                    >Clear</Button
+                                >
+                            </div>
+                        </form>
+
+                        <section
+                            v-if="register.waiting.length"
+                            aria-labelledby="waiting-title"
+                            class="flex flex-col gap-3"
+                            data-test="register-waiting"
+                        >
+                            <h3
+                                id="waiting-title"
+                                class="text-sm font-semibold"
+                            >
+                                Waiting for check
+                            </h3>
+                            <ul class="flex flex-col gap-3">
+                                <li
+                                    v-for="w in register.waiting"
+                                    :key="w.new.id"
+                                    class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                                    data-test="waiting-record"
+                                >
+                                    <p class="text-sm">
+                                        <span class="font-semibold">{{
+                                            w.person
+                                        }}</span>
+                                        · {{ w.name }}
+                                    </p>
+                                    <div
+                                        class="grid gap-3 text-sm md:grid-cols-2"
                                     >
-                                        {{ row.name }}
-                                        <span
-                                            class="block text-xs font-normal text-muted-foreground"
-                                        >
-                                            {{
-                                                [row.role, row.branch]
-                                                    .filter((p) => p)
-                                                    .join(' · ')
-                                            }}
-                                        </span>
-                                        <span
-                                            v-if="row.mmc"
-                                            class="block text-xs font-normal text-muted-foreground"
-                                            >MMC:
-                                            {{
-                                                row.mmc === 'verified'
-                                                    ? 'verified'
-                                                    : row.mmc === 'not_verified'
-                                                      ? 'not verified'
-                                                      : 'not entered'
-                                            }}</span
-                                        >
-                                    </th>
-                                    <td
-                                        v-for="t in register.types"
-                                        :key="t.typeId"
-                                        class="border-b px-3 py-2 align-top"
-                                    >
-                                        <template v-if="row.cells[t.typeId]">
-                                            <StatusChip
-                                                :status="
-                                                    row.cells[t.typeId]!.status
-                                                "
-                                                :record="
-                                                    cellRecord(
-                                                        row.cells[t.typeId]!,
-                                                    )
-                                                "
-                                                :name="t.name"
-                                                short
-                                            />
-                                            <StatusBadge
-                                                v-if="
-                                                    row.cells[t.typeId]!.waiting
-                                                "
-                                                status="waiting"
-                                                label="Waiting"
-                                                tone="neutral"
-                                                class="mt-1"
-                                            />
-                                        </template>
-                                        <template v-else>
-                                            <span
-                                                aria-hidden="true"
-                                                class="text-muted-foreground"
-                                                >—</span
+                                        <div>
+                                            <p
+                                                class="text-xs text-muted-foreground"
                                             >
-                                            <span class="sr-only"
-                                                >{{ t.name }}, not
-                                                required</span
+                                                Recorded now
+                                            </p>
+                                            <p class="break-words">
+                                                {{
+                                                    recordSummary(w.recorded, w)
+                                                }}
+                                            </p>
+                                        </div>
+                                        <div>
+                                            <p
+                                                class="text-xs text-muted-foreground"
                                             >
-                                        </template>
-                                    </td>
-                                    <td
-                                        class="border-b px-3 py-2 text-right align-top"
+                                                New
+                                            </p>
+                                            <p class="break-words">
+                                                {{ recordSummary(w.new, w) }}
+                                            </p>
+                                            <a
+                                                v-if="w.new.documentId"
+                                                :href="`/hr/records/${w.workerId}/documents/${w.new.documentId}`"
+                                                class="inline-flex min-h-11 items-center text-sm underline underline-offset-4 lg:min-h-0"
+                                                >Open certificate</a
+                                            >
+                                        </div>
+                                    </div>
+                                    <p class="text-xs text-muted-foreground">
+                                        Entered by {{ w.enteredBy }} on
+                                        {{ dateLabel(w.enteredAt) }}.
+                                    </p>
+                                    <p
+                                        v-if="w.decideRefusal"
+                                        class="text-sm text-muted-foreground"
                                     >
+                                        {{ w.decideRefusal }}
+                                    </p>
+                                    <div v-else class="flex flex-wrap gap-2">
                                         <Button
-                                            v-if="row.canEnter"
                                             variant="outline"
                                             size="sm"
-                                            data-test="enter-record"
-                                            @click="startEnter(row)"
-                                            >Add a record</Button
+                                            class="max-lg:min-h-11"
+                                            data-test="accept"
+                                            @click="askDecision(w, 'accept')"
+                                            >Accept</Button
                                         >
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <!-- Below 1024 px: one card per person, only what needs attention. -->
-                    <ul
-                        class="flex flex-col gap-3 lg:hidden"
-                        aria-label="Credentials register"
-                    >
-                        <li
-                            v-for="row in register.rows"
-                            :key="row.id"
-                            class="flex flex-col gap-2 rounded-xl border bg-card p-4"
-                            data-test="register-card"
-                        >
-                            <p class="font-medium">{{ row.name }}</p>
-                            <p class="text-sm text-muted-foreground">
-                                {{
-                                    [row.role, row.branch]
-                                        .filter((p) => p)
-                                        .join(' · ')
-                                }}
-                            </p>
-                            <ul
-                                v-if="attention(row).length"
-                                class="flex flex-col gap-1.5"
-                            >
-                                <li
-                                    v-for="a in attention(row)"
-                                    :key="a.type.typeId"
-                                    class="flex flex-wrap items-center gap-2 text-sm"
-                                >
-                                    <span class="min-w-0 break-words">{{
-                                        a.type.name
-                                    }}</span>
-                                    <StatusChip
-                                        :status="a.cell.status"
-                                        :record="cellRecord(a.cell)"
-                                    />
-                                    <StatusBadge
-                                        v-if="a.cell.waiting"
-                                        status="waiting"
-                                        label="Waiting for check"
-                                        tone="neutral"
-                                    />
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            class="max-lg:min-h-11"
+                                            data-test="reject"
+                                            @click="askDecision(w, 'reject')"
+                                            >Reject</Button
+                                        >
+                                    </div>
                                 </li>
                             </ul>
-                            <p class="text-sm text-muted-foreground">
-                                {{
-                                    attention(row).length
-                                        ? 'All others valid'
-                                        : 'All valid'
-                                }}
-                            </p>
-                            <Button
-                                v-if="row.canEnter"
-                                variant="outline"
-                                size="sm"
-                                class="self-start max-lg:min-h-11"
-                                @click="startEnter(row)"
-                                >Add a record</Button
+                        </section>
+
+                        <EmptyState
+                            v-if="register.rows.length === 0"
+                            :title="
+                                register.total === 0
+                                    ? 'No staff files yet.'
+                                    : 'Nobody matches.'
+                            "
+                            :description="
+                                register.total === 0
+                                    ? 'The register lists everyone with a staff file. Open staff files under KPOne HR staff files.'
+                                    : 'Try another filter, or clear the filters.'
+                            "
+                        />
+                        <template v-else>
+                            <!-- From 1024 px: person × credential, header row and person column sticky (Daniel). -->
+                            <div
+                                class="hidden max-h-[70vh] overflow-auto rounded-xl border bg-card lg:block"
+                                data-test="register-matrix"
                             >
-                        </li>
-                    </ul>
-                </template>
+                                <table
+                                    class="w-full border-separate border-spacing-0 text-sm"
+                                >
+                                    <caption class="sr-only">
+                                        Credentials register
+                                    </caption>
+                                    <thead>
+                                        <tr>
+                                            <th
+                                                scope="col"
+                                                class="sticky top-0 left-0 z-20 border-b bg-card px-3 py-2 text-left font-medium"
+                                            >
+                                                Person
+                                            </th>
+                                            <th
+                                                v-for="t in register.types"
+                                                :key="t.typeId"
+                                                scope="col"
+                                                class="sticky top-0 z-10 border-b bg-card px-3 py-2 text-left font-medium"
+                                            >
+                                                {{ t.name }}
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="sticky top-0 z-10 border-b bg-card px-3 py-2"
+                                            >
+                                                <span class="sr-only"
+                                                    >Actions</span
+                                                >
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            v-for="row in register.rows"
+                                            :key="row.id"
+                                            data-test="register-row"
+                                        >
+                                            <th
+                                                scope="row"
+                                                class="sticky left-0 z-10 border-b bg-card px-3 py-2 text-left align-top font-medium"
+                                            >
+                                                {{ row.name }}
+                                                <span
+                                                    class="block text-xs font-normal text-muted-foreground"
+                                                >
+                                                    {{
+                                                        [row.role, row.branch]
+                                                            .filter((p) => p)
+                                                            .join(' · ')
+                                                    }}
+                                                </span>
+                                                <span
+                                                    v-if="row.mmc"
+                                                    class="block text-xs font-normal text-muted-foreground"
+                                                    >MMC:
+                                                    {{
+                                                        row.mmc === 'verified'
+                                                            ? 'verified'
+                                                            : row.mmc ===
+                                                                'not_verified'
+                                                              ? 'not verified'
+                                                              : 'not entered'
+                                                    }}</span
+                                                >
+                                            </th>
+                                            <td
+                                                v-for="t in register.types"
+                                                :key="t.typeId"
+                                                class="border-b px-3 py-2 align-top"
+                                            >
+                                                <template
+                                                    v-if="row.cells[t.typeId]"
+                                                >
+                                                    <StatusChip
+                                                        :status="
+                                                            row.cells[t.typeId]!
+                                                                .status
+                                                        "
+                                                        :record="
+                                                            cellRecord(
+                                                                row.cells[
+                                                                    t.typeId
+                                                                ]!,
+                                                            )
+                                                        "
+                                                        :name="t.name"
+                                                        short
+                                                    />
+                                                    <StatusBadge
+                                                        v-if="
+                                                            row.cells[t.typeId]!
+                                                                .waiting
+                                                        "
+                                                        status="waiting"
+                                                        label="Waiting"
+                                                        tone="neutral"
+                                                        class="mt-1"
+                                                    />
+                                                </template>
+                                                <template v-else>
+                                                    <span
+                                                        aria-hidden="true"
+                                                        class="text-muted-foreground"
+                                                        >—</span
+                                                    >
+                                                    <span class="sr-only"
+                                                        >{{ t.name }}, not
+                                                        required</span
+                                                    >
+                                                </template>
+                                            </td>
+                                            <td
+                                                class="border-b px-3 py-2 text-right align-top"
+                                            >
+                                                <Button
+                                                    v-if="row.canEnter"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    data-test="enter-record"
+                                                    @click="startEnter(row)"
+                                                    >Add a record</Button
+                                                >
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <!-- Below 1024 px: one card per person, only what needs attention. -->
+                            <ul
+                                class="flex flex-col gap-3 lg:hidden"
+                                aria-label="Credentials register"
+                            >
+                                <li
+                                    v-for="row in register.rows"
+                                    :key="row.id"
+                                    class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                                    data-test="register-card"
+                                >
+                                    <p class="font-medium">{{ row.name }}</p>
+                                    <p class="text-sm text-muted-foreground">
+                                        {{
+                                            [row.role, row.branch]
+                                                .filter((p) => p)
+                                                .join(' · ')
+                                        }}
+                                    </p>
+                                    <ul
+                                        v-if="attention(row).length"
+                                        class="flex flex-col gap-1.5"
+                                    >
+                                        <li
+                                            v-for="a in attention(row)"
+                                            :key="a.type.typeId"
+                                            class="flex flex-wrap items-center gap-2 text-sm"
+                                        >
+                                            <span class="min-w-0 break-words">{{
+                                                a.type.name
+                                            }}</span>
+                                            <StatusChip
+                                                :status="a.cell.status"
+                                                :record="cellRecord(a.cell)"
+                                            />
+                                            <StatusBadge
+                                                v-if="a.cell.waiting"
+                                                status="waiting"
+                                                label="Waiting for check"
+                                                tone="neutral"
+                                            />
+                                        </li>
+                                    </ul>
+                                    <p class="text-sm text-muted-foreground">
+                                        {{
+                                            attention(row).length
+                                                ? 'All others valid'
+                                                : 'All valid'
+                                        }}
+                                    </p>
+                                    <Button
+                                        v-if="row.canEnter"
+                                        variant="outline"
+                                        size="sm"
+                                        class="self-start max-lg:min-h-11"
+                                        @click="startEnter(row)"
+                                        >Add a record</Button
+                                    >
+                                </li>
+                            </ul>
+                        </template>
+                    </div>
+                </div>
             </template>
         </section>
 

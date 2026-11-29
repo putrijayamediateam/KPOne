@@ -94,11 +94,11 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
         <!-- CL3: the demo's summary strip, from server figures for the whole branch. -->
         <div
             v-if="waiting.total > 0"
-            class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+            class="grid grid-cols-2 gap-2.5"
             data-testid="doctor-checks-summary"
         >
             <div
-                class="flex items-baseline gap-2 rounded-xl border bg-card px-4 py-3 shadow-card"
+                class="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-xl border bg-card px-3 py-3 shadow-card sm:px-4"
             >
                 <span class="text-xl font-semibold tabular-nums">{{
                     waiting.total
@@ -109,7 +109,7 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
             </div>
             <div
                 v-if="waiting.longestWaitMinutes !== null"
-                class="flex items-baseline gap-2 rounded-xl border bg-card px-4 py-3 shadow-card"
+                class="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-xl border bg-card px-3 py-3 shadow-card sm:px-4"
             >
                 <span class="text-xl font-semibold tabular-nums">{{
                     duration(waiting.longestWaitMinutes)

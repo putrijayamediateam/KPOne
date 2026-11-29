@@ -21,8 +21,42 @@ export type Row = {
     own: boolean;
 };
 
+/** The open report beside the list: the report page's own read (a reporter's has no manager fields). */
+export type OpenReport = {
+    id: string;
+    manager: boolean;
+    category: string;
+    categoryLabel: string;
+    needsClinicalReview: boolean;
+    directorOnly: boolean;
+    branch: string;
+    occurredAt: string | null;
+    reportedOn: string | null;
+    description: string | null;
+    photos: { id: string; kind: string; bytes: number }[];
+    status: Row['status'];
+    statusLabel: string;
+    acknowledgedOn: string | null;
+    closedOn: string | null;
+    reporter?: string;
+    outcome?: string | null;
+    notes?: { body: string | null; by: string; on: string | null }[];
+    actions?: {
+        id: string;
+        description: string | null;
+        owner: string;
+        dueOn: string;
+        overdue: boolean;
+        done: boolean;
+        doneOn: string | null;
+        doneBy: string | null;
+    }[];
+    ownRefusal?: string | null;
+};
+
 export type IncidentsPageProps = {
     incidents: {
+        open: OpenReport | null;
         tab: Tab;
         tabs: Tab[];
         canManage: boolean;
@@ -60,6 +94,17 @@ export function useIncidentsPage(props: IncidentsPageProps) {
     );
     const selectTab = (value: string | number) =>
         router.get('/hr/incidents', { tab: value }, { preserveScroll: true });
+    // Choosing a row opens that report beside the list. The server records a manager's open, so nothing opens by itself.
+    const openReport = (id: string) =>
+        router.get(
+            '/hr/incidents',
+            { tab: props.incidents.tab, open: id },
+            {
+                preserveScroll: true,
+                preserveState: true,
+                only: ['incidents'],
+            },
+        );
     const rows = computed(() =>
         props.incidents.tab === 'mine'
             ? props.incidents.mine
@@ -148,6 +193,7 @@ export function useIncidentsPage(props: IncidentsPageProps) {
         failure,
         tabs,
         selectTab,
+        openReport,
         rows,
         tone,
         chooser,

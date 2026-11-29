@@ -10,6 +10,7 @@ use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * HR-10d page props. /hr/incidents: My reports (every human role) and, for the Director and HR Manager, Open reports,
@@ -73,7 +74,17 @@ final class IncidentsPageService
             'maxText' => IncidentService::MAX_TEXT,
             'maxPhotos' => IncidentService::MAX_PHOTOS,
             'today' => CarbonImmutable::now($zone)->toDateString(),
+            // The open report beside the list: the SAME read as the report page (same policy check, same masking, and a
+            // manager's open is recorded by view() before anything is read). Nothing is read, and nothing recorded, unless
+            // an id is asked for; an id the actor may not open is refused exactly as /hr/incidents/{id} refuses it.
+            'open' => $this->openReport($actor, $query['open'] ?? null),
         ];
+    }
+
+    /** @return array<string, mixed>|null */
+    private function openReport(User $actor, mixed $id): ?array
+    {
+        return is_string($id) && Str::isUuid($id) ? $this->show($actor, $id) : null;
     }
 
     /** @return array<string, mixed> */
