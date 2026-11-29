@@ -4,6 +4,7 @@ const props = defineProps<{
     revision: EditorialRevision;
     type: 'promotion' | 'activity' | 'faq';
     branches?: { id: number; name: string }[];
+    services?: { publicId: string; title: string }[];
 }>();
 // Show branch names (never internal ids); an id the page does not list stays as a neutral word.
 const branchNames = () =>
@@ -14,13 +15,26 @@ const branchNames = () =>
                 'Another branch',
         )
         .join(', ') || 'None';
+// A linked FAQ service shows its name; one the page does not list is named neutrally, never by id.
+const linkedService = () => {
+    const id = props.revision.content.linked_service_public_id;
+
+    if (!id) {
+        return 'None';
+    }
+
+    return (
+        props.services?.find((service) => service.publicId === id)?.title ??
+        'A service that is no longer listed'
+    );
+};
 const label = (key: string) =>
     key.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 </script>
 <template>
     <section
         aria-label="Saved draft preview"
-        class="min-w-0 space-y-4 rounded-xl border p-5 [overflow-wrap:anywhere]"
+        class="min-w-0 space-y-4 rounded-[14px] border bg-card p-5 [overflow-wrap:anywhere]"
     >
         <h2 class="font-semibold">
             Saved draft preview · {{ revision.language.toUpperCase() }} ·
@@ -59,26 +73,6 @@ const label = (key: string) =>
                 {{ term }}
             </li>
         </ul>
-        <p v-if="revision.content.offer_text">
-            {{ revision.content.offer_text
-            }}<span class="block text-xs text-muted-foreground"
-                >Manual offer · display-approval reference:
-                {{ revision.content.offer_display_reference }}</span
-            >
-        </p>
-        <template
-            v-for="key in [
-                'valid_from',
-                'valid_until',
-                'starts_on',
-                'ends_on',
-                'location_note',
-            ]"
-            :key="key"
-            ><p v-if="revision.content[key]">
-                {{ label(key) }}: {{ revision.content[key] }}
-            </p></template
-        >
         <figure
             v-for="(id, index) in revision.content.gallery_public_ids"
             :key="id"
@@ -90,26 +84,66 @@ const label = (key: string) =>
             />
             <figcaption class="text-xs">Gallery {{ index + 1 }}</figcaption>
         </figure>
-        <dl class="text-xs text-muted-foreground">
-            <template v-if="type === 'faq'"
-                ><dt>Saved service reference</dt>
-                <dd>
-                    {{ revision.content.linked_service_public_id ?? 'None' }}
-                </dd></template
-            ><template v-else
-                ><dt>Saved branches</dt>
-                <dd>{{ branchNames() }}</dd></template
+        <dl class="space-y-3">
+            <div v-if="revision.content.offer_text">
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Offer text
+                </dt>
+                <dd>{{ revision.content.offer_text }}</dd>
+                <dd class="text-xs text-muted-foreground">
+                    Manual offer · display-approval reference:
+                    {{ revision.content.offer_display_reference }}
+                </dd>
+            </div>
+            <template
+                v-for="key in [
+                    'valid_from',
+                    'valid_until',
+                    'starts_on',
+                    'ends_on',
+                    'location_note',
+                ]"
+                :key="key"
             >
-            <dt>Sort order</dt>
-            <dd>{{ revision.content.sort_order }}</dd>
-            <dt>Include on website</dt>
-            <dd>
-                {{
-                    revision.content.include_on_website
-                        ? 'Yes · draft intent only'
-                        : 'No'
-                }}
-            </dd>
+                <div v-if="revision.content[key]">
+                    <dt class="text-xs font-medium text-muted-foreground">
+                        {{ label(key) }}
+                    </dt>
+                    <dd>{{ revision.content[key] }}</dd>
+                </div>
+            </template>
+            <div v-if="type === 'faq'">
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Linked service
+                </dt>
+                <dd>
+                    {{ linkedService() }}
+                </dd>
+            </div>
+            <div v-else>
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Branches
+                </dt>
+                <dd>{{ branchNames() }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Sort order
+                </dt>
+                <dd>{{ revision.content.sort_order }}</dd>
+            </div>
+            <div>
+                <dt class="text-xs font-medium text-muted-foreground">
+                    Include on website
+                </dt>
+                <dd>
+                    {{
+                        revision.content.include_on_website
+                            ? 'Yes · draft intent only'
+                            : 'No'
+                    }}
+                </dd>
+            </div>
         </dl>
     </section>
 </template>

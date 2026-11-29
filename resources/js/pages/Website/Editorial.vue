@@ -28,6 +28,12 @@ const title = computed(
             page.value.type
         ],
 );
+const singular = computed(
+    () =>
+        ({ promotion: 'promotion', activity: 'activity', faq: 'FAQ' })[
+            page.value.type
+        ],
+);
 const base = computed(
     () =>
         '/website/' +
@@ -186,7 +192,7 @@ const inputClass =
         <PageHeader
             :title="
                 page.editing
-                    ? page.item?.title || `New ${title.toLowerCase()} draft`
+                    ? page.item?.title || `New ${singular} draft`
                     : title
             "
             :description="page.editing ? title : 'Private website drafts'"
@@ -196,7 +202,7 @@ const inputClass =
                     v-if="page.canManage && !page.editing"
                     :href="`${base}/create`"
                     class="inline-flex min-h-11 items-center rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground lg:min-h-9"
-                    >Create {{ title.toLowerCase() }} draft</Link
+                    >Create {{ singular }}</Link
                 >
                 <Button
                     v-if="page.canManage && page.editing"
@@ -794,6 +800,7 @@ const inputClass =
                             :revision="preview"
                             :type="page.type"
                             :branches="page.branches"
+                            :services="page.linkedServices"
                         />
                         <section
                             class="space-y-3 rounded-[14px] border bg-card p-5"
