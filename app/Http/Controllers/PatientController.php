@@ -10,6 +10,7 @@ use App\Domain\Patient\Services\PatientGuardianService;
 use App\Domain\Patient\Services\PatientMergeDirectoryService;
 use App\Domain\Patient\Services\PatientMergeLinks;
 use App\Domain\Patient\Services\PatientTodayListService;
+use App\Domain\Patient\Services\PatientVisitListService;
 use App\Domain\Patient\Services\RegistrationSettingsService;
 use App\Http\Requests\StorePatientRequest;
 use App\Http\Requests\UpdatePatientRequest;
@@ -62,6 +63,7 @@ class PatientController extends Controller
             'patient' => $directory->detail($request->user(), $patient),
             'merge' => $merges->panel($request->user(), $patient),
             'mergedGuardian' => app(PatientGuardianService::class)->mergedFallback($patient),
+            'visits' => app(PatientVisitListService::class)->forPatient($request->user(), $patient),
             'history' => $request->user()->can(PatientChangeHistoryService::PERMISSION)
                 ? app(PatientChangeHistoryService::class)->page($request->user(), $patient, null, PatientChangeHistoryService::FIRST_PAGE)
                 : null,
