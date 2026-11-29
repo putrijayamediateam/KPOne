@@ -56,7 +56,7 @@ final class OutsideHrExportService
             };
             $title = $kind === 'staff' ? 'As of '.$today->format('j M Y') : $period->format('F Y');
             $csv = ReportCsv::encode($headings, $rows, [
-                ['KPOne HR export', self::KINDS[$kind].' · '.$title],
+                ['Export', self::KINDS[$kind].' · '.$title],
                 // Daniel (M4): the Note is the second row in every HR export.
                 ['Note', 'Synthetic data only until the PDPA review. No identity numbers, bank details or documents.'],
                 ...($kind === 'leave' ? [['Days', 'Each row is one approved request touching the month, with all of its days; a request crossing months is in each month\'s file.']] : []),

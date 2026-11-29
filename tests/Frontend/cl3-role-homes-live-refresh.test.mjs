@@ -62,7 +62,8 @@ test('hero links and shortcuts: each hero link follows its permission and Shortc
         /can\('visits\.view\.branch'\) && \$actor->can\('visits\.create\.branch'\)/,
     );
     assert.match(php, /'My queue'/);
-    assert.match(php, /! in_array\(\$space\['key'\], \$covered, true\)/);
+    // Owner, 29 Nov 2026: no shortcut into a department space any more (My day replaces them).
+    assert.doesNotMatch(php, /spaces\.show/);
 });
 
 test('the leave Apply is a real link with an arrow, 44 px high on a phone, beside (not inside) the tile link', () => {

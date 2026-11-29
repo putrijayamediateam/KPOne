@@ -32,10 +32,8 @@ final class AccountMenuLinks
         if ($human && $actor->can('dashboard.view.own')) {
             $links[] = ['title' => 'Main menu', 'href' => route('dashboard', absolute: false)];
         }
+        // Owner, 29 Nov 2026: the department spaces (Me included) are no longer linked; My day replaces them.
         $keys = array_column($this->spaces->spaces($actor), 'key');
-        if (in_array(DepartmentSpaceNavigation::ME[0], $keys, true)) {
-            $links[] = ['title' => 'Me', 'href' => route('spaces.show', ['space' => 'me'], absolute: false)];
-        }
         // APPR-1a: only for someone who can decide something; the number sits on the account button, not on this row.
         if ($actor->hasAnyPermission($this->approvals->approvalPermissions())) {
             $links[] = ['title' => 'Approvals & tasks', 'href' => route('approvals.index', absolute: false)];

@@ -87,11 +87,11 @@ class ClassicOnlyTest extends VisitTestCase
         $this->get('/spaces/me')->assertInertia(fn (Assert $p) => $p->where('workspace.accountMenu.spaces', true));
         $this->get('/spaces')->assertRedirect();
 
-        // Marketing has only Me: no Spaces row, and /spaces still lands on Me.
+        // Marketing has only Me: no Spaces row. Owner, 29 Nov 2026: /spaces now lands on My day (the menu no longer links it).
         $marketing = $this->actor('marketing');
         $this->selectBranch($marketing);
         $this->get('/spaces/me')->assertInertia(fn (Assert $p) => $p->where('workspace.accountMenu.spaces', false));
-        $this->get('/spaces')->assertRedirect('/spaces/me');
+        $this->get('/spaces')->assertRedirect('/my-day');
 
         // The waiting-room TV gets no row and no space.
         $tv = $this->actor('queue_display');
