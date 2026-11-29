@@ -2,53 +2,96 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, onMounted, ref } from 'vue';
 
-// Clean Look Stage 3: the report list that sits beside every report page. It is built in the browser from the
-// permissions the page already receives (auth.permissions); each link is an existing route and the server still
-// decides who may open it. A row of links on a narrow screen, a card beside the page from 1536 px.
+// The report list beside every report page, laid out as the demo's left card: grouped links, each with a small
+// coloured badge. It is built in the browser from the permissions the page already receives (auth.permissions); each
+// link is an existing route and the server still decides who may open it. Link names are KPOne's current names.
 const page = usePage();
-const links = computed(() => {
+type Item = { label: string; href: string; badge: string; tone: string };
+const groups = computed(() => {
     const granted: string[] =
         (page.props.auth as { permissions?: string[] } | undefined)
             ?.permissions ?? [];
+    const defs: [string, [string, string, string, string, string][]][] = [
+        [
+            'MONEY',
+            [
+                [
+                    'Daily summary',
+                    '/reports/daily-summary',
+                    'reports.daily_summary.view.branch',
+                    'DS',
+                    'bg-foreground text-background',
+                ],
+                [
+                    'Transaction Detail',
+                    '/reports/transactions',
+                    'reports.transactions.view.branch',
+                    'TX',
+                    'bg-[#e3f6f5] text-[#0b6f69]',
+                ],
+                [
+                    'Billing Detail',
+                    '/reports/billing-detail',
+                    'reports.patient_billing.view.branch',
+                    'BD',
+                    'bg-[#e8f0fe] text-[#1a4fa8]',
+                ],
+            ],
+        ],
+        [
+            'PANEL AND STOCK',
+            [
+                [
+                    'Panel summary',
+                    '/reports/panel-summary',
+                    'reports.panel_summary.view.branch',
+                    'PS',
+                    'bg-[#f1ecfd] text-[#5a32a8]',
+                ],
+                [
+                    'Panel invoices',
+                    '/panel-invoices',
+                    'panel.invoices.export.branch',
+                    'PI',
+                    'bg-[#f1ecfd] text-[#5a32a8]',
+                ],
+                [
+                    'Stock movement summary',
+                    '/reports/stock-movement',
+                    'reports.stock_movement.view.branch',
+                    'SM',
+                    'bg-[#fff4dc] text-[#8a5a00]',
+                ],
+                [
+                    'Stock value and cost',
+                    '/inventory/stock-value',
+                    'inventory.valuation.view.organisation',
+                    'SV',
+                    'bg-[#fff4dc] text-[#8a5a00]',
+                ],
+            ],
+        ],
+    ];
 
-    return [
-        [
-            'Daily summary',
-            '/reports/daily-summary',
-            'reports.daily_summary.view.branch',
-        ],
-        [
-            'Transaction Detail',
-            '/reports/transactions',
-            'reports.transactions.view.branch',
-        ],
-        [
-            'Billing Detail',
-            '/reports/billing-detail',
-            'reports.patient_billing.view.branch',
-        ],
-        [
-            'Panel summary',
-            '/reports/panel-summary',
-            'reports.panel_summary.view.branch',
-        ],
-        [
-            'Stock movement summary',
-            '/reports/stock-movement',
-            'reports.stock_movement.view.branch',
-        ],
-        ['Panel invoices', '/panel-invoices', 'panel.invoices.export.branch'],
-        [
-            'Stock value and cost',
-            '/inventory/stock-value',
-            'inventory.valuation.view.organisation',
-        ],
-    ]
-        .filter(([, , permission]) => granted.includes(permission))
-        .map(([label, href]) => ({ label, href }));
+    return defs
+        .map(([title, items]) => ({
+            title,
+            items: items
+                .filter(([, , permission]) => granted.includes(permission))
+                .map(([label, href, , badge, tone]): Item => ({
+                    label,
+                    href,
+                    badge,
+                    tone,
+                })),
+        }))
+        .filter((group) => group.items.length > 0);
 });
+const total = computed(() =>
+    groups.value.reduce((sum, group) => sum + group.items.length, 0),
+);
 const here = computed(() => page.url.split('?')[0]);
-// On a narrow screen the row of links scrolls sideways: bring the current report into view so it is never hidden.
+// On a narrow screen the card becomes a row that scrolls sideways: bring the current report into view.
 const strip = ref<HTMLElement | null>(null);
 onMounted(() => {
     const row = strip.value;
@@ -63,21 +106,36 @@ onMounted(() => {
 
 <template>
     <nav
-        v-if="links.length > 1"
+        v-if="total > 1"
         ref="strip"
         aria-label="Reports"
-        class="-mx-4 flex gap-2 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)] px-4 pb-1 2xl:mx-0 2xl:w-60 2xl:flex-none 2xl:flex-col 2xl:gap-0.5 2xl:overflow-visible 2xl:rounded-[14px] 2xl:bg-card 2xl:[mask-image:none] 2xl:p-3 2xl:shadow-card"
+        class="kp-left flex min-h-0 min-w-0 flex-none flex-col gap-0.5 overflow-auto rounded-[26px] bg-card px-3 py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] max-xl:w-full max-xl:flex-row max-xl:items-center max-xl:gap-1 max-xl:px-3 max-xl:py-2 xl:w-60"
     >
-        <Link
-            v-for="link in links"
-            :key="link.href"
-            :href="link.href"
-            :aria-current="link.href === here ? 'page' : undefined"
-            class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-sm whitespace-nowrap text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 2xl:rounded-xl"
-            :class="
-                link.href === here ? 'bg-muted font-semibold' : 'font-medium'
-            "
-            >{{ link.label }}</Link
-        >
+        <template v-for="group in groups" :key="group.title">
+            <span
+                class="px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground max-xl:hidden"
+                >{{ group.title }}</span
+            >
+            <Link
+                v-for="item in group.items"
+                :key="item.href"
+                :href="item.href"
+                :aria-current="item.href === here ? 'page' : undefined"
+                class="flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-xl px-2 py-1 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-xl:whitespace-nowrap"
+                :class="
+                    item.href === here
+                        ? 'bg-muted font-semibold shadow-[inset_3px_0_0_var(--primary)]'
+                        : 'text-foreground/80 hover:bg-accent'
+                "
+            >
+                <span
+                    class="flex size-7 flex-none items-center justify-center rounded-[9px] text-[10.5px] font-bold"
+                    :class="item.tone"
+                    aria-hidden="true"
+                    >{{ item.badge }}</span
+                >
+                <span class="flex-1 text-left">{{ item.label }}</span>
+            </Link>
+        </template>
     </nav>
 </template>

@@ -7,8 +7,6 @@ import ReportNav from '@/components/reports/ReportNav.vue';
 import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
-import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalTable } from '@/components/ui/table';
 import { formatDateTime } from '@/lib/presentation';
 import {
@@ -312,25 +310,33 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
 </script>
 <template>
     <Head :title="title" />
-    <PageFrame width="wide">
-        <PageHeader
-            :title="title"
-            :description="`${branch.name} · ${branch.timezone}`"
-        />
-        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+    <div class="kp-page-report flex min-w-0 flex-1 flex-col">
+        <header
+            class="flex items-center gap-3 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
+        >
+            <div class="text-[13px] text-muted-foreground">Reports</div>
+            <span aria-hidden="true" class="text-muted-foreground/60">/</span>
+            <div class="text-[13px] font-semibold">{{ title }}</div>
+            <span class="ml-auto text-[12.5px] text-muted-foreground">{{
+                `${branch.name} · ${branch.timezone}`
+            }}</span>
+        </header>
+        <div
+            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 lg:px-5 xl:flex-row xl:items-start"
+        >
             <ReportNav />
-            <div class="flex min-w-0 flex-1 flex-col gap-4">
+            <div class="flex min-w-0 flex-1 flex-col gap-3.5">
                 <section
                     aria-label="Report filters"
-                    class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card md:p-5"
+                    class="space-y-2 rounded-[22px] bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 >
-                    <div class="flex flex-wrap items-end gap-3">
+                    <div class="flex flex-wrap items-end gap-2.5">
                         <label
-                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >From<DateField v-model="draft.from" :echo="false"
                         /></label>
                         <label
-                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >To<DateField v-model="draft.to" :echo="false"
                         /></label>
                         <MultiSelectFilterChip
@@ -353,7 +359,10 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             "
                             @pending="pending.visit_types = $event"
                         />
-                        <Button :disabled="busy" @click="perform()"
+                        <Button
+                            class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90"
+                            :disabled="busy"
+                            @click="perform()"
                             >Run report</Button
                         >
                     </div>
@@ -374,11 +383,11 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     {{ error }}
                 </p>
                 <template v-if="data">
-                    <dl class="flex flex-wrap gap-3">
+                    <dl class="flex flex-wrap gap-2.5">
                         <div
                             v-for="(value, label) in data.totals"
                             :key="label"
-                            class="relative flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                            class="relative flex min-w-0 flex-[1_1_150px] flex-col gap-0.5 rounded-[18px] bg-card px-4 py-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                         >
                             <button
                                 v-if="breakdownKind(label)"
@@ -406,7 +415,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                 />
                             </button>
                             <dd
-                                class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
+                                class="order-1 text-[18px] font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
                             >
                                 {{
                                     label === ADJUSTMENTS
@@ -430,7 +439,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     <section
                         v-if="openBreakdown && data.breakdowns"
                         :id="`breakdown-${openBreakdown}`"
-                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                        class="space-y-3 rounded-[26px] bg-card px-4 pt-4 pb-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                         data-testid="report-breakdown"
                     >
                         <h2 class="text-lg font-semibold tracking-[-0.015em]">
@@ -519,18 +528,18 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         </OperationalTable>
                     </section>
                     <section
-                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                        class="space-y-3 rounded-[26px] bg-card px-4 pt-4 pb-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     >
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-3">
                                 <h2
-                                    class="text-lg font-semibold tracking-[-0.015em]"
+                                    class="text-[18px] font-semibold tracking-[-0.015em]"
                                 >
                                     {{ title }}
                                 </h2>
                                 <Button
                                     v-if="canExport"
-                                    class="ml-auto"
+                                    class="ml-auto min-h-9 rounded-full border-0 bg-muted font-medium text-foreground shadow-none hover:bg-muted/70"
                                     variant="outline"
                                     :disabled="busy || !data || dirty"
                                     @click="perform(true)"
@@ -722,13 +731,17 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 </template>
                 <p
                     v-else-if="!busy && !error"
-                    class="rounded-[14px] bg-card p-6 text-sm text-muted-foreground shadow-card"
+                    class="rounded-[26px] bg-card p-6 text-sm text-muted-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 >
                     Choose a period and run the report. Rows are not loaded
                     automatically.
                 </p>
+            </div>
+            <aside
+                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 xl:w-[300px]"
+            >
                 <details
-                    class="rounded-[14px] border bg-card px-4 py-3 text-[13px] shadow-card"
+                    class="rounded-[26px] bg-card px-[18px] py-4 text-[13px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     data-testid="report-basis"
                 >
                     <summary
@@ -745,7 +758,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     </summary>
                     <div
                         v-if="basisLines?.length"
-                        class="mt-2 max-w-prose space-y-2 text-muted-foreground"
+                        class="mt-2 space-y-2 text-muted-foreground"
                     >
                         <p v-for="(line, i) in basisLines" :key="i">
                             <template v-if="line.label"
@@ -756,11 +769,22 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             {{ line.text }}
                         </p>
                     </div>
-                    <p v-else class="mt-2 max-w-prose text-muted-foreground">
+                    <p v-else class="mt-2 text-muted-foreground">
                         {{ basis }}
                     </p>
                 </details>
-            </div>
+                <section
+                    class="flex flex-col rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Your downloads"
+                >
+                    <h2 class="mb-1 text-[15px] font-semibold">
+                        Your downloads
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        No downloads to show.
+                    </p>
+                </section>
+            </aside>
         </div>
-    </PageFrame>
+    </div>
 </template>
