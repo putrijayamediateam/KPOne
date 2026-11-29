@@ -44,6 +44,17 @@ defineProps<{
             title="Dispensary completed"
             :description="`${dispensary.patient.name} · ${dispensary.patient.patientNumber} · ${dispensary.visit.visitNumber}`"
         >
+            <!-- CL3: the same line, with the KP and KPV numbers kept whole when it wraps. -->
+            <template #description
+                >{{ dispensary.patient.name }} ·
+                <span class="whitespace-nowrap">{{
+                    dispensary.patient.patientNumber
+                }}</span>
+                ·
+                <span class="whitespace-nowrap">{{
+                    dispensary.visit.visitNumber
+                }}</span></template
+            >
             <template #actions>
                 <Button
                     v-if="dispensary.labelUrl"
@@ -75,7 +86,12 @@ defineProps<{
                         >Return to Registration</Link
                     >
                 </Button>
-                <Button v-if="dispensary.billingUrl" as-child size="sm"
+                <!-- CL3: on a phone the next step, Billing, comes first. -->
+                <Button
+                    v-if="dispensary.billingUrl"
+                    as-child
+                    size="sm"
+                    class="max-sm:order-first"
                     ><Link :href="dispensary.billingUrl"
                         >Continue to Billing</Link
                     ></Button
@@ -101,9 +117,13 @@ defineProps<{
         >
             <p
                 v-if="dispensary.completedAt"
-                class="inline-flex items-center rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-semibold text-success"
+                class="inline-flex items-center gap-1.5 rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-semibold text-success"
             >
-                Completed {{ dispensary.completedAt }}
+                <span
+                    class="size-1.5 rounded-full bg-current"
+                    aria-hidden="true"
+                ></span
+                >Completed {{ dispensary.completedAt }}
             </p>
             <p
                 v-if="!dispensary.viewOnly"

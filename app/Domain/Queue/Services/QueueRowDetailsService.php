@@ -14,6 +14,7 @@ use App\Domain\Shared\ReadOnlyReviewAudit;
 use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitReasonService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Carbon;
@@ -117,7 +118,8 @@ class QueueRowDetailsService
 
         return [
             'visitNumber' => $visit->visit_number,
-            'ageYears' => $patient->date_of_birth === null ? null : (int) $patient->date_of_birth->diffInYears($today, true),
+            // The date of birth is a calendar date: read it in the branch zone, so the whole birthday counts the full year.
+            'ageYears' => $patient->date_of_birth === null ? null : (int) CarbonImmutable::parse($patient->date_of_birth->toDateString(), $branch->timezone)->diffInYears($today, true),
             'sex' => $patient->sex,
             'allergyStatus' => $profile === null ? PatientAllergyProfile::STATUS_UNKNOWN : $profile->status,
             'allergies' => $allergies,

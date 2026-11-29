@@ -190,6 +190,8 @@ class QueueDirectoryService
             'tabCounts' => $counts['tabs'],
             // Q-15: every dispensary case waiting for this doctor's check (0 for anyone else); a top-level key, so tabCounts keeps its shape.
             'checksWaiting' => $checksWaiting,
+            // CL3-QUEUE: serving entries whose consultation is on hold (the "On hold" tab count); a top-level key, so tabCounts keeps its shape.
+            'heldCount' => $counts['held'],
             'scope' => $actor->can('queue.view.branch') ? 'branch' : 'own',
             'serverNow' => $now->toIso8601String(),
             'operationalDate' => $today,
@@ -246,7 +248,7 @@ class QueueDirectoryService
 
     /**
      * @param  Builder<QueueEntry>  $base
-     * @return array{today: int, carryOver: int, tabs: array{all: int, waiting: int, serving: int, removed: int}}
+     * @return array{today: int, carryOver: int, held: int, tabs: array{all: int, waiting: int, serving: int, removed: int}}
      */
     private function tabCounts(Builder $base, string $today): array
     {
@@ -254,7 +256,10 @@ class QueueDirectoryService
             "COUNT(CASE WHEN queue_entries.status = 'waiting' AND queue_entries.operational_date = ? THEN 1 END) AS today,
              COUNT(CASE WHEN queue_entries.status = 'waiting' AND queue_entries.operational_date < ? THEN 1 END) AS carry_over,
              COUNT(CASE WHEN queue_entries.status = 'serving' THEN 1 END) AS serving,
-             COUNT(CASE WHEN queue_entries.status = 'removed' THEN 1 END) AS removed",
+             COUNT(CASE WHEN queue_entries.status = 'removed' THEN 1 END) AS removed,
+             COUNT(CASE WHEN queue_entries.status = 'serving' AND EXISTS (
+                 SELECT 1 FROM consultation_holds h WHERE h.queue_entry_id = queue_entries.id AND h.resumed_at IS NULL
+             ) THEN 1 END) AS held",
             [$today, $today],
         )->toBase()->first();
         $current = (int) $row['today'];
@@ -262,7 +267,7 @@ class QueueDirectoryService
         $waiting = $current + $carryOver;
         $serving = (int) $row['serving'];
 
-        return ['today' => $current, 'carryOver' => $carryOver, 'tabs' => ['all' => $waiting + $serving, 'waiting' => $waiting, 'serving' => $serving, 'removed' => (int) $row['removed']]];
+        return ['today' => $current, 'carryOver' => $carryOver, 'held' => (int) $row['held'], 'tabs' => ['all' => $waiting + $serving, 'waiting' => $waiting, 'serving' => $serving, 'removed' => (int) $row['removed']]];
     }
 
     /**

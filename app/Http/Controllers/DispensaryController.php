@@ -82,6 +82,9 @@ class DispensaryController extends Controller
             ]);
         }
 
+        // CL3: age, how the visit pays, queue number and the latest TV call, read only and under the same view check.
+        $detail['facts'] = $directory->caseFacts($request->user(), $dispensaryCase);
+
         return Inertia::render('Dispensary/Show', ['dispensary' => $detail]);
     }
 
