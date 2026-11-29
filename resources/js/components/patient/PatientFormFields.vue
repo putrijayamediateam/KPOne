@@ -2,6 +2,7 @@
 import { reactive } from 'vue';
 import InputError from '@/components/InputError.vue';
 import AdultConfirmation from '@/components/patient/AdultConfirmation.vue';
+import ChangedMark from '@/components/patient/ChangedMark.vue';
 import GuardianFields from '@/components/patient/GuardianFields.vue';
 import PhoneInput from '@/components/patient/PhoneInput.vue';
 import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
@@ -21,6 +22,8 @@ const props = defineProps<{
     canWhatsapp?: boolean;
     patientNumber?: string;
     errors: Partial<Record<keyof PatientFormValues, string>>;
+    /** CL3: names of the fields the person has edited (Patient Edit only); each shows a quiet "Changed" marker. */
+    changedKeys?: string[];
 }>();
 const fields = reactive(props.model);
 const genderOptions = [
@@ -44,7 +47,10 @@ const genderOptions = [
                 </div>
                 <div class="grid items-start gap-4 p-5 md:grid-cols-2">
                     <label class="grid gap-2 md:col-span-2">
-                        <span class="text-sm font-medium">Full name *</span>
+                        <span class="text-sm font-medium"
+                            >Full name *<ChangedMark
+                                v-if="changedKeys?.includes('full_name')"
+                        /></span>
                         <input
                             v-model="fields.full_name"
                             :aria-invalid="!!errors.full_name"
@@ -63,8 +69,9 @@ const genderOptions = [
                                 newPatient && requirements?.requireDateOfBirth
                                     ? ' *'
                                     : ''
-                            }}</span
-                        >
+                            }}<ChangedMark
+                                v-if="changedKeys?.includes('date_of_birth')"
+                        /></span>
                         <DateField
                             v-model="fields.date_of_birth"
                             :required="
@@ -90,8 +97,9 @@ const genderOptions = [
                         <span
                             id="patient-gender-label"
                             class="text-sm font-medium"
-                            >Gender</span
-                        >
+                            >Gender<ChangedMark
+                                v-if="changedKeys?.includes('sex')"
+                        /></span>
                         <OperationalSelect
                             id="patient-gender"
                             v-model="fields.sex"
@@ -109,8 +117,11 @@ const genderOptions = [
                                 newPatient && requirements?.requireNationality
                                     ? ' *'
                                     : ''
-                            }}</span
-                        >
+                            }}<ChangedMark
+                                v-if="
+                                    changedKeys?.includes('nationality_code')
+                                "
+                        /></span>
                         <input
                             v-model="fields.nationality_code"
                             :required="
@@ -149,6 +160,7 @@ const genderOptions = [
                                 !knownMinor(fields.date_of_birth, guardianToday)
                             "
                             :unchanged-value="originalPhone"
+                            :changed="changedKeys?.includes('mobile_phone')"
                             :error="errors.mobile_phone || errors.phone_country"
                         />
                         <WhatsAppLink
@@ -168,8 +180,9 @@ const genderOptions = [
                                 newPatient && requirements?.requireEmail
                                     ? ' *'
                                     : ''
-                            }}</span
-                        >
+                            }}<ChangedMark
+                                v-if="changedKeys?.includes('email')"
+                        /></span>
                         <input
                             v-model="fields.email"
                             :required="newPatient && requirements?.requireEmail"
@@ -196,8 +209,9 @@ const genderOptions = [
                                 newPatient && requirements?.requireAddress
                                     ? ' *'
                                     : ''
-                            }}</span
-                        >
+                            }}<ChangedMark
+                                v-if="changedKeys?.includes('address_line_1')"
+                        /></span>
                         <input
                             v-model="fields.address_line_1"
                             :required="
@@ -210,7 +224,10 @@ const genderOptions = [
                         <InputError :message="errors.address_line_1" />
                     </label>
                     <label class="grid gap-2 md:col-span-2">
-                        <span class="text-sm font-medium">Address line 2</span>
+                        <span class="text-sm font-medium"
+                            >Address line 2<ChangedMark
+                                v-if="changedKeys?.includes('address_line_2')"
+                        /></span>
                         <input
                             v-model="fields.address_line_2"
                             :aria-invalid="!!errors.address_line_2"
@@ -225,7 +242,10 @@ const genderOptions = [
                                 newPatient && requirements?.requireAddress
                                     ? ' *'
                                     : ''
-                            }}</span
+                            }}<ChangedMark
+                                v-if="
+                                    changedKeys?.includes('postcode')
+                                " /></span
                         ><input
                             v-model="fields.postcode"
                             :required="
@@ -241,7 +261,8 @@ const genderOptions = [
                                 newPatient && requirements?.requireAddress
                                     ? ' *'
                                     : ''
-                            }}</span
+                            }}<ChangedMark
+                                v-if="changedKeys?.includes('city')" /></span
                         ><input
                             v-model="fields.city"
                             :required="
@@ -257,7 +278,8 @@ const genderOptions = [
                                 newPatient && requirements?.requireAddress
                                     ? ' *'
                                     : ''
-                            }}</span
+                            }}<ChangedMark
+                                v-if="changedKeys?.includes('state')" /></span
                         ><input
                             v-model="fields.state"
                             :required="
@@ -273,7 +295,10 @@ const genderOptions = [
                                 newPatient && requirements?.requireAddress
                                     ? ' *'
                                     : ''
-                            }}</span
+                            }}<ChangedMark
+                                v-if="
+                                    changedKeys?.includes('country_code')
+                                " /></span
                         ><input
                             v-model="fields.country_code"
                             :required="
