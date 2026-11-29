@@ -570,7 +570,7 @@ const checkSummary = computed(() => {
         class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
         <!-- Clean Look (spec section 6): page header; the one filled button is Register at the bottom. -->
-        <BackLink href="/registration" label="Console" />
+        <BackLink href="/registration" label="Registration" />
         <header class="flex flex-wrap items-start justify-between gap-4">
             <div class="min-w-0 space-y-1">
                 <h1

@@ -102,7 +102,7 @@ const dispensaryStatusLabel: Record<string, string> = {
     <main
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
-        <BackLink href="/registration" label="Console" />
+        <BackLink href="/registration" label="Registration" />
         <div
             class="flex flex-col justify-between gap-3 md:flex-row md:items-start"
         >

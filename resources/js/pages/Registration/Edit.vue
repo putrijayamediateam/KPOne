@@ -101,7 +101,7 @@ const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
     <main
         class="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
-        <BackLink :href="`/visits/${visit.visitNumber}`" label="Back" />
+        <BackLink :href="`/visits/${visit.visitNumber}`" label="Visit" />
         <div class="flex justify-between gap-4">
             <div>
                 <h1
