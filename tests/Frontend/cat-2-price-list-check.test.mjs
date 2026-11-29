@@ -92,7 +92,8 @@ test('rows show at most two badges, then "+N more" with the full list', () => {
         /const hiddenChecks = \(row: Row\) => row\.checks\.slice\(2\);/,
     );
     assert.equal(
-        (template.match(/v-for="check in shownChecks\(row\)"/g) ?? []).length,
+        (template.match(/v-for="check in shownChecks\(\s*row,?\s*\)"/g) ?? [])
+            .length,
         2,
         'cards and table both cap the badges',
     );
@@ -114,7 +115,7 @@ test('"Unit differs" shows both units as text on a card and a focusable disclosu
         /<p\s+v-if="row\.checks\.includes\('unit_differs'\)"[\s\S]*data-testid="unit-text"[\s\S]*\{\{ unitText\(row\) \}\}/,
     );
     const table = template.slice(template.indexOf('<OperationalTable'));
-    assert.match(table, /<DisclosureText :text="unitText\(row\)" \/>/);
+    assert.match(table, /<DisclosureText\s+:text="unitText\(row\)"\s*\/>/);
     assert.match(
         page,
         /`Price unit: \$\{row\.chargeUnit \?\? '—'\} · Order unit: \$\{row\.orderUnit \?\? '—'\}`/,
@@ -146,7 +147,7 @@ test('"Need attention" toggles the filter using the applied filters only', () =>
     assert.match(page, /const next = !props\.filters\.attention;/);
     assert.match(page, /search\.value = props\.filters\.search \?\? '';/);
     assert.match(page, /type\.value = props\.filters\.type \?\? '';/);
-    assert.match(page, /'Show all items' : 'Show only these'/);
+    assert.match(page, /'Show all items'\s*:\s*'Show only these'/);
 });
 
 test('"Nothing needs attention" shows only when the attention filter alone is on', () => {

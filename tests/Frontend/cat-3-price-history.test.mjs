@@ -165,7 +165,7 @@ test('on the price list check the item name is the history link; no charge stays
     );
     assert.match(
         checkTemplate,
-        /class="inline-flex min-h-11 items-center break-words text-brand-strong underline underline-offset-2"/,
+        /class="inline-flex min-h-11 items-center break-words text-link underline underline-offset-2"/,
     );
     assert.equal(
         (
