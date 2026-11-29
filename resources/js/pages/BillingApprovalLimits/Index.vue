@@ -220,12 +220,14 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                             row.name
                                         }}</span>
                                         <span
-                                            class="block text-xs text-muted-foreground"
+                                            class="block text-xs text-muted-foreground max-sm:hidden"
                                             >{{ row.email }}</span
                                         >
                                     </button>
                                 </td>
-                                <td class="py-3 pr-3 tabular-nums">
+                                <td
+                                    class="py-3 pr-3 whitespace-nowrap tabular-nums"
+                                >
                                     <template v-if="!row.canPanelApprove"
                                         ><span class="max-lg:hidden"
                                             >No approval permission</span
@@ -236,7 +238,9 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                         summary(row.panelLimitSen)
                                     }}</template>
                                 </td>
-                                <td class="py-3 pr-3 tabular-nums">
+                                <td
+                                    class="py-3 pr-3 whitespace-nowrap tabular-nums"
+                                >
                                     <template v-if="!row.canDefermentApprove"
                                         ><span class="max-lg:hidden"
                                             >No approval permission</span
