@@ -123,14 +123,14 @@ const attention = computed(() => [
                         :model-value="dashboard.month"
                         :options="dashboard.months"
                         label="Month"
-                        class="[&_*]:rounded-full [&_button]:min-h-[38px] [&_button]:text-[14px]"
+                        trigger-class="!h-[38px] rounded-full text-[14px] max-lg:!h-11"
                         @update:model-value="chooseMonth"
                     />
                 </div>
                 <ActionLink
                     v-if="dashboard.can.roster"
                     href="/hr/roster"
-                    class="min-h-[38px] rounded-full bg-foreground px-5 text-[14px] font-semibold text-background"
+                    class="min-h-[38px] rounded-full bg-foreground px-5 text-[14px] font-semibold text-background max-lg:min-h-11"
                     >Open roster planner</ActionLink
                 >
             </div>
@@ -390,7 +390,7 @@ const attention = computed(() => [
                     </div>
                     <button
                         type="button"
-                        class="flex flex-[1_1_140px] cursor-pointer items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-foreground/[0.04]"
+                        class="flex flex-[1_1_140px] cursor-pointer items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-foreground/[0.04] max-lg:min-h-11"
                         :aria-expanded="openTile === 'short'"
                         aria-controls="x-panel"
                         @click="toggleTile('short')"
@@ -409,7 +409,7 @@ const attention = computed(() => [
                     </button>
                     <button
                         type="button"
-                        class="flex flex-[1_1_140px] cursor-pointer items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-foreground/[0.04]"
+                        class="flex flex-[1_1_140px] cursor-pointer items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-foreground/[0.04] max-lg:min-h-11"
                         :aria-expanded="openTile === 'leave'"
                         aria-controls="x-panel"
                         @click="toggleTile('leave')"
@@ -428,8 +428,9 @@ const attention = computed(() => [
                     </button>
                     <button
                         type="button"
-                        class="flex flex-[1_1_140px] cursor-pointer items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-foreground/[0.04]"
+                        class="flex flex-[2_1_100%] cursor-pointer items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 text-left shadow-card ring-1 ring-foreground/[0.04] max-lg:min-h-11 sm:flex-[2_1_300px]"
                         :aria-expanded="openTile === 'overtime'"
+                        data-test="tile-overtime"
                         aria-controls="x-panel"
                         @click="toggleTile('overtime')"
                     >
@@ -438,7 +439,8 @@ const attention = computed(() => [
                             >{{
                                 hasOvertime ? hours(overtimeMinutes) : '—'
                             }}</span
-                        ><span class="text-[12.5px] text-muted-foreground"
+                        ><span
+                            class="text-[12.5px] whitespace-nowrap text-muted-foreground"
                             >approved overtime this month</span
                         ><span
                             aria-hidden="true"
@@ -491,7 +493,7 @@ const attention = computed(() => [
                                         :key="b.id"
                                         type="button"
                                         :aria-pressed="overtimeBranch === b.id"
-                                        class="min-h-8 cursor-pointer rounded-full px-3 text-[12.5px] font-medium"
+                                        class="min-h-8 cursor-pointer rounded-full px-3 text-[12.5px] font-medium max-lg:min-h-11"
                                         :class="
                                             overtimeBranch === b.id
                                                 ? 'bg-foreground text-background'
@@ -509,7 +511,7 @@ const attention = computed(() => [
                                 </template>
                                 <button
                                     type="button"
-                                    class="min-h-8 cursor-pointer px-2 text-[12.5px] font-semibold text-muted-foreground"
+                                    class="min-h-8 cursor-pointer px-2 text-[12.5px] font-semibold text-muted-foreground max-lg:min-h-11"
                                     @click="openTile = null"
                                 >
                                     Hide
@@ -660,111 +662,138 @@ const attention = computed(() => [
                             >per branch, branch-local dates</span
                         >
                     </div>
-                    <div class="overflow-x-auto">
-                        <div
-                            class="flex min-w-[640px] gap-2.5 px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.04em] text-[#8a8a93] uppercase"
+                    <div class="relative">
+                        <p
+                            class="px-2.5 pb-1 text-xs text-[#8a8a93] md:hidden"
+                            data-test="scroll-hint"
                         >
-                            <span class="flex-[1_1_110px]">Branch</span>
-                            <span class="w-[74px] flex-none text-right"
-                                >Days clocked</span
+                            Swipe sideways for more columns
+                        </p>
+                        <div class="overflow-x-auto">
+                            <div
+                                class="flex min-w-[640px] gap-2.5 px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.04em] text-[#8a8a93] uppercase"
                             >
-                            <span class="w-[52px] flex-none text-right"
-                                >Late</span
-                            >
-                            <span class="w-[66px] flex-none text-right"
-                                >Left early</span
-                            >
-                            <span class="w-[84px] flex-none text-right"
-                                >No clock-in / out</span
-                            >
-                            <span class="w-[82px] flex-none text-right"
-                                >Approved OT</span
-                            >
-                            <span class="w-[70px] flex-none text-right"
-                                >Leave days</span
-                            >
-                            <span class="w-16 flex-none text-right"
-                                >Short days</span
-                            >
-                        </div>
-                        <div
-                            v-for="branch in dashboard.branches"
-                            :key="branch.id"
-                            class="flex min-h-11 min-w-[640px] items-center gap-2.5 border-b border-background px-2.5 py-1.5 tabular-nums"
-                        >
-                            <span class="flex-[1_1_110px] font-medium">{{
-                                branch.name
-                            }}</span>
-                            <span class="w-[74px] flex-none text-right">{{
-                                branch.month.attendance?.daysClocked ?? '—'
-                            }}</span>
-                            <span class="w-[52px] flex-none text-right"
-                                ><template
-                                    v-if="dashboard.attendanceSettingsSaved"
-                                    >{{
-                                        branch.month.attendance?.late ?? '—'
-                                    }}</template
-                                ><template v-else>—</template></span
-                            >
-                            <span class="w-[66px] flex-none text-right"
-                                ><template
-                                    v-if="dashboard.attendanceSettingsSaved"
-                                    >{{
-                                        branch.month.attendance?.leftEarly ??
-                                        '—'
-                                    }}</template
-                                ><template v-else>—</template></span
-                            >
-                            <span class="w-[84px] flex-none text-right"
-                                ><template
-                                    v-if="
-                                        dashboard.attendanceSettingsSaved &&
-                                        branch.month.attendance
-                                    "
-                                    >{{ branch.month.attendance.noClockIn }} /
-                                    {{
-                                        branch.month.attendance.noClockOut
-                                    }}</template
-                                ><template v-else>—</template></span
-                            >
-                            <span class="w-[82px] flex-none text-right">{{
-                                branch.month.overtime
-                                    ? hours(
-                                          branch.month.overtime.approvedMinutes,
-                                      )
-                                    : '—'
-                            }}</span>
-                            <span class="w-[70px] flex-none text-right">{{
-                                branch.month.leave
-                                    ? branch.month.leave.days
-                                    : '—'
-                            }}</span>
-                            <span class="w-16 flex-none text-right">
-                                <template
-                                    v-if="branch.month.shortfallDays !== null"
+                                <span
+                                    class="sticky left-0 z-[1] w-[88px] flex-none bg-card md:w-auto md:flex-[1_1_110px]"
+                                    >Branch</span
                                 >
-                                    <span
-                                        v-if="branch.month.shortfallDays === 0"
-                                        class="text-muted-foreground"
-                                        >0</span
+                                <span class="w-[74px] flex-none text-right"
+                                    >Days clocked</span
+                                >
+                                <span class="w-[52px] flex-none text-right"
+                                    >Late</span
+                                >
+                                <span class="w-[66px] flex-none text-right"
+                                    >Left early</span
+                                >
+                                <span class="w-[84px] flex-none text-right"
+                                    >No clock-in / out</span
+                                >
+                                <span class="w-[82px] flex-none text-right"
+                                    >Approved OT</span
+                                >
+                                <span class="w-[70px] flex-none text-right"
+                                    >Leave days</span
+                                >
+                                <span class="w-16 flex-none text-right"
+                                    >Short days</span
+                                >
+                            </div>
+                            <div
+                                v-for="branch in dashboard.branches"
+                                :key="branch.id"
+                                class="flex min-h-11 min-w-[640px] items-center gap-2.5 border-b border-background px-2.5 py-1.5 tabular-nums"
+                            >
+                                <span
+                                    class="sticky left-0 z-[1] w-[88px] flex-none bg-card font-medium md:w-auto md:flex-[1_1_110px]"
+                                    >{{ branch.name }}</span
+                                >
+                                <span class="w-[74px] flex-none text-right">{{
+                                    branch.month.attendance?.daysClocked ?? '—'
+                                }}</span>
+                                <span class="w-[52px] flex-none text-right"
+                                    ><template
+                                        v-if="dashboard.attendanceSettingsSaved"
+                                        >{{
+                                            branch.month.attendance?.late ?? '—'
+                                        }}</template
+                                    ><template v-else>—</template></span
+                                >
+                                <span class="w-[66px] flex-none text-right"
+                                    ><template
+                                        v-if="dashboard.attendanceSettingsSaved"
+                                        >{{
+                                            branch.month.attendance
+                                                ?.leftEarly ?? '—'
+                                        }}</template
+                                    ><template v-else>—</template></span
+                                >
+                                <span class="w-[84px] flex-none text-right"
+                                    ><template
+                                        v-if="
+                                            dashboard.attendanceSettingsSaved &&
+                                            branch.month.attendance
+                                        "
+                                        >{{ branch.month.attendance.noClockIn }}
+                                        /
+                                        {{
+                                            branch.month.attendance.noClockOut
+                                        }}</template
+                                    ><template v-else>—</template></span
+                                >
+                                <span class="w-[82px] flex-none text-right">{{
+                                    branch.month.overtime
+                                        ? hours(
+                                              branch.month.overtime
+                                                  .approvedMinutes,
+                                          )
+                                        : '—'
+                                }}</span>
+                                <span class="w-[70px] flex-none text-right">{{
+                                    branch.month.leave
+                                        ? branch.month.leave.days
+                                        : '—'
+                                }}</span>
+                                <span class="w-16 flex-none text-right">
+                                    <template
+                                        v-if="
+                                            branch.month.shortfallDays !== null
+                                        "
                                     >
-                                    <span v-else :class="[chip, CHIP.warn]">{{
-                                        branch.month.shortfallDays
-                                    }}</span>
-                                </template>
-                                <template v-else>
-                                    <ActionLink
-                                        v-if="dashboard.can.roster"
-                                        :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
-                                        variant="outline"
-                                        class="h-auto max-w-full py-1 text-center text-xs whitespace-normal max-lg:min-h-11"
-                                    >
-                                        Set minimum staffing
-                                    </ActionLink>
-                                    <template v-else>—</template>
-                                </template>
-                            </span>
+                                        <span
+                                            v-if="
+                                                branch.month.shortfallDays === 0
+                                            "
+                                            class="text-muted-foreground"
+                                            >0</span
+                                        >
+                                        <span
+                                            v-else
+                                            :class="[chip, CHIP.warn]"
+                                            >{{
+                                                branch.month.shortfallDays
+                                            }}</span
+                                        >
+                                    </template>
+                                    <template v-else>
+                                        <ActionLink
+                                            v-if="dashboard.can.roster"
+                                            :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
+                                            variant="outline"
+                                            class="h-auto max-w-full py-1 text-center text-xs whitespace-normal max-lg:min-h-11"
+                                        >
+                                            Set minimum staffing
+                                        </ActionLink>
+                                        <template v-else>—</template>
+                                    </template>
+                                </span>
+                            </div>
                         </div>
+                        <div
+                            class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent md:hidden"
+                            aria-hidden="true"
+                            data-test="scroll-fade"
+                        ></div>
                     </div>
                     <span
                         class="px-2.5 pt-2 pb-0.5 text-xs text-[#8a8a93]"
@@ -805,7 +834,7 @@ const attention = computed(() => [
                     <div
                         v-for="n in rosteredNow"
                         :key="n.key"
-                        class="flex min-h-11 items-center gap-3 border-b border-background px-2.5 py-1"
+                        class="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 border-b border-background px-2.5 py-1"
                     >
                         <span
                             class="flex size-8 flex-none items-center justify-center rounded-full text-[11.5px] font-semibold"
@@ -819,10 +848,14 @@ const attention = computed(() => [
                             ></span
                         >
                         <span
-                            class="text-xs whitespace-nowrap text-muted-foreground"
-                            >{{ n.branch }}</span
+                            class="flex items-center gap-3 max-sm:w-full max-sm:pl-11"
+                            ><span
+                                class="text-xs whitespace-nowrap text-muted-foreground"
+                                >{{ n.branch }}</span
+                            ><span :class="[chip, CHIP[n.tone]]">{{
+                                n.state
+                            }}</span></span
                         >
-                        <span :class="[chip, CHIP[n.tone]]">{{ n.state }}</span>
                     </div>
                     <p
                         v-if="rosteredNow.length === 0"
@@ -967,12 +1000,12 @@ const attention = computed(() => [
                     <div class="flex flex-wrap gap-1.5">
                         <Link
                             href="/hr/payroll"
-                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold"
+                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold max-lg:min-h-11"
                             >Payroll runs</Link
                         >
                         <Link
                             href="/hr/locum-pay"
-                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold"
+                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold max-lg:min-h-11"
                             >Locum pay</Link
                         >
                     </div>
@@ -1002,10 +1035,6 @@ const attention = computed(() => [
                         <h2 id="h-att" class="flex-1 text-[15px] font-semibold">
                             Needs attention
                         </h2>
-                        <span
-                            class="rounded-full border border-[#ddd6fe] bg-[#f5f3ff] px-2 py-0.5 text-xs font-semibold text-[#6d28d9]"
-                            >Proposal: needs owner approval</span
-                        >
                     </div>
                     <Link
                         v-for="a in attention"
