@@ -86,3 +86,9 @@ age and queue number beside the KP number, the Pays row, the last TV call line w
 
 Shot on `kpone_cl3_shots` as a synthetic CA Supervisor after one recorded switch change. Shots in `settings-data/`:
 the Last changed row, the who-can-change note and the link to waiting cases. No overflow and no page errors.
+
+## Dispensary list with server data (`feature/cl3-dispensary-list-data`)
+
+Shot on `kpone_cl3_shots` as a synthetic CA. Shots in `list-data/`: the Type and Doctor filters, one row's details
+open (Visit, Allergies, Items), the OTC filter with no rows, and Waiting for doctor's check at 390 with the two
+summary cards side by side. No overflow and no page errors.
