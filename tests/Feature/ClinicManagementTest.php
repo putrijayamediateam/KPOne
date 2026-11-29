@@ -58,8 +58,7 @@ class ClinicManagementTest extends VisitTestCase
             '/inventory-services-settings/medicine-details' => ['catalogue.settings.manage.organisation'],
             '/inventory-services-settings/suppliers' => ['catalogue.settings.manage.organisation'],
             '/inventory' => ['inventory.view.branch'],
-            '/dispensary/returns-to-check' => ['inventory.variances.approve.branch'],
-            '/dispensary/doctor-checks' => ['dispensary.doctor_check.override.branch'],
+            // Owner, 29 Nov 2026: Returns to check and Waiting for doctor's check are in no hub row any more (the pages stay).
             '/dispensary-settings' => ['dispensary.settings.manage.branch'],
             '/patients' => ['patients.search.organisation'],
             '/financial-work' => ['finance.work.view.branch'],
@@ -111,10 +110,6 @@ class ClinicManagementTest extends VisitTestCase
                 ->keys()->sort()->values()->all();
             if (! $actor->hasAnyPermission(['billing.view.branch', 'billing.summary.branch'])) {
                 $expected = array_values(array_diff($expected, ['/financial-work', '/panel-responsibility']));
-            }
-            // DSP-7b (approved by B.E.R.N.I.S.S for the owner): returns are checked by a CA Supervisor in v1.
-            if (! $actor->hasRole('ca_supervisor')) {
-                $expected = array_values(array_diff($expected, ['/dispensary/returns-to-check']));
             }
             $this->get('/clinic-management')->assertOk()->assertInertia(fn (Assert $page) => $page
                 ->component('ClinicManagement/Index')

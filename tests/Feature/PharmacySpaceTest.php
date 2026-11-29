@@ -23,14 +23,16 @@ class PharmacySpaceTest extends VisitTestCase
             ->where('pharmacy.returnsToCheck', null));
     }
 
-    public function test_a_ca_supervisor_also_sees_returns_to_check(): void
+    public function test_a_ca_supervisor_still_gets_the_returns_figure_but_no_returns_to_check_link(): void
     {
         $sup = $this->actor('ca_supervisor');
         $this->selectBranch($sup);
 
+        // Owner, 29 Nov 2026: Returns to check is in no menu or link, the supervisor's included; the figure stays for the quick question.
         $this->get('/spaces/pharmacy')->assertInertia(fn (Assert $p) => $p
             ->where('pharmacy.returnsToCheck.total', 0)
-            ->has('pharmacy.links', 3));
+            ->has('pharmacy.links', 2)
+            ->where('pharmacy.links', fn ($links) => ! in_array('Returns to check', array_column(is_array($links) ? $links : $links->toArray(), 'title'), true)));
     }
 
     public function test_the_director_gets_a_read_only_stock_watch_but_not_the_dispensary_widgets(): void
