@@ -180,7 +180,7 @@ final class RecordsPageService
      * The list beside one staff file: everyone with a staff file in the organisation, by name, with role and status in
      * words. Read only and capped; the open file is always included. Same people as the Staff files tab.
      *
-     * @return array{rows: list<array<string, mixed>>, total: int, capped: bool}
+     * @return array{rows: array<int, array<string, mixed>>, total: int, capped: bool}
      */
     private function staffList(Worker $current, CarbonImmutable $today): array
     {
