@@ -1108,9 +1108,6 @@ const shownCards = computed(() =>
     .dov-h1 {
         font-size: 24px;
     }
-    .dov-hero-v {
-        font-size: 38px;
-    }
 }
 .dov-card {
     background: var(--dov-card);
@@ -1185,7 +1182,7 @@ const shownCards = computed(() =>
     opacity: 0.92;
 }
 .dov-hero-v {
-    font-size: 56px;
+    font-size: clamp(30px, 9vw, 56px);
     font-weight: 700;
     letter-spacing: -0.04em;
     line-height: 1.05;
@@ -1347,14 +1344,14 @@ const shownCards = computed(() =>
     font-weight: 600;
 }
 .dov-big46 {
-    font-size: 46px;
+    font-size: clamp(34px, 9vw, 46px);
     font-weight: 700;
     letter-spacing: -0.035em;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
 }
 .dov-big40 {
-    font-size: 40px;
+    font-size: clamp(30px, 8vw, 40px);
     font-weight: 700;
     letter-spacing: -0.035em;
     line-height: 1.05;
@@ -1497,7 +1494,7 @@ const shownCards = computed(() =>
     gap: 2px;
 }
 .dov-v26 {
-    font-size: 26px;
+    font-size: clamp(20px, 6.5vw, 26px);
     font-weight: 700;
     letter-spacing: -0.025em;
     font-variant-numeric: tabular-nums;
