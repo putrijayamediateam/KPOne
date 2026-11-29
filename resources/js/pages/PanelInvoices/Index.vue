@@ -338,7 +338,7 @@ const canDownload = computed(() => props.ready && props.total > 0);
                             <Link
                                 v-if="row.invoiceUrl"
                                 :href="row.invoiceUrl"
-                                class="shrink-0 font-mono text-xs text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                class="shrink-0 font-mono text-xs text-link underline-offset-2 hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                 >{{ row.invoiceNumber }}</Link
                             ><span v-else class="shrink-0 font-mono text-xs">{{
                                 row.invoiceNumber
@@ -443,7 +443,7 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                     <Link
                                         v-if="row.invoiceUrl"
                                         :href="row.invoiceUrl"
-                                        class="text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        class="text-link underline-offset-2 hover:underline focus-visible:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                         >{{ row.invoiceNumber }}</Link
                                     ><template v-else>{{
                                         row.invoiceNumber
@@ -543,7 +543,7 @@ const canDownload = computed(() => props.ready && props.total > 0);
             data-testid="panel-invoice-downloads"
         >
             <h2 class="text-lg font-semibold tracking-[-0.015em]">
-                Your downloads
+                Your downloads (last 5)
             </h2>
             <p
                 v-if="downloads.length === 0"
