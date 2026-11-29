@@ -39,5 +39,4 @@ has no shot here.
 | data/transfers-data-* | Transfer lines table (requested / sent / received); differences side column (empty here) |
 | data/receiving-form-* | Receiving rules as a ticked list, quiet line cards, lot cells, dashed add-lot row |
 
-"Stock other branches need" steppers and related links have no shot: the demo data has no branch needing stock, so the
-side card does not appear.
+data/replenishment-* : Stock other branches need with 3 synthetic rows (Sungai Besi below its reorder level), 2 ticked, a stepper used, Clear ticks, Related.
