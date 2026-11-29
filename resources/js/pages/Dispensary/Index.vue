@@ -246,7 +246,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                 <div
                     role="group"
                     aria-label="Case counts"
-                    class="grid [grid-template-columns:repeat(auto-fit,minmax(150px,1fr))] gap-3.5"
+                    class="grid [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))] gap-3.5"
                     data-testid="dispensary-tiles"
                 >
                     <button
@@ -289,7 +289,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                     data-testid="dispensary-toolbar"
                 >
                     <form
-                        class="flex min-w-0 flex-[1_1_280px] gap-2 sm:max-w-[360px]"
+                        class="flex min-w-0 flex-[1_1_280px] sm:max-w-[360px]"
                         role="search"
                         @submit.prevent="submitSearch"
                     >
@@ -304,11 +304,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                             placeholder="Search name, queue number or medicine"
                             class="h-9 rounded-[9px] bg-card text-[13.5px] max-lg:min-h-11"
                         />
-                        <Button
-                            type="submit"
-                            variant="outline"
-                            class="max-lg:min-h-11"
-                        >
+                        <Button type="submit" variant="outline" class="sr-only">
                             <Search class="size-4" aria-hidden="true" />Search
                         </Button>
                     </form>
@@ -316,7 +312,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                         type="button"
                         size="sm"
                         variant="ghost"
-                        class="ml-auto max-lg:min-h-11"
+                        class="ml-auto rounded-full bg-muted px-3 text-[12.5px] max-lg:min-h-11"
                         :aria-expanded="showPanel ? 'true' : 'false'"
                         aria-controls="dispensary-helpful-info"
                         @click="showPanel = !showPanel"
@@ -335,14 +331,14 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                         :model-value="list.type ?? ''"
                         label="Type"
                         :options="typeOptions"
-                        trigger-class="min-h-[30px] rounded-full sm:w-52 max-lg:min-h-11"
+                        trigger-class="h-[30px] min-h-[30px] w-auto rounded-full px-3 text-[12.5px] max-lg:min-h-11"
                         @update:model-value="selectType"
                     />
                     <OperationalSelect
                         :model-value="list.doctor ?? ''"
                         label="Doctor"
                         :options="doctorOptions"
-                        trigger-class="min-h-[30px] rounded-full sm:w-52 max-lg:min-h-11"
+                        trigger-class="h-[30px] min-h-[30px] w-auto rounded-full px-3 text-[12.5px] max-lg:min-h-11"
                         @update:model-value="selectDoctor"
                     />
                 </div>
@@ -367,9 +363,10 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                         aria-label="Dispensary cases"
                     >
                         <div
-                            class="grid [grid-template-columns:64px_minmax(200px,2fr)_minmax(120px,1fr)_minmax(140px,1fr)_minmax(120px,1fr)_auto] items-center gap-x-4 px-5 py-2.5 text-[12.5px] font-medium text-muted-foreground"
+                            class="grid [grid-template-columns:36px_56px_minmax(200px,2fr)_minmax(110px,1fr)_minmax(130px,1fr)_minmax(120px,1fr)_150px] items-center gap-x-4 px-5 py-2.5 text-[12.5px] font-medium text-muted-foreground"
                         >
-                            <span class="pl-9">No.</span>
+                            <span></span>
+                            <span>No.</span>
                             <span>Patient</span>
                             <span>Items</span>
                             <span>From</span>
@@ -385,9 +382,9 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                         >
                             <div
                                 data-testid="dispensary-list-row"
-                                class="grid min-h-[50px] [grid-template-columns:64px_minmax(200px,2fr)_minmax(120px,1fr)_minmax(140px,1fr)_minmax(120px,1fr)_auto] items-center gap-x-4 px-5 py-1.5 text-sm"
+                                class="grid min-h-[50px] [grid-template-columns:36px_56px_minmax(200px,2fr)_minmax(110px,1fr)_minmax(130px,1fr)_minmax(120px,1fr)_150px] items-center gap-x-4 px-5 py-1.5 text-sm"
                             >
-                                <span class="flex items-center gap-1">
+                                <span class="flex items-center">
                                     <Button
                                         v-if="row.details"
                                         type="button"
@@ -413,11 +410,11 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                             "
                                             aria-hidden="true"
                                     /></Button>
-                                    <span
-                                        class="font-mono font-semibold whitespace-nowrap"
-                                        >{{ row.queueNumber ?? '—' }}</span
-                                    >
                                 </span>
+                                <span
+                                    class="font-mono font-semibold whitespace-nowrap"
+                                    >{{ row.queueNumber ?? '—' }}</span
+                                >
                                 <span>
                                     <span
                                         class="block font-medium"
@@ -429,8 +426,17 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                         >{{ row.patientName }}</span
                                     >
                                     <span
-                                        class="block text-[12.5px] text-muted-foreground"
-                                        >{{ patientSub(row) }}</span
+                                        class="flex items-center gap-1 text-[12.5px]"
+                                        :class="
+                                            hasAllergy(row)
+                                                ? 'font-medium text-destructive'
+                                                : 'text-muted-foreground'
+                                        "
+                                        ><TriangleAlert
+                                            v-if="hasAllergy(row)"
+                                            class="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />{{ patientSub(row) }}</span
                                     >
                                 </span>
                                 <span class="whitespace-nowrap">{{
@@ -502,6 +508,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                     >
                                     <ActionLink
                                         :href="row.caseUrl"
+                                        variant="default"
                                         size="sm"
                                         class="max-lg:min-h-11"
                                         :aria-label="`Open case for ${row.patientName}, ${row.visitNumber}`"
