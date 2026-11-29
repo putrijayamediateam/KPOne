@@ -59,11 +59,11 @@ test('the Clock button stays the only primary on My attendance; overtime actions
 test('the weekly hours line shows a warning chip, never red and never colour alone', () => {
     const page = template('page');
     assert.match(page, /data-test="week-hours"/);
-    assert.match(page, /weekHours\.label \}\} this\s+week/);
+    assert.match(page, /weekHours\.label\s*\}\}\s+this\s+week/);
     assert.match(page, /v-if="attendance\.my\.overtime\.weekHours\.chip"/);
     assert.match(
         source.page,
-        /weekTone\(attendance\.my\.overtime\.weekHours\.level\)/,
+        /weekTone\(\s*attendance\.my\.overtime\.weekHours\s*\.level\s*,?\s*\)/,
     );
     assert.match(
         read(`${dir}types.ts`),
