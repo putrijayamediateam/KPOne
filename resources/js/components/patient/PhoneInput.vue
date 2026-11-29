@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { getCountries, getCountryCallingCode } from 'libphonenumber-js/max';
 import { computed, ref } from 'vue';
+import ChangedMark from '@/components/patient/ChangedMark.vue';
 import { OperationalSelect } from '@/components/ui/select';
 import { phoneInputError } from '@/lib/patient-registration';
 
@@ -12,6 +13,8 @@ const props = withDefaults(
         error?: string;
         required?: boolean;
         unchangedValue?: string;
+        /** CL3: Patient Edit shows a quiet Changed marker beside an edited field. */
+        changed?: boolean;
     }>(),
     { country: 'MY', required: false },
 );
@@ -49,8 +52,8 @@ const countryOptions = countries.map((option) => ({
 <template>
     <div class="grid gap-2">
         <label :for="id" class="text-sm font-medium"
-            >Phone <span v-if="required">*</span></label
-        >
+            >Phone <span v-if="required">*</span><ChangedMark v-if="changed"
+        /></label>
         <div class="flex flex-col gap-2 sm:flex-row">
             <OperationalSelect
                 :id="id + '-country'"
@@ -69,7 +72,7 @@ const countryOptions = countries.map((option) => ({
                 :required="required"
                 :aria-invalid="!!message"
                 :aria-describedby="message ? id + '-error' : undefined"
-                class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm sm:flex-1"
+                class="h-10 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm sm:flex-1"
                 @input="
                     emit(
                         'update:modelValue',

@@ -31,6 +31,7 @@ use App\Domain\Visit\Billing\Services\PanelClaimLink;
 use App\Domain\Visit\Billing\Services\PanelInvoicePrinting;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
@@ -84,7 +85,7 @@ class VisitHistoryService
             'patient' => [
                 'name' => $visit->patient->full_name,
                 'patientNumber' => $visit->patient->patient_number,
-                'age' => $this->age($visit->patient->date_of_birth),
+                'age' => $this->age($visit->patient->date_of_birth, $branch->timezone),
                 'sex' => $visit->patient->sex,
                 'profileUrl' => $actor->can('patients.view.organisation')
                     ? '/patients/'.rawurlencode($visit->patient->patient_number) : null,
@@ -162,7 +163,7 @@ class VisitHistoryService
             'patient' => [
                 'name' => $visit->patient->full_name,
                 'patientNumber' => $visit->patient->patient_number,
-                'age' => $this->age($visit->patient->date_of_birth),
+                'age' => $this->age($visit->patient->date_of_birth, $branch->timezone),
                 'sex' => $visit->patient->sex,
                 'profileUrl' => $actor->can('patients.view.organisation')
                     ? '/patients/'.rawurlencode($visit->patient->patient_number) : null,
@@ -408,12 +409,13 @@ class VisitHistoryService
             ? route('billing.review', [$visit, 'from' => $from]) : null;
     }
 
-    private function age(?CarbonInterface $dateOfBirth): ?string
+    /** The date of birth is a calendar date: compare it with the branch's own today, so a birthday counts in full. */
+    private function age(?CarbonInterface $dateOfBirth, string $timezone): ?string
     {
         if ($dateOfBirth === null) {
             return null;
         }
-        $diff = $dateOfBirth->diff(now());
+        $diff = CarbonImmutable::parse($dateOfBirth->toDateString(), $timezone)->diff(now()->setTimezone($timezone));
 
         return $diff->y >= 2 ? "{$diff->y} years" : ($diff->y * 12 + $diff->m).' months';
     }
