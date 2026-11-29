@@ -1452,7 +1452,7 @@ const saveReorder = () =>
                             <p
                                 v-if="!isOrderStatus(row.status)"
                                 aria-hidden="true"
-                                class="pointer-events-none absolute inset-0 z-0 flex -rotate-12 items-center justify-center text-center text-[18px] font-extrabold text-neutral-900/[0.06]"
+                                class="pointer-events-none absolute inset-0 z-0 flex -rotate-6 items-center justify-center px-6 text-center text-[15px] leading-tight font-extrabold text-balance text-neutral-900/[0.06]"
                             >
                                 {{ previewBanner(row.status) }}
                             </p>
