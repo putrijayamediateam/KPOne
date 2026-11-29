@@ -107,9 +107,9 @@ final class RoleHomeBranch
     }
 
     /**
-     * Branch watch: low stock, staff on shift now (only for people who may open the whole roster) and patients marked not ready to call, each with the page that lists them.
+     * Branch watch: staff on shift now (only for people who may open the whole roster) and patients marked not ready to call, each with the page that lists them.
      *
-     * @return array{lowStock: array{count: int, href: string}|null, staffOnShift: array{count: int, href: string}|null, notReady: array{count: int, href: string}|null}|null
+     * @return array{staffOnShift: array{count: int, href: string}|null, notReady: array{count: int, href: string}|null}|null
      */
     public function watch(User $actor): ?array
     {
@@ -117,21 +117,20 @@ final class RoleHomeBranch
         if ($branch === null) {
             return null;
         }
-        $stock = $this->pharmacy->stockWatch($actor);
         $waiting = $this->frontDesk->waiting($actor);
         $notReady = $waiting === null ? null : count(array_filter($waiting['all'], static fn (array $r): bool => $r['notReady'] !== null));
         $onShift = $actor->canAny(['hr.roster.manage.organisation', 'hr.roster.approve.organisation']) ? count($this->onDuty->onDutyNow($branch, CarbonImmutable::now('UTC'))) : null;
 
         return [
-            'lowStock' => $stock === null ? null : ['count' => $stock['lowStock'], 'href' => route('inventory.stock-review', absolute: false)],
             'staffOnShift' => $onShift === null ? null : ['count' => $onShift, 'href' => route('hr.roster.index', absolute: false)],
             'notReady' => $notReady === null ? null : ['count' => $notReady, 'href' => route('registration.index', absolute: false)],
         ];
     }
 
     /**
-     * "Branch money and targets" (CA Supervisor and anyone else with these pages): this branch's cash difference so far this month, the
-     * items below their reorder level and the batches that expire soon, each behind the permission its own page needs, for the active
+     * "Branch money and stock" (CA Supervisor and anyone else with these pages): this branch's cash difference so far this month, the
+     * items to order (at or below their reorder level and not already on order, the one stock rule for the home: Branch watch has no
+     * separate low stock figure) and the batches that expire soon, each behind the permission its own page needs, for the active
      * branch only. A sales target is not here: the only page that shows a branch target needs `sales_targets.manage.organisation`.
      * Null when the person may open none of the three.
      *

@@ -59,7 +59,7 @@ class RoleHomeBranchTest extends VisitTestCase
         $this->assertNull($today['averageWait']);
         $this->assertNull($today['cashYesterday']);
         $this->assertArrayNotHasKey('approvalsWaiting', $today, 'the approvals count lives only in Approvals on your desk');
-        $this->assertSame(['lowStock' => null, 'staffOnShift' => null, 'notReady' => null], $home->watch($marketing));
+        $this->assertSame(['staffOnShift' => null, 'notReady' => null], $home->watch($marketing));
     }
 
     public function test_a_ca_gets_the_wait_the_cash_status_and_branch_watch(): void
