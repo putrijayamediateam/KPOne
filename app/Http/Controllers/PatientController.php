@@ -9,6 +9,7 @@ use App\Domain\Patient\Services\PatientDirectoryService;
 use App\Domain\Patient\Services\PatientGuardianService;
 use App\Domain\Patient\Services\PatientMergeDirectoryService;
 use App\Domain\Patient\Services\PatientMergeLinks;
+use App\Domain\Patient\Services\PatientTodayListService;
 use App\Domain\Patient\Services\PatientVisitListService;
 use App\Domain\Patient\Services\RegistrationSettingsService;
 use App\Http\Requests\StorePatientRequest;
@@ -28,6 +29,7 @@ class PatientController extends Controller
         return Inertia::render('Patient/Index', [
             'canCreate' => $request->user()->can('create', Patient::class),
             'canSeeMergeRequests' => $request->user()->canAny(['patients.merge.propose.organisation', 'patients.merge.approve.organisation']),
+            'today' => app(PatientTodayListService::class)->forActor($request->user()),
         ]);
     }
 

@@ -11,7 +11,9 @@ use App\Domain\Clinical\Models\PatientAllergyRecord;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Visit\Models\Visit;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Clinical\Triage\TriageTestCase;
 use Tests\Support\SyntheticVisitCompletion;
 
@@ -54,6 +56,22 @@ class QueueRowDetailsTest extends TriageTestCase
         $raw = json_encode($this->open($ca, $visit)->json());
         $this->assertStringNotContainsString($visit->patient->full_name, $raw);
         $this->assertStringNotContainsString('date_of_birth', $raw);
+    }
+
+    public function test_the_age_counts_the_full_year_on_the_birthday_morning(): void
+    {
+        // Hand-checked example: 30 Nov 2026 at 07:00 in Kuala Lumpur (29 Nov 23:00 UTC) is the 38th birthday of a
+        // patient born 30 Nov 1988, so the age is 38. Compared in UTC it was still the day before, which gave 37.
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 23:00:00', 'UTC'));
+        [$ca, , $visit] = $this->fixture();
+        $this->assertSame('Asia/Kuala_Lumpur', $visit->branch->timezone);
+        DB::table('patients')->where('id', $visit->patient_id)->update(['date_of_birth' => '1988-11-30']);
+
+        $this->assertSame(38, $this->open($ca, $visit)->assertOk()->json('details.ageYears'));
+
+        // The minute before the birthday in Kuala Lumpur (29 Nov 23:59 KL = 15:59 UTC) the patient is still 37.
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 15:59:00', 'UTC'));
+        $this->assertSame(37, $this->open($ca, $visit)->assertOk()->json('details.ageYears'));
     }
 
     public function test_the_panel_carries_allergy_names_last_bp_and_the_previous_visit(): void

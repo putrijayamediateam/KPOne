@@ -19,7 +19,7 @@ class PatientDirectoryTest extends PatientTestCase
 
         $this->actingAs($ca)->get(route('patients.index'))
             ->assertOk()
-            ->assertInertia(fn ($page) => $page->component('Patient/Index')->missing('patients'));
+            ->assertInertia(fn ($page) => $page->component('Patient/Index')->missing('patients')->where('today', null));
 
         $response = $this->actingAs($ca)->postJson(route('patients.search'), [
             'query' => 'Synthetic Patient',
