@@ -48,3 +48,5 @@ Bills to collect details (`feature/cl3-billing-collect-data` @ `d3c9a88a3`, stac
 Terminal Reconciliation day list, strip and per-method table (`feature/cl3-billing-terminal-data` @ `465ec0537`, stacked on #1395): `terminal-days-*.png`. Synthetic data.
 
 Bills to collect updated with the "Pay later received this week" card (`feature/cl3-billing-collect-data` @ `f005603e8`): `collect-details-*.png` refreshed.
+
+Manage payments strip and inline activity (`feature/cl3-billing-manage-data` @ `80244a55c`): `manage-strip-activity-*.png` (CA, open visit with a reversal) and `manage-refunded-*.png` (Finance Officer, completed visit with an approved refund). Synthetic data.
