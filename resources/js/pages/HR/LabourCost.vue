@@ -169,6 +169,13 @@ const muted = (value: string | null | undefined) =>
         />
 
         <template v-else>
+            <p
+                v-if="labourCost.rows.some((row) => row.state === 'few')"
+                class="hidden text-sm text-muted-foreground lg:block"
+                data-test="labour-cost-few-note"
+            >
+                Branches with fewer than 3 people are not shown.
+            </p>
             <div class="hidden lg:block">
                 <OperationalTable
                     :label="`Labour cost by branch, ${labourCost.monthLabel}`"
@@ -255,7 +262,15 @@ const muted = (value: string | null | undefined) =>
                                 class="text-muted-foreground"
                                 data-test="labour-cost-hidden"
                             >
-                                {{ hiddenText[row.state] }}
+                                <template v-if="row.state === 'few'"
+                                    ><span aria-hidden="true">—</span
+                                    ><span class="sr-only">{{
+                                        hiddenText[row.state]
+                                    }}</span></template
+                                >
+                                <template v-else>{{
+                                    hiddenText[row.state]
+                                }}</template>
                             </td>
                         </tr>
                         <tr

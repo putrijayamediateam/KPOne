@@ -178,6 +178,7 @@ class ClaimsTest extends VisitTestCase
         $this->get(route('hr.claims.index', ['tab' => 'approvals']))->assertInertia(fn (Assert $page) => $page->has('claims.approvals.claims', 3)
             ->where('claims.approvals.claims.0.warnings', ['Over the RM 50.00 limit for Meals', 'RM 180.00 in Meals this month, over the RM 80.00 monthly limit',
                 'This receipt was also attached to claim SC-000003'])
+            ->where('claims.approvals.rules.directorLevel', 'RM 100.00')
             ->where('claims.approvals.claims.0.refusal', null)
             ->where('claims.approvals.claims.1.refusal', 'Waiting for the Director.')
             ->where('claims.approvals.claims.2.refusal', "Only a Director approves an HR Manager's claim."));

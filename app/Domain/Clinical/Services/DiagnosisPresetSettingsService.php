@@ -40,13 +40,20 @@ final class DiagnosisPresetSettingsService
                     ->orWhereRaw("LOWER(COALESCE(icd10_code, '')) LIKE ? ESCAPE '!'", [$needle]));
             }
             $paginator = $query->orderBy('name')->orderBy('id')->paginate(25, ['*'], 'page', $page);
+            // Organisation-wide counts for the page's figures; they ignore the status tab and the search.
+            $organisationPresets = DiagnosisPreset::query()->where('organisation_id', $actor->organisation_id);
+            $counts = [
+                'all' => (clone $organisationPresets)->count(),
+                'active' => (clone $organisationPresets)->where('is_active', true)->count(),
+                'archived' => (clone $organisationPresets)->where('is_active', false)->count(),
+            ];
 
             return ['branchId' => $branch->id, 'status' => $status, 'q' => $search,
                 'canCheckoutSettings' => $actor->can('panels.manage.organisation'),
                 'presets' => $paginator->getCollection()->map(fn (DiagnosisPreset $preset): array => [
                     'id' => $preset->id, 'name' => $preset->name, 'icd10Code' => $preset->icd10_code, 'status' => $preset->status,
                     'active' => $preset->is_active, 'lockVersion' => $preset->lock_version,
-                ])->all(), 'pagination' => ['currentPage' => $paginator->currentPage(), 'lastPage' => $paginator->lastPage(), 'total' => $paginator->total()]];
+                ])->all(), 'counts' => $counts, 'pagination' => ['currentPage' => $paginator->currentPage(), 'lastPage' => $paginator->lastPage(), 'total' => $paginator->total()]];
         });
     }
 

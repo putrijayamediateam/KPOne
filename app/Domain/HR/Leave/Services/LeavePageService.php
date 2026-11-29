@@ -108,6 +108,7 @@ final class LeavePageService
     private function approvals(User $actor, Collection $pending, CarbonImmutable $today): array
     {
         $zones = Branch::query()->where('organisation_id', $actor->organisation_id)->pluck('timezone', 'id');
+        $branchNames = Branch::query()->where('organisation_id', $actor->organisation_id)->pluck('name', 'id');
         $approvedRequests = LeaveRequest::query()->with(['person.roles', 'type'])->where('organisation_id', $actor->organisation_id)->where('status', 'approved')
             ->where('user_id', '<>', $actor->id)->whereDate('end_date', '>=', $today->subDays(30)->toDateString())->orderBy('start_date')->limit(100)->get();
         // HR-2b: other people's files only for holders of the evidence view permission.
@@ -121,7 +122,7 @@ final class LeavePageService
         $lockedMonths = $late->lockedMonths($actor->organisation_id, $pending->filter(fn (LeaveRequest $r): bool => ! $r->type->is_paid)
             ->mapWithKeys(fn (LeaveRequest $r): array => [(int) $r->id => ['userId' => (int) $r->user_id, 'date' => $r->start_date->toDateString()]])->all(), 'monthly');
         $taken = $late->takenOffPay($actor->organisation_id, array_values($approvedRequests->map(fn (LeaveRequest $r): int => (int) $r->id)->all()));
-        $rows = $pending->map(function (LeaveRequest $r) use ($zones, $actor, $files, $canSee, $attached, $lockedMonths): array {
+        $rows = $pending->map(function (LeaveRequest $r) use ($zones, $branchNames, $actor, $files, $canSee, $attached, $lockedMonths): array {
             $zone = (string) ($zones[$r->branch_id] ?? 'UTC');
             $warnings = [];
             $shifts = $this->approvedShifts($r, $zone);
@@ -141,11 +142,15 @@ final class LeavePageService
             } elseif ($notice === 1) {
                 $warnings[] = 'Sent 1 day before the start';
             }
-            $left = $r->type->uses_balance ? $this->balances->left($r->user_id, $r->leave_type_id, $r->year, $r->id) - $r->halves : null;
+            // Balance before this request (the other pending requests still hold their days) and after it.
+            $before = $r->type->uses_balance ? $this->balances->left($r->user_id, $r->leave_type_id, $r->year, $r->id) : null;
+            $left = $before === null ? null : $before - $r->halves;
 
             return [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member', 'role' => $this->roleLabel($r->person),
                 'evidenceNeeded' => $r->type->evidence_needed, 'evidenceReference' => $r->evidence_reference_encrypted, 'reason' => $r->reason_encrypted,
+                'balanceNow' => $before === null ? null : LeaveSupport::days($before),
                 'leftAfter' => $left === null ? null : LeaveSupport::days($left), 'warnings' => $warnings,
+                'rosterOn' => $this->rosterOn($r, $zone), 'rosterBranch' => (string) ($branchNames[$r->branch_id] ?? ''),
                 // When the request was sent (ISO, UTC), so the HR space can show how long the oldest has waited.
                 'sentAt' => CarbonImmutable::parse($r->created_at)->utc()->toIso8601String(), 'lockedMonth' => $lockedMonths[(int) $r->id] ?? null,
                 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, $zone, $files) : null];
@@ -155,7 +160,56 @@ final class LeavePageService
             'role' => $this->roleLabel($r->person), 'takenInMonth' => $taken[(int) $r->id] ?? null, 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, (string) ($zones[$r->branch_id] ?? 'UTC'), $files) : null])
             ->values()->all();
 
-        return ['pending' => $rows, 'approved' => $approved];
+        return ['pending' => $rows, 'approved' => $approved, 'decided' => $this->decidedThisWeek($actor, $zones)];
+    }
+
+    /**
+     * The days of one request with how many other people are rostered (approved roster) at the request's branch and how
+     * many other people are on approved leave there, so an approver sees the cover before deciding. At most 14 days, counts
+     * only: no names leave this method.
+     *
+     * @return list<array{date: string, label: string, rostered: int, onLeave: int}>
+     */
+    private function rosterOn(LeaveRequest $r, string $zone): array
+    {
+        $first = CarbonImmutable::parse($r->start_date->toDateString(), $zone)->startOfDay();
+        $last = CarbonImmutable::parse($r->end_date->toDateString(), $zone)->startOfDay();
+        if ($last->greaterThan($first->addDays(13))) {
+            $last = $first->addDays(13);
+        }
+        $shifts = DB::table('hr_roster_shifts as s')->join('hr_roster_versions as v', 'v.id', '=', 's.roster_version_id')
+            ->where('s.branch_id', $r->branch_id)->where('v.status', 'approved')->where('s.staff_user_id', '<>', $r->user_id)
+            ->where('s.starts_at', '<', $last->endOfDay()->utc()->toIso8601String())->where('s.ends_at', '>', $first->utc()->toIso8601String())
+            ->get(['s.staff_user_id', 's.starts_at', 's.ends_at']);
+        $leaves = LeaveRequest::query()->where('branch_id', $r->branch_id)->where('status', 'approved')->where('user_id', '<>', $r->user_id)
+            ->whereDate('start_date', '<=', $last->toDateString())->whereDate('end_date', '>=', $first->toDateString())->get(['user_id', 'start_date', 'end_date']);
+        $days = [];
+        for ($d = $first; $d->lessThanOrEqualTo($last); $d = $d->addDay()) {
+            $from = $d->utc();
+            $to = $d->endOfDay()->utc();
+            $people = $shifts->filter(fn (object $s): bool => CarbonImmutable::parse($s->starts_at)->lessThan($to) && CarbonImmutable::parse($s->ends_at)->greaterThan($from))
+                ->pluck('staff_user_id')->unique()->count();
+            $away = $leaves->filter(fn (LeaveRequest $l): bool => $l->start_date->toDateString() <= $d->toDateString() && $l->end_date->toDateString() >= $d->toDateString())
+                ->pluck('user_id')->unique()->count();
+            $days[] = ['date' => $d->toDateString(), 'label' => $d->format('D j M'), 'rostered' => $people, 'onLeave' => $away];
+        }
+
+        return $days;
+    }
+
+    /**
+     * Requests this approver's scope decided in the last 7 days, approved or rejected (the same people the approved list
+     * shows). No reason text: only who, what, when and the outcome.
+     *
+     * @param  Collection<int, string>  $zones  branch timezones by branch id
+     * @return array<int, array<string, mixed>>
+     */
+    private function decidedThisWeek(User $actor, Collection $zones): array
+    {
+        return LeaveRequest::query()->with(['person', 'type'])->where('organisation_id', $actor->organisation_id)->whereIn('status', ['approved', 'rejected'])
+            ->where('user_id', '<>', $actor->id)->where('decided_at', '>=', CarbonImmutable::now()->subDays(7))->orderByDesc('decided_at')->orderByDesc('id')->limit(50)->get()
+            ->map(fn (LeaveRequest $r): array => [...$this->requestRow($r, $r->type->name), 'person' => $r->person->name ?? 'Staff member',
+                'decidedOn' => CarbonImmutable::parse($r->decided_at)->setTimezone((string) ($zones[$r->branch_id] ?? 'UTC'))->format('D j M')])->values()->all();
     }
 
     /** @return array<string, mixed> */

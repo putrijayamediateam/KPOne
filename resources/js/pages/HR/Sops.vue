@@ -3,6 +3,7 @@
 // HR-PLAN 12.2 and 12.6, with Daniel's early look folded in.
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -107,6 +108,26 @@ const selectedActiveList = computed(() => {
             data-test="my-sops"
         >
             <h2 id="my-sops-title" class="sr-only">SOPs to read</h2>
+            <InfoDisclosure
+                title="Your acknowledgement"
+                data-test="sop-your-acknowledgement"
+            >
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        Open an SOP to read it. Opening is recorded. Then press
+                        I have read and understood.
+                    </li>
+                    <li>You acknowledge once for each version.</li>
+                    <li>
+                        A new file is a new version, read again by everyone it
+                        is for.
+                    </li>
+                    <li>
+                        Withdrawing an SOP keeps every version and
+                        acknowledgement.
+                    </li>
+                </ul>
+            </InfoDisclosure>
             <EmptyState
                 v-if="!sops.my.length"
                 title="No SOPs for your role yet."

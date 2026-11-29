@@ -60,7 +60,9 @@ final class ClaimsPageService
                 'maxReceipts' => ClaimService::MAX_RECEIPTS,
             ],
             'my' => $can['my'] && $tab === 'my' ? self::strip($this->my($actor, $zone)) : null,
-            'approvals' => $can['approvals'] && $tab === 'approvals' ? ['claims' => self::strip($this->approvals($actor, $categories, $zone)['claims'])] : null,
+            'approvals' => $can['approvals'] && $tab === 'approvals' ? ['claims' => self::strip($this->approvals($actor, $categories, $zone)['claims']),
+                // The rule behind "Who decides": the Director level now in force (a claim uses the lower of its sent-then and now), or null.
+                'rules' => ['directorLevel' => $settings?->director_level_sen === null ? null : self::myr((int) $settings->director_level_sen)]] : null,
             'pay' => $can['pay'] && $tab === 'pay' ? ['claims' => self::strip($this->pay($actor, $zone)['claims'])] : null,
             'monthly' => $can['monthly'] && $tab === 'monthly' ? $this->monthly($actor, $query, $zone) : null,
             'settings' => $can['settings'] && $tab === 'settings' ? ['version' => $settings === null ? 0 : (int) $settings->version,
