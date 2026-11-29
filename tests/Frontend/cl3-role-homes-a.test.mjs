@@ -81,3 +81,12 @@ test('role homes B: hero links with arrows, the For you card and the Apply word 
     assert.match(page, /data-test="day-for-you"/);
     assert.match(meHome, /data-test="me-tile-action"/);
 });
+
+test('role homes B: a refresh that Inertia cancels is not counted as a failure', () => {
+    assert.match(live, /onCancel: \(\) => \{\s*cancelled = true;/);
+    assert.match(live, /if \(cancelled\) \{[\s\S]*?\} else if \(succeeded\)/);
+    assert.match(
+        live,
+        /\} else if \(succeeded\) \{[\s\S]*?\} else \{[\s\S]*?failures/,
+    );
+});

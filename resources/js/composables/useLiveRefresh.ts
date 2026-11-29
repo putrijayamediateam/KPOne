@@ -57,13 +57,20 @@ export function useLiveRefresh(only: string[]) {
         }
 
         let succeeded = false;
+        let cancelled = false;
         router.reload({
             only,
             onSuccess: () => {
                 succeeded = true;
             },
+            // The person clicked or navigated while this refresh was in flight: Inertia cancels it. That is not a failure.
+            onCancel: () => {
+                cancelled = true;
+            },
             onFinish: () => {
-                if (succeeded) {
+                if (cancelled) {
+                    // Not counted as a failure and nothing is said; just try again at the normal pace.
+                } else if (succeeded) {
                     failures = 0;
                     notice.value = null;
                 } else {
