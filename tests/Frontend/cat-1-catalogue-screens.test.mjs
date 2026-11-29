@@ -117,14 +117,14 @@ test('DD-13: Medicine rows show one Edit button and a named row menu', () => {
     );
     assert.match(
         menu,
-        /data-action="toggle-controlled"[\s\S]*?@select="\s*pendingControlled\.row = row\s*"/,
+        /data-action="toggle-controlled"[\s\S]*?@select="\s*pendingControlled\.row =\s*row\s*"/,
     );
 });
 
 test('DD-13: Medicine shows cards with prices, status and actions on a phone', () => {
     assert.match(
         medicine,
-        /<section class="grid gap-3 lg:hidden" aria-label="Medicine Catalogue">/,
+        /<section\s+class="grid gap-3 lg:hidden"\s+aria-label="Medicine Catalogue"\s*>/,
     );
     assert.match(medicine, /data-testid="medicine-card"/);
     assert.match(
@@ -136,7 +136,7 @@ test('DD-13: Medicine shows cards with prices, status and actions on a phone', (
         medicine.indexOf('data-testid="medicine-card"'),
         medicine.indexOf('<div class="hidden min-w-0 lg:block">'),
     );
-    assert.match(cards, /<dl v-if="setup\.canManagePrices"/);
+    assert.match(cards, /<dl\s+v-if="setup\.canManagePrices"/);
     assert.match(cards, /Self-pay/);
     assert.match(cards, /Default Panel/);
     assert.match(cards, /<StatusBadge/);
@@ -148,7 +148,10 @@ test('DD-13: Medicine shows cards with prices, status and actions on a phone', (
     // Up to three drug groups on a card; the rest are counted, and the full
     // list stays in the Drug groups dialog (Daniel's review).
     assert.match(cards, /row\.allergyGroups\.slice\(0, 3\)\.join\(', '\)/);
-    assert.match(cards, /\+\{\{ row\.allergyGroups\.length - 3 \}\} more/);
+    assert.match(
+        cards,
+        /\+\s*\{\{\s*row\.allergyGroups\.length - 3\s*\}\}\s*more/,
+    );
 });
 
 test('catalogue filters have connected labels and the lists follow the list width', () => {
@@ -166,7 +169,8 @@ test('catalogue filters have connected labels and the lists follow the list widt
             name,
             'OperationalSelect',
         );
-        assert.match(source, /max-w-7xl min-w-0/);
+        // Clean Look stage 3: Medicine and Clinical Service use PageFrame (which sets the page width) instead of their own max-w-7xl wrapper.
+        assert.match(source, /<PageFrame width="wide">/);
         assert.match(source, /<Plus class="size-4" aria-hidden="true" \/>/);
     }
 });

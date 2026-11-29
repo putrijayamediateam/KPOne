@@ -223,10 +223,28 @@ final class TreatmentUsageService
                 'total' => $paged->total(), 'page' => $paged->currentPage(), 'lastPage' => $paged->lastPage()];
         }
 
-        return ['branchId' => $branch->id, 'branchName' => $branch->name, 'q' => $data['q'] ?? '', 'stockQ' => $data['stock_q'] ?? '',
+        return ['branchId' => $branch->id, 'branchName' => $branch->name, 'q' => $data['q'] ?? '', 'stockQ' => $data['stock_q'] ?? '', 'today' => $this->today($actor, $branch),
             'canRecord' => $canRecord, 'canReverse' => $canReverse, 'reasons' => self::REASONS, 'reversalReasons' => self::REVERSAL_REASONS,
             'rooms' => $canRecord ? BranchRoom::query()->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('kind', BranchRoom::KIND_TREATMENT)->where('is_active', true)->orderBy('sort_order')->orderBy('id')->get(['id', 'name'])->toArray() : [],
             'entries' => ['rows' => $rows, 'total' => $entries->total(), 'page' => $entries->currentPage(), 'lastPage' => $entries->lastPage()], 'stock' => $stock];
+    }
+
+    /**
+     * CL3 (demo "Recorded today"): this branch's entries recorded on its own calendar day, by kind, and how many of them
+     * were reversed. Counts only; whoever may open this page sees the same entries in its list.
+     *
+     * @return array{date: string, used: int, wasted: int, reversed: int}
+     */
+    private function today(User $actor, Branch $branch): array
+    {
+        $day = CarbonImmutable::now($branch->timezone);
+        $rows = DB::table('inventory_treatment_usages as u')->leftJoin('inventory_treatment_usage_reversals as r', 'r.usage_id', '=', 'u.id')
+            ->where('u.organisation_id', $actor->organisation_id)->where('u.branch_id', $branch->id)
+            ->where('u.created_at', '>=', $day->startOfDay()->utc())->where('u.created_at', '<', $day->addDay()->startOfDay()->utc())
+            ->selectRaw("SUM(CASE WHEN u.kind = 'usage' THEN 1 ELSE 0 END) AS used, SUM(CASE WHEN u.kind = 'waste' THEN 1 ELSE 0 END) AS wasted, COUNT(r.id) AS reversed")
+            ->first();
+
+        return ['date' => $day->format('j M Y'), 'used' => (int) ($rows->used ?? 0), 'wasted' => (int) ($rows->wasted ?? 0), 'reversed' => (int) ($rows->reversed ?? 0)];
     }
 
     /** @param array<mixed> $payload */

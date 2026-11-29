@@ -5,7 +5,9 @@ namespace App\Domain\DepartmentSpace;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\ClinicManagementNavigation;
 use App\Domain\Approvals\ApprovalInbox;
+use App\Domain\Identity\Services\ClinicianCredentialService;
 use App\Domain\MyDay\MyRoutineService;
+use App\Domain\Queue\Display\DoctorRoomService;
 use App\Models\User;
 
 /**
@@ -24,6 +26,11 @@ final class MyDayPage
         private MyRoutineService $routine,
         private RoleNextThings $nextThings,
         private RoleHomeBranch $branchHome,
+        private DoctorRoomService $rooms,
+        private ClinicianCredentialService $clinician,
+        private RoleHomePanel $panelHome,
+        private RoleHomeFinance $financeHome,
+        private RoleHomeClinic $clinicHome,
     ) {}
 
     /** @return array<string, mixed> */
@@ -33,9 +40,11 @@ final class MyDayPage
         $zone = $branch === null ? 'Asia/Kuala_Lumpur' : $branch->timezone;
         $me = $this->me->home($actor);
         $date = now()->setTimezone($zone)->format('D j M Y');
+        $hero = $this->hero($actor);
+        $covered = array_values(array_filter(array_column($hero, 'space')));
         $shortcuts = [];
         foreach ($this->spaces->spaces($actor) as $space) {
-            if ($space['key'] !== DepartmentSpaceNavigation::ME[0]) {
+            if ($space['key'] !== DepartmentSpaceNavigation::ME[0] && ! in_array($space['key'], $covered, true)) {
                 $shortcuts[] = ['title' => $space['title'], 'href' => route('spaces.show', ['space' => $space['key']], absolute: false)];
             }
         }
@@ -54,8 +63,16 @@ final class MyDayPage
             ],
             'waiting' => $this->waiting($actor),
             'next' => $this->nextThings->for($actor),
+            'room' => $this->room($actor),
+            'mmc' => $this->clinician->ownStatus($actor),
+            'heroLinks' => array_map(static fn (array $l): array => ['title' => $l['title'], 'href' => $l['href']], $hero),
+            'forYou' => $this->forYou($actor, $me),
             'branchToday' => $this->branchHome->today($actor),
             'branchWatch' => $this->branchHome->watch($actor),
+            'branchMoney' => $this->branchHome->money($actor),
+            'panelHome' => $this->panelHome->for($actor),
+            'financeHome' => $this->financeHome->for($actor),
+            'clinicHome' => $this->clinicHome->for($actor),
             'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
             'shortcuts' => $shortcuts,
@@ -117,5 +134,83 @@ final class MyDayPage
         }
 
         return $total < 1 ? null : ['total' => $total, 'sources' => array_slice($sources, 0, 5)];
+    }
+
+    /**
+     * The hero's quick links: the places a person on the floor opens first, each only when the person holds the permission the page
+     * itself needs, so a link that would be refused never shows. Registration board is front-desk work (it needs the permission to
+     * register as well as to view); a person who may see the whole queue gets Queue board, a doctor with only their own queue gets
+     * My queue. `space` names the space shortcut the link replaces, so Shortcuts does not repeat it.
+     *
+     * @return list<array{title: string, href: string, space: string|null}>
+     */
+    private function hero(User $actor): array
+    {
+        if ($this->branches->activeBranch($actor) === null) {
+            return [];
+        }
+        $links = [];
+        if ($actor->can('visits.view.branch') && $actor->can('visits.create.branch')) {
+            $links[] = ['title' => 'Registration board', 'href' => route('registration.index', absolute: false), 'space' => 'front_desk'];
+        }
+        if ($actor->can('queue.view.branch')) {
+            $links[] = ['title' => 'Queue board', 'href' => route('queue.index', absolute: false), 'space' => 'consultation'];
+        } elseif ($actor->can('queue.view.own')) {
+            $links[] = ['title' => 'My queue', 'href' => route('queue.index', absolute: false), 'space' => 'consultation'];
+        }
+        if ($actor->can('hr.attendance.clock.own')) {
+            $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', absolute: false), 'space' => null];
+        }
+
+        return array_slice($links, 0, 3);
+    }
+
+    /**
+     * "For you": things that are the person's own to read or renew, from the sources they already have: the read-only tasks in their
+     * Approvals & tasks (an SOP or a memo to read), their own credentials that are expiring and their own claims waiting. Counts and
+     * titles only; nothing here asks for a decision.
+     *
+     * @param  array<string, mixed>  $me
+     * @return list<array{kind: string, title: string, detail: string, href: string, tone?: string}>
+     */
+    private function forYou(User $actor, array $me): array
+    {
+        $items = [];
+        foreach ($this->inbox->page($actor)['sections'] as $section) {
+            if ($section['kind'] !== 'task') {
+                continue;
+            }
+            foreach ($section['areas'] as $area) {
+                foreach ($area['sources'] as $source) {
+                    $items[] = ['kind' => 'read', 'title' => $source['label'], 'detail' => $source['count'].' to read'.($source['oldest'] === null ? '' : ' · '.$source['oldest']), 'href' => $source['href']];
+                }
+            }
+        }
+        foreach (($me['credentials']['rows'] ?? []) as $credential) {
+            $items[] = ['kind' => 'credential', 'title' => $credential['name'], 'detail' => $credential['words'], 'href' => route('hr.credentials.index', absolute: false), 'tone' => $credential['expired'] ? 'red' : 'amber'];
+        }
+        $claims = $me['tiles']['claims'] ?? null;
+        if (is_array($claims) && $claims['text'] !== 'No claim is waiting.') {
+            $items[] = ['kind' => 'claim', 'title' => 'Your claims', 'detail' => $claims['text'], 'href' => $claims['href']];
+        }
+
+        return array_slice($items, 0, 5);
+    }
+
+    /**
+     * "My room today": the consultation room the doctor is in today, from the same rule the Queue board uses (their own pick, else
+     * today's approved roster). Only for someone who may choose a room; `name` is null when none is set yet.
+     *
+     * @return array{name: string|null, source: string|null, href: string}|null
+     */
+    private function room(User $actor): ?array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        if ($branch === null || ! $actor->can(DoctorRoomService::PERMISSION)) {
+            return null;
+        }
+        $current = $this->rooms->resolve($actor->id, $branch, $this->rooms->operationalDate($branch));
+
+        return ['name' => $current['room']?->name, 'source' => $current['source'], 'href' => route('queue.index', absolute: false)];
     }
 }

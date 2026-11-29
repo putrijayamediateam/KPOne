@@ -38,9 +38,15 @@ final class MedicineOptionSettingsService
                 $needle = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($search)).'%';
                 $query->whereRaw("LOWER(label) LIKE ? ESCAPE '!'", [$needle]);
             }
+            $counts = [];
+            foreach (CatalogueOption::query()->where('organisation_id', $actor->organisation_id)->whereIn('option_type', array_keys(self::TABS))
+                ->selectRaw('option_type, is_active, COUNT(*) AS total')->groupBy('option_type', 'is_active')->get() as $row) {
+                $counts[$row->option_type][$row->is_active ? 'active' : 'archived'] = (int) $row->getAttribute('total');
+            }
             $paginator = $query->orderBy('label')->orderBy('id')->paginate(25, ['*'], 'page', $page);
 
             return ['branchId' => $branch->id, 'type' => $type, 'tabs' => self::TABS, 'q' => $search,
+                'counts' => collect(array_keys(self::TABS))->mapWithKeys(fn (string $key): array => [$key => ['active' => $counts[$key]['active'] ?? 0, 'archived' => $counts[$key]['archived'] ?? 0]])->all(),
                 'options' => $paginator->getCollection()->map(fn (CatalogueOption $option): array => [
                     'id' => $option->id, 'label' => $option->label, 'active' => $option->is_active, 'lockVersion' => $option->lock_version,
                 ])->all(), 'pagination' => ['currentPage' => $paginator->currentPage(), 'lastPage' => $paginator->lastPage(), 'total' => $paginator->total()]];

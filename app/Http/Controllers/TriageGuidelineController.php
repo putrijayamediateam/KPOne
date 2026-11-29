@@ -30,7 +30,15 @@ class TriageGuidelineController extends Controller
         $timezone = app(BranchAccessService::class)->activeBranch($actor)->timezone ?? 'Asia/Kuala_Lumpur';
         $versions = TriageGuidelineVersion::query()->where('organisation_id', $actor->organisation_id)
             ->with(['signs', 'thresholds'])->orderByDesc('version_number')->limit(20)->get();
-        $names = User::query()->whereIn('id', $versions->flatMap(fn (TriageGuidelineVersion $v): array => array_filter([
+        // CL3 (owner, 29 Nov 2026): a replaced or discarded version opened from the Versions list (?version=id). Read only, the
+        // same managers and organisation; an unknown, foreign or current version simply shows nothing extra.
+        $selected = null;
+        if (($selectedId = $request->integer('version')) > 0) {
+            $selected = TriageGuidelineVersion::query()->whereKey($selectedId)->where('organisation_id', $actor->organisation_id)
+                ->whereIn('status', [TriageGuidelineVersion::STATUS_REPLACED, TriageGuidelineVersion::STATUS_DISCARDED])
+                ->with(['signs', 'thresholds'])->first();
+        }
+        $names = User::query()->whereIn('id', $versions->concat(array_filter([$selected]))->flatMap(fn (TriageGuidelineVersion $v): array => array_filter([
             $v->entered_by_user_id, $v->approved_by_user_id, $v->discarded_by_user_id,
         ]))->unique()->all())->pluck('name', 'id');
 
@@ -47,6 +55,7 @@ class TriageGuidelineController extends Controller
                 'approvedAt' => $v->approved_at?->setTimezone($timezone)->format('j M Y'),
             ])->values()->all(),
             'readings' => TriageGuidelineService::READINGS,
+            'selected' => $selected ? [...$this->detail($selected, $actor, $names->all()), 'status' => $selected->status] : null,
         ]);
     }
 

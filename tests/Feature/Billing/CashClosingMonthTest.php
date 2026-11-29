@@ -180,6 +180,42 @@ class CashClosingMonthTest extends ClinicalTestCase
                 'countedSen' => 300, 'expectedSen' => 0, 'differenceSen' => 300, 'countsShown' => 3]));
     }
 
+    /** CL3 (demo CashClosing): the daily page lists the month's days, newest first, with the month view's status and difference. */
+    public function test_the_daily_page_lists_the_days_of_its_month_by_the_month_views_rule_and_only_for_this_branch(): void
+    {
+        $ca = $this->actor('ca');
+        $finance = $this->actor('finance_officer');
+        $this->selectBranch($ca);
+        $this->countDay('2026-11-01', '0.00', null);
+        $this->countDay('2026-11-02', '5.00', 'Synthetic: RM 5.00 over'); // Hand check: counted 500 sen, expected 0 sen, difference +500 sen.
+        $this->countDay('2026-11-03', '0.00', null);
+        $this->selectBranch($finance);
+        $this->decide('2026-11-01', 'approved');
+        $this->decide('2026-11-03', 'returned', 'Synthetic: count again');
+        $this->cashReceipt($ca, CarbonImmutable::parse('2026-11-01 09:00', $this->branch->timezone), 1250);
+        // A count at another branch on 4 Nov never shows here: 4 Nov stays "Not counted" for this branch.
+        $puchong = Branch::query()->where('organisation_id', $this->branch->organisation_id)->where('code', 'PUCHONG')->firstOrFail();
+        $other = CashClosing::query()->firstOrFail()->getAttributes();
+        DB::table('cash_closings')->insert(['public_id' => (string) Str::uuid(), 'idempotency_key' => (string) Str::uuid(), 'branch_id' => $puchong->id, 'business_date' => '2026-11-04']
+            + collect($other)->except(['id'])->all());
+        $before = $this->rows();
+
+        $this->selectBranch($ca);
+        $this->get(route('cash-closings.index', ['date' => '2026-11-03']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Billing/CashClosings')
+            ->where('cashClosingDays.month', '2026-11')
+            ->has('cashClosingDays.rows', 5)
+            ->where('cashClosingDays.rows.0', ['date' => '2026-11-05', 'status' => 'open', 'differenceSen' => null, 'changed' => false])
+            ->where('cashClosingDays.rows.1', ['date' => '2026-11-04', 'status' => 'not_counted', 'differenceSen' => null, 'changed' => false])
+            ->where('cashClosingDays.rows.2', ['date' => '2026-11-03', 'status' => 'returned', 'differenceSen' => 0, 'changed' => false])
+            ->where('cashClosingDays.rows.3', ['date' => '2026-11-02', 'status' => 'waiting', 'differenceSen' => 500, 'changed' => false])
+            ->where('cashClosingDays.rows.4', ['date' => '2026-11-01', 'status' => 'approved', 'differenceSen' => 0, 'changed' => true]));
+        // An earlier month lists all of its days.
+        $this->get(route('cash-closings.index', ['date' => '2026-10-15']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('cashClosingDays.month', '2026-10')->has('cashClosingDays.rows', 31)->where('cashClosingDays.rows.0.date', '2026-10-31'));
+        $this->assertSame($before, $this->rows(), 'reading the page changes nothing');
+    }
+
     private function countDay(string $date, string $counted, ?string $reason): void
     {
         $this->post(route('cash-closings.store'), ['expected_branch_id' => $this->branch->id, 'business_date' => $date, 'counted_cash' => $counted,

@@ -5,9 +5,12 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
+import { Switch } from '@/components/ui/switch';
 
 const props = defineProps<{
     branchId: number;
+    canCheckoutSettings: boolean;
     requirements: {
         requireDateOfBirth: boolean;
         requireNationality: boolean;
@@ -85,6 +88,35 @@ const reloadLatest = () =>
             saved.value = false;
         },
     });
+const choices = [
+    {
+        key: 'require_date_of_birth' as const,
+        label: 'Date of birth',
+        help: 'Required for new staff-created patients when selected. Public QR always requires date of birth for the minor and guardian check.',
+    },
+    {
+        key: 'require_nationality' as const,
+        label: 'Nationality',
+        help: 'Applies to new Patient creation, Quick create and public QR intake.',
+    },
+    {
+        key: 'require_email' as const,
+        label: 'Email',
+        help: 'Applies to new Patient creation, Quick create and public QR intake.',
+    },
+    {
+        key: 'require_address' as const,
+        label: 'Address',
+        help: 'Requires line 1, city, state, postcode and country. Line 2 stays optional.',
+    },
+];
+const requirementsDirty = computed(
+    () =>
+        form.require_date_of_birth !== props.requirements.requireDateOfBirth ||
+        form.require_nationality !== props.requirements.requireNationality ||
+        form.require_email !== props.requirements.requireEmail ||
+        form.require_address !== props.requirements.requireAddress,
+);
 const errorFor = (key: string) => (form.errors as Record<string, string>)[key];
 const submit = () => {
     saved.value = false;
@@ -103,6 +135,38 @@ const submit = () => {
     <Head title="Registration settings" />
     <PageFrame width="narrow">
         <nav
+            aria-label="Clinic settings"
+            class="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-muted p-[3px]"
+        >
+            <span
+                aria-current="page"
+                class="flex min-h-11 items-center rounded-full bg-card px-4 text-[13px] font-semibold text-foreground shadow-card lg:min-h-8"
+                >Registration settings</span
+            >
+            <Link
+                href="/consultation-settings"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
+                >Consultation settings</Link
+            >
+            <Link
+                href="/consultation-settings/phrases"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
+                >Prescribing phrases</Link
+            >
+            <Link
+                v-if="canCheckoutSettings"
+                href="/checkout-settings"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
+                >Checkout settings</Link
+            >
+            <span
+                v-else
+                aria-disabled="true"
+                class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-muted-foreground lg:min-h-8"
+                >Checkout settings</span
+            >
+        </nav>
+        <nav
             aria-label="Breadcrumb"
             class="-mb-3 flex flex-wrap gap-2 text-[13px] text-muted-foreground"
         >
@@ -115,122 +179,150 @@ const submit = () => {
                 >Registration settings</span
             >
         </nav>
-        <PageHeader title="Registration settings" />
+        <PageHeader title="Registration settings">
+            <template #description>
+                These settings apply to new patient registration across the
+                organisation. Existing patient records and visits are unchanged.
+            </template>
+            <template #actions>
+                <span
+                    v-if="requirementsDirty"
+                    role="status"
+                    class="text-[12.5px] text-muted-foreground"
+                    >Unsaved changes</span
+                >
+                <Button
+                    type="submit"
+                    form="registration-settings-form"
+                    class="min-h-11 lg:min-h-9"
+                    :disabled="form.processing"
+                    >{{
+                        form.processing ? 'Saving…' : 'Save requirements'
+                    }}</Button
+                >
+            </template>
+        </PageHeader>
         <form
             id="registration-settings-form"
-            class="space-y-5 rounded-[14px] border bg-card p-4 md:p-5"
+            class="space-y-5"
             novalidate
             @submit.prevent="submit"
         >
-            <div>
-                <h2 class="text-sm font-medium">
-                    Configure required patient details
+            <section class="grid gap-2">
+                <h2
+                    class="px-1.5 text-[13px] font-medium text-muted-foreground"
+                >
+                    Required by system
                 </h2>
-                <p class="mt-1 text-xs text-muted-foreground">
-                    These settings apply to new patient registration across the
-                    organisation. Existing patient records and visits are
-                    unchanged.
-                </p>
-            </div>
-            <fieldset class="space-y-4">
-                <legend class="mb-4 text-sm font-medium">
+                <div class="rounded-[14px] border bg-card px-4">
+                    <div
+                        v-for="row in [
+                            { label: 'Name', note: 'Required by system' },
+                            {
+                                label: 'Phone number',
+                                note: 'Required by system',
+                            },
+                            {
+                                label: 'NRIC/Passport',
+                                note: 'Required by system',
+                            },
+                            {
+                                label: 'Gender',
+                                note: 'Required; Unknown allowed',
+                            },
+                        ]"
+                        :key="row.label"
+                        class="flex min-h-[52px] items-center justify-between gap-4 border-b last:border-b-0"
+                    >
+                        <span class="text-sm">{{ row.label }}</span>
+                        <span
+                            class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-muted-foreground"
+                            >{{ row.note }}</span
+                        >
+                    </div>
+                </div>
+            </section>
+            <section class="grid gap-2">
+                <h2
+                    class="px-1.5 text-[13px] font-medium text-muted-foreground"
+                >
                     Choose which details are required in patient registration
-                </legend>
-                <label
-                    v-for="label in ['Name', 'Phone number', 'NRIC/Passport']"
-                    :key="label"
-                    class="flex items-center gap-3 text-sm"
-                    ><input
-                        type="checkbox"
-                        checked
-                        disabled
-                        class="size-4 accent-primary"
-                    /><span>{{ label }}</span
-                    ><span class="text-xs text-muted-foreground"
-                        >Required by system</span
-                    ></label
+                </h2>
+                <div class="rounded-[14px] border bg-card px-4">
+                    <div
+                        v-for="choice in choices"
+                        :key="choice.key"
+                        class="flex min-h-[68px] items-center justify-between gap-4 border-b py-2 last:border-b-0"
+                    >
+                        <div class="min-w-0">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-medium">{{
+                                    choice.label
+                                }}</span>
+                                <StatusBadge
+                                    :status="
+                                        form[choice.key]
+                                            ? 'required'
+                                            : 'optional'
+                                    "
+                                    :label="
+                                        form[choice.key]
+                                            ? 'Required'
+                                            : 'Optional'
+                                    "
+                                    :tone="
+                                        form[choice.key] ? 'success' : 'neutral'
+                                    "
+                                />
+                            </div>
+                            <p
+                                :id="`${choice.key}-help`"
+                                class="text-[12.5px] text-muted-foreground"
+                            >
+                                {{ choice.help }}
+                            </p>
+                        </div>
+                        <Switch
+                            :model-value="form[choice.key]"
+                            :label="`${choice.label} required`"
+                            hide-word
+                            @update:model-value="form[choice.key] = $event"
+                        />
+                    </div>
+                </div>
+            </section>
+            <section class="grid gap-2">
+                <h2
+                    class="px-1.5 text-[13px] font-medium text-muted-foreground"
                 >
-                <div>
-                    <label class="flex items-center gap-3 text-sm"
-                        ><input
-                            v-model="form.require_date_of_birth"
-                            type="checkbox"
-                            class="size-4 accent-primary"
-                            aria-describedby="dob-help"
-                        /><span>Date of birth</span></label
+                    Where these apply
+                </h2>
+                <div class="rounded-[14px] border bg-card px-4">
+                    <div
+                        v-for="row in [
+                            {
+                                k: 'Public QR check-in form',
+                                v: 'New submissions only',
+                            },
+                            {
+                                k: 'Registration · Quick create',
+                                v: 'New patients only',
+                            },
+                            {
+                                k: 'Patients · Create patient',
+                                v: 'New patients only',
+                            },
+                        ]"
+                        :key="row.k"
+                        class="flex min-h-[52px] items-center justify-between gap-4 border-b text-sm last:border-b-0"
                     >
-                    <p
-                        id="dob-help"
-                        class="mt-1 ml-7 text-xs text-muted-foreground"
-                    >
-                        Required for new staff-created patients when selected.
-                        Public QR always requires date of birth for the minor
-                        and guardian check.
-                    </p>
+                        <span>{{ row.k }}</span>
+                        <span class="text-right text-muted-foreground">{{
+                            row.v
+                        }}</span>
+                    </div>
                 </div>
-                <div>
-                    <label class="flex items-center gap-3 text-sm"
-                        ><input
-                            v-model="form.require_nationality"
-                            type="checkbox"
-                            class="size-4 accent-primary"
-                            aria-describedby="nationality-help"
-                        /><span>Nationality</span></label
-                    >
-                    <p
-                        id="nationality-help"
-                        class="mt-1 ml-7 text-xs text-muted-foreground"
-                    >
-                        Applies to new Patient creation, Quick create and public
-                        QR intake.
-                    </p>
-                </div>
-                <div>
-                    <label class="flex items-center gap-3 text-sm"
-                        ><input
-                            v-model="form.require_email"
-                            type="checkbox"
-                            class="size-4 accent-primary"
-                            aria-describedby="email-help"
-                        /><span>Email</span></label
-                    >
-                    <p
-                        id="email-help"
-                        class="mt-1 ml-7 text-xs text-muted-foreground"
-                    >
-                        Applies to new Patient creation, Quick create and public
-                        QR intake.
-                    </p>
-                </div>
-                <div>
-                    <label class="flex items-center gap-3 text-sm"
-                        ><input
-                            v-model="form.require_address"
-                            type="checkbox"
-                            class="size-4 accent-primary"
-                            aria-describedby="address-help"
-                        /><span>Address</span></label
-                    >
-                    <p
-                        id="address-help"
-                        class="mt-1 ml-7 text-xs text-muted-foreground"
-                    >
-                        Requires line 1, city, state, postcode and country. Line
-                        2 stays optional.
-                    </p>
-                </div>
-                <label class="flex items-center gap-3 text-sm"
-                    ><input
-                        type="checkbox"
-                        checked
-                        disabled
-                        class="size-4 accent-primary"
-                    /><span>Gender</span
-                    ><span class="text-xs text-muted-foreground"
-                        >Required; Unknown allowed</span
-                    ></label
-                >
-            </fieldset>
+            </section>
             <InputError
                 :message="
                     form.errors.lock_version ||
@@ -256,37 +348,40 @@ const submit = () => {
             <p v-if="saved" role="status" class="text-sm">
                 Registration settings saved.
             </p>
-            <Button
-                type="submit"
-                class="min-h-11"
-                :disabled="form.processing"
-                >{{ form.processing ? 'Saving…' : 'Save' }}</Button
-            >
         </form>
         <section
             v-if="autoAssign?.canManage"
             aria-labelledby="auto-assign-heading"
-            class="mt-6 max-w-3xl space-y-3 rounded-lg border bg-card p-4 md:p-5"
+            class="grid gap-2"
         >
-            <h2 id="auto-assign-heading" class="text-sm font-medium">
+            <h2
+                id="auto-assign-heading"
+                class="px-1.5 text-[13px] font-medium text-muted-foreground"
+            >
                 Assign the doctor automatically
-                <span class="font-normal text-muted-foreground"
-                    >({{ autoAssign.branchName }})</span
-                >
+                <span class="font-normal">({{ autoAssign.branchName }})</span>
             </h2>
-            <p class="text-xs text-muted-foreground">
-                When this is on, a visit registered without a doctor goes to the
-                next free doctor on today's roster. The CA can still choose a
-                doctor, with a reason. It is off by default.
-            </p>
-            <form class="space-y-3" novalidate @submit.prevent="saveAuto">
-                <label class="flex min-h-11 items-center gap-3 text-sm"
-                    ><input
-                        v-model="autoForm.enabled"
-                        type="checkbox"
-                        class="size-4 accent-primary"
-                    />Assign the doctor automatically at this branch</label
-                >
+            <form
+                class="space-y-3 rounded-[14px] border bg-card p-4"
+                novalidate
+                @submit.prevent="saveAuto"
+            >
+                <p class="text-[12.5px] text-muted-foreground">
+                    When this is on, a visit registered without a doctor goes to
+                    the next free doctor on today's roster. The CA can still
+                    choose a doctor, with a reason. It is off by default.
+                </p>
+                <div class="flex min-h-11 items-center justify-between gap-3">
+                    <span class="text-sm"
+                        >Assign the doctor automatically at this branch</span
+                    >
+                    <Switch
+                        :model-value="autoForm.enabled"
+                        label="Assign the doctor automatically at this branch"
+                        hide-word
+                        @update:model-value="autoForm.enabled = $event"
+                    />
+                </div>
                 <p
                     v-if="autoDirty"
                     role="status"
@@ -297,9 +392,10 @@ const submit = () => {
                 <InputError :message="autoForm.errors.lock_version" />
                 <Button
                     type="submit"
+                    variant="outline"
                     :disabled="autoForm.processing"
-                    class="min-h-11"
-                    >Save</Button
+                    class="min-h-11 lg:min-h-9"
+                    >Save doctor assignment</Button
                 >
             </form>
         </section>
