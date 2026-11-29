@@ -330,6 +330,23 @@ final class CashClosingService
     }
 
     /**
+     * CL3 (demo CashClosing): the day list beside the daily page, read only. The days of the month of $date, newest
+     * first, with the month view's own status and difference, so both pages always agree.
+     *
+     * @return array{month: string, rows: list<array{date: string, status: string, differenceSen: int|null, changed: bool}>}
+     */
+    public function monthDays(User $actor, string $date): array
+    {
+        $month = $this->month($actor, substr($date, 0, 7));
+        $rows = array_map(fn (array $row): array => [
+            'date' => $row['date'], 'status' => $row['status'], 'differenceSen' => $row['differenceSen'],
+            'changed' => in_array('changed_after_approval', $row['flags'], true),
+        ], array_reverse($month['rows']));
+
+        return ['month' => $month['month'], 'rows' => array_values($rows)];
+    }
+
+    /**
      * BIL-31 (design note 2.4): one branch-day's close status, read only, by the month view's own rule: approved,
      * waiting, returned, not_counted, before_start (never due) or open (the day has not ended). For the overview, which
      * lists every branch; page() and month() stay on the viewer's active branch.
