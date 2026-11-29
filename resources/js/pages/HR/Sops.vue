@@ -107,6 +107,30 @@ const selectedActiveList = computed(() => {
             data-test="my-sops"
         >
             <h2 id="my-sops-title" class="sr-only">SOPs to read</h2>
+            <section
+                class="flex flex-col gap-1.5 rounded-xl border bg-card p-4 text-sm"
+                aria-labelledby="sop-ack-title"
+                data-test="sop-your-acknowledgement"
+            >
+                <h3 id="sop-ack-title" class="font-semibold">
+                    Your acknowledgement
+                </h3>
+                <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
+                    <li>
+                        Open an SOP to read it. Opening is recorded. Then press
+                        I have read and understood.
+                    </li>
+                    <li>You acknowledge once for each version.</li>
+                    <li>
+                        A new file is a new version, read again by everyone it
+                        is for.
+                    </li>
+                    <li>
+                        Withdrawing an SOP keeps every version and
+                        acknowledgement.
+                    </li>
+                </ul>
+            </section>
             <EmptyState
                 v-if="!sops.my.length"
                 title="No SOPs for your role yet."

@@ -123,6 +123,29 @@ const selectedPublishedList = computed(() => {
             data-test="my-memos"
         >
             <h2 id="my-memos-title" class="sr-only">My memos</h2>
+            <section
+                class="flex flex-col gap-1.5 rounded-xl border bg-card p-4 text-sm"
+                aria-labelledby="memo-reading-title"
+                data-test="memo-how-reading-works"
+            >
+                <h3 id="memo-reading-title" class="font-semibold">
+                    How reading works
+                </h3>
+                <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
+                    <li>
+                        Open a memo to read it. Opening is recorded. Then press
+                        I have read this.
+                    </li>
+                    <li>
+                        A memo is never edited. A correction is a new memo that
+                        replaces the old one.
+                    </li>
+                    <li>Withdrawing a memo keeps every read.</li>
+                    <li>
+                        Nothing is sent by email or message: people see it here.
+                    </li>
+                </ul>
+            </section>
             <EmptyState
                 v-if="!memos.my.length"
                 title="No memos for you."
