@@ -31,6 +31,9 @@ final class MyDayPage
         private RoleHomeFinance $financeHome,
         private RoleHomeClinic $clinicHome,
         private RoleHomeStore $storeHome,
+        private RoleHomeHr $hrHome,
+        private RoleHomeTotals $totalsHome,
+        private RoleHomeSupplierBills $billsHome,
     ) {}
 
     /** @return array<string, mixed> */
@@ -69,6 +72,9 @@ final class MyDayPage
             'financeHome' => $this->financeHome->for($actor),
             'clinicHome' => $this->clinicHome->for($actor),
             'storeHome' => $this->storeHome->for($actor),
+            'hrHome' => $this->hrHome->for($actor),
+            'totalsHome' => $this->totalsHome->for($actor),
+            'billsHome' => $this->billsHome->for($actor),
             'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
             'shortcuts' => $shortcuts,
