@@ -6,6 +6,7 @@ import { DateField } from '@/components/ui/date-field';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
+import { formatDateTime } from '@/lib/presentation';
 import type {
     PeopleContent,
     PeoplePage,
@@ -640,7 +641,7 @@ const inputClass =
                             >
                                 {{ revision.language.toUpperCase() }} · revision
                                 {{ revision.number }} ·
-                                {{ revision.createdAt }} UTC</button
+                                {{ formatDateTime(revision.createdAt) }}</button
                             ><Button
                                 v-if="selected"
                                 variant="outline"
