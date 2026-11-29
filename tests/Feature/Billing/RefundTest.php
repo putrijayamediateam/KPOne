@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Domain\Approvals\Sources\PaymentRefundSource;
 use App\Domain\Visit\Billing\Models\CashClosing;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\Payment;
@@ -332,7 +333,7 @@ class RefundTest extends BillingTestCase
         $this->selectBranch($supervisor);
         $this->post(route('billing.refund', [$f['visit'], $f['receipt']->public_id]), $this->refundInput($f, 'invoice_corrected'))->assertSessionHasNoErrors();
         $refund = PaymentRefund::query()->sole();
-        $source = app(\App\Domain\Approvals\Sources\PaymentRefundSource::class);
+        $source = app(PaymentRefundSource::class);
         $finance = $f['finance'];
         $this->selectBranch($finance);
 
