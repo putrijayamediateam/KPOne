@@ -740,7 +740,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
             class="flex flex-wrap items-center justify-between gap-3 px-1 py-1"
         >
             <div class="flex flex-wrap items-center gap-2">
-                <BackLink href="/queue" label="My Queue" />
+                <BackLink href="/queue" label="My queue" />
                 <span class="rounded-md border bg-card px-2 py-1 text-xs">{{
                     clinical.encounter.attendingClinician
                 }}</span>

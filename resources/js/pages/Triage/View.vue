@@ -10,7 +10,7 @@ import type { TriageZone } from '@/lib/triage-zone';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'My Queue', href: '/queue' },
+            { title: 'My queue', href: '/queue' },
             { title: 'Triage', href: '/queue' },
         ],
     },
@@ -78,7 +78,7 @@ const zoneTone = (zone: TriageZone) =>
                     size="sm"
                     class="max-lg:h-11"
                 >
-                    <Link href="/queue">My Queue</Link>
+                    <Link href="/queue">My queue</Link>
                 </Button>
             </template>
         </PageHeader>
