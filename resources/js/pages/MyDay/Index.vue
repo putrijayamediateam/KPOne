@@ -41,7 +41,6 @@ const props = defineProps<{
         branchName: string;
         patientsToday: { today: number; lastWeek: number; href: string } | null;
         averageWait: { minutes: number | null; samples: number } | null;
-        approvalsWaiting: number | null;
         cashYesterday: { status: string; text: string; href: string } | null;
     } | null;
     branchWatch: {
@@ -84,7 +83,8 @@ const redZone = computed(() => {
 const dayTiles = computed(() => {
     const t: Array<{ key: string; label: string; value: number }> = [];
 
-    if (props.waiting) {
+    // The approvals count is shown once, in Approvals on your desk; the strip only carries it when that card is not.
+    if (props.waiting && !props.desk) {
         t.push({
             key: 'approvals',
             label: 'Waiting for my approval',
@@ -151,16 +151,6 @@ const branchTiles = computed(() => {
                     ? 'Not enough calls yet today'
                     : null,
             href: null,
-        });
-    }
-
-    if (b.approvalsWaiting !== null) {
-        t.push({
-            key: 'approvals',
-            label: 'Waiting for my approval',
-            value: String(b.approvalsWaiting),
-            note: null,
-            href: '/approvals',
         });
     }
 
@@ -370,6 +360,11 @@ const greetingText = computed(() =>
                         </Link>
                     </li>
                 </ul>
+                <Link
+                    href="/approvals"
+                    class="mt-2 inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:h-9"
+                    >Open Approvals &amp; tasks</Link
+                >
             </section>
 
             <section
@@ -412,7 +407,7 @@ const greetingText = computed(() =>
             />
 
             <section
-                v-if="waiting"
+                v-if="waiting && !desk"
                 class="space-card shadow-card"
                 aria-labelledby="day-waiting"
                 data-test="my-day-waiting"

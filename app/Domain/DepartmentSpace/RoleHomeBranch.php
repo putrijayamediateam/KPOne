@@ -3,7 +3,6 @@
 namespace App\Domain\DepartmentSpace;
 
 use App\Domain\Access\BranchAccessService;
-use App\Domain\Approvals\ApprovalInbox;
 use App\Domain\HR\Roster\Services\RosterOnDuty;
 use App\Domain\Queue\Services\QueueWaitStatsService;
 use App\Domain\Visit\Billing\Services\CashClosingService;
@@ -22,7 +21,6 @@ final class RoleHomeBranch
     public function __construct(
         private BranchAccessService $branches,
         private QueueWaitStatsService $waits,
-        private ApprovalInbox $inbox,
         private CashClosingService $closings,
         private PharmacySpace $pharmacy,
         private FrontDeskSpace $frontDesk,
@@ -30,7 +28,7 @@ final class RoleHomeBranch
     ) {}
 
     /**
-     * @return array{branchName: string, patientsToday: array{today: int, lastWeek: int, href: string}|null, averageWait: array{minutes: int|null, samples: int}|null, approvalsWaiting: int|null, cashYesterday: array{status: string, text: string, href: string}|null}|null
+     * @return array{branchName: string, patientsToday: array{today: int, lastWeek: int, href: string}|null, averageWait: array{minutes: int|null, samples: int}|null, cashYesterday: array{status: string, text: string, href: string}|null}|null
      */
     public function today(User $actor): ?array
     {
@@ -38,13 +36,11 @@ final class RoleHomeBranch
         if ($branch === null) {
             return null;
         }
-        $summary = $this->inbox->summary($actor);
 
         return [
             'branchName' => $branch->name,
             'patientsToday' => $this->patients($actor),
             'averageWait' => $this->averageWait($actor, $branch->id),
-            'approvalsWaiting' => $summary['showNumber'] ? $summary['total'] : null,
             'cashYesterday' => $this->cashYesterday($actor),
         ];
     }

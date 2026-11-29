@@ -36,7 +36,6 @@ test('each branch tile and watch row is built from a figure the server already c
     for (const key of [
         'patientsToday',
         'averageWait',
-        'approvalsWaiting',
         'cashYesterday',
         'lowStock',
         'staffOnShift',
@@ -44,4 +43,16 @@ test('each branch tile and watch row is built from a figure the server already c
     ]) {
         assert.ok(page.includes(key), `${key} is read`);
     }
+});
+
+test('the approvals count is shown once: the strip tile and Waiting for me give way to the desk, and the branch card has no approvals tile', () => {
+    assert.doesNotMatch(page, /approvalsWaiting/);
+    assert.match(page, /if \(props\.waiting && !props\.desk\)/);
+    assert.match(page, /v-if="waiting && !desk"/);
+    const desk = page.slice(
+        page.indexOf('id="day-desk"'),
+        page.indexOf('id="day-watch"'),
+    );
+    assert.match(desk, /href="\/approvals"/);
+    assert.match(desk, /Open Approvals &amp; tasks/);
 });

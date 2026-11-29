@@ -58,7 +58,7 @@ class RoleHomeBranchTest extends VisitTestCase
         $this->assertNull($today['patientsToday']);
         $this->assertNull($today['averageWait']);
         $this->assertNull($today['cashYesterday']);
-        $this->assertNull($today['approvalsWaiting']);
+        $this->assertArrayNotHasKey('approvalsWaiting', $today, 'the approvals count lives only in Approvals on your desk');
         $this->assertSame(['lowStock' => null, 'staffOnShift' => null, 'notReady' => null], $home->watch($marketing));
     }
 
