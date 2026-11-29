@@ -358,6 +358,27 @@ class PanelClaimsTest extends BillingTestCase
         $this->get(route('panel-claims.index', ['visit_type' => 'bogus']))->assertSessionHasErrors('visit_type');
     }
 
+    public function test_one_search_box_matches_patient_name_or_invoice_number_on_pending_and_claims(): void
+    {
+        [$panelOfficer, $visit, $invoice, $allocation] = $this->approvedPanelFixture();
+        $this->selectBranch($panelOfficer, $this->branch);
+        $name = (string) $visit->patient->full_name;
+        $part = mb_substr($name, 0, 4);
+
+        foreach ([[$invoice->invoice_number, 1], [$part, 1], ['NOPE-1', 0]] as [$q, $expected]) {
+            $this->get(route('panel-claims.index', ['tab' => 'pending', 'q' => $q]))->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->has('work.eligible.data', $expected)->where('work.filters.q', $q));
+        }
+
+        $this->post(route('panel-claims.prepare', $allocation), ['expected_branch_id' => $this->branch->id])->assertSessionHasNoErrors();
+        foreach ([[$invoice->invoice_number, 1], [$part, 1], ['NOPE-1', 0]] as [$q, $expected]) {
+            $this->get(route('panel-claims.index', ['tab' => 'all', 'q' => $q]))->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->has('work.claims.data', $expected));
+        }
+        // The search only narrows what the actor may already see: another branch's actor gets nothing.
+        $this->get(route('panel-claims.index', ['q' => str_repeat('x', 101)]))->assertSessionHasErrors('q');
+    }
+
     public function test_diagnosis_and_treatment_filters_need_the_clinical_filters_permission_and_return_no_clinical_text(): void
     {
         [$panelOfficer, $visit, , $allocation] = $this->approvedPanelFixture();

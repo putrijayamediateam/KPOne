@@ -54,6 +54,7 @@ type Props = {
             amountMax: string;
             invoiceNo: string;
             name: string;
+            q: string;
             doctor: string;
             visitType: string;
             visitFrom: string;
@@ -165,6 +166,7 @@ const draft = reactive({
     amountMax: props.work.filters.amountMax,
     invoiceNo: props.work.filters.invoiceNo,
     name: props.work.filters.name,
+    q: props.work.filters.q,
     doctor: props.work.filters.doctor,
     visitType: props.work.filters.visitType,
     visitFrom: props.work.filters.visitFrom,
@@ -219,6 +221,7 @@ const filtersActive = computed(() =>
         draft.amountMax,
         draft.invoiceNo,
         draft.name,
+        draft.q,
         draft.doctor,
         draft.visitType,
         draft.visitFrom,
@@ -245,6 +248,7 @@ const query = (overrides: Record<string, string | number | null> = {}) => {
         amount_max: draft.amountMax,
         invoice_no: draft.invoiceNo,
         name: draft.name,
+        q: draft.q,
         doctor: draft.doctor,
         visit_type: draft.visitType,
         visit_from: draft.visitFrom,
@@ -327,6 +331,7 @@ const resetFilters = () => {
     draft.amountMax = '';
     draft.invoiceNo = '';
     draft.name = '';
+    draft.q = '';
     draft.doctor = '';
     draft.visitType = '';
     draft.visitFrom = '';
@@ -671,6 +676,25 @@ const visitTypeLabel = (value: string) =>
                         />
                     </span>
                 </template>
+                <form
+                    role="search"
+                    class="min-w-0"
+                    @submit.prevent="
+                        go({ claims_page: null, allocations_page: null })
+                    "
+                >
+                    <label class="sr-only" for="claims-search"
+                        >Search claim, invoice or patient</label
+                    >
+                    <input
+                        id="claims-search"
+                        v-model="draft.q"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Search claim, invoice or patient"
+                        class="h-11 w-64 max-w-full rounded-full border border-input bg-field-fill px-4 text-sm lg:h-9"
+                    />
+                </form>
                 <OperationalSelect
                     :model-value="work.filters.range"
                     :options="rangeOptions"

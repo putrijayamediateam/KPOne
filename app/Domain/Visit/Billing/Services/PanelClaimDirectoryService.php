@@ -112,6 +112,7 @@ final class PanelClaimDirectoryService
                     'amountMax' => (string) ($filters['amount_max'] ?? ''),
                     'invoiceNo' => (string) ($filters['invoice_no'] ?? ''),
                     'name' => (string) ($filters['name'] ?? ''),
+                    'q' => (string) ($filters['q'] ?? ''),
                     'doctor' => (string) ($filters['doctor'] ?? ''),
                     'visitType' => (string) ($filters['visit_type'] ?? ''),
                     'visitFrom' => (string) ($filters['visit_from'] ?? ''),
@@ -224,6 +225,14 @@ final class PanelClaimDirectoryService
         }
         if (($filters['name'] ?? '') !== '') {
             $query->whereRaw('lower(p.full_name) like ?', [$this->likeTerm((string) $filters['name'])]);
+        }
+        // One search across patient name and invoice number (claim list header search).
+        if (trim((string) ($filters['q'] ?? '')) !== '') {
+            $term = trim((string) $filters['q']);
+            $query->where(function ($group) use ($term): void {
+                $group->whereRaw('lower(p.full_name) like ?', [$this->likeTerm($term)])
+                    ->orWhere('i.invoice_number', $term);
+            });
         }
         if (($filters['doctor'] ?? '') !== '') {
             $query->whereRaw('lower(d.name) like ?', [$this->likeTerm((string) $filters['doctor'])]);
@@ -399,6 +408,17 @@ final class PanelClaimDirectoryService
         }
         if (($filters['name'] ?? '') !== '') {
             $query->whereRaw('lower(patient_name_snapshot) like ?', [$this->likeTerm((string) $filters['name'])]);
+        }
+        // One search across patient name, invoice number and claim number (claim list header search).
+        if (trim((string) ($filters['q'] ?? '')) !== '') {
+            $term = trim((string) $filters['q']);
+            $query->where(function ($group) use ($term): void {
+                $group->whereRaw('lower(patient_name_snapshot) like ?', [$this->likeTerm($term)])
+                    ->orWhere('invoice_number', $term);
+                if (preg_match('/^\d{1,12}$/', $term) === 1) {
+                    $group->orWhere('id', (int) $term);
+                }
+            });
         }
         if (($filters['amount_min'] ?? '') !== '') {
             $query->where('claim_amount_sen', '>=', (int) round(((float) $filters['amount_min']) * 100));
