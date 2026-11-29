@@ -65,7 +65,14 @@ const props = defineProps<{
     approvals: { total: number; href: string | null } | null;
 }>();
 
-const firstName = computed(() => props.name.split(' ')[0] ?? '');
+const firstName = computed(
+    () =>
+        props.name
+            .split(' ')
+            .find(
+                (w) => !/^(dr|dr\.|dato'?|datin|tan|sri|encik|puan)$/i.test(w),
+            ) ?? props.name,
+);
 const now = ref(new Date());
 let timer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
@@ -1102,7 +1109,7 @@ const shownCards = computed(() =>
         font-size: 24px;
     }
     .dov-hero-v {
-        font-size: 44px;
+        font-size: 38px;
     }
 }
 .dov-card {
