@@ -1,0 +1,6 @@
+completed-ca-1440-light: overflow 0px; buttons Print current labels@56,765 / Return to Registration@56,926 / Continue to Billing@56,1105; errors none
+completed-ca-1440-dark: overflow 0px; buttons Print current labels@56,765 / Return to Registration@56,926 / Continue to Billing@56,1105; errors none
+completed-ca-390-light: overflow 0px; buttons Print current labels@249,171 / Return to Registration@301,16 / Continue to Billing@249,16; errors none
+completed-doctor-view-1440-light: overflow 0px; buttons View labels@24,946 / Back to Registration@24,1074; errors none
+completed-doctor-view-1440-dark: overflow 0px; buttons View labels@24,946 / Back to Registration@24,1074; errors none
+completed-doctor-view-390-light: overflow 0px; buttons View labels@201,16 / Back to Registration@201,144; errors none

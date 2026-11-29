@@ -62,3 +62,10 @@ Signed in as a synthetic CA Supervisor on the task database `kpone_cl3_shots`. S
 1440 dark and 390 light. One switch, no horizontal overflow, no page errors. Layout only: the card gets the
 shared shadow and centres the switch from `sm`; the demo's "Last changed" row, "who can change it" note and
 link are new wording and data, so they are not built in Stage 3.
+
+## Completed follow-up (`fix/cl3-dispensary-completed-polish`)
+
+The coordinator's three points on the Completed page, shot on `kpone_cl3_shots` as a synthetic CA and the doctor
+(view only). Shots in `completed-polish/`. `measurements.txt` records each header button's position. At 390,
+Continue to Billing is first (top 249, left 16), the KPV number wraps as a whole, and the Completed chip has a dot.
+At 1440 the order is unchanged. No overflow and no page errors.
