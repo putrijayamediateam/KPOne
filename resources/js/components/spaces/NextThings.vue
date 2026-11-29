@@ -21,6 +21,8 @@ export type NextThing = {
         zone: 'red' | 'yellow' | 'green' | null;
         triaged: boolean;
     } | null;
+    // Their priority, shown once as a chip (never in the title).
+    urgent?: boolean;
 };
 export type NextBlock = {
     live: Record<string, number> | null;
@@ -83,6 +85,17 @@ const zoneDot = (zone: 'red' | 'yellow' | 'green') =>
     ({ red: 'bg-destructive', yellow: 'bg-warning', green: 'bg-success' })[
         zone
     ];
+// A patient already listed under "Waiting ... longest first" is not repeated in Your next things (same names, same minutes twice).
+const nextRows = computed(() => {
+    const shown = new Set(waitingLongest.value.map((t) => t.href));
+
+    return block.value.things.filter((t) => !shown.has(t.href));
+});
+const showNext = computed(
+    () =>
+        (block.value.things.length > 0 || strip.value.length > 0) &&
+        (nextRows.value.length > 0 || block.value.things.length === 0),
+);
 const more = computed(
     () => block.value.thingsTotal - block.value.things.length,
 );
@@ -161,34 +174,40 @@ onBeforeUnmount(() => {
                                     }}</span>
                                 </span>
                             </span>
-                            <!-- The triage zone, dot plus word (never colour alone), for the doctor's own waiting patients. -->
-                            <span
-                                v-if="t.triage?.triaged"
-                                class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium"
-                                data-test="waiting-zone"
-                                ><span
-                                    v-if="t.triage.zone"
-                                    aria-hidden="true"
-                                    class="size-2 shrink-0 rounded-full"
-                                    :class="zoneDot(t.triage.zone)"
-                                />{{ zoneWord(t.triage.zone) }}</span
-                            >
-                            <span
-                                v-else-if="t.triage"
-                                class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground"
-                                data-test="waiting-no-triage"
-                                >No triage yet</span
-                            >
-                            <StatusBadge
-                                v-if="t.tone !== 'plain'"
-                                :status="t.tone"
-                                :label="
-                                    t.tone === 'red'
-                                        ? 'Overdue'
-                                        : 'Waiting long'
-                                "
-                                :tone="t.tone === 'red' ? 'danger' : 'warning'"
-                            />
+                            <span class="day-chips"
+                                ><!-- The triage zone, dot plus word (never colour alone), for the doctor's own waiting patients. -->
+                                <span
+                                    v-if="t.triage?.triaged"
+                                    class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium"
+                                    data-test="waiting-zone"
+                                    ><span
+                                        v-if="t.triage.zone"
+                                        aria-hidden="true"
+                                        class="size-2 shrink-0 rounded-full"
+                                        :class="zoneDot(t.triage.zone)"
+                                    />{{ zoneWord(t.triage.zone) }}</span
+                                >
+                                <span
+                                    v-else-if="t.triage"
+                                    class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                                    data-test="waiting-no-triage"
+                                    >No triage yet</span
+                                >
+                                <StatusBadge
+                                    v-if="t.tone !== 'plain'"
+                                    :status="t.tone"
+                                    :label="
+                                        t.urgent
+                                            ? 'Urgent'
+                                            : t.tone === 'red'
+                                              ? 'Overdue'
+                                              : 'Waiting long'
+                                    "
+                                    :tone="
+                                        t.tone === 'red' ? 'danger' : 'warning'
+                                    "
+                                />
+                            </span>
                             <ChevronRight
                                 class="space-chevron"
                                 aria-hidden="true"
@@ -200,7 +219,7 @@ onBeforeUnmount(() => {
         </section>
 
         <section
-            v-if="block.things.length || strip.length"
+            v-if="showNext"
             class="space-card shadow-card"
             aria-labelledby="day-next"
             data-test="my-day-next"
@@ -215,7 +234,7 @@ onBeforeUnmount(() => {
             </p>
             <ul v-else class="space-list">
                 <li
-                    v-for="(t, i) in block.things"
+                    v-for="(t, i) in nextRows"
                     :key="`${t.kind}-${i}-${t.href}`"
                 >
                     <Link :href="t.href" class="space-row" data-test="next-row">
@@ -239,7 +258,7 @@ onBeforeUnmount(() => {
                             v-else-if="t.tone !== 'plain'"
                             :status="t.tone"
                             :label="
-                                t.title.startsWith('Urgent')
+                                t.urgent
                                     ? 'Urgent'
                                     : t.tone === 'red'
                                       ? 'Overdue'

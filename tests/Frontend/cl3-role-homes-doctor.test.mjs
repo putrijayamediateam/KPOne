@@ -33,3 +33,30 @@ test('the hero shows My room today and MMC verified only when the server sent th
     assert.match(only, /'room'/);
     assert.match(only, /'mmc'/);
 });
+
+test('Daniel on #1478: a patient is not repeated, the chips share a line and the priority is shown once', () => {
+    const next = readFileSync(
+        'resources/js/components/spaces/NextThings.vue',
+        'utf8',
+    );
+    const day = readFileSync('resources/js/pages/MyDay/Index.vue', 'utf8');
+    const css = readFileSync('resources/css/space-shell-layout.css', 'utf8');
+    // Your next things leaves out what the waiting list already shows, and hides itself when nothing else is left.
+    assert.match(next, /const nextRows = computed/);
+    assert.match(next, /v-for="\(t, i\) in nextRows"/);
+    assert.match(
+        next,
+        /nextRows\.value\.length > 0 \|\| block\.value\.things\.length === 0/,
+    );
+    // No separate Next things tile.
+    assert.doesNotMatch(day, /label: 'Next things'/);
+    // Zone and wait chips are one group, on one line.
+    assert.match(next, /<span class="day-chips"/);
+    assert.match(
+        css,
+        /\.day-chips \{\s*display: inline-flex;\s*flex-wrap: wrap/,
+    );
+    // The priority is a chip from the flag, not a word in the title.
+    assert.match(next, /t\.urgent/);
+    assert.doesNotMatch(next, /startsWith\('Urgent'\)/);
+});

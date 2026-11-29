@@ -27,6 +27,9 @@ final class RoleHomeDoctorTest extends TriageTestCase
         $consult = $things->firstWhere('kind', 'consult');
         $this->assertNotNull($consult, 'the doctor sees their own waiting patient');
         $this->assertSame(['zone' => 'green', 'triaged' => true], $consult['triage']);
+        $this->assertFalse($consult['urgent']);
+        $this->assertStringNotContainsString('Waiting', $consult['title'], 'the priority and the wait are chips and detail, not words in the title');
+        $this->assertStringNotContainsString('Urgent', $consult['title']);
         $this->assertStringNotContainsString('temperature', json_encode($consult), 'only the zone word leaves, never a reading');
 
         $this->selectBranch($ca, $visit->branch);
