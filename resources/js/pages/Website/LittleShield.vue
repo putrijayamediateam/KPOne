@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import LittleShieldDraftPreview from '@/components/website/LittleShieldDraftPreview.vue';
 import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
+import { formatDateTime } from '@/lib/presentation';
 import type {
     LittlePage,
     LittleContent,
@@ -607,7 +608,8 @@ const inputClass =
                     class="h-auto w-full justify-start text-left whitespace-normal"
                     @click="selected = revision"
                     >{{ revision.language.toUpperCase() }} · revision
-                    {{ revision.number }} · {{ revision.createdAt }} UTC</Button
+                    {{ revision.number }} ·
+                    {{ formatDateTime(revision.createdAt) }}</Button
                 >
                 <nav class="flex flex-wrap gap-3 text-sm">
                     <Link
