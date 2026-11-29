@@ -410,6 +410,48 @@ const differences = computed(() =>
                         releasing their hold.
                     </p>
                 </div>
+                <!-- CL3 (demo "Who does what"): the rules GovernedStockService and its permissions enforce. -->
+                <section
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="who-does-what-heading"
+                    data-testid="who-does-what"
+                >
+                    <h2
+                        id="who-does-what-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Who does what
+                    </h2>
+                    <ul class="space-y-1.5 text-[12.5px] text-muted-foreground">
+                        <li v-if="stock.mode === 'count'">
+                            Count and recount: a CA Supervisor or Store Admin.
+                            The recount is by someone other than the first
+                            counter.
+                        </li>
+                        <li v-else>Propose a write-off: a CA Supervisor.</li>
+                        <li>
+                            Approve: a CA Supervisor, Finance Officer or
+                            Director who did not propose, count or recount the
+                            case, or report a difference on it.
+                        </li>
+                    </ul>
+                </section>
+                <section
+                    v-if="stock.cases.rows.some((row) => row.canApprove)"
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="when-you-approve-heading"
+                >
+                    <h2
+                        id="when-you-approve-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        When you approve
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Approval posts the stock movement at once. The original
+                        evidence is never edited.
+                    </p>
+                </section>
                 <section
                     v-if="differences.length"
                     class="space-y-2 rounded-xl bg-card p-4 shadow-card"
