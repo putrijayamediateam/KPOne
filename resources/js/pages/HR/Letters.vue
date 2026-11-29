@@ -3,6 +3,7 @@
 // Manager). Letters are printed and signed by hand; nothing is sent by email or message.
 import { Head, Link } from '@inertiajs/vue3';
 import { Ellipsis } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -75,6 +76,16 @@ const {
     sendRetire,
     textareaClass,
 } = useLettersPage(props);
+
+// Clean Look: issued letters are a list with one letter open beside it. Selection is browser-only; Open, Record given,
+// Replace and Void use the same routes and dialogs. When the chosen letter is gone, the first one opens.
+const selectedIssuedId = ref<string | number | null>(null);
+const selectedIssuedList = computed(() => {
+    const rows = props.letters.issued;
+    const chosen = rows.find((m) => m.id === selectedIssuedId.value) ?? rows[0];
+
+    return chosen ? [chosen] : [];
+});
 </script>
 
 <template>
@@ -214,139 +225,181 @@ const {
                 title="No letters issued yet."
                 description="Add a template, then issue a letter to a staff file."
             />
-            <ul v-else class="flex flex-col divide-y rounded-xl border bg-card">
-                <li
-                    v-for="letter in letters.issued"
-                    :key="letter.id"
-                    class="flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:justify-between"
-                    data-test="issued-letter"
+            <div
+                v-else
+                class="grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)] lg:items-start"
+            >
+                <ul
+                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    data-test="issued-list"
+                    aria-label="Issued letters"
                 >
-                    <div class="min-w-0">
-                        <!-- The badge sits on the title row, so the buttons fit one line at 390 px (Daniel). -->
-                        <div
-                            class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                    <li v-for="m in letters.issued" :key="m.id">
+                        <button
+                            type="button"
+                            class="flex min-h-14 w-full items-center justify-between gap-3 rounded-[10px] px-3 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedIssuedList[0]?.id === m.id
+                                    ? 'bg-primary/10'
+                                    : ''
+                            "
+                            :aria-pressed="selectedIssuedList[0]?.id === m.id"
+                            @click="selectedIssuedId = m.id"
                         >
-                            <p class="font-medium break-words">
-                                {{ letter.recipient }} · {{ letter.title }}
-                            </p>
-                            <StatusBadge
-                                v-if="letter.status !== 'current'"
-                                :status="letter.status"
-                                :label="statusLabel[letter.status]"
-                                tone="neutral"
-                            />
-                            <!-- The current state in words (Daniel): given or still to give. -->
-                            <StatusBadge
-                                v-else
-                                :status="letter.givenOn ? 'given' : 'waiting'"
-                                :label="
-                                    letter.givenOn
-                                        ? 'Given'
-                                        : 'Waiting to be given'
-                                "
-                                :tone="letter.givenOn ? 'success' : 'neutral'"
-                                data-test="letter-given-state"
-                            />
-                        </div>
-                        <p class="text-sm text-muted-foreground">
-                            {{ letter.reference }} · {{ letter.typeLabel }} ·
-                            {{ letter.language }} · issued
-                            {{ letter.issuedOn }} by {{ letter.issuedBy
-                            }}<template v-if="letter.givenOn">
-                                · given {{ letter.givenOn }}</template
-                            ><template v-if="letter.voidReason">
-                                · void ({{ letter.voidReason }})</template
-                            ><template v-if="letter.replacedBy">
-                                · replaced by {{ letter.replacedBy }}</template
-                            >
-                        </p>
-                        <p
-                            v-if="letter.refusal"
-                            class="text-sm text-muted-foreground"
-                        >
-                            {{ letter.refusal }}
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <template v-if="!letter.refusal">
-                            <Button
-                                as-child
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                            >
-                                <Link
-                                    :href="letterUrl(letter.id)"
-                                    :aria-label="`Open ${letter.reference}`"
-                                    >Open</Link
+                            <span class="flex min-w-0 flex-col">
+                                <span class="truncate text-sm font-medium">{{
+                                    m.reference
+                                }}</span>
+                                <span
+                                    class="truncate text-[12.5px] text-muted-foreground"
+                                    >{{ m.recipient }} · {{ m.title }}</span
                                 >
-                            </Button>
-                            <template v-if="letter.status === 'current'">
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <ul class="flex min-w-0 flex-col rounded-xl border bg-card">
+                    <li
+                        v-for="letter in selectedIssuedList"
+                        :key="letter.id"
+                        class="flex flex-col gap-2 px-4 py-3 lg:flex-row lg:items-center lg:justify-between"
+                        data-test="issued-letter"
+                    >
+                        <div class="min-w-0">
+                            <!-- The badge sits on the title row, so the buttons fit one line at 390 px (Daniel). -->
+                            <div
+                                class="flex flex-wrap items-center gap-x-2 gap-y-1"
+                            >
+                                <p class="font-medium break-words">
+                                    {{ letter.recipient }} · {{ letter.title }}
+                                </p>
+                                <StatusBadge
+                                    v-if="letter.status !== 'current'"
+                                    :status="letter.status"
+                                    :label="statusLabel[letter.status]"
+                                    tone="neutral"
+                                />
+                                <!-- The current state in words (Daniel): given or still to give. -->
+                                <StatusBadge
+                                    v-else
+                                    :status="
+                                        letter.givenOn ? 'given' : 'waiting'
+                                    "
+                                    :label="
+                                        letter.givenOn
+                                            ? 'Given'
+                                            : 'Waiting to be given'
+                                    "
+                                    :tone="
+                                        letter.givenOn ? 'success' : 'neutral'
+                                    "
+                                    data-test="letter-given-state"
+                                />
+                            </div>
+                            <p class="text-sm text-muted-foreground">
+                                {{ letter.reference }} ·
+                                {{ letter.typeLabel }} · {{ letter.language }} ·
+                                issued {{ letter.issuedOn }} by
+                                {{ letter.issuedBy
+                                }}<template v-if="letter.givenOn">
+                                    · given {{ letter.givenOn }}</template
+                                ><template v-if="letter.voidReason">
+                                    · void ({{ letter.voidReason }})</template
+                                ><template v-if="letter.replacedBy">
+                                    · replaced by
+                                    {{ letter.replacedBy }}</template
+                                >
+                            </p>
+                            <p
+                                v-if="letter.refusal"
+                                class="text-sm text-muted-foreground"
+                            >
+                                {{ letter.refusal }}
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <template v-if="!letter.refusal">
                                 <Button
-                                    v-if="!letter.givenOn"
+                                    as-child
                                     variant="outline"
                                     class="max-lg:min-h-11"
-                                    :aria-label="`Record when ${letter.reference} was given`"
-                                    data-test="letter-given"
-                                    @click="askGiven(letter)"
-                                    >Record given</Button
                                 >
-                                <!-- From 1024 px: Replace and Void as buttons; below, in a "…" menu (Daniel). -->
-                                <Button
-                                    variant="outline"
-                                    class="hidden lg:inline-flex"
-                                    :disabled="!activeTemplates.length"
-                                    :aria-label="`Replace ${letter.reference}`"
-                                    data-test="letter-replace"
-                                    @click="startIssue(letter)"
-                                    >Replace</Button
-                                >
-                                <Button
-                                    variant="outline"
-                                    class="hidden text-destructive lg:inline-flex"
-                                    :aria-label="`Void ${letter.reference}`"
-                                    data-test="letter-void"
-                                    @click="askVoid(letter)"
-                                    >Void</Button
-                                >
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button
-                                            variant="outline"
-                                            size="icon"
-                                            class="min-h-11 min-w-11 lg:hidden"
-                                            :aria-label="`More actions for ${letter.reference}`"
-                                            data-test="letter-menu"
-                                        >
-                                            <Ellipsis
-                                                class="size-4"
-                                                aria-hidden="true"
-                                            />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent
-                                        align="end"
-                                        class="w-48"
+                                    <Link
+                                        :href="letterUrl(letter.id)"
+                                        :aria-label="`Open ${letter.reference}`"
+                                        >Open</Link
                                     >
-                                        <DropdownMenuItem
-                                            class="min-h-11"
-                                            :disabled="!activeTemplates.length"
-                                            @select="startIssue(letter)"
-                                            >Replace</DropdownMenuItem
+                                </Button>
+                                <template v-if="letter.status === 'current'">
+                                    <Button
+                                        v-if="!letter.givenOn"
+                                        variant="outline"
+                                        class="max-lg:min-h-11"
+                                        :aria-label="`Record when ${letter.reference} was given`"
+                                        data-test="letter-given"
+                                        @click="askGiven(letter)"
+                                        >Record given</Button
+                                    >
+                                    <!-- From 1024 px: Replace and Void as buttons; below, in a "…" menu (Daniel). -->
+                                    <Button
+                                        variant="outline"
+                                        class="hidden lg:inline-flex"
+                                        :disabled="!activeTemplates.length"
+                                        :aria-label="`Replace ${letter.reference}`"
+                                        data-test="letter-replace"
+                                        @click="startIssue(letter)"
+                                        >Replace</Button
+                                    >
+                                    <Button
+                                        variant="outline"
+                                        class="hidden lg:inline-flex"
+                                        :aria-label="`Void ${letter.reference}`"
+                                        data-test="letter-void"
+                                        @click="askVoid(letter)"
+                                        >Void</Button
+                                    >
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger as-child>
+                                            <Button
+                                                variant="outline"
+                                                size="icon"
+                                                class="min-h-11 min-w-11 lg:hidden"
+                                                :aria-label="`More actions for ${letter.reference}`"
+                                                data-test="letter-menu"
+                                            >
+                                                <Ellipsis
+                                                    class="size-4"
+                                                    aria-hidden="true"
+                                                />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent
+                                            align="end"
+                                            class="w-48"
                                         >
-                                        <DropdownMenuItem
-                                            class="min-h-11"
-                                            variant="destructive"
-                                            data-test="letter-menu-void"
-                                            @select="askVoid(letter)"
-                                            >Void</DropdownMenuItem
-                                        >
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                            <DropdownMenuItem
+                                                class="min-h-11"
+                                                :disabled="
+                                                    !activeTemplates.length
+                                                "
+                                                @select="startIssue(letter)"
+                                                >Replace</DropdownMenuItem
+                                            >
+                                            <DropdownMenuItem
+                                                class="min-h-11"
+                                                variant="destructive"
+                                                data-test="letter-menu-void"
+                                                @select="askVoid(letter)"
+                                                >Void</DropdownMenuItem
+                                            >
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </template>
                             </template>
-                        </template>
-                    </div>
-                </li>
-            </ul>
+                        </div>
+                    </li>
+                </ul>
+            </div>
         </section>
 
         <!-- Templates (Director, HR Manager) -->
