@@ -145,7 +145,6 @@ const tabs = computed<
 ]);
 const live = ref(props.snapshot);
 // Demo MyQueue (own scope only): metric tiles and the "Helpful information" aside. Display only.
-const showHelpfulInfo = ref(true);
 const myQueueMetrics = computed(() =>
     tabs.value
         .filter((tab) => tab.value !== 'all')
@@ -155,6 +154,14 @@ const myQueueMetrics = computed(() =>
             count: tab.count ?? 0,
         })),
 );
+const helpfulInfoProps = computed(() => ({
+    tabLabel:
+        tabs.value.find((tab) => tab.value === activeTab.value)?.label ?? '',
+    note: tabNotes[activeTab.value] ?? '',
+    glance: myQueueMetrics.value,
+    related: headerLinks.value,
+    tip: 'Red zone patients come first. Back from treatment means the MA has recorded the procedure; read it before completing.',
+}));
 const tabNotes: Record<string, string> = {
     all: 'Everything active at this branch: waiting, serving and held. Urgent first, then by arrival. Live, refreshes every 3 seconds.',
     waiting:
@@ -1077,6 +1084,11 @@ onBeforeUnmount(() => {
                 </section>
             </div>
 
+            <HelpfulInfoPanel
+                v-if="live.scope === 'own'"
+                class="order-last flex 2xl:hidden"
+                v-bind="helpfulInfoProps"
+            />
             <aside
                 v-if="
                     live.scope === 'branch' ||
@@ -1140,32 +1152,11 @@ onBeforeUnmount(() => {
                     v-if="live.scope === 'branch'"
                     :branch-id="live.branch.id"
                 />
-                <template v-if="live.scope === 'own'">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        class="self-end"
-                        :aria-expanded="showHelpfulInfo"
-                        @click="showHelpfulInfo = !showHelpfulInfo"
-                        >{{
-                            showHelpfulInfo
-                                ? 'Hide helpful info'
-                                : 'Show helpful info'
-                        }}</Button
-                    >
-                    <HelpfulInfoPanel
-                        v-if="showHelpfulInfo"
-                        :tab-label="
-                            tabs.find((tab) => tab.value === activeTab)
-                                ?.label ?? ''
-                        "
-                        :note="tabNotes[activeTab] ?? ''"
-                        :glance="myQueueMetrics"
-                        :related="headerLinks"
-                        tip="Red zone patients come first. Back from treatment means the MA has recorded the procedure; read it before completing."
-                    />
-                </template>
+                <HelpfulInfoPanel
+                    v-if="live.scope === 'own'"
+                    class="hidden 2xl:flex"
+                    v-bind="helpfulInfoProps"
+                />
             </aside>
         </div>
 
