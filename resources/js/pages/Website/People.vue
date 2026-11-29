@@ -223,7 +223,12 @@ const inputClass =
                             type="checkbox"
                         />Show archived</label
                     >
-                    <Button type="submit">Apply filters</Button>
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        class="w-full sm:w-auto"
+                        >Apply filters</Button
+                    >
                 </form>
                 <p
                     v-if="!people.items.length"
