@@ -143,4 +143,17 @@ class RoleHomeBranchTest extends VisitTestCase
         // A fresh account has no counted leave balance: the tile says so and offers no Apply.
         $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('today.tiles.leave.text', 'Not set up yet')->where('today.tiles.leave.action', null));
     }
+
+    public function test_my_day_carries_the_money_card_for_a_supervisor_and_not_for_marketing(): void
+    {
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p
+            ->where('branchMoney.cash.direction', 'none')->where('branchMoney.cash.text', 'No difference')
+            ->where('branchMoney.reorder.href', '/inventory/reorder-suggestions')
+            ->where('branchMoney.expiring.href', '/inventory/stock-review')->has('branchMoney.expiring.windowDays'));
+
+        $this->selectBranch($this->actor('marketing'));
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('branchMoney', null));
+    }
 }

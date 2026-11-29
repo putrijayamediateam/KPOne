@@ -54,6 +54,18 @@ const props = defineProps<{
         averageWait: { minutes: number | null; samples: number } | null;
         cashYesterday: { status: string; text: string; href: string } | null;
     } | null;
+    branchMoney: {
+        cash: {
+            month: string;
+            text: string;
+            direction: string;
+            days: number;
+            notCounted: number;
+            href: string;
+        } | null;
+        reorder: { count: number; href: string } | null;
+        expiring: { count: number; windowDays: number; href: string } | null;
+    } | null;
     branchWatch: {
         lowStock: { count: number; href: string } | null;
         staffOnShift: { count: number; href: string } | null;
@@ -179,6 +191,68 @@ const branchTiles = computed(() => {
     return t;
 });
 
+// "Branch money and targets": this month's cash difference, items below reorder level and batches expiring soon, each a link to its page.
+const moneyRows = computed(() => {
+    const m = props.branchMoney;
+    const rows: Array<{
+        key: string;
+        label: string;
+        value: string;
+        note: string | null;
+        tone: 'plain' | 'amber';
+        href: string;
+    }> = [];
+
+    if (!m) {
+        return rows;
+    }
+
+    if (m.cash) {
+        rows.push({
+            key: 'cash',
+            label: `Cash difference, ${m.cash.month}`,
+            value: m.cash.text,
+            note:
+                [
+                    m.cash.days > 0
+                        ? `${m.cash.days} day${m.cash.days === 1 ? '' : 's'} with a difference`
+                        : null,
+                    m.cash.notCounted > 0
+                        ? `${m.cash.notCounted} day${m.cash.notCounted === 1 ? '' : 's'} not counted`
+                        : null,
+                ]
+                    .filter(Boolean)
+                    .join(' · ') || null,
+            tone: m.cash.direction === 'short' ? 'amber' : 'plain',
+            href: m.cash.href,
+        });
+    }
+
+    if (m.reorder) {
+        rows.push({
+            key: 'reorder',
+            label: 'Items below reorder level',
+            value: String(m.reorder.count),
+            note: null,
+            tone: m.reorder.count > 0 ? 'amber' : 'plain',
+            href: m.reorder.href,
+        });
+    }
+
+    if (m.expiring) {
+        rows.push({
+            key: 'expiring',
+            label: `Batches expiring within ${m.expiring.windowDays} days`,
+            value: String(m.expiring.count),
+            note: null,
+            tone: m.expiring.count > 0 ? 'amber' : 'plain',
+            href: m.expiring.href,
+        });
+    }
+
+    return rows;
+});
+
 const watchRows = computed(() => {
     const w = props.branchWatch;
     const rows: Array<{
@@ -237,6 +311,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'waiting',
     'branchToday',
     'branchWatch',
+    'branchMoney',
     'desk',
     'forYou',
     'room',
@@ -437,6 +512,42 @@ const greetingText = computed(() =>
                                 "
                                 :tone="f.tone === 'red' ? 'danger' : 'warning'"
                             />
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="moneyRows.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-money"
+                data-test="day-branch-money"
+            >
+                <h2 id="day-money">Branch money and targets</h2>
+                <ul class="space-list">
+                    <li v-for="r in moneyRows" :key="r.key">
+                        <Link :href="r.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    r.label
+                                }}</span>
+                                <span v-if="r.note" class="space-row-sub">{{
+                                    r.note
+                                }}</span>
+                            </span>
+                            <span
+                                class="font-medium tabular-nums"
+                                :class="
+                                    r.tone === 'amber'
+                                        ? 'text-warning-strong'
+                                        : ''
+                                "
+                                >{{ r.value }}</span
+                            >
                             <ChevronRight
                                 class="size-4 shrink-0 text-muted-foreground"
                                 aria-hidden="true"

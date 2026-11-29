@@ -66,6 +66,7 @@ final class MyDayPage
             'forYou' => $this->forYou($actor, $me),
             'branchToday' => $this->branchHome->today($actor),
             'branchWatch' => $this->branchHome->watch($actor),
+            'branchMoney' => $this->branchHome->money($actor),
             'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
             'shortcuts' => $shortcuts,
