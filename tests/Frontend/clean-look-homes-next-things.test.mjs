@@ -41,7 +41,9 @@ test('Daniel 27 Nov: the branch shows once, in the date line', () => {
         read('resources/js/components/ui/page-header/PageHeader.vue'),
         /showBranchLine/,
     );
-    assert.match(day, /hide-branch/);
+    // CL3 role homes B: My day's as-of line is its own live line and never names the branch.
+    assert.match(day, /data-test="day-live-asof"/);
+    assert.doesNotMatch(day, /<p[^>]*day-live-asof[\s\S]*?branchName/);
 });
 
 test('Daniel 27 Nov: Clock in is the one filled blue pill, Add is an outline pill', () => {

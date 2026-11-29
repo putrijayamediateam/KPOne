@@ -92,4 +92,25 @@ class RoleHomeBranchTest extends VisitTestCase
         $this->assertNull($home->patients($tv));
         $this->assertNull($home->cashYesterday($tv));
     }
+
+    public function test_my_day_carries_hero_links_per_permission_and_a_for_you_list(): void
+    {
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p
+            ->where('heroLinks.0.title', 'Registration board')->where('heroLinks.0.href', '/registration')
+            ->where('heroLinks.1.title', 'Queue board')->where('heroLinks.1.href', '/queue')
+            ->has('forYou'));
+
+        $this->selectBranch($this->actor('marketing'));
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('heroLinks', [['title' => 'My attendance', 'href' => '/hr/attendance']])->where('forYou', []));
+    }
+
+    public function test_the_leave_tile_offers_apply_only_when_a_leave_balance_is_set_up(): void
+    {
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        // A fresh account has no counted leave balance: the tile says so and offers no Apply.
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('today.tiles.leave.text', 'Not set up yet')->where('today.tiles.leave.action', null));
+    }
 }

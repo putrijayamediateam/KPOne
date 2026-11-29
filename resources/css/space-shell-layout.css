@@ -1465,3 +1465,19 @@
         inset: -14px -6px;
     }
 }
+
+/* CL3 role homes B: the arrow on a hero pill and the "Apply" word on the leave tile. */
+.space-shell[data-classic-frame] .day-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.space-shell[data-classic-frame] .day-pill-arrow {
+    width: 14px;
+    height: 14px;
+    flex: none;
+}
+.space-shell .me-tile-action {
+    color: var(--link, var(--primary));
+    font-weight: 500;
+}

@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ChevronRight } from '@lucide/vue';
+import { ArrowRight, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
 import MeHome from '@/components/spaces/MeHome.vue';
 import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
-import SpaceAsOf from '@/components/spaces/SpaceAsOf.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { useLiveRefresh } from '@/composables/useLiveRefresh';
 import { greetingFor, hourFromAsOf, hourInZone } from '@/lib/greeting';
 
 type Ring = InstanceType<typeof MeHome>['$props']['ring'];
@@ -37,6 +37,13 @@ const props = defineProps<{
         areas: Array<{ area: string; count: number }>;
     } | null;
     next: NextBlock;
+    heroLinks: Array<{ title: string; href: string }>;
+    forYou: Array<{
+        kind: string;
+        title: string;
+        detail: string;
+        href: string;
+    }>;
     branchToday: {
         branchName: string;
         patientsToday: { today: number; lastWeek: number; href: string } | null;
@@ -216,7 +223,19 @@ const watchRows = computed(() => {
 });
 
 // Three quick links for the hero, from the shortcuts the page already has.
-const quickLinks = computed(() => props.shortcuts.slice(0, 3));
+const quickLinks = computed(() =>
+    props.heroLinks.length ? props.heroLinks : props.shortcuts.slice(0, 3),
+);
+
+// Live refresh about every 10 seconds, only the figures; the next-things list keeps its own poll.
+const { notice: liveNotice } = useLiveRefresh([
+    'today',
+    'waiting',
+    'branchToday',
+    'branchWatch',
+    'desk',
+    'forYou',
+]);
 
 const greetingText = computed(() =>
     greetingFor(
@@ -277,8 +296,9 @@ const greetingText = computed(() =>
                         :key="l.href"
                         :href="l.href"
                         class="day-pill"
-                        >{{ l.title }}</Link
-                    >
+                        >{{ l.title
+                        }}<ArrowRight class="day-pill-arrow" aria-hidden="true"
+                    /></Link>
                 </nav>
             </section>
 
@@ -365,6 +385,33 @@ const greetingText = computed(() =>
                     class="mt-2 inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:h-9"
                     >Open Approvals &amp; tasks</Link
                 >
+            </section>
+
+            <section
+                v-if="forYou.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-foryou"
+                data-test="day-for-you"
+            >
+                <h2 id="day-foryou">For you</h2>
+                <ul class="space-list">
+                    <li v-for="f in forYou" :key="f.kind + f.title">
+                        <Link :href="f.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    f.title
+                                }}</span>
+                                <span class="space-row-sub">{{
+                                    f.detail
+                                }}</span>
+                            </span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
             </section>
 
             <section
@@ -456,13 +503,19 @@ const greetingText = computed(() =>
                     </li>
                 </ul>
             </section>
-            <SpaceAsOf
+            <p
                 v-if="today.branchName"
-                :branch-name="today.branchName"
-                :as-of="today.asOf"
-                hide-branch
-                only="today"
-            />
+                class="space-muted space-asof"
+                data-test="day-live-asof"
+            >
+                <span
+                    >As of {{ today.asOf
+                    }}<template v-if="!liveNotice">
+                        · updates about every 10 seconds</template
+                    ></span
+                >
+                <span v-if="liveNotice" role="status"> · {{ liveNotice }}</span>
+            </p>
 
             <section
                 v-if="shortcuts.length"

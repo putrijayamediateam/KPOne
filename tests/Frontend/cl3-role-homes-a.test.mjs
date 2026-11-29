@@ -56,3 +56,28 @@ test('the approvals count is shown once: the strip tile and Waiting for me give 
     assert.match(desk, /href="\/approvals"/);
     assert.match(desk, /Open Approvals &amp; tasks/);
 });
+
+const live = readFileSync('resources/js/composables/useLiveRefresh.ts', 'utf8');
+const meHome = readFileSync(
+    'resources/js/components/spaces/MeHome.vue',
+    'utf8',
+);
+
+test('role homes B: My day refreshes itself about every 10 seconds with the Registration board care', () => {
+    assert.match(page, /useLiveRefresh\(\[/);
+    assert.doesNotMatch(page, /<SpaceAsOf/);
+    assert.match(live, /PERIOD = 10_000/);
+    assert.match(live, /document\.hidden/);
+    assert.match(live, /role="menu"/);
+    assert.match(live, /input, textarea, select/);
+    assert.match(live, /Math\.min\(60_000/);
+    assert.match(live, /MAX_FAILURES = 3/);
+    assert.match(live, /Live refresh paused/);
+});
+
+test('role homes B: hero links with arrows, the For you card and the Apply word on the leave tile', () => {
+    assert.match(page, /props\.heroLinks\.length \? props\.heroLinks/);
+    assert.match(page, /day-pill-arrow/);
+    assert.match(page, /data-test="day-for-you"/);
+    assert.match(meHome, /data-test="me-tile-action"/);
+});

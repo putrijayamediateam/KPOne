@@ -40,7 +40,12 @@ type Week = {
     summary: string;
 };
 
-type Tile = { title: string; text: string; href: string } | null;
+type Tile = {
+    title: string;
+    text: string;
+    href: string;
+    action?: { label: string; href: string } | null;
+} | null;
 
 const props = defineProps<{
     greeting: { text: string; date: string } | null;
@@ -383,6 +388,12 @@ const tileList = computed(() =>
                                 ? 'Open attendance'
                                 : t.text
                         }}</span>
+                        <span
+                            v-if="t.action"
+                            class="me-tile-action"
+                            data-test="me-tile-action"
+                            >{{ t.action.label }}</span
+                        >
                     </span>
                 </Link>
             </li>

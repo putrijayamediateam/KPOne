@@ -54,6 +54,8 @@ final class MyDayPage
             ],
             'waiting' => $this->waiting($actor),
             'next' => $this->nextThings->for($actor),
+            'heroLinks' => $this->heroLinks($actor),
+            'forYou' => $this->forYou($actor, $me),
             'branchToday' => $this->branchHome->today($actor),
             'branchWatch' => $this->branchHome->watch($actor),
             'desk' => $this->desk($actor),
@@ -117,5 +119,62 @@ final class MyDayPage
         }
 
         return $total < 1 ? null : ['total' => $total, 'sources' => array_slice($sources, 0, 5)];
+    }
+
+    /**
+     * The hero's quick links: the three places a person on the floor opens first, each behind its own page's permission. Empty for a
+     * person with none of them (the page then falls back to the first shortcuts).
+     *
+     * @return list<array{title: string, href: string}>
+     */
+    private function heroLinks(User $actor): array
+    {
+        if ($this->branches->activeBranch($actor) === null) {
+            return [];
+        }
+        $links = [];
+        if ($actor->can('visits.view.branch')) {
+            $links[] = ['title' => 'Registration board', 'href' => route('registration.index', absolute: false)];
+        }
+        if ($actor->canAny(['queue.view.own', 'queue.view.branch'])) {
+            $links[] = ['title' => 'Queue board', 'href' => route('queue.index', absolute: false)];
+        }
+        if ($actor->can('hr.attendance.clock.own')) {
+            $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', absolute: false)];
+        }
+
+        return array_slice($links, 0, 3);
+    }
+
+    /**
+     * "For you": things that are the person's own to read or renew, from the sources they already have: the read-only tasks in their
+     * Approvals & tasks (an SOP or a memo to read), their own credentials that are expiring and their own claims waiting. Counts and
+     * titles only; nothing here asks for a decision.
+     *
+     * @param  array<string, mixed>  $me
+     * @return list<array{kind: string, title: string, detail: string, href: string}>
+     */
+    private function forYou(User $actor, array $me): array
+    {
+        $items = [];
+        foreach ($this->inbox->page($actor)['sections'] as $section) {
+            if ($section['kind'] !== 'task') {
+                continue;
+            }
+            foreach ($section['areas'] as $area) {
+                foreach ($area['sources'] as $source) {
+                    $items[] = ['kind' => 'read', 'title' => $source['label'], 'detail' => $source['count'].' to read'.($source['oldest'] === null ? '' : ' · '.$source['oldest']), 'href' => $source['href']];
+                }
+            }
+        }
+        foreach (($me['credentials']['rows'] ?? []) as $credential) {
+            $items[] = ['kind' => 'credential', 'title' => $credential['name'], 'detail' => $credential['words'], 'href' => route('hr.credentials.index', absolute: false)];
+        }
+        $claims = $me['tiles']['claims'] ?? null;
+        if (is_array($claims) && $claims['text'] !== 'No claim is waiting.') {
+            $items[] = ['kind' => 'claim', 'title' => 'Your claims', 'detail' => $claims['text'], 'href' => $claims['href']];
+        }
+
+        return array_slice($items, 0, 5);
     }
 }
