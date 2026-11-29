@@ -4,9 +4,11 @@ namespace App\Domain\HR\Payroll\Services;
 
 use App\Domain\HR\Payroll\PayrollPermissions;
 use App\Domain\HR\Records\Models\Worker;
+use App\Domain\HR\Roster\Services\RosterRules;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 
@@ -63,7 +65,7 @@ final class PayrollRunPageService
         $run = DB::table('hr_payroll_runs')->where('organisation_id', $org)->where('public_id', $runId)->first();
         abort_if(! $run instanceof \stdClass, 404);
         $people = DB::table('hr_payroll_run_people')->where('run_id', $run->id)->get();
-        $workers = Worker::query()->with('user')->whereIn('id', $people->pluck('worker_id')->all())->get()->keyBy('id');
+        $workers = Worker::query()->with('user.roles')->whereIn('id', $people->pluck('worker_id')->all())->get()->keyBy('id');
         $lines = DB::table('hr_payroll_lines')->where('run_id', $run->id)->orderBy('position')->get()->groupBy('run_person_id');
         $manual = DB::table('hr_payroll_manual_lines')->where('run_id', $run->id)->orderBy('id')->get()->groupBy('worker_id');
         $names = DB::table('users')->whereIn('id', array_filter([$run->prepared_by_user_id, $run->sent_by_user_id, $run->approved_by_user_id, $run->locked_by_user_id]))
@@ -72,7 +74,8 @@ final class PayrollRunPageService
             $worker = $workers->get($p->worker_id);
             $mtd = $p->mtd_encrypted === null ? null : (int) $this->decrypt((string) $p->mtd_encrypted);
 
-            return ['id' => (string) ($worker->public_id ?? ''), 'name' => $worker instanceof Worker ? $worker->name() : 'Staff member', 'totals' => $this->totals($p), 'mtdSen' => $mtd,
+            return ['id' => (string) ($worker->public_id ?? ''), 'name' => $worker instanceof Worker ? $worker->name() : 'Staff member', 'role' => $worker instanceof Worker ? $this->roleLabel($worker->user) : '',
+                'totals' => $this->totals($p), 'mtdSen' => $mtd,
                 // HR-7d: a worked-out MTD can still be typed over, so the box shows for it too.
                 'needsMtd' => array_intersect(['mtd_missing', 'mtd_adjustment'], json_decode((string) $p->errors, true) ?: []) !== [] || $mtd !== null
                     || $lines->get($p->id, collect())->contains(fn (\stdClass $l): bool => $l->kind === 'mtd'),
@@ -89,6 +92,7 @@ final class PayrollRunPageService
             }
         }
         $errorCount = $rows->sum(fn (array $r): int => count($r['errors']));
+        $employer = $this->employerBreakdown($lines);
         $draft = $run->status === 'draft';
         $sendRefusal = ! $draft ? null : ($rows->isEmpty() ? 'Nobody is in this run yet.' : ($errorCount > 0 ? "Fix {$errorCount} ".($errorCount === 1 ? 'error' : 'errors').' first.' : null));
         $types = DB::table('hr_pay_item_types as t')->join('hr_pay_item_type_versions as v', function ($join): void {
@@ -107,7 +111,9 @@ final class PayrollRunPageService
             'sentBy' => $run->sent_by_user_id === null ? null : (string) ($names->get($run->sent_by_user_id) ?? 'Staff member'),
             'approvedBy' => $run->approved_by_user_id === null ? null : (string) ($names->get($run->approved_by_user_id) ?? 'Staff member'),
             'lockedAt' => $run->locked_at === null ? null : CarbonImmutable::parse((string) $run->locked_at)->toIso8601String(),
-            'people' => $rows->all(), 'total' => $total, 'errorCount' => $errorCount, 'late' => $late = $this->late($org, $run),
+            'people' => $rows->all(), 'total' => $total, 'employerPays' => $employer,
+            // Management view: gross earnings plus employer contributions, integer sen; refunds are not part of it.
+            'totalCostSen' => $total['earnings'] + $total['employer'], 'errorCount' => $errorCount, 'late' => $late = $this->late($org, $run),
             'lateAdjustment' => $this->lateAdjustment($run, $late),
             'lateHoursUnknown' => $this->lateAfterLock->hoursUnknown($run),
             'canEdit' => $draft, 'sendRefusal' => $sendRefusal, 'steps' => $steps,
@@ -184,6 +190,49 @@ final class PayrollRunPageService
 
         return ['id' => $open === null ? null : (string) $open->public_id, 'draft' => $open !== null && $open->status === 'draft', 'payGroupId' => (string) DB::table('hr_pay_groups')->where('id', $run->pay_group_id)->value('public_id'),
             'month' => CarbonImmutable::parse((string) $run->month)->format('Y-m')];
+    }
+
+    /**
+     * What the employer pays on top of earnings, by scheme (EPF, SOCSO, EIS, HRD levy), summed over the run's people.
+     * Integer sen, read only; the figures are the run's own employer lines.
+     *
+     * @param  Collection<int|string, Collection<int, \stdClass>>  $lines  the run's lines by person
+     * @return list<array{scheme: string, label: string, amountSen: int}>
+     */
+    private function employerBreakdown($lines): array
+    {
+        $bySchemeSen = [];
+        foreach ($lines as $group) {
+            foreach ($group as $line) {
+                if ($line->section === 'employer' && is_string($line->scheme)) {
+                    $bySchemeSen[$line->scheme] = ($bySchemeSen[$line->scheme] ?? 0) + (int) $this->decrypt((string) $line->amount_encrypted);
+                }
+            }
+        }
+        $out = [];
+        foreach (PayrollRunCalculator::SCHEME_LABELS as $scheme => $label) {
+            if (isset($bySchemeSen[$scheme])) {
+                $out[] = ['scheme' => $scheme, 'label' => $label, 'amountSen' => $bySchemeSen[$scheme]];
+            }
+        }
+
+        return $out;
+    }
+
+    /** The person's role in words, as the staff file shows it ("Locum" for a worker with no sign-in). */
+    private function roleLabel(?User $user): string
+    {
+        if ($user === null) {
+            return 'Locum';
+        }
+        $roles = $user->roles->pluck('name')->all();
+        foreach (array_keys(RosterRules::ROLE_LABELS) as $role) {
+            if (in_array($role, $roles, true)) {
+                return RosterRules::ROLE_LABELS[$role];
+            }
+        }
+
+        return '';
     }
 
     /** @return array<string, int> */

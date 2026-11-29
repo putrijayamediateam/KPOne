@@ -198,15 +198,43 @@ const strip = computed(() => [
                     >
                         Employer pays
                     </h2>
-                    <div class="flex items-baseline justify-between gap-3">
-                        <span class="text-sm text-muted-foreground"
-                            >Employer contributions</span
+                    <p
+                        v-if="!run.employerPays.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No employer contributions in this run.
+                    </p>
+                    <ul v-else class="flex flex-col" data-test="run-employer">
+                        <li
+                            v-for="row in run.employerPays"
+                            :key="row.scheme"
+                            class="flex min-h-8 items-center justify-between gap-3 text-sm"
+                        >
+                            <span class="text-muted-foreground">{{
+                                row.label
+                            }}</span>
+                            <span
+                                class="font-medium whitespace-nowrap tabular-nums"
+                                >{{ myr(row.amountSen) }}</span
+                            >
+                        </li>
+                    </ul>
+                    <div
+                        class="mt-2 flex items-baseline justify-between gap-3 border-t pt-2"
+                        data-test="run-total-cost"
+                    >
+                        <span class="text-sm font-semibold"
+                            >Total cost to the clinic</span
                         >
                         <span
                             class="text-xl font-semibold whitespace-nowrap tabular-nums"
-                            >{{ myr(run.total.employer) }}</span
+                            >{{ myr(run.totalCostSen) }}</span
                         >
                     </div>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Gross pay plus employer contributions. Refunds are not
+                        part of it.
+                    </p>
                 </section>
                 <section
                     class="rounded-xl border bg-card p-4"
@@ -802,6 +830,11 @@ const strip = computed(() => [
                                         @click="openPerson(p)"
                                         >{{ p.name }}</Button
                                     >
+                                    <span
+                                        v-if="p.role"
+                                        class="block text-xs font-normal text-muted-foreground"
+                                        >{{ p.role }}</span
+                                    >
                                 </th>
                                 <td
                                     class="px-3 py-2 text-right whitespace-nowrap"
@@ -909,9 +942,16 @@ const strip = computed(() => [
                         data-test="run-person-card"
                     >
                         <div class="flex items-start justify-between gap-2">
-                            <h3 class="font-semibold break-words">
-                                {{ p.name }}
-                            </h3>
+                            <div class="min-w-0">
+                                <h3 class="font-semibold break-words">
+                                    {{ p.name }}
+                                </h3>
+                                <span
+                                    v-if="p.role"
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ p.role }}</span
+                                >
+                            </div>
                             <span
                                 class="font-semibold whitespace-nowrap tabular-nums"
                                 >Net {{ myr(p.totals.net) }}</span

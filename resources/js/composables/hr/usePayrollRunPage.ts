@@ -23,6 +23,7 @@ export type Line = {
 export type RunPerson = {
     id: string;
     name: string;
+    role: string;
     totals: Totals;
     mtdSen: number | null;
     needsMtd: boolean;
@@ -68,6 +69,8 @@ export type PayrollRunPageProps = {
         lockedAt: string | null;
         people: RunPerson[];
         total: Totals;
+        employerPays: { scheme: string; label: string; amountSen: number }[];
+        totalCostSen: number;
         errorCount: number;
         late: LateItem[];
         // Suresh m1: hourly people whose paid hours this locked run did not record (prepared before G2b).

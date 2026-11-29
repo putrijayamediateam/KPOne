@@ -104,6 +104,20 @@ class PayrollRunsTest extends VisitTestCase
         // Managers and locums are never in a run.
         $this->assertSame(3, DB::table('hr_payroll_run_people')->count());
 
+        // Stage 3: the run page also carries each person's role, what the employer pays by scheme and the total cost,
+        // all integer sen. Hand-checked from the lines above: EPF 33,800; SOCSO 4,927; EIS 563 + 23; employer 39,313;
+        // earnings 281,563 + 11,475 + 150,000 = 443,038; total cost 443,038 + 39,313 = 482,351.
+        $this->get(route('hr.payroll.runs.show', $id))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('run.employerPays', [
+                ['scheme' => 'epf', 'label' => 'EPF', 'amountSen' => 33800],
+                ['scheme' => 'socso', 'label' => 'SOCSO', 'amountSen' => 4927],
+                ['scheme' => 'eis', 'label' => 'EIS', 'amountSen' => 586],
+            ])
+            ->where('run.total.earnings', 443038)->where('run.total.employer', 39313)->where('run.totalCostSen', 482351)
+            ->where('run.people', fn ($people) => collect($people)->pluck('role', 'name')->all() === [
+                $aina->name() => 'CA', $ben->name() => 'CA', $cara->name() => 'CA Supervisor',
+            ]));
+
         // The preparer never approves; another Director does, and the approver locks.
         $this->step($this->hr, $id, 'send')->assertSessionHasNoErrors();
         $this->assertSame('sent', DB::table('hr_payroll_runs')->value('status'));
