@@ -114,9 +114,15 @@ class PayrollRunsTest extends VisitTestCase
                 ['scheme' => 'eis', 'label' => 'EIS', 'amountSen' => 586],
             ])
             ->where('run.total.earnings', 443038)->where('run.total.employer', 39313)->where('run.totalCostSen', 482351)
-            ->where('run.people', fn ($people) => collect($people)->pluck('role', 'name')->all() === [
-                $aina->name() => 'CA', $ben->name() => 'CA', $cara->name() => 'CA Supervisor',
-            ]));
+            ->where('run.people', function ($people) use ($aina, $ben, $cara): bool {
+                // People are listed by name and the test names are random, so compare the name-to-role map without order.
+                $roles = collect($people)->pluck('role', 'name')->all();
+                $expected = [$aina->name() => 'CA', $ben->name() => 'CA', $cara->name() => 'CA Supervisor'];
+                ksort($roles);
+                ksort($expected);
+
+                return $roles === $expected;
+            }));
 
         // The preparer never approves; another Director does, and the approver locks.
         $this->step($this->hr, $id, 'send')->assertSessionHasNoErrors();
