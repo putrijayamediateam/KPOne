@@ -147,12 +147,13 @@ final class DispensaryListService
     }
 
     /**
-     * The A-/B- number of each visit, from the same queue records the Registration board shows.
+     * The A-/B- number of each visit, from the same queue records the Registration board shows. Also used by the
+     * "Waiting for doctor's check" list (CL3), so both pages show the same number.
      *
      * @param  list<int>  $visitIds
      * @return array<int, string>
      */
-    private function queueNumbers(array $visitIds): array
+    public function queueNumbers(array $visitIds): array
     {
         if ($visitIds === []) {
             return [];
