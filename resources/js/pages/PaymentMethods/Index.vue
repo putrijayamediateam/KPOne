@@ -126,12 +126,6 @@ const classificationForm = useForm({
     classification: null as 'cash' | 'non_cash' | null,
     lock_version: 0,
 });
-const beginClassification = (method: PaymentMethodRow) => {
-    classifying.value = method;
-    classificationForm.classification = method.classification;
-    classificationForm.lock_version = method.lockVersion;
-    classificationForm.clearErrors();
-};
 const saveClassification = () => {
     if (!classifying.value) {
         return;
@@ -389,12 +383,6 @@ const confirmDeactivate = () => {
                                 <Button
                                     variant="outline"
                                     class="min-h-11 flex-1"
-                                    @click="beginClassification(method)"
-                                    >Change classification</Button
-                                >
-                                <Button
-                                    variant="outline"
-                                    class="min-h-11 flex-1"
                                     @click="beginEdit(method)"
                                     >Edit</Button
                                 >
@@ -460,12 +448,6 @@ const confirmDeactivate = () => {
                                                       : 'Not classified'
                                             }}
                                         </p>
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            @click="beginClassification(method)"
-                                            >Change classification</Button
-                                        >
                                     </td>
                                     <td class="py-3 pr-3">
                                         {{
@@ -680,62 +662,6 @@ const confirmDeactivate = () => {
             </section>
         </div>
 
-        <div
-            v-if="classifying"
-            class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-            @keydown.esc="classifying = null"
-        >
-            <section
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="classification-title"
-                class="w-full max-w-lg rounded-xl border bg-card p-5 shadow-xl"
-            >
-                <h2 id="classification-title" class="font-semibold">
-                    Change classification
-                </h2>
-                <p class="mt-2 text-sm">{{ classifying.name }}</p>
-                <form
-                    class="mt-4 grid gap-3"
-                    @submit.prevent="saveClassification"
-                >
-                    <label class="grid gap-1 text-sm"
-                        >Classification
-                        <select
-                            v-model="classificationForm.classification"
-                            class="rounded-md border bg-background p-2 text-foreground"
-                        >
-                            <option :value="null">Not classified</option>
-                            <option value="cash">Cash</option>
-                            <option value="non_cash">Non-cash</option>
-                        </select>
-                    </label>
-                    <InputError
-                        :message="classificationForm.errors.classification"
-                    />
-                    <InputError
-                        :message="classificationForm.errors.lock_version"
-                    />
-                    <p class="text-xs text-muted-foreground">
-                        Not classified counts as Non-cash. Reports use the
-                        current classification; stored receipts are unchanged.
-                    </p>
-                    <div class="flex justify-end gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            @click="classifying = null"
-                            >Cancel</Button
-                        >
-                        <Button
-                            type="submit"
-                            :disabled="classificationForm.processing"
-                            >Save classification</Button
-                        >
-                    </div>
-                </form>
-            </section>
-        </div>
         <div
             v-if="editingId !== null"
             class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
