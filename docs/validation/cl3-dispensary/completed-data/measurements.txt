@@ -1,0 +1,5 @@
+completed-ca-1440-light: overflow 0px; header/explainer/link/labels: Synthetic Visit Patient Nwcn1aUn · KP-00000001 · KPV-00000001 · A-001 · Self-pay | true | false | true; errors none
+completed-ca-1440-dark: overflow 0px; header/explainer/link/labels: Synthetic Visit Patient Nwcn1aUn · KP-00000001 · KPV-00000001 · A-001 · Self-pay | true | false | true; errors none
+completed-ca-390-light: overflow 0px; header/explainer/link/labels: Synthetic Visit Patient Nwcn1aUn · KP-00000001 · KPV-00000001 · A-001 · Self-pay | true | false | true; errors none
+completed-supervisor-1440-light: overflow 0px; header/explainer/link/labels: Synthetic Visit Patient Nwcn1aUn · KP-00000001 · KPV-00000001 · A-001 · Self-pay | true | true | true; errors none
+completed-doctor-1440-light: overflow 0px; header/explainer/link/labels: Synthetic Visit Patient Nwcn1aUn · KP-00000001 · KPV-00000001 · A-001 · Self-pay | false | false | false; errors none

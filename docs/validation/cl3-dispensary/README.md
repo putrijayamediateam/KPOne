@@ -92,3 +92,9 @@ the Last changed row, the who-can-change note and the link to waiting cases. No 
 Shot on `kpone_cl3_shots` as a synthetic CA. Shots in `list-data/`: the Type and Doctor filters, one row's details
 open (Visit, Allergies, Items), the OTC filter with no rows, and Waiting for doctor's check at 390 with the two
 summary cards side by side. No overflow and no page errors.
+
+## Completed with server data (`feature/cl3-dispensary-completed-data`)
+
+Shot on `kpone_cl3_shots` (a completed case with returns) as a synthetic CA (1440 light, 1440 dark, 390), CA
+Supervisor (1440, with the All returns to check link) and doctor (view only, no side cards). Shots in
+`completed-data/`; `measurements.txt` records which cards each person sees. No overflow and no page errors.
