@@ -83,7 +83,10 @@ class ControlledMedicineTest extends VisitTestCase
         $this->post(route('medicines.controlled', $f['medicine']), ['is_controlled' => false, 'expected_is_controlled' => false])
             ->assertRedirect(route('medicines.index'))->assertSessionHasErrors('is_controlled');
         $this->assertTrue($f['medicine']->refresh()->is_controlled);
-        $this->get(route('medicines.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Medicine/Index')->where('medicines.data.0.isControlled', true));
+        $this->get(route('medicines.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('Medicine/Index')->where('medicines.data.0.isControlled', true)
+            ->where('counts.controlled', 1)->where('counts.all', 1)->where('counts.active', 1)->where('counts.inactive', 0));
+        // The strip counts the whole catalogue, whatever the search filters out.
+        $this->get(route('medicines.index', ['search' => 'no such medicine']))->assertInertia(fn (Assert $page) => $page->has('medicines.data', 0)->where('counts.all', 1)->where('counts.controlled', 1));
 
         $this->actingAs($f['ca']);
         $this->post(route('medicines.controlled', $f['medicine']), ['is_controlled' => false, 'expected_is_controlled' => true])->assertForbidden();

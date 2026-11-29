@@ -121,7 +121,16 @@ class ClinicalServiceCatalogueController extends Controller
             ->filter()
             ->values();
 
+        // Read only: whole-catalogue counts for the summary strip, independent of the search and status filters.
+        $counts = ClinicalServiceCatalogueItem::query()->where('organisation_id', $actor->organisation_id)
+            ->selectRaw('COUNT(*) AS total, COUNT(*) FILTER (WHERE is_active) AS active')->first();
+
         return Inertia::render('ClinicalService/Index', [
+            'counts' => [
+                'all' => (int) ($counts->total ?? 0),
+                'active' => (int) ($counts->active ?? 0),
+                'inactive' => (int) ($counts->total ?? 0) - (int) ($counts->active ?? 0),
+            ],
             'services' => [
                 'data' => $serviceRows->map(fn (ClinicalServiceCatalogueItem $service): array => [
                     'publicId' => $service->public_id,

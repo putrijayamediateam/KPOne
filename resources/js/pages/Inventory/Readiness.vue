@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -35,6 +35,12 @@ const props = defineProps<{
         branchId: number;
         branchName: string;
         rows: Row[];
+        checklist?: {
+            skus: number;
+            unitsToVerify: number;
+            openingsToSign: number;
+            sharedBarcodes: number;
+        };
         q: string;
         page: number;
         lastPage: number;
@@ -62,6 +68,35 @@ const props = defineProps<{
     };
 }>();
 const search = ref(props.readiness.q);
+// CL3 (demo checklist): the three checks KPOne records, counted across every page by the server.
+const checks = computed(() => {
+    const c = props.readiness.checklist;
+
+    if (!c) {
+        return [];
+    }
+
+    return [
+        {
+            label: 'Units verified',
+            done: c.unitsToVerify === 0,
+            waiting: `${c.unitsToVerify} to verify`,
+        },
+        {
+            label: 'Openings signed off',
+            done: c.openingsToSign === 0,
+            waiting: `${c.openingsToSign} to sign`,
+        },
+        {
+            label: 'Barcodes unique',
+            done: c.sharedBarcodes === 0,
+            waiting: `${c.sharedBarcodes} shared`,
+        },
+    ];
+});
+const checksDone = computed(
+    () => checks.value.filter((check) => check.done).length,
+);
 const busy = ref(false);
 // STK-9: per-SKU barcode drafts for fixing codes shared by more than one SKU.
 const barcodeDrafts = ref<Record<string, string>>({});
@@ -182,6 +217,46 @@ watch(
                 more</span
             >
         </p>
+        <div
+            v-if="readiness.checklist"
+            class="flex min-w-0 flex-wrap gap-2.5"
+            data-testid="readiness-strip"
+        >
+            <div
+                class="flex min-h-12 items-center gap-2 rounded-xl bg-card px-4 shadow-card"
+            >
+                <span class="text-lg font-semibold tracking-tight"
+                    >{{ checksDone }} of {{ checks.length }}</span
+                ><span class="text-[13px] text-muted-foreground"
+                    >checks done</span
+                >
+            </div>
+            <div
+                v-for="tile in [
+                    {
+                        value: readiness.checklist.unitsToVerify,
+                        label: 'units to verify',
+                    },
+                    {
+                        value: readiness.checklist.openingsToSign,
+                        label: 'openings to sign',
+                    },
+                    {
+                        value: readiness.checklist.sharedBarcodes,
+                        label: 'duplicate barcodes',
+                    },
+                ]"
+                :key="tile.label"
+                class="flex min-h-12 items-center gap-2 rounded-xl bg-card px-4 shadow-card"
+            >
+                <span class="text-lg font-semibold tracking-tight">{{
+                    tile.value
+                }}</span
+                ><span class="text-[13px] text-muted-foreground">{{
+                    tile.label
+                }}</span>
+            </div>
+        </div>
         <!-- CL3 (demo Pilot readiness): the import link and the rules in a side panel; the SKUs and openings in
              cards on the left. -->
         <aside
@@ -199,6 +274,45 @@ watch(
                 >
             </div>
             <section
+                v-if="readiness.checklist"
+                class="rounded-xl bg-card px-3 py-4 shadow-card"
+                data-testid="readiness-checklist"
+            >
+                <h2
+                    class="px-2 pb-1.5 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground uppercase"
+                >
+                    Checklist · {{ readiness.branchName }}
+                </h2>
+                <ul>
+                    <li
+                        v-for="check in checks"
+                        :key="check.label"
+                        class="flex min-h-10 items-center gap-2.5 px-2 text-[13px]"
+                    >
+                        <span
+                            class="flex size-[22px] flex-none items-center justify-center rounded-full text-xs font-bold"
+                            :class="
+                                check.done
+                                    ? 'bg-success-wash text-success'
+                                    : 'bg-warning-wash text-warning-strong'
+                            "
+                            aria-hidden="true"
+                            >{{ check.done ? '✓' : '!' }}</span
+                        ><span class="flex-1"
+                            >{{ check.label
+                            }}<span v-if="check.done" class="sr-only"
+                                >: done</span
+                            ></span
+                        ><span
+                            v-if="!check.done"
+                            class="rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium whitespace-nowrap text-warning-strong"
+                            ><span class="sr-only">Not done yet: </span
+                            >{{ check.waiting }}</span
+                        >
+                    </li>
+                </ul>
+            </section>
+            <section
                 class="space-y-2 rounded-xl bg-card px-4 py-[18px] text-[12.5px] text-muted-foreground shadow-card"
             >
                 <p>
@@ -211,6 +325,27 @@ watch(
                     (responsible clinician, FEFO, regulated items) are in the
                     pharmacist review pack that goes with the pilot papers, not
                     in KPOne.
+                </p>
+            </section>
+            <section
+                v-if="readiness.checklist"
+                class="space-y-2 rounded-xl bg-card px-4 py-[18px] text-[12.5px] text-muted-foreground shadow-card"
+            >
+                <h2 class="text-[13px] font-semibold text-foreground">
+                    Why this matters
+                </h2>
+                <p>
+                    One verified base unit per SKU keeps every quantity exact. A
+                    box and a tablet are never mixed in one count.
+                </p>
+                <p>
+                    Opening stock is the start of every later count and report.
+                    A second person checks it on the shelf before the pilot
+                    starts.
+                </p>
+                <p>
+                    One barcode belongs to one SKU in the organisation. A shared
+                    code could find the wrong medicine.
                 </p>
             </section>
         </aside>

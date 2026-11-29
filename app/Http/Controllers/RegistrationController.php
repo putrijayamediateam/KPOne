@@ -26,13 +26,17 @@ class RegistrationController extends Controller
     ): Response {
         $this->authorize('viewAny', Visit::class);
 
+        // Closures: a partial reload (`only: [...]`, for example the 30-second all-branch counts or a QR history page)
+        // then runs only what it asked for, not the whole board query. A full page load evaluates every one of them.
         return Inertia::render('Registration/Index', [
             // TRI-1b: after a triage save the CA comes back to the Triage tab.
-            'visits' => $directory->search($request->user(), $request->query('tab') === 'triage'
+            'visits' => fn () => $directory->search($request->user(), $request->query('tab') === 'triage'
                 && $request->user()->can(TriagePermissions::RECORD_BRANCH) ? ['board_status' => 'triage'] : []),
-            'options' => $directory->consoleOptions($request->user()),
+            'options' => fn () => $directory->consoleOptions($request->user()),
             'canCreate' => $request->user()->can('create', Visit::class),
-            'qrIntakes' => $request->user()->can('public_intakes.review.branch')
+            // REG-STAGE4: counts for every branch, only for an account that already sees all branches; null otherwise.
+            'branchesToday' => fn () => $directory->branchesToday($request->user()),
+            'qrIntakes' => fn () => $request->user()->can('public_intakes.review.branch')
                 ? $reviews->listing($request->user(), max(1, $request->integer('qr_history_page', 1))) : null,
         ]);
     }

@@ -67,7 +67,7 @@ class RegistrationSettingsTest extends VisitTestCase
             $queries = DB::getQueryLog();
             DB::disableQueryLog();
             if ($allowed) {
-                $response->assertOk()->assertInertia(fn (Assert $p) => $p->component('RegistrationSettings/Index')->missing('patients')->missing('visits')->where('requirements.requireNationality', false));
+                $response->assertOk()->assertInertia(fn (Assert $p) => $p->component('RegistrationSettings/Index')->missing('patients')->missing('visits')->where('requirements.requireNationality', false)->where('canCheckoutSettings', $actor->can('panels.manage.organisation')));
                 foreach ($queries as $query) {
                     $patientTable = preg_match('/from\s+"?(patients|visits|public_patient_intakes)"?\b/i', $query['query']) === 1;
                     if ($role === 'administrator') {

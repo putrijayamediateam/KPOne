@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ChevronRight } from '@lucide/vue';
+import { ArrowRight, Check, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
 import MeHome from '@/components/spaces/MeHome.vue';
 import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
-import SpaceAsOf from '@/components/spaces/SpaceAsOf.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
+import { useLiveRefresh } from '@/composables/useLiveRefresh';
 import { greetingFor, hourFromAsOf, hourInZone } from '@/lib/greeting';
 
 type Ring = InstanceType<typeof MeHome>['$props']['ring'];
@@ -37,6 +38,113 @@ const props = defineProps<{
         areas: Array<{ area: string; count: number }>;
     } | null;
     next: NextBlock;
+    room: { name: string | null; source: string | null; href: string } | null;
+    mmc: { set: boolean; verified: boolean; href: string } | null;
+    heroLinks: Array<{ title: string; href: string }>;
+    forYou: Array<{
+        kind: string;
+        title: string;
+        detail: string;
+        href: string;
+        tone?: string;
+    }>;
+    branchToday: {
+        branchName: string;
+        patientsToday: { today: number; lastWeek: number; href: string } | null;
+        averageWait: { minutes: number | null; samples: number } | null;
+        cashYesterday: { status: string; text: string; href: string } | null;
+    } | null;
+    clinicHome: {
+        scope: string;
+        branches: Array<{
+            name: string;
+            waiting: number;
+            withDoctor: number;
+            averageWait: number | null;
+            staffOnShift: number | null;
+        }>;
+        totals: {
+            waiting: number;
+            withDoctor: number;
+            averageWait: number | null;
+            staffOnShift: number | null;
+        };
+        queueHref: string | null;
+        rosterHref: string | null;
+    } | null;
+    financeHome: {
+        month: string;
+        money: {
+            salesToday: { text: string; href: string };
+            salesMonth: { text: string; href: string };
+            panelOwed: { text: string; over90: string | null; href: string };
+            daysToApprove: { count: number; href: string };
+        };
+        branches: Array<{
+            name: string;
+            todayText: string;
+            monthText: string;
+            percent: number | null;
+            targetText: string | null;
+        }>;
+        target: {
+            targetText: string;
+            achievedText: string;
+            percent: number;
+            branches: number;
+        } | null;
+        payLater: {
+            overdueCount: number;
+            overdueText: string;
+            href: string;
+        } | null;
+        links: Array<{ title: string; href: string }>;
+    } | null;
+    panelHome: {
+        branchName: string;
+        work: {
+            toClaim: { count: number; href: string };
+            overdue: { count: number; href: string };
+            followUp: { count: number; href: string } | null;
+        } | null;
+        figures: {
+            rows: Array<{
+                key: string;
+                label: string;
+                text: string;
+                over90: string | null;
+                href: string;
+            }>;
+            href: string;
+        } | null;
+        priceChanges: { count: number; href: string } | null;
+    } | null;
+    branchMoney: {
+        cash: {
+            month: string;
+            text: string;
+            direction: string;
+            days: number;
+            notCounted: number;
+            href: string;
+        } | null;
+        reorder: { count: number; href: string } | null;
+        expiring: { count: number; windowDays: number; href: string } | null;
+    } | null;
+    branchWatch: {
+        staffOnShift: { count: number; href: string } | null;
+        notReady: { count: number; href: string } | null;
+    } | null;
+    desk: {
+        total: number;
+        sources: Array<{
+            label: string;
+            area: string;
+            count: number;
+            oldest: string | null;
+            href: string;
+        }>;
+    } | null;
     routine: InstanceType<typeof MyRoutine>['$props']['routine'];
     shortcuts: Array<{ title: string; href: string }>;
 }>();
@@ -62,19 +170,12 @@ const redZone = computed(() => {
 const dayTiles = computed(() => {
     const t: Array<{ key: string; label: string; value: number }> = [];
 
-    if (props.waiting) {
+    // The approvals count is shown once, in Approvals on your desk; the strip only carries it when that card is not.
+    if (props.waiting && !props.desk) {
         t.push({
             key: 'approvals',
             label: 'Waiting for my approval',
             value: props.waiting.total,
-        });
-    }
-
-    if (props.next?.live) {
-        t.push({
-            key: 'things',
-            label: 'Next things',
-            value: props.next.thingsTotal,
         });
     }
 
@@ -90,8 +191,290 @@ const dayTiles = computed(() => {
     return t.filter((tile) => tile.value > 0);
 });
 
+// "<Branch> today": the tiles this person may see, each from a figure the server already computed behind its own permission.
+const branchTiles = computed(() => {
+    const b = props.branchToday;
+    const t: Array<{
+        key: string;
+        label: string;
+        value: string;
+        note: string | null;
+        href: string | null;
+        word?: boolean;
+    }> = [];
+
+    if (!b) {
+        return t;
+    }
+
+    if (b.patientsToday) {
+        t.push({
+            key: 'patients',
+            label: 'Patients today',
+            value: String(b.patientsToday.today),
+            note: `${b.patientsToday.lastWeek} at this time last week`,
+            href: b.patientsToday.href,
+        });
+    }
+
+    if (b.averageWait) {
+        t.push({
+            key: 'wait',
+            label: 'Average wait',
+            value:
+                b.averageWait.minutes === null
+                    ? '–'
+                    : `${b.averageWait.minutes} min`,
+            note:
+                b.averageWait.minutes === null
+                    ? 'Not enough calls yet today'
+                    : null,
+            href: null,
+        });
+    }
+
+    if (b.cashYesterday) {
+        t.push({
+            key: 'cash',
+            label: "Yesterday's cash closing",
+            value: b.cashYesterday.text,
+            word: true,
+            note: null,
+            href: b.cashYesterday.href,
+        });
+    }
+
+    return t;
+});
+
+// "Branch money and stock": this month's cash difference, items below reorder level and batches expiring soon, each a link to its page.
+const moneyRows = computed(() => {
+    const m = props.branchMoney;
+    const rows: Array<{
+        key: string;
+        label: string;
+        value: string;
+        note: string | null;
+        tone: 'plain' | 'amber';
+        href: string;
+    }> = [];
+
+    if (!m) {
+        return rows;
+    }
+
+    if (m.cash) {
+        rows.push({
+            key: 'cash',
+            label: 'Cash difference this month',
+            value: m.cash.text,
+            note:
+                [
+                    m.cash.month,
+                    m.cash.days > 0
+                        ? `${m.cash.days} day${m.cash.days === 1 ? '' : 's'} with a difference`
+                        : null,
+                    m.cash.notCounted > 0
+                        ? `${m.cash.notCounted} day${m.cash.notCounted === 1 ? '' : 's'} not counted`
+                        : null,
+                ]
+                    .filter(Boolean)
+                    .join(' · ') || null,
+            tone: m.cash.direction === 'short' ? 'amber' : 'plain',
+            href: m.cash.href,
+        });
+    }
+
+    if (m.reorder) {
+        rows.push({
+            key: 'reorder',
+            label: 'Items to order',
+            value: `${m.reorder.count} item${m.reorder.count === 1 ? '' : 's'}`,
+            note: 'At or below reorder level and not already on order',
+            tone: m.reorder.count > 0 ? 'amber' : 'plain',
+            href: m.reorder.href,
+        });
+    }
+
+    if (m.expiring) {
+        rows.push({
+            key: 'expiring',
+            label: `Batches expiring within ${m.expiring.windowDays} days`,
+            value: `${m.expiring.count} batch${m.expiring.count === 1 ? '' : 'es'}`,
+            note: null,
+            tone: m.expiring.count > 0 ? 'amber' : 'plain',
+            href: m.expiring.href,
+        });
+    }
+
+    return rows;
+});
+
+// The Panel Officer's home: Panel work (counts), the Panel figures and the price changes waiting, each only when the server sent it.
+const financeGo = computed(() => {
+    const f = props.financeHome;
+
+    if (!f) {
+        return [];
+    }
+
+    const seen = new Set(f.links.map((l) => l.href));
+
+    const keep = new Set(['Stock', 'Clinic management']);
+
+    return [
+        ...f.links,
+        ...props.shortcuts.filter(
+            (s) => keep.has(s.title) && !seen.has(s.href),
+        ),
+    ];
+});
+const financeRows = computed(() => {
+    const f = props.financeHome;
+
+    if (!f) {
+        return [];
+    }
+
+    const rows = [
+        {
+            key: 'today',
+            label: 'Sales so far today',
+            value: f.money.salesToday.text,
+            sub: null as string | null,
+            href: f.money.salesToday.href,
+        },
+        {
+            key: 'month',
+            label: 'Sales this month',
+            value: f.money.salesMonth.text,
+            sub: null,
+            href: f.money.salesMonth.href,
+        },
+        {
+            key: 'panel',
+            label: 'Panel money owed',
+            value: f.money.panelOwed.text,
+            sub: f.money.panelOwed.over90,
+            href: f.money.panelOwed.href,
+        },
+        {
+            key: 'close',
+            label: 'Day closes to approve',
+            value: String(f.money.daysToApprove.count),
+            sub: null,
+            href: f.money.daysToApprove.href,
+        },
+    ];
+
+    if (f.payLater) {
+        rows.push({
+            key: 'later',
+            label: `Pay later overdue (${f.payLater.overdueCount})`,
+            value: f.payLater.overdueText,
+            sub: null,
+            href: f.payLater.href,
+        });
+    }
+
+    return rows;
+});
+
+const panelTiles = computed(() => {
+    const w = props.panelHome?.work;
+
+    if (!w) {
+        return [];
+    }
+
+    const tiles = [
+        {
+            key: 'toClaim',
+            label: 'To claim',
+            value: w.toClaim.count,
+            href: w.toClaim.href,
+            amber: false,
+        },
+        {
+            key: 'overdue',
+            label: 'Overdue',
+            value: w.overdue.count,
+            href: w.overdue.href,
+            amber: w.overdue.count > 0,
+        },
+    ];
+
+    if (w.followUp) {
+        tiles.push({
+            key: 'followUp',
+            label: 'To follow up',
+            value: w.followUp.count,
+            href: w.followUp.href,
+            amber: false,
+        });
+    }
+
+    return tiles;
+});
+
+const watchRows = computed(() => {
+    const w = props.branchWatch;
+    const rows: Array<{
+        key: string;
+        label: string;
+        count: number;
+        href: string;
+        action: string;
+    }> = [];
+
+    if (!w) {
+        return rows;
+    }
+
+    // One place per figure: the Clinic overview card already shows staff on shift.
+    if (w.staffOnShift && props.clinicHome?.totals.staffOnShift == null) {
+        rows.push({
+            key: 'staff',
+            label: 'Staff on shift',
+            count: w.staffOnShift.count,
+            href: w.staffOnShift.href,
+            action: 'View',
+        });
+    }
+
+    if (w.notReady) {
+        rows.push({
+            key: 'notready',
+            label: 'Not ready to call',
+            count: w.notReady.count,
+            href: w.notReady.href,
+            action: 'Open',
+        });
+    }
+
+    return rows;
+});
+
 // Three quick links for the hero, from the shortcuts the page already has.
-const quickLinks = computed(() => props.shortcuts.slice(0, 3));
+const quickLinks = computed(() =>
+    props.heroLinks.length ? props.heroLinks : props.shortcuts.slice(0, 3),
+);
+
+// Live refresh about every 10 seconds, only the figures; the next-things list keeps its own poll.
+const { notice: liveNotice } = useLiveRefresh([
+    'today',
+    'waiting',
+    'branchToday',
+    'branchWatch',
+    'branchMoney',
+    'panelHome',
+    'financeHome',
+    'clinicHome',
+    'desk',
+    'forYou',
+    'room',
+    'mmc',
+]);
 
 const greetingText = computed(() =>
     greetingFor(
@@ -141,6 +524,24 @@ const greetingText = computed(() =>
                 <p v-else class="space-muted">
                     Nothing is planned for you today.
                 </p>
+                <p v-if="room" class="day-fact" data-test="day-room">
+                    <span class="space-muted">My room today</span>
+                    <strong v-if="room.name">{{ room.name }}</strong>
+                    <Link v-else :href="room.href" class="text-link"
+                        >No room chosen yet</Link
+                    >
+                </p>
+                <p v-if="mmc" class="day-fact" data-test="day-mmc">
+                    <Check
+                        v-if="mmc.verified"
+                        class="size-4 text-success"
+                        aria-hidden="true"
+                    />
+                    <strong v-if="mmc.verified">MMC verified</strong>
+                    <Link v-else :href="mmc.href" class="text-link">{{
+                        mmc.set ? 'MMC not verified yet' : 'MMC number not set'
+                    }}</Link>
+                </p>
                 <nav
                     v-if="quickLinks.length"
                     class="day-pills"
@@ -152,8 +553,9 @@ const greetingText = computed(() =>
                         :key="l.href"
                         :href="l.href"
                         class="day-pill"
-                        >{{ l.title }}</Link
-                    >
+                        >{{ l.title
+                        }}<ArrowRight class="day-pill-arrow" aria-hidden="true"
+                    /></Link>
                 </nav>
             </section>
 
@@ -174,6 +576,450 @@ const greetingText = computed(() =>
 
             <NextThings :next="next" />
 
+            <section
+                v-if="branchTiles.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-branch"
+                data-test="day-branch-today"
+            >
+                <h2 id="day-branch">{{ branchToday?.branchName }} today</h2>
+                <ul class="space-tiles is-fill">
+                    <li v-for="t in branchTiles" :key="t.key">
+                        <component
+                            :is="t.href ? Link : 'div'"
+                            :href="t.href ?? undefined"
+                            class="space-tile"
+                        >
+                            <strong :class="{ 'is-word': t.word }">{{
+                                t.value
+                            }}</strong>
+                            <span class="space-muted">{{ t.label }}</span>
+                            <span v-if="t.note" class="space-muted">{{
+                                t.note
+                            }}</span>
+                        </component>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="desk"
+                class="space-card shadow-card"
+                aria-labelledby="day-desk"
+                data-test="day-desk"
+            >
+                <h2 id="day-desk">Approvals on your desk</h2>
+                <p class="space-muted mb-4">
+                    {{ desk.total }} waiting for your decision. You never decide
+                    something you recorded yourself.
+                </p>
+                <ul class="space-list">
+                    <li v-for="s in desk.sources" :key="s.label">
+                        <Link :href="s.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    s.label
+                                }}</span>
+                                <span class="space-row-sub"
+                                    >{{ s.area
+                                    }}<template v-if="s.oldest">
+                                        · {{ s.oldest }}</template
+                                    ></span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                s.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+                <Link
+                    href="/approvals"
+                    class="mt-2 inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:h-9"
+                    >Open Approvals &amp; tasks</Link
+                >
+            </section>
+
+            <section
+                v-if="forYou.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-foryou"
+                data-test="day-for-you"
+            >
+                <h2 id="day-foryou">For you</h2>
+                <ul class="space-list">
+                    <li v-for="f in forYou" :key="f.kind + f.title">
+                        <Link :href="f.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    f.title
+                                }}</span>
+                                <span class="space-row-sub">{{
+                                    f.detail
+                                }}</span>
+                            </span>
+                            <StatusBadge
+                                v-if="f.tone"
+                                :status="f.tone"
+                                :label="
+                                    f.tone === 'red' ? 'Expired' : 'Expiring'
+                                "
+                                :tone="f.tone === 'red' ? 'danger' : 'warning'"
+                            />
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="panelTiles.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-panel-work"
+                data-test="day-panel-work"
+            >
+                <h2 id="day-panel-work">
+                    Panel work at {{ panelHome?.branchName }}
+                </h2>
+                <ul class="space-tiles is-fill is-three">
+                    <li v-for="t in panelTiles" :key="t.key">
+                        <Link :href="t.href" class="space-tile">
+                            <strong>{{ t.value }}</strong>
+                            <span class="space-muted">{{ t.label }}</span>
+                            <span v-if="t.amber" class="text-warning-strong"
+                                >Overdue claims need action</span
+                            >
+                        </Link>
+                    </li>
+                </ul>
+                <ul
+                    v-if="financeHome && panelHome?.priceChanges"
+                    class="space-list"
+                >
+                    <li>
+                        <Link
+                            :href="panelHome.priceChanges.href"
+                            class="space-row"
+                        >
+                            <span class="space-row-text">
+                                <span class="space-row-main"
+                                    >Panel price changes waiting</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                panelHome.priceChanges.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="
+                    !financeHome &&
+                    (panelHome?.figures || panelHome?.priceChanges)
+                "
+                class="space-card shadow-card"
+                aria-labelledby="day-panel-figures"
+                data-test="day-panel-figures"
+            >
+                <h2 id="day-panel-figures">Panel figures</h2>
+                <ul class="space-list">
+                    <li
+                        v-for="r in financeHome
+                            ? []
+                            : (panelHome?.figures?.rows ?? [])"
+                        :key="r.key"
+                    >
+                        <Link :href="r.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    r.label
+                                }}</span>
+                                <span
+                                    v-if="r.over90"
+                                    class="space-row-sub text-warning-strong"
+                                    >{{ r.over90 }}</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                r.text
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-if="panelHome?.priceChanges">
+                        <Link
+                            :href="panelHome.priceChanges.href"
+                            class="space-row"
+                        >
+                            <span class="space-row-text">
+                                <span class="space-row-main"
+                                    >Panel price changes waiting</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                panelHome.priceChanges.count
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="
+                    clinicHome &&
+                    (clinicHome.scope === 'all' ||
+                        clinicHome.totals.staffOnShift !== null)
+                "
+                class="space-card shadow-card"
+                aria-labelledby="day-clinic"
+                data-test="day-clinic-now"
+            >
+                <h2 id="day-clinic">
+                    {{
+                        clinicHome.scope === 'all'
+                            ? 'Clinic overview, all branches'
+                            : (branchToday?.branchName ?? 'Branch') +
+                              ' right now'
+                    }}
+                </h2>
+                <ul class="space-list">
+                    <li v-if="clinicHome.totals.staffOnShift !== null">
+                        <component
+                            :is="clinicHome.rosterHref ? Link : 'div'"
+                            :href="clinicHome.rosterHref ?? undefined"
+                            class="space-row"
+                        >
+                            <span class="space-row-text"
+                                ><span class="space-row-main"
+                                    >Staff on shift now</span
+                                ></span
+                            >
+                            <span class="font-medium tabular-nums">{{
+                                clinicHome.totals.staffOnShift
+                            }}</span>
+                        </component>
+                    </li>
+                    <template v-if="clinicHome.scope === 'all'">
+                        <li v-for="b in clinicHome.branches" :key="b.name">
+                            <div class="space-row">
+                                <span class="space-row-text">
+                                    <span class="space-row-main">{{
+                                        b.name
+                                    }}</span>
+                                    <span class="space-row-sub"
+                                        >{{ b.withDoctor }} with a
+                                        doctor<template
+                                            v-if="b.averageWait !== null"
+                                        >
+                                            · average wait
+                                            {{ b.averageWait }} min</template
+                                        ></span
+                                    >
+                                </span>
+                                <span class="font-medium tabular-nums"
+                                    >{{ b.waiting }} waiting</span
+                                >
+                            </div>
+                        </li>
+                    </template>
+                </ul>
+            </section>
+
+            <section
+                v-if="financeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-fin-money"
+                data-test="day-finance-money"
+            >
+                <h2 id="day-fin-money">Money today, all branches</h2>
+                <ul class="space-list">
+                    <li v-for="r in financeRows" :key="r.key">
+                        <Link :href="r.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    r.label
+                                }}</span>
+                                <span
+                                    v-if="r.sub"
+                                    class="space-row-sub text-warning-strong"
+                                    >{{ r.sub }}</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                r.value
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="financeHome"
+                class="space-card shadow-card"
+                aria-labelledby="day-fin-target"
+                data-test="day-finance-target"
+            >
+                <h2 id="day-fin-target">
+                    Clinic target, {{ financeHome.month }}
+                </h2>
+                <template v-if="financeHome.target">
+                    <p class="space-muted">
+                        {{ financeHome.target.achievedText }} of
+                        {{ financeHome.target.targetText }}
+                        ({{ financeHome.target.percent }}%)
+                    </p>
+                    <div
+                        class="h-2 w-full overflow-hidden rounded-full bg-muted"
+                        role="progressbar"
+                        aria-label="Clinic target progress"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="financeHome.target.percent"
+                    >
+                        <div
+                            class="h-full rounded-full bg-primary"
+                            :style="{ width: financeHome.target.percent + '%' }"
+                        ></div>
+                    </div>
+                </template>
+                <p v-else class="space-muted">
+                    No sales target is set for this month.
+                </p>
+                <ul class="space-list">
+                    <li v-for="b in financeHome.branches" :key="b.name">
+                        <div class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{ b.name }}</span>
+                                <span class="space-row-sub block"
+                                    >{{ b.todayText }} today</span
+                                >
+                                <span class="space-row-sub block">{{
+                                    (b.targetText
+                                        ? 'Target ' + b.targetText
+                                        : 'No target set') +
+                                    (b.percent !== null
+                                        ? ' · ' + b.percent + '% of target'
+                                        : '')
+                                }}</span>
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                b.monthText
+                            }}</span>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="financeGo.length"
+                class="space-card shadow-card max-md:order-last"
+                aria-labelledby="day-fin-go"
+                data-test="day-finance-go"
+            >
+                <h2 id="day-fin-go">Go to</h2>
+                <ul class="space-list">
+                    <li v-for="l in financeGo" :key="l.href">
+                        <Link :href="l.href" class="space-row">
+                            <span class="space-row-text"
+                                ><span class="space-row-main">{{
+                                    l.title
+                                }}</span></span
+                            >
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="moneyRows.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-money"
+                data-test="day-branch-money"
+            >
+                <h2 id="day-money">
+                    {{ branchToday?.branchName ?? 'Branch' }} money and stock
+                </h2>
+                <ul class="space-list">
+                    <li v-for="r in moneyRows" :key="r.key">
+                        <Link :href="r.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    r.label
+                                }}</span>
+                                <span v-if="r.note" class="space-row-sub">{{
+                                    r.note
+                                }}</span>
+                            </span>
+                            <span
+                                class="font-medium tabular-nums"
+                                :class="
+                                    r.tone === 'amber'
+                                        ? 'text-warning-strong'
+                                        : ''
+                                "
+                                >{{ r.value }}</span
+                            >
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="watchRows.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-watch"
+                data-test="day-branch-watch"
+            >
+                <h2 id="day-watch">Branch watch</h2>
+                <ul class="space-list">
+                    <li v-for="r in watchRows" :key="r.key">
+                        <Link :href="r.href" class="space-row">
+                            <span>{{ r.label }}</span>
+                            <span class="flex items-center gap-3">
+                                <span class="font-medium tabular-nums">{{
+                                    r.count
+                                }}</span>
+                                <span class="text-sm text-link">{{
+                                    r.action
+                                }}</span>
+                            </span>
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
             <MeHome
                 v-if="today.ring || today.week"
                 class="day-rest"
@@ -190,7 +1036,7 @@ const greetingText = computed(() =>
             />
 
             <section
-                v-if="waiting"
+                v-if="waiting && !desk"
                 class="space-card shadow-card"
                 aria-labelledby="day-waiting"
                 data-test="my-day-waiting"
@@ -239,16 +1085,22 @@ const greetingText = computed(() =>
                     </li>
                 </ul>
             </section>
-            <SpaceAsOf
+            <p
                 v-if="today.branchName"
-                :branch-name="today.branchName"
-                :as-of="today.asOf"
-                hide-branch
-                only="today"
-            />
+                class="space-muted space-asof"
+                data-test="day-live-asof"
+            >
+                <span
+                    >As of {{ today.asOf
+                    }}<template v-if="!liveNotice">
+                        · updates about every 10 seconds</template
+                    ></span
+                >
+                <span v-if="liveNotice" role="status"> · {{ liveNotice }}</span>
+            </p>
 
             <section
-                v-if="shortcuts.length"
+                v-if="shortcuts.length && !financeHome"
                 class="space-card shadow-card"
                 aria-labelledby="day-shortcuts"
             >

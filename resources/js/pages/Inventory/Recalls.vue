@@ -406,43 +406,97 @@ const selectedRecall = computed(
             v-else
             class="grid items-start gap-4 xl:grid-cols-[300px_minmax(0,1fr)]"
         >
-            <nav
-                aria-label="Choose a recall"
-                class="hidden flex-col rounded-xl bg-card p-2 shadow-card xl:flex"
-            >
-                <button
-                    v-for="recall in recalls.recalls.rows"
-                    :key="recall.publicId"
-                    type="button"
-                    class="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
-                        selectedRecall?.publicId === recall.publicId
-                            ? 'bg-muted shadow-[inset_3px_0_0_var(--color-accent-blue)]'
-                            : 'hover:bg-muted/60'
-                    "
-                    :aria-pressed="selectedRecall?.publicId === recall.publicId"
-                    @click="selectedId = recall.publicId"
+            <div class="flex min-w-0 flex-col gap-4">
+                <nav
+                    aria-label="Choose a recall"
+                    class="hidden flex-col rounded-xl bg-card p-2 shadow-card xl:flex"
                 >
-                    <span class="min-w-0 flex-1">
-                        <span class="block font-medium break-words">{{
-                            recall.medicine
-                        }}</span>
-                        <span class="block text-xs text-muted-foreground"
-                            >{{ recall.skuCode }} ·
-                            {{ batchWord(recall.batches.length) }}</span
+                    <button
+                        v-for="recall in recalls.recalls.rows"
+                        :key="recall.publicId"
+                        type="button"
+                        class="flex min-h-11 w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            selectedRecall?.publicId === recall.publicId
+                                ? 'bg-muted shadow-[inset_3px_0_0_var(--color-accent-blue)]'
+                                : 'hover:bg-muted/60'
+                        "
+                        :aria-pressed="
+                            selectedRecall?.publicId === recall.publicId
+                        "
+                        @click="selectedId = recall.publicId"
+                    >
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-medium break-words">{{
+                                recall.medicine
+                            }}</span>
+                            <span class="block text-xs text-muted-foreground"
+                                >{{ recall.skuCode }} ·
+                                {{ batchWord(recall.batches.length) }}</span
+                            >
+                        </span>
+                        <StatusBadge
+                            :status="recall.status"
+                            :label="
+                                recall.status === 'active'
+                                    ? 'Recalled'
+                                    : 'Lifted'
+                            "
+                            :tone="
+                                recall.status === 'active'
+                                    ? 'danger'
+                                    : 'neutral'
+                            "
+                        />
+                    </button>
+                </nav>
+                <!-- CL3 (demo "What to do with the stock" and "Lift the recall"): the next steps and the rules
+                     InventoryRecallService enforces (start: inventory.recalls.manage.organisation; lift:
+                     inventory.recalls.lift.organisation, never the starter). -->
+                <section
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="recall-next-heading"
+                    data-testid="recall-next-steps"
+                >
+                    <h2
+                        id="recall-next-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        What to do with the stock
+                    </h2>
+                    <div class="flex flex-wrap gap-2">
+                        <ActionLink
+                            v-if="recalls.can.writeOff"
+                            href="/inventory/writeoffs"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            >Write off stock</ActionLink
                         >
-                    </span>
-                    <StatusBadge
-                        :status="recall.status"
-                        :label="
-                            recall.status === 'active' ? 'Recalled' : 'Lifted'
-                        "
-                        :tone="
-                            recall.status === 'active' ? 'danger' : 'neutral'
-                        "
-                    />
-                </button>
-            </nav>
+                        <ActionLink
+                            v-if="recalls.can.returnToSupplier"
+                            href="/inventory/supplier-returns"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            >Return to supplier</ActionLink
+                        >
+                        <ActionLink
+                            href="/inventory/batch-holds"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            >Batch safety holds</ActionLink
+                        >
+                    </div>
+                    <h2 class="pt-1 text-[15px] font-semibold">
+                        Lift the recall
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        After a lift the batches can be used again at every
+                        branch, unless something else blocks them. A Director
+                        starts a recall. A Director or Finance Officer lifts it,
+                        never the person who started it.
+                    </p>
+                </section>
+            </div>
             <ul class="space-y-3" aria-label="Recalls">
                 <li
                     v-for="recall in recalls.recalls.rows"

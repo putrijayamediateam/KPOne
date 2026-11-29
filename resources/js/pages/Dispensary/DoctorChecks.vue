@@ -87,7 +87,8 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
         <PageHeader title="Waiting for doctor's check" :description="help" />
         <p class="text-xs text-muted-foreground">
             Check a case only when the doctor can't. Open the case to verify or
-            send it back; you give a reason and it is recorded.
+            send it back; you give a reason and it is recorded. This list covers
+            all doctors at this branch.
         </p>
 
         <!-- CL3: the demo's summary strip, from server figures for the whole branch. -->
@@ -264,15 +265,18 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
                                     {{ row.patient }}
                                 </h2>
                             </div>
-                            <p>
-                                <span
-                                    class="font-mono text-xs text-muted-foreground"
-                                    >{{ row.visitNumber }}</span
-                                >
-                                · {{ row.doctor ?? 'No doctor' }}
-                            </p>
                             <p class="text-xs text-muted-foreground">
-                                {{ items(row) }}
+                                <span class="font-mono">{{
+                                    row.visitNumber
+                                }}</span>
+                                · {{ items(row) }}
+                            </p>
+                            <!-- CL3 (Daniel): at 390 the doctor has its own labelled line. -->
+                            <p>
+                                <span class="text-muted-foreground"
+                                    >Doctor:</span
+                                >
+                                {{ row.doctor ?? 'No doctor' }}
                             </p>
                             <p class="text-xs text-muted-foreground">
                                 Sent {{ row.sentAt }} · by

@@ -21,7 +21,11 @@ class CashClosingController extends Controller
             throw $exception->redirectTo(route('cash-closings.index'));
         }
 
-        return Inertia::render('Billing/CashClosings', ['cashClosing' => $closing]);
+        return Inertia::render('Billing/CashClosings', [
+            'cashClosing' => $closing,
+            // CL3: the month's days beside the count, by the month view's own rule (same permission as this page).
+            'cashClosingDays' => $service->monthDays($request->user(), $closing['businessDate']),
+        ]);
     }
 
     /** BIL-7: read-only month view. A bad or future month shows the current month (handled in the service). */
@@ -51,7 +55,7 @@ class CashClosingController extends Controller
     {
         $back = $this->back($request->input('business_date'));
         try {
-            $service->count($request->user(), $request->only(['expected_branch_id', 'business_date', 'counted_cash', 'variance_reason', 'idempotency_key']));
+            $service->count($request->user(), $request->only(['expected_branch_id', 'business_date', 'counted_cash', 'variance_reason', 'variance_reason_code', 'note', 'idempotency_key']));
         } catch (ValidationException $exception) {
             throw $exception->redirectTo($back);
         }

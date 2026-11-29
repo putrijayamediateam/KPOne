@@ -1022,6 +1022,23 @@
 .space-shell[data-classic-frame] .space-tiles.is-fill {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
+.space-shell[data-classic-frame] .space-tiles.is-fill.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.space-shell[data-classic-frame] .space-tiles.is-three .space-tile {
+    padding: 12px 10px;
+    font-size: 13px;
+}
+.space-shell[data-classic-frame]
+    .space-tiles.is-three
+    .space-tile
+    .space-muted {
+    white-space: nowrap;
+}
+.space-shell[data-classic-frame] .space-tiles.is-three .space-tile strong {
+    font-size: 24px;
+}
 .space-shell[data-classic-frame] .space-tile {
     display: flex;
     flex-direction: column;
@@ -1040,6 +1057,10 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
+}
+.space-shell[data-classic-frame] .space-tile strong.is-word {
+    font-size: 1.0625rem;
+    line-height: 1.3;
 }
 .space-shell[data-classic-frame] a.space-tile:hover {
     background: var(--space-hover);
@@ -1320,6 +1341,9 @@
     }
     .space-shell[data-classic-frame] .space-main.is-day .day-hero {
         grid-column: span 2;
+        /* When My routine beside it is taller (suggestions), the hero fills the row instead of leaving a gap under it. */
+        align-self: stretch;
+        justify-content: center;
     }
     .space-shell[data-classic-frame]
         .space-main.is-day
@@ -1459,5 +1483,119 @@
         content: '';
         position: absolute;
         inset: -14px -6px;
+    }
+}
+
+/* CL3 role homes B: the arrow on a hero pill and the "Apply" word on the leave tile. */
+.space-shell[data-classic-frame] .day-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.space-shell[data-classic-frame] .day-pill-arrow {
+    width: 14px;
+    height: 14px;
+    flex: none;
+}
+/* A tile with its own action (leave: Apply): the tile is a box, the two links inside do not nest. */
+.space-shell .me-tile.has-action {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+.space-shell .me-tile-main {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+}
+.space-shell .me-tile-apply {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 14px;
+    border: 1px solid var(--space-line);
+    border-radius: 999px;
+    color: var(--link, var(--primary));
+    font-weight: 500;
+    text-decoration: none;
+}
+.space-shell .me-tile-apply:focus-visible,
+.space-shell .me-tile-main:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+}
+@media (max-width: 639px) {
+    .space-shell .me-tile-apply {
+        min-height: 44px;
+    }
+}
+/* My day, three columns: the branch card is taller than Your next things, so let it span two rows and the next small cards
+   (For you, Branch watch) fill the space under Your next things instead of leaving a gap. */
+@media (min-width: 1100px) {
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        > [data-test='day-branch-today'] {
+        grid-row: span 2;
+    }
+}
+
+/* CL3 role homes C: the doctor's facts line in the hero (My room today, MMC verified). */
+.space-shell[data-classic-frame] .day-fact {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 14px;
+}
+
+/* The doctor's Waiting list row: the triage zone and the wait chip sit together on one line (wrapping only when they must). */
+.space-shell[data-classic-frame] .day-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+}
+.space-shell[data-classic-frame] .day-chips > * {
+    white-space: nowrap;
+}
+@media (max-width: 479px) {
+    /* Every waiting row (one chip or two) puts its chips under the name, so the rows line up. */
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        row-gap: 4px;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips)
+        > .space-chevron {
+        grid-column: 2;
+        grid-row: 1 / span 2;
+    }
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        .space-row:has(> .day-chips)
+        > .day-chips {
+        grid-column: 1;
+        grid-row: 2;
+        justify-content: flex-start;
+        justify-self: start;
+    }
+}
+/* The hero facts: a link in them is a full 44 px target on a phone. */
+@media (max-width: 639px) {
+    .space-shell[data-classic-frame] .day-fact a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
     }
 }

@@ -40,8 +40,9 @@ test('credential writes retain optimistic retry identity and clear private draft
 });
 
 test('fixed EN and BM previews are escaped, patient-free and explicitly non-issuable', () => {
-    assert.match(templates, /value="en"/);
-    assert.match(templates, /value="bm"/);
+    // Clean Look stage 3: the language choice is an OperationalSelect, so its options are objects, not <option> tags.
+    assert.match(templates, /value: 'en'/);
+    assert.match(templates, /value: 'bm'/);
     assert.match(templates, /selected.wording/);
     assert.match(templates, /Not production-approved/);
     assert.match(templates.replace(/\s+/g, ' '), /No patient data, numbering, issuance or printing/);

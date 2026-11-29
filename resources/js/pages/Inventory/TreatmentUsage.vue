@@ -69,6 +69,13 @@ const props = defineProps<{
         branchName: string;
         q: string;
         stockQ: string;
+        /** CL3: this branch's entries recorded on its own calendar day. */
+        today?: {
+            date: string;
+            used: number;
+            wasted: number;
+            reversed: number;
+        };
         canRecord: boolean;
         canReverse: boolean;
         reasons: Record<string, string[]>;
@@ -196,6 +203,30 @@ watch(
             title="Treatment room usage"
             :description="usage.branchName"
         />
+        <!-- CL3 (demo "Recorded today"): counts for this branch's own day, from the server. -->
+        <ul
+            v-if="usage.today"
+            class="grid grid-cols-3 gap-2 sm:gap-3"
+            :aria-label="`Recorded today, ${usage.today.date}`"
+            data-testid="usage-today"
+        >
+            <li
+                v-for="[count, label] in [
+                    [usage.today.used, 'Used today'],
+                    [usage.today.wasted, 'Wasted today'],
+                    [usage.today.reversed, 'Reversed today'],
+                ] as const"
+                :key="label"
+                class="flex min-w-0 flex-col gap-1 rounded-xl bg-card px-3 py-3 shadow-card sm:px-5 sm:py-[18px]"
+            >
+                <p
+                    class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
+                >
+                    {{ count }}
+                </p>
+                <p class="text-xs text-muted-foreground">{{ label }}</p>
+            </li>
+        </ul>
         <!-- CL3 (demo Treatment room usage): stock to pick on the left, the entries in the middle, the rules on
              the right (first on a phone); two columns when this person cannot record. -->
         <div
@@ -206,7 +237,9 @@ watch(
                     : 'xl:grid-cols-[minmax(0,1fr)_minmax(240px,280px)]'
             "
         >
-            <aside class="order-1 xl:order-none xl:col-end-[-1] xl:row-start-1">
+            <aside
+                class="order-1 flex flex-col gap-3.5 xl:order-none xl:col-end-[-1] xl:row-start-1"
+            >
                 <div class="rounded-xl bg-card p-4 shadow-card">
                     <p class="text-[12.5px] text-muted-foreground">
                         Record stock used in treatment (for example a dressing,
@@ -219,6 +252,28 @@ watch(
                         back.
                     </p>
                 </div>
+                <!-- CL3 (demo "Expired or held stock?"): the STK-8 waste rule (TEAM.md decision 21). -->
+                <section
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="usage-expired-heading"
+                >
+                    <h2
+                        id="usage-expired-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Expired or held stock?
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        It cannot be recorded here. Use the governed Write-off,
+                        which needs a second person to approve.
+                    </p>
+                    <ActionLink
+                        href="/inventory/writeoffs"
+                        variant="outline"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        >Write-off (governed)</ActionLink
+                    >
+                </section>
             </aside>
             <div
                 v-if="usage.canRecord"
@@ -279,12 +334,16 @@ watch(
                                 {{ row.stock_unit }}
                                 <span
                                     v-if="!row.usable"
-                                    class="ml-1 rounded-full bg-muted px-2 py-0.5 text-xs font-medium whitespace-nowrap text-foreground"
-                                    >{{
+                                    class="ml-1 inline-flex items-center gap-1.5 rounded-full bg-warning-wash px-2 py-0.5 align-middle text-xs font-medium whitespace-nowrap text-warning-strong"
+                                    ><span
+                                        class="size-1.5 rounded-full bg-current"
+                                        aria-hidden="true"
+                                    ></span
+                                    ><span class="first-letter:uppercase">{{
                                         ineligibleBatchLabels[
                                             row.eligibility_reason ?? ''
                                         ] ?? 'not usable'
-                                    }}</span
+                                    }}</span></span
                                 >
                             </p>
                         </div>

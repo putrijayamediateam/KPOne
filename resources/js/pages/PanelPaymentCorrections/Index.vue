@@ -171,6 +171,16 @@ const turnPage = (value: number) =>
             {{ message }}
         </p>
 
+        <div
+            v-if="payments.total > 0"
+            class="flex flex-wrap items-baseline gap-x-3 gap-y-1"
+        >
+            <h2 class="text-[17px] font-semibold">Recorded Panel payments</h2>
+            <p class="text-[12.5px] text-muted-foreground tabular-nums">
+                {{ branch.name }} · newest first · {{ payments.total }}
+                {{ payments.total === 1 ? 'payment' : 'payments' }}
+            </p>
+        </div>
         <EmptyState
             v-if="payments.data.length === 0"
             title="No Panel payments recorded yet"

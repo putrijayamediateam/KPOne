@@ -207,4 +207,28 @@ final class MyRoutineTest extends VisitTestCase
         $this->assertSame(1, DB::table('my_routine_items')->count());
         $this->assertSame(1, DB::table('my_routine_ticks')->count());
     }
+
+    public function test_a_ca_is_offered_starter_items_that_leave_the_list_once_added_and_nobody_gets_them_added_for_them(): void
+    {
+        $ca = $this->me('ca');
+        $page = $this->service()->page($ca);
+        $this->assertSame([], $page['items'], 'nothing is created for the person');
+        $this->assertSame(MyRoutineService::SUGGESTIONS['ca'], $page['suggestions']);
+
+        $this->add($ca, '  opening CHECKS ');
+        $this->assertNotContains('Opening checks', $this->service()->page($ca)['suggestions'], 'an item already on the list is not offered again');
+        $this->assertCount(5, $this->service()->page($ca)['suggestions']);
+
+        $this->assertSame([], $this->service()->page($this->me('finance_officer'))['suggestions'], 'only roles with a starter list get one');
+    }
+
+    public function test_no_suggestions_are_offered_when_the_list_is_full(): void
+    {
+        $ca = $this->me('ca');
+        foreach (range(1, MyRoutineService::MAX_ITEMS) as $i) {
+            $this->add($ca, "Synthetic routine item {$i}");
+        }
+
+        $this->assertSame([], $this->service()->page($ca)['suggestions']);
+    }
 }

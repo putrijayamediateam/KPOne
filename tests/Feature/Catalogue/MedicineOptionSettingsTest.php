@@ -182,6 +182,21 @@ class MedicineOptionSettingsTest extends ClinicalTestCase
         $this->get(route('medicine-details.index', ['q' => '10%']))->assertInertia(fn (Assert $p) => $p->has('options', 1)->where('options.0.active', false));
     }
 
+    public function test_tab_counts_cover_every_tab_ignore_the_search_and_separate_active_from_archived(): void
+    {
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        app(CatalogueOptionService::class)->create($director, 'medicine_group', 'Synthetic count one');
+        $second = app(CatalogueOptionService::class)->create($director, 'medicine_group', 'Synthetic count two');
+        $this->patch(route('medicine-details.active', ['medicine_group', $second->id]), $this->payload(['active' => false, 'lock_version' => 1]))->assertRedirect();
+        app(CatalogueOptionService::class)->create($director, 'dosage_unit', 'Synthetic count unit');
+        $this->get(route('medicine-details.index', ['q' => 'no such name']))->assertInertia(fn (Assert $p) => $p
+            ->where('counts.medicine_group', ['active' => 1, 'archived' => 1])
+            ->where('counts.dosage_unit', ['active' => 1, 'archived' => 0])
+            ->where('counts.frequency', ['active' => 0, 'archived' => 0])
+            ->has('counts', count(MedicineOptionSettingsService::TABS)));
+    }
+
     public function test_saved_retry_evidence_prevents_destructive_rollback(): void
     {
         $this->selectBranch($this->actor('administrator'));

@@ -20,7 +20,11 @@ use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Inventory\Services\InventoryAvailabilityService;
 use App\Domain\Organisation\Inventory\Services\PackConversionReader;
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Patient\Models\Patient;
 use App\Domain\Patient\Services\VisitWhatsAppEligibility;
+use App\Domain\Queue\Models\QueueCall;
+use App\Domain\Queue\Models\QueueEntry;
+use App\Domain\Queue\QueueNumberFormat;
 use App\Domain\Visit\Services\VisitReasonService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -180,6 +184,44 @@ class DispensaryDirectoryService
     {
         return ($actor->can('dispensary.view.branch') && $actor->hasAnyRole(['ca', 'ca_supervisor', 'medical_assistant']))
             || $actor->can(DrugLabelService::VIEW_PERMISSION);
+    }
+
+    /**
+     * CL3 (demo PharmacyCase): read-only facts for the open case page, under the same view check as detail(): the
+     * patient's age in whole years on the branch's today (null when the date of birth is not recorded), how the visit
+     * pays (Self-pay, or Panel with the visit's own Panel name snapshot, as the Registration board shows it), the
+     * queue number, and the latest call of this visit to the dispensary on the TV (time, number and room; a call
+     * record holds no patient data).
+     *
+     * @return array{ageYears: ?int, coverage: string, queueNumber: ?string, lastCall: array{at: string, number: string, room: ?string}|null}
+     */
+    public function caseFacts(User $actor, DispensaryCase $case): array
+    {
+        $branch = $this->viewableBranch($actor, $case);
+        $visit = $case->visit()->firstOrFail();
+        $today = CarbonImmutable::now($branch->timezone)->startOfDay();
+        // Read directly: detail() loads the patient without the date of birth.
+        $birth = Patient::query()->whereKey($visit->patient_id)->value('date_of_birth');
+        $panel = $visit->coverage_panel_name_snapshot;
+        $numbers = app(DispensaryListService::class)->queueNumbers([(int) $visit->id]);
+
+        $entryId = QueueEntry::query()->where('visit_id', $visit->id)->value('id');
+        $call = $entryId === null ? null : QueueCall::query()
+            ->where('organisation_id', $case->organisation_id)->where('branch_id', $branch->id)
+            ->where('queue_entry_id', $entryId)->where('service', QueueCall::SERVICE_DISPENSARY)
+            ->orderByDesc('called_at')->orderByDesc('id')->first();
+
+        return [
+            // The date of birth is a calendar date: read it in the branch zone, so the birthday itself counts the full year.
+            'ageYears' => $birth === null ? null : (int) CarbonImmutable::parse((string) $birth, $branch->timezone)->startOfDay()->diffInYears($today, true),
+            'coverage' => $visit->coverage_type === 'panel' ? ($panel ? 'Panel · '.$panel : 'Panel') : 'Self-pay',
+            'queueNumber' => $numbers[$visit->id] ?? null,
+            'lastCall' => $call === null ? null : [
+                'at' => CarbonImmutable::parse($call->called_at)->setTimezone($branch->timezone)->format('g:i A'),
+                'number' => QueueNumberFormat::format((int) $call->queue_number, (string) $call->queue_series),
+                'room' => $call->room_name,
+            ],
+        ];
     }
 
     private function viewableBranch(User $actor, DispensaryCase $case): Branch
