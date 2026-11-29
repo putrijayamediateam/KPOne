@@ -23,6 +23,8 @@ class ClinicInsightsReportService
 {
     private const MAX_RANGE_DAYS = 366;
 
+    public function __construct(private InsightsBranchScope $scope) {}
+
     /** @return list<array{code: string, name: string}> */
     public function branches(User $actor): array
     {
@@ -101,6 +103,8 @@ class ClinicInsightsReportService
         string $to,
         ?int $doctorId,
     ): array {
+        // INS-BM-7: the service's own branch guard (a branch-only person: one assigned branch, never "all").
+        $this->scope->enforceServiceScope($actor, $branchCode);
         $branches = Branch::query()
             ->where('organisation_id', $actor->organisation_id)
             ->where('is_active', true)
@@ -607,6 +611,8 @@ class ClinicInsightsReportService
      */
     public function branchReceiptRows(User $actor, Branch $branch, string $from, string $to, array $visitTypes = []): array
     {
+        $this->scope->enforceServiceScope($actor, $branch->code);
+
         return $this->dailyReceipts($actor, $this->periods(collect([$branch]), CarbonImmutable::parse($from, 'UTC'), CarbonImmutable::parse($to, 'UTC')), null, $visitTypes);
     }
 
