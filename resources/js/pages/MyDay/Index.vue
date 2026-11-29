@@ -67,7 +67,6 @@ const props = defineProps<{
         expiring: { count: number; windowDays: number; href: string } | null;
     } | null;
     branchWatch: {
-        lowStock: { count: number; href: string } | null;
         staffOnShift: { count: number; href: string } | null;
         notReady: { count: number; href: string } | null;
     } | null;
@@ -183,7 +182,7 @@ const branchTiles = computed(() => {
     return t;
 });
 
-// "Branch money and targets": this month's cash difference, items below reorder level and batches expiring soon, each a link to its page.
+// "Branch money and stock": this month's cash difference, items below reorder level and batches expiring soon, each a link to its page.
 const moneyRows = computed(() => {
     const m = props.branchMoney;
     const rows: Array<{
@@ -202,10 +201,11 @@ const moneyRows = computed(() => {
     if (m.cash) {
         rows.push({
             key: 'cash',
-            label: `Cash difference, ${m.cash.month}`,
+            label: 'Cash difference this month',
             value: m.cash.text,
             note:
                 [
+                    m.cash.month,
                     m.cash.days > 0
                         ? `${m.cash.days} day${m.cash.days === 1 ? '' : 's'} with a difference`
                         : null,
@@ -223,9 +223,9 @@ const moneyRows = computed(() => {
     if (m.reorder) {
         rows.push({
             key: 'reorder',
-            label: 'Items below reorder level',
-            value: String(m.reorder.count),
-            note: null,
+            label: 'Items to order',
+            value: `${m.reorder.count} item${m.reorder.count === 1 ? '' : 's'}`,
+            note: 'At or below reorder level and not already on order',
             tone: m.reorder.count > 0 ? 'amber' : 'plain',
             href: m.reorder.href,
         });
@@ -235,7 +235,7 @@ const moneyRows = computed(() => {
         rows.push({
             key: 'expiring',
             label: `Batches expiring within ${m.expiring.windowDays} days`,
-            value: String(m.expiring.count),
+            value: `${m.expiring.count} batch${m.expiring.count === 1 ? '' : 'es'}`,
             note: null,
             tone: m.expiring.count > 0 ? 'amber' : 'plain',
             href: m.expiring.href,
@@ -257,16 +257,6 @@ const watchRows = computed(() => {
 
     if (!w) {
         return rows;
-    }
-
-    if (w.lowStock) {
-        rows.push({
-            key: 'stock',
-            label: 'Low stock',
-            count: w.lowStock.count,
-            href: w.lowStock.href,
-            action: 'Open',
-        });
     }
 
     if (w.staffOnShift) {
@@ -519,7 +509,7 @@ const greetingText = computed(() =>
                 aria-labelledby="day-money"
                 data-test="day-branch-money"
             >
-                <h2 id="day-money">Branch money and targets</h2>
+                <h2 id="day-money">Branch money and stock</h2>
                 <ul class="space-list">
                     <li v-for="r in moneyRows" :key="r.key">
                         <Link :href="r.href" class="space-row">

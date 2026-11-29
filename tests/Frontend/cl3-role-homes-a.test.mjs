@@ -37,7 +37,6 @@ test('each branch tile and watch row is built from a figure the server already c
         'patientsToday',
         'averageWait',
         'cashYesterday',
-        'lowStock',
         'staffOnShift',
         'notReady',
     ]) {
@@ -90,4 +89,18 @@ test('role homes B: a refresh that Inertia cancels is not counted as a failure',
         live,
         /\} else if \(succeeded\) \{[\s\S]*?\} else \{[\s\S]*?failures/,
     );
+});
+
+test('Daniel on #1484: the money card is Branch money and stock, amber figures carry a word, and stock is counted in one place', () => {
+    assert.match(page, /Branch money and stock/);
+    assert.doesNotMatch(page, /Branch money and targets/);
+    assert.match(page, /item\$\{m\.reorder\.count === 1 \? '' : 's'\}/);
+    assert.match(page, /batch\$\{m\.expiring\.count === 1 \? '' : 'es'\}/);
+    assert.match(page, /label: 'Cash difference this month'/);
+    // Branch watch no longer has its own low stock row (the card carries the stock figures from one rule).
+    const watch = page.slice(
+        page.indexOf('const watchRows'),
+        page.indexOf('// Three quick links'),
+    );
+    assert.doesNotMatch(watch, /lowStock|Low stock/);
 });
