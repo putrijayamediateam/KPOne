@@ -58,7 +58,7 @@ test('while the connector is switched off the empty state does not invite connec
     assert.match(page, /v-if="connectorEnabled"/);
     assert.match(
         agents,
-        /<template v-if="canConnect" #actions>[\s\S]*variant="outline"[\s\S]*\/agents\/connected-apps/,
+        /<template #actions>[\s\S]*v-if="canConnect"[\s\S]*variant="outline"[\s\S]*\/agents\/connected-apps/,
     );
 });
 

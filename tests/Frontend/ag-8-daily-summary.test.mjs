@@ -5,7 +5,11 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-const page = read('resources/js/pages/Agents/DailySummary.vue');
+// Whitespace is collapsed so a re-indent of the markup cannot break a wording check.
+const page = read('resources/js/pages/Agents/DailySummary.vue').replace(
+    /\s+/g,
+    ' ',
+);
 const routes = read('routes/web.php');
 
 test('the daily summary route is permissioned, not cached and throttled', () => {
