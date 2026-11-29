@@ -86,9 +86,7 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
 
 <template>
     <Head title="Bills to collect" />
-    <main
-        class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6 md:px-6 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,320px)] lg:items-start lg:gap-x-5 lg:[&>*]:col-start-1 lg:[&>aside]:col-start-2 lg:[&>aside]:row-span-20 lg:[&>aside]:row-start-3 lg:[&>aside]:mt-0 lg:[&>header]:col-span-2 lg:[&>nav]:col-span-2"
-    >
+    <main class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6 md:px-6">
         <PageHeader
             title="Bills to collect"
             :description="`${collections.branch} · Money patients still owe: approved pay later and money due on completed visits, oldest first`"
@@ -100,7 +98,10 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             </template>
         </PageHeader>
 
-        <CollectCloseTabs current="bills" />
+        <CollectCloseTabs
+            current="bills"
+            :bills-count="collections.all.count"
+        />
 
         <div class="flex justify-end">
             <Button
@@ -526,7 +527,7 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             v-if="showPanel"
             id="bills-helpful-info"
             aria-label="Helpful information"
-            class="flex w-full min-w-0 flex-col gap-2.5"
+            class="grid w-full min-w-0 gap-2.5 md:grid-cols-2"
         >
             <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
                 <h2 class="text-[13.5px] font-semibold">About this tab</h2>
