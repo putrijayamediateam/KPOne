@@ -107,14 +107,24 @@ final class DirectorHome
     {
         $now = CarbonImmutable::now($branch->timezone);
 
-        return ['start' => match ($period) {'month' => $now->startOfMonth(), 'year' => $now->startOfYear(), default => $now->startOfDay()}, 'end' => $now];
+        $start = match ($period) {
+            'month' => $now->startOfMonth(),
+            'year' => $now->startOfYear(),
+            default => $now->startOfDay(),
+        };
+
+        return ['start' => $start, 'end' => $now];
     }
 
     /** The same stretch of the previous day, month or year: the same elapsed time, so "same time yesterday" is a fair comparison. */
     private function previous(Branch $branch, string $period): array
     {
         $w = $this->window($branch, $period);
-        $shift = fn (CarbonImmutable $d): CarbonImmutable => match ($period) {'month' => $d->subMonthNoOverflow(), 'year' => $d->subYearNoOverflow(), default => $d->subDay()};
+        $shift = fn (CarbonImmutable $d): CarbonImmutable => match ($period) {
+            'month' => $d->subMonthNoOverflow(),
+            'year' => $d->subYearNoOverflow(),
+            default => $d->subDay(),
+        };
 
         return ['start' => $shift($w['start']), 'end' => $shift($w['end'])];
     }
