@@ -33,7 +33,7 @@ test('the dashboard route is read only, permissioned by any of the three existin
 test('the hub row shows for holders of any of the three permissions', () => {
     assert.match(
         nav,
-        /\$actor->can\('hr\.roster\.manage\.organisation'\) \|\| \$actor->can\('hr\.attendance\.review\.organisation'\) \|\| \$actor->can\('hr\.leave\.manage\.organisation'\), 'KPOne HR dashboard', .*'hr\.dashboard\.index'/,
+        /\$actor->can\('hr\.roster\.manage\.organisation'\) \|\| \$actor->can\('hr\.attendance\.review\.organisation'\) \|\| \$actor->can\('hr\.leave\.manage\.organisation'\), 'Dashboard', .*'hr\.dashboard\.index'/,
     );
 });
 
