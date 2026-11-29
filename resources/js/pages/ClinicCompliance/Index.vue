@@ -134,7 +134,10 @@ const tabs = computed(() =>
 );
 // The KPI strip above the licence list counts the rows on the page by status.
 const licenceStrip = computed(() => {
-    const rows = props.compliance.licences?.rows ?? [];
+    // Same rule as Needs attention: licences of active types only, so the tiles and the list agree.
+    const rows = (props.compliance.licences?.rows ?? []).filter(
+        (row) => row.typeActive,
+    );
     const count = (code: string) =>
         rows.filter((row) => row.status.code === code).length;
 

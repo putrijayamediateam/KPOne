@@ -237,7 +237,8 @@ const toggle = () => {
                                 </span>
                                 <span
                                     class="block truncate text-[12.5px] text-muted-foreground"
-                                    >{{ agent.jobTitle }}</span
+                                    >{{ agent.jobTitle }} ·
+                                    {{ lightLabels[agent.light] }}</span
                                 >
                             </span>
                         </button>
