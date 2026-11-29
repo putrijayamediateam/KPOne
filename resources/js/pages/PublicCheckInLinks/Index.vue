@@ -448,6 +448,39 @@ const printQr = (link: LinkRow) => {
                 >
 
                 <section
+                    v-if="current?.activeQr"
+                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card xl:hidden"
+                >
+                    <h2 class="text-base font-semibold">Use this QR</h2>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="copyLink(current.activeQr)"
+                        ><Clipboard class="size-4" />{{
+                            copiedPublicId === current.publicId
+                                ? 'Copied'
+                                : 'Copy link'
+                        }}</Button
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="downloadQr(current)"
+                        ><Download class="size-4" />Download</Button
+                    ><Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11 justify-start"
+                        @click="printQr(current)"
+                        ><Printer class="size-4" />Print</Button
+                    >
+                    <p class="text-xs text-muted-foreground">
+                        Print gives a poster titled "Branch check-in QR" with
+                        the branch name.
+                    </p>
+                </section>
+                <section
                     v-if="selectedGroup"
                     class="grid gap-1 rounded-xl border bg-card p-4 shadow-card"
                     aria-label="Link history"
@@ -491,7 +524,7 @@ const printQr = (link: LinkRow) => {
             <aside class="grid min-w-0 gap-4" aria-label="Use and change">
                 <section
                     v-if="current?.activeQr"
-                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card"
+                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card max-xl:hidden"
                 >
                     <h2 class="text-base font-semibold">Use this QR</h2>
                     <Button
@@ -628,7 +661,7 @@ const printQr = (link: LinkRow) => {
             "
             :processing="actionProcessing"
             :error="actionError"
-            :destructive="pending?.type === 'revoke'"
+            :destructive="true"
             @update:open="
                 (open) => {
                     if (!open) pending = null;
