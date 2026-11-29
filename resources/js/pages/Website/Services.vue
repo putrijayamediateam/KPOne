@@ -305,11 +305,11 @@ const inputClass =
                     <li
                         v-for="item in page.items"
                         :key="item.publicId"
-                        class="flex min-h-14 items-center justify-between gap-3 px-4 py-3"
+                        class="flex min-h-14 flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3"
                     >
                         <Link
                             :href="`${base}/${item.publicId}`"
-                            class="font-semibold text-link underline-offset-4 hover:underline"
+                            class="basis-full font-semibold text-link underline-offset-4 hover:underline sm:flex-1 sm:basis-0"
                             >{{ item.title || 'Incomplete draft' }}</Link
                         >
                         <span class="flex items-center gap-3">
