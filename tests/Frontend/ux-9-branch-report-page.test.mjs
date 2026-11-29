@@ -18,6 +18,12 @@ const { isNumberCell, numericColumns, reportCell } = runInNewContext(
     { Intl },
 );
 const page = read('resources/js/pages/Reports/BranchReport.vue');
+// CL3 (layout assertion, owner standing approval 28 Nov): Prettier wraps lines by indentation, so the one
+// assertion that matches across a line break reads the page with its whitespace normalised.
+const flatPage = page
+    .replace(/\(\s+/g, '(')
+    .replace(/,?\s+\)/g, ')')
+    .replace(/\s+/g, ' ');
 
 // UX-9 (design debt DD-23): the shared branch report page.
 test('UX-9: number columns are recognised from their cells, including negatives and quantities', () => {
@@ -137,7 +143,7 @@ test('UX-9: the page uses the standard table, aligns number columns and folds th
     assert.match(page, /row\.map\(reportCell\)/);
     assert.match(page, /columns\.map\(isIdentifierHeading\)/);
     assert.match(
-        page,
+        flatPage,
         /'whitespace-nowrap':\s*unbroken\[j\] \|\| cells\[i\]\?\.\[j\]\?\.datetime/,
     );
     assert.match(page, /<time\s+v-if="cells\[i\]\?\.\[j\]\?\.datetime"/);

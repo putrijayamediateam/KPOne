@@ -56,6 +56,14 @@ const strip = computed(() =>
         .filter(([key]) => key in liveLabels)
         .map(([key, count]) => ({ key, label: liveLabels[key], count })),
 );
+// The patients waiting, longest first, from the same rows as Your next things (no new request or prop).
+const waitingLongest = computed(() =>
+    block.value.things
+        .filter((t) => t.kind === 'call')
+        .slice()
+        .sort((a, b) => b.minutes - a.minutes)
+        .slice(0, 3),
+);
 const more = computed(
     () => block.value.thingsTotal - block.value.things.length,
 );
@@ -108,18 +116,50 @@ onBeforeUnmount(() => {
             data-test="my-day-live"
         >
             <h2 id="day-live">Right now</h2>
-            <ul class="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-                <li
-                    v-for="s in strip"
-                    :key="s.key"
-                    class="flex items-baseline gap-2"
-                >
-                    <span class="text-2xl font-semibold tabular-nums">{{
-                        s.count
-                    }}</span>
-                    <span class="space-muted text-sm">{{ s.label }}</span>
+            <ul class="day-figures">
+                <li v-for="s in strip" :key="s.key" class="day-figure">
+                    <span class="day-figure-n">{{ s.count }}</span>
+                    <span class="space-muted">{{ s.label }}</span>
                 </li>
             </ul>
+            <template v-if="waitingLongest.length">
+                <h3 class="day-sub" data-test="waiting-longest">
+                    Waiting, longest first
+                </h3>
+                <ul class="space-list">
+                    <li
+                        v-for="(t, i) in waitingLongest"
+                        :key="`wl-${i}-${t.href}`"
+                    >
+                        <Link :href="t.href" class="space-row">
+                            <span class="space-row-body">
+                                <span class="space-row-text">
+                                    <span class="space-row-main">{{
+                                        t.title
+                                    }}</span>
+                                    <span class="space-row-sub">{{
+                                        t.detail
+                                    }}</span>
+                                </span>
+                            </span>
+                            <StatusBadge
+                                v-if="t.tone !== 'plain'"
+                                :status="t.tone"
+                                :label="
+                                    t.tone === 'red'
+                                        ? 'Overdue'
+                                        : 'Waiting long'
+                                "
+                                :tone="t.tone === 'red' ? 'danger' : 'warning'"
+                            />
+                            <ChevronRight
+                                class="space-chevron"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </template>
         </section>
 
         <section
