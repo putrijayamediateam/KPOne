@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { Plus, Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -8,11 +8,34 @@ import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 
 defineOptions({
     layout: { breadcrumbs: [{ title: 'Patients', href: '/patients' }] },
 });
-defineProps<{ canCreate: boolean; canSeeMergeRequests?: boolean }>();
+defineProps<{
+    canCreate: boolean;
+    canSeeMergeRequests?: boolean;
+    /** CL3: at most 8 of today's patients at the active branch (null when the viewer may not open visits). */
+    today?: Array<{
+        patientNumber: string;
+        patientName: string;
+        queueNumber: string;
+        status: 'waiting' | 'serving' | 'done';
+    }> | null;
+}>();
+const branchName = computed(
+    () =>
+        (
+            usePage().props.branchContext as
+                { active?: { name: string } } | undefined
+        )?.active?.name ?? 'this branch',
+);
+const todayStatusLabels = {
+    waiting: 'Waiting',
+    serving: 'Serving',
+    done: 'Done',
+} as const;
 
 type Result = {
     canWhatsapp: boolean;
@@ -330,6 +353,56 @@ const identifierLabel = (result: Result) =>
             class="rounded-lg border border-dashed p-12 text-center text-sm text-muted-foreground"
         >
             Start with a patient number, identity document, name, or phone.
+        </section>
+        <section
+            v-if="today"
+            class="rounded-[14px] border bg-card shadow-card"
+            data-testid="patient-today"
+        >
+            <div class="border-b bg-card-quiet px-5 py-4">
+                <h2 class="text-[15px] font-semibold">
+                    Today at {{ branchName }}
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    Patients on today's boards. Open a record.
+                </p>
+            </div>
+            <p v-if="!today.length" class="p-5 text-sm text-muted-foreground">
+                No patients on today's boards yet.
+            </p>
+            <ul v-else class="divide-y">
+                <li v-for="patient in today" :key="patient.patientNumber">
+                    <Link
+                        :href="patientHref(patient.patientNumber)"
+                        class="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2 text-sm hover:bg-accent"
+                    >
+                        <span class="min-w-0"
+                            ><span class="font-medium text-link">{{
+                                patient.patientName
+                            }}</span>
+                            <span
+                                class="ml-2 font-mono text-xs text-muted-foreground"
+                                >{{ patient.patientNumber }}</span
+                            ></span
+                        >
+                        <span class="flex items-center gap-2"
+                            ><span class="text-muted-foreground tabular-nums">{{
+                                patient.queueNumber
+                            }}</span>
+                            <StatusBadge
+                                :status="patient.status"
+                                :label="todayStatusLabels[patient.status]"
+                                :tone="
+                                    patient.status === 'waiting'
+                                        ? 'accent'
+                                        : patient.status === 'serving'
+                                          ? 'warning'
+                                          : 'neutral'
+                                "
+                        /></span>
+                    </Link>
+                </li>
+            </ul>
         </section>
     </PageFrame>
 </template>
