@@ -81,6 +81,10 @@ const canViewPatient = computed(() =>
 const workspaceTab = ref<'treatment' | 'history'>('treatment');
 // CL3: the demo's "Past visits" card, from the history summaries this page already receives (no new data).
 const pastVisits = computed(() => props.clinical.history.slice(0, 3));
+// BP trend: the blood pressures of the last three earlier consultations, newest first.
+const bpTrend = computed(() =>
+    props.clinical.history.filter((visit) => visit.bloodPressure).slice(0, 3),
+);
 const openPreviousConsultations = () => {
     workspaceTab.value = 'history';
     void nextTick(() =>
@@ -1190,7 +1194,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 type="button"
                                 variant="link"
                                 size="sm"
-                                class="h-auto px-0 text-link"
+                                class="h-auto min-h-11 px-2 text-link lg:min-h-0"
                                 @click="openPreviousConsultations"
                                 >Previous consultations</Button
                             >
@@ -1216,16 +1220,54 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         )
                                     }}</span
                                 >
-                                <span class="min-w-0 break-words"
-                                    >{{
+                                <span class="min-w-0 break-words">
+                                    <span class="block font-medium">{{
+                                        visit.primaryDiagnosis ??
                                         visit.visitReason ??
                                         'No reason recorded'
-                                    }}<span class="text-muted-foreground">
-                                        · {{ visit.attendingClinician }}</span
-                                    ></span
-                                >
+                                    }}</span>
+                                    <span class="block text-muted-foreground">{{
+                                        visit.attendingClinician
+                                    }}</span>
+                                    <span
+                                        v-if="visit.bloodPressure"
+                                        class="block whitespace-nowrap text-muted-foreground tabular-nums"
+                                        >BP
+                                        {{ visit.bloodPressure.systolic }}/{{
+                                            visit.bloodPressure.diastolic
+                                        }}</span
+                                    >
+                                </span>
                             </li>
                         </ul>
+                        <div
+                            v-if="bpTrend.length > 1"
+                            class="mt-2 border-t pt-2 text-[13px]"
+                            data-testid="consultation-bp-trend"
+                        >
+                            <p class="text-muted-foreground">
+                                BP trend, newest first
+                            </p>
+                            <ul class="mt-1 space-y-0.5 tabular-nums">
+                                <li
+                                    v-for="visit in bpTrend"
+                                    :key="visit.viewUrl"
+                                    class="whitespace-nowrap"
+                                >
+                                    {{ visit.bloodPressure?.systolic }}/{{
+                                        visit.bloodPressure?.diastolic
+                                    }}
+                                    <span class="text-muted-foreground"
+                                        >({{
+                                            formatDate(
+                                                visit.startedAt,
+                                                clinical.branch.timezone,
+                                            )
+                                        }})</span
+                                    >
+                                </li>
+                            </ul>
+                        </div>
                     </section>
 
                     <FamilyWaitingCard
