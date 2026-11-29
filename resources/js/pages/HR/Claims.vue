@@ -261,6 +261,33 @@ const {
             <h2 id="approvals-title" class="text-base font-semibold">
                 Waiting for approval
             </h2>
+            <section
+                class="flex flex-col gap-1.5 rounded-xl border bg-card p-4 text-sm"
+                aria-labelledby="who-decides-title"
+                data-test="who-decides"
+            >
+                <h3 id="who-decides-title" class="font-semibold">
+                    Who decides
+                </h3>
+                <ul class="list-disc space-y-1 pl-5 text-muted-foreground">
+                    <li>
+                        The Director and the HR Manager approve or reject a
+                        claim. Nobody decides their own.
+                    </li>
+                    <li>Only a Director approves an HR Manager's claim.</li>
+                    <li v-if="claims.approvals.rules.directorLevel">
+                        A claim over
+                        {{ claims.approvals.rules.directorLevel }} waits for the
+                        Director.
+                    </li>
+                    <li v-else>No Director level is set.</li>
+                    <li>
+                        The Finance Officer or the Director records payment,
+                        never the claimant or the person who approved it.
+                    </li>
+                </ul>
+            </section>
+
             <EmptyState
                 v-if="!claims.approvals.claims.length"
                 title="Nothing waiting for approval."
