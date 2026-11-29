@@ -114,10 +114,12 @@ const plural = (count: number, one: string, many: string) =>
                     <li class="flex">
                         <button
                             type="button"
-                            class="flex w-full flex-col gap-0.5 rounded-xl bg-card px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
-                            :class="{
-                                'ring-2 ring-foreground': show === 'no_use',
-                            }"
+                            class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
+                            :class="
+                                show === 'no_use'
+                                    ? 'bg-info-wash ring-2 ring-foreground'
+                                    : 'bg-card'
+                            "
                             :aria-pressed="show === 'no_use'"
                             @click="chooseGroup('no_use')"
                         >
@@ -132,10 +134,12 @@ const plural = (count: number, one: string, many: string) =>
                     <li class="flex">
                         <button
                             type="button"
-                            class="flex w-full flex-col gap-0.5 rounded-xl bg-card px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
-                            :class="{
-                                'ring-2 ring-foreground': show === 'slow',
-                            }"
+                            class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
+                            :class="
+                                show === 'slow'
+                                    ? 'bg-info-wash ring-2 ring-foreground'
+                                    : 'bg-card'
+                            "
                             :aria-pressed="show === 'slow'"
                             @click="chooseGroup('slow')"
                         >
@@ -151,11 +155,12 @@ const plural = (count: number, one: string, many: string) =>
                     <li class="flex">
                         <button
                             type="button"
-                            class="flex w-full flex-col gap-0.5 rounded-xl bg-card px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
-                            :class="{
-                                'ring-2 ring-foreground':
-                                    show === 'expiry_loss',
-                            }"
+                            class="flex w-full flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
+                            :class="
+                                show === 'expiry_loss'
+                                    ? 'bg-info-wash ring-2 ring-foreground'
+                                    : 'bg-card'
+                            "
                             :aria-pressed="show === 'expiry_loss'"
                             @click="chooseGroup('expiry_loss')"
                         >
@@ -219,7 +224,7 @@ const plural = (count: number, one: string, many: string) =>
                                     class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[38px]"
                                     :class="
                                         days === period
-                                            ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                                            ? 'bg-info-wash font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
                                             : 'bg-muted text-foreground/80 hover:bg-accent'
                                     "
                                     @click="choosePeriod(period)"
@@ -318,9 +323,13 @@ const plural = (count: number, one: string, many: string) =>
                                         </dt>
                                         <dd
                                             v-if="row.noUse"
-                                            class="inline-block rounded-lg bg-warning-wash px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-warning"
+                                            class="inline-flex items-center gap-1.5 rounded-lg bg-warning-wash px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-warning"
                                             data-testid="no-use"
                                         >
+                                            <span
+                                                class="size-1.5 rounded-full bg-current"
+                                                aria-hidden="true"
+                                            ></span>
                                             <span class="sm:hidden">No use</span
                                             ><span class="hidden sm:inline"
                                                 >No use in this period</span
