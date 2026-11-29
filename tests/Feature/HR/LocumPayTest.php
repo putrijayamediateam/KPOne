@@ -83,7 +83,8 @@ class LocumPayTest extends VisitTestCase
         $this->get(route('hr.locum-pay.index', ['tab' => 'statements', 'month' => '2026-10', 'locum' => $this->worker->public_id]))
             ->assertInertia(fn (Assert $p) => $p->where('locumPay.locums.0.status', 'needs_rate')->where('locumPay.statement.lines.0.noRate', true)
                 ->where('locumPay.statement.canMarkPaid', false)->where('locumPay.statement.totalLabel', 'RM —')
-                ->where('locumPay.statement.lines.0.amountLabel', 'RM —')->where('locumPay.locums.0.statusLabel', 'Rate missing')->where('locumPay.locums.0.totalLabel', 'RM —'));
+                ->where('locumPay.statement.lines.0.amountLabel', 'RM —')->where('locumPay.locums.0.statusLabel', 'Rate missing')->where('locumPay.locums.0.totalLabel', 'RM —')
+                ->where('locumPay.summary.needRate', 1)->where('locumPay.summary.toPayLabel', 'RM 0.00'));
 
         // The HR Manager entered it, so the Director confirms it.
         $rate = DB::table('hr_locum_pay_rates')->sole();
@@ -96,6 +97,10 @@ class LocumPayTest extends VisitTestCase
         $this->get($this->statementUrl())->assertInertia(fn (Assert $p) => $p->where('locumPay.statement.totalLabel', 'RM 475.00')
             ->where('locumPay.statement.lines.0.basis', '5 h 30 min × RM 50.00 an hour')->where('locumPay.statement.lines.0.amountLabel', 'RM 275.00')
             ->where('locumPay.statement.lines.1.amountLabel', 'RM 200.00')->where('locumPay.statement.problems', [])->where('locumPay.statement.canEdit', true));
+
+        // The month summary: RM 475.00 is still to pay and nothing is paid yet (the month has ended, so it is not "so far").
+        $this->get($this->statementUrl())->assertInertia(fn (Assert $p) => $p->where('locumPay.summary.toPayLabel', 'RM 475.00')
+            ->where('locumPay.summary.paidLabel', 'RM 0.00')->where('locumPay.summary.needRate', 0)->where('locumPay.summary.toPayIsSoFar', false));
 
         // Wednesday was not worked; a RM 10.00 extra payment is added.
         $wednesday = RosterShift::query()->orderByDesc('starts_at')->first();
@@ -130,7 +135,8 @@ class LocumPayTest extends VisitTestCase
         // Paid: shown as paid, and the month is locked.
         $this->get($this->statementUrl())->assertInertia(fn (Assert $p) => $p->where('locumPay.statement.paid', true)
             ->where('locumPay.statement.payment.reference', '•••• 5678')->where('locumPay.statement.payment.paidOnLabel', '5 Nov 2026')
-            ->where('locumPay.statement.totalLabel', 'RM 285.00')->where('locumPay.locums.0.status', 'paid'));
+            ->where('locumPay.statement.totalLabel', 'RM 285.00')->where('locumPay.locums.0.status', 'paid')
+            ->where('locumPay.summary.paidLabel', 'RM 285.00')->where('locumPay.summary.toPayLabel', 'RM 0.00'));
         $this->selectBranch($this->hr);
         $this->post(route('hr.locum-pay.corrections.store', $this->worker->public_id), ['month' => '2026-10', 'direction' => 'deduct', 'amount' => '5',
             'reason' => 'deduction', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('locum_pay');

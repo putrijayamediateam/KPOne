@@ -154,8 +154,38 @@ const anyOpen = () =>
                 title="No locums with a sign-in or a rate."
                 description="Locums appear here once HR links their sign-in or enters a rate."
             />
+            <dl
+                v-if="locumPay.summary"
+                class="grid gap-3 sm:grid-cols-3"
+                data-test="locum-summary"
+            >
+                <div class="rounded-xl border bg-card p-4">
+                    <dt class="text-sm text-muted-foreground">Paid</dt>
+                    <dd class="text-lg font-semibold tabular-nums">
+                        {{ locumPay.summary.paidLabel }}
+                    </dd>
+                </div>
+                <div class="rounded-xl border bg-card p-4">
+                    <dt class="text-sm text-muted-foreground">
+                        {{
+                            locumPay.summary.toPayIsSoFar
+                                ? 'Still to pay (so far)'
+                                : 'Still to pay'
+                        }}
+                    </dt>
+                    <dd class="text-lg font-semibold tabular-nums">
+                        {{ locumPay.summary.toPayLabel }}
+                    </dd>
+                </div>
+                <div class="rounded-xl border bg-card p-4">
+                    <dt class="text-sm text-muted-foreground">Rate missing</dt>
+                    <dd class="text-lg font-semibold tabular-nums">
+                        {{ locumPay.summary.needRate }}
+                    </dd>
+                </div>
+            </dl>
             <ul
-                v-else
+                v-if="locumPay.locums.length"
                 class="divide-y rounded-xl border bg-card"
                 data-test="locum-list"
             >
@@ -163,6 +193,11 @@ const anyOpen = () =>
                     v-for="row in locumPay.locums"
                     :key="row.id"
                     class="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    :class="
+                        locumPay.statement?.workerId === row.id
+                            ? 'bg-primary/10'
+                            : ''
+                    "
                 >
                     <div class="min-w-0">
                         <p class="font-medium">{{ row.name }}</p>
