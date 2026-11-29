@@ -617,7 +617,11 @@ const toggleDescription = computed(() => {
                             :options="statusOptions"
                         />
                     </div>
-                    <Button size="sm" type="submit" class="min-h-11 sm:min-h-8"
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        type="submit"
+                        class="min-h-11 sm:min-h-8"
                         >Apply</Button
                     >
                 </form>
@@ -706,11 +710,9 @@ const toggleDescription = computed(() => {
                         </p>
                         <dl
                             v-if="setup.canManagePrices"
-                            class="grid gap-1 text-sm"
+                            class="grid grid-cols-2 gap-3 text-sm"
                         >
-                            <div
-                                class="flex items-center justify-between gap-3"
-                            >
+                            <div class="grid gap-0.5">
                                 <dt class="text-muted-foreground">Self-pay</dt>
                                 <dd class="font-medium tabular-nums">
                                     {{
@@ -720,9 +722,7 @@ const toggleDescription = computed(() => {
                                     }}
                                 </dd>
                             </div>
-                            <div
-                                class="flex items-center justify-between gap-3"
-                            >
+                            <div class="grid gap-0.5">
                                 <dt class="text-muted-foreground">
                                     Default Panel
                                 </dt>
@@ -735,6 +735,17 @@ const toggleDescription = computed(() => {
                                 </dd>
                             </div>
                         </dl>
+                        <StatusBadge
+                            v-if="
+                                setup.canManagePrices &&
+                                !row.selfPayAmountRm &&
+                                !row.panelDefaultAmountRm
+                            "
+                            status="no_price"
+                            label="No price"
+                            tone="warning"
+                            class="justify-self-start"
+                        />
                         <div class="flex items-center gap-2">
                             <Button
                                 variant="outline"
@@ -822,7 +833,7 @@ const toggleDescription = computed(() => {
                                 :key="row.publicId"
                                 :class="
                                     selected?.publicId === row.publicId
-                                        ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                        ? '[&>td]:bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
                                         : ''
                                 "
                             >
@@ -873,6 +884,16 @@ const toggleDescription = computed(() => {
                                     class="min-w-44"
                                 >
                                     <div class="grid gap-1">
+                                        <StatusBadge
+                                            v-if="
+                                                !row.selfPayAmountRm &&
+                                                !row.panelDefaultAmountRm
+                                            "
+                                            status="no_price"
+                                            label="No price"
+                                            tone="warning"
+                                            class="justify-self-start"
+                                        />
                                         <div
                                             class="flex items-center justify-between gap-3"
                                         >
