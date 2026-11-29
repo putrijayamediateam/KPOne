@@ -126,9 +126,17 @@ const fillRename = (preset: Preset) => {
     renameForm.expected_branch_id = props.branchId;
     renameForm.idempotency_key = crypto.randomUUID();
 };
-const openRename = (preset: Preset) => {
+const openRename = async (preset: Preset) => {
     selectedId.value = preset.id;
     fillRename(preset);
+
+    // Below 1280 px the Selected panel sits under the list, so bring it into view.
+    if (window.matchMedia('(max-width: 1279px)').matches) {
+        await nextTick();
+        document
+            .getElementById('selected-diagnosis-title')
+            ?.scrollIntoView({ block: 'nearest' });
+    }
 };
 watch(selected, (preset, previous) => {
     // A saved change or an archive reloads the row with a new lock version; keep the open form in step.
@@ -384,7 +392,14 @@ const presetEmptyDescription = computed(() =>
                                 <p
                                     class="min-w-0 text-sm font-medium [overflow-wrap:anywhere]"
                                 >
-                                    {{ preset.name }}
+                                    <button
+                                        type="button"
+                                        class="min-h-11 text-left"
+                                        :aria-pressed="selectedId === preset.id"
+                                        @click="openRename(preset)"
+                                    >
+                                        {{ preset.name }}
+                                    </button>
                                     <span
                                         v-if="
                                             preset.icd10Code ||
