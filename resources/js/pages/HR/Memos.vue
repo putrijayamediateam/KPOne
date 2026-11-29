@@ -4,6 +4,7 @@
 import { Head } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -123,6 +124,25 @@ const selectedPublishedList = computed(() => {
             data-test="my-memos"
         >
             <h2 id="my-memos-title" class="sr-only">My memos</h2>
+            <InfoDisclosure
+                title="How reading works"
+                data-test="memo-how-reading-works"
+            >
+                <ul class="list-disc space-y-1 pl-5">
+                    <li>
+                        Open a memo to read it. Opening is recorded. Then press
+                        I have read this.
+                    </li>
+                    <li>
+                        A memo is never edited. A correction is a new memo that
+                        replaces the old one.
+                    </li>
+                    <li>Withdrawing a memo keeps every read.</li>
+                    <li>
+                        Nothing is sent by email or message: people see it here.
+                    </li>
+                </ul>
+            </InfoDisclosure>
             <EmptyState
                 v-if="!memos.my.length"
                 title="No memos for you."
