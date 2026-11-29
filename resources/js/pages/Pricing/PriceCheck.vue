@@ -3,7 +3,6 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { DisclosureText } from '@/components/ui/disclosure';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +12,7 @@ import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { Switch } from '@/components/ui/switch';
 import { OperationalTable } from '@/components/ui/table';
 import { formatStatusLabel } from '@/lib/presentation';
 
@@ -129,6 +129,34 @@ const panelText = (row: Row) =>
         .map((price) => `${price.panel}: ${rm(price.amountSen)}`)
         .join(', ');
 
+// "What each flag means" panel (Clean Look): one line per check, most serious first, as the server orders them.
+const legend: { check: Check; note: string }[] = [
+    {
+        check: 'no_charge',
+        note: 'The item has no charge at all, so billing cannot price it.',
+    },
+    {
+        check: 'charge_inactive',
+        note: 'The charge exists but is switched off.',
+    },
+    {
+        check: 'no_self_pay',
+        note: 'A Self-pay patient would get no price for this item.',
+    },
+    {
+        check: 'unit_differs',
+        note: 'The price unit is not the stock unit the medicine is sold in.',
+    },
+    {
+        check: 'no_panel_default',
+        note: 'Panels without their own price have nothing to use.',
+    },
+    {
+        check: 'zero_price',
+        note: 'Priced at RM 0.00. Fine if it really is free.',
+    },
+];
+
 // "Nothing needs attention" only when the attention filter alone is on.
 const onlyAttention = computed(
     () =>
@@ -237,260 +265,340 @@ const emptyDescription = computed(() =>
                 </div>
             </section>
 
-            <form
-                class="grid gap-3 sm:flex sm:flex-wrap sm:items-end"
-                @submit.prevent="visit({ page: 1 })"
+            <div
+                class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start"
             >
-                <div class="grid w-full gap-2 sm:max-w-xs">
-                    <Label for="price-check-search">Search</Label>
-                    <Input
-                        id="price-check-search"
-                        v-model="search"
-                        placeholder="Code or name"
-                        autocomplete="off"
-                        maxlength="100"
-                    />
-                </div>
-                <div class="grid w-full gap-2 sm:max-w-52">
-                    <Label id="price-check-type-label" for="price-check-type"
-                        >Type</Label
+                <div class="grid min-w-0 gap-4">
+                    <form
+                        class="grid gap-3 sm:flex sm:flex-wrap sm:items-end"
+                        @submit.prevent="visit({ page: 1 })"
                     >
-                    <OperationalSelect
-                        id="price-check-type"
-                        v-model="type"
-                        label="Type"
-                        labelledby="price-check-type-label"
-                        :options="typeOptions"
-                    />
-                </div>
-                <div class="flex min-h-11 items-center gap-2 sm:min-h-9">
-                    <Checkbox
-                        id="price-check-attention"
-                        :model-value="attention"
-                        @update:model-value="
-                            (value) => (attention = value === true)
-                        "
-                    />
-                    <Label for="price-check-attention"
-                        >Only show items that need attention</Label
-                    >
-                </div>
-                <Button size="sm" type="submit" class="min-h-11 sm:min-h-8"
-                    >Apply</Button
-                >
-            </form>
-
-            <section
-                class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden"
-                aria-label="Price list"
-                data-testid="price-check-cards"
-            >
-                <EmptyState
-                    v-if="result.rows.length === 0"
-                    class="md:col-span-2"
-                    :title="emptyTitle"
-                    :description="emptyDescription"
-                />
-                <article
-                    v-for="row in result.rows"
-                    :key="`${row.type}:${row.code}`"
-                    class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border bg-card p-4"
-                    data-testid="price-check-card"
-                >
-                    <div class="min-w-0">
-                        <h2 class="text-sm font-medium break-words">
-                            <Link
-                                v-if="row.chargePublicId"
-                                :href="historyHref(row)"
-                                class="inline-flex min-h-11 items-center break-words text-brand-strong underline underline-offset-2"
-                                data-testid="history-link"
-                                >{{ row.displayName }}</Link
+                        <div class="grid w-full gap-2 sm:max-w-xs">
+                            <Label for="price-check-search">Search</Label>
+                            <Input
+                                id="price-check-search"
+                                v-model="search"
+                                placeholder="Code or name"
+                                autocomplete="off"
+                                maxlength="100"
+                            />
+                        </div>
+                        <div class="grid w-full gap-2 sm:max-w-52">
+                            <Label
+                                id="price-check-type-label"
+                                for="price-check-type"
+                                >Type</Label
                             >
-                            <template v-else>{{ row.displayName }}</template>
-                        </h2>
-                        <p class="text-xs break-words text-muted-foreground">
-                            {{ row.code }} · {{ typeLabels[row.type] }}
-                        </p>
-                    </div>
-                    <dl class="grid gap-1 text-sm">
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted-foreground">Self-pay</dt>
-                            <dd class="text-right font-medium tabular-nums">
-                                {{ rm(row.selfPaySen) }}
-                                <span
-                                    v-if="row.selfPayFromBranch"
-                                    class="block text-xs font-normal text-muted-foreground"
-                                    >Branch price</span
-                                >
-                            </dd>
+                            <OperationalSelect
+                                id="price-check-type"
+                                v-model="type"
+                                label="Type"
+                                labelledby="price-check-type-label"
+                                :options="typeOptions"
+                            />
                         </div>
-                        <div class="flex items-center justify-between gap-3">
-                            <dt class="text-muted-foreground">Default Panel</dt>
-                            <dd class="font-medium tabular-nums">
-                                {{ rm(row.panelDefaultSen) }}
-                            </dd>
-                        </div>
-                        <div v-if="row.panelPrices.length" class="grid gap-1">
-                            <dt class="text-muted-foreground">
-                                Panel prices ({{ panelSummary(row) }})
-                            </dt>
-                            <dd class="text-xs break-words">
-                                {{ panelText(row) }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <div class="flex flex-wrap items-center gap-1.5">
-                        <StatusBadge
-                            v-if="row.checks.length === 0"
-                            status="price_ok"
-                        />
-                        <StatusBadge
-                            v-for="check in shownChecks(row)"
-                            :key="check"
-                            :status="statusKey(check)"
-                        />
-                        <span
-                            v-if="hiddenChecks(row).length"
-                            class="text-xs text-muted-foreground"
-                            >+{{ hiddenChecks(row).length }} more</span
+                        <Button
+                            size="sm"
+                            type="submit"
+                            class="min-h-11 sm:min-h-8"
+                            >Apply</Button
                         >
-                    </div>
-                    <div
-                        v-if="hiddenChecks(row).length"
-                        class="min-w-0 text-xs"
-                    >
-                        <DisclosureText
-                            :text="`All checks: ${allChecksText(row)}`"
-                        />
-                    </div>
-                    <p
-                        v-if="row.checks.includes('unit_differs')"
-                        class="text-xs break-words text-muted-foreground"
-                        data-testid="unit-text"
-                    >
-                        {{ unitText(row) }}
-                    </p>
-                </article>
-            </section>
+                    </form>
 
-            <div class="hidden min-w-0 lg:block">
-                <OperationalTable
-                    label="Price list"
-                    class="[&_table]:table-fixed"
-                    :columns="5"
-                    :empty="result.rows.length === 0"
-                    :empty-message="`${emptyTitle} ${emptyDescription}`"
-                    min-width="960px"
-                >
-                    <template #head>
-                        <tr>
-                            <th class="w-[28%]">Item</th>
-                            <th class="w-[14%] text-right">Self-pay</th>
-                            <th class="w-[14%] text-right">Default Panel</th>
-                            <th class="w-[18%]">Panel prices</th>
-                            <th class="w-[26%]">Checks</th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
+                    <section
+                        class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden"
+                        aria-label="Price list"
+                        data-testid="price-check-cards"
+                    >
+                        <EmptyState
+                            v-if="result.rows.length === 0"
+                            class="md:col-span-2"
+                            :title="emptyTitle"
+                            :description="emptyDescription"
+                        />
+                        <article
                             v-for="row in result.rows"
                             :key="`${row.type}:${row.code}`"
+                            class="grid min-w-0 grid-cols-1 gap-3 rounded-xl border bg-card p-4"
+                            data-testid="price-check-card"
                         >
-                            <td>
-                                <div class="font-medium">
+                            <div class="min-w-0">
+                                <h2 class="text-sm font-medium break-words">
                                     <Link
                                         v-if="row.chargePublicId"
                                         :href="historyHref(row)"
-                                        class="text-brand-strong underline underline-offset-2"
+                                        class="inline-flex min-h-11 items-center break-words text-brand-strong underline underline-offset-2"
                                         data-testid="history-link"
                                         >{{ row.displayName }}</Link
                                     >
                                     <template v-else>{{
                                         row.displayName
                                     }}</template>
-                                </div>
-                                <div class="text-xs text-muted-foreground">
+                                </h2>
+                                <p
+                                    class="text-xs break-words text-muted-foreground"
+                                >
                                     {{ row.code }} · {{ typeLabels[row.type] }}
-                                </div>
-                            </td>
-                            <td
-                                class="text-right whitespace-nowrap tabular-nums"
-                            >
-                                {{ rm(row.selfPaySen) }}
-                                <span
-                                    v-if="row.selfPayFromBranch"
-                                    class="block text-xs text-muted-foreground"
-                                    >Branch price</span
-                                >
-                            </td>
-                            <td
-                                class="text-right whitespace-nowrap tabular-nums"
-                            >
-                                {{ rm(row.panelDefaultSen) }}
-                            </td>
-                            <td>
-                                <template v-if="row.panelPrices.length">
-                                    <span class="text-sm">{{
-                                        panelSummary(row)
-                                    }}</span>
-                                    <div class="min-w-0 text-xs">
-                                        <DisclosureText
-                                            :text="panelText(row)"
-                                        />
-                                    </div>
-                                </template>
-                                <span v-else class="text-muted-foreground"
-                                    >—</span
-                                >
-                            </td>
-                            <td>
+                                </p>
+                            </div>
+                            <dl class="grid gap-1 text-sm">
                                 <div
-                                    class="flex flex-wrap items-center gap-1.5"
+                                    class="flex items-center justify-between gap-3"
                                 >
-                                    <StatusBadge
-                                        v-if="row.checks.length === 0"
-                                        status="price_ok"
-                                    />
-                                    <StatusBadge
-                                        v-for="check in shownChecks(row)"
-                                        :key="check"
-                                        :status="statusKey(check)"
-                                    />
-                                    <span
-                                        v-if="hiddenChecks(row).length"
-                                        class="text-xs text-muted-foreground"
-                                        >+{{
-                                            hiddenChecks(row).length
-                                        }}
-                                        more</span
+                                    <dt class="text-muted-foreground">
+                                        Self-pay
+                                    </dt>
+                                    <dd
+                                        class="text-right font-medium tabular-nums"
                                     >
+                                        {{ rm(row.selfPaySen) }}
+                                        <span
+                                            v-if="row.selfPayFromBranch"
+                                            class="block text-xs font-normal text-muted-foreground"
+                                            >Branch price</span
+                                        >
+                                    </dd>
                                 </div>
                                 <div
+                                    class="flex items-center justify-between gap-3"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        Default Panel
+                                    </dt>
+                                    <dd class="font-medium tabular-nums">
+                                        {{ rm(row.panelDefaultSen) }}
+                                    </dd>
+                                </div>
+                                <div
+                                    v-if="row.panelPrices.length"
+                                    class="grid gap-1"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        Panel prices ({{ panelSummary(row) }})
+                                    </dt>
+                                    <dd class="text-xs break-words">
+                                        {{ panelText(row) }}
+                                    </dd>
+                                </div>
+                            </dl>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <StatusBadge
+                                    v-if="row.checks.length === 0"
+                                    status="price_ok"
+                                />
+                                <StatusBadge
+                                    v-for="check in shownChecks(row)"
+                                    :key="check"
+                                    :status="statusKey(check)"
+                                />
+                                <span
                                     v-if="hiddenChecks(row).length"
-                                    class="mt-1 min-w-0 text-xs"
+                                    class="text-xs text-muted-foreground"
+                                    >+{{ hiddenChecks(row).length }} more</span
                                 >
-                                    <DisclosureText
-                                        :text="`All checks: ${allChecksText(row)}`"
-                                    />
-                                </div>
-                                <div
-                                    v-if="row.checks.includes('unit_differs')"
-                                    class="mt-1 min-w-0 text-xs"
-                                >
-                                    <DisclosureText :text="unitText(row)" />
-                                </div>
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
-            </div>
+                            </div>
+                            <div
+                                v-if="hiddenChecks(row).length"
+                                class="min-w-0 text-xs"
+                            >
+                                <DisclosureText
+                                    :text="`All checks: ${allChecksText(row)}`"
+                                />
+                            </div>
+                            <p
+                                v-if="row.checks.includes('unit_differs')"
+                                class="text-xs break-words text-muted-foreground"
+                                data-testid="unit-text"
+                            >
+                                {{ unitText(row) }}
+                            </p>
+                        </article>
+                    </section>
 
-            <CompactPagination
-                :current-page="result.currentPage"
-                :last-page="result.lastPage"
-                :total="result.total"
-                @change="(next) => visit({ page: next })"
-            />
+                    <div class="hidden min-w-0 lg:block">
+                        <OperationalTable
+                            label="Price list"
+                            class="[&_table]:table-fixed"
+                            :columns="5"
+                            :empty="result.rows.length === 0"
+                            :empty-message="`${emptyTitle} ${emptyDescription}`"
+                            min-width="960px"
+                        >
+                            <template #head>
+                                <tr>
+                                    <th class="w-[28%]">Item</th>
+                                    <th class="w-[14%] text-right">Self-pay</th>
+                                    <th class="w-[14%] text-right">
+                                        Default Panel
+                                    </th>
+                                    <th class="w-[18%]">Panel prices</th>
+                                    <th class="w-[26%]">Checks</th>
+                                </tr>
+                            </template>
+                            <template #body>
+                                <tr
+                                    v-for="row in result.rows"
+                                    :key="`${row.type}:${row.code}`"
+                                >
+                                    <td>
+                                        <div class="font-medium">
+                                            <Link
+                                                v-if="row.chargePublicId"
+                                                :href="historyHref(row)"
+                                                class="text-brand-strong underline underline-offset-2"
+                                                data-testid="history-link"
+                                                >{{ row.displayName }}</Link
+                                            >
+                                            <template v-else>{{
+                                                row.displayName
+                                            }}</template>
+                                        </div>
+                                        <div
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ row.code }} ·
+                                            {{ typeLabels[row.type] }}
+                                        </div>
+                                    </td>
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ rm(row.selfPaySen) }}
+                                        <span
+                                            v-if="row.selfPayFromBranch"
+                                            class="block text-xs text-muted-foreground"
+                                            >Branch price</span
+                                        >
+                                    </td>
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ rm(row.panelDefaultSen) }}
+                                    </td>
+                                    <td>
+                                        <template v-if="row.panelPrices.length">
+                                            <span class="text-sm">{{
+                                                panelSummary(row)
+                                            }}</span>
+                                            <div class="min-w-0 text-xs">
+                                                <DisclosureText
+                                                    :text="panelText(row)"
+                                                />
+                                            </div>
+                                        </template>
+                                        <span
+                                            v-else
+                                            class="text-muted-foreground"
+                                            >—</span
+                                        >
+                                    </td>
+                                    <td>
+                                        <div
+                                            class="flex flex-wrap items-center gap-1.5"
+                                        >
+                                            <StatusBadge
+                                                v-if="row.checks.length === 0"
+                                                status="price_ok"
+                                            />
+                                            <StatusBadge
+                                                v-for="check in shownChecks(
+                                                    row,
+                                                )"
+                                                :key="check"
+                                                :status="statusKey(check)"
+                                            />
+                                            <span
+                                                v-if="hiddenChecks(row).length"
+                                                class="text-xs text-muted-foreground"
+                                                >+{{
+                                                    hiddenChecks(row).length
+                                                }}
+                                                more</span
+                                            >
+                                        </div>
+                                        <div
+                                            v-if="hiddenChecks(row).length"
+                                            class="mt-1 min-w-0 text-xs"
+                                        >
+                                            <DisclosureText
+                                                :text="`All checks: ${allChecksText(row)}`"
+                                            />
+                                        </div>
+                                        <div
+                                            v-if="
+                                                row.checks.includes(
+                                                    'unit_differs',
+                                                )
+                                            "
+                                            class="mt-1 min-w-0 text-xs"
+                                        >
+                                            <DisclosureText
+                                                :text="unitText(row)"
+                                            />
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </OperationalTable>
+                    </div>
+
+                    <CompactPagination
+                        :current-page="result.currentPage"
+                        :last-page="result.lastPage"
+                        :total="result.total"
+                        @change="(next) => visit({ page: next })"
+                    />
+                </div>
+                <aside
+                    class="grid min-w-0 gap-4 xl:sticky xl:top-4"
+                    aria-label="Filters and flag meanings"
+                >
+                    <section
+                        class="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card"
+                    >
+                        <div class="min-w-0">
+                            <Label
+                                for="price-check-attention"
+                                class="block font-semibold"
+                                >Only items that need attention</Label
+                            >
+                            <p class="text-xs text-muted-foreground">
+                                Hides items with no flag
+                            </p>
+                        </div>
+                        <Switch
+                            id="price-check-attention"
+                            :model-value="filters.attention"
+                            hide-word
+                            @update:model-value="toggleAttention"
+                        />
+                    </section>
+                    <section
+                        class="grid gap-1 rounded-xl border bg-card p-4 shadow-card"
+                        aria-label="What each flag means"
+                    >
+                        <h2 class="text-[15px] font-semibold">
+                            What each flag means
+                        </h2>
+                        <div
+                            v-for="item in legend"
+                            :key="item.check"
+                            class="grid justify-items-start gap-1 border-b py-2 last:border-b-0"
+                            data-testid="legend-item"
+                        >
+                            <StatusBadge :status="statusKey(item.check)" />
+                            <span class="text-[12.5px] text-muted-foreground">{{
+                                item.note
+                            }}</span>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            This page uses billing's own price choice, so what
+                            you see here is what an invoice would show. Nothing
+                            is changed here.
+                        </p>
+                    </section>
+                </aside>
+            </div>
         </template>
     </PageFrame>
 </template>
