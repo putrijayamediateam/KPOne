@@ -47,8 +47,8 @@ const chooseApprover = async (id: number) => {
     if (window.matchMedia('(max-width: 1279px)').matches) {
         await nextTick();
         document
-            .getElementById('approver-panel-title')
-            ?.scrollIntoView({ block: 'nearest' });
+            .getElementById('approver-panel')
+            ?.scrollIntoView({ block: 'start' });
     }
 };
 const fieldErrors = reactive<Record<string, string | undefined>>({});
@@ -258,7 +258,8 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
             </section>
             <aside
                 v-if="selected"
-                class="space-y-5 rounded-[14px] border bg-card p-4 md:p-5"
+                id="approver-panel"
+                class="scroll-mt-20 space-y-5 rounded-[14px] border bg-card p-4 md:p-5"
                 aria-labelledby="approver-panel-title"
             >
                 <template v-for="row in [selected]" :key="row.id">
