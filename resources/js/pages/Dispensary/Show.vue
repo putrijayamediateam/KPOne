@@ -3265,9 +3265,7 @@ const exceptionStatusLabels: Record<string, string> = {
                     <h2 class="mb-3 text-[15px] font-semibold">
                         This dispensary
                     </h2>
-                    <dl
-                        class="grid grid-cols-[1fr_auto] [&>dd]:flex [&>dd]:min-h-9 [&>dd]:items-center [&>dd]:justify-end [&>dd]:border-t [&>dd]:font-medium [&>dd]:tabular-nums [&>dt]:flex [&>dt]:min-h-9 [&>dt]:items-center [&>dt]:border-t [&>dt]:pr-3"
-                    >
+                    <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
                         <dt class="text-muted-foreground">Medicines</dt>
                         <dd>{{ visibleItems.length }}</dd>
                         <template v-if="!isOtc">
@@ -3394,7 +3392,7 @@ const exceptionStatusLabels: Record<string, string> = {
                     >
                     <Button
                         v-if="dispensary.can.complete"
-                        class="min-h-[52px] w-full rounded-full text-[15px] font-semibold"
+                        class="w-full"
                         :variant="confirming ? 'outline' : 'default'"
                         :disabled="
                             busy ||
