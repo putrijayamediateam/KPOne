@@ -165,6 +165,14 @@ const save = () => {
     form.post(`/clinician-credentials/${subject.value.userId}`, {
         preserveScroll: true,
         onSuccess: () => {
+            // Reload the form from the saved row so the next save carries the new lock version and a fresh retry key.
+            const id = selectedId.value;
+            const fresh = props.clinicians.find((c) => c.userId === id);
+
+            if (fresh) {
+                edit(fresh);
+            }
+
             saved.value = true;
         },
     });
