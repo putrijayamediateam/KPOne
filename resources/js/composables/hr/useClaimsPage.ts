@@ -61,7 +61,10 @@ export type ClaimsPageProps = {
             maxReceipts: number;
         };
         my: ClaimRow[] | null;
-        approvals: { claims: ApprovalRow[] } | null;
+        approvals: {
+            claims: ApprovalRow[];
+            rules: { directorLevel: string | null };
+        } | null;
         pay: { claims: PayRow[] } | null;
         monthly: {
             month: string;
