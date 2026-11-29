@@ -293,6 +293,57 @@ const moneyRows = computed(() => {
 });
 
 // The Panel Officer's home: Panel work (counts), the Panel figures and the price changes waiting, each only when the server sent it.
+const financeRows = computed(() => {
+    const f = props.financeHome;
+
+    if (!f) {
+        return [];
+    }
+
+    const rows = [
+        {
+            key: 'today',
+            label: 'Sales so far today',
+            value: f.money.salesToday.text,
+            sub: null as string | null,
+            href: f.money.salesToday.href,
+        },
+        {
+            key: 'month',
+            label: 'Sales this month',
+            value: f.money.salesMonth.text,
+            sub: null,
+            href: f.money.salesMonth.href,
+        },
+        {
+            key: 'panel',
+            label: 'Panel money owed',
+            value: f.money.panelOwed.text,
+            sub: f.money.panelOwed.over90,
+            href: f.money.panelOwed.href,
+        },
+        {
+            key: 'close',
+            label: 'Day closes to approve',
+            value: String(f.money.daysToApprove.count),
+            sub: null,
+            href: f.money.daysToApprove.href,
+        },
+    ];
+
+    if (f.payLater) {
+        rows.push({
+            key: 'later',
+            label: `Pay later overdue (${f.payLater.overdueCount})`,
+            value: f.payLater.overdueText,
+            sub: null,
+            href: f.payLater.href,
+        });
+    }
+
+    return rows;
+});
+
 const panelTiles = computed(() => {
     const w = props.panelHome?.work;
 
@@ -673,71 +724,26 @@ const greetingText = computed(() =>
                 data-test="day-finance-money"
             >
                 <h2 id="day-fin-money">Money today, all branches</h2>
-                <ul class="space-tiles is-fill">
-                    <li>
-                        <Link
-                            :href="financeHome.money.salesToday.href"
-                            class="space-tile"
-                        >
-                            <strong>{{
-                                financeHome.money.salesToday.text
-                            }}</strong>
-                            <span class="space-muted">Sales so far today</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link
-                            :href="financeHome.money.salesMonth.href"
-                            class="space-tile"
-                        >
-                            <strong>{{
-                                financeHome.money.salesMonth.text
-                            }}</strong>
-                            <span class="space-muted">Sales this month</span>
-                        </Link>
-                    </li>
-                    <li>
-                        <Link
-                            :href="financeHome.money.panelOwed.href"
-                            class="space-tile"
-                        >
-                            <strong>{{
-                                financeHome.money.panelOwed.text
-                            }}</strong>
-                            <span class="space-muted">Panel money owed</span>
-                            <span
-                                v-if="financeHome.money.panelOwed.over90"
-                                class="text-warning-strong"
-                                >{{ financeHome.money.panelOwed.over90 }}</span
-                            >
-                        </Link>
-                    </li>
-                    <li>
-                        <Link
-                            :href="financeHome.money.daysToApprove.href"
-                            class="space-tile"
-                        >
-                            <strong>{{
-                                financeHome.money.daysToApprove.count
-                            }}</strong>
-                            <span class="space-muted"
-                                >Day closes to approve</span
-                            >
-                        </Link>
-                    </li>
-                    <li v-if="financeHome.payLater">
-                        <Link
-                            :href="financeHome.payLater.href"
-                            class="space-tile"
-                        >
-                            <strong>{{
-                                financeHome.payLater.overdueText
-                            }}</strong>
-                            <span class="space-muted"
-                                >Pay later overdue ({{
-                                    financeHome.payLater.overdueCount
-                                }})</span
-                            >
+                <ul class="space-list">
+                    <li v-for="r in financeRows" :key="r.key">
+                        <Link :href="r.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    r.label
+                                }}</span>
+                                <span
+                                    v-if="r.sub"
+                                    class="space-row-sub text-warning-strong"
+                                    >{{ r.sub }}</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                r.value
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
                         </Link>
                     </li>
                 </ul>

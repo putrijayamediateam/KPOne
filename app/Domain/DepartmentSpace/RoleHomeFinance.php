@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\TransactionalActorAuthority;
 use App\Domain\Visit\Billing\Overview\DirectorOverviewService;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 
 /**
  * Clean Look role home for Finance (and the Director): "Money today" across every active branch, the clinic target bar, the Panel money
@@ -47,7 +48,7 @@ final class RoleHomeFinance
         $achieved = array_sum(array_map(static fn (array $r): int => (int) $r['target']['achievedSen'], $withTarget));
 
         return [
-            'month' => $page['month'],
+            'month' => CarbonImmutable::createFromFormat('!Y-m', (string) $page['month'], $active->timezone)->format('F Y'),
             'money' => [
                 'salesToday' => ['text' => SpaceDisplay::rm($today), 'href' => route('insights.overview', absolute: false)],
                 'salesMonth' => ['text' => SpaceDisplay::rm($month), 'href' => route('insights.overview', absolute: false)],

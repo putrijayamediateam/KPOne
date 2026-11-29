@@ -22,6 +22,7 @@ class RoleHomeFinanceTest extends VisitTestCase
         $this->assertSame(Branch::query()->where('organisation_id', $this->organisation->id)->where('is_active', true)->count(), count($home['branches']));
         $this->assertSame('RM 0.00', $home['money']['salesToday']['text']);
         $this->assertSame(0, $home['money']['daysToApprove']['count']);
+        $this->assertMatchesRegularExpression('/^[A-Z][a-z]+ \d{4}$/', $home['month'], 'a readable month, not 2026-11');
         $this->assertNull($home['target'], 'no branch has a target, so no clinic bar');
         $this->assertContains('Director and Finance overview', array_column($home['links'], 'title'));
         $this->assertContains('Daily cash closing', array_column($home['links'], 'title'));
