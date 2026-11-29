@@ -227,43 +227,46 @@ const changeStatus = (method: PaymentMethodRow) => {
                     No Payment Methods are configured. Add and publish one
                     before recording payments.
                 </div>
-                <div v-else class="mt-3 overflow-x-auto">
-                    <table class="w-full min-w-[560px] text-left text-sm">
-                        <thead>
-                            <tr class="border-b text-xs text-muted-foreground">
-                                <th class="py-2 pr-3 font-medium">Code</th>
-                                <th class="py-2 pr-3 font-medium">Name</th>
-                                <th class="py-2 pr-3 font-medium">
-                                    Classification
-                                </th>
-                                <th class="py-2 pr-3 font-medium">Reference</th>
-                                <th class="py-2 pr-3 font-medium">Order</th>
-                                <th class="py-2 pr-3 font-medium">Status</th>
-                                <th class="py-2 font-medium">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="method in methods"
-                                :key="method.id"
-                                class="border-b last:border-0"
-                            >
-                                <td class="py-3 pr-3 font-mono text-xs">
-                                    {{ method.code }}
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <div class="font-medium">
+                <template v-else>
+                    <ul
+                        class="mt-3 grid gap-3 md:hidden"
+                        aria-label="Organisation Payment Methods"
+                        data-testid="payment-method-cards"
+                    >
+                        <li
+                            v-for="method in methods"
+                            :key="method.id"
+                            class="rounded-[12px] border bg-card-quiet p-3"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="font-medium break-words">
                                         {{ method.name }}
-                                    </div>
-                                    <div
+                                    </p>
+                                    <p
+                                        class="font-mono text-xs text-muted-foreground"
+                                    >
+                                        {{ method.code }}
+                                    </p>
+                                    <p
                                         v-if="method.description"
-                                        class="text-xs text-muted-foreground"
+                                        class="mt-1 text-xs text-muted-foreground"
                                     >
                                         {{ method.description }}
-                                    </div>
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <p>
+                                    </p>
+                                </div>
+                                <StatusBadge
+                                    :status="
+                                        method.isActive ? 'Active' : 'Inactive'
+                                    "
+                                />
+                            </div>
+                            <dl class="mt-3 grid grid-cols-2 gap-2 text-sm">
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
+                                        Classification
+                                    </dt>
+                                    <dd>
                                         {{
                                             method.classification === 'cash'
                                                 ? 'Cash'
@@ -272,63 +275,166 @@ const changeStatus = (method: PaymentMethodRow) => {
                                                   ? 'Non-cash'
                                                   : 'Not classified'
                                         }}
-                                    </p>
-                                    <Button
-                                        size="sm"
-                                        variant="outline"
-                                        @click="beginClassification(method)"
-                                        >Change classification</Button
-                                    >
-                                </td>
-                                <td class="py-3 pr-3">
-                                    {{
-                                        method.requiresReference
-                                            ? 'Required'
-                                            : 'No'
-                                    }}
-                                </td>
-                                <td class="py-3 pr-3">
-                                    {{ method.sortOrder }}
-                                </td>
-                                <td class="py-3 pr-3">
-                                    <StatusBadge
-                                        :status="
-                                            method.isActive
-                                                ? 'Active'
-                                                : 'Inactive'
-                                        "
-                                    />
-                                </td>
-                                <td class="py-3">
-                                    <div class="flex flex-wrap gap-2">
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
+                                        Reference
+                                    </dt>
+                                    <dd>
+                                        {{
+                                            method.requiresReference
+                                                ? 'Required'
+                                                : 'No'
+                                        }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
+                                        Order
+                                    </dt>
+                                    <dd>{{ method.sortOrder }}</dd>
+                                </div>
+                            </dl>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <Button
+                                    variant="outline"
+                                    class="min-h-11 flex-1"
+                                    @click="beginClassification(method)"
+                                    >Change classification</Button
+                                >
+                                <Button
+                                    variant="outline"
+                                    class="min-h-11 flex-1"
+                                    @click="beginEdit(method)"
+                                    >Edit</Button
+                                >
+                                <Button
+                                    :variant="
+                                        method.isActive
+                                            ? 'destructive'
+                                            : 'default'
+                                    "
+                                    class="min-h-11 flex-1"
+                                    @click="changeStatus(method)"
+                                    >{{
+                                        method.isActive
+                                            ? 'Deactivate'
+                                            : 'Publish'
+                                    }}</Button
+                                >
+                            </div>
+                        </li>
+                    </ul>
+                    <div class="mt-3 hidden overflow-x-auto md:block">
+                        <table class="w-full min-w-[560px] text-left text-sm">
+                            <thead>
+                                <tr
+                                    class="border-b text-xs text-muted-foreground"
+                                >
+                                    <th class="py-2 pr-3 font-medium">Code</th>
+                                    <th class="py-2 pr-3 font-medium">Name</th>
+                                    <th class="py-2 pr-3 font-medium">
+                                        Classification
+                                    </th>
+                                    <th class="py-2 pr-3 font-medium">
+                                        Reference
+                                    </th>
+                                    <th class="py-2 pr-3 font-medium">Order</th>
+                                    <th class="py-2 pr-3 font-medium">
+                                        Status
+                                    </th>
+                                    <th class="py-2 font-medium">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="method in methods"
+                                    :key="method.id"
+                                    class="border-b last:border-0"
+                                >
+                                    <td class="py-3 pr-3 font-mono text-xs">
+                                        {{ method.code }}
+                                    </td>
+                                    <td class="py-3 pr-3">
+                                        <div class="font-medium">
+                                            {{ method.name }}
+                                        </div>
+                                        <div
+                                            v-if="method.description"
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ method.description }}
+                                        </div>
+                                    </td>
+                                    <td class="py-3 pr-3">
+                                        <p>
+                                            {{
+                                                method.classification === 'cash'
+                                                    ? 'Cash'
+                                                    : method.classification ===
+                                                        'non_cash'
+                                                      ? 'Non-cash'
+                                                      : 'Not classified'
+                                            }}
+                                        </p>
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            @click="beginEdit(method)"
+                                            @click="beginClassification(method)"
+                                            >Change classification</Button
                                         >
-                                            Edit
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            :variant="
+                                    </td>
+                                    <td class="py-3 pr-3">
+                                        {{
+                                            method.requiresReference
+                                                ? 'Required'
+                                                : 'No'
+                                        }}
+                                    </td>
+                                    <td class="py-3 pr-3">
+                                        {{ method.sortOrder }}
+                                    </td>
+                                    <td class="py-3 pr-3">
+                                        <StatusBadge
+                                            :status="
                                                 method.isActive
-                                                    ? 'destructive'
-                                                    : 'default'
+                                                    ? 'Active'
+                                                    : 'Inactive'
                                             "
-                                            @click="changeStatus(method)"
-                                        >
-                                            {{
-                                                method.isActive
-                                                    ? 'Deactivate'
-                                                    : 'Publish'
-                                            }}
-                                        </Button>
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                                        />
+                                    </td>
+                                    <td class="py-3">
+                                        <div class="flex flex-wrap gap-2">
+                                            <Button
+                                                size="sm"
+                                                variant="outline"
+                                                @click="beginEdit(method)"
+                                            >
+                                                Edit
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                :variant="
+                                                    method.isActive
+                                                        ? 'destructive'
+                                                        : 'default'
+                                                "
+                                                @click="changeStatus(method)"
+                                            >
+                                                {{
+                                                    method.isActive
+                                                        ? 'Deactivate'
+                                                        : 'Publish'
+                                                }}
+                                            </Button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
             </section>
         </div>
 
