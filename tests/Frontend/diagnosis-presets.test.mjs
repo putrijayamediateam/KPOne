@@ -35,7 +35,11 @@ test('Consultation settings replicates diagnosis list, batch add and disabled la
     }
 
     assert.match(page, /\['all', 'active', 'archived'\]/);
-    assert.match(page, /:aria-checked="false"\s+disabled/);
+    // The later modules stay off and disabled: the older hand-made switch or the shared Switch with :model-value="false" disabled.
+    assert.match(
+        page,
+        /:aria-checked="false"\s+disabled|<Switch[^>]*:model-value="false"[^>]*\sdisabled/,
+    );
     assert.match(page, /maxlength="500"/);
     assert.match(
         page.replace(/\s+/g, ' '),

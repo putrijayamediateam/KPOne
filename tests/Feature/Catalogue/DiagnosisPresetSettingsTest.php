@@ -155,11 +155,11 @@ class DiagnosisPresetSettingsTest extends ClinicalTestCase
         }
         $service->create($actor, $this->payload(['names' => ['Synthetic 10%']]));
         $special = DiagnosisPreset::query()->where('name', 'Synthetic 10%')->sole();
-        $this->get(route('diagnosis-presets.index'))->assertInertia(fn (Assert $p) => $p->has('presets', 25)->where('pagination.total', 27)->where('pagination.lastPage', 2));
+        $this->get(route('diagnosis-presets.index'))->assertInertia(fn (Assert $p) => $p->has('presets', 25)->where('pagination.total', 27)->where('pagination.lastPage', 2)->where('counts.all', 27)->where('counts.active', 27)->where('counts.archived', 0));
         $filters = ['status' => 'active', 'q' => '10%'];
         $this->patch(route('diagnosis-presets.active', ['preset' => $special->id, ...$filters]), $this->payload(['active' => false, 'lock_version' => 1]))->assertRedirect(route('diagnosis-presets.index', $filters));
         $this->get(route('diagnosis-presets.index', $filters))->assertInertia(fn (Assert $p) => $p->has('presets', 0));
-        $this->get(route('diagnosis-presets.index', ['status' => 'archived', 'q' => '10%']))->assertInertia(fn (Assert $p) => $p->has('presets', 1)->where('presets.0.active', false));
+        $this->get(route('diagnosis-presets.index', ['status' => 'archived', 'q' => '10%']))->assertInertia(fn (Assert $p) => $p->has('presets', 1)->where('presets.0.active', false)->where('counts.all', 27)->where('counts.active', 26)->where('counts.archived', 1));
         $this->get(route('diagnosis-presets.index', ['q' => '10%']))->assertInertia(fn (Assert $p) => $p->has('presets', 1));
     }
 
