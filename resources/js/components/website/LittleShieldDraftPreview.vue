@@ -1,13 +1,25 @@
 <script setup lang="ts">
 import type { LittleRevision } from '@/types/website-little-shield';
-defineProps<{ revision: LittleRevision }>();
+const props = defineProps<{
+    revision: LittleRevision;
+    branches?: { id: number; name: string }[];
+}>();
+// Names, never internal ids; a branch the page does not list is named neutrally.
+const branchNames = () =>
+    props.revision.branchIds
+        .map(
+            (id) =>
+                props.branches?.find((branch) => branch.id === id)?.name ??
+                'Another branch',
+        )
+        .join(', ') || 'None';
 const label = (key: string) =>
     key.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 </script>
 <template>
     <section
         aria-label="Saved draft preview"
-        class="min-w-0 space-y-4 rounded-xl border p-5 [overflow-wrap:anywhere]"
+        class="min-w-0 space-y-4 rounded-[14px] border bg-card p-5 [overflow-wrap:anywhere]"
     >
         <h2 class="font-semibold">
             Saved draft preview · {{ revision.language.toUpperCase() }} ·
@@ -42,6 +54,12 @@ const label = (key: string) =>
             :key="key"
         >
             <h4 class="font-semibold">{{ label(key) }}</h4>
+            <p
+                v-if="!revision.content[key]?.length"
+                class="text-muted-foreground"
+            >
+                —
+            </p>
             <ol class="list-decimal space-y-3 pl-5">
                 <li v-for="(card, index) in revision.content[key]" :key="index">
                     <strong>{{ card.title }}</strong>
@@ -50,6 +68,12 @@ const label = (key: string) =>
             </ol>
         </template>
         <h4 class="font-semibold">Medical safeguards</h4>
+        <p
+            v-if="!revision.content.medical_safeguards?.length"
+            class="text-muted-foreground"
+        >
+            —
+        </p>
         <ul class="list-disc space-y-2 pl-5">
             <li
                 v-for="(bullet, index) in revision.content.medical_safeguards"
@@ -59,6 +83,15 @@ const label = (key: string) =>
             </li>
         </ul>
         <h4 class="font-semibold">Partnerships</h4>
+        <p
+            v-if="
+                !revision.content.partnership_introduction &&
+                !revision.content.partner_types?.length
+            "
+            class="text-muted-foreground"
+        >
+            —
+        </p>
         <p>{{ revision.content.partnership_introduction }}</p>
         <div
             v-for="(card, index) in revision.content.partner_types"
@@ -80,8 +113,7 @@ const label = (key: string) =>
             <figcaption class="text-sm">Poster {{ index + 1 }}</figcaption>
         </figure>
         <p class="text-xs text-muted-foreground">
-            Saved coverage branch ids:
-            {{ revision.branchIds.join(', ') || 'None' }}
+            Saved coverage branches: {{ branchNames() }}
         </p>
         <p class="text-xs text-muted-foreground">
             Include on website:

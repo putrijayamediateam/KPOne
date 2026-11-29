@@ -3,7 +3,10 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import LittleShieldDraftPreview from '@/components/website/LittleShieldDraftPreview.vue';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
+import { formatDateTime } from '@/lib/presentation';
 import type {
     LittlePage,
     LittleContent,
@@ -70,7 +73,9 @@ const preview = computed(
     () => selected.value ?? page.value.drafts[language.value],
 );
 const label = (key: string) =>
-    key.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
+    key === 'branch_ids'
+        ? 'Coverage branches'
+        : key.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 const move = <T,>(entries: T[], index: number, delta: number) => {
     const target = index + delta;
 
@@ -130,7 +135,18 @@ const inputClass =
             class="text-sm text-link underline-offset-4 hover:underline"
             >Clinic management</Link
         >
-        <PageHeader title="Little Shield" />
+        <PageHeader title="Little Shield" description="Private website drafts">
+            <template v-if="!blocked" #actions>
+                <Button
+                    v-if="page.canManage"
+                    type="submit"
+                    form="website-shield-form"
+                    :disabled="form.processing"
+                    >Save {{ language.toUpperCase() }} draft</Button
+                >
+            </template>
+        </PageHeader>
+        <WebsiteSectionNav current="shield" />
         <p class="rounded-[14px] bg-warning-wash p-4 text-sm text-warning">
             Nothing is public yet. Private manual drafts only. Do not include
             child, parent or school personal data, photos of children without
@@ -168,19 +184,51 @@ const inputClass =
             >
         </section>
         <template v-if="!blocked">
-            <div class="flex flex-wrap gap-2">
-                <Button
-                    :variant="language === 'en' ? 'default' : 'outline'"
-                    :disabled="form.isDirty || form.processing"
-                    :aria-pressed="language === 'en'"
-                    @click="changeLanguage('en')"
-                    >English (EN)</Button
-                ><Button
-                    :variant="language === 'bm' ? 'default' : 'outline'"
-                    :disabled="form.isDirty || form.processing"
-                    :aria-pressed="language === 'bm'"
-                    @click="changeLanguage('bm')"
-                    >Bahasa Melayu (BM)</Button
+            <div
+                class="flex min-w-0 flex-wrap items-center gap-3 rounded-[14px] border bg-card p-3"
+            >
+                <div
+                    class="flex w-full min-w-0 gap-1 rounded-full bg-muted p-1 sm:inline-flex sm:w-auto"
+                    role="group"
+                    aria-label="Draft language"
+                >
+                    <Button
+                        v-for="lang in ['en', 'bm'] as const"
+                        :key="lang"
+                        type="button"
+                        size="sm"
+                        class="h-auto min-h-11 min-w-0 flex-1 flex-col gap-0.5 px-2 py-1.5 sm:min-h-9 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:py-0"
+                        :variant="language === lang ? 'outline' : 'ghost'"
+                        :class="
+                            language === lang
+                                ? 'border-transparent bg-card shadow-card'
+                                : ''
+                        "
+                        :disabled="form.isDirty || form.processing"
+                        :aria-pressed="language === lang"
+                        @click="changeLanguage(lang)"
+                        >{{
+                            lang === 'en'
+                                ? 'English (EN)'
+                                : 'Bahasa Melayu (BM)'
+                        }}
+                        <StatusBadge
+                            :status="lang"
+                            :tone="
+                                page.drafts[lang].missing.length
+                                    ? 'warning'
+                                    : 'success'
+                            "
+                            :label="
+                                page.drafts[lang].missing.length
+                                    ? 'Incomplete'
+                                    : 'Complete'
+                            "
+                    /></Button>
+                </div>
+                <span class="text-[12.5px] text-muted-foreground"
+                    >Each language is saved as its own revision. No automatic
+                    translation.</span
                 >
             </div>
             <p role="status" class="text-sm">
@@ -201,15 +249,27 @@ const inputClass =
                     {{ error }}
                 </p>
             </div>
-            <div class="grid min-w-0 items-start gap-6 xl:grid-cols-2">
-                <form class="min-w-0 space-y-5" @submit.prevent="save">
+            <div
+                class="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
+            >
+                <form
+                    id="website-shield-form"
+                    class="min-w-0 space-y-5"
+                    @submit.prevent="save"
+                >
                     <fieldset
                         :disabled="!page.canManage || form.processing"
                         class="min-w-0 space-y-5 rounded-[14px] border bg-card p-5"
                     >
-                        <legend class="px-2 font-semibold">
+                        <legend class="sr-only">
                             {{ language.toUpperCase() }} draft fields
                         </legend>
+                        <p
+                            aria-hidden="true"
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            {{ language.toUpperCase() }} draft fields
+                        </p>
                         <label
                             v-for="(limit, key) in page.textLimits"
                             :key="key"
@@ -239,10 +299,14 @@ const inputClass =
                             :key="key"
                             class="min-w-0 space-y-3 rounded-[10px] border bg-card-quiet p-3"
                         >
-                            <legend>
+                            <legend class="sr-only">
                                 {{ label(key) }} (up to {{ limits[0] }}, max
                                 {{ limits[1] }} each)
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                {{ label(key) }} (up to {{ limits[0] }}, max
+                                {{ limits[1] }} each)
+                            </p>
                             <div
                                 v-for="(_, index) in form.content[key]"
                                 :key="index"
@@ -305,9 +369,12 @@ const inputClass =
                             :key="key"
                             class="min-w-0 space-y-3 rounded-[10px] border bg-card-quiet p-3"
                         >
-                            <legend>
+                            <legend class="sr-only">
                                 {{ label(key) }} (up to {{ limits[0] }})
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                {{ label(key) }} (up to {{ limits[0] }})
+                            </p>
                             <div
                                 v-for="(card, index) in form.content[key]"
                                 :key="index"
@@ -379,9 +446,12 @@ const inputClass =
                             >
                         </fieldset>
                         <fieldset class="min-w-0 space-y-2">
-                            <legend>
+                            <legend class="sr-only">
                                 Coverage branches (one or more for completeness)
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                Coverage branches (one or more for completeness)
+                            </p>
                             <label
                                 v-for="branch in page.branches"
                                 :key="branch.id"
@@ -430,9 +500,12 @@ const inputClass =
                         <fieldset
                             class="min-w-0 space-y-3 rounded-[10px] border bg-card-quiet p-3"
                         >
-                            <legend>
+                            <legend class="sr-only">
                                 Poster gallery (up to 8, saved in this order)
                             </legend>
+                            <p aria-hidden="true" class="text-sm font-medium">
+                                Poster gallery (up to 8, saved in this order)
+                            </p>
                             <div
                                 v-for="(id, index) in form.content
                                     .gallery_public_ids"
@@ -532,15 +605,12 @@ const inputClass =
                                 type="checkbox"
                             />Include on website · draft intent only</label
                         >
-                        <Button
-                            v-if="page.canManage"
-                            type="submit"
-                            :disabled="form.processing"
-                            >Save {{ language.toUpperCase() }} draft</Button
-                        >
                     </fieldset>
                 </form>
-                <LittleShieldDraftPreview :revision="preview" />
+                <LittleShieldDraftPreview
+                    :revision="preview"
+                    :branches="page.branches"
+                />
             </div>
             <section
                 aria-label="Revision history"
@@ -562,7 +632,8 @@ const inputClass =
                     class="h-auto w-full justify-start text-left whitespace-normal"
                     @click="selected = revision"
                     >{{ revision.language.toUpperCase() }} · revision
-                    {{ revision.number }} · {{ revision.createdAt }} UTC</Button
+                    {{ revision.number }} ·
+                    {{ formatDateTime(revision.createdAt) }}</Button
                 >
                 <nav class="flex flex-wrap gap-3 text-sm">
                     <Link
