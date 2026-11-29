@@ -96,7 +96,7 @@ const visit = (params: {
     );
 // CL3 (demo Pharmacy): Type and Doctor narrow the rows like the search; the tab counts stay whole.
 const typeOptions = [
-    { value: '', label: 'All' },
+    { value: '', label: 'All types' },
     { value: 'consultation', label: 'Consultation (A)' },
     { value: 'otc', label: 'Medicine only (B)' },
 ];
