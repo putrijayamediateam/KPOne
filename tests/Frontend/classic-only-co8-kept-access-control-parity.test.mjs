@@ -56,7 +56,7 @@ const compile = (path) => {
         exports: module.exports,
         require: (name) => {
             if (name === '@inertiajs/vue3') {
-                return { Head: stub() };
+                return { Head: stub(), usePage: () => ({ props: {} }) };
             }
 
             if (name === '@lucide/vue') {

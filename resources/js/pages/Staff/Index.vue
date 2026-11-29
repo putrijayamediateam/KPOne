@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronRight, Plus, Search, X } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -211,6 +211,18 @@ const detail = computed<SelectedDetail | null>(() =>
         ? props.selectedDetail
         : null,
 );
+// Below xl the detail panel sits under the list: bring it into view when a person is chosen.
+const pick = (id: number) => {
+    selectedId.value = id;
+
+    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+        nextTick(() =>
+            document
+                .querySelector('[data-test="staff-detail"]')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        );
+    }
+};
 watch(selectedId, (id) => {
     if (id !== null && props.selectedDetail?.id !== id) {
         router.reload({
@@ -522,7 +534,7 @@ const pageLabel = (label: string) =>
                                 selected?.id === member.id &&
                                 'bg-accent shadow-[inset_3px_0_0_0_var(--accent-blue)]'
                             "
-                            @click="selectedId = member.id"
+                            @click="pick(member.id)"
                         >
                             <span
                                 class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
@@ -758,7 +770,7 @@ const pageLabel = (label: string) =>
                         class="flex gap-2.5 border-b py-2 last:border-b-0"
                     >
                         <span
-                            class="mt-1.5 size-2 flex-none rounded-full bg-success"
+                            class="mt-1.5 size-2 flex-none rounded-full bg-muted-foreground"
                             aria-hidden="true"
                         ></span>
                         <span class="min-w-0 flex-1">

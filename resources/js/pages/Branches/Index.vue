@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
 import { Clock3, MapPin } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
@@ -76,6 +76,9 @@ const readinessText = computed(() => {
         ? 'Needs footer'
         : 'Letterhead and footer are set';
 });
+const branchName = computed(
+    () => usePage().props.branchContext?.active?.name ?? null,
+);
 </script>
 
 <template>
@@ -90,6 +93,13 @@ const readinessText = computed(() => {
                 </h1>
                 <p class="text-[13px] text-muted-foreground">
                     Locations available within your current permission scope.
+                </p>
+                <p
+                    v-if="branchName"
+                    class="text-[12.5px] text-muted-foreground"
+                    data-test="page-branch"
+                >
+                    {{ branchName }}
                 </p>
             </div>
             <Button v-if="links?.businessDetails" as-child>

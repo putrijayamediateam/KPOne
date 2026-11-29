@@ -55,6 +55,7 @@ const compile = (path) => {
                     Head: stub(),
                     Link: stub(),
                     router: { get: () => undefined },
+                    usePage: () => ({ props: {} }),
                 };
             }
 
