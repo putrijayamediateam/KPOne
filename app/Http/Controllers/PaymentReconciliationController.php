@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
 use App\Domain\Visit\Billing\Models\PaymentReconciliation;
 use App\Domain\Visit\Billing\Services\PaymentReconciliationService;
+use App\Domain\Visit\Billing\Services\TerminalReconciliationDaysService;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,7 @@ use Inertia\Response;
 
 class PaymentReconciliationController extends Controller
 {
-    public function index(Request $request, BranchAccessService $branches): Response
+    public function index(Request $request, BranchAccessService $branches, TerminalReconciliationDaysService $days): Response
     {
         $actor = $request->user();
         $branch = $branches->activeBranch($actor);
@@ -95,6 +96,8 @@ class PaymentReconciliationController extends Controller
                 'code' => $method->code,
                 'isActive' => $method->is_active,
                 'requiresReference' => $method->requires_reference,
+                // CL3: cash is counted on Daily cash closing, so the day table leaves it out unless it was closed here.
+                'isCash' => $method->classification === 'cash',
             ])->values(),
             'paymentsByMethod' => $methods->mapWithKeys(fn (PaymentMethod $method): array => [
                 $method->id => [
@@ -105,6 +108,8 @@ class PaymentReconciliationController extends Controller
                 ],
             ]),
             'reconciliations' => $reconciliations,
+            // CL3 (demo TerminalCheck): the month's days and whether each was closed (same permission and branch).
+            'days' => $days->days($branch, $localDate),
         ]);
     }
 
