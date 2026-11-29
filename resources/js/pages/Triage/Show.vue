@@ -278,6 +278,39 @@ const generalError = computed(
         errorFor('red_flag_codes') ||
         errorFor('yellow_sign_codes'),
 );
+// CL3 (Daniel, 29 Nov): "36 years · sex not recorded", and the allergy line shown on a phone before the readings.
+const ageSex = computed(() => {
+    if (!props.patient) {
+        return null;
+    }
+
+    const age =
+        props.patient.ageYears === null
+            ? 'Age unknown'
+            : `${props.patient.ageYears} years`;
+    const sex =
+        props.patient.sex === 'unknown'
+            ? 'sex not recorded'
+            : props.patient.sex;
+
+    return `${age} · ${sex}`;
+});
+const allergyLine = computed(() => {
+    if (!props.patient) {
+        return null;
+    }
+
+    const names = props.patient.allergies;
+
+    if (names.length > 0) {
+        return `${names.length > 1 ? 'Allergies' : 'Allergy'}: ${names.join(', ')}`;
+    }
+
+    return props.patient.allergyStatus === 'no_known_allergies'
+        ? 'Allergies: None known'
+        : 'Allergies: Not yet reviewed';
+});
+
 const submit = () => {
     form.transform((data) => ({
         ...data,
@@ -300,7 +333,7 @@ const submit = () => {
 <template>
     <Head title="Triage" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6"
+        class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 pt-5 pb-10 sm:px-6 lg:px-8 lg:pt-6"
     >
         <PageHeader
             title="Triage"
@@ -314,6 +347,30 @@ const submit = () => {
                 </Button>
             </template>
         </PageHeader>
+
+        <p
+            v-if="patient"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm lg:hidden"
+            data-testid="triage-patient-summary"
+        >
+            <span>{{ ageSex }}</span>
+            <span
+                class="inline-flex items-center gap-1 font-semibold"
+                :class="
+                    patient.allergies.length > 0
+                        ? 'text-destructive'
+                        : patient.allergyStatus === 'no_known_allergies'
+                          ? 'text-muted-foreground'
+                          : 'text-warning-strong'
+                "
+            >
+                <TriangleAlert
+                    v-if="patient.allergyStatus !== 'no_known_allergies'"
+                    aria-hidden="true"
+                    class="size-4 shrink-0"
+                />{{ allergyLine }}
+            </span>
+        </p>
 
         <p
             v-if="readOnly"
@@ -363,7 +420,7 @@ const submit = () => {
                             <div
                                 v-for="f in fields"
                                 :key="f.key"
-                                class="grid gap-1.5"
+                                class="grid content-start gap-1.5"
                             >
                                 <label
                                     :for="`triage-${f.key}`"
@@ -396,12 +453,12 @@ const submit = () => {
                                 />
                                 <p
                                     :id="`triage-${f.key}-note`"
-                                    class="flex min-h-4 items-center gap-1.5 text-xs"
+                                    class="flex min-h-4 items-start gap-1.5 text-xs leading-4 sm:min-h-8"
                                 >
                                     <template v-if="crossedText(f.key)">
                                         <span
                                             aria-hidden="true"
-                                            class="size-2.5 shrink-0 rounded-full"
+                                            class="mt-[3px] size-2.5 shrink-0 rounded-full"
                                             :class="
                                                 zoneDot(crossedZone(f.key)!)
                                             "
@@ -425,7 +482,7 @@ const submit = () => {
                                     >
                                         <span
                                             aria-hidden="true"
-                                            class="size-2.5 shrink-0 rounded-full bg-warning"
+                                            class="mt-[3px] size-2.5 shrink-0 rounded-full bg-warning"
                                         />
                                         <span
                                             class="font-semibold text-warning-strong"
@@ -658,7 +715,7 @@ const submit = () => {
                     </section>
 
                     <div
-                        class="flex justify-end border-t pt-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mb-5 max-lg:rounded-b-xl max-lg:bg-card max-lg:pb-4 max-sm:-mx-4 max-sm:px-4 sm:max-lg:-mx-5 sm:max-lg:px-5"
+                        class="flex justify-end border-t pt-4 max-lg:sticky max-lg:bottom-0 max-lg:z-10 max-lg:-mb-5 max-lg:rounded-b-xl max-lg:bg-card max-lg:pb-[calc(1rem+env(safe-area-inset-bottom))] max-sm:-mx-4 max-sm:px-4 sm:max-lg:-mx-5 sm:max-lg:px-5"
                     >
                         <Button
                             type="submit"
@@ -691,20 +748,16 @@ const submit = () => {
                         class="mt-2 grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2"
                     >
                         <dt class="text-muted-foreground">Age, sex</dt>
-                        <dd>
-                            {{
-                                patient.ageYears === null
-                                    ? 'Age unknown'
-                                    : patient.ageYears
-                            }}
-                            · {{ patient.sex }}
-                        </dd>
+                        <dd>{{ ageSex }}</dd>
                         <dt class="text-muted-foreground">Allergies</dt>
                         <dd data-testid="triage-patient-allergies">
                             <span
                                 v-if="patient.allergies.length > 0"
-                                class="font-semibold text-destructive"
-                                >{{ patient.allergies.join(', ') }}</span
+                                class="inline-flex items-start gap-1 font-semibold text-destructive"
+                                ><TriangleAlert
+                                    aria-hidden="true"
+                                    class="mt-0.5 size-4 shrink-0"
+                                />{{ patient.allergies.join(', ') }}</span
                             >
                             <template
                                 v-else-if="
