@@ -25,7 +25,7 @@ test('the consultation page offers Call next only inside the held notice, for th
     // Offered in words only while it can be pressed, never beside "You are already seeing a patient".
     assert.match(
         show,
-        /<template\s*v-if="\s*callNextAvailable &&[^"]*"\s*>You can call your next patient meanwhile\.<\/template/,
+        /<template\s*v-if="\s*callNextAvailable &&[^"]*"\s*>\s*You can call your next patient\s+meanwhile\.\s*<\/template/,
     );
     // Never in the crowded top bar, and never a second copy of the control.
     assert.equal(show.match(/<HeldCallNext/g)?.length, 1);

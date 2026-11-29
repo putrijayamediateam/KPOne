@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown, ChevronRight } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import AskKponeDrawer from '@/components/agents/AskKponeDrawer.vue';
+import { useScrollStrip } from '@/composables/useScrollStrip';
 import { myr, myrNoBreak } from '@/types/billing';
 
 defineOptions({
@@ -78,6 +79,20 @@ const monthTitle = computed(() =>
         { month: 'long', year: 'numeric' },
     ),
 );
+// The eyebrow names the month only when there is one (no "Insights · Invalid Date").
+const eyebrow = computed(() => {
+    const date = new Date(`${props.overview.month}-01T00:00:00`);
+
+    return Number.isNaN(date.getTime())
+        ? 'Insights'
+        : `Insights · ${monthTitle.value}`;
+});
+
+// The report tabs scroll sideways on a phone, so they get the same edge fade as the other report pages.
+const reportTabs = ref<HTMLElement | null>(null);
+const { measure: measureReportTabs, fadeStyle: reportTabsFade } =
+    useScrollStrip(reportTabs, '[aria-current="page"]');
+
 const shortDate = (date: string) =>
     new Date(`${date}T00:00:00`).toLocaleDateString('en-MY', {
         day: 'numeric',
@@ -246,10 +261,8 @@ const firstRow = computed(() => props.overview.branches[0]);
             class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
         >
             <div class="min-w-0">
-                <p
-                    class="text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase"
-                >
-                    Insights · {{ monthTitle }}
+                <p class="text-[13px] font-medium text-muted-foreground">
+                    {{ eyebrow }}
                 </p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight">
                     Director and Finance overview
@@ -269,18 +282,21 @@ const firstRow = computed(() => props.overview.branches[0]);
         </header>
 
         <nav
-            class="flex gap-1 overflow-x-auto border-b"
+            ref="reportTabs"
+            class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
+            :style="reportTabsFade"
             aria-label="Insights reports"
+            @scroll.passive="measureReportTabs"
         >
             <a
                 v-for="item in sections"
                 :key="item.id"
                 :href="item.href"
-                class="border-b-2 px-3 py-2 text-sm whitespace-nowrap"
+                class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
                 :class="
                     item.id === 'overview'
-                        ? 'border-primary font-medium text-foreground'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                        ? 'bg-card font-medium text-foreground shadow-card'
+                        : 'text-foreground hover:bg-accent'
                 "
                 :aria-current="item.id === 'overview' ? 'page' : undefined"
             >
