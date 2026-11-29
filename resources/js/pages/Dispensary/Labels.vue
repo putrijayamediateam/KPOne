@@ -30,6 +30,14 @@ const props = defineProps<{
     labelReprints?: string[];
     // DSP-26: false for the Resident Doctor's view-only preview (no Print button, no printer checklist).
     labelCanPrint?: boolean;
+    // CL3: screen-only panels under the labels; the print log only for people who may print.
+    labelLimitsSummary?: Array<{ label: string; value: string }>;
+    labelPrintLog?: Array<{
+        name: string;
+        printNumber: number;
+        by: string | null;
+        at: string;
+    }>;
 }>();
 const canPrint = computed(() => props.labelCanPrint !== false);
 const page = usePage();
@@ -280,11 +288,97 @@ const printLabels = async () => {
                     </p>
                 </article>
             </section>
+            <!-- CL3 (demo DrugLabel): label limits and the print log, on screen only (print-toolbar hides in print). -->
+            <section
+                v-if="labelLimitsSummary?.length"
+                class="print-toolbar info-card"
+                aria-labelledby="label-limits-title"
+                data-testid="label-limits"
+            >
+                <h2 id="label-limits-title">Label limits</h2>
+                <dl>
+                    <div v-for="limit in labelLimitsSummary" :key="limit.label">
+                        <dt>{{ limit.label }}</dt>
+                        <dd>{{ limit.value }}</dd>
+                    </div>
+                </dl>
+                <p class="muted">
+                    A label over a limit is blocked, never cut or shrunk.
+                </p>
+            </section>
+            <section
+                v-if="canPrint"
+                class="print-toolbar info-card"
+                aria-labelledby="label-log-title"
+                data-testid="label-print-log"
+            >
+                <h2 id="label-log-title">Print log</h2>
+                <p class="muted">
+                    Each press of Print records who printed which line and when.
+                    A line printed before carries REPRINT. Printing from the
+                    browser menu is not logged.
+                </p>
+                <ul v-if="labelPrintLog?.length">
+                    <li v-for="(row, n) in labelPrintLog" :key="n">
+                        <span class="font-medium">{{ row.name }}</span>
+                        <span v-if="row.printNumber > 1" class="reprint-chip"
+                            >REPRINT {{ row.printNumber - 1 }}</span
+                        >
+                        <span class="muted block"
+                            >{{ row.by ?? 'Someone' }} · {{ row.at }}</span
+                        >
+                    </li>
+                </ul>
+                <p v-else class="muted">Not printed yet.</p>
+            </section>
         </template>
     </main>
 </template>
 
 <style scoped>
+/* CL3: the screen-only info cards under the labels, in the page's card look. */
+.info-card {
+    box-sizing: border-box;
+    padding: 16px 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+}
+.info-card h2 {
+    margin: 0 0 6px;
+    font-size: 15px;
+    font-weight: 600;
+}
+.info-card dl {
+    display: grid;
+    gap: 2px;
+    margin: 0 0 6px;
+}
+.info-card dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+.info-card ul {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+.info-card .muted {
+    color: var(--muted-foreground);
+    font-size: 12.5px;
+}
+.info-card .reprint-chip {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
 .label-preview {
     min-height: 100vh;
     padding: 16px;

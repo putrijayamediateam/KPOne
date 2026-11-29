@@ -47,6 +47,22 @@ final class DrugLabelLayout
         'precaution' => 2, 'duration' => 1, 'indication' => 2, 'packs' => 1,
     ];
 
+    /**
+     * CL3 (demo DrugLabel): the limits a person sees beside the preview, from the same constants the layout uses.
+     *
+     * @return list<array{label: string, value: string}>
+     */
+    public static function limitsSummary(): array
+    {
+        return [
+            ['label' => 'Size', 'value' => self::DRUG_LABEL_PAGE_SIZE['width'].' × '.self::DRUG_LABEL_PAGE_SIZE['height'].' mm'],
+            ['label' => 'Grid', 'value' => self::COLUMNS.' cells × '.self::MAX_ROWS.' rows'],
+            ['label' => 'Clinic name', 'value' => self::FIELD_BUDGETS['clinic'].' characters'],
+            ['label' => 'Medicine name', 'value' => self::FIELD_BUDGETS['name'].' characters, '.self::ROW_LIMITS['name'].' rows'],
+            ['label' => 'Directions', 'value' => self::ROW_LIMITS['directions'].' rows'],
+        ];
+    }
+
     private const LABELS = ['packs' => 'Quantity:', 'precaution' => 'Precaution:', 'duration' => 'Duration:', 'indication' => 'Indication:'];
 
     /**
