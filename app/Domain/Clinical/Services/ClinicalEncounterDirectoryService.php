@@ -257,6 +257,10 @@ class ClinicalEncounterDirectoryService
                 ])->with('reasonAssignments.reason:id,public_id,name'),
                 'branch:id,organisation_id,code,name',
                 'attendingClinician:id,organisation_id,name',
+                // CL3 (owner decision 29 Nov, "Ya, tanpa audit tambahan"): the past-visits card shows each earlier
+                // consultation's primary diagnosis and blood pressure. Nothing else clinical is added to this list.
+                'diagnoses',
+                'vitalObservation',
             ])
             ->latest('started_at')
             ->limit(15)
@@ -270,6 +274,10 @@ class ClinicalEncounterDirectoryService
                 'attendingClinician' => $encounter->attendingClinician->name,
                 'status' => $encounter->status,
                 'visitReason' => $this->visitReasons->summary($encounter->visit),
+                'primaryDiagnosis' => ($encounter->diagnoses->firstWhere('is_primary', true) ?? $encounter->diagnoses->first())?->diagnosis_text,
+                'bloodPressure' => $encounter->vitalObservation?->systolic_bp !== null && $encounter->vitalObservation->diastolic_bp !== null
+                    ? ['systolic' => $encounter->vitalObservation->systolic_bp, 'diastolic' => $encounter->vitalObservation->diastolic_bp]
+                    : null,
                 'viewUrl' => route('encounters.history.show', $encounter->visit),
                 // DS-01c: the full page for a completed visit of this branch is the Invoices page (ordered vs dispensed, payment).
                 'invoiceUrl' => $encounter->visit->status === Visit::STATUS_COMPLETED && $encounter->visit->branch_id === $current->branch_id && $actor->can('visits.history.view.branch')
