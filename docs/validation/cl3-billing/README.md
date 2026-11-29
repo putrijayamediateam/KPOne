@@ -44,3 +44,5 @@ Monthly cash closing (`/cash-closings/month`, `feature/cl3-billing-cashmonth` @ 
 Cash closing day list (`feature/cl3-billing-cashclose-data` @ `c274d97c1`, stacked on #1355): `cashclose-days-*.png` (as the CA) and `cashclose-days-approver-*.png` (as the CA Supervisor). Synthetic data.
 
 Bills to collect details (`feature/cl3-billing-collect-data` @ `d3c9a88a3`, stacked on #1347): `collect-details-*.png`, showing the doctor, who approved the pay later and the money paid so far. Synthetic data.
+
+Terminal Reconciliation day list, strip and per-method table (`feature/cl3-billing-terminal-data` @ `465ec0537`, stacked on #1395): `terminal-days-*.png`. Synthetic data.
