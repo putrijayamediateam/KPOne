@@ -54,6 +54,25 @@ const props = defineProps<{
         averageWait: { minutes: number | null; samples: number } | null;
         cashYesterday: { status: string; text: string; href: string } | null;
     } | null;
+    panelHome: {
+        branchName: string;
+        work: {
+            toClaim: { count: number; href: string };
+            overdue: { count: number; href: string };
+            followUp: { count: number; href: string } | null;
+        } | null;
+        figures: {
+            rows: Array<{
+                key: string;
+                label: string;
+                text: string;
+                over90: string | null;
+                href: string;
+            }>;
+            href: string;
+        } | null;
+        priceChanges: { count: number; href: string } | null;
+    } | null;
     branchMoney: {
         cash: {
             month: string;
@@ -245,6 +264,44 @@ const moneyRows = computed(() => {
     return rows;
 });
 
+// The Panel Officer's home: Panel work (counts), the Panel figures and the price changes waiting, each only when the server sent it.
+const panelTiles = computed(() => {
+    const w = props.panelHome?.work;
+
+    if (!w) {
+        return [];
+    }
+
+    const tiles = [
+        {
+            key: 'toClaim',
+            label: 'To claim',
+            value: w.toClaim.count,
+            href: w.toClaim.href,
+            amber: false,
+        },
+        {
+            key: 'overdue',
+            label: 'Overdue',
+            value: w.overdue.count,
+            href: w.overdue.href,
+            amber: w.overdue.count > 0,
+        },
+    ];
+
+    if (w.followUp) {
+        tiles.push({
+            key: 'followUp',
+            label: 'To follow up',
+            value: w.followUp.count,
+            href: w.followUp.href,
+            amber: false,
+        });
+    }
+
+    return tiles;
+});
+
 const watchRows = computed(() => {
     const w = props.branchWatch;
     const rows: Array<{
@@ -294,6 +351,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'branchToday',
     'branchWatch',
     'branchMoney',
+    'panelHome',
     'desk',
     'forYou',
     'room',
@@ -494,6 +552,82 @@ const greetingText = computed(() =>
                                 "
                                 :tone="f.tone === 'red' ? 'danger' : 'warning'"
                             />
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="panelTiles.length"
+                class="space-card shadow-card"
+                aria-labelledby="day-panel-work"
+                data-test="day-panel-work"
+            >
+                <h2 id="day-panel-work">
+                    Panel work at {{ panelHome?.branchName }}
+                </h2>
+                <ul class="space-tiles is-fill">
+                    <li v-for="t in panelTiles" :key="t.key">
+                        <Link :href="t.href" class="space-tile">
+                            <strong>{{ t.value }}</strong>
+                            <span class="space-muted">{{ t.label }}</span>
+                            <span v-if="t.amber" class="text-warning-strong"
+                                >Overdue claims need action</span
+                            >
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="panelHome?.figures || panelHome?.priceChanges"
+                class="space-card shadow-card"
+                aria-labelledby="day-panel-figures"
+                data-test="day-panel-figures"
+            >
+                <h2 id="day-panel-figures">Panel figures</h2>
+                <ul class="space-list">
+                    <li
+                        v-for="r in panelHome?.figures?.rows ?? []"
+                        :key="r.key"
+                    >
+                        <Link :href="r.href" class="space-row">
+                            <span class="space-row-text">
+                                <span class="space-row-main">{{
+                                    r.label
+                                }}</span>
+                                <span
+                                    v-if="r.over90"
+                                    class="space-row-sub text-warning-strong"
+                                    >{{ r.over90 }}</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                r.text
+                            }}</span>
+                            <ChevronRight
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                        </Link>
+                    </li>
+                    <li v-if="panelHome?.priceChanges">
+                        <Link
+                            :href="panelHome.priceChanges.href"
+                            class="space-row"
+                        >
+                            <span class="space-row-text">
+                                <span class="space-row-main"
+                                    >Panel price changes waiting</span
+                                >
+                            </span>
+                            <span class="font-medium tabular-nums">{{
+                                panelHome.priceChanges.count
+                            }}</span>
                             <ChevronRight
                                 class="size-4 shrink-0 text-muted-foreground"
                                 aria-hidden="true"
