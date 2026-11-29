@@ -280,10 +280,11 @@ class BatchHoldTest extends VisitTestCase
         $this->selectBranch($placer);
         $service = app(InventoryBatchHoldService::class);
         $service->act($placer, $f['batch']->public_id, 'place', $this->command(0, 'damaged'));
+        $service->act($placer, $g['batch']->public_id, 'place', $this->command(0, 'recall'));
+        // Release is Finance Officer or Director, never the person who placed the hold.
         $releaser = $this->actor('director');
         $this->selectBranch($releaser);
-        $service->act($releaser, $g['batch']->public_id, 'place', $this->command(0, 'recall'));
-        $service->act($placer, $g['batch']->public_id, 'release', $this->command(1, 'inspection_passed'));
+        $service->act($releaser, $g['batch']->public_id, 'release', $this->command(1, 'inspection_passed'));
 
         // Hand check: two batches at this branch; only the first is still held.
         $all = $service->page($releaser, []);
@@ -297,7 +298,7 @@ class BatchHoldTest extends VisitTestCase
         // Newest first, with names by the staff-directory rule: the Director sees every name, and their own reads You.
         $rows = collect($all['rows'])->keyBy('public_id');
         $this->assertSame([['place', 'damaged', $placer->name]], array_map(fn ($h) => [$h['action'], $h['reason'], $h['by']], $rows[$f['batch']->public_id]['history']));
-        $this->assertSame([['release', 'inspection_passed', $placer->name], ['place', 'recall', 'You']], array_map(fn ($h) => [$h['action'], $h['reason'], $h['by']], $rows[$g['batch']->public_id]['history']));
+        $this->assertSame([['release', 'inspection_passed', 'You'], ['place', 'recall', $placer->name]], array_map(fn ($h) => [$h['action'], $h['reason'], $h['by']], $rows[$g['batch']->public_id]['history']));
         $this->assertMatchesRegularExpression('/^\d{1,2} [A-Z][a-z]{2} \d{4}, \d{1,2}:\d{2} (AM|PM)$/', $rows[$g['batch']->public_id]['history'][0]['at']);
 
         try {
