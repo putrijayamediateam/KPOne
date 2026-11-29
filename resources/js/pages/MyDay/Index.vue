@@ -4,6 +4,8 @@ import { ArrowRight, Check, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
+import DoctorCards from '@/components/spaces/DoctorCards.vue';
+import type { DoctorHome } from '@/components/spaces/DoctorCards.vue';
 import MeHome from '@/components/spaces/MeHome.vue';
 import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
@@ -59,6 +61,7 @@ const props = defineProps<{
         averageWait: { minutes: number | null; samples: number } | null;
         cashYesterday: { status: string; text: string; href: string } | null;
     } | null;
+    doctorHome: DoctorHome | null;
     hrHome: {
         branchName: string;
         roster: {
@@ -507,6 +510,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'clinicHome',
     'storeHome',
     'hrHome',
+    'doctorHome',
     'totalsHome',
     'billsHome',
     'desk',
@@ -612,6 +616,8 @@ const greetingText = computed(() =>
                     </div>
                 </li>
             </ul>
+
+            <DoctorCards v-if="doctorHome" :home="doctorHome" />
 
             <NextThings :next="next" />
 
