@@ -23,6 +23,7 @@ final class MyDayPage
         private ApprovalInbox $inbox,
         private MyRoutineService $routine,
         private RoleNextThings $nextThings,
+        private RoleHomeBranch $branchHome,
     ) {}
 
     /** @return array<string, mixed> */
@@ -53,6 +54,9 @@ final class MyDayPage
             ],
             'waiting' => $this->waiting($actor),
             'next' => $this->nextThings->for($actor),
+            'branchToday' => $this->branchHome->today($actor),
+            'branchWatch' => $this->branchHome->watch($actor),
+            'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
             'shortcuts' => $shortcuts,
         ];
@@ -84,5 +88,34 @@ final class MyDayPage
         }
 
         return ['total' => $summary['total'], 'areas' => $rows];
+    }
+
+    /**
+     * "Approvals on your desk": the approval sources (never the read-only tasks) this person may decide now, from the same inbox page
+     * and the same per-source permission and branch checks as Approvals & tasks. Each row is a source with its count, how long the
+     * oldest has waited and the desk that opens it; nothing is decided here. Null when the person holds no approval permission.
+     *
+     * @return array{total: int, sources: list<array{label: string, area: string, count: int, oldest: string|null, href: string}>}|null
+     */
+    private function desk(User $actor): ?array
+    {
+        if (! $this->inbox->summary($actor)['showNumber']) {
+            return null;
+        }
+        $sources = [];
+        $total = 0;
+        foreach ($this->inbox->page($actor)['sections'] as $section) {
+            if ($section['kind'] !== 'approval') {
+                continue;
+            }
+            foreach ($section['areas'] as $area) {
+                foreach ($area['sources'] as $source) {
+                    $total += $source['count'];
+                    $sources[] = ['label' => $source['label'], 'area' => $area['area'], 'count' => $source['count'], 'oldest' => $source['oldest'], 'href' => $source['href']];
+                }
+            }
+        }
+
+        return $total < 1 ? null : ['total' => $total, 'sources' => array_slice($sources, 0, 5)];
     }
 }

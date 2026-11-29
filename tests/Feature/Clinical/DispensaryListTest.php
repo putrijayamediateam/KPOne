@@ -4,7 +4,15 @@ namespace Tests\Feature\Clinical;
 
 use App\Domain\Audit\Models\AuditLog;
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
+use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
+use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
+use App\Domain\Clinical\Dispensary\Services\DispensaryHandoffService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
+use App\Domain\Clinical\Models\MedicineCatalogueItem;
+use App\Domain\Clinical\Models\TreatmentPlan;
+use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
+use App\Domain\Clinical\Services\TreatmentPlanService;
+use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -43,6 +51,78 @@ class DispensaryListTest extends ClinicalTestCase
         $this->selectBranch($actor, $branch ?? $this->branch);
 
         return $this->actingAs($actor)->get(route('dispensary.index', $query));
+    }
+
+    public function test_a_returned_and_resent_case_counts_and_links_from_its_latest_handoff(): void
+    {
+        // Hand-checked example. Attempt 1 gives medicine A (1 line). The CA returns the case; the doctor re-sends A, B and
+        // C. Attempt 2 gives A and B and the CA removes C (not dispensed), so the list must show 2 medicines, and once the
+        // case is completed its label link must open (attempt 1 is "returned" and would hide it).
+        $f = $this->prepared();
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+        app(DispensaryService::class)->returnToDoctor($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version]);
+
+        $doctor = $f['doctor'];
+        $extra = function (string $name, bool $stocked) use ($doctor, $f): MedicineCatalogueItem {
+            $medicine = new MedicineCatalogueItem;
+            $medicine->forceFill([
+                'public_id' => (string) Str::uuid(), 'organisation_id' => $doctor->organisation_id, 'code' => 'SYN-MED-'.Str::upper(Str::random(8)),
+                'display_name' => $name, 'strength_text' => 'Synthetic strength', 'dosage_form' => 'Synthetic form', 'order_unit' => 'unit',
+                'authorisation_class' => MedicineCatalogueItem::AUTHORISATION_DOCTOR_REQUIRED, 'is_active' => true,
+                'created_by_user_id' => $doctor->id, 'updated_by_user_id' => $doctor->id,
+            ])->save();
+            if ($stocked) {
+                (new MedicineCatalogueInventorySku)->forceFill(['organisation_id' => $doctor->organisation_id, 'medicine_catalogue_item_id' => $medicine->id, 'inventory_sku_id' => $f['sku']->id, 'is_active' => true, 'approved_by_user_id' => $doctor->id, 'approved_at' => now()->utc()])->save();
+            }
+
+            return $medicine;
+        };
+        $b = $extra('Synthetic medicine B', true);
+        $c = $extra('Synthetic medicine C', false);
+        $line = fn (?string $orderId, ?MedicineCatalogueItem $m, int $quantity = 1): array => [
+            'public_id' => $orderId, 'catalogue_public_id' => $m?->public_id, 'quantity_ordered' => $quantity, 'dosage' => 'Synthetic dosage', 'frequency' => 'Synthetic frequency',
+            'duration' => null, 'route' => null, 'administration_instruction' => null, 'indication' => null, 'precaution' => null,
+        ];
+        $plan = TreatmentPlan::query()->whereKey($f['case']->refresh()->treatment_plan_id)->sole();
+        $orderA = TreatmentPlanMedicineOrder::query()->where('treatment_plan_id', $plan->id)->where('status', TreatmentPlanMedicineOrder::STATUS_ACTIVE)->sole();
+        $this->selectBranch($doctor, $f['visit']->branch);
+        $plan = app(TreatmentPlanService::class)->save($doctor, $f['visit']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => $plan->lock_version, 'services' => [], 'medicines' => [
+            $line($orderA->public_id, null, 2), $line(null, $b), $line(null, $c),
+        ]]);
+        $case = app(DispensaryHandoffService::class)->send($doctor, $f['visit']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => $plan->lock_version, 'service_deliveries' => []]);
+
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+        $case = app(DispensaryService::class)->start($f['ca'], $case, ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->lock_version]);
+        $items = $case->handoffs()->where('status', DispensaryHandoff::STATUS_OPEN)->sole()->items()->get()->keyBy('medicine_catalogue_item_id');
+        foreach ([[$f['medicine']->id, '2.000'], [$b->id, '1.000']] as [$medicineId, $quantity]) {
+            $case = $f['case']->refresh();
+            app(DispensaryService::class)->updateItem($f['ca'], $case, $items[$medicineId]->refresh(), [
+                'expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->lock_version, 'item_lock_version' => $items[$medicineId]->refresh()->lock_version,
+                'status' => 'dispensed', 'quantity_dispensed' => $quantity, 'reason' => null,
+                'allocations' => [['location_public_id' => $f['location']->public_id, 'sku_public_id' => $f['sku']->public_id, 'batch_public_id' => $f['batch']->public_id, 'quantity' => $quantity]],
+            ]);
+        }
+        $case = $f['case']->refresh();
+        app(DispensaryService::class)->removeItem($f['ca'], $case, $items[$c->id]->refresh(), [
+            'expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->lock_version, 'item_lock_version' => $items[$c->id]->refresh()->lock_version,
+        ]);
+        $this->assertSame(DispensaryItem::STATUS_NOT_DISPENSED, $items[$c->id]->refresh()->status);
+        $this->assertSame([1, 2], $f['case']->refresh()->handoffs()->pluck('attempt_number')->all());
+
+        $this->listAs($f['ca'], [], $f['visit']->branch)->assertInertia(fn (Assert $page) => $page
+            ->where('list.rows.0.publicId', $f['case']->public_id)
+            ->where('list.rows.0.medicineCount', 2));
+
+        $this->completeCase($f);
+        $this->listAs($f['ca'], ['tab' => 'done'], $f['visit']->branch)->assertInertia(fn (Assert $page) => $page
+            ->where('list.rows.0.publicId', $f['case']->public_id)
+            ->where('list.rows.0.medicineCount', 2)
+            ->where('list.rows.0.labelUrl', route('dispensary.labels', $f['case']))
+            ->where('list.rows.0.labelAction', 'reprint'));
+        // The link must open: the label page reads the latest (completed) handoff too, not the returned attempt 1.
+        $this->actingAs($f['ca'])->get(route('dispensary.labels', $f['case']))->assertOk();
+        $this->selectBranch($f['doctor'], $f['visit']->branch);
+        $this->actingAs($f['doctor'])->get(route('dispensary.labels', $f['case']))->assertOk();
     }
 
     public function test_each_case_sits_in_one_tab_with_the_counts(): void
