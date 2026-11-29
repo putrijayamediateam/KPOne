@@ -24,8 +24,16 @@ class StaffController extends Controller
     {
         $filters = $request->only(['search', 'branch', 'department', 'role', 'status']);
 
+        $staff = $directory->search($request->user(), $filters);
+        // Stage 3: the person selected in the master-detail panel. Only someone already visible to the viewer is
+        // returned; a missing or hidden id falls back to the first row on the page.
+        $rowIds = collect($staff->items())->pluck('id');
+        $wanted = $request->integer('selected');
+        $selectedId = $rowIds->contains($wanted) ? $wanted : $rowIds->first();
+
         return Inertia::render('Staff/Index', [
-            'staff' => $directory->search($request->user(), $filters),
+            'staff' => $staff,
+            'selectedDetail' => $selectedId === null ? null : $directory->selectedDetail($request->user(), (int) $selectedId),
             'filters' => $filters,
             'filterOptions' => $directory->filterOptions($request->user()),
             'canCreate' => $request->user()->can('create', User::class),
