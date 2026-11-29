@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Search } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -726,14 +727,20 @@ const visitTypeLabel = (value: string) =>
                     <label class="sr-only" for="claims-search"
                         >Search claim, invoice or patient</label
                     >
-                    <input
-                        id="claims-search"
-                        v-model="draft.q"
-                        type="search"
-                        maxlength="100"
-                        placeholder="Search claim, invoice or patient"
-                        class="h-11 w-64 max-w-full rounded-full border border-input bg-field-fill px-4 text-sm lg:h-9"
-                    />
+                    <div class="relative">
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <input
+                            id="claims-search"
+                            v-model="draft.q"
+                            type="search"
+                            maxlength="100"
+                            placeholder="Search claim, invoice or patient"
+                            class="h-11 w-64 max-w-full rounded-full border border-input bg-field-fill pr-4 pl-9 text-sm lg:h-9"
+                        />
+                    </div>
                 </form>
                 <OperationalSelect
                     :model-value="work.filters.range"
