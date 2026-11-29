@@ -7,6 +7,7 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryDoctorCheck;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
+use App\Domain\Clinical\Dispensary\Services\DispensaryDoctorCheckDirectory;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Clinical\Dispensary\Services\DispensarySettingsService;
 use App\Domain\Clinical\Dispensary\Services\DoctorDispensaryAttentionService;
@@ -14,6 +15,7 @@ use App\Domain\Organisation\Inventory\Models\InventoryBatch;
 use App\Domain\Organisation\Inventory\Models\InventoryStockBalance;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\BranchDispensarySetting;
+use App\Domain\Queue\QueueNumberFormat;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -403,6 +405,36 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
             ->component('Dispensary/DoctorChecks')->where('waiting.total', 1)->where('waiting.rows.0.publicId', $f['case']->public_id));
         $this->selectBranch($f['ca'], $f['visit']->branch);
         $this->get(route('dispensary.doctor-checks'))->assertForbidden();
+    }
+
+    public function test_cl3_the_waiting_list_shows_queue_number_medicine_counts_and_waits_for_this_branch_only(): void
+    {
+        $f = $this->prepared();
+        $this->switchOn($f['visit']->branch);
+        // Hand-checked example: one line, dispensed in full; its medicine is controlled. Sent, then 12 minutes pass.
+        $f['medicine']->forceFill(['is_controlled' => true])->save();
+        $this->freezeTime();
+        $this->sendCase($f);
+        $this->travel(12)->minutes();
+        $queueNumber = QueueNumberFormat::format((int) $f['visit']->queueEntry()->value('queue_number'), QueueNumberFormat::CONSULTATION);
+
+        $this->selectBranch($f['supervisor'], $f['visit']->branch);
+        $this->get(route('dispensary.doctor-checks'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Dispensary/DoctorChecks')
+            ->where('waiting.total', 1)
+            ->where('waiting.longestWaitMinutes', 12)
+            ->where('waiting.rows.0.queueNumber', $queueNumber)
+            ->where('waiting.rows.0.medicineCount', 1)
+            ->where('waiting.rows.0.controlledCount', 1)
+            ->where('waiting.rows.0.waitingMinutes', 12)
+            ->where('canManageSettings', true));
+
+        // Branch scope: another branch of the same organisation sees nothing from this branch.
+        $other = Branch::query()->where('organisation_id', $f['visit']->organisation_id)->whereKeyNot($f['visit']->branch_id)->firstOrFail();
+        $elsewhere = app(DispensaryDoctorCheckDirectory::class)->waiting($f['supervisor'], $other);
+        $this->assertSame(0, $elsewhere['total']);
+        $this->assertSame([], $elsewhere['rows']);
+        $this->assertNull($elsewhere['longestWaitMinutes']);
     }
 
     public function test_the_switch_is_turned_on_by_the_director_or_the_branch_ca_supervisor_with_a_key_and_audit(): void
