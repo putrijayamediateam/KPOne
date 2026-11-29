@@ -59,6 +59,7 @@ export type PendingRow = RequestRow & {
     evidenceReference: string | null;
     reason: string | null;
     balanceNow: string | null;
+    rosterBranch: string;
     leftAfter: string | null;
     // Other people rostered (approved roster) and on approved leave at the branch, per day of the request. Counts only.
     rosterOn: {

@@ -457,7 +457,7 @@ class LeaveTest extends VisitTestCase
         $this->selectBranch($hr);
         $this->get(route('hr.leave.index', ['tab' => 'approvals']))->assertInertia(fn (Assert $page) => $page
             ->where('leave.approvals.pending.0.person', $asker->name)
-            ->where('leave.approvals.pending.0.balanceNow', '10')->where('leave.approvals.pending.0.leftAfter', '8')
+            ->where('leave.approvals.pending.0.rosterBranch', $this->branch->name)->where('leave.approvals.pending.0.balanceNow', '10')->where('leave.approvals.pending.0.leftAfter', '8')
             ->where('leave.approvals.pending.0.rosterOn', [
                 ['date' => '2027-03-08', 'label' => 'Mon 8 Mar', 'rostered' => 1, 'onLeave' => 0],
                 ['date' => '2027-03-09', 'label' => 'Tue 9 Mar', 'rostered' => 0, 'onLeave' => 1],

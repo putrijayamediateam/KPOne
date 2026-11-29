@@ -9,6 +9,8 @@ test('a waiting request shows the balance now, the cover on its days and the wee
     assert.match(page, /data-test="roster-on"/);
     assert.match(page, /Roster on those days/);
     assert.match(page, /Decided this week/);
+    assert.match(page, /Decided\s+\{\{\s*r\.decidedOn\s*\}\}/);
+    assert.match(page, /at\s+\{\{\s*selectedPending\.rosterBranch\s*\}\}/);
     assert.match(page, /data-test="decided-list"/);
     assert.match(page, /Nothing was decided in the last 7 days\./);
 });

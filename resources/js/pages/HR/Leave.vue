@@ -513,7 +513,7 @@ const {
                         </p>
                         <p
                             v-if="selectedPending.leftAfter !== null"
-                            class="text-xs text-muted-foreground tabular-nums"
+                            class="text-[13px] text-muted-foreground tabular-nums sm:text-sm"
                         >
                             <template v-if="selectedPending.balanceNow !== null"
                                 >Balance now: {{ selectedPending.balanceNow }} ·
@@ -522,11 +522,16 @@ const {
                         </p>
                         <div
                             v-if="selectedPending.rosterOn.length"
-                            class="text-xs text-muted-foreground"
+                            class="text-[13px] text-muted-foreground sm:text-sm"
                             data-test="roster-on"
                         >
                             <p class="font-medium text-foreground">
-                                Roster on those days
+                                Roster on those days<template
+                                    v-if="selectedPending.rosterBranch"
+                                >
+                                    at
+                                    {{ selectedPending.rosterBranch }}</template
+                                >
                             </p>
                             <ul class="tabular-nums">
                                 <li
@@ -649,9 +654,9 @@ const {
                             :label="r.statusLabel"
                             :tone="statusTone[r.status]"
                         />
-                        <span class="text-xs text-muted-foreground">{{
-                            r.decidedOn
-                        }}</span>
+                        <span class="text-xs text-muted-foreground"
+                            >Decided {{ r.decidedOn }}</span
+                        >
                     </span>
                 </li>
             </ul>

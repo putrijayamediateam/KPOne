@@ -108,6 +108,7 @@ final class LeavePageService
     private function approvals(User $actor, Collection $pending, CarbonImmutable $today): array
     {
         $zones = Branch::query()->where('organisation_id', $actor->organisation_id)->pluck('timezone', 'id');
+        $branchNames = Branch::query()->where('organisation_id', $actor->organisation_id)->pluck('name', 'id');
         $approvedRequests = LeaveRequest::query()->with(['person.roles', 'type'])->where('organisation_id', $actor->organisation_id)->where('status', 'approved')
             ->where('user_id', '<>', $actor->id)->whereDate('end_date', '>=', $today->subDays(30)->toDateString())->orderBy('start_date')->limit(100)->get();
         // HR-2b: other people's files only for holders of the evidence view permission.
@@ -121,7 +122,7 @@ final class LeavePageService
         $lockedMonths = $late->lockedMonths($actor->organisation_id, $pending->filter(fn (LeaveRequest $r): bool => ! $r->type->is_paid)
             ->mapWithKeys(fn (LeaveRequest $r): array => [(int) $r->id => ['userId' => (int) $r->user_id, 'date' => $r->start_date->toDateString()]])->all(), 'monthly');
         $taken = $late->takenOffPay($actor->organisation_id, array_values($approvedRequests->map(fn (LeaveRequest $r): int => (int) $r->id)->all()));
-        $rows = $pending->map(function (LeaveRequest $r) use ($zones, $actor, $files, $canSee, $attached, $lockedMonths): array {
+        $rows = $pending->map(function (LeaveRequest $r) use ($zones, $branchNames, $actor, $files, $canSee, $attached, $lockedMonths): array {
             $zone = (string) ($zones[$r->branch_id] ?? 'UTC');
             $warnings = [];
             $shifts = $this->approvedShifts($r, $zone);
@@ -149,7 +150,7 @@ final class LeavePageService
                 'evidenceNeeded' => $r->type->evidence_needed, 'evidenceReference' => $r->evidence_reference_encrypted, 'reason' => $r->reason_encrypted,
                 'balanceNow' => $before === null ? null : LeaveSupport::days($before),
                 'leftAfter' => $left === null ? null : LeaveSupport::days($left), 'warnings' => $warnings,
-                'rosterOn' => $this->rosterOn($r, $zone),
+                'rosterOn' => $this->rosterOn($r, $zone), 'rosterBranch' => (string) ($branchNames[$r->branch_id] ?? ''),
                 // When the request was sent (ISO, UTC), so the HR space can show how long the oldest has waited.
                 'sentAt' => CarbonImmutable::parse($r->created_at)->utc()->toIso8601String(), 'lockedMonth' => $lockedMonths[(int) $r->id] ?? null,
                 'evidence' => $canSee ? $this->evidence($r, $r->type, $actor, false, $zone, $files) : null];
