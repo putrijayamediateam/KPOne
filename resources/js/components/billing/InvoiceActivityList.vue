@@ -110,7 +110,7 @@ onUnmounted(() => controller?.abort());
             <li
                 v-for="entry in entries"
                 :key="entry.id"
-                class="grid gap-0.5 px-3 py-2 text-xs sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-3"
+                class="grid gap-0.5 px-3 py-2 text-xs"
             >
                 <span class="min-w-0 break-words text-foreground"
                     >{{ entry.message
@@ -123,7 +123,7 @@ onUnmounted(() => controller?.abort());
                         · {{ entry.method }}</span
                     ></span
                 >
-                <span class="text-muted-foreground sm:text-right"
+                <span class="text-muted-foreground"
                     >{{ entry.actor }} · {{ entry.occurredAt }}</span
                 >
             </li>

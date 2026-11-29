@@ -7,6 +7,7 @@ import BillingChargeRows from '@/components/billing/BillingChargeRows.vue';
 import BillingCompletionDialog from '@/components/billing/BillingCompletionDialog.vue';
 import DayCloseNotice from '@/components/billing/DayCloseNotice.vue';
 import ForeignPatientNote from '@/components/billing/ForeignPatientNote.vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import InvoiceActivityDrawer from '@/components/billing/InvoiceActivityDrawer.vue';
 import InvoiceActivityList from '@/components/billing/InvoiceActivityList.vue';
 import InvoiceAdjustmentDialog from '@/components/billing/InvoiceAdjustmentDialog.vue';
@@ -668,6 +669,21 @@ const reverse = (receipt: Receipt) =>
                     :base="invoiceBase"
                     :due-now-sen="billing.invoice?.state.due_now ?? 0"
                     :manage="manage"
+                />
+                <!-- CL3 (demo PatientBilling): the visit's timeline and the page's helpful info. -->
+                <div
+                    v-if="billing.activity"
+                    class="rounded-xl border bg-card p-4"
+                    data-testid="billing-timeline"
+                >
+                    <InvoiceActivityList :context="billing.activity" />
+                </div>
+                <HelpfulInfo
+                    about="Settles one patient's invoice at the counter: lines, payments, and a Panel or pay later share."
+                    :tips="[
+                        'Proposing only sends the request; someone with approval rights approves it.',
+                        'The first print is labelled ORIGINAL.',
+                    ]"
                 />
             </aside>
             <section
