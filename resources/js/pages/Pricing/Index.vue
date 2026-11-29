@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Ellipsis } from '@lucide/vue';
-import { reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
@@ -155,13 +156,14 @@ const publishForm = (charge: ChargeRow) => {
     return publishForms[charge.publicId];
 };
 const emptyAmountMessage = 'Enter an amount. Type 0.00 if this is free.';
-const publish = (charge: ChargeRow) => {
+// Returns the amount in sen when the form is ready to publish, otherwise sets the message and returns null.
+const readyToPublish = (charge: ChargeRow): number | null => {
     const state = publishForm(charge);
 
     if (!activeBranchId) {
         state.error = 'Select an active branch before publishing a price.';
 
-        return;
+        return null;
     }
 
     // CAT-1b: an empty box is never read as RM 0.00; a typed 0.00 is allowed.
@@ -171,12 +173,74 @@ const publish = (charge: ChargeRow) => {
     if (amountSen === null) {
         state.error = emptyAmountMessage;
 
-        return;
+        return null;
     }
 
     if (!state.priceBook || !Number.isFinite(amountSen) || amountSen < 0) {
         state.error = 'Select a price book and enter a valid amount.';
 
+        return null;
+    }
+
+    return amountSen;
+};
+// Owner decision 2026-11-29: the button stays quiet while the amount is the one already published in that price book;
+// the server refuses it too (PricePublicationService::UNCHANGED_AMOUNT_MESSAGE).
+const unchanged = (charge: ChargeRow) => {
+    const state = publishForm(charge);
+    const current = charge.currentPrice;
+
+    return (
+        current !== null &&
+        current.amountSen !== null &&
+        current.priceBookPublicId === state.priceBook &&
+        rmToSen(state.amount) === current.amountSen
+    );
+};
+// Owner decision 2026-11-29: ask before a price is published.
+const pendingPublish = ref<ChargeRow | null>(null);
+const askPublish = (charge: ChargeRow) => {
+    publishForm(charge).error = '';
+
+    if (readyToPublish(charge) !== null) {
+        pendingPublish.value = charge;
+    }
+};
+const pendingText = computed(() => {
+    const charge = pendingPublish.value;
+
+    if (!charge) {
+        return '';
+    }
+
+    const state = publishForm(charge);
+    const sen = rmToSen(state.amount) ?? 0;
+    const book =
+        props.priceBooks.find((item) => item.publicId === state.priceBook)
+            ?.name ?? 'the selected price book';
+
+    const current =
+        charge.currentPrice &&
+        charge.currentPrice.amountSen !== null &&
+        charge.currentPrice.priceBookPublicId === state.priceBook
+            ? ` Current price: RM ${(charge.currentPrice.amountSen / 100).toFixed(2)}.`
+            : '';
+
+    return `Publish RM ${(sen / 100).toFixed(2)} for ${charge.displayName} in ${book}?${current} This adds a new price version that billing uses from now. Earlier versions stay in the price history.`;
+});
+const confirmPublish = () => {
+    const charge = pendingPublish.value;
+    pendingPublish.value = null;
+
+    if (charge) {
+        publish(charge);
+    }
+};
+const publish = (charge: ChargeRow) => {
+    const state = publishForm(charge);
+    const amountSen = readyToPublish(charge);
+
+    if (amountSen === null) {
         return;
     }
 
@@ -248,389 +312,77 @@ const toggleCharge = (charge: ChargeRow) => {
             </template>
         </PageHeader>
 
-        <section class="grid gap-4 md:grid-cols-2">
-            <div class="min-w-0 rounded-xl border bg-card p-4">
-                <h2 class="text-sm font-semibold">New price book</h2>
-                <form class="mt-3 grid gap-3" @submit.prevent="submitBook">
-                    <div class="grid gap-2">
-                        <Label id="book-scope-label" for="book-scope"
-                            >Scope</Label
-                        >
-                        <OperationalSelect
-                            id="book-scope"
-                            v-model="bookForm.branch_id"
-                            label="Scope"
-                            labelledby="book-scope-label"
-                            :invalid="!!bookScopeError()"
-                            :options="[
-                                { value: '', label: 'Organisation-wide' },
-                                ...branches.map((b) => ({
-                                    value: String(b.id),
-                                    label: b.name,
-                                })),
-                            ]"
-                        />
-                        <InputError :message="bookScopeError()" />
-                    </div>
-                    <div class="grid gap-2">
-                        <Label for="book-name">Name *</Label>
-                        <Input
-                            id="book-name"
-                            v-model="bookForm.name"
-                            autocomplete="off"
-                            maxlength="150"
-                            aria-required="true"
-                            :aria-invalid="!!bookForm.errors.name || undefined"
-                        />
-                        <InputError :message="bookForm.errors.name" />
-                    </div>
-                    <Button
-                        type="submit"
-                        size="sm"
-                        class="justify-self-start"
-                        :disabled="bookForm.processing"
-                        >Create price book</Button
-                    >
-                </form>
-            </div>
-
-            <div class="min-w-0 rounded-xl border bg-card p-4">
-                <h2 class="text-sm font-semibold">New charge definition</h2>
-                <form class="mt-3 grid gap-3" @submit.prevent="submitCharge">
-                    <div class="grid gap-2">
-                        <Label id="charge-type-label" for="charge-type"
-                            >Type</Label
-                        >
-                        <OperationalSelect
-                            id="charge-type"
-                            v-model="chargeForm.type"
-                            label="Type"
-                            labelledby="charge-type-label"
-                            :invalid="!!chargeForm.errors.type"
-                            :options="chargeTypeOptions"
-                        />
-                        <InputError :message="chargeForm.errors.type" />
-                    </div>
-                    <div
-                        v-if="chargeForm.type === 'medicine'"
-                        class="grid gap-2"
-                    >
-                        <Label id="charge-medicine-label" for="charge-medicine"
-                            >Medicine *</Label
-                        >
-                        <OperationalSelect
-                            id="charge-medicine"
-                            v-model="chargeForm.medicine_public_id"
-                            label="Medicine"
-                            labelledby="charge-medicine-label"
-                            :invalid="!!chargeForm.errors.medicine_public_id"
-                            :options="sourceOptions()"
-                        />
-                        <InputError
-                            :message="chargeForm.errors.medicine_public_id"
-                        />
-                    </div>
-                    <div
-                        v-else-if="chargeForm.type === 'service'"
-                        class="grid gap-2"
-                    >
-                        <Label id="charge-service-label" for="charge-service"
-                            >Clinical service *</Label
-                        >
-                        <OperationalSelect
-                            id="charge-service"
-                            v-model="chargeForm.service_public_id"
-                            label="Clinical service"
-                            labelledby="charge-service-label"
-                            :invalid="!!chargeForm.errors.service_public_id"
-                            :options="sourceOptions()"
-                        />
-                        <InputError
-                            :message="chargeForm.errors.service_public_id"
-                        />
-                    </div>
-                    <div class="grid gap-2">
-                        <Label for="charge-code">Code *</Label>
-                        <Input
-                            id="charge-code"
-                            v-model="chargeForm.code"
-                            autocomplete="off"
-                            maxlength="64"
-                            aria-required="true"
-                            :aria-invalid="
-                                !!chargeForm.errors.code || undefined
-                            "
-                        />
-                        <InputError :message="chargeForm.errors.code" />
-                    </div>
-                    <div class="grid gap-2">
-                        <Label for="charge-display-name">Display name *</Label>
-                        <Input
-                            id="charge-display-name"
-                            v-model="chargeForm.display_name"
-                            autocomplete="off"
-                            maxlength="500"
-                            aria-required="true"
-                            :aria-invalid="
-                                !!chargeForm.errors.display_name || undefined
-                            "
-                        />
-                        <InputError :message="chargeForm.errors.display_name" />
-                    </div>
-                    <Button
-                        type="submit"
-                        size="sm"
-                        class="justify-self-start"
-                        :disabled="chargeForm.processing"
-                        >Create charge definition</Button
-                    >
-                </form>
-            </div>
+        <section
+            class="flex flex-wrap gap-2"
+            aria-label="Summary"
+            data-testid="pricing-strip"
+        >
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    charges.length
+                }}</span
+                >charges</span
+            >
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    charges.filter((charge) => charge.isActive).length
+                }}</span
+                >active</span
+            >
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    charges.filter((charge) => charge.currentPrice === null)
+                        .length
+                }}</span
+                >without a current price</span
+            >
+            <span
+                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                ><span class="text-lg font-semibold tabular-nums">{{
+                    priceBooks.length
+                }}</span
+                >price books</span
+            >
         </section>
 
-        <section class="grid gap-3 md:hidden" aria-label="Charge definitions">
-            <h2 class="text-sm font-semibold">Charge definitions</h2>
-            <EmptyState
-                v-if="charges.length === 0"
-                title="No charge definitions yet."
-                description="Create one above to start pricing."
-            />
-            <article
-                v-for="charge in charges"
-                :key="charge.publicId"
-                class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
-                data-testid="charge-card"
-            >
-                <div class="flex min-w-0 items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <h3 class="font-medium break-words">
-                            {{ charge.displayName }}
-                        </h3>
-                        <p class="text-xs break-words text-muted-foreground">
-                            {{ charge.code }} · {{ typeLabel(charge.type) }}
-                        </p>
-                    </div>
-                    <div class="flex shrink-0 items-center gap-1">
-                        <StatusBadge
-                            :status="charge.isActive ? 'active' : 'inactive'"
-                            :tone="charge.isActive ? 'success' : 'neutral'"
-                        />
-                        <DropdownMenu>
-                            <DropdownMenuTrigger as-child>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    class="min-h-11 min-w-11"
-                                    :aria-label="`More actions for ${charge.displayName}`"
-                                    data-action="charge-card-menu"
-                                >
-                                    <Ellipsis
-                                        class="size-4"
-                                        aria-hidden="true"
-                                    />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" class="w-48">
-                                <DropdownMenuItem
-                                    class="min-h-11"
-                                    @select="toggleCharge(charge)"
-                                    >{{
-                                        charge.isActive
-                                            ? 'Deactivate'
-                                            : 'Activate'
-                                    }}</DropdownMenuItem
-                                >
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                </div>
-                <div class="flex items-start justify-between gap-3 text-sm">
-                    <span class="text-muted-foreground">Current price</span>
-                    <span class="text-right font-medium tabular-nums"
-                        >{{ priceText(charge) }}
-                        <span
-                            v-if="scheduledText(charge)"
-                            class="block text-xs font-normal text-muted-foreground"
-                            data-testid="scheduled-price"
-                            >{{ scheduledText(charge) }}</span
-                        ></span
-                    >
-                </div>
-                <div v-if="canPublish" class="grid gap-3">
-                    <div class="grid gap-2">
-                        <Label :for="`m-book-${charge.publicId}`"
-                            >Price book *</Label
-                        >
-                        <OperationalSelect
-                            :id="`m-book-${charge.publicId}`"
-                            v-model="publishForm(charge).priceBook"
-                            :label="`Price book for ${charge.displayName}`"
-                            :options="bookOptions()"
-                            trigger-class="h-auto min-h-11 py-1.5 data-[size=default]:h-auto text-left whitespace-normal md:min-h-9 *:data-[slot=select-value]:line-clamp-2 *:data-[slot=select-value]:[overflow-wrap:anywhere]"
-                            :content-avoid-collisions="false"
-                        />
-                    </div>
-                    <div class="grid gap-2">
-                        <Label :for="`m-amount-${charge.publicId}`"
-                            >Amount (RM) *</Label
-                        >
-                        <Input
-                            :id="`m-amount-${charge.publicId}`"
-                            :aria-describedby="
-                                publishForm(charge).error
-                                    ? `m-amount-error-${charge.publicId}`
-                                    : undefined
-                            "
-                            v-model="publishForm(charge).amount"
-                            :aria-label="`Amount (RM) for ${charge.displayName}`"
-                            aria-required="true"
-                            :aria-invalid="
-                                !!publishForm(charge).error || undefined
-                            "
-                            inputmode="decimal"
-                            placeholder="e.g. 25.00"
-                        />
-                    </div>
-                    <p
-                        v-if="publishForm(charge).error"
-                        :id="`m-amount-error-${charge.publicId}`"
-                        class="text-xs text-destructive"
-                        role="alert"
-                    >
-                        {{ publishForm(charge).error }}
-                    </p>
-                    <Button
-                        class="min-h-11 w-full"
-                        variant="outline"
-                        :disabled="publishForm(charge).busy"
-                        @click="publish(charge)"
-                    >
-                        {{
-                            publishForm(charge).busy
-                                ? 'Publishing…'
-                                : 'Publish price'
-                        }}
-                    </Button>
-                </div>
-                <Button
-                    variant="ghost"
-                    class="min-h-11 w-full"
-                    as-child
-                    data-action="price-history"
+        <div
+            class="grid min-w-0 gap-4 min-[1800px]:grid-cols-[minmax(0,1fr)_340px] min-[1800px]:items-start"
+        >
+            <div class="grid min-w-0 gap-4">
+                <section
+                    class="grid gap-3 md:hidden"
+                    aria-label="Charge definitions"
                 >
-                    <Link
-                        :href="`/pricing/charges/${charge.publicId}/history`"
-                        :aria-label="`Price history for ${charge.displayName}`"
-                        >Price history</Link
+                    <h2 class="text-sm font-semibold">Charge definitions</h2>
+                    <EmptyState
+                        v-if="charges.length === 0"
+                        title="No charge definitions yet."
+                        description="Create one above to start pricing."
+                    />
+                    <article
+                        v-for="charge in charges"
+                        :key="charge.publicId"
+                        class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
+                        data-testid="charge-card"
                     >
-                </Button>
-            </article>
-        </section>
-
-        <div class="hidden min-w-0 md:block">
-            <OperationalTable
-                label="Charge definitions"
-                class="[&_td]:align-top"
-                :columns="canPublish ? 5 : 4"
-                :empty="charges.length === 0"
-                empty-message="No charge definitions yet. Create one above to start pricing."
-            >
-                <template #head>
-                    <tr>
-                        <th>Charge</th>
-                        <th>Type</th>
-                        <th class="text-right">Current price</th>
-                        <th v-if="canPublish">Publish price</th>
-                        <th class="text-right">Status</th>
-                    </tr>
-                </template>
-                <template #body>
-                    <tr v-for="charge in charges" :key="charge.publicId">
-                        <td>
-                            <div class="font-medium">
-                                {{ charge.displayName }}
-                            </div>
-                            <div class="text-xs text-muted-foreground">
-                                {{ charge.code }}
-                            </div>
-                        </td>
-                        <td>{{ typeLabel(charge.type) }}</td>
-                        <td class="text-right tabular-nums">
-                            <span class="whitespace-nowrap">{{
-                                priceText(charge)
-                            }}</span>
-                            <span
-                                v-if="scheduledText(charge)"
-                                class="block min-w-32 text-xs text-muted-foreground"
-                                data-testid="scheduled-price"
-                                >{{ scheduledText(charge) }}</span
-                            >
-                        </td>
-                        <td v-if="canPublish">
-                            <div class="flex flex-wrap items-end gap-2">
-                                <div class="grid min-w-48 flex-1 gap-1">
-                                    <Label
-                                        :for="`d-book-${charge.publicId}`"
-                                        class="text-xs"
-                                        >Price book *</Label
-                                    >
-                                    <OperationalSelect
-                                        :id="`d-book-${charge.publicId}`"
-                                        v-model="publishForm(charge).priceBook"
-                                        :label="`Price book for ${charge.displayName}`"
-                                        :options="bookOptions()"
-                                        trigger-class="h-auto min-h-11 py-1.5 data-[size=default]:h-auto text-left whitespace-normal md:min-h-9 *:data-[slot=select-value]:line-clamp-2 *:data-[slot=select-value]:[overflow-wrap:anywhere]"
-                                        :content-avoid-collisions="false"
-                                    />
-                                </div>
-                                <div class="grid w-28 gap-1">
-                                    <Label
-                                        :for="`d-amount-${charge.publicId}`"
-                                        class="text-xs"
-                                        >Amount (RM) *</Label
-                                    >
-                                    <Input
-                                        :id="`d-amount-${charge.publicId}`"
-                                        :aria-describedby="
-                                            publishForm(charge).error
-                                                ? `d-amount-error-${charge.publicId}`
-                                                : undefined
-                                        "
-                                        v-model="publishForm(charge).amount"
-                                        :aria-label="`Amount (RM) for ${charge.displayName}`"
-                                        aria-required="true"
-                                        :aria-invalid="
-                                            !!publishForm(charge).error ||
-                                            undefined
-                                        "
-                                        inputmode="decimal"
-                                        placeholder="e.g. 25.00"
-                                    />
-                                </div>
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    :disabled="publishForm(charge).busy"
-                                    @click="publish(charge)"
+                        <div
+                            class="flex min-w-0 items-start justify-between gap-3"
+                        >
+                            <div class="min-w-0">
+                                <h3 class="font-medium break-words">
+                                    {{ charge.displayName }}
+                                </h3>
+                                <p
+                                    class="text-xs break-words text-muted-foreground"
                                 >
-                                    {{
-                                        publishForm(charge).busy
-                                            ? 'Publishing…'
-                                            : 'Publish price'
-                                    }}
-                                </Button>
+                                    {{ charge.code }} ·
+                                    {{ typeLabel(charge.type) }}
+                                </p>
                             </div>
-                            <p
-                                v-if="publishForm(charge).error"
-                                :id="`d-amount-error-${charge.publicId}`"
-                                class="mt-1 text-xs text-destructive"
-                                role="alert"
-                            >
-                                {{ publishForm(charge).error }}
-                            </p>
-                        </td>
-                        <td class="text-right">
-                            <div class="flex items-center justify-end gap-2">
+                            <div class="flex shrink-0 items-center gap-1">
                                 <StatusBadge
                                     :status="
                                         charge.isActive ? 'active' : 'inactive'
@@ -639,26 +391,14 @@ const toggleCharge = (charge: ChargeRow) => {
                                         charge.isActive ? 'success' : 'neutral'
                                     "
                                 />
-                                <Button
-                                    size="sm"
-                                    variant="ghost"
-                                    as-child
-                                    data-action="price-history"
-                                >
-                                    <Link
-                                        :href="`/pricing/charges/${charge.publicId}/history`"
-                                        :aria-label="`Price history for ${charge.displayName}`"
-                                        >Price history</Link
-                                    >
-                                </Button>
                                 <DropdownMenu>
                                     <DropdownMenuTrigger as-child>
                                         <Button
                                             variant="ghost"
                                             size="icon"
-                                            class="size-8"
+                                            class="min-h-11 min-w-11"
                                             :aria-label="`More actions for ${charge.displayName}`"
-                                            data-action="charge-row-menu"
+                                            data-action="charge-card-menu"
                                         >
                                             <Ellipsis
                                                 class="size-4"
@@ -671,6 +411,7 @@ const toggleCharge = (charge: ChargeRow) => {
                                         class="w-48"
                                     >
                                         <DropdownMenuItem
+                                            class="min-h-11"
                                             @select="toggleCharge(charge)"
                                             >{{
                                                 charge.isActive
@@ -681,10 +422,473 @@ const toggleCharge = (charge: ChargeRow) => {
                                     </DropdownMenuContent>
                                 </DropdownMenu>
                             </div>
-                        </td>
-                    </tr>
-                </template>
-            </OperationalTable>
+                        </div>
+                        <div
+                            class="flex items-start justify-between gap-3 text-sm"
+                        >
+                            <span class="text-muted-foreground"
+                                >Current price</span
+                            >
+                            <span class="text-right font-medium tabular-nums"
+                                ><StatusBadge
+                                    v-if="charge.currentPrice === null"
+                                    status="no_price"
+                                    label="No price"
+                                    tone="warning"
+                                    class="mr-1.5"
+                                />{{ priceText(charge) }}
+                                <span
+                                    v-if="scheduledText(charge)"
+                                    class="block text-xs font-normal text-muted-foreground"
+                                    data-testid="scheduled-price"
+                                    >{{ scheduledText(charge) }}</span
+                                ></span
+                            >
+                        </div>
+                        <div v-if="canPublish" class="grid gap-3">
+                            <div class="grid gap-2">
+                                <Label :for="`m-book-${charge.publicId}`"
+                                    >Price book *</Label
+                                >
+                                <OperationalSelect
+                                    :id="`m-book-${charge.publicId}`"
+                                    v-model="publishForm(charge).priceBook"
+                                    :label="`Price book for ${charge.displayName}`"
+                                    :options="bookOptions()"
+                                    trigger-class="h-auto min-h-11 py-1.5 data-[size=default]:h-auto text-left whitespace-normal md:min-h-9 *:data-[slot=select-value]:line-clamp-2 *:data-[slot=select-value]:[overflow-wrap:anywhere]"
+                                    :content-avoid-collisions="false"
+                                />
+                            </div>
+                            <div class="grid gap-2">
+                                <Label :for="`m-amount-${charge.publicId}`"
+                                    >Amount (RM) *</Label
+                                >
+                                <Input
+                                    :id="`m-amount-${charge.publicId}`"
+                                    :aria-describedby="
+                                        publishForm(charge).error
+                                            ? `m-amount-error-${charge.publicId}`
+                                            : undefined
+                                    "
+                                    v-model="publishForm(charge).amount"
+                                    :aria-label="`Amount (RM) for ${charge.displayName}`"
+                                    aria-required="true"
+                                    :aria-invalid="
+                                        !!publishForm(charge).error || undefined
+                                    "
+                                    inputmode="decimal"
+                                    placeholder="e.g. 25.00"
+                                />
+                            </div>
+                            <p
+                                v-if="publishForm(charge).error"
+                                :id="`m-amount-error-${charge.publicId}`"
+                                class="text-xs text-destructive"
+                                role="alert"
+                            >
+                                {{ publishForm(charge).error }}
+                            </p>
+                            <Button
+                                class="min-h-11 w-full"
+                                variant="outline"
+                                :disabled="
+                                    publishForm(charge).busy ||
+                                    unchanged(charge)
+                                "
+                                @click="askPublish(charge)"
+                                :title="
+                                    unchanged(charge)
+                                        ? 'Same as the current price'
+                                        : undefined
+                                "
+                            >
+                                {{
+                                    publishForm(charge).busy
+                                        ? 'Publishing…'
+                                        : 'Publish price'
+                                }}
+                            </Button>
+                        </div>
+                        <Button
+                            variant="ghost"
+                            class="min-h-11 w-full"
+                            as-child
+                            data-action="price-history"
+                        >
+                            <Link
+                                :href="`/pricing/charges/${charge.publicId}/history`"
+                                :aria-label="`Price history for ${charge.displayName}`"
+                                >Price history</Link
+                            >
+                        </Button>
+                    </article>
+                </section>
+
+                <div class="hidden min-w-0 md:block">
+                    <OperationalTable
+                        label="Charge definitions"
+                        class="[&_td]:align-top"
+                        :columns="canPublish ? 5 : 4"
+                        :empty="charges.length === 0"
+                        empty-message="No charge definitions yet. Create one with the New charge definition form to start pricing."
+                    >
+                        <template #head>
+                            <tr>
+                                <th>Charge</th>
+                                <th>Type</th>
+                                <th class="text-right">Current price</th>
+                                <th v-if="canPublish">Publish price</th>
+                                <th class="text-right">Status</th>
+                            </tr>
+                        </template>
+                        <template #body>
+                            <tr
+                                v-for="charge in charges"
+                                :key="charge.publicId"
+                            >
+                                <td>
+                                    <div class="font-medium">
+                                        {{ charge.displayName }}
+                                    </div>
+                                    <div class="text-xs text-muted-foreground">
+                                        {{ charge.code }}
+                                    </div>
+                                </td>
+                                <td>{{ typeLabel(charge.type) }}</td>
+                                <td class="text-right tabular-nums">
+                                    <span class="whitespace-nowrap">{{
+                                        priceText(charge)
+                                    }}</span>
+                                    <StatusBadge
+                                        v-if="charge.currentPrice === null"
+                                        status="no_price"
+                                        label="No price"
+                                        tone="warning"
+                                        class="mt-1"
+                                    />
+                                    <span
+                                        v-if="scheduledText(charge)"
+                                        class="block min-w-32 text-xs text-muted-foreground"
+                                        data-testid="scheduled-price"
+                                        >{{ scheduledText(charge) }}</span
+                                    >
+                                </td>
+                                <td v-if="canPublish">
+                                    <div class="flex flex-wrap items-end gap-2">
+                                        <div class="grid min-w-48 flex-1 gap-1">
+                                            <Label
+                                                :for="`d-book-${charge.publicId}`"
+                                                class="text-xs"
+                                                >Price book *</Label
+                                            >
+                                            <OperationalSelect
+                                                :id="`d-book-${charge.publicId}`"
+                                                v-model="
+                                                    publishForm(charge)
+                                                        .priceBook
+                                                "
+                                                :label="`Price book for ${charge.displayName}`"
+                                                :options="bookOptions()"
+                                                trigger-class="h-auto min-h-11 py-1.5 data-[size=default]:h-auto text-left whitespace-normal md:min-h-9 *:data-[slot=select-value]:line-clamp-2 *:data-[slot=select-value]:[overflow-wrap:anywhere]"
+                                                :content-avoid-collisions="
+                                                    false
+                                                "
+                                            />
+                                        </div>
+                                        <div class="grid w-28 gap-1">
+                                            <Label
+                                                :for="`d-amount-${charge.publicId}`"
+                                                class="text-xs"
+                                                >Amount (RM) *</Label
+                                            >
+                                            <Input
+                                                :id="`d-amount-${charge.publicId}`"
+                                                :aria-describedby="
+                                                    publishForm(charge).error
+                                                        ? `d-amount-error-${charge.publicId}`
+                                                        : undefined
+                                                "
+                                                v-model="
+                                                    publishForm(charge).amount
+                                                "
+                                                :aria-label="`Amount (RM) for ${charge.displayName}`"
+                                                aria-required="true"
+                                                :aria-invalid="
+                                                    !!publishForm(charge)
+                                                        .error || undefined
+                                                "
+                                                inputmode="decimal"
+                                                placeholder="e.g. 25.00"
+                                            />
+                                        </div>
+                                        <Button
+                                            size="sm"
+                                            variant="outline"
+                                            :disabled="
+                                                publishForm(charge).busy ||
+                                                unchanged(charge)
+                                            "
+                                            @click="askPublish(charge)"
+                                            :title="
+                                                unchanged(charge)
+                                                    ? 'Same as the current price'
+                                                    : undefined
+                                            "
+                                        >
+                                            {{
+                                                publishForm(charge).busy
+                                                    ? 'Publishing…'
+                                                    : 'Publish price'
+                                            }}
+                                        </Button>
+                                    </div>
+                                    <p
+                                        v-if="publishForm(charge).error"
+                                        :id="`d-amount-error-${charge.publicId}`"
+                                        class="mt-1 text-xs text-destructive"
+                                        role="alert"
+                                    >
+                                        {{ publishForm(charge).error }}
+                                    </p>
+                                </td>
+                                <td class="text-right">
+                                    <div
+                                        class="flex items-center justify-end gap-2"
+                                    >
+                                        <StatusBadge
+                                            :status="
+                                                charge.isActive
+                                                    ? 'active'
+                                                    : 'inactive'
+                                            "
+                                            :tone="
+                                                charge.isActive
+                                                    ? 'success'
+                                                    : 'neutral'
+                                            "
+                                        />
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            as-child
+                                            data-action="price-history"
+                                        >
+                                            <Link
+                                                :href="`/pricing/charges/${charge.publicId}/history`"
+                                                :aria-label="`Price history for ${charge.displayName}`"
+                                                >Price history</Link
+                                            >
+                                        </Button>
+                                        <DropdownMenu>
+                                            <DropdownMenuTrigger as-child>
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon"
+                                                    class="size-8"
+                                                    :aria-label="`More actions for ${charge.displayName}`"
+                                                    data-action="charge-row-menu"
+                                                >
+                                                    <Ellipsis
+                                                        class="size-4"
+                                                        aria-hidden="true"
+                                                    />
+                                                </Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent
+                                                align="end"
+                                                class="w-48"
+                                            >
+                                                <DropdownMenuItem
+                                                    @select="
+                                                        toggleCharge(charge)
+                                                    "
+                                                    >{{
+                                                        charge.isActive
+                                                            ? 'Deactivate'
+                                                            : 'Activate'
+                                                    }}</DropdownMenuItem
+                                                >
+                                            </DropdownMenuContent>
+                                        </DropdownMenu>
+                                    </div>
+                                </td>
+                            </tr>
+                        </template>
+                    </OperationalTable>
+                </div>
+            </div>
+            <aside
+                class="order-first grid min-w-0 gap-4 min-[1800px]:sticky min-[1800px]:top-4 min-[1800px]:order-none min-[1800px]:grid-cols-1 md:grid-cols-2"
+                aria-label="New price book and charge definition"
+            >
+                <div class="min-w-0 rounded-xl border bg-card p-4">
+                    <h2 class="text-sm font-semibold">New price book</h2>
+                    <form class="mt-3 grid gap-3" @submit.prevent="submitBook">
+                        <div class="grid gap-2">
+                            <Label id="book-scope-label" for="book-scope"
+                                >Scope</Label
+                            >
+                            <OperationalSelect
+                                id="book-scope"
+                                v-model="bookForm.branch_id"
+                                label="Scope"
+                                labelledby="book-scope-label"
+                                :invalid="!!bookScopeError()"
+                                :options="[
+                                    { value: '', label: 'Organisation-wide' },
+                                    ...branches.map((b) => ({
+                                        value: String(b.id),
+                                        label: b.name,
+                                    })),
+                                ]"
+                            />
+                            <InputError :message="bookScopeError()" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="book-name">Name *</Label>
+                            <Input
+                                id="book-name"
+                                v-model="bookForm.name"
+                                autocomplete="off"
+                                maxlength="150"
+                                aria-required="true"
+                                :aria-invalid="
+                                    !!bookForm.errors.name || undefined
+                                "
+                            />
+                            <InputError :message="bookForm.errors.name" />
+                        </div>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            variant="outline"
+                            class="justify-self-start"
+                            :disabled="bookForm.processing"
+                            >Create price book</Button
+                        >
+                    </form>
+                </div>
+
+                <div class="min-w-0 rounded-xl border bg-card p-4">
+                    <h2 class="text-sm font-semibold">New charge definition</h2>
+                    <form
+                        class="mt-3 grid gap-3"
+                        @submit.prevent="submitCharge"
+                    >
+                        <div class="grid gap-2">
+                            <Label id="charge-type-label" for="charge-type"
+                                >Type</Label
+                            >
+                            <OperationalSelect
+                                id="charge-type"
+                                v-model="chargeForm.type"
+                                label="Type"
+                                labelledby="charge-type-label"
+                                :invalid="!!chargeForm.errors.type"
+                                :options="chargeTypeOptions"
+                            />
+                            <InputError :message="chargeForm.errors.type" />
+                        </div>
+                        <div
+                            v-if="chargeForm.type === 'medicine'"
+                            class="grid gap-2"
+                        >
+                            <Label
+                                id="charge-medicine-label"
+                                for="charge-medicine"
+                                >Medicine *</Label
+                            >
+                            <OperationalSelect
+                                id="charge-medicine"
+                                v-model="chargeForm.medicine_public_id"
+                                label="Medicine"
+                                labelledby="charge-medicine-label"
+                                :invalid="
+                                    !!chargeForm.errors.medicine_public_id
+                                "
+                                :options="sourceOptions()"
+                            />
+                            <InputError
+                                :message="chargeForm.errors.medicine_public_id"
+                            />
+                        </div>
+                        <div
+                            v-else-if="chargeForm.type === 'service'"
+                            class="grid gap-2"
+                        >
+                            <Label
+                                id="charge-service-label"
+                                for="charge-service"
+                                >Clinical service *</Label
+                            >
+                            <OperationalSelect
+                                id="charge-service"
+                                v-model="chargeForm.service_public_id"
+                                label="Clinical service"
+                                labelledby="charge-service-label"
+                                :invalid="!!chargeForm.errors.service_public_id"
+                                :options="sourceOptions()"
+                            />
+                            <InputError
+                                :message="chargeForm.errors.service_public_id"
+                            />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="charge-code">Code *</Label>
+                            <Input
+                                id="charge-code"
+                                v-model="chargeForm.code"
+                                autocomplete="off"
+                                maxlength="64"
+                                aria-required="true"
+                                :aria-invalid="
+                                    !!chargeForm.errors.code || undefined
+                                "
+                            />
+                            <InputError :message="chargeForm.errors.code" />
+                        </div>
+                        <div class="grid gap-2">
+                            <Label for="charge-display-name"
+                                >Display name *</Label
+                            >
+                            <Input
+                                id="charge-display-name"
+                                v-model="chargeForm.display_name"
+                                autocomplete="off"
+                                maxlength="500"
+                                aria-required="true"
+                                :aria-invalid="
+                                    !!chargeForm.errors.display_name ||
+                                    undefined
+                                "
+                            />
+                            <InputError
+                                :message="chargeForm.errors.display_name"
+                            />
+                        </div>
+                        <Button
+                            type="submit"
+                            size="sm"
+                            class="justify-self-start"
+                            :disabled="chargeForm.processing"
+                            >Create charge definition</Button
+                        >
+                    </form>
+                </div>
+            </aside>
         </div>
+        <OperationalConfirmDialog
+            :open="pendingPublish !== null"
+            title="Publish this price?"
+            :description="pendingText"
+            confirm-label="Publish price"
+            processing-label="Publishing…"
+            @update:open="
+                (open) => {
+                    if (!open) pendingPublish = null;
+                }
+            "
+            @confirm="confirmPublish"
+        />
     </PageFrame>
 </template>
