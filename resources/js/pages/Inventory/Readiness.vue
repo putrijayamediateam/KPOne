@@ -127,7 +127,7 @@ watch(
 <template>
     <Head title="Inventory pilot readiness" />
     <main
-        class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-5 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto grid w-full max-w-[1600px] min-w-0 grid-cols-[minmax(0,1fr)] items-start gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-5 lg:gap-y-0 lg:px-8 lg:py-6 lg:[&>*]:col-start-1 lg:[&>*]:mb-4 [&>a]:justify-self-start"
     >
         <ActionLink
             href="/inventory"
@@ -137,6 +137,7 @@ watch(
             Inventory</ActionLink
         >
         <PageHeader
+            class="lg:col-span-2"
             title="Pilot readiness"
             :description="`${readiness.branchName} · Check each SKU and sign off openings. Importing opening stock is a separate page. No balance correction or pilot go-live approval.`"
         />
@@ -181,27 +182,38 @@ watch(
                 more</span
             >
         </p>
-        <div v-if="readiness.canImportOpening" class="flex flex-wrap gap-2">
-            <ActionLink
-                href="/inventory/opening-import"
-                variant="outline"
-                class="min-h-11 lg:min-h-9"
-                >Import opening stock</ActionLink
+        <!-- CL3 (demo Pilot readiness): the import link and the rules in a side panel; the SKUs and openings in
+             cards on the left. -->
+        <aside
+            class="flex min-w-0 flex-col gap-3 lg:col-start-2! lg:row-span-12 lg:row-start-3"
+        >
+            <div
+                v-if="readiness.canImportOpening"
+                class="flex flex-wrap gap-2 lg:mb-3!"
             >
-        </div>
-        <section class="space-y-2 rounded-xl border bg-card p-4 text-sm">
-            <p>
-                Each SKU has one base stock unit, with up to 3 decimals. Other
-                units and conversions are refused.
-            </p>
-            <p>
-                Someone other than the person who recorded an opening must sign
-                it off. This page never changes a count. Open questions
-                (responsible clinician, FEFO, regulated items) are in the
-                pharmacist review pack that goes with the pilot papers, not in
-                KPOne.
-            </p>
-        </section>
+                <ActionLink
+                    href="/inventory/opening-import"
+                    variant="outline"
+                    class="min-h-11 lg:min-h-9"
+                    >Import opening stock</ActionLink
+                >
+            </div>
+            <section
+                class="space-y-2 rounded-xl bg-card px-4 py-[18px] text-[12.5px] text-muted-foreground shadow-card"
+            >
+                <p>
+                    Each SKU has one base stock unit, with up to 3 decimals.
+                    Other units and conversions are refused.
+                </p>
+                <p>
+                    Someone other than the person who recorded an opening must
+                    sign it off. This page never changes a count. Open questions
+                    (responsible clinician, FEFO, regulated items) are in the
+                    pharmacist review pack that goes with the pilot papers, not
+                    in KPOne.
+                </p>
+            </section>
+        </aside>
         <p
             v-for="(error, key) in page.props.errors"
             :key="key"
@@ -232,7 +244,7 @@ watch(
             <article
                 v-for="row in readiness.rows"
                 :key="row.id"
-                class="min-w-0 space-y-3 rounded-xl border bg-card p-4"
+                class="min-w-0 space-y-3 rounded-xl bg-card p-4 shadow-card"
             >
                 <h2 class="font-semibold break-words">{{ row.sku_code }}</h2>
                 <dl class="grid grid-cols-2 gap-2 text-sm">
@@ -279,7 +291,7 @@ watch(
         </div>
         <p
             v-if="readiness.rows.length === 0"
-            class="rounded-xl border bg-card p-5"
+            class="rounded-xl bg-card p-5 shadow-card"
         >
             No SKUs match this review.
         </p>
@@ -319,7 +331,7 @@ watch(
             <article
                 v-for="opening in readiness.pending"
                 :key="opening.public_id"
-                class="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
+                class="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl bg-card p-4 shadow-card"
             >
                 <div class="min-w-0 text-sm">
                     <p class="break-words">

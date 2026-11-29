@@ -2,6 +2,7 @@
 // HR-5c /hr/sops: SOPs to read (everyone) and the SOP list with who has not acknowledged (Director, HR Manager).
 // HR-PLAN 12.2 and 12.6, with Daniel's early look folded in.
 import { Head } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -48,6 +49,24 @@ const {
     active,
     withdrawn,
 } = useSopsPage(props);
+
+// Clean Look: SOPs are a list with one SOP open beside it. Selection is browser-only; Open, acknowledge, new version and
+// withdraw use the same routes and dialogs. When the chosen SOP is gone, the first one opens.
+const selectedMyId = ref<string | number | null>(null);
+const selectedMyList = computed(() => {
+    const rows = props.sops.my ?? [];
+    const chosen =
+        rows.find((m) => m.versionId === selectedMyId.value) ?? rows[0];
+
+    return chosen ? [chosen] : [];
+});
+const selectedActiveId = ref<string | number | null>(null);
+const selectedActiveList = computed(() => {
+    const rows = active.value;
+    const chosen = rows.find((m) => m.id === selectedActiveId.value) ?? rows[0];
+
+    return chosen ? [chosen] : [];
+});
 </script>
 
 <template>
@@ -93,95 +112,144 @@ const {
                 title="No SOPs for your role yet."
                 description="When HR publishes one for your role, it appears here."
             />
-            <article
-                v-for="sop in sops.my"
-                :key="sop.versionId"
-                class="flex flex-col gap-3 rounded-xl border bg-card p-4"
-                :aria-labelledby="`sop-${sop.versionId}`"
-                data-test="sop-card"
+            <div
+                v-if="sops.my.length"
+                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <h3
-                            :id="`sop-${sop.versionId}`"
-                            class="text-base font-semibold break-words"
-                        >
-                            {{ sop.title }}
-                        </h3>
-                        <p class="text-sm text-muted-foreground">
-                            Version {{ sop.version }} · published
-                            {{ sop.publishedOn }}
-                        </p>
-                    </div>
-                    <StatusBadge
-                        v-if="sop.acknowledgedOn"
-                        status="acknowledged"
-                        label="Acknowledged"
-                        tone="success"
-                    />
-                </div>
-
-                <p
-                    v-if="!sop.acknowledgedOn && sop.earlier"
-                    class="text-sm"
-                    data-test="sop-new-version"
+                <ul
+                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    data-test="my-sop-list"
+                    aria-label="SOPs to read"
                 >
-                    Version {{ sop.version }} is new. Please read it again.
-                    <span class="text-muted-foreground"
-                        >You acknowledged version {{ sop.earlier.version }} on
-                        {{ sop.earlier.on }}.</span
+                    <li v-for="m in sops.my" :key="m.versionId">
+                        <button
+                            type="button"
+                            class="flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedMyList[0]?.versionId === m.versionId
+                                    ? 'bg-primary/10'
+                                    : ''
+                            "
+                            :aria-pressed="
+                                selectedMyList[0]?.versionId === m.versionId
+                            "
+                            @click="selectedMyId = m.versionId"
+                        >
+                            <span class="flex min-w-0 flex-col">
+                                <span class="truncate text-sm font-medium">{{
+                                    m.title
+                                }}</span>
+                                <span
+                                    class="truncate text-[12.5px] text-muted-foreground"
+                                    >Version {{ m.version
+                                    }}<template v-if="m.publishedOn">
+                                        · {{ m.publishedOn }}</template
+                                    ></span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="flex min-w-0 flex-col gap-3">
+                    <article
+                        v-for="sop in selectedMyList"
+                        :key="sop.versionId"
+                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        :aria-labelledby="`sop-${sop.versionId}`"
+                        data-test="sop-card"
                     >
-                </p>
-
-                <p
-                    v-if="sop.acknowledgedOn"
-                    class="text-sm text-muted-foreground"
-                >
-                    Acknowledged on {{ sop.acknowledgedOn }}.
-                </p>
-
-                <div class="flex flex-wrap items-center gap-2">
-                    <Button as-child variant="outline" class="max-lg:min-h-11">
-                        <a
-                            :href="openUrl(sop.versionId)"
-                            :aria-label="`Open ${sop.title}, version ${sop.version} (PDF)`"
-                            data-test="sop-open"
-                            @click="markOpened(sop.versionId)"
-                            >Open</a
+                        <div
+                            class="flex flex-wrap items-start justify-between gap-2"
                         >
-                    </Button>
-                    <template v-if="!sop.acknowledgedOn">
-                        <Button
-                            class="max-lg:min-h-11"
-                            :disabled="
-                                !isOpened(sop) ||
-                                (ack.processing &&
-                                    ack.versionId === sop.versionId)
-                            "
-                            :aria-describedby="
-                                isOpened(sop)
-                                    ? undefined
-                                    : `hint-${sop.versionId}`
-                            "
-                            data-test="sop-acknowledge"
-                            @click="acknowledge(sop)"
+                            <div class="min-w-0">
+                                <h3
+                                    :id="`sop-${sop.versionId}`"
+                                    class="text-base font-semibold break-words"
+                                >
+                                    {{ sop.title }}
+                                </h3>
+                                <p class="text-sm text-muted-foreground">
+                                    Version {{ sop.version }} · published
+                                    {{ sop.publishedOn }}
+                                </p>
+                            </div>
+                            <StatusBadge
+                                v-if="sop.acknowledgedOn"
+                                status="acknowledged"
+                                label="Acknowledged"
+                                tone="success"
+                            />
+                        </div>
+
+                        <p
+                            v-if="!sop.acknowledgedOn && sop.earlier"
+                            class="text-sm"
+                            data-test="sop-new-version"
                         >
-                            {{
-                                ack.processing &&
-                                ack.versionId === sop.versionId
-                                    ? 'Saving…'
-                                    : 'I have read and understood'
-                            }}
-                        </Button>
-                        <span
-                            v-if="!isOpened(sop)"
-                            :id="`hint-${sop.versionId}`"
+                            Version {{ sop.version }} is new. Please read it
+                            again.
+                            <span class="text-muted-foreground"
+                                >You acknowledged version
+                                {{ sop.earlier.version }} on
+                                {{ sop.earlier.on }}.</span
+                            >
+                        </p>
+
+                        <p
+                            v-if="sop.acknowledgedOn"
                             class="text-sm text-muted-foreground"
-                            >Open the SOP first.</span
                         >
-                    </template>
+                            Acknowledged on {{ sop.acknowledgedOn }}.
+                        </p>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <Button
+                                as-child
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                            >
+                                <a
+                                    :href="openUrl(sop.versionId)"
+                                    :aria-label="`Open ${sop.title}, version ${sop.version} (PDF)`"
+                                    data-test="sop-open"
+                                    @click="markOpened(sop.versionId)"
+                                    >Open</a
+                                >
+                            </Button>
+                            <template v-if="!sop.acknowledgedOn">
+                                <Button
+                                    class="max-lg:min-h-11"
+                                    :disabled="
+                                        !isOpened(sop) ||
+                                        (ack.processing &&
+                                            ack.versionId === sop.versionId)
+                                    "
+                                    :aria-describedby="
+                                        isOpened(sop)
+                                            ? undefined
+                                            : `hint-${sop.versionId}`
+                                    "
+                                    data-test="sop-acknowledge"
+                                    @click="acknowledge(sop)"
+                                >
+                                    {{
+                                        ack.processing &&
+                                        ack.versionId === sop.versionId
+                                            ? 'Saving…'
+                                            : 'I have read and understood'
+                                    }}
+                                </Button>
+                                <span
+                                    v-if="!isOpened(sop)"
+                                    :id="`hint-${sop.versionId}`"
+                                    class="text-sm text-muted-foreground"
+                                    >Open the SOP first.</span
+                                >
+                            </template>
+                        </div>
+                    </article>
                 </div>
-            </article>
+            </div>
         </section>
 
         <!-- All SOPs (Director, HR Manager) -->
@@ -196,7 +264,6 @@ const {
                     Published SOPs
                 </h2>
                 <Button
-                    variant="outline"
                     class="max-lg:min-h-11"
                     data-test="sop-publish"
                     @click="startPublish"
@@ -208,138 +275,186 @@ const {
                 title="No SOPs published yet."
                 description="Publish an SOP as a PDF and choose the roles that must read it."
             />
-            <article
-                v-for="sop in active"
-                :key="sop.id"
-                class="flex flex-col gap-3 rounded-xl border bg-card p-4"
-                :aria-labelledby="`manage-${sop.id}`"
-                data-test="managed-sop"
+            <div
+                v-if="active.length"
+                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <h3
-                            :id="`manage-${sop.id}`"
-                            class="text-base font-semibold break-words"
-                        >
-                            {{ sop.title }}
-                        </h3>
-                        <p class="text-sm text-muted-foreground">
-                            Version {{ sop.version }} · published
-                            {{ sop.publishedOn }} · for
-                            {{ sop.roles.join(', ') }}
-                        </p>
-                    </div>
-                    <p
-                        class="text-sm font-medium tabular-nums"
-                        data-test="sop-count"
-                    >
-                        {{ sop.acknowledged }} of {{ sop.audience }}
-                        acknowledged
-                    </p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        v-if="sop.versionId"
-                        as-child
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                    >
-                        <a
-                            :href="openUrl(sop.versionId)"
-                            :aria-label="`Open ${sop.title}, version ${sop.version} (PDF)`"
-                            >Open</a
-                        >
-                    </Button>
-                    <Button
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        :aria-expanded="expanded === sop.id"
-                        :aria-controls="`details-${sop.id}`"
-                        @click="toggle(sop.id)"
-                        >{{
-                            expanded === sop.id
-                                ? 'Hide details'
-                                : sop.notYet.length
-                                  ? `Who hasn't acknowledged (${sop.notYet.length})`
-                                  : 'Show versions'
-                        }}</Button
-                    >
-                    <Button
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        data-test="sop-new-version-button"
-                        @click="startVersion(sop)"
-                        >New version</Button
-                    >
-                    <Button
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        @click="askWithdraw(sop)"
-                        >Withdraw</Button
-                    >
-                </div>
-                <div
-                    v-if="expanded === sop.id"
-                    :id="`details-${sop.id}`"
-                    class="grid gap-4 lg:grid-cols-2"
+                <ul
+                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    data-test="managed-sop-list"
+                    aria-label="Published SOPs"
                 >
-                    <section
-                        v-if="sop.notYet.length"
-                        :aria-labelledby="`notyet-${sop.id}`"
+                    <li v-for="m in active" :key="m.id">
+                        <button
+                            type="button"
+                            class="flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedActiveList[0]?.id === m.id
+                                    ? 'bg-primary/10'
+                                    : ''
+                            "
+                            :aria-pressed="selectedActiveList[0]?.id === m.id"
+                            @click="selectedActiveId = m.id"
+                        >
+                            <span class="flex min-w-0 flex-col">
+                                <span class="truncate text-sm font-medium">{{
+                                    m.title
+                                }}</span>
+                                <span
+                                    class="truncate text-[12.5px] text-muted-foreground"
+                                    >Version {{ m.version
+                                    }}<template v-if="m.publishedOn">
+                                        · {{ m.publishedOn }}</template
+                                    ></span
+                                >
+                            </span>
+                        </button>
+                    </li>
+                </ul>
+                <div class="flex min-w-0 flex-col gap-3">
+                    <article
+                        v-for="sop in selectedActiveList"
+                        :key="sop.id"
+                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        :aria-labelledby="`manage-${sop.id}`"
+                        data-test="managed-sop"
                     >
-                        <h4
-                            :id="`notyet-${sop.id}`"
-                            class="mb-2 text-sm font-semibold"
+                        <div
+                            class="flex flex-wrap items-start justify-between gap-2"
                         >
-                            Who hasn't acknowledged version {{ sop.version }}
-                        </h4>
-                        <ul
-                            class="flex flex-col divide-y text-sm"
-                            data-test="sop-not-yet"
-                        >
-                            <li
-                                v-for="p in sop.notYet"
-                                :key="p.name + p.role"
-                                class="py-2"
-                            >
-                                <span class="font-medium">{{ p.name }}</span>
-                                · {{ p.role
-                                }}<template v-if="p.branch">
-                                    · {{ p.branch }}</template
+                            <div class="min-w-0">
+                                <h3
+                                    :id="`manage-${sop.id}`"
+                                    class="text-base font-semibold break-words"
                                 >
-                                · published {{ p.publishedOn }}
-                            </li>
-                        </ul>
-                    </section>
-                    <section :aria-labelledby="`versions-${sop.id}`">
-                        <h4
-                            :id="`versions-${sop.id}`"
-                            class="mb-2 text-sm font-semibold"
-                        >
-                            Versions
-                        </h4>
-                        <ul class="flex flex-col divide-y text-sm">
-                            <li
-                                v-for="v in sop.versions"
-                                :key="v.versionId"
-                                class="flex flex-wrap items-center justify-between gap-2 py-2"
+                                    {{ sop.title }}
+                                </h3>
+                                <p class="text-sm text-muted-foreground">
+                                    Version {{ sop.version }} · published
+                                    {{ sop.publishedOn }} · for
+                                    {{ sop.roles.join(', ') }}
+                                </p>
+                            </div>
+                            <p
+                                class="text-sm font-medium tabular-nums"
+                                data-test="sop-count"
                             >
-                                <span class="min-w-0"
-                                    >Version {{ v.version }} · {{ v.title }} ·
-                                    {{ v.publishedOn }} by {{ v.publishedBy }} ·
-                                    for {{ v.roles.join(', ') }}</span
-                                >
+                                {{ sop.acknowledged }} of {{ sop.audience }}
+                                acknowledged
+                            </p>
+                        </div>
+                        <div
+                            class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-11 max-sm:[&>*]:px-3 max-sm:[&>*]:py-2 max-sm:[&>*]:whitespace-normal"
+                        >
+                            <Button
+                                v-if="sop.versionId"
+                                as-child
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                            >
                                 <a
-                                    :href="openUrl(v.versionId)"
-                                    class="inline-flex min-h-11 items-center underline underline-offset-4 lg:min-h-0"
-                                    :aria-label="`Open version ${v.version} (PDF)`"
+                                    :href="openUrl(sop.versionId)"
+                                    :aria-label="`Open ${sop.title}, version ${sop.version} (PDF)`"
                                     >Open</a
                                 >
-                            </li>
-                        </ul>
-                    </section>
+                            </Button>
+                            <Button
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                                :aria-expanded="expanded === sop.id"
+                                :aria-controls="`details-${sop.id}`"
+                                @click="toggle(sop.id)"
+                                >{{
+                                    expanded === sop.id
+                                        ? 'Hide details'
+                                        : sop.notYet.length
+                                          ? `Who hasn't acknowledged (${sop.notYet.length})`
+                                          : 'Show versions'
+                                }}</Button
+                            >
+                            <Button
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                                data-test="sop-new-version-button"
+                                @click="startVersion(sop)"
+                                >New version</Button
+                            >
+                            <Button
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                                @click="askWithdraw(sop)"
+                                >Withdraw</Button
+                            >
+                        </div>
+                        <div
+                            v-if="expanded === sop.id"
+                            :id="`details-${sop.id}`"
+                            class="grid gap-4 lg:grid-cols-2"
+                        >
+                            <section
+                                v-if="sop.notYet.length"
+                                :aria-labelledby="`notyet-${sop.id}`"
+                            >
+                                <h4
+                                    :id="`notyet-${sop.id}`"
+                                    class="mb-2 text-sm font-semibold"
+                                >
+                                    Who hasn't acknowledged version
+                                    {{ sop.version }}
+                                </h4>
+                                <ul
+                                    class="flex flex-col divide-y text-sm"
+                                    data-test="sop-not-yet"
+                                >
+                                    <li
+                                        v-for="p in sop.notYet"
+                                        :key="p.name + p.role"
+                                        class="py-2"
+                                    >
+                                        <span class="font-medium">{{
+                                            p.name
+                                        }}</span>
+                                        · {{ p.role
+                                        }}<template v-if="p.branch">
+                                            · {{ p.branch }}</template
+                                        >
+                                        · published {{ p.publishedOn }}
+                                    </li>
+                                </ul>
+                            </section>
+                            <section :aria-labelledby="`versions-${sop.id}`">
+                                <h4
+                                    :id="`versions-${sop.id}`"
+                                    class="mb-2 text-sm font-semibold"
+                                >
+                                    Versions
+                                </h4>
+                                <ul class="flex flex-col divide-y text-sm">
+                                    <li
+                                        v-for="v in sop.versions"
+                                        :key="v.versionId"
+                                        class="flex flex-wrap items-center justify-between gap-2 py-2"
+                                    >
+                                        <span class="min-w-0"
+                                            >Version {{ v.version }} ·
+                                            {{ v.title }} ·
+                                            {{ v.publishedOn }} by
+                                            {{ v.publishedBy }} · for
+                                            {{ v.roles.join(', ') }}</span
+                                        >
+                                        <a
+                                            :href="openUrl(v.versionId)"
+                                            class="inline-flex min-h-11 items-center underline underline-offset-4 lg:min-h-0"
+                                            :aria-label="`Open version ${v.version} (PDF)`"
+                                            >Open</a
+                                        >
+                                    </li>
+                                </ul>
+                            </section>
+                        </div>
+                    </article>
                 </div>
-            </article>
+            </div>
 
             <section
                 v-if="withdrawn.length"

@@ -219,7 +219,7 @@ watch(
 <template>
     <Head title="Stock review" />
     <main
-        class="mx-auto w-full max-w-6xl space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="mx-auto grid w-full max-w-[1600px] grid-cols-[minmax(0,1fr)] items-start gap-4 px-4 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_300px] lg:gap-x-5 lg:gap-y-0 lg:px-8 lg:py-6 lg:[&>*]:col-start-1 lg:[&>*]:mb-4 [&>a]:justify-self-start"
     >
         <ActionLink
             href="/inventory"
@@ -228,7 +228,7 @@ watch(
             ><ArrowLeft class="size-4" aria-hidden="true" />
             Inventory</ActionLink
         >
-        <PageHeader title="Stock review">
+        <PageHeader class="lg:col-span-2" title="Stock review">
             <template #description>
                 {{ review.branchName }} · Branch-local date:
                 <span class="whitespace-nowrap">{{
@@ -236,12 +236,39 @@ watch(
                 }}</span>
             </template>
         </PageHeader>
-        <p class="text-sm text-muted-foreground">
+        <!-- CL3 (demo Stock "Expiring and held"): a tile per list, the lists as cards with divided rows, and this
+             note in a side panel. -->
+        <p
+            class="rounded-xl bg-card px-4 py-[18px] text-[12.5px] text-muted-foreground shadow-card lg:col-start-2! lg:row-span-8 lg:row-start-3"
+        >
             Review evidence only. Acknowledgements do not change stock, send
             messages, place orders or hide unresolved conditions. Thresholds are
             per SKU and location. Held stock is shown separately and is never
             eligible stock.
         </p>
+        <ul
+            class="grid grid-cols-3 gap-2 sm:gap-3"
+            aria-label="Stock review summary"
+        >
+            <li
+                v-for="k in kinds"
+                :key="k"
+                class="flex min-w-0 flex-col gap-1 rounded-xl bg-card px-3 py-3 shadow-card sm:px-5 sm:py-[18px]"
+            >
+                <p
+                    class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
+                    :class="{
+                        'text-destructive':
+                            k === 'expired' && review.lists[k].total > 0,
+                    }"
+                >
+                    {{ review.lists[k].total }}
+                </p>
+                <p class="text-xs break-words text-muted-foreground">
+                    {{ headings[k] }}
+                </p>
+            </li>
+        </ul>
         <form class="flex flex-wrap items-end gap-2" @submit.prevent="search()">
             <label class="min-w-0 flex-1"
                 >Search SKU, item, batch or location<input
@@ -260,9 +287,9 @@ watch(
         <section
             v-for="k in kinds"
             :key="k"
-            class="min-w-0 space-y-3 rounded-xl border bg-card p-4 md:p-5"
+            class="min-w-0 space-y-3 rounded-xl bg-card p-4 shadow-card md:p-5"
         >
-            <h2 class="text-lg font-semibold">{{ headings[k] }}</h2>
+            <h2 class="text-[17px] font-semibold">{{ headings[k] }}</h2>
             <p v-if="k === 'expiring'" class="text-sm">
                 Eligible positive stock expiring after today, within each item's
                 alert days ({{ review.windowDays }} days unless set on the
@@ -285,7 +312,7 @@ watch(
             <article
                 v-for="row in review.lists[k].rows"
                 :key="row.item_id"
-                class="min-w-0 space-y-3 rounded-xl border bg-card-quiet p-3"
+                class="min-w-0 space-y-3 border-t border-border/60 pt-3"
             >
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0 flex-1 break-words">
@@ -381,10 +408,10 @@ watch(
             </div>
         </section>
         <section
-            class="min-w-0 space-y-3 rounded-xl border bg-card p-4 md:p-5"
+            class="min-w-0 space-y-3 rounded-xl bg-card p-4 shadow-card md:p-5"
             data-testid="at-risk"
         >
-            <h2 class="text-lg font-semibold">At risk in 6 months</h2>
+            <h2 class="text-[17px] font-semibold">At risk in 6 months</h2>
             <p class="text-sm">
                 Usable stock expiring within {{ atRisk.days }} days of today.
                 Read only: there is nothing to acknowledge here.
@@ -436,7 +463,7 @@ watch(
             <article
                 v-for="row in atRisk.rows"
                 :key="row.item_id"
-                class="min-w-0 space-y-1 rounded-xl border bg-card-quiet p-3"
+                class="min-w-0 space-y-1 border-t border-border/60 pt-3"
             >
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div class="min-w-0 flex-1 break-words">
