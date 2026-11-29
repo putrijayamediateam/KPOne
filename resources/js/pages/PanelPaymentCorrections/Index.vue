@@ -4,6 +4,7 @@ import { computed, nextTick, reactive, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { myr } from '@/types/billing';
@@ -272,39 +273,37 @@ const turnPage = (value: number) =>
                         class="grid max-w-xl gap-3 rounded-lg border p-3"
                         @submit.prevent="reverse(payment)"
                     >
-                        <label class="grid min-w-0 gap-1 text-xs">
-                            Reason *
-                            <select
+                        <div class="grid min-w-0 gap-1 text-xs">
+                            <span
+                                :id="`reverse-reason-label-${payment.publicId}`"
+                                >Reason *</span
+                            >
+                            <OperationalSelect
                                 :id="`reverse-reason-${payment.publicId}`"
                                 v-model="form.reason"
-                                class="h-9 w-full min-w-0 rounded-md border bg-background px-2 text-sm"
-                                :aria-invalid="
-                                    errors.reason_code ? 'true' : undefined
+                                :options="
+                                    reasons.map((reason) => ({
+                                        value: reason.code,
+                                        label: reason.label,
+                                    }))
                                 "
-                                :aria-describedby="
+                                label="Reason"
+                                :labelledby="`reverse-reason-label-${payment.publicId}`"
+                                placeholder="Choose a reason"
+                                :invalid="Boolean(errors.reason_code)"
+                                :describedby="
                                     errors.reason_code
                                         ? `reverse-reason-error-${payment.publicId}`
                                         : undefined
                                 "
-                            >
-                                <option value="" disabled>
-                                    Choose a reason
-                                </option>
-                                <option
-                                    v-for="reason in reasons"
-                                    :key="reason.code"
-                                    :value="reason.code"
-                                >
-                                    {{ reason.label }}
-                                </option>
-                            </select>
+                            />
                             <span
                                 v-if="errors.reason_code"
                                 :id="`reverse-reason-error-${payment.publicId}`"
                                 class="text-destructive"
                                 >{{ errors.reason_code }}</span
                             >
-                        </label>
+                        </div>
                         <label class="grid min-w-0 gap-1 text-xs">
                             What was wrong *
                             <textarea

@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
+import { OperationalTabs } from '@/components/ui/tabs';
 import { myr } from '@/types/billing';
 
 type Proposal = {
@@ -417,43 +419,36 @@ const turnPage = (value: number) =>
             {{ message }}
         </p>
 
-        <div class="flex flex-wrap gap-1 border-b" role="tablist">
-            <button
-                v-for="item in tabs"
-                :key="item.id"
-                type="button"
-                role="tab"
-                :aria-selected="tab === item.id"
-                class="min-h-11 border-b-2 px-3 text-sm font-medium"
-                :class="
-                    tab === item.id
-                        ? 'border-brand text-brand-strong'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
-                "
-                @click="tab = item.id"
-            >
-                {{ item.label }}
-            </button>
-        </div>
+        <OperationalTabs
+            :model-value="tab"
+            label="Panel price changes"
+            :tabs="tabs.map((item) => ({ value: item.id, label: item.label }))"
+            @update:model-value="(value) => (tab = value as Tab)"
+        />
 
         <form
             v-if="tab === 'propose' && canPropose"
             class="grid max-w-2xl gap-4"
             @submit.prevent="propose"
         >
-            <label class="grid gap-1 text-sm">
-                Panel *
-                <select
-                    v-model="form.book"
-                    class="h-11 w-full rounded-md border bg-background px-2 text-sm lg:h-9"
-                    @change="loadSelection"
-                >
-                    <option value="">Choose a Panel</option>
-                    <option v-for="b in panels" :key="b.id" :value="b.id">
-                        {{ b.name }}
-                    </option>
-                </select>
-            </label>
+            <div class="grid gap-1 text-sm">
+                <span id="pc-panel-label">Panel *</span>
+                <OperationalSelect
+                    :model-value="form.book"
+                    :options="[
+                        { value: '', label: 'Choose a Panel' },
+                        ...panels.map((b) => ({ value: b.id, label: b.name })),
+                    ]"
+                    label="Panel"
+                    labelledby="pc-panel-label"
+                    @update:model-value="
+                        (value) => {
+                            form.book = String(value);
+                            loadSelection();
+                        }
+                    "
+                />
+            </div>
             <p
                 v-if="selection && !selection.hasPriceList"
                 class="-mt-2 text-xs text-muted-foreground"
@@ -462,19 +457,27 @@ const turnPage = (value: number) =>
                 This Panel has no price list yet. It is created when someone
                 else approves this.
             </p>
-            <label class="grid gap-1 text-sm">
-                Charge *
-                <select
-                    v-model="form.charge"
-                    class="h-11 w-full rounded-md border bg-background px-2 text-sm lg:h-9"
-                    @change="loadSelection"
-                >
-                    <option value="">Choose a charge</option>
-                    <option v-for="c in charges" :key="c.id" :value="c.id">
-                        {{ c.name }} ({{ c.code }})
-                    </option>
-                </select>
-            </label>
+            <div class="grid gap-1 text-sm">
+                <span id="pc-charge-label">Charge *</span>
+                <OperationalSelect
+                    :model-value="form.charge"
+                    :options="[
+                        { value: '', label: 'Choose a charge' },
+                        ...charges.map((c) => ({
+                            value: c.id,
+                            label: `${c.name} (${c.code})`,
+                        })),
+                    ]"
+                    label="Charge"
+                    labelledby="pc-charge-label"
+                    @update:model-value="
+                        (value) => {
+                            form.charge = String(value);
+                            loadSelection();
+                        }
+                    "
+                />
+            </div>
 
             <section
                 v-if="selection"
@@ -874,27 +877,26 @@ const turnPage = (value: number) =>
                                 >
                             </p>
                             <template v-else-if="open.kind === 'reject'">
-                                <label class="grid gap-1 text-xs">
-                                    Reason *
-                                    <select
+                                <div class="grid gap-1 text-xs">
+                                    <span :id="`reason-label-${row.id}`"
+                                        >Reason *</span
+                                    >
+                                    <OperationalSelect
                                         :id="`reason-${row.id}`"
                                         v-model="rejectReason"
-                                        class="h-11 w-full rounded-md border bg-background px-2 text-sm lg:h-9"
-                                    >
-                                        <option value="" disabled>
-                                            Choose a reason
-                                        </option>
-                                        <option
-                                            v-for="(
-                                                label, code
-                                            ) in rejectReasons"
-                                            :key="code"
-                                            :value="code"
-                                        >
-                                            {{ label }}
-                                        </option>
-                                    </select>
-                                </label>
+                                        :options="
+                                            Object.entries(rejectReasons).map(
+                                                ([code, label]) => ({
+                                                    value: code,
+                                                    label,
+                                                }),
+                                            )
+                                        "
+                                        label="Reason"
+                                        :labelledby="`reason-label-${row.id}`"
+                                        placeholder="Choose a reason"
+                                    />
+                                </div>
                                 <label class="grid gap-1 text-xs">
                                     Note (optional)
                                     <textarea
