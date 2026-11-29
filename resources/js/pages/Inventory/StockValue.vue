@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Info, TriangleAlert } from '@lucide/vue';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { ArrowLeft, ChevronRight, Info, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -481,7 +481,7 @@ const lossHelp: Record<string, string> = {
                         :class="
                             period.from === report.filters.from &&
                             period.to === report.filters.to
-                                ? 'border-primary bg-muted'
+                                ? 'border-transparent bg-primary/10 font-semibold text-link dark:bg-primary/20'
                                 : ''
                         "
                         :aria-pressed="
@@ -616,34 +616,16 @@ const lossHelp: Record<string, string> = {
                         :aria-label="tabLabel"
                         class="flex min-w-0 flex-col gap-3"
                     >
-                        <details
+                        <button
                             v-if="tab !== 'counted'"
-                            class="group rounded-lg border bg-muted/40"
+                            type="button"
+                            class="inline-flex min-h-11 items-center gap-1 self-start rounded-md px-1 text-sm font-medium text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            data-testid="valuation-how-counted"
+                            @click="tab = 'counted'"
                         >
-                            <summary
-                                class="flex min-h-11 cursor-pointer list-none items-center px-3 text-sm font-medium focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9 [&::-webkit-details-marker]:hidden"
-                            >
-                                How this is counted
-                            </summary>
-                            <ul
-                                class="list-disc space-y-1 px-3 pb-3 pl-8 text-sm text-muted-foreground"
-                            >
-                                <li>
-                                    Cost is a weighted average per medicine per
-                                    branch. A purchase receipt moves it; stock
-                                    leaves at the average.
-                                </li>
-                                <li>
-                                    Cost of goods sold is counted when stock is
-                                    dispensed and when it is used in a treatment
-                                    room.
-                                </li>
-                                <li>
-                                    Stock with no cost recorded is counted apart
-                                    and named, never valued at zero.
-                                </li>
-                            </ul>
-                        </details>
+                            How this is counted
+                            <ChevronRight class="size-4" aria-hidden="true" />
+                        </button>
 
                         <!-- Stock value -->
                         <template v-if="tab === 'value'">
@@ -1294,14 +1276,16 @@ const lossHelp: Record<string, string> = {
                     data-testid="valuation-related"
                 >
                     <h2 class="mb-1 text-sm font-semibold">Related</h2>
-                    <ActionLink
+                    <Link
                         v-for="link in relatedLinks"
                         :key="link.href"
                         :href="link.href"
-                        variant="ghost"
-                        class="-ml-3 min-h-11 justify-start lg:min-h-9"
-                        >{{ link.label }}</ActionLink
-                    >
+                        class="-mx-2 flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-sm font-medium text-link hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        >{{ link.label }}
+                        <ChevronRight
+                            class="size-4 shrink-0"
+                            aria-hidden="true"
+                    /></Link>
                 </nav>
             </aside>
         </div>
