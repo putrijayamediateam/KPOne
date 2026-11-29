@@ -1103,6 +1103,7 @@ const toggleDescription = computed(() => {
                     </dl>
                     <Button
                         type="button"
+                        variant="outline"
                         class="min-h-11"
                         :aria-label="`Edit ${selected.displayName}`"
                         @click="openEdit(selected)"
