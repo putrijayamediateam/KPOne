@@ -393,5 +393,30 @@ const {
                 >
             </nav>
         </section>
+
+        <!-- What staff can be told: the fixed templates, for the people who manage the channels -->
+        <section
+            v-if="messages.tab !== 'my'"
+            class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm"
+            aria-labelledby="what-told-title"
+            data-test="what-staff-can-be-told"
+        >
+            <h2 id="what-told-title" class="font-semibold">
+                What staff can be told
+            </h2>
+            <p class="text-muted-foreground">
+                KPOne sends only these messages. Nobody types message text, so a
+                message never carries a patient, an amount, a leave type or
+                reason, or an identity or bank value.
+            </p>
+            <ul class="flex flex-col gap-1.5">
+                <li v-for="t in messages.templates" :key="t.code">
+                    <span class="font-medium">{{ t.label }}:</span>
+                    <span class="text-muted-foreground">
+                        "{{ t.example }}"</span
+                    >
+                </li>
+            </ul>
+        </section>
     </div>
 </template>
