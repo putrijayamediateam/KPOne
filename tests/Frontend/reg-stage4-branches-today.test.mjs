@@ -59,3 +59,10 @@ test('the controller passes the counts from the directory service and nothing el
         /'branchesToday' => fn \(\) => \$directory->branchesToday\(\$request->user\(\)\)/,
     );
 });
+
+test('choosing Today or QR Intake leaves the all-branch counts', () => {
+    assert.match(
+        index,
+        /const selectView = \(value: string\) => \{[^]*?branchScope\.value = 'mine';/,
+    );
+});

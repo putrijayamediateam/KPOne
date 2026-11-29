@@ -735,14 +735,18 @@ const viewTabs = computed(() => [
 const statusTabs = computed(() =>
     tabs.value.filter((tab) => tab.value !== 'qr-intake'),
 );
-const selectView = (value: string) =>
-    selectTab(
+const selectView = (value: string) => {
+    // Choosing Today or QR Intake leaves the all-branch counts, so the tab the person pressed is the one they see.
+    branchScope.value = 'mine';
+
+    return selectTab(
         value === 'qr-intake'
             ? 'qr-intake'
             : form.board_status === 'qr-intake'
               ? 'all'
               : form.board_status,
     );
+};
 const permissions = computed<string[]>(
     () =>
         (page as { props?: { auth?: { permissions?: string[] } | null } }).props
