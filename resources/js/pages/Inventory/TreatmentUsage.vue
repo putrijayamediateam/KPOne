@@ -237,7 +237,9 @@ watch(
                     : 'xl:grid-cols-[minmax(0,1fr)_minmax(240px,280px)]'
             "
         >
-            <aside class="order-1 xl:order-none xl:col-end-[-1] xl:row-start-1">
+            <aside
+                class="order-1 flex flex-col gap-3.5 xl:order-none xl:col-end-[-1] xl:row-start-1"
+            >
                 <div class="rounded-xl bg-card p-4 shadow-card">
                     <p class="text-[12.5px] text-muted-foreground">
                         Record stock used in treatment (for example a dressing,
@@ -250,6 +252,28 @@ watch(
                         back.
                     </p>
                 </div>
+                <!-- CL3 (demo "Expired or held stock?"): the STK-8 waste rule (TEAM.md decision 21). -->
+                <section
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    aria-labelledby="usage-expired-heading"
+                >
+                    <h2
+                        id="usage-expired-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Expired or held stock?
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        It cannot be recorded here. Use the governed Write-off,
+                        which needs a second person to approve.
+                    </p>
+                    <ActionLink
+                        href="/inventory/writeoffs"
+                        variant="outline"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        >Write-off (governed)</ActionLink
+                    >
+                </section>
             </aside>
             <div
                 v-if="usage.canRecord"
