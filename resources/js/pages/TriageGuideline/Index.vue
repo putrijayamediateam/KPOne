@@ -172,6 +172,25 @@ const changes = computed(() => {
 
     return out;
 });
+// CL3 (Daniel): a limit in the waiting version that differs from the version in force is marked "changed".
+const isChanged = (
+    detail: Detail,
+    band: string,
+    reading: string,
+    direction: string,
+    zone: string,
+) =>
+    detail === props.draft &&
+    props.inForce !== null &&
+    limitText(props.inForce.limits, band, reading, direction, zone) !==
+        limitText(detail.limits, band, reading, direction, zone);
+// CL3 (Daniel): on a phone, a reading with no limit at all is not listed, unless the waiting version changed it.
+const showCardRow = (detail: Detail, band: string, reading: string) =>
+    COLUMNS.some(
+        (c) =>
+            limitText(detail.limits, band, reading, c.direction, c.zone) !==
+                '' || isChanged(detail, band, reading, c.direction, c.zone),
+    );
 // CL3: the two-person rule beside the versions, from the history the page already has.
 const inForceRow = computed(() =>
     props.inForce
@@ -549,37 +568,68 @@ const firstError = (prefix: string) =>
                                 <h3 class="text-[15px] font-semibold">
                                     {{ band.label }} · limits
                                 </h3>
-                                <dl
-                                    v-for="r in readings"
-                                    :key="r"
-                                    class="rounded-lg border bg-card-quiet p-3 text-sm"
-                                >
-                                    <dt class="font-medium">
-                                        {{ READING_LABELS[r] }}
-                                    </dt>
-                                    <dd
-                                        class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1"
+                                <template v-for="r in readings" :key="r">
+                                    <dl
+                                        v-if="
+                                            showCardRow(
+                                                section.detail,
+                                                band.value,
+                                                r,
+                                            )
+                                        "
+                                        class="rounded-lg border bg-card-quiet p-3 text-sm"
                                     >
-                                        <span
-                                            v-for="c in CARD_COLUMNS"
-                                            :key="c.label"
-                                            class="text-xs text-muted-foreground"
-                                            >{{ c.label }}:
+                                        <dt class="font-medium">
+                                            {{ READING_LABELS[r] }}
+                                        </dt>
+                                        <dd
+                                            class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1"
+                                        >
                                             <span
-                                                class="text-sm text-foreground tabular-nums"
-                                                >{{
-                                                    limitText(
-                                                        section.detail.limits,
+                                                v-for="c in CARD_COLUMNS"
+                                                :key="c.label"
+                                                class="rounded text-xs text-muted-foreground"
+                                                :class="
+                                                    isChanged(
+                                                        section.detail,
                                                         band.value,
                                                         r,
                                                         c.direction,
                                                         c.zone,
-                                                    ) || '—'
-                                                }}</span
-                                            ></span
-                                        >
-                                    </dd>
-                                </dl>
+                                                    )
+                                                        ? 'bg-info-wash px-1'
+                                                        : ''
+                                                "
+                                                >{{ c.label }}:
+                                                <span
+                                                    class="text-sm text-foreground tabular-nums"
+                                                    >{{
+                                                        limitText(
+                                                            section.detail
+                                                                .limits,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        ) || '—'
+                                                    }}</span
+                                                ><span
+                                                    v-if="
+                                                        isChanged(
+                                                            section.detail,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        )
+                                                    "
+                                                    class="ml-1 font-medium text-info"
+                                                    >changed</span
+                                                ></span
+                                            >
+                                        </dd>
+                                    </dl>
+                                </template>
                             </div>
                             <div
                                 v-for="band in BANDS"
@@ -633,6 +683,17 @@ const firstError = (prefix: string) =>
                                                 v-for="c in COLUMNS"
                                                 :key="c.label"
                                                 class="px-3 py-2.5 text-right tabular-nums"
+                                                :class="
+                                                    isChanged(
+                                                        section.detail,
+                                                        band.value,
+                                                        r,
+                                                        c.direction,
+                                                        c.zone,
+                                                    )
+                                                        ? 'bg-info-wash'
+                                                        : ''
+                                                "
                                             >
                                                 {{
                                                     limitText(
@@ -643,6 +704,19 @@ const firstError = (prefix: string) =>
                                                         c.zone,
                                                     ) || '—'
                                                 }}
+                                                <span
+                                                    v-if="
+                                                        isChanged(
+                                                            section.detail,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        )
+                                                    "
+                                                    class="block text-xs font-medium text-info"
+                                                    >changed</span
+                                                >
                                             </td>
                                         </tr>
                                     </tbody>
