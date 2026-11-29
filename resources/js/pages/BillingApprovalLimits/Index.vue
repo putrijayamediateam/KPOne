@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import InvoiceAdjustmentThreshold from '@/components/billing/InvoiceAdjustmentThreshold.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,21 @@ const props = defineProps<{
     };
 }>();
 
+// Demo layout: pick an approver in the list; their two limits are edited in the side panel.
+const selectedId = ref<number | null>(props.approvers[0]?.id ?? null);
+const selected = computed(
+    () =>
+        props.approvers.find((row) => row.id === selectedId.value) ??
+        props.approvers[0] ??
+        null,
+);
+const summary = (value: number | null, allowed: boolean) =>
+    allowed &&
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 0
+        ? myr(value)
+        : '—';
 const fieldErrors = reactive<Record<string, string | undefined>>({});
 const formValues = reactive<Record<string, string>>({});
 
@@ -132,7 +147,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
             description="Set branch-specific maximum approval amounts (in sen) for Panel and Pay later approvals."
         />
 
-        <section class="rounded-xl border bg-card p-4">
+        <section class="rounded-[14px] border bg-card p-4">
             <p class="text-xs text-muted-foreground">
                 Active branch: <span class="font-medium">{{ branch.name }}</span
                 >.
@@ -148,246 +163,257 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
             :threshold="adjustmentThreshold"
         />
 
-        <section class="rounded-xl border bg-card p-4">
-            <h2 class="text-sm font-semibold">Approver limits</h2>
-            <div
-                v-if="approvers.length === 0"
-                class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
-            >
-                No branch-assigned approvers were found for this branch.
-            </div>
-            <!-- DD-103: below lg each approver is a card with the two limits stacked; from lg up, the table. -->
-            <div v-else class="mt-3 lg:overflow-x-auto">
-                <table
-                    class="w-full text-left text-sm max-lg:block lg:min-w-[920px]"
+        <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
+            <section class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5">
+                <h2 class="text-[17px] font-semibold">Approver limits</h2>
+                <div
+                    v-if="approvers.length === 0"
+                    class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
                 >
-                    <thead class="max-lg:hidden">
-                        <tr class="border-b text-xs text-muted-foreground">
-                            <th class="py-2 pr-3 font-medium">Approver</th>
-                            <th class="py-2 pr-3 font-medium">
-                                Panel approval limit (sen)
-                            </th>
-                            <th class="py-2 pr-3 font-medium">
-                                Pay later approval limit (sen)
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody
-                        class="max-lg:grid max-lg:gap-3 md:max-lg:grid-cols-2"
-                    >
-                        <tr
-                            v-for="row in approvers"
-                            :key="row.id"
-                            class="border-b align-top last:border-0 max-lg:block max-lg:rounded-lg max-lg:border max-lg:p-3 max-lg:last:border"
-                            data-testid="approver-limit-row"
+                    No branch-assigned approvers were found for this branch.
+                </div>
+                <div v-else class="mt-3 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead>
+                            <tr
+                                class="border-b text-[13px] text-muted-foreground"
+                            >
+                                <th class="py-2 pr-3 pl-3 font-medium">
+                                    Approver
+                                </th>
+                                <th class="py-2 pr-3 font-medium">
+                                    Panel approval limit
+                                </th>
+                                <th class="py-2 pr-3 font-medium">
+                                    Pay later approval limit
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="row in approvers"
+                                :key="row.id"
+                                :class="
+                                    selected?.id === row.id
+                                        ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                        : ''
+                                "
+                                class="border-b last:border-0"
+                                data-testid="approver-limit-row"
+                            >
+                                <td class="py-3 pr-3 pl-3">
+                                    <button
+                                        type="button"
+                                        class="min-h-11 text-left lg:min-h-0"
+                                        :aria-pressed="selected?.id === row.id"
+                                        @click="selectedId = row.id"
+                                    >
+                                        <span class="block font-medium">{{
+                                            row.name
+                                        }}</span>
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                            >{{ row.email }}</span
+                                        >
+                                    </button>
+                                </td>
+                                <td class="py-3 pr-3 tabular-nums">
+                                    {{
+                                        summary(
+                                            row.panelLimitSen,
+                                            row.canPanelApprove,
+                                        )
+                                    }}
+                                </td>
+                                <td class="py-3 pr-3 tabular-nums">
+                                    {{
+                                        summary(
+                                            row.defermentLimitSen,
+                                            row.canDefermentApprove,
+                                        )
+                                    }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <aside
+                v-if="selected"
+                class="space-y-5 rounded-[14px] border bg-card p-4 md:p-5"
+                aria-labelledby="approver-panel-title"
+            >
+                <template v-for="row in [selected]" :key="row.id">
+                    <div>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Approver limits · {{ branch.name }}
+                        </p>
+                        <h2
+                            id="approver-panel-title"
+                            class="text-[17px] font-semibold"
                         >
-                            <td
-                                class="py-3 pr-3 max-lg:block max-lg:pt-0 max-lg:pr-0 max-lg:pb-2"
+                            {{ row.name }}
+                        </h2>
+                        <p class="text-xs text-muted-foreground">
+                            {{ row.email }}
+                        </p>
+                    </div>
+                    <div class="grid gap-1">
+                        <p class="text-sm font-medium">
+                            Panel approval limit (sen)
+                        </p>
+                        <template v-if="row.canPanelApprove">
+                            <div
+                                class="flex flex-wrap items-center gap-2 max-lg:[&>input]:basis-full"
                             >
-                                <p class="font-medium">{{ row.name }}</p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ row.email }}
-                                </p>
-                            </td>
-                            <td
-                                class="py-3 pr-3 max-lg:block max-lg:border-t max-lg:py-2 max-lg:pr-0"
-                            >
-                                <p
-                                    class="mb-1 text-xs text-muted-foreground lg:hidden"
-                                    aria-hidden="true"
+                                <Input
+                                    v-model="formValues[keyOf(row.id, 'panel')]"
+                                    :aria-describedby="
+                                        limitEcho(
+                                            formValues[keyOf(row.id, 'panel')],
+                                        )
+                                            ? `limit-echo-${row.id}-panel`
+                                            : undefined
+                                    "
+                                    :aria-label="`Panel approval limit (sen) for ${row.name}`"
+                                    type="number"
+                                    min="0"
+                                    max="999999999999"
+                                    class="w-44 tabular-nums"
+                                />
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="max-lg:min-h-11"
+                                    :disabled="isBlank(row, 'panel')"
+                                    @click="saveLimit(row, 'panel')"
                                 >
-                                    Panel approval limit (sen)
-                                </p>
-                                <template v-if="row.canPanelApprove">
-                                    <div
-                                        class="flex flex-wrap items-center gap-2 max-lg:[&>input]:basis-full"
-                                    >
-                                        <Input
-                                            v-model="
-                                                formValues[
-                                                    keyOf(row.id, 'panel')
-                                                ]
-                                            "
-                                            :aria-describedby="
-                                                limitEcho(
-                                                    formValues[
-                                                        keyOf(row.id, 'panel')
-                                                    ],
-                                                )
-                                                    ? `limit-echo-${row.id}-panel`
-                                                    : undefined
-                                            "
-                                            :aria-label="`Panel approval limit (sen) for ${row.name}`"
-                                            type="number"
-                                            min="0"
-                                            max="999999999999"
-                                            class="w-44 tabular-nums"
-                                        />
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                            :disabled="isBlank(row, 'panel')"
-                                            @click="saveLimit(row, 'panel')"
-                                        >
-                                            Save
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                            :disabled="
-                                                currentLimit(row, 'panel') ===
-                                                null
-                                            "
-                                            @click="clearLimit(row, 'panel')"
-                                        >
-                                            Clear
-                                        </Button>
-                                    </div>
-                                    <p
-                                        v-if="
-                                            limitEcho(
-                                                formValues[
-                                                    keyOf(row.id, 'panel')
-                                                ],
-                                            )
-                                        "
-                                        :id="`limit-echo-${row.id}-panel`"
-                                        class="mt-1 text-xs text-muted-foreground tabular-nums"
-                                    >
-                                        {{
-                                            limitEcho(
-                                                formValues[
-                                                    keyOf(row.id, 'panel')
-                                                ],
-                                            )
-                                        }}
-                                    </p>
-                                    <p
-                                        v-if="isBlank(row, 'panel')"
-                                        class="mt-1 text-xs text-muted-foreground"
-                                        data-testid="limit-blank-hint"
-                                    >
-                                        Enter a limit to continue.
-                                    </p>
-                                    <InputError
-                                        :message="
-                                            fieldErrors[keyOf(row.id, 'panel')]
-                                        "
-                                    />
-                                </template>
-                                <p v-else class="text-xs text-muted-foreground">
-                                    No Panel approval permission.
-                                </p>
-                            </td>
-                            <td
-                                class="py-3 pr-3 max-lg:block max-lg:border-t max-lg:py-2 max-lg:pr-0"
-                            >
-                                <p
-                                    class="mb-1 text-xs text-muted-foreground lg:hidden"
-                                    aria-hidden="true"
+                                    Save
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="max-lg:min-h-11"
+                                    :disabled="
+                                        currentLimit(row, 'panel') === null
+                                    "
+                                    @click="clearLimit(row, 'panel')"
                                 >
-                                    Pay later approval limit (sen)
-                                </p>
-                                <template v-if="row.canDefermentApprove">
-                                    <div
-                                        class="flex flex-wrap items-center gap-2 max-lg:[&>input]:basis-full"
-                                    >
-                                        <Input
-                                            v-model="
-                                                formValues[
-                                                    keyOf(row.id, 'deferment')
-                                                ]
-                                            "
-                                            :aria-describedby="
-                                                limitEcho(
-                                                    formValues[
-                                                        keyOf(
-                                                            row.id,
-                                                            'deferment',
-                                                        )
-                                                    ],
-                                                )
-                                                    ? `limit-echo-${row.id}-deferment`
-                                                    : undefined
-                                            "
-                                            :aria-label="`Pay later approval limit (sen) for ${row.name}`"
-                                            type="number"
-                                            min="0"
-                                            max="999999999999"
-                                            class="w-44 tabular-nums"
-                                        />
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                            :disabled="
-                                                isBlank(row, 'deferment')
-                                            "
-                                            @click="saveLimit(row, 'deferment')"
-                                        >
-                                            Save
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                            :disabled="
-                                                currentLimit(
-                                                    row,
-                                                    'deferment',
-                                                ) === null
-                                            "
-                                            @click="
-                                                clearLimit(row, 'deferment')
-                                            "
-                                        >
-                                            Clear
-                                        </Button>
-                                    </div>
-                                    <p
-                                        v-if="
-                                            limitEcho(
-                                                formValues[
-                                                    keyOf(row.id, 'deferment')
-                                                ],
-                                            )
-                                        "
-                                        :id="`limit-echo-${row.id}-deferment`"
-                                        class="mt-1 text-xs text-muted-foreground tabular-nums"
-                                    >
-                                        {{
-                                            limitEcho(
-                                                formValues[
-                                                    keyOf(row.id, 'deferment')
-                                                ],
-                                            )
-                                        }}
-                                    </p>
-                                    <p
-                                        v-if="isBlank(row, 'deferment')"
-                                        class="mt-1 text-xs text-muted-foreground"
-                                        data-testid="limit-blank-hint"
-                                    >
-                                        Enter a limit to continue.
-                                    </p>
-                                    <InputError
-                                        :message="
-                                            fieldErrors[
+                                    Clear
+                                </Button>
+                            </div>
+                            <p
+                                v-if="
+                                    limitEcho(
+                                        formValues[keyOf(row.id, 'panel')],
+                                    )
+                                "
+                                :id="`limit-echo-${row.id}-panel`"
+                                class="mt-1 text-xs text-muted-foreground tabular-nums"
+                            >
+                                {{
+                                    limitEcho(
+                                        formValues[keyOf(row.id, 'panel')],
+                                    )
+                                }}
+                            </p>
+                            <p
+                                v-if="isBlank(row, 'panel')"
+                                class="mt-1 text-xs text-muted-foreground"
+                                data-testid="limit-blank-hint"
+                            >
+                                Enter a limit to continue.
+                            </p>
+                            <InputError
+                                :message="fieldErrors[keyOf(row.id, 'panel')]"
+                            />
+                        </template>
+                        <p v-else class="text-xs text-muted-foreground">
+                            No Panel approval permission.
+                        </p>
+                    </div>
+                    <div class="grid gap-1 border-t pt-4">
+                        <p class="text-sm font-medium">
+                            Pay later approval limit (sen)
+                        </p>
+                        <template v-if="row.canDefermentApprove">
+                            <div
+                                class="flex flex-wrap items-center gap-2 max-lg:[&>input]:basis-full"
+                            >
+                                <Input
+                                    v-model="
+                                        formValues[keyOf(row.id, 'deferment')]
+                                    "
+                                    :aria-describedby="
+                                        limitEcho(
+                                            formValues[
                                                 keyOf(row.id, 'deferment')
-                                            ]
-                                        "
-                                    />
-                                </template>
-                                <p v-else class="text-xs text-muted-foreground">
-                                    No Pay later approval permission.
-                                </p>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </section>
+                                            ],
+                                        )
+                                            ? `limit-echo-${row.id}-deferment`
+                                            : undefined
+                                    "
+                                    :aria-label="`Pay later approval limit (sen) for ${row.name}`"
+                                    type="number"
+                                    min="0"
+                                    max="999999999999"
+                                    class="w-44 tabular-nums"
+                                />
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="max-lg:min-h-11"
+                                    :disabled="isBlank(row, 'deferment')"
+                                    @click="saveLimit(row, 'deferment')"
+                                >
+                                    Save
+                                </Button>
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    class="max-lg:min-h-11"
+                                    :disabled="
+                                        currentLimit(row, 'deferment') === null
+                                    "
+                                    @click="clearLimit(row, 'deferment')"
+                                >
+                                    Clear
+                                </Button>
+                            </div>
+                            <p
+                                v-if="
+                                    limitEcho(
+                                        formValues[keyOf(row.id, 'deferment')],
+                                    )
+                                "
+                                :id="`limit-echo-${row.id}-deferment`"
+                                class="mt-1 text-xs text-muted-foreground tabular-nums"
+                            >
+                                {{
+                                    limitEcho(
+                                        formValues[keyOf(row.id, 'deferment')],
+                                    )
+                                }}
+                            </p>
+                            <p
+                                v-if="isBlank(row, 'deferment')"
+                                class="mt-1 text-xs text-muted-foreground"
+                                data-testid="limit-blank-hint"
+                            >
+                                Enter a limit to continue.
+                            </p>
+                            <InputError
+                                :message="
+                                    fieldErrors[keyOf(row.id, 'deferment')]
+                                "
+                            />
+                        </template>
+                        <p v-else class="text-xs text-muted-foreground">
+                            No Pay later approval permission.
+                        </p>
+                    </div>
+                </template>
+            </aside>
+        </div>
     </main>
 </template>
