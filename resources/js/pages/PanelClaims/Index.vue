@@ -354,6 +354,26 @@ const go = (overrides: Record<string, string | number | null> = {}) => {
         replace: true,
     });
 };
+// Log lines in the detail panel read as a sentence ("Claim prepared"), not the stored code.
+const eventLabel = (type: string) => {
+    const words = type.replace(/_/g, ' ');
+
+    return words === 'created' || words === 'prepared' || words === 'submitted'
+        ? `Claim ${words}`
+        : words.charAt(0).toUpperCase() + words.slice(1);
+};
+// On a phone the panel sits below the list, so bring it into view when a claim is chosen.
+const detailPanel = ref<HTMLElement | null>(null);
+watch(
+    () => props.work.selected?.publicId,
+    async (id) => {
+        if (id && window.matchMedia?.('(max-width: 1279px)').matches) {
+            await nextTick();
+            detailPanel.value?.scrollIntoView({ block: 'start' });
+        }
+    },
+    { immediate: true, flush: 'post' },
+);
 // Claims list detail panel: choose a claim (or close the panel) and stay on the same page of the list.
 const selectClaim = (publicId: string | null) =>
     go({
@@ -738,7 +758,7 @@ const visitTypeLabel = (value: string) =>
                             type="search"
                             maxlength="100"
                             placeholder="Search claim, invoice or patient"
-                            class="h-11 w-64 max-w-full rounded-full border border-input bg-field-fill pr-4 pl-9 text-sm lg:h-9"
+                            class="h-11 w-80 max-w-full rounded-full border border-input bg-field-fill pr-4 pl-9 text-sm lg:h-9"
                         />
                     </div>
                 </form>
@@ -1723,6 +1743,11 @@ const visitTypeLabel = (value: string) =>
                             v-for="row in work.claims.data"
                             :key="row.publicId"
                             class="grid min-w-0 gap-1.5 p-3 text-sm"
+                            :class="
+                                work.selected?.publicId === row.publicId
+                                    ? 'bg-accent shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                    : ''
+                            "
                         >
                             <div class="flex min-w-0 items-center gap-2">
                                 <label
@@ -1919,7 +1944,15 @@ const visitTypeLabel = (value: string) =>
                         </tr>
                     </template>
                     <template #body>
-                        <tr v-for="row in work.claims.data" :key="row.publicId">
+                        <tr
+                            v-for="row in work.claims.data"
+                            :key="row.publicId"
+                            :class="
+                                work.selected?.publicId === row.publicId
+                                    ? 'bg-accent shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                    : ''
+                            "
+                        >
                             <td>
                                 <label
                                     class="inline-flex min-h-11 min-w-11 items-center justify-center"
@@ -2073,6 +2106,7 @@ const visitTypeLabel = (value: string) =>
         <!-- Clean Look stage 3: the demo's detail panel for the chosen claim (same scope as the list; no patient identity fields). -->
         <aside
             v-if="work.selected"
+            ref="detailPanel"
             aria-label="Claim details"
             class="space-y-3 rounded-xl border bg-card p-4 xl:col-span-1! xl:col-start-3!"
         >
@@ -2096,6 +2130,7 @@ const visitTypeLabel = (value: string) =>
                     type="button"
                     variant="outline"
                     size="sm"
+                    class="min-h-11 lg:min-h-9"
                     @click="selectClaim(null)"
                     >Close</Button
                 >
@@ -2128,7 +2163,7 @@ const visitTypeLabel = (value: string) =>
                 <div
                     class="flex justify-between gap-3 text-[12.5px] text-muted-foreground"
                 >
-                    <dt>Balance not claimed from the Panel</dt>
+                    <dt>Not claimed from the Panel</dt>
                     <dd class="whitespace-nowrap tabular-nums">
                         {{ myr(work.selected.notClaimedSen) }}
                     </dd>
@@ -2155,7 +2190,9 @@ const visitTypeLabel = (value: string) =>
             </h3>
             <ul class="space-y-2 text-sm">
                 <li v-for="(event, index) in work.selected.events" :key="index">
-                    <span class="font-medium">{{ event.type }}</span>
+                    <span class="font-medium">{{
+                        eventLabel(event.type)
+                    }}</span>
                     <span class="block text-[12.5px] text-muted-foreground"
                         >{{ event.occurredAt }} · {{ event.actor }}</span
                     >
@@ -2166,7 +2203,11 @@ const visitTypeLabel = (value: string) =>
                     >
                 </li>
             </ul>
-            <Button as-child variant="outline" class="w-full">
+            <Button
+                as-child
+                variant="outline"
+                class="min-h-11 w-full lg:min-h-9"
+            >
                 <Link :href="work.selected.showUrl">Open claim</Link>
             </Button>
         </aside>
