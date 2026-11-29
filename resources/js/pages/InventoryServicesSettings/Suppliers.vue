@@ -1,20 +1,14 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { getCountries, getCountryCallingCode } from 'libphonenumber-js/max';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import { Switch } from '@/components/ui/switch';
 
 type Supplier = {
     publicId: string;
@@ -38,7 +32,28 @@ watch(
         search.value = value;
     },
 );
+// Demo layout: the Add form and the selected supplier's details sit beside the list instead of a dialog.
 const adding = ref(false);
+const selectedId = ref<string | null>(null);
+const selected = computed(
+    () =>
+        props.suppliers.find(
+            (supplier) => supplier.publicId === selectedId.value,
+        ) ??
+        props.suppliers[0] ??
+        null,
+);
+const chooseSupplier = async (supplier: Supplier) => {
+    selectedId.value = supplier.publicId;
+    adding.value = false;
+
+    if (window.matchMedia('(max-width: 1279px)').matches) {
+        await nextTick();
+        document
+            .getElementById('selected-supplier-title')
+            ?.scrollIntoView({ block: 'nearest' });
+    }
+};
 const busySupplier = ref<string | null>(null);
 const statusKeys = new Map<string, string>();
 const form = useForm({
@@ -60,12 +75,14 @@ const go = (number = 1) =>
         { q: search.value || undefined, page: number > 1 ? number : undefined },
         { preserveState: true, preserveScroll: true },
     );
-const open = () => {
+const open = async () => {
     form.reset();
     form.clearErrors();
     form.idempotency_key = crypto.randomUUID();
     form.expected_branch_id = props.branchId;
     adding.value = true;
+    await nextTick();
+    document.getElementById('supplier-name')?.focus();
 };
 const save = () =>
     form.post('/inventory-services-settings/suppliers', {
@@ -75,7 +92,7 @@ const save = () =>
             form.reset();
         },
     });
-const toggle = (supplier: Supplier) => {
+const applyToggle = (supplier: Supplier) => {
     if (busySupplier.value) {
         return;
     }
@@ -100,6 +117,25 @@ const toggle = (supplier: Supplier) => {
             },
         },
     );
+};
+// Owner decision 2026-11-29: archiving asks first (same pattern as Payment methods); activating does not.
+const archiving = ref<Supplier | null>(null);
+const toggle = (supplier: Supplier) => {
+    if (supplier.active) {
+        archiving.value = supplier;
+
+        return;
+    }
+
+    applyToggle(supplier);
+};
+const confirmArchive = () => {
+    const supplier = archiving.value;
+    archiving.value = null;
+
+    if (supplier) {
+        applyToggle(supplier);
+    }
 };
 const contactError = (index: number, field: string) =>
     (form.errors as Record<string, string>)[`contacts.${index}.${field}`];
@@ -168,6 +204,7 @@ const generalError = computed(
                         variant="ghost"
                         size="sm"
                         aria-label="Search suppliers"
+                        class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
                         ><svg
                             viewBox="0 0 24 24"
                             class="size-5"
@@ -187,6 +224,7 @@ const generalError = computed(
                     size="sm"
                     aria-label="Search suppliers"
                     @click="searching = true"
+                    class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
                     ><svg
                         viewBox="0 0 24 24"
                         class="size-5"
@@ -200,238 +238,347 @@ const generalError = computed(
                 ></Button>
                 <Button type="button" @click="open">Add new</Button>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead>
-                        <tr class="border-b text-xs text-muted-foreground">
-                            <th scope="col" class="px-4 py-4 font-medium">
-                                NAME
-                            </th>
-                            <th scope="col" class="px-4 py-4 font-medium">
-                                PIC
-                            </th>
-                            <th scope="col" class="px-4 py-4 font-medium">
-                                PHONE
-                            </th>
-                            <th scope="col" class="px-4 py-4 font-medium">
-                                STATUS
-                            </th>
-                            <th
-                                scope="col"
-                                class="px-4 py-4 text-right font-medium"
-                            >
-                                ACTION
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="supplier in suppliers"
-                            :key="supplier.publicId"
-                            class="border-b"
-                        >
-                            <td class="px-4 py-4">{{ supplier.name }}</td>
-                            <td class="px-4 py-4">
-                                <p
-                                    v-for="(
-                                        contact, index
-                                    ) in supplier.contacts"
-                                    :key="index"
-                                    class="min-h-6"
+            <div
+                class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]"
+            >
+                <div class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead>
+                                <tr
+                                    class="border-b text-xs text-muted-foreground"
                                 >
-                                    {{ contact.name || '—' }}
-                                </p>
-                                <span v-if="!supplier.contacts.length">—</span>
-                            </td>
-                            <td class="px-4 py-4 whitespace-nowrap">
-                                <p
-                                    v-for="(
-                                        contact, index
-                                    ) in supplier.contacts"
-                                    :key="index"
-                                    class="min-h-6"
-                                >
-                                    {{ contact.phone || '—' }}
-                                </p>
-                                <span v-if="!supplier.contacts.length">—</span>
-                            </td>
-                            <td class="px-4 py-4">
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    :aria-checked="supplier.active"
-                                    :aria-label="`${supplier.active ? 'Archive' : 'Activate'} ${supplier.name}`"
-                                    :disabled="busySupplier !== null"
-                                    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors disabled:opacity-50"
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-4 font-medium"
+                                    >
+                                        NAME
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-4 font-medium max-md:hidden"
+                                    >
+                                        PIC
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-4 font-medium max-md:hidden"
+                                    >
+                                        PHONE
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-4 font-medium"
+                                    >
+                                        STATUS
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        class="px-4 py-4 text-right font-medium max-md:hidden"
+                                    >
+                                        ACTION
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="supplier in suppliers"
+                                    :key="supplier.publicId"
                                     :class="
-                                        supplier.active
-                                            ? 'bg-success'
-                                            : 'bg-muted-foreground/40'
+                                        selected?.publicId ===
+                                            supplier.publicId && !adding
+                                            ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                            : ''
                                     "
-                                    @click="toggle(supplier)"
+                                    class="border-b"
                                 >
-                                    <span
-                                        class="inline-block size-5 rounded-full bg-white shadow-sm transition-transform"
-                                        :class="
-                                            supplier.active
-                                                ? 'translate-x-5'
-                                                : 'translate-x-1'
-                                        "
-                                    />
-                                </button>
-                            </td>
-                            <td class="px-4 py-4 text-right">
+                                    <td class="px-4 py-4">
+                                        <button
+                                            type="button"
+                                            class="min-h-11 text-left font-medium underline-offset-2 hover:underline lg:min-h-0"
+                                            :aria-pressed="
+                                                selected?.publicId ===
+                                                supplier.publicId
+                                            "
+                                            @click="chooseSupplier(supplier)"
+                                        >
+                                            {{ supplier.name }}
+                                        </button>
+                                    </td>
+                                    <td class="px-4 py-4 max-md:hidden">
+                                        <p
+                                            v-for="(
+                                                contact, index
+                                            ) in supplier.contacts"
+                                            :key="index"
+                                            class="min-h-6"
+                                        >
+                                            {{ contact.name || '—' }}
+                                        </p>
+                                        <span v-if="!supplier.contacts.length"
+                                            >—</span
+                                        >
+                                    </td>
+                                    <td
+                                        class="px-4 py-4 whitespace-nowrap max-md:hidden"
+                                    >
+                                        <p
+                                            v-for="(
+                                                contact, index
+                                            ) in supplier.contacts"
+                                            :key="index"
+                                            class="min-h-6"
+                                        >
+                                            {{ contact.phone || '—' }}
+                                        </p>
+                                        <span v-if="!supplier.contacts.length"
+                                            >—</span
+                                        >
+                                    </td>
+                                    <td class="px-4 py-4">
+                                        <Switch
+                                            :model-value="supplier.active"
+                                            :label="`${supplier.active ? 'Archive' : 'Activate'} ${supplier.name}`"
+                                            on-word="Active"
+                                            off-word="Archived"
+                                            :disabled="busySupplier !== null"
+                                            @update:model-value="
+                                                toggle(supplier)
+                                            "
+                                        />
+                                    </td>
+                                    <td
+                                        class="px-4 py-4 text-right max-md:hidden"
+                                    >
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled
+                                            :aria-label="`More actions for ${supplier.name}`"
+                                            title="More actions are not available yet"
+                                            >…</Button
+                                        >
+                                    </td>
+                                </tr>
+                                <tr v-if="!suppliers.length">
+                                    <td
+                                        colspan="5"
+                                        class="px-4 py-10 text-center text-muted-foreground"
+                                    >
+                                        {{
+                                            q
+                                                ? 'No suppliers match your search.'
+                                                : 'No suppliers yet.'
+                                        }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <CompactPagination
+                        v-if="pagination.total > 0"
+                        class="mt-4"
+                        :current-page="pagination.currentPage"
+                        :last-page="pagination.lastPage"
+                        :total="pagination.total"
+                        @change="go"
+                    />
+                </div>
+                <aside class="space-y-4">
+                    <section
+                        v-if="adding"
+                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        aria-labelledby="add-supplier-title"
+                    >
+                        <h2
+                            id="add-supplier-title"
+                            class="text-[17px] font-semibold"
+                        >
+                            Add new seller
+                        </h2>
+                        <form class="space-y-4" @submit.prevent="save">
+                            <p class="font-semibold">Sold by</p>
+                            <div>
+                                <label
+                                    for="supplier-name"
+                                    class="mb-1 block text-sm font-medium"
+                                    >Company name</label
+                                ><input
+                                    id="supplier-name"
+                                    v-model="form.name"
+                                    required
+                                    maxlength="200"
+                                    placeholder="Company name"
+                                    class="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                /><InputError :message="form.errors.name" />
+                            </div>
+                            <div
+                                class="max-h-[45vh] space-y-4 overflow-y-auto rounded-lg border bg-muted/30 p-4"
+                            >
+                                <div
+                                    v-for="(contact, index) in form.contacts"
+                                    :key="index"
+                                    class="grid gap-3 sm:grid-cols-2"
+                                >
+                                    <div>
+                                        <label
+                                            :for="`pic-${index}`"
+                                            class="mb-1 block text-sm font-medium"
+                                            >PIC name</label
+                                        ><input
+                                            :id="`pic-${index}`"
+                                            v-model="contact.name"
+                                            maxlength="200"
+                                            placeholder="Name"
+                                            class="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                                        /><InputError
+                                            :message="
+                                                contactError(index, 'name')
+                                            "
+                                        />
+                                    </div>
+                                    <div>
+                                        <label
+                                            :for="`phone-${index}`"
+                                            class="mb-1 block text-sm font-medium"
+                                            >Phone number</label
+                                        >
+                                        <div class="flex gap-1">
+                                            <select
+                                                v-model="contact.country"
+                                                :aria-label="`Phone country ${index + 1}`"
+                                                class="h-10 w-24 min-w-0 rounded-md border bg-background px-1 text-sm"
+                                            >
+                                                <option
+                                                    v-for="country in countries"
+                                                    :key="country.code"
+                                                    :value="country.code"
+                                                >
+                                                    {{ country.label }}
+                                                </option></select
+                                            ><input
+                                                :id="`phone-${index}`"
+                                                v-model="contact.phone"
+                                                type="tel"
+                                                inputmode="tel"
+                                                maxlength="40"
+                                                placeholder="Phone number"
+                                                class="h-10 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
+                                            />
+                                        </div>
+                                        <InputError
+                                            :message="
+                                                contactError(index, 'phone') ||
+                                                contactError(index, 'country')
+                                            "
+                                        />
+                                    </div>
+                                </div>
                                 <Button
                                     type="button"
-                                    variant="ghost"
                                     size="sm"
-                                    disabled
-                                    :aria-label="`More actions for ${supplier.name}`"
-                                    title="More actions are not available yet"
-                                    >…</Button
-                                >
-                            </td>
-                        </tr>
-                        <tr v-if="!suppliers.length">
-                            <td
-                                colspan="5"
-                                class="px-4 py-10 text-center text-muted-foreground"
-                            >
-                                {{
-                                    q
-                                        ? 'No suppliers match your search.'
-                                        : 'No suppliers yet.'
-                                }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <CompactPagination
-                v-if="pagination.total > 0"
-                class="mt-4"
-                :current-page="pagination.currentPage"
-                :last-page="pagination.lastPage"
-                :total="pagination.total"
-                @change="go"
-            />
-        </section>
-        <Dialog v-model:open="adding"
-            ><DialogContent class="sm:max-w-[560px]"
-                ><DialogHeader class="border-b pb-4"
-                    ><DialogTitle class="text-center"
-                        >Add new seller</DialogTitle
-                    ><DialogDescription class="sr-only"
-                        >Add a supplier company and its contact
-                        persons.</DialogDescription
-                    ></DialogHeader
-                >
-                <form class="space-y-4" @submit.prevent="save">
-                    <p class="font-semibold">Sold by</p>
-                    <div>
-                        <label
-                            for="supplier-name"
-                            class="mb-1 block text-sm font-medium"
-                            >Company name</label
-                        ><input
-                            id="supplier-name"
-                            v-model="form.name"
-                            required
-                            maxlength="200"
-                            placeholder="Company name"
-                            class="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                        /><InputError :message="form.errors.name" />
-                    </div>
-                    <div
-                        class="max-h-[45vh] space-y-4 overflow-y-auto rounded-lg border bg-muted/30 p-4"
-                    >
-                        <div
-                            v-for="(contact, index) in form.contacts"
-                            :key="index"
-                            class="grid gap-3 sm:grid-cols-2"
-                        >
-                            <div>
-                                <label
-                                    :for="`pic-${index}`"
-                                    class="mb-1 block text-sm font-medium"
-                                    >PIC name</label
-                                ><input
-                                    :id="`pic-${index}`"
-                                    v-model="contact.name"
-                                    maxlength="200"
-                                    placeholder="Name"
-                                    class="h-10 w-full rounded-md border bg-background px-3 text-sm"
-                                /><InputError
-                                    :message="contactError(index, 'name')"
-                                />
-                            </div>
-                            <div>
-                                <label
-                                    :for="`phone-${index}`"
-                                    class="mb-1 block text-sm font-medium"
-                                    >Phone number</label
-                                >
-                                <div class="flex gap-1">
-                                    <select
-                                        v-model="contact.country"
-                                        :aria-label="`Phone country ${index + 1}`"
-                                        class="h-10 w-24 min-w-0 rounded-md border bg-background px-1 text-sm"
-                                    >
-                                        <option
-                                            v-for="country in countries"
-                                            :key="country.code"
-                                            :value="country.code"
-                                        >
-                                            {{ country.label }}
-                                        </option></select
-                                    ><input
-                                        :id="`phone-${index}`"
-                                        v-model="contact.phone"
-                                        type="tel"
-                                        inputmode="tel"
-                                        maxlength="40"
-                                        placeholder="Phone number"
-                                        class="h-10 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm"
-                                    />
-                                </div>
-                                <InputError
-                                    :message="
-                                        contactError(index, 'phone') ||
-                                        contactError(index, 'country')
+                                    :disabled="
+                                        form.contacts.length >= 20 ||
+                                        form.processing
                                     "
-                                />
+                                    @click="
+                                        form.contacts.push({
+                                            name: '',
+                                            phone: '',
+                                            country: 'MY',
+                                        })
+                                    "
+                                    >+ Add more</Button
+                                ><InputError :message="form.errors.contacts" />
                             </div>
-                        </div>
+                            <InputError :message="generalError" /><DialogFooter
+                                class="border-t pt-4"
+                                ><Button
+                                    type="button"
+                                    variant="ghost"
+                                    :disabled="form.processing"
+                                    @click="adding = false"
+                                    >Cancel</Button
+                                ><Button
+                                    type="submit"
+                                    :disabled="form.processing"
+                                    >{{
+                                        form.processing ? 'Saving…' : 'Save'
+                                    }}</Button
+                                ></DialogFooter
+                            >
+                        </form>
+                    </section>
+                    <section
+                        v-else-if="selected"
+                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        aria-labelledby="selected-supplier-title"
+                    >
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Sold by
+                        </p>
+                        <h2
+                            id="selected-supplier-title"
+                            class="text-[17px] font-semibold [overflow-wrap:anywhere]"
+                        >
+                            {{ selected.name }}
+                        </h2>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            {{ selected.active ? 'Active' : 'Archived' }} ·
+                            {{ selected.contacts.length }}
+                            {{
+                                selected.contacts.length === 1
+                                    ? 'contact'
+                                    : 'contacts'
+                            }}
+                        </p>
+                        <ul class="mt-3 grid gap-2">
+                            <li
+                                v-for="(contact, index) in selected.contacts"
+                                :key="index"
+                                class="rounded-[10px] bg-card-quiet px-3 py-2 text-sm"
+                            >
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >PIC name</span
+                                >
+                                {{ contact.name || '—' }}
+                                <span
+                                    class="mt-1 block text-xs text-muted-foreground"
+                                    >Phone number</span
+                                >
+                                <span class="tabular-nums">{{
+                                    contact.phone || '—'
+                                }}</span>
+                            </li>
+                        </ul>
                         <Button
                             type="button"
-                            size="sm"
-                            :disabled="
-                                form.contacts.length >= 20 || form.processing
-                            "
-                            @click="
-                                form.contacts.push({
-                                    name: '',
-                                    phone: '',
-                                    country: 'MY',
-                                })
-                            "
-                            >+ Add more</Button
-                        ><InputError :message="form.errors.contacts" />
-                    </div>
-                    <InputError :message="generalError" /><DialogFooter
-                        class="border-t pt-4"
-                        ><Button
-                            type="button"
-                            variant="ghost"
-                            :disabled="form.processing"
-                            @click="adding = false"
-                            >Cancel</Button
-                        ><Button type="submit" :disabled="form.processing">{{
-                            form.processing ? 'Saving…' : 'Save'
-                        }}</Button></DialogFooter
-                    >
-                </form></DialogContent
-            ></Dialog
-        >
+                            variant="outline"
+                            class="mt-4 min-h-11 lg:min-h-9"
+                            :disabled="busySupplier !== null"
+                            @click="toggle(selected)"
+                            >{{
+                                selected.active ? 'Archive' : 'Activate'
+                            }}</Button
+                        >
+                    </section>
+                </aside>
+            </div>
+        </section>
+        <OperationalConfirmDialog
+            :open="archiving !== null"
+            title="Archive this supplier?"
+            :description="`${archiving?.name ?? ''} will show as Archived. Nothing is deleted, and you can activate the supplier again.`"
+            confirm-label="Archive"
+            destructive
+            @update:open="
+                (value) => {
+                    if (!value) archiving = null;
+                }
+            "
+            @confirm="confirmArchive"
+        />
     </PageFrame>
 </template>
