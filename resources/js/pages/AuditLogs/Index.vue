@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -100,22 +100,18 @@ const selected = computed(
         null,
 );
 
-// The dot only repeats what the event name already says (word beside it): failures red, access and status changes amber.
+// The dot is grey unless the event name means something defined (a failure or refusal is red); the word beside it carries the meaning.
 const dotClass = (event: string) => {
+    // Grey unless the event means something defined: a refusal or failure is red.
     if (/(failed|denied|rejected|refused|void|revoked|locked)/.test(event)) {
         return 'bg-destructive';
     }
 
-    if (/(role|access|attached|detached|status|branch|password)/.test(event)) {
-        return 'bg-warning';
-    }
-
-    if (/(created|approved|accepted|finalised|issued|called)/.test(event)) {
-        return 'bg-success';
-    }
-
     return 'bg-muted-foreground';
 };
+const branchName = computed(
+    () => usePage().props.branchContext?.active?.name ?? null,
+);
 
 const formatTime = (value: string) =>
     new Intl.DateTimeFormat('en-MY', {
@@ -136,6 +132,13 @@ const formatTime = (value: string) =>
             </h1>
             <p class="text-[13px] text-muted-foreground">
                 Append-oriented security and administration history.
+            </p>
+            <p
+                v-if="branchName"
+                class="text-[12.5px] text-muted-foreground"
+                data-test="page-branch"
+            >
+                {{ branchName }}
             </p>
         </header>
         <div

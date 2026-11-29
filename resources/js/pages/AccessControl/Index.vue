@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, usePage } from '@inertiajs/vue3';
 import { ChevronDown, KeyRound } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import {
@@ -95,10 +95,24 @@ const activeAreas = computed(() => {
     return [...counts.entries()]
         .sort(([a], [b]) => a.localeCompare(b))
         .map(([key, count]) => ({
-            title: key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+            title: groupTitle(key),
             count,
         }));
 });
+const ACRONYMS: Record<string, string> = {
+    hr: 'HR',
+    qr: 'QR',
+    tv: 'TV',
+    mc: 'MC',
+    sop: 'SOP',
+};
+const groupTitle = (key: string) =>
+    ACRONYMS[key] ??
+    key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+const branchName = computed(
+    () => usePage().props.branchContext?.active?.name ?? null,
+);
 const groups = computed(() => {
     const byGroup = new Map<string, string[]>();
 
@@ -108,7 +122,7 @@ const groups = computed(() => {
     }
 
     return [...byGroup.entries()].map(([key, rows]) => ({
-        title: key.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()),
+        title: groupTitle(key),
         rows,
     }));
 });
@@ -125,6 +139,13 @@ const groups = computed(() => {
             </h1>
             <p class="text-[13px] text-muted-foreground">
                 Roles group permissions; permission scope remains explicit.
+            </p>
+            <p
+                v-if="branchName"
+                class="text-[12.5px] text-muted-foreground"
+                data-test="page-branch"
+            >
+                {{ branchName }}
             </p>
         </header>
 
@@ -168,9 +189,12 @@ const groups = computed(() => {
                         <span
                             class="block text-[12.5px] text-muted-foreground tabular-nums"
                         >
-                            {{ role.permissions.length }} permissions<template
-                                v-if="peopleOf(role.id) !== undefined"
-                            >
+                            {{ role.permissions.length }}
+                            {{
+                                role.permissions.length === 1
+                                    ? 'permission'
+                                    : 'permissions'
+                            }}<template v-if="peopleOf(role.id) !== undefined">
                                 · {{ peopleOf(role.id) }}
                                 {{
                                     peopleOf(role.id) === 1
@@ -393,9 +417,12 @@ const groups = computed(() => {
                                             >
                                                 <th
                                                     scope="row"
-                                                    class="min-w-60 px-4 py-2 font-mono text-[13px] font-normal text-foreground sm:px-5"
+                                                    class="px-4 py-2 font-mono text-[13px] font-normal text-foreground sm:px-5"
                                                 >
-                                                    {{ name }}
+                                                    <span
+                                                        class="block w-36 [overflow-wrap:anywhere] sm:w-auto sm:min-w-60"
+                                                        >{{ name }}</span
+                                                    >
                                                 </th>
                                                 <td
                                                     v-for="(
@@ -421,10 +448,11 @@ const groups = computed(() => {
                                                     ></span>
                                                     <span
                                                         v-else
-                                                        class="inline-block size-3 rounded-full border border-input"
+                                                        class="text-muted-foreground"
                                                         role="img"
                                                         aria-label="Does not hold this permission"
-                                                    ></span>
+                                                        >–</span
+                                                    >
                                                 </td>
                                             </tr>
                                         </template>
