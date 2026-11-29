@@ -457,7 +457,7 @@ const reload = () =>
             </ul>
         </section>
         <div
-            class="mb-4 inline-flex rounded-full bg-muted p-[3px]"
+            class="mb-4 inline-flex justify-self-start rounded-full bg-muted p-[3px]"
             role="group"
             aria-label="Details shown"
             data-testid="view-switch"
