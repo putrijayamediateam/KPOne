@@ -39,7 +39,7 @@ final class ClinicianCredentialService
             $users = $query->orderBy('id')->paginate(25, ['id', 'name', 'is_active'], 'page', $page);
             $profiles = ClinicianProfessionalProfile::query()->where('organisation_id', $actor->organisation_id)->whereIn('user_id', $users->pluck('id'))->get()->keyBy('user_id');
 
-            $history = $own ? collect() : $this->history($actor, $profiles->pluck('id')->all());
+            $history = $own ? collect() : $this->history($actor, array_values(array_map(intval(...), $profiles->pluck('id')->all())));
             $counts = $own ? null : $this->counts($actor);
 
             return ['branchId' => $branch->id, 'canManage' => ! $own, 'counts' => $counts, 'clinicians' => $users->map(function (User $user) use ($profiles, $history): array {
@@ -71,7 +71,7 @@ final class ClinicianCredentialService
         $names = User::query()->whereIn('id', $rows->pluck('actor_user_id')->filter()->unique())->pluck('name', 'id');
 
         return $rows->groupBy('subject_id')->map(fn ($group) => $group->take(5)->map(fn (AuditLog $row): array => [
-            'at' => $row->occurred_at?->utc()->toIso8601String(),
+            'at' => $row->occurred_at->utc()->toIso8601String(),
             'by' => $names[$row->actor_user_id] ?? 'Unknown',
             'fields' => array_values(array_intersect(['professional_name', 'mmc_number', 'verified'], (array) ($row->metadata['fields'] ?? []))),
             'version' => (int) ($row->metadata['record_version'] ?? 0),
