@@ -41,7 +41,8 @@ final class DispensaryDoctorCheckDirectory
         $cases = $query->orderBy('sent_for_check_at')->orderBy('id')->limit(self::LIMIT)
             ->with([
                 'visit:id,patient_id,visit_number,assigned_doctor_user_id', 'visit.patient:id,full_name,patient_number', 'visit.assignedDoctor:id,name',
-                'handoffs' => fn ($q) => $q->orderByDesc('attempt_number')->withCount([
+                // reorder(): the relation already sorts attempts ascending; the latest handoff must come first.
+                'handoffs' => fn ($q) => $q->reorder('attempt_number', 'desc')->withCount([
                     'items as given_count' => $given,
                     'items as controlled_count' => fn ($items) => $given($items)->whereHas('catalogueItem', fn ($m) => $m->where('is_controlled', true)),
                 ]),

@@ -8,11 +8,17 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryDoctorCheck;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
 use App\Domain\Clinical\Dispensary\Services\DispensaryDoctorCheckDirectory;
+use App\Domain\Clinical\Dispensary\Services\DispensaryHandoffService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Clinical\Dispensary\Services\DispensarySettingsService;
 use App\Domain\Clinical\Dispensary\Services\DoctorDispensaryAttentionService;
+use App\Domain\Clinical\Models\MedicineCatalogueItem;
+use App\Domain\Clinical\Models\TreatmentPlan;
+use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
+use App\Domain\Clinical\Services\TreatmentPlanService;
 use App\Domain\Organisation\Inventory\Models\InventoryBatch;
 use App\Domain\Organisation\Inventory\Models\InventoryStockBalance;
+use App\Domain\Organisation\Inventory\Models\MedicineCatalogueInventorySku;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\BranchDispensarySetting;
 use App\Domain\Queue\QueueNumberFormat;
@@ -435,6 +441,72 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
         $this->assertSame(0, $elsewhere['total']);
         $this->assertSame([], $elsewhere['rows']);
         $this->assertNull($elsewhere['longestWaitMinutes']);
+    }
+
+    public function test_cl3_the_counts_come_from_the_latest_handoff_and_skip_lines_not_given(): void
+    {
+        // Hand-checked example. Attempt 1: medicine A (not controlled) given; it would count 1 medicine, 0 controlled.
+        // The CA returns the case; the doctor re-sends A, B (controlled, same stock) and C. Attempt 2: A and B given,
+        // C removed by the CA (not dispensed), so the list must show 2 medicines, 1 controlled.
+        $f = $this->prepared();
+        $this->switchOn($f['visit']->branch);
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+        app(DispensaryService::class)->returnToDoctor($f['ca'], $f['case']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $f['case']->refresh()->lock_version]);
+
+        $doctor = $f['doctor'];
+        $extra = function (string $name, bool $controlled, bool $stocked) use ($doctor, $f): MedicineCatalogueItem {
+            $medicine = new MedicineCatalogueItem;
+            $medicine->forceFill([
+                'public_id' => (string) Str::uuid(), 'organisation_id' => $doctor->organisation_id, 'code' => 'SYN-MED-'.Str::upper(Str::random(8)),
+                'display_name' => $name, 'strength_text' => 'Synthetic strength', 'dosage_form' => 'Synthetic form', 'order_unit' => 'unit',
+                'authorisation_class' => MedicineCatalogueItem::AUTHORISATION_DOCTOR_REQUIRED, 'is_controlled' => $controlled,
+                'is_active' => true, 'created_by_user_id' => $doctor->id, 'updated_by_user_id' => $doctor->id,
+            ])->save();
+            if ($stocked) {
+                (new MedicineCatalogueInventorySku)->forceFill(['organisation_id' => $doctor->organisation_id, 'medicine_catalogue_item_id' => $medicine->id, 'inventory_sku_id' => $f['sku']->id, 'is_active' => true, 'approved_by_user_id' => $doctor->id, 'approved_at' => now()->utc()])->save();
+            }
+
+            return $medicine;
+        };
+        $b = $extra('Synthetic medicine B', true, true);
+        $c = $extra('Synthetic medicine C', false, false);
+        $line = fn (?string $orderId, MedicineCatalogueItem $m): array => [
+            'public_id' => $orderId, 'catalogue_public_id' => $m->public_id, 'quantity_ordered' => 1, 'dosage' => 'Synthetic dosage', 'frequency' => 'Synthetic frequency',
+            'duration' => null, 'route' => null, 'administration_instruction' => null, 'indication' => null, 'precaution' => null,
+        ];
+        $plan = TreatmentPlan::query()->whereKey($f['case']->refresh()->treatment_plan_id)->sole();
+        $orderA = TreatmentPlanMedicineOrder::query()->where('treatment_plan_id', $plan->id)->where('status', TreatmentPlanMedicineOrder::STATUS_ACTIVE)->sole();
+        $this->selectBranch($doctor, $f['visit']->branch);
+        $plan = app(TreatmentPlanService::class)->save($doctor, $f['visit']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => $plan->lock_version, 'services' => [], 'medicines' => [
+            [...$line($orderA->public_id, $f['medicine']), 'catalogue_public_id' => null, 'quantity_ordered' => 2], $line(null, $b), $line(null, $c),
+        ]]);
+        $case = app(DispensaryHandoffService::class)->send($doctor, $f['visit']->refresh(), ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => $plan->lock_version, 'service_deliveries' => []]);
+
+        $this->selectBranch($f['ca'], $f['visit']->branch);
+        $case = app(DispensaryService::class)->start($f['ca'], $case, ['expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->lock_version]);
+        $items = $case->handoffs()->where('status', DispensaryHandoff::STATUS_OPEN)->sole()->items()->get()->keyBy('medicine_catalogue_item_id');
+        $give = function (DispensaryItem $item, string $quantity) use ($f): void {
+            $case = $f['case']->refresh();
+            app(DispensaryService::class)->updateItem($f['ca'], $case, $item->refresh(), [
+                'expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->lock_version, 'item_lock_version' => $item->refresh()->lock_version,
+                'status' => 'dispensed', 'quantity_dispensed' => $quantity, 'reason' => null,
+                'allocations' => [['location_public_id' => $f['location']->public_id, 'sku_public_id' => $f['sku']->public_id, 'batch_public_id' => $f['batch']->public_id, 'quantity' => $quantity]],
+            ]);
+        };
+        $give($items[$f['medicine']->id], '2.000');
+        $give($items[$b->id], '1.000');
+        $case = $f['case']->refresh();
+        // The CA removes C: it stays on the handoff as not dispensed (reason ca_removed) and must not be counted.
+        app(DispensaryService::class)->removeItem($f['ca'], $case, $items[$c->id]->refresh(), [
+            'expected_branch_id' => $f['visit']->branch_id, 'case_lock_version' => $case->lock_version, 'item_lock_version' => $items[$c->id]->refresh()->lock_version,
+        ]);
+        $this->assertSame(DispensaryItem::STATUS_NOT_DISPENSED, $items[$c->id]->refresh()->status);
+        $this->sendCase($f);
+
+        $this->assertSame([1, 2], $f['case']->refresh()->handoffs()->pluck('attempt_number')->all());
+        $waiting = app(DispensaryDoctorCheckDirectory::class)->waiting($f['supervisor'], $f['visit']->branch);
+        $this->assertSame(2, $waiting['rows'][0]['medicineCount']);
+        $this->assertSame(1, $waiting['rows'][0]['controlledCount']);
     }
 
     public function test_the_switch_is_turned_on_by_the_director_or_the_branch_ca_supervisor_with_a_key_and_audit(): void
