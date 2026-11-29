@@ -16,7 +16,7 @@ Penyelia CA juga menggunakan langkah dalam [panduan Pembantu Klinik](./ca.md). B
 ## Terima penghantaran
 
 1. Pada “Inventory”, buka pesanan yang sedia diterima di bahagian “Purchase Orders & Receiving”. Jika pesanan yang betul tiada atau statusnya tidak membenarkan penerimaan, berhenti dan rujuk pengendali klinik.
-2. Buka “Split lots and delivery exceptions”. Masukkan “Delivery note or supplier invoice reference” yang sebenar.
+2. Buka “Split lots and exceptions”. Masukkan “Delivery note or supplier invoice reference” yang sebenar.
 3. Bagi setiap baris pesanan, tandakan “Include this order line”, masukkan “Physical quantity counted”, dan rekod setiap “Batch number”, “Real expiry date”, “Lot quantity” serta “Outcome”. Pilih “Add lot (maximum 20)” jika satu item mempunyai beberapa lot.
 4. Jumlah lot mesti sepadan dengan kuantiti fizikal. Tarikh luput sebenar diperlukan; jangan gunakan tarikh pengganti. Bagi penghantaran pendek, tandakan “Declared short delivery (requires approval)”.
 5. Untuk lot diterima sepenuhnya tanpa pengecualian, pilih “accepted” dan “Post receipt”.
@@ -196,7 +196,7 @@ Halaman ini untuk dibaca; tiada apa yang dipesan atau dihantar daripadanya.
 
 Bahagian penerimaan, pulangan kepada pembekal dan recall di sini mengikut tampilan Classic. Tampilan baharu menggunakan lembaran terima sendiri; nama butang di sana mungkin berbeza: [PERLU DISAHKAN].
 
-1. Pada “Split lots and delivery exceptions”, isi “Delivery note or supplier invoice reference”, tandakan “Include this order line” hanya untuk baris yang tiba, dan isi “Physical quantity counted”. Nyahtanda baris yang tidak tiba; baris yang ditanda mesti mempunyai kuantiti.
+1. Pada “Split lots and exceptions”, isi “Delivery note or supplier invoice reference”, tandakan “Include this order line” hanya untuk baris yang tiba, dan isi “Physical quantity counted”. Nyahtanda baris yang tidak tiba; baris yang ditanda mesti mempunyai kuantiti.
 2. Isi setiap lot: “Batch number”, “Real expiry date”, “Lot quantity” dan “Outcome” (“accepted”, “quarantined” atau “rejected”). Pilih “Add lot” untuk lot lain (contohnya 480 diterima dan 20 rosak).
 3. Untuk lot “quarantined” atau “rejected”, pilih sebab terkawal: “Damaged”, “Wrong item”, “Short expiry”, “Missing documentation” atau “Other approved reason”. Jika sebab tiada, skrin menyatakan “Accepted lots have no exception reason. Quarantined and rejected lots need a controlled reason.”
 4. Pilih “Request exception approval”. Pada “Delivery exceptions and corrections”, orang lain (CA Supervisor lain, Finance Officer atau Director) memilih “Load receiving reviews”, menyemak resit yang “Awaiting independent approval” dan memilih “Approve delivery exception”. Skrin menyatakan “Delivery exception approved. The original receiver may post the unchanged delivery.”
