@@ -36,12 +36,10 @@ const selected = computed(
         props.approvers[0] ??
         null,
 );
-const summary = (value: number | null, allowed: boolean) =>
-    !allowed
-        ? 'No approval permission'
-        : typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
-          ? myr(value)
-          : '—';
+const summary = (value: number | null) =>
+    typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+        ? myr(value)
+        : '—';
 // Below 1280 px the side panel sits under the list, so bring it into view when an approver is chosen.
 const chooseApprover = async (id: number) => {
     selectedId.value = id;
@@ -228,20 +226,26 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     </button>
                                 </td>
                                 <td class="py-3 pr-3 tabular-nums">
-                                    {{
-                                        summary(
-                                            row.panelLimitSen,
-                                            row.canPanelApprove,
-                                        )
-                                    }}
+                                    <template v-if="!row.canPanelApprove"
+                                        ><span class="max-lg:hidden"
+                                            >No approval permission</span
+                                        ><span class="lg:hidden"
+                                            >No permission</span
+                                        ></template
+                                    ><template v-else>{{
+                                        summary(row.panelLimitSen)
+                                    }}</template>
                                 </td>
                                 <td class="py-3 pr-3 tabular-nums">
-                                    {{
-                                        summary(
-                                            row.defermentLimitSen,
-                                            row.canDefermentApprove,
-                                        )
-                                    }}
+                                    <template v-if="!row.canDefermentApprove"
+                                        ><span class="max-lg:hidden"
+                                            >No approval permission</span
+                                        ><span class="lg:hidden"
+                                            >No permission</span
+                                        ></template
+                                    ><template v-else>{{
+                                        summary(row.defermentLimitSen)
+                                    }}</template>
                                 </td>
                             </tr>
                         </tbody>
