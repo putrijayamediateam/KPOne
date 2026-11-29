@@ -1041,6 +1041,10 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
 }
+.space-shell[data-classic-frame] .space-tile strong.is-word {
+    font-size: 1.0625rem;
+    line-height: 1.3;
+}
 .space-shell[data-classic-frame] a.space-tile:hover {
     background: var(--space-hover);
 }
