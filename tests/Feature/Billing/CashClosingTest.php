@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Billing;
 
+use App\Domain\DepartmentSpace\RoleHomeBranch;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Organisation;
 use App\Domain\Visit\Billing\Models\CashClosing;
@@ -11,6 +12,7 @@ use App\Domain\Visit\Billing\Models\PaymentMethod;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -276,6 +278,30 @@ class CashClosingTest extends ClinicalTestCase
     {
         return ['expected_branch_id' => $this->branch->id, 'business_date' => $this->day->toDateString(), 'counted_cash' => $counted,
             'variance_reason' => $reason, 'idempotency_key' => $key ?? (string) Str::uuid()];
+    }
+
+    public function test_the_my_day_money_card_reads_this_months_cash_difference_for_the_active_branch_only(): void
+    {
+        // Mid-month, so the counted day is always in the current month (never the UTC clock: BASELINE section 6 item 21).
+        Date::setTestNow(CarbonImmutable::now($this->branch->timezone)->startOfMonth()->addDays(14)->setTime(12, 0));
+        $this->day = CarbonImmutable::now($this->branch->timezone)->subDay()->startOfDay();
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->post(route('cash-closings.store'), $this->countInput('5.00', 'Synthetic note'))->assertSessionHasNoErrors();
+        $supervisor = $this->actor('ca_supervisor');
+        $this->selectBranch($supervisor);
+
+        $money = app(RoleHomeBranch::class)->money($supervisor);
+        $this->assertSame('RM 5.00 over', $money['cash']['text']);
+        $this->assertSame('over', $money['cash']['direction']);
+        $this->assertSame(1, $money['cash']['days']);
+        $this->assertSame('/cash-closings/month', $money['cash']['href']);
+        $this->assertSame(0, $money['reorder']['count']);
+        $this->assertNotNull($money['expiring']);
+
+        $this->selectBranch($this->actor('marketing'));
+        $this->assertNull(app(RoleHomeBranch::class)->money($this->actor('marketing')), 'no stock or cash permission, no card');
+        Date::setTestNow();
     }
 
     /** @return array<string, mixed> */

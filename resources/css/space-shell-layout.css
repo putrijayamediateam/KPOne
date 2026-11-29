@@ -1022,6 +1022,23 @@
 .space-shell[data-classic-frame] .space-tiles.is-fill {
     grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
+.space-shell[data-classic-frame] .space-tiles.is-fill.is-three {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+.space-shell[data-classic-frame] .space-tiles.is-three .space-tile {
+    padding: 12px 10px;
+    font-size: 13px;
+}
+.space-shell[data-classic-frame]
+    .space-tiles.is-three
+    .space-tile
+    .space-muted {
+    white-space: nowrap;
+}
+.space-shell[data-classic-frame] .space-tiles.is-three .space-tile strong {
+    font-size: 24px;
+}
 .space-shell[data-classic-frame] .space-tile {
     display: flex;
     flex-direction: column;
@@ -1324,6 +1341,9 @@
     }
     .space-shell[data-classic-frame] .space-main.is-day .day-hero {
         grid-column: span 2;
+        /* When My routine beside it is taller (suggestions), the hero fills the row instead of leaving a gap under it. */
+        align-self: stretch;
+        justify-content: center;
     }
     .space-shell[data-classic-frame]
         .space-main.is-day
