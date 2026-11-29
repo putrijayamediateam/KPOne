@@ -51,7 +51,11 @@ const compile = (path) => {
         exports: module.exports,
         require: (name) => {
             if (name === '@inertiajs/vue3') {
-                return { Head: stub(), Link: stub() };
+                return {
+                    Head: stub(),
+                    Link: stub(),
+                    router: { get: () => undefined },
+                };
             }
 
             if (name === '@lucide/vue') {
@@ -86,6 +90,18 @@ const compile = (path) => {
                 );
             }
 
+            if (name === '@/components/ui/date-field') {
+                return { DateField: stub() };
+            }
+
+            if (name === '@/components/ui/input') {
+                return { Input: stub() };
+            }
+
+            if (name === '@/components/ui/select') {
+                return { OperationalSelect: stub() };
+            }
+
             if (name === '@/components/ui/page-frame') {
                 return { PageFrame: stub() };
             }
@@ -104,7 +120,24 @@ const flat = (html) =>
         .replace(/&quot;/g, '"')
         .replace(/\s+/g, ' ');
 const render = async (page, props) =>
-    flat(await renderToString(createSSRApp({ render: () => h(page, props) })));
+    flat(
+        await renderToString(
+            createSSRApp({
+                render: () =>
+                    h(page, {
+                        filters: {
+                            from: null,
+                            to: null,
+                            event: null,
+                            actor: null,
+                            branch: null,
+                        },
+                        branchOptions: [],
+                        ...props,
+                    }),
+            }),
+        ),
+    );
 const logs = {
     total: 51,
     prev_page_url: '/audit-logs?page=1',
