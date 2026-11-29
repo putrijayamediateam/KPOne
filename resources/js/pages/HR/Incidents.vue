@@ -1,9 +1,10 @@
 <script setup lang="ts">
 // HR-10d /hr/incidents: report a workplace incident (every human role) and, for the Director and HR Manager, open
 // reports, patient-care reports for clinical review, and closed reports. Lists carry no description or note text.
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { X } from '@lucide/vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
+import OpenReport from '@/components/hr/incidents/OpenReport.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -31,6 +32,7 @@ const {
     failure,
     tabs,
     selectTab,
+    openReport,
     rows,
     tone,
     chooser,
@@ -45,7 +47,7 @@ const {
 
 <template>
     <Head title="Incidents" />
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 lg:p-6">
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <PageHeader
             eyebrow="KPOne HR"
             title="Incidents"
@@ -85,57 +87,72 @@ const {
                     : 'Reports appear here as staff send them.'
             "
         />
-        <ul
+        <div
             v-else
-            class="divide-y rounded-xl border bg-card"
-            data-test="incident-list"
+            class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
         >
-            <li
-                v-for="r in rows"
-                :key="r.id"
-                class="flex flex-wrap items-center justify-between gap-3 p-4"
-                data-test="incident-row"
+            <ul
+                class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                data-test="incident-list"
+                aria-label="Reports"
             >
-                <div class="min-w-0">
-                    <p class="flex flex-wrap items-center gap-2 font-medium">
-                        <span>{{ r.categoryLabel }}</span>
-                        <StatusBadge
-                            :status="r.status"
-                            :label="r.statusLabel"
-                            :tone="tone(r.status)"
-                        />
-                        <StatusBadge
-                            v-if="r.needsClinicalReview"
-                            status="clinical"
-                            label="Needs clinical review"
-                            tone="danger"
-                        />
-                        <StatusBadge
-                            v-if="r.directorOnly"
-                            status="director-only"
-                            label="Director only"
-                            tone="neutral"
-                        />
-                    </p>
-                    <p class="text-sm text-muted-foreground">
-                        {{ r.branch }} · {{ r.occurredAt
-                        }}<template v-if="r.reporter">
-                            · reported by {{ r.reporter }}</template
-                        ><template v-if="r.own && incidents.tab !== 'mine'">
-                            · your own report</template
-                        >
-                    </p>
-                </div>
-                <Button as-child variant="outline" class="max-lg:min-h-11">
-                    <Link :href="`/hr/incidents/${r.id}`"
-                        >Open<span class="sr-only">
-                            {{ r.categoryLabel }} report from
-                            {{ r.occurredAt }}</span
-                        ></Link
+                <li v-for="r in rows" :key="r.id" data-test="incident-row">
+                    <button
+                        type="button"
+                        class="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-[10px] px-3 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            incidents.open?.id === r.id ? 'bg-primary/10' : ''
+                        "
+                        :aria-pressed="incidents.open?.id === r.id"
+                        :aria-label="`Open ${r.categoryLabel} report from ${r.occurredAt}`"
+                        @click="openReport(r.id)"
                     >
-                </Button>
-            </li>
-        </ul>
+                        <span
+                            class="flex flex-wrap items-center gap-2 text-sm font-medium"
+                        >
+                            <span>{{ r.categoryLabel }}</span>
+                            <StatusBadge
+                                :status="r.status"
+                                :label="r.statusLabel"
+                                :tone="tone(r.status)"
+                            />
+                            <StatusBadge
+                                v-if="r.needsClinicalReview"
+                                status="clinical"
+                                label="Needs clinical review"
+                                tone="danger"
+                            />
+                            <StatusBadge
+                                v-if="r.directorOnly"
+                                status="director-only"
+                                label="Director only"
+                                tone="neutral"
+                            />
+                        </span>
+                        <span class="text-[12.5px] text-muted-foreground">
+                            {{ r.branch }} · {{ r.occurredAt
+                            }}<template v-if="r.reporter">
+                                · reported by {{ r.reporter }}</template
+                            ><template v-if="r.own && incidents.tab !== 'mine'">
+                                · your own report</template
+                            >
+                        </span>
+                    </button>
+                </li>
+            </ul>
+            <OpenReport
+                v-if="incidents.open"
+                :report="incidents.open"
+                :tone="tone(incidents.open.status)"
+            />
+            <p
+                v-else
+                class="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground"
+                data-test="incident-open-hint"
+            >
+                Choose a report to read it here.
+            </p>
+        </div>
 
         <Sheet v-model:open="form.open">
             <SheetContent

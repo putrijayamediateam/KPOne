@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // HR-10c /hr/discipline: restricted discipline cases (Director, HR Manager). The list carries no allegation or note;
 // those are shown only on the case page, after the view is recorded. KPOne never ends employment or changes an account.
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
+import OpenCase from '@/components/hr/discipline/OpenCase.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,7 @@ const {
     failure,
     tabs,
     selectTab,
+    openCase,
     form,
     startCase,
     submit,
@@ -38,11 +40,11 @@ const {
 
 <template>
     <Head title="Discipline" />
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-4 p-4 lg:p-6">
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <PageHeader
             eyebrow="KPOne HR"
             title="Discipline"
-            description="Restricted cases: the allegation, show-cause letters, the staff member's reply and one outcome. Cases never show on the staff file, the dashboard or any export. KPOne never ends employment or changes an account."
+            description="Restricted cases: the allegation, show-cause letters, the staff member's reply and one outcome."
         >
             <template #actions>
                 <Button
@@ -53,6 +55,10 @@ const {
                 >
             </template>
         </PageHeader>
+        <p class="max-w-prose text-sm text-muted-foreground">
+            Cases never show on the staff file, the dashboard or any export.
+            KPOne never ends employment or changes an account.
+        </p>
         <SyntheticNote />
         <ErrorState v-if="failure && !form.open" :message="failure" />
 
@@ -73,45 +79,66 @@ const {
             "
             description="Cases about you, or about someone only a Director may handle, are not listed here."
         />
-        <ul
+        <div
             v-else
-            class="divide-y rounded-xl border bg-card"
-            data-test="case-list"
+            class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
         >
-            <li
-                v-for="c in discipline.cases"
-                :key="c.id"
-                class="flex flex-wrap items-center justify-between gap-3 p-4"
-                data-test="case-row"
+            <ul
+                class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                data-test="case-list"
+                aria-label="Cases"
             >
-                <div class="min-w-0">
-                    <p class="flex flex-wrap items-center gap-2 font-medium">
-                        <span class="break-words">{{ c.person }}</span>
-                        <StatusBadge
-                            :status="c.status"
-                            :label="c.status === 'open' ? 'Open' : 'Closed'"
-                            :tone="c.status === 'open' ? 'warning' : 'neutral'"
-                        />
-                    </p>
-                    <p class="text-sm text-muted-foreground">
-                        Happened {{ c.incidentOn }} · opened {{ c.openedOn }} ·
-                        {{
-                            c.entries === 1 ? '1 entry' : `${c.entries} entries`
-                        }}
-                        <template v-if="c.outcome">
-                            · {{ c.outcome }}, {{ c.closedOn }}</template
-                        >
-                    </p>
-                </div>
-                <Button as-child variant="outline" class="max-lg:min-h-11">
-                    <Link :href="`/hr/discipline/${c.id}`"
-                        >Open<span class="sr-only">
-                            case about {{ c.person }}</span
-                        ></Link
+                <li
+                    v-for="c in discipline.cases"
+                    :key="c.id"
+                    data-test="case-row"
+                >
+                    <button
+                        type="button"
+                        class="flex min-h-14 w-full flex-col items-start gap-0.5 rounded-[10px] px-3 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            discipline.open?.id === c.id ? 'bg-primary/10' : ''
+                        "
+                        :aria-pressed="discipline.open?.id === c.id"
+                        :aria-label="`Open the case about ${c.person}`"
+                        @click="openCase(c.id)"
                     >
-                </Button>
-            </li>
-        </ul>
+                        <span
+                            class="flex flex-wrap items-center gap-2 text-sm font-medium"
+                        >
+                            <span class="break-words">{{ c.person }}</span>
+                            <StatusBadge
+                                :status="c.status"
+                                :label="c.status === 'open' ? 'Open' : 'Closed'"
+                                :tone="
+                                    c.status === 'open' ? 'warning' : 'neutral'
+                                "
+                            />
+                        </span>
+                        <span class="text-[12.5px] text-muted-foreground">
+                            Happened {{ c.incidentOn }} · opened
+                            {{ c.openedOn }} ·
+                            {{
+                                c.entries === 1
+                                    ? '1 entry'
+                                    : `${c.entries} entries`
+                            }}
+                            <template v-if="c.outcome">
+                                · {{ c.outcome }}, {{ c.closedOn }}</template
+                            >
+                        </span>
+                    </button>
+                </li>
+            </ul>
+            <OpenCase v-if="discipline.open" :report="discipline.open" />
+            <p
+                v-else
+                class="rounded-xl border border-dashed bg-card p-6 text-sm text-muted-foreground"
+                data-test="case-open-hint"
+            >
+                Choose a case to read it here.
+            </p>
+        </div>
 
         <Sheet v-model:open="form.open">
             <SheetContent

@@ -100,7 +100,8 @@ class InvoiceAdjustmentReportingTest extends BillingTestCase
         $method->forceFill(['organisation_id' => $visit->organisation_id, 'code' => 'cash', 'name' => 'Synthetic cash'])->save();
         $this->selectBranch($ca);
         $payment = app(PaymentService::class)->add($ca, $visit, $invoice->refresh(), ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->lock_version, 'amount_sen' => 2000, 'method' => 'cash', 'idempotency_key' => (string) Str::uuid()]);
-        $report = app(ClinicInsightsReportService::class)->report($ca, 'payments', 'all', '2026-10-16', '2026-10-16', null)['report'];
+        // INS-BM-7 (approved 28 Nov 2026): a CA is a branch-only account, so it asks for its own branch, not 'all'; the one-branch fixture's figures are the same.
+        $report = app(ClinicInsightsReportService::class)->report($ca, 'payments', $visit->branch->code, '2026-10-16', '2026-10-16', null)['report'];
         $this->assertSame(9000, $report['summary']['selfPaySalesSen']);
         $this->assertSame(2000, $report['summary']['receivedSen']);
         $this->assertSame(7000, $report['summary']['outstandingSen']);

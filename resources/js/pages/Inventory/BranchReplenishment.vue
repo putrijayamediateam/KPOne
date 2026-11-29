@@ -13,7 +13,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
-import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { trimQuantity } from '@/lib/supplier-terms';
 
@@ -201,19 +200,43 @@ const generalError = computed(
 <template>
     <Head title="Stock other branches need" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
+        class="grid w-full min-w-0 content-start items-start gap-x-4 gap-y-3.5 px-4 py-4 text-sm lg:grid-cols-[minmax(0,1fr)_320px] lg:px-5 [&>*]:min-w-0 [&>*]:lg:col-start-1"
+        data-testid="replenishment-layout"
     >
-        <ActionLink
-            href="/inventory"
-            variant="ghost"
-            class="-ml-3 min-h-11 self-start"
-            ><ArrowLeft class="size-4" aria-hidden="true" />
-            Inventory</ActionLink
+        <header
+            class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border pb-3 lg:col-span-2"
         >
-        <PageHeader
-            title="Stock other branches need"
-            :description="`${suggestions.branchName} · Other branches at or below their reorder level, and stock this branch can spare. Nothing is sent from this page.`"
-        />
+            <ActionLink
+                href="/inventory"
+                variant="ghost"
+                class="-ml-3 min-h-11 text-[13px] text-muted-foreground"
+                ><ArrowLeft class="size-4" aria-hidden="true" />
+                Inventory</ActionLink
+            >
+            <span aria-hidden="true" class="text-muted-foreground">/</span>
+            <span class="text-[13px] font-semibold"
+                >Stock other branches need</span
+            >
+            <Button
+                v-if="suggestions.canRequest && suggestions.rows.length"
+                type="button"
+                class="ms-auto min-h-11 w-full sm:w-auto lg:min-h-9"
+                :disabled="!ticked.length || !onePair"
+                data-testid="replenishment-request-these"
+                @click="requestThese"
+                >Request these</Button
+            >
+        </header>
+        <div>
+            <h1 class="text-[26px] font-semibold tracking-tight">
+                Stock other branches need
+            </h1>
+            <p class="text-[13px] text-muted-foreground">
+                {{
+                    `${suggestions.branchName} · Other branches at or below their reorder level, and stock this branch can spare. Nothing is sent from this page.`
+                }}
+            </p>
+        </div>
         <p
             class="rounded-xl bg-card-quiet p-4 text-sm"
             data-testid="replenishment-method"
@@ -225,7 +248,7 @@ const generalError = computed(
         </p>
 
         <form
-            class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="flex flex-wrap items-end gap-3"
             role="search"
             @submit.prevent="visit()"
         >
@@ -239,12 +262,16 @@ const generalError = computed(
             >
         </form>
 
-        <div
+        <aside
             v-if="suggestions.canRequest && suggestions.rows.length"
-            class="flex flex-wrap items-center gap-3 rounded-xl border bg-card p-4 shadow-card"
+            class="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-card lg:col-start-2! lg:row-span-5 lg:row-start-2"
             data-testid="replenishment-request-bar"
+            aria-label="New stock request"
         >
-            <p class="min-w-0 flex-1 text-sm">
+            <h2 class="text-[17px] font-semibold tracking-tight">
+                New stock request
+            </h2>
+            <p class="min-w-0 text-sm">
                 <template v-if="!ticked.length"
                     >Tick suggestions to send them in a stock request.</template
                 >
@@ -261,31 +288,43 @@ const generalError = computed(
                     time.</template
                 >
             </p>
-            <Button
-                type="button"
-                class="min-h-11 w-full sm:w-auto lg:min-h-9"
-                :disabled="!ticked.length || !onePair"
-                data-testid="replenishment-request-these"
-                @click="requestThese"
-                >Request these</Button
+            <ul
+                v-if="tickedRows.length"
+                class="flex flex-col divide-y divide-border"
             >
-        </div>
+                <li
+                    v-for="row in tickedRows"
+                    :key="`ticked-${row.key}`"
+                    class="flex min-h-11 items-center justify-between gap-3 py-1.5"
+                >
+                    <span class="min-w-0 break-words"
+                        >{{ row.skuCode }} · {{ row.itemName }}</span
+                    >
+                    <span
+                        class="font-semibold whitespace-nowrap tabular-nums"
+                        >{{
+                            quantity(row.suggestedQuantity, row.stockUnit)
+                        }}</span
+                    >
+                </li>
+            </ul>
+        </aside>
 
         <p
             v-if="suggestions.rows.length === 0"
-            class="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
+            class="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
         >
             No other branch needs stock this branch can spare.
         </p>
         <ul
             v-else
-            class="divide-y overflow-hidden rounded-xl border bg-card shadow-card"
+            class="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-card"
             aria-label="Stock other branches need"
         >
             <li
                 v-for="row in suggestions.rows"
                 :key="row.key"
-                class="space-y-3 p-4 sm:p-5"
+                class="space-y-3 px-4 py-3.5"
             >
                 <div class="flex flex-wrap items-start justify-between gap-2">
                     <component
@@ -311,13 +350,24 @@ const generalError = computed(
                             </span>
                         </span>
                     </component>
-                    <div class="sm:text-right">
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Suggested to send
-                        </p>
-                        <p class="font-semibold tabular-nums">
-                            {{ quantity(row.suggestedQuantity, row.stockUnit) }}
-                        </p>
+                    <div class="flex items-center gap-4 sm:text-right">
+                        <span
+                            class="rounded-lg bg-muted px-2 py-0.5 text-[12.5px] font-semibold"
+                            >{{ row.to.branch }}</span
+                        >
+                        <div>
+                            <p class="text-lg font-semibold tabular-nums">
+                                {{
+                                    quantity(
+                                        row.suggestedQuantity,
+                                        row.stockUnit,
+                                    )
+                                }}
+                            </p>
+                            <p class="text-[12.5px] text-muted-foreground">
+                                Suggested to send
+                            </p>
+                        </div>
                     </div>
                 </div>
                 <div class="grid gap-3 text-sm md:grid-cols-2">

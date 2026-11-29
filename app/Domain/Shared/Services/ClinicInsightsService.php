@@ -10,6 +10,8 @@ use Illuminate\Support\Facades\DB;
 
 class ClinicInsightsService
 {
+    public function __construct(private InsightsBranchScope $scope) {}
+
     /** @return list<array{code: string, name: string}> */
     public function todayBranches(User $actor): array
     {
@@ -29,6 +31,8 @@ class ClinicInsightsService
     /** @return array<string, mixed> */
     public function today(User $actor, string $branchCode = 'all'): array
     {
+        // INS-BM-7: the service's own branch guard (a branch-only person: one assigned branch, never "all").
+        $this->scope->enforceServiceScope($actor, $branchCode);
         $branches = Branch::query()
             ->where('organisation_id', $actor->organisation_id)
             ->where('is_active', true)

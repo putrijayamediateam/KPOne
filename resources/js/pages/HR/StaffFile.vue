@@ -2,6 +2,7 @@
 // HR-4a /hr/records/{worker}: one staff file with Employment, Personal and Bank tabs (Documents and Checklist arrive with
 // HR-4b). Sensitive values arrive masked; only Show (audited) releases one. HR-PLAN 11.2, 11.3 and 11.6.
 import { Head, Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import WorkPermitWarnings from '@/components/hr/credentials/WorkPermitWarnings.vue';
 import ChecklistTab from '@/components/hr/records/ChecklistTab.vue';
 import DocumentList from '@/components/hr/records/DocumentList.vue';
@@ -31,6 +32,16 @@ import { useStaffFilePage } from '@/composables/hr/useStaffFilePage';
 import type { StaffFilePageProps } from '@/composables/hr/useStaffFilePage';
 
 const props = defineProps<StaffFilePageProps>();
+
+// Layout only: the two letters in the avatar circle.
+const initials = computed(() =>
+    props.file.worker.name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? '')
+        .join(''),
+);
 
 const {
     errors,
@@ -78,34 +89,66 @@ const {
 
 <template>
     <Head :title="`${w.name} · Staff file`" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
+    <div
+        class="mx-auto flex w-full max-w-[1500px] flex-col gap-4 px-4 py-4 md:px-5"
+    >
         <div class="flex flex-col gap-2">
             <Link
                 href="/hr/records?tab=files"
                 class="min-h-11 content-center self-start text-sm text-muted-foreground underline-offset-4 hover:underline lg:min-h-0"
                 >← Staff files</Link
             >
-            <div class="flex flex-wrap items-center gap-2">
-                <h1 class="text-xl font-semibold text-balance">{{ w.name }}</h1>
-                <span class="text-sm text-muted-foreground">{{ w.role }}</span>
-                <StatusBadge
-                    :status="w.status"
-                    :label="w.statusLabel"
-                    :tone="statusTone(w.status)"
-                />
-                <StatusBadge
-                    v-if="w.kind === 'locum'"
-                    status="locum"
-                    :label="
-                        file.signIn?.state === 'linked'
-                            ? file.signIn.role === 'locum_doctor'
-                                ? 'Locum doctor with a KPOne sign-in'
-                                : 'Locum with a KPOne sign-in'
-                            : 'Locum, no KPOne sign-in'
-                    "
-                    tone="neutral"
-                />
-            </div>
+            <section
+                class="rounded-xl border bg-card"
+                aria-label="Staff file"
+                data-test="file-card"
+            >
+                <div
+                    class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 md:px-5 md:pt-5"
+                >
+                    <span
+                        class="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold"
+                        aria-hidden="true"
+                        >{{ initials }}</span
+                    >
+                    <div class="min-w-0 flex-1">
+                        <h1 class="text-xl font-semibold text-balance">
+                            {{ w.name }}
+                        </h1>
+                        <span class="text-sm text-muted-foreground">{{
+                            w.role
+                        }}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <StatusBadge
+                            :status="w.status"
+                            :label="w.statusLabel"
+                            :tone="statusTone(w.status)"
+                        />
+                        <StatusBadge
+                            v-if="w.kind === 'locum'"
+                            status="locum"
+                            :label="
+                                file.signIn?.state === 'linked'
+                                    ? file.signIn.role === 'locum_doctor'
+                                        ? 'Locum doctor with a KPOne sign-in'
+                                        : 'Locum with a KPOne sign-in'
+                                    : 'Locum, no KPOne sign-in'
+                            "
+                            tone="neutral"
+                        />
+                    </div>
+                </div>
+                <div class="px-4 pt-3 pb-3 md:px-5">
+                    <OperationalTabs
+                        :model-value="file.tab"
+                        :tabs="tabs"
+                        label="Staff file sections"
+                        class="min-w-0 max-lg:[&>button]:h-11"
+                        @update:model-value="selectTab"
+                    />
+                </div>
+            </section>
             <SyntheticNote />
             <WorkPermitWarnings
                 :items="file.workPermits.map((line) => ({ line }))"
@@ -146,14 +189,6 @@ const {
                 </li>
             </ul>
         </div>
-
-        <OperationalTabs
-            :model-value="file.tab"
-            :tabs="tabs"
-            label="Staff file sections"
-            class="min-w-0 max-lg:[&>button]:h-11"
-            @update:model-value="selectTab"
-        />
 
         <ErrorState
             v-if="

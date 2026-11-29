@@ -71,7 +71,32 @@ final class WebsitePeopleService
         $revision = DB::table('website_content_revisions')->where('item_id', $item->id)->orderByDesc('id')->first();
         $content = $revision ? json_decode($revision->content, true, 512, JSON_THROW_ON_ERROR) : [];
 
-        return ['publicId' => $item->public_id, 'slug' => $item->slug, 'lockVersion' => $item->lock_version, 'archived' => $item->archived_at !== null, 'title' => $content['display_name'] ?? $content['title'] ?? 'Incomplete draft', 'branchIds' => DB::table('website_content_item_branches')->where('item_id', $item->id)->orderBy('branch_id')->pluck('branch_id')->all()];
+        return ['publicId' => $item->public_id, 'slug' => $item->slug, 'lockVersion' => $item->lock_version, 'archived' => $item->archived_at !== null, 'title' => $content['display_name'] ?? $content['title'] ?? 'Incomplete draft', 'branchIds' => DB::table('website_content_item_branches')->where('item_id', $item->id)->orderBy('branch_id')->pluck('branch_id')->all(), 'languages' => $this->languages($item)];
+    }
+
+    /**
+     * Per-language completeness shown on list rows (read-only; same missing-field rule as the editor).
+     *
+     * @return array<string,array{number:int,complete:bool}>
+     */
+    private function languages(\stdClass $item): array
+    {
+        $latest = DB::table('website_content_revisions')->where('item_id', $item->id)->orderByDesc('id')->get()->unique('language');
+        $result = [];
+        foreach (['en', 'bm'] as $language) {
+            $row = $latest->firstWhere('language', $language);
+            if ($row === null) {
+                $result[$language] = ['number' => 0, 'complete' => false];
+
+                continue;
+            }
+            $content = json_decode($row->content, true, 512, JSON_THROW_ON_ERROR);
+            $branches = $content['_branch_ids'] ?? [];
+            unset($content['_branch_ids']);
+            $result[$language] = ['number' => (int) $row->revision_number, 'complete' => WebsitePeopleFields::missing($item->type, $content) === []];
+        }
+
+        return $result;
     }
 
     /** @return array<string,mixed> */

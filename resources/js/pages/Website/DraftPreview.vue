@@ -31,7 +31,10 @@ defineProps<{ revision: Revision }>();
                     <dt class="text-xs font-medium text-muted-foreground">
                         {{ label }}
                     </dt>
-                    <dd class="whitespace-pre-wrap">
+                    <dd
+                        class="whitespace-pre-wrap"
+                        :class="key === 'map_url' ? 'break-all' : ''"
+                    >
                         {{ revision.content[key] }}
                     </dd>
                 </div>

@@ -69,79 +69,87 @@ const {
                 You always see these in KPOne. Choose a channel to also get them
                 there. Nothing is on unless you turn it on.
             </p>
-            <article
-                v-for="c in messages.my"
-                :key="c.channel"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
-                :data-test="`my-channel-${c.channel}`"
+            <div
+                class="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start"
             >
-                <div class="min-w-0">
-                    <h3 class="font-semibold">{{ c.label }}</h3>
-                    <p class="text-sm break-words text-muted-foreground">
-                        <template v-if="!c.connected">{{
-                            c.notConnected
-                        }}</template>
-                        <template v-else-if="c.address"
-                            >To {{ c.address }}, the address you sign in
-                            with.</template
-                        >
-                        <template v-if="c.connected && !c.switchedOn">
-                            HR has not switched this channel on yet, so nothing
-                            is sent for now.</template
-                        >
-                    </p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <StatusBadge
-                        v-if="!c.connected"
-                        status="not_connected"
-                        label="Not connected"
-                        tone="neutral"
-                    />
-                    <StatusBadge
-                        v-else
-                        :status="c.optedIn ? 'on' : 'off'"
-                        :label="c.optedIn ? 'On' : 'Off'"
-                        :tone="c.optedIn ? 'success' : 'neutral'"
-                    />
-                    <!-- A channel that is not connected has no button: there is nothing to choose (Daniel, HR-14). -->
-                    <Button
-                        v-if="c.optedIn"
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        :disabled="choosing.processing"
-                        :aria-label="`Turn off ${c.label} messages`"
-                        :data-test="`my-off-${c.channel}`"
-                        @click="choose(c, false)"
-                        >Turn off</Button
+                <div class="flex min-w-0 flex-col gap-3">
+                    <article
+                        v-for="c in messages.my"
+                        :key="c.channel"
+                        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
+                        :data-test="`my-channel-${c.channel}`"
                     >
-                    <Button
-                        v-else-if="c.connected"
-                        class="max-lg:min-h-11"
-                        :disabled="choosing.processing"
-                        :aria-label="`Turn on ${c.label} messages`"
-                        :data-test="`my-on-${c.channel}`"
-                        @click="choose(c, true)"
-                        >Turn on</Button
-                    >
+                        <div class="min-w-0">
+                            <h3 class="font-semibold">{{ c.label }}</h3>
+                            <p
+                                class="text-sm break-words text-muted-foreground"
+                            >
+                                <template v-if="!c.connected">{{
+                                    c.notConnected
+                                }}</template>
+                                <template v-else-if="c.address"
+                                    >To {{ c.address }}, the address you sign in
+                                    with.</template
+                                >
+                                <template v-if="c.connected && !c.switchedOn">
+                                    HR has not switched this channel on yet, so
+                                    nothing is sent for now.</template
+                                >
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <StatusBadge
+                                v-if="!c.connected"
+                                status="not_connected"
+                                label="Not connected"
+                                tone="neutral"
+                            />
+                            <StatusBadge
+                                v-else
+                                :status="c.optedIn ? 'on' : 'off'"
+                                :label="c.optedIn ? 'On' : 'Off'"
+                                :tone="c.optedIn ? 'success' : 'neutral'"
+                            />
+                            <!-- A channel that is not connected has no button: there is nothing to choose (Daniel, HR-14). -->
+                            <Button
+                                v-if="c.optedIn"
+                                variant="outline"
+                                class="max-lg:min-h-11"
+                                :disabled="choosing.processing"
+                                :aria-label="`Turn off ${c.label} messages`"
+                                :data-test="`my-off-${c.channel}`"
+                                @click="choose(c, false)"
+                                >Turn off</Button
+                            >
+                            <Button
+                                v-else-if="c.connected"
+                                class="max-lg:min-h-11"
+                                :disabled="choosing.processing"
+                                :aria-label="`Turn on ${c.label} messages`"
+                                :data-test="`my-on-${c.channel}`"
+                                @click="choose(c, true)"
+                                >Turn on</Button
+                            >
+                        </div>
+                    </article>
                 </div>
-            </article>
-            <section
-                class="flex flex-col gap-2 rounded-xl border bg-card p-4"
-                aria-labelledby="what-sent-title"
-            >
-                <h3 id="what-sent-title" class="font-semibold">
-                    What you would get
-                </h3>
-                <ul class="flex flex-col gap-1.5 text-sm">
-                    <li v-for="t in messages.templates" :key="t.code">
-                        <span class="font-medium">{{ t.label }}:</span>
-                        <span class="text-muted-foreground">
-                            "{{ t.example }}"</span
-                        >
-                    </li>
-                </ul>
-            </section>
+                <section
+                    class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                    aria-labelledby="what-sent-title"
+                >
+                    <h3 id="what-sent-title" class="font-semibold">
+                        What you would get
+                    </h3>
+                    <ul class="flex flex-col gap-1.5 text-sm">
+                        <li v-for="t in messages.templates" :key="t.code">
+                            <span class="font-medium">{{ t.label }}:</span>
+                            <span class="text-muted-foreground">
+                                "{{ t.example }}"</span
+                            >
+                        </li>
+                    </ul>
+                </section>
+            </div>
         </section>
 
         <!-- Settings -->

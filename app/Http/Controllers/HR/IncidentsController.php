@@ -18,7 +18,14 @@ class IncidentsController extends Controller
 {
     public function index(Request $request, IncidentsPageService $pages): Response
     {
-        return Inertia::render('HR/Incidents', ['incidents' => $pages->page($request->user(), $request->only(['tab']))]);
+        try {
+            $props = $pages->page($request->user(), $request->only(['tab', 'open']));
+        } catch (AuthorizationException) {
+            $this->denied($request);
+            abort(403);
+        }
+
+        return Inertia::render('HR/Incidents', ['incidents' => $props]);
     }
 
     /** One report: the reporter's own view, or a manager's (recorded before it is shown). */

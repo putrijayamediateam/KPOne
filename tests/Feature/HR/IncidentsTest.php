@@ -284,6 +284,67 @@ class IncidentsTest extends VisitTestCase
      * @param  list<UploadedFile>  $photos
      * @return TestResponse<Response>
      */
+    public function test_the_open_report_beside_the_list_is_the_same_read_as_the_report_page(): void
+    {
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->report()->assertSessionHasNoErrors();
+        $incident = (string) DB::table('hr_incidents')->value('public_id');
+        $viewed = fn (): int => DB::table('audit_logs')->where('event', 'hr.incidents.viewed')->count();
+
+        // The reporter opens their own report beside their list: the status view, nothing recorded, no manager fields.
+        $this->get(route('hr.incidents.index', ['tab' => 'mine', 'open' => $incident]))->assertOk()->assertInertia(fn (Assert $page) => $page->component('HR/Incidents')
+            ->where('incidents.open.id', $incident)->where('incidents.open.manager', false)->where('incidents.open.description', self::TEXT)
+            ->missing('incidents.open.notes')->missing('incidents.open.actions')->missing('incidents.open.outcome'));
+        $this->assertSame(0, $viewed());
+
+        // A list without an id reads and records nothing; a malformed id is ignored, not an error.
+        $this->selectBranch($this->hr);
+        $this->get(route('hr.incidents.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('incidents.open', null));
+        $this->get(route('hr.incidents.index', ['open' => 'not-a-uuid']))->assertOk()->assertInertia(fn (Assert $page) => $page->where('incidents.open', null));
+        $this->assertSame(0, $viewed());
+
+        // A manager's open beside the list is the report page's own read: the same payload, recorded once, before it is shown.
+        $shown = null;
+        $this->get(route('hr.incidents.show', $incident))->assertOk()->assertInertia(function (Assert $page) use (&$shown) {
+            $shown = $page->toArray()['props']['incident'];
+        });
+        $this->assertSame(1, $viewed());
+        $opened = null;
+        $this->get(route('hr.incidents.index', ['open' => $incident]))->assertOk()->assertInertia(function (Assert $page) use (&$opened) {
+            $opened = $page->toArray()['props']['incidents']['open'];
+        });
+        $this->assertSame(2, $viewed()); // one more row for the one open, none for the list itself
+        $this->assertSame($shown, $opened);
+        $this->assertTrue($opened['manager']);
+        $this->assertSame(self::TEXT, $opened['description']);
+
+        // Someone who may not open it is refused exactly as the report page refuses, and nothing about it is returned.
+        $this->selectBranch($this->actor('ca'));
+        $this->get(route('hr.incidents.index', ['open' => $incident]))->assertForbidden();
+        $this->assertSame(2, $viewed());
+        $unknown = (string) Str::uuid(); // an unknown id gets exactly the answer the report page gives
+        $this->get(route('hr.incidents.show', $unknown))->assertNotFound();
+        $this->get(route('hr.incidents.index', ['open' => $unknown]))->assertNotFound();
+    }
+
+    public function test_a_director_only_report_cannot_be_opened_beside_the_list_by_the_hr_manager(): void
+    {
+        $reporter = $this->actor('ca');
+        $this->selectBranch($reporter);
+        $this->report(['category' => 'staff_conduct', 'director_only' => '1'])->assertSessionHasNoErrors();
+        $incident = (string) DB::table('hr_incidents')->value('public_id');
+
+        $this->selectBranch($this->hr);
+        $this->get(route('hr.incidents.index', ['open' => $incident]))->assertNotFound(); // as /hr/incidents/{id}
+        $this->assertSame(0, DB::table('audit_logs')->where('event', 'hr.incidents.viewed')->count());
+
+        $this->selectBranch($this->actor('director'));
+        $this->get(route('hr.incidents.index', ['open' => $incident]))->assertOk()->assertInertia(fn (Assert $page) => $page->where('incidents.open.directorOnly', true)
+            ->where('incidents.open.manager', true));
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'hr.incidents.viewed')->count());
+    }
+
     private function report(array $overrides = [], array $photos = []): TestResponse
     {
         return $this->post(route('hr.incidents.store'), ['branch_id' => (string) $this->branch->code, 'occurred_on' => '2026-11-10', 'occurred_time' => '08:30',

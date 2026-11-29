@@ -19,7 +19,14 @@ class DisciplineController extends Controller
 {
     public function index(Request $request, DisciplinePageService $pages): Response
     {
-        return Inertia::render('HR/Discipline', ['discipline' => $pages->page($request->user(), $request->only(['tab']))]);
+        try {
+            $props = $pages->page($request->user(), $request->only(['tab', 'open']));
+        } catch (AuthorizationException) {
+            $this->denied($request);
+            abort(403);
+        }
+
+        return Inertia::render('HR/Discipline', ['discipline' => $props]);
     }
 
     /** One case. The view is recorded before the allegation or any note is read. */

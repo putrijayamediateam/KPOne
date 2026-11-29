@@ -7,8 +7,10 @@ use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Dispensary\Models\DispensaryHandoff;
 use App\Domain\Clinical\Dispensary\Models\DispensaryItem;
 use App\Domain\Clinical\Dispensary\Services\DispensaryHandoffService;
+use App\Domain\Clinical\Dispensary\Services\DispensaryListService;
 use App\Domain\Clinical\Dispensary\Services\DispensaryService;
 use App\Domain\Clinical\Models\MedicineCatalogueItem;
+use App\Domain\Clinical\Models\PatientAllergyProfile;
 use App\Domain\Clinical\Models\TreatmentPlan;
 use App\Domain\Clinical\Models\TreatmentPlanMedicineOrder;
 use App\Domain\Clinical\Services\TreatmentPlanService;
@@ -123,6 +125,76 @@ class DispensaryListTest extends ClinicalTestCase
         $this->actingAs($f['ca'])->get(route('dispensary.labels', $f['case']))->assertOk();
         $this->selectBranch($f['doctor'], $f['visit']->branch);
         $this->actingAs($f['doctor'])->get(route('dispensary.labels', $f['case']))->assertOk();
+    }
+
+    public function test_cl3_type_and_doctor_filters_narrow_the_rows_and_each_row_carries_its_details(): void
+    {
+        // Two prepared consultation cases at the branch, each with its own doctor (one line: 2 × unit, no known allergies).
+        $first = $this->prepared();
+        $second = $this->prepared();
+        $this->assertNotSame($first['doctor']->id, $second['doctor']->id);
+        $ca = $first['ca'];
+
+        $this->listAs($ca)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('list.rows', 2)
+            ->where('list.type', '')->where('list.doctor', '')
+            ->where('list.doctors', collect([$first['doctor'], $second['doctor']])->sortBy('name')->values()
+                ->map(fn ($d) => ['id' => (string) $d->id, 'name' => $d->name])->all())
+            ->where('list.rows.0.details.allergyStatus', 'no_known_allergies')
+            ->where('list.rows.0.details.allergies', [])
+            ->where('list.rows.0.details.items', [['name' => 'Synthetic medicine Synthetic strength', 'quantity' => '2', 'unit' => 'unit']]));
+
+        // Doctor: only the first doctor's case; the tab counts stay whole.
+        $this->listAs($ca, ['doctor' => (string) $first['doctor']->id])->assertInertia(fn (Assert $page) => $page
+            ->has('list.rows', 1)
+            ->where('list.rows.0.publicId', $first['case']->public_id)
+            ->where('list.doctor', (string) $first['doctor']->id)
+            ->where('list.counts.prepare', 2));
+
+        // A doctor who has no case on this tab (or at this branch) is ignored, not trusted.
+        $elsewhere = $this->doctor();
+        $this->listAs($ca, ['doctor' => (string) $elsewhere->id])->assertInertia(fn (Assert $page) => $page
+            ->has('list.rows', 2)->where('list.doctor', ''));
+
+        // A doctor id that is not a number, and a doctor whose only case is on another tab (Done), are ignored too.
+        $this->listAs($ca, ['doctor' => 'abc'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 2)->where('list.doctor', ''));
+        $done = $this->prepared();
+        $this->completeCase($done);
+        $this->listAs($ca, ['doctor' => (string) $done['doctor']->id])->assertInertia(fn (Assert $page) => $page
+            ->has('list.rows', 2)->where('list.doctor', '')
+            ->where('list.doctors', fn ($doctors) => ! collect($doctors)->contains('id', (string) $done['doctor']->id)));
+
+        // Type: both are consultation cases; Medicine only shows none, an unknown type is ignored.
+        $this->listAs($ca, ['type' => 'consultation'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 2)->where('list.type', 'consultation'));
+        $this->listAs($ca, ['type' => 'otc'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 0)->where('list.counts.prepare', 2));
+        $this->listAs($ca, ['type' => 'nonsense'])->assertInertia(fn (Assert $page) => $page->has('list.rows', 2)->where('list.type', ''));
+    }
+
+    public function test_cl3_row_details_show_the_patients_active_allergen_names(): void
+    {
+        $f = $this->prepared();
+        $profile = PatientAllergyProfile::query()->where('patient_id', $f['visit']->patient_id)->sole();
+        // Synthetic state (test only): an active and an entered-in-error allergy on the same profile; only the active
+        // one is listed, as on the case page.
+        DB::table('patient_allergy_profiles')->where('id', $profile->id)->update(['status' => PatientAllergyProfile::STATUS_HAS_ALLERGIES]);
+        $base = ['organisation_id' => $f['visit']->organisation_id, 'patient_allergy_profile_id' => $profile->id, 'recorded_at' => now(), 'recorded_by_user_id' => $f['doctor']->id, 'updated_by_user_id' => $f['doctor']->id, 'created_at' => now(), 'updated_at' => now()];
+        DB::table('patient_allergy_records')->insert([...$base, 'public_id' => (string) Str::uuid(), 'allergen_text' => 'Synthetic allergen A', 'status' => 'active']);
+        DB::table('patient_allergy_records')->insert([...$base, 'public_id' => (string) Str::uuid(), 'allergen_text' => 'Synthetic allergen B', 'status' => 'entered_in_error', 'entered_in_error_at' => now(), 'entered_in_error_by_user_id' => $f['doctor']->id]);
+
+        $this->listAs($f['ca'])->assertInertia(fn (Assert $page) => $page
+            ->where('list.rows.0.details.allergyStatus', PatientAllergyProfile::STATUS_HAS_ALLERGIES)
+            ->where('list.rows.0.details.allergies', ['Synthetic allergen A']));
+    }
+
+    public function test_cl3_item_quantities_drop_trailing_zeros_only(): void
+    {
+        // Hand-checked: exact decimal:3 quantities read as people write them; null stays null.
+        $quantity = new \ReflectionMethod(DispensaryListService::class, 'quantity');
+        $service = app(DispensaryListService::class);
+        foreach (['2.000' => '2', '2.500' => '2.5', '0.250' => '0.25', '10.000' => '10', '120.000' => '120'] as $in => $out) {
+            $this->assertSame($out, $quantity->invoke($service, $in), $in);
+        }
+        $this->assertNull($quantity->invoke($service, null));
     }
 
     public function test_each_case_sits_in_one_tab_with_the_counts(): void

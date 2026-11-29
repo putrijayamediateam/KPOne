@@ -3,6 +3,8 @@ import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
+import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type { Asset } from '@/types/website';
 const props = defineProps<{
     library: {
@@ -19,6 +21,18 @@ defineOptions({
     },
 });
 const blocked = ref(false);
+const filter = ref<'all' | 'active' | 'retired'>('all');
+const shown = computed(() =>
+    props.library.assets.filter(
+        (asset) =>
+            filter.value === 'all' ||
+            (filter.value === 'retired') === asset.retired,
+    ),
+);
+const count = (kind: 'all' | 'active' | 'retired') =>
+    props.library.assets.filter(
+        (asset) => kind === 'all' || (kind === 'retired') === asset.retired,
+    ).length;
 const fileInput = ref<HTMLInputElement | null>(null);
 const values = () => ({
     expected_branch_id: props.library.branchId,
@@ -106,7 +120,14 @@ const inputClass =
         <PageHeader
             title="Media library"
             description="Private website media only. Nothing is public yet."
-        />
+        >
+            <template v-if="!blocked" #actions>
+                <Button as="a" href="#website-media-form" variant="outline"
+                    >Go to upload</Button
+                >
+            </template>
+        </PageHeader>
+        <WebsiteSectionNav current="media" />
         <p v-if="blocked" role="status">
             Branch changed. Loaded assets and upload drafts cleared. Reload to
             continue.
@@ -119,91 +140,59 @@ const inputClass =
             >
                 <p v-for="error in errors" :key="error">{{ error }}</p>
             </div>
-            <form
-                class="grid min-w-0 gap-4 rounded-[14px] border bg-card p-5 md:grid-cols-2"
-                @submit.prevent="upload"
-            >
-                <h2 class="font-semibold md:col-span-2">
-                    Upload a sanitised image
-                </h2>
-                <p class="text-sm text-muted-foreground md:col-span-2">
-                    JPG, PNG or still WebP only. Maximum 5 MB,
-                    {{ library.limits.dimension }} pixels per side and 12
-                    million pixels. The image is decoded and re-encoded without
-                    metadata; the original is not kept.
-                </p>
-                <label class="min-w-0 text-sm md:col-span-2"
-                    >Image<input
-                        ref="fileInput"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        :class="inputClass"
-                        @change="
-                            form.image =
-                                ($event.target as HTMLInputElement)
-                                    .files?.[0] ?? null
-                        "
-                /></label>
-                <label class="min-w-0 text-sm"
-                    >Alt text · EN (required, max 200)<input
-                        v-model="form.alt_en"
-                        maxlength="200"
-                        required
-                        :class="inputClass"
-                /></label>
-                <label class="min-w-0 text-sm"
-                    >Alt text · BM (required, max 200)<input
-                        v-model="form.alt_bm"
-                        maxlength="200"
-                        required
-                        :class="inputClass"
-                /></label>
-                <label class="min-w-0 text-sm md:col-span-2"
-                    >Rights reference (required, max 200)<input
-                        v-model="form.rights_reference"
-                        maxlength="200"
-                        required
-                        :class="inputClass"
-                /></label>
-                <label class="flex items-center gap-2 text-sm md:col-span-2"
-                    ><input
-                        v-model="form.identifiable_person"
-                        type="checkbox"
-                    />This image includes an identifiable person</label
-                >
-                <label class="min-w-0 text-sm md:col-span-2"
-                    >Consent reference (max 200; required for an identifiable
-                    person)<input
-                        v-model="form.consent_reference"
-                        maxlength="200"
-                        :required="form.identifiable_person"
-                        :class="inputClass"
-                /></label>
-                <div>
-                    <Button
-                        type="submit"
-                        :disabled="form.processing || !form.image"
-                        >Upload private image</Button
-                    >
-                </div>
-            </form>
             <p class="text-sm text-muted-foreground">
                 Retiring an asset prevents new attachments. Existing draft
                 revisions keep their image. There is no hard-delete action.
             </p>
+            <p
+                v-if="!library.assets.length"
+                class="rounded-[14px] border bg-card p-6 text-sm text-muted-foreground"
+            >
+                No images yet. Upload one below; it stays private.
+            </p>
+            <div
+                v-if="library.assets.length"
+                class="inline-flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-1"
+                role="group"
+                aria-label="Show images"
+            >
+                <Button
+                    v-for="[kind, text] in [
+                        ['all', 'All'],
+                        ['active', 'Active'],
+                        ['retired', 'Retired'],
+                    ] as const"
+                    :key="kind"
+                    type="button"
+                    size="sm"
+                    :variant="filter === kind ? 'outline' : 'ghost'"
+                    :class="
+                        filter === kind
+                            ? 'border-transparent bg-card shadow-card'
+                            : ''
+                    "
+                    :aria-pressed="filter === kind"
+                    @click="filter = kind"
+                    >{{ text }} {{ count(kind) }}</Button
+                >
+            </div>
             <div class="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
                 <article
-                    v-for="asset in library.assets"
+                    v-for="asset in shown"
                     :key="asset.publicId"
                     class="min-w-0 space-y-3 rounded-[14px] border bg-card p-4"
                 >
                     <img
                         :src="`/website/media/${asset.publicId}/image`"
                         :alt="asset.altEn"
-                        class="h-40 w-full rounded bg-muted object-contain"
+                        class="aspect-[4/3] w-full rounded-[10px] bg-card-quiet object-contain"
                     />
                     <p v-if="asset.retired" class="font-semibold">
-                        Retired · cannot be attached
+                        <StatusBadge
+                            status="retired"
+                            tone="neutral"
+                            label="Retired · cannot be attached"
+                        />
                     </p>
                     <dl
                         class="space-y-2 text-sm [overflow-wrap:anywhere] break-words"
@@ -250,6 +239,84 @@ const inputClass =
                     >
                 </article>
             </div>
+            <form
+                id="website-media-form"
+                class="grid min-w-0 gap-4 rounded-[14px] border bg-card p-5 md:grid-cols-2"
+                @submit.prevent="upload"
+            >
+                <h2 class="font-semibold md:col-span-2">
+                    Upload a sanitised image
+                </h2>
+                <p class="text-sm text-muted-foreground md:col-span-2">
+                    JPG, PNG or still WebP only. Maximum 5 MB,
+                    {{ library.limits.dimension }} pixels per side and 12
+                    million pixels. The image is decoded and re-encoded without
+                    metadata; the original is not kept.
+                </p>
+                <label class="min-w-0 text-sm md:col-span-2"
+                    >Image<input
+                        ref="fileInput"
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        :class="[
+                            inputClass,
+                            'file:mr-3 file:rounded-full file:border-0 file:bg-muted file:px-3 file:py-1 file:text-sm file:font-medium file:text-foreground',
+                        ]"
+                        @change="
+                            form.image =
+                                ($event.target as HTMLInputElement)
+                                    .files?.[0] ?? null
+                        "
+                /></label>
+                <label class="min-w-0 text-sm"
+                    >Alt text · EN (required, max 200)<input
+                        v-model="form.alt_en"
+                        maxlength="200"
+                        required
+                        :class="inputClass"
+                /></label>
+                <label class="min-w-0 text-sm"
+                    >Alt text · BM (required, max 200)<input
+                        v-model="form.alt_bm"
+                        maxlength="200"
+                        required
+                        :class="inputClass"
+                /></label>
+                <label class="min-w-0 text-sm md:col-span-2"
+                    >Rights reference (required, max 200)<input
+                        v-model="form.rights_reference"
+                        maxlength="200"
+                        required
+                        :class="inputClass"
+                /></label>
+                <label class="flex items-center gap-2 text-sm md:col-span-2"
+                    ><input
+                        v-model="form.identifiable_person"
+                        type="checkbox"
+                    />This image includes an identifiable person</label
+                >
+                <label class="min-w-0 text-sm md:col-span-2"
+                    >Consent reference (max 200; required for an identifiable
+                    person)<input
+                        v-model="form.consent_reference"
+                        maxlength="200"
+                        :required="form.identifiable_person"
+                        :class="inputClass"
+                /></label>
+                <div class="flex flex-wrap items-center gap-3 md:col-span-2">
+                    <Button
+                        type="submit"
+                        :disabled="form.processing || !form.image"
+                        >Upload private image</Button
+                    >
+                    <p
+                        v-if="!form.image"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        Choose an image and fill the required fields.
+                    </p>
+                </div>
+            </form>
             <nav v-if="library.pages > 1" class="flex flex-wrap gap-3 text-sm">
                 <Link
                     v-if="library.page > 1"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ArrowLeft } from '@lucide/vue';
+import { ArrowLeft, ChevronDown } from '@lucide/vue';
 import { ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
@@ -111,6 +111,10 @@ const submitCreate = () => {
 };
 
 const editing = ref<string | null>(null);
+// CL3 (demo layout): Add a price list row opens on demand; the rows are one list with the demo's four columns.
+const addOpen = ref(false);
+const rowGrid =
+    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 sm:grid-cols-[minmax(170px,1.5fr)_minmax(140px,1.1fr)_minmax(150px,1.2fr)_minmax(130px,1fr)_96px]';
 const edit = useForm({
     ...blank(),
     lock_version: 1,
@@ -193,9 +197,24 @@ const submitEdit = (row: Row) => {
             class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
         >
             <h2 id="add-terms-heading" class="text-[15px] font-semibold">
-                Add a price list row
+                <button
+                    type="button"
+                    class="flex min-h-11 w-full cursor-pointer items-center gap-2 text-left focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :aria-expanded="addOpen"
+                    aria-controls="add-terms-form"
+                    @click="addOpen = !addOpen"
+                >
+                    Add a price list row
+                    <ChevronDown
+                        class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform"
+                        :class="addOpen ? 'rotate-180' : ''"
+                        aria-hidden="true"
+                    />
+                </button>
             </h2>
             <form
+                v-show="addOpen"
+                id="add-terms-form"
                 class="grid gap-3 sm:grid-cols-2"
                 @submit.prevent="submitCreate"
             >
@@ -326,90 +345,104 @@ const submitEdit = (row: Row) => {
         <p v-if="terms.rows.length === 0" class="text-sm text-muted-foreground">
             No price list rows yet.
         </p>
-        <ul v-else class="space-y-3" aria-label="Price list rows">
+        <ul
+            v-else
+            class="divide-y overflow-hidden rounded-[14px] border bg-card shadow-card"
+            aria-label="Price list rows"
+        >
+            <li
+                class="hidden border-b px-5 py-2.5 text-[11.5px] font-medium text-muted-foreground sm:grid"
+                :class="rowGrid"
+                aria-hidden="true"
+            >
+                <span>Item · SKU</span><span>Supplier</span
+                ><span>{{
+                    terms.canSeeCost ? 'Pack · price for one pack' : 'Pack'
+                }}</span
+                ><span>Lead time · minimum order</span><span></span>
+            </li>
             <li
                 v-for="row in terms.rows"
                 :key="row.publicId"
-                class="space-y-2 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+                class="min-h-[50px] gap-y-1.5 px-4 py-2 sm:px-5"
+                :class="rowGrid"
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
+                <template v-if="editing !== row.publicId">
                     <div class="min-w-0">
                         <p class="font-medium break-words">
-                            {{ row.skuCode }} · {{ row.itemName }}
+                            {{ row.itemName }}
                         </p>
-                        <p class="text-sm text-muted-foreground">
-                            {{ row.supplier }}
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ row.skuCode }}
                             <span
                                 v-if="row.preferred"
-                                class="ml-1 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium"
+                                class="ml-1 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium text-foreground"
                                 >Preferred</span
                             >
                             <span
                                 v-if="!row.active"
-                                class="ml-1 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium"
+                                class="ml-1 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium text-foreground"
                                 >Inactive</span
                             >
                         </p>
+                        <p
+                            class="text-[12.5px] text-muted-foreground sm:hidden"
+                        >
+                            {{ row.supplier }}
+                        </p>
                     </div>
-                    <Button
-                        v-if="terms.canManage && editing !== row.publicId"
-                        variant="outline"
-                        class="h-11 lg:h-9"
-                        :aria-label="`Edit ${row.skuCode} from ${row.supplier}`"
-                        @click="startEdit(row)"
-                        >Edit</Button
+                    <p class="hidden min-w-0 text-[13px] break-words sm:block">
+                        {{ row.supplier }}
+                    </p>
+                    <p
+                        class="min-w-0 text-[13px] max-sm:col-start-1 max-sm:row-start-2"
                     >
-                </div>
-                <dl
-                    v-if="editing !== row.publicId"
-                    class="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-4"
-                >
-                    <div>
-                        <dt class="text-muted-foreground">Pack</dt>
-                        <dd>
-                            {{
-                                packLabel(
-                                    row.packDescription,
-                                    row.packQuantity,
-                                    row.stockUnit,
-                                )
-                            }}
-                        </dd>
-                    </div>
-                    <div v-if="terms.canSeeCost">
-                        <dt class="text-muted-foreground">
-                            Price for one pack
-                        </dt>
-                        <dd class="tabular-nums">
-                            {{
+                        {{
+                            packLabel(
+                                row.packDescription,
+                                row.packQuantity,
+                                row.stockUnit,
+                            )
+                        }}
+                        <span
+                            v-if="terms.canSeeCost"
+                            class="block text-[12.5px] text-muted-foreground tabular-nums"
+                            >{{
                                 row.packPriceSen === null ||
                                 row.packPriceSen === undefined
                                     ? 'Not recorded'
                                     : `RM ${formatRinggit(row.packPriceSen)}`
-                            }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-muted-foreground">Lead time</dt>
-                        <dd>
-                            {{ row.leadTimeDays }}
-                            {{ row.leadTimeDays === 1 ? 'day' : 'days' }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-muted-foreground">Minimum order</dt>
-                        <dd>
-                            {{
+                            }}</span
+                        >
+                    </p>
+                    <p class="min-w-0 text-[13px] max-sm:col-start-1">
+                        {{ row.leadTimeDays }}
+                        {{ row.leadTimeDays === 1 ? 'day' : 'days' }}
+                        <span
+                            class="block text-[12.5px] text-muted-foreground"
+                            >{{
                                 row.minimumOrderPacks === null
                                     ? 'None'
                                     : `${row.minimumOrderPacks} ${row.minimumOrderPacks === 1 ? 'pack' : 'packs'}`
-                            }}
-                        </dd>
+                            }}</span
+                        >
+                    </p>
+                    <div
+                        class="flex justify-end max-sm:col-start-2 max-sm:row-start-1"
+                    >
+                        <Button
+                            v-if="terms.canManage"
+                            variant="outline"
+                            class="h-11 lg:h-9"
+                            :aria-label="`Edit ${row.skuCode} from ${row.supplier}`"
+                            @click="startEdit(row)"
+                            >Edit</Button
+                        >
                     </div>
-                </dl>
+                </template>
                 <form
                     v-else
-                    class="grid gap-3 sm:grid-cols-2"
+                    class="col-span-full grid gap-3 py-2 sm:grid-cols-2"
                     @submit.prevent="submitEdit(row)"
                 >
                     <label class="grid min-w-0 gap-1 text-sm"

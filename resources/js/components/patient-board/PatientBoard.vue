@@ -454,7 +454,11 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 "
                                 class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-normal"
                                 :class="statusClass(row.statusTone)"
-                                >{{ row.statusLabel }}</span
+                                ><span
+                                    v-if="row.statusTone === 'held'"
+                                    aria-hidden="true"
+                                    class="mr-1.5 inline-block size-1.5 shrink-0 self-center rounded-full bg-current"
+                                />{{ row.statusLabel }}</span
                             >
                             <span
                                 v-if="row.priority === 'urgent'"

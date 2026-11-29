@@ -55,7 +55,7 @@ test('the run card shows each kind with its own word and the change in words, ne
     // Overtime-only cards keep their G2a words; a mixed card says "changed".
     assert.match(
         source,
-        /v-if="lateOnlyOvertime">Late overtime[\s\S]*?v-else>Late changes[\s\S]*?Approved after this run was locked[\s\S]*?Changed after this run was locked/,
+        /v-if="lateOnlyOvertime"\s*>Late overtime[\s\S]*?v-else\s*>Late changes[\s\S]*?Approved after this run was locked[\s\S]*?Changed after this run was locked/,
     );
     // Each row: a neutral dot-plus-word chip and the change in days or hours, in the table and the cards.
     assert.match(
@@ -83,7 +83,7 @@ test('the run card shows each kind with its own word and the change in words, ne
         /post\(`late\/\$\{item\.itemId\}\/remove`, \{ kind: item\.kind \}\)/,
     );
     // Daniel: no blank "Decided on" cell.
-    assert.match(source, /item\.approvedAt \? on\(item\.approvedAt\) : '—'/);
+    assert.match(source, /item\.approvedAt\s*\?\s*on\(item\.approvedAt\)\s*:\s*'—'/);
     // Suresh m1: runs that did not record paid hours say corrections cannot be checked.
     assert.match(
         source,

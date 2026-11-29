@@ -16,7 +16,7 @@ test('Classic Branches keeps its props and the link to each branch', () => {
         'timezone: string;',
         'isActive: boolean;',
         'selectedBranchId: number | null;',
-        ':href="`/branches/${branch.id}`"',
+        ':href="`/branches/${current.id}`"',
         'View authorised branch →',
     ]) {
         assert.ok(

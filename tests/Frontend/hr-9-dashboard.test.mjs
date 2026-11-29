@@ -84,7 +84,10 @@ test('leave shows only "On leave" or "half day" and nothing about type or reason
 
 test('late and missing-clock figures stay hidden until attendance settings are saved, and each section needs its own permission', () => {
     assert.match(page, /v-if="dashboard\.attendanceSettingsSaved"/);
-    assert.match(page, /stay\s+hidden until\s+HR saves attendance settings/);
+    assert.match(
+        page,
+        /stay\s+hidden\s+until\s+HR\s+saves\s+attendance\s+settings/,
+    );
     assert.match(
         service,
         /'roster' => \$actor->can\(RosterPermissions::MANAGE\)/,

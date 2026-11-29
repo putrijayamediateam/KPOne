@@ -743,13 +743,15 @@ onBeforeUnmount(() => {
             </section>
 
             <section
-                class="hidden min-h-0 min-w-0 flex-col gap-4 lg:flex"
+                class="hidden min-h-0 min-w-0 gap-4 lg:flex lg:flex-row"
                 aria-label="Clinic information"
             >
                 <div
                     v-if="videoUrl"
-                    class="aspect-video w-full shrink-0 overflow-hidden rounded-[28px] bg-black"
-                    :class="posters.length === 0 ? 'flex-1' : ''"
+                    class="order-2 min-h-0 overflow-hidden rounded-[28px] bg-black"
+                    :class="
+                        posters.length === 0 ? 'flex-1' : 'w-[38%] shrink-0'
+                    "
                 >
                     <iframe
                         :src="videoUrl"
@@ -762,7 +764,7 @@ onBeforeUnmount(() => {
                 </div>
                 <div
                     v-if="poster"
-                    class="flex min-h-0 flex-1 items-center justify-center overflow-hidden rounded-[28px]"
+                    class="order-1 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[28px]"
                     :class="
                         theme === 'dark'
                             ? 'bg-zinc-900'

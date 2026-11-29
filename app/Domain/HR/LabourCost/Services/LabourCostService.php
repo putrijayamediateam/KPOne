@@ -40,12 +40,43 @@ final class LabourCostService
         $requested = is_string($query['month'] ?? null) ? $query['month'] : '';
         $month = $months->first(fn (CarbonImmutable $m): bool => $m->format('Y-m') === $requested) ?? $thisMonth;
 
+        $current = $this->forMonth($organisationId, $month);
+
         return [
             'month' => $month->format('Y-m'),
             'monthLabel' => $month->format('F Y'),
             'months' => $months->map(fn (CarbonImmutable $m): array => ['value' => $m->format('Y-m'), 'label' => $m->format('F Y')])->values()->all(),
-            ...$this->forMonth($organisationId, $month),
+            ...$current,
+            'trend' => $this->trend($organisationId, $month, $current),
         ];
+    }
+
+    /**
+     * The clinic total for the month and the two before it, oldest first, each worked out by `forMonth` and so under the
+     * same suppression rules (a month shows a total only when its own total shows). A month with no approved pay run and
+     * no paid locum month is "none", never RM 0.00; one the rules withhold is "hidden".
+     *
+     * @param  array<string, mixed>  $selected  `forMonth` for the selected month
+     * @return list<array{month: string, label: string, state: string, total: ?string}>
+     */
+    private function trend(int $organisationId, CarbonImmutable $month, array $selected): array
+    {
+        $trend = [];
+        foreach ([2, 1, 0] as $back) {
+            $m = $month->subMonths($back);
+            $figures = $back === 0 ? $selected : $this->forMonth($organisationId, $m);
+            /** @var array{total: ?string}|null $clinic */
+            $clinic = $figures['total'];
+            $total = $clinic['total'] ?? null;
+            $state = match (true) {
+                $total !== null => 'shown',
+                $clinic !== null || (bool) $figures['totalHidden'] => 'hidden',
+                default => 'none',
+            };
+            $trend[] = ['month' => $m->format('Y-m'), 'label' => $m->format('M Y'), 'state' => $state, 'total' => $total];
+        }
+
+        return $trend;
     }
 
     /** @return array<string, mixed> */
