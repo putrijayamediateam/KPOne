@@ -183,7 +183,7 @@ const pick = (invoice: Invoice) => {
     recordOpen.value = false;
 };
 const lineGrid =
-    'grid grid-cols-[minmax(180px,1.6fr)_70px_70px_70px_96px_96px_minmax(140px,1fr)] gap-x-2.5';
+    'grid grid-cols-[minmax(110px,1.1fr)_52px_56px_56px_84px_84px_minmax(170px,1fr)] gap-x-2';
 
 const visit = (tab: Tab, pageNumber = 1) =>
     router.get(
@@ -376,7 +376,7 @@ const decisionError = computed(() =>
 <template>
     <Head title="Supplier invoices" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 text-sm lg:px-8"
+        class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 text-sm lg:px-8"
     >
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader
@@ -759,7 +759,7 @@ const decisionError = computed(() =>
                     </p>
                     <div class="overflow-x-auto">
                         <div
-                            class="hidden min-w-[760px] px-2.5 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
+                            class="hidden min-w-[640px] px-2.5 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
                             :class="lineGrid"
                             aria-hidden="true"
                         >
@@ -772,7 +772,7 @@ const decisionError = computed(() =>
                             ><span>Result</span>
                         </div>
                         <ul
-                            class="min-w-[760px] divide-y"
+                            class="min-w-[640px] divide-y"
                             :aria-label="`Lines of invoice ${current.number}`"
                         >
                             <li
@@ -897,13 +897,14 @@ const decisionError = computed(() =>
                             </p>
                             <div class="flex flex-wrap gap-2">
                                 <Button
-                                    class="h-11 rounded-full lg:h-9"
+                                    variant="secondary"
+                                    class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
                                     @click="openDecision(current, 'accepted')"
                                     >Accept</Button
                                 >
                                 <Button
-                                    variant="outline"
-                                    class="h-11 rounded-full lg:h-9"
+                                    variant="secondary"
+                                    class="h-11 rounded-full border-0 bg-destructive/10 text-destructive hover:bg-destructive/20 lg:h-9"
                                     @click="openDecision(current, 'rejected')"
                                     >Reject</Button
                                 >

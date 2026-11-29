@@ -199,6 +199,68 @@ const returnsStrip = computed(() => {
         { value: props.returns.returns.total, label: 'returns in total' },
     ];
 });
+// Steps: Requested, Approved, Dispatch, Credit note reference, each Done, Now or Later from the return's state.
+const returnSteps = (row: ReturnRow) => {
+    const order = ['awaiting_approval', 'approved', 'dispatched', 'credited'];
+    const at = order.indexOf(row.state);
+    const entry = (action: string) =>
+        row.history.find((step) => step.action === action);
+    const detail = (action: string, fallback: string) => {
+        const step = entry(action);
+
+        return step
+            ? [
+                  step.actor_name ?? 'Staff member',
+                  step.at_local ?? step.created_at,
+                  step.reference ? `ref ${step.reference}` : null,
+                  step.credit_amount_sen !== null
+                      ? `credit RM ${(step.credit_amount_sen / 100).toFixed(2)}`
+                      : null,
+              ]
+                  .filter(Boolean)
+                  .join(' · ')
+            : fallback;
+    };
+    const closed = row.state === 'rejected' || row.state === 'cancelled';
+    const status = (index: number): 'Done' | 'Now' | 'Later' =>
+        closed
+            ? index === 0
+                ? 'Done'
+                : 'Later'
+            : index < at + 1 && index <= at
+              ? 'Done'
+              : index === at + 1
+                ? 'Now'
+                : 'Later';
+
+    return [
+        {
+            label: 'Requested',
+            detail: detail('requested', '—'),
+            status: status(0),
+        },
+        {
+            label: closed
+                ? (supplierReturnStateLabels[row.state] ?? 'Closed')
+                : 'Approved',
+            detail: detail(
+                closed ? row.state : 'approved',
+                'Finance Officer or Director',
+            ),
+            status: status(1),
+        },
+        {
+            label: 'Dispatch',
+            detail: detail('dispatched', 'CA Supervisor'),
+            status: status(2),
+        },
+        {
+            label: 'Credit note reference',
+            detail: detail('credit_recorded', 'Finance Officer or Director'),
+            status: status(3),
+        },
+    ];
+};
 const returnFacts = (row: ReturnRow): [string, string][] => [
     ['Supplier', row.supplier],
     ['Delivery', row.delivery_reference],
@@ -481,217 +543,30 @@ watch(
             title="Supplier returns"
             :description="returns.branchName"
         />
-        <p class="text-sm text-muted-foreground">
-            A CA Supervisor requests a return from a verified delivery. A
-            Finance Officer or Director who did not request it approves or
-            rejects it. Stock leaves this branch only when the approved return
-            is dispatched, and a credit note is recorded as a reference only:
-            KPOne moves no money and restocks nothing automatically.
-        </p>
-        <ScanInput
-            context="search"
-            refocus-key="supplier-returns"
-            @found="scanned"
-        />
         <form
-            class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            class="flex flex-wrap gap-2"
+            role="search"
             @submit.prevent="search()"
         >
-            <label
-                class="min-w-[min(100%,18rem)] flex-1 basis-72 text-[13px] font-medium"
-                >Search SKU, batch, supplier, return or delivery reference<input
-                    v-model="q"
-                    maxlength="100"
-                    type="search"
-                    class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
-            /></label>
+            <label class="sr-only" for="returns-search"
+                >Search SKU, batch, supplier, return or delivery
+                reference</label
+            >
+            <input
+                id="returns-search"
+                v-model="q"
+                maxlength="100"
+                type="search"
+                placeholder="Search SKU, batch, supplier or reference"
+                class="min-h-11 min-w-0 flex-1 rounded-[14px] border-0 bg-muted px-3.5 text-foreground placeholder:text-muted-foreground sm:w-80 sm:flex-none lg:min-h-9"
+            />
             <button
                 type="submit"
-                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                class="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-medium hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 lg:min-h-9"
             >
                 Search
             </button>
         </form>
-
-        <section
-            v-if="returns.groups.total > 0"
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
-            aria-labelledby="groups-heading"
-        >
-            <h2 id="groups-heading" class="text-[15px] font-semibold">
-                Multi-lot returns ({{ returns.groups.total }})
-            </h2>
-            <article
-                v-for="group in returns.groups.rows"
-                :key="group.id"
-                class="space-y-2 rounded-[10px] bg-card-quiet p-3"
-                :data-testid="`return-group-${group.id}`"
-            >
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                    <span class="font-mono text-sm">{{
-                        group.groupNumber
-                    }}</span>
-                    <span
-                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
-                        >{{
-                            supplierReturnStateLabels[group.state] ??
-                            group.state
-                        }}</span
-                    >
-                </div>
-                <p class="text-sm text-muted-foreground">
-                    {{ group.supplier }} · delivery
-                    {{ group.deliveryReference }} ·
-                    {{ group.lines.length }}
-                    {{ group.lines.length === 1 ? 'lot' : 'lots' }}, moved
-                    together
-                </p>
-                <ul
-                    class="space-y-1 text-sm"
-                    :aria-label="`Lots in ${group.groupNumber}`"
-                >
-                    <li
-                        v-for="line in group.lines"
-                        :key="line.id"
-                        class="rounded-lg bg-card px-2 py-1"
-                    >
-                        {{ line.quantity }} {{ line.base_unit }} ·
-                        {{ line.sku_code }} · batch
-                        {{ unbroken(line.batch_number) }}
-                        (expires
-                        <span class="whitespace-nowrap">{{
-                            formatDate(line.expiry_date)
-                        }}</span
-                        >) ·
-                        {{
-                            supplierReturnReasonLabels[line.reason] ??
-                            line.reason
-                        }}
-                    </li>
-                </ul>
-                <p
-                    v-if="
-                        group.state === 'awaiting_approval' &&
-                        group.requestedByYou
-                    "
-                    class="text-[12.5px] text-muted-foreground"
-                >
-                    You requested this return, so a Finance Officer or Director
-                    must approve it.
-                </p>
-                <div class="flex flex-wrap gap-2">
-                    <button
-                        v-if="group.canDecide"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showGroupAction(group, 'approved')"
-                    >
-                        Approve all lots
-                    </button>
-                    <button
-                        v-if="group.canDecide"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showGroupAction(group, 'rejected')"
-                    >
-                        Reject all lots
-                    </button>
-                    <button
-                        v-if="group.canDispatch"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showGroupAction(group, 'dispatched')"
-                    >
-                        Dispatch all lots
-                    </button>
-                    <button
-                        v-if="group.canCredit"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showGroupAction(group, 'credit_recorded')"
-                    >
-                        Record credit note
-                    </button>
-                    <button
-                        v-if="group.canCancel"
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="showGroupAction(group, 'cancelled')"
-                    >
-                        Cancel
-                    </button>
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                        @click="
-                            groupHistory =
-                                groupHistory === group.id ? null : group.id
-                        "
-                    >
-                        {{
-                            groupHistory === group.id
-                                ? 'Hide history'
-                                : 'History'
-                        }}
-                    </button>
-                </div>
-                <ol
-                    v-if="groupHistory === group.id"
-                    class="space-y-1 border-l-2 pl-3 text-xs"
-                >
-                    <li v-for="(step, index) in group.history" :key="index">
-                        {{
-                            supplierReturnHistoryLabels[step.action] ??
-                            step.action
-                        }}
-                        · {{ formatDateTime(step.createdAt) }}
-                        <span v-if="step.reasonCode">
-                            ·
-                            {{
-                                supplierReturnRejectLabels[step.reasonCode] ??
-                                step.reasonCode
-                            }}</span
-                        >
-                        <span v-if="step.reference">
-                            · ref {{ step.reference }}</span
-                        >
-                        <span v-if="step.creditAmountSen !== null">
-                            · credit RM
-                            {{ (step.creditAmountSen / 100).toFixed(2) }}</span
-                        >
-                    </li>
-                </ol>
-            </article>
-            <div
-                v-if="returns.groups.lastPage > 1"
-                class="flex flex-wrap gap-2"
-            >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                    :disabled="returns.groups.page <= 1"
-                    @click="
-                        search(
-                            returns.returns.page,
-                            returns.lots.page,
-                            returns.groups.page - 1,
-                        )
-                    "
-                >
-                    Previous
-                </button>
-                <span class="self-center text-sm"
-                    >Page {{ returns.groups.page }} of
-                    {{ returns.groups.lastPage }}</span
-                >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                    :disabled="returns.groups.page >= returns.groups.lastPage"
-                    @click="
-                        search(
-                            returns.returns.page,
-                            returns.lots.page,
-                            returns.groups.page + 1,
-                        )
-                    "
-                >
-                    Next
-                </button>
-            </div>
-        </section>
 
         <!-- Port (demo SupplierReturns): count strip, then list | selected return | Steps and Credit note. -->
         <div class="flex flex-wrap gap-2.5" data-testid="returns-strip">
@@ -917,44 +792,39 @@ watch(
                 >
                     <h2 class="text-base font-semibold">Steps</h2>
                     <ol
-                        v-if="currentReturn?.history.length"
-                        class="space-y-2.5"
-                        aria-label="History"
+                        v-if="currentReturn"
+                        class="space-y-3"
+                        aria-label="Steps"
+                        data-testid="return-steps"
                     >
                         <li
-                            v-for="step in currentReturn.history"
-                            :key="step.id"
-                            class="text-[12.5px]"
+                            v-for="(step, index) in returnSteps(currentReturn)"
+                            :key="step.label"
+                            class="flex items-start gap-2.5"
                         >
-                            <span class="block text-[14px] font-medium">{{
-                                supplierReturnHistoryLabels[step.action] ??
-                                step.action
-                            }}</span>
-                            <span class="text-muted-foreground"
-                                >{{ step.actor_name ?? 'Staff member' }} ·
-                                {{ step.at_local ?? step.created_at }}</span
-                            >
                             <span
-                                v-if="step.reason_code"
-                                class="block text-muted-foreground"
-                                >{{
-                                    supplierReturnRejectLabels[
-                                        step.reason_code
-                                    ] ?? step.reason_code
-                                }}</span
+                                class="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
+                                aria-hidden="true"
+                                >{{ index + 1 }}</span
                             >
+                            <span class="min-w-0 flex-1 text-[12.5px]">
+                                <span class="block text-[14px] font-medium">{{
+                                    step.label
+                                }}</span>
+                                <span class="text-muted-foreground">{{
+                                    step.detail
+                                }}</span>
+                            </span>
                             <span
-                                v-if="step.reference"
-                                class="block text-muted-foreground"
-                                >Ref {{ step.reference }}</span
-                            >
-                            <span
-                                v-if="step.credit_amount_sen !== null"
-                                class="block text-muted-foreground"
-                                >Credit RM
-                                {{
-                                    (step.credit_amount_sen / 100).toFixed(2)
-                                }}</span
+                                class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
+                                :class="
+                                    step.status === 'Done'
+                                        ? 'bg-success-wash text-success'
+                                        : step.status === 'Now'
+                                          ? 'bg-warning-wash text-warning'
+                                          : 'bg-muted text-muted-foreground'
+                                "
+                                >{{ step.status }}</span
                             >
                         </li>
                     </ol>
@@ -979,6 +849,211 @@ watch(
                 </section>
             </aside>
         </div>
+
+        <p class="text-[12.5px] text-muted-foreground">
+            A CA Supervisor requests a return from a verified delivery. A
+            Finance Officer or Director who did not request it approves or
+            rejects it. Stock leaves this branch only when the approved return
+            is dispatched, and a credit note is recorded as a reference only:
+            KPOne moves no money and restocks nothing automatically.
+        </p>
+        <details
+            class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
+            data-testid="scan-bar"
+        >
+            <summary
+                class="min-h-11 cursor-pointer text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+                Scan a barcode to search
+            </summary>
+            <div class="pt-2 pb-2">
+                <ScanInput
+                    context="search"
+                    refocus-key="supplier-returns"
+                    @found="scanned"
+                />
+            </div>
+        </details>
+
+        <section
+            v-if="returns.groups.total > 0"
+            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
+            aria-labelledby="groups-heading"
+        >
+            <h2 id="groups-heading" class="text-[15px] font-semibold">
+                Multi-lot returns ({{ returns.groups.total }})
+            </h2>
+            <article
+                v-for="group in returns.groups.rows"
+                :key="group.id"
+                class="space-y-2 rounded-[10px] bg-card-quiet p-3"
+                :data-testid="`return-group-${group.id}`"
+            >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <span class="font-mono text-sm">{{
+                        group.groupNumber
+                    }}</span>
+                    <span
+                        class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
+                        >{{
+                            supplierReturnStateLabels[group.state] ??
+                            group.state
+                        }}</span
+                    >
+                </div>
+                <p class="text-sm text-muted-foreground">
+                    {{ group.supplier }} · delivery
+                    {{ group.deliveryReference }} ·
+                    {{ group.lines.length }}
+                    {{ group.lines.length === 1 ? 'lot' : 'lots' }}, moved
+                    together
+                </p>
+                <ul
+                    class="space-y-1 text-sm"
+                    :aria-label="`Lots in ${group.groupNumber}`"
+                >
+                    <li
+                        v-for="line in group.lines"
+                        :key="line.id"
+                        class="rounded-lg bg-card px-2 py-1"
+                    >
+                        {{ line.quantity }} {{ line.base_unit }} ·
+                        {{ line.sku_code }} · batch
+                        {{ unbroken(line.batch_number) }}
+                        (expires
+                        <span class="whitespace-nowrap">{{
+                            formatDate(line.expiry_date)
+                        }}</span
+                        >) ·
+                        {{
+                            supplierReturnReasonLabels[line.reason] ??
+                            line.reason
+                        }}
+                    </li>
+                </ul>
+                <p
+                    v-if="
+                        group.state === 'awaiting_approval' &&
+                        group.requestedByYou
+                    "
+                    class="text-[12.5px] text-muted-foreground"
+                >
+                    You requested this return, so a Finance Officer or Director
+                    must approve it.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <button
+                        v-if="group.canDecide"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        @click="showGroupAction(group, 'approved')"
+                    >
+                        Approve all lots
+                    </button>
+                    <button
+                        v-if="group.canDecide"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        @click="showGroupAction(group, 'rejected')"
+                    >
+                        Reject all lots
+                    </button>
+                    <button
+                        v-if="group.canDispatch"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        @click="showGroupAction(group, 'dispatched')"
+                    >
+                        Dispatch all lots
+                    </button>
+                    <button
+                        v-if="group.canCredit"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        @click="showGroupAction(group, 'credit_recorded')"
+                    >
+                        Record credit note
+                    </button>
+                    <button
+                        v-if="group.canCancel"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        @click="showGroupAction(group, 'cancelled')"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        @click="
+                            groupHistory =
+                                groupHistory === group.id ? null : group.id
+                        "
+                    >
+                        {{
+                            groupHistory === group.id
+                                ? 'Hide history'
+                                : 'History'
+                        }}
+                    </button>
+                </div>
+                <ol
+                    v-if="groupHistory === group.id"
+                    class="space-y-1 border-l-2 pl-3 text-xs"
+                >
+                    <li v-for="(step, index) in group.history" :key="index">
+                        {{
+                            supplierReturnHistoryLabels[step.action] ??
+                            step.action
+                        }}
+                        · {{ formatDateTime(step.createdAt) }}
+                        <span v-if="step.reasonCode">
+                            ·
+                            {{
+                                supplierReturnRejectLabels[step.reasonCode] ??
+                                step.reasonCode
+                            }}</span
+                        >
+                        <span v-if="step.reference">
+                            · ref {{ step.reference }}</span
+                        >
+                        <span v-if="step.creditAmountSen !== null">
+                            · credit RM
+                            {{ (step.creditAmountSen / 100).toFixed(2) }}</span
+                        >
+                    </li>
+                </ol>
+            </article>
+            <div
+                v-if="returns.groups.lastPage > 1"
+                class="flex flex-wrap gap-2"
+            >
+                <button
+                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                    :disabled="returns.groups.page <= 1"
+                    @click="
+                        search(
+                            returns.returns.page,
+                            returns.lots.page,
+                            returns.groups.page - 1,
+                        )
+                    "
+                >
+                    Previous
+                </button>
+                <span class="self-center text-sm"
+                    >Page {{ returns.groups.page }} of
+                    {{ returns.groups.lastPage }}</span
+                >
+                <button
+                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                    :disabled="returns.groups.page >= returns.groups.lastPage"
+                    @click="
+                        search(
+                            returns.returns.page,
+                            returns.lots.page,
+                            returns.groups.page + 1,
+                        )
+                    "
+                >
+                    Next
+                </button>
+            </div>
+        </section>
 
         <section
             v-if="returns.canRequest"

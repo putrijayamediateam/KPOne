@@ -120,7 +120,7 @@ const pickStatus = (value: 'active' | 'inactive') => {
 };
 // Demo columns: SKU, supplier, pack, price, lead time, minimum order, Edit.
 const rowGrid =
-    'grid grid-cols-2 items-center gap-x-3 sm:grid-cols-[minmax(170px,1.6fr)_minmax(130px,1.2fr)_minmax(130px,1.1fr)_110px_80px_100px_88px]';
+    'grid grid-cols-2 items-center gap-x-3 sm:grid-cols-[minmax(130px,1.5fr)_minmax(100px,1.1fr)_minmax(100px,1fr)_96px_62px_82px_72px]';
 const edit = useForm({
     ...blank(),
     lock_version: 1,
@@ -189,7 +189,7 @@ const submitEdit = (row: Row) => {
 <template>
     <Head title="Supplier price list" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-6 text-sm lg:px-8"
+        class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 text-sm lg:px-8"
     >
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader
