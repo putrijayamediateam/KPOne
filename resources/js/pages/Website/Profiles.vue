@@ -208,7 +208,9 @@ const inputClass =
                                 preview shows the saved revision.
                             </p>
                             <label
-                                v-for="[key, label] in profileFields"
+                                v-for="[key, label] in profileFields.filter(
+                                    ([name]) => name !== 'hours_note',
+                                )"
                                 :key="key"
                                 class="block text-sm font-medium"
                                 >{{ label }}
@@ -232,56 +234,30 @@ const inputClass =
                         <fieldset
                             class="min-w-0 space-y-2 rounded-[14px] border bg-card p-5"
                         >
-                            <legend
-                                class="px-1 text-[17px] font-semibold tracking-[-0.01em]"
+                            <legend class="sr-only">Opening hours</legend>
+                            <p
+                                aria-hidden="true"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
                             >
                                 Opening hours
-                            </legend>
+                            </p>
                             <div
                                 v-for="day in weekdays"
                                 :key="day"
-                                class="border-b py-2 last:border-b-0"
+                                class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b py-2 last:border-b-0"
                             >
-                                <div
-                                    class="flex min-h-11 flex-wrap items-center justify-between gap-2"
+                                <span
+                                    class="min-w-24 text-sm font-medium capitalize"
+                                    >{{ day }}</span
                                 >
-                                    <span
-                                        class="text-sm font-medium capitalize"
-                                        >{{ day }}</span
-                                    ><label
-                                        class="flex items-center gap-2 text-sm"
-                                        ><input
-                                            v-model="
-                                                form.content.opening_hours[day]
-                                                    .closed
-                                            "
-                                            type="checkbox"
-                                            @change="
-                                                () => {
-                                                    if (
-                                                        form.content
-                                                            .opening_hours[day]
-                                                            .closed
-                                                    ) {
-                                                        form.content.opening_hours[
-                                                            day
-                                                        ].open = '';
-                                                        form.content.opening_hours[
-                                                            day
-                                                        ].close = '';
-                                                    }
-                                                }
-                                            "
-                                        />Closed</label
-                                    >
-                                </div>
                                 <div
                                     v-if="
                                         !form.content.opening_hours[day].closed
                                     "
-                                    class="mt-2 grid min-w-0 grid-cols-2 gap-2"
+                                    class="order-3 grid min-w-0 flex-1 basis-full grid-cols-2 gap-2 sm:order-none sm:basis-auto"
                                 >
-                                    <label class="min-w-0 text-xs"
+                                    <label
+                                        class="flex min-w-0 flex-col gap-1 text-xs whitespace-nowrap sm:flex-row sm:items-center sm:gap-2"
                                         >Open<input
                                             v-model="
                                                 form.content.opening_hours[day]
@@ -289,8 +265,12 @@ const inputClass =
                                             "
                                             type="time"
                                             :aria-label="`${day} open`"
-                                            :class="inputClass" /></label
-                                    ><label class="min-w-0 text-xs"
+                                            :class="[
+                                                inputClass,
+                                                'sm:mt-0!',
+                                            ]" /></label
+                                    ><label
+                                        class="flex min-w-0 flex-col gap-1 text-xs whitespace-nowrap sm:flex-row sm:items-center sm:gap-2"
                                         >Close<input
                                             v-model="
                                                 form.content.opening_hours[day]
@@ -298,14 +278,50 @@ const inputClass =
                                             "
                                             type="time"
                                             :aria-label="`${day} close`"
-                                            :class="inputClass"
+                                            :class="[inputClass, 'sm:mt-0!']"
                                     /></label>
                                 </div>
+                                <label
+                                    class="ml-auto flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
+                                    ><input
+                                        v-model="
+                                            form.content.opening_hours[day]
+                                                .closed
+                                        "
+                                        type="checkbox"
+                                        @change="
+                                            () => {
+                                                if (
+                                                    form.content.opening_hours[
+                                                        day
+                                                    ].closed
+                                                ) {
+                                                    form.content.opening_hours[
+                                                        day
+                                                    ].open = '';
+                                                    form.content.opening_hours[
+                                                        day
+                                                    ].close = '';
+                                                }
+                                            }
+                                        "
+                                    />Closed</label
+                                >
                             </div>
                             <p class="text-xs text-muted-foreground">
                                 Same-day hours only. Both times may be empty in
                                 an incomplete draft.
                             </p>
+                            <label class="block text-sm font-medium"
+                                >Opening hours note
+                                <span class="font-normal text-muted-foreground"
+                                    >(max {{ profile.limits.hours_note }})</span
+                                ><input
+                                    v-model="form.content.hours_note"
+                                    name="hours_note"
+                                    :maxlength="profile.limits.hours_note"
+                                    :class="inputClass"
+                            /></label>
                         </fieldset>
                         <label
                             class="block rounded-[14px] border bg-card p-5 text-sm font-medium"
@@ -330,11 +346,15 @@ const inputClass =
                         <fieldset
                             class="space-y-3 rounded-[14px] border bg-card p-5"
                         >
-                            <legend
-                                class="px-1 text-[17px] font-semibold tracking-[-0.01em]"
-                            >
+                            <legend class="sr-only">
                                 Contact blocks (up to 3)
                             </legend>
+                            <p
+                                aria-hidden="true"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                Contact blocks (up to 3)
+                            </p>
                             <div
                                 v-for="(block, index) in form.content
                                     .contact_blocks"
