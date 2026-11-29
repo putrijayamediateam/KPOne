@@ -716,8 +716,10 @@ const pageLabel = (label: string) =>
                         </li>
                     </ul>
                     <p class="text-[12.5px] text-muted-foreground">
-                        Roles are changed on the person's page. A role you do
-                        not hold yourself cannot be given.
+                        View only: these boxes show the roles held and cannot be
+                        ticked. Roles are changed on the person's page, where
+                        the existing checks apply (no self-escalation, and a
+                        role you do not hold yourself cannot be given).
                     </p>
                 </section>
 

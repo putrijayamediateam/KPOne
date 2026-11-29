@@ -270,8 +270,12 @@ const branchName = computed(
                                 >Email</span
                             >
                             <span
-                                class="font-medium [overflow-wrap:anywhere]"
-                                >{{ detail.contact.email }}</span
+                                class="font-medium [overflow-wrap:break-word]"
+                                :title="detail.contact.email"
+                                >{{ detail.contact.email.split('@')[0]
+                                }}<wbr />@{{
+                                    detail.contact.email.split('@')[1] ?? ''
+                                }}</span
                             >
                         </div>
                     </div>
