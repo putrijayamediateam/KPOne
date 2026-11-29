@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ChevronDown, Eye, Info, Printer, Search } from '@lucide/vue';
+import {
+    ChevronDown,
+    Eye,
+    Info,
+    Printer,
+    Search,
+    TriangleAlert,
+} from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -123,8 +130,12 @@ const allergyText = (row: Row) => {
         return 'None known';
     }
 
-    return details.allergies.join(', ') || 'Has allergies';
+    return details.allergies.length
+        ? `Allergy: ${details.allergies.join(', ')}`
+        : 'Has allergies';
 };
+// CL3 (Daniel): an allergy reads as a warning (icon and words), as on the case page.
+const hasAllergy = (row: Row) => row.details?.allergyStatus === 'has_allergies';
 const itemText = (item: {
     name: string;
     quantity: string | null;
@@ -431,7 +442,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                             type="button"
                                             variant="ghost"
                                             size="sm"
-                                            class="max-lg:min-h-11"
+                                            class="max-lg:min-h-11 max-lg:min-w-11"
                                             :aria-expanded="
                                                 openRow === row.publicId
                                             "
@@ -476,7 +487,18 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                         <dt class="text-muted-foreground">
                                             Allergies
                                         </dt>
-                                        <dd>{{ allergyText(row) }}</dd>
+                                        <dd
+                                            :class="
+                                                hasAllergy(row) &&
+                                                'inline-flex items-center gap-1.5 font-medium text-warning-strong'
+                                            "
+                                        >
+                                            <TriangleAlert
+                                                v-if="hasAllergy(row)"
+                                                class="size-4 shrink-0"
+                                                aria-hidden="true"
+                                            />{{ allergyText(row) }}
+                                        </dd>
                                         <dt class="text-muted-foreground">
                                             Items
                                         </dt>
@@ -571,7 +593,18 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                 }}
                             </dd>
                             <dt class="text-muted-foreground">Allergies</dt>
-                            <dd>{{ allergyText(row) }}</dd>
+                            <dd
+                                :class="
+                                    hasAllergy(row) &&
+                                    'inline-flex items-center gap-1.5 font-medium text-warning-strong'
+                                "
+                            >
+                                <TriangleAlert
+                                    v-if="hasAllergy(row)"
+                                    class="size-4 shrink-0"
+                                    aria-hidden="true"
+                                />{{ allergyText(row) }}
+                            </dd>
                             <dt class="text-muted-foreground">Items</dt>
                             <dd>
                                 {{
