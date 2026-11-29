@@ -3,6 +3,7 @@
 namespace App\Domain\Organisation\Inventory\Services;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Access\StaffAccessService;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\InventoryBatch;
 use App\Domain\Organisation\Inventory\Models\InventoryLocation;
@@ -287,7 +288,11 @@ final class GovernedStockService
         $reporterName = app(InventoryStaffNames::class)->resolver($actor, $reports->flatten()->pluck('reporter_user_id')->unique()->values()->all());
         // CL3 (demo "Who does what"): the people behind each case, in words, by the same staff-directory rule as the
         // reporters above. Names only; no quantity, so a blind count stays blind.
-        $personName = app(InventoryStaffNames::class)->resolver($actor, [...$p->pluck('proposer_user_id')->all(), ...$histories->flatten()->pluck('actor_user_id')->all()]);
+        // One directory lookup per page whatever the rows hold (the page keeps a fixed query count), then the
+        // InventoryStaffNames rule: "You", the visible name, or "Staff member".
+        $peopleIds = collect([...$p->pluck('proposer_user_id')->all(), ...$histories->flatten()->pluck('actor_user_id')->all()])->filter()->map(fn ($id): int => (int) $id)->unique()->values()->all();
+        $visibleNames = app(StaffAccessService::class)->visibleUsers($actor)->whereIn('id', $peopleIds)->pluck('name', 'id');
+        $personName = fn (mixed $id): ?string => $id === null || (int) $id <= 0 ? null : ((int) $id === $actor->id ? 'You' : (string) ($visibleNames[(int) $id] ?? 'Staff member'));
         $rows = [];
         foreach ($p->items() as $row) {
             $history = $histories->get($row->id, collect());
