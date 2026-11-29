@@ -23,8 +23,11 @@ class DispensaryCaseFactsTest extends ClinicalTestCase
     {
         $f = $this->prepared();
         $branch = $f['visit']->branch;
-        // Hand-checked example: born 38 years and one day before the branch's today, so 38 whole years.
-        $born = CarbonImmutable::now($branch->timezone)->startOfDay()->subYears(38)->subDay()->toDateString();
+        // Hand-checked example, at 02:41 UTC = 10:41 AM in Kuala Lumpur on 30 Nov 2026: today is the patient's 38th
+        // birthday (born 30 Nov 1988), so the age is 38, not 37.
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 02:41:00', 'UTC'));
+        $this->assertSame('Asia/Kuala_Lumpur', $branch->timezone);
+        $born = '1988-11-30';
         DB::table('patients')->where('id', $f['visit']->patient_id)->update(['date_of_birth' => $born]);
         $queueNumber = QueueNumberFormat::format((int) $f['visit']->queueEntry()->value('queue_number'));
 
@@ -36,15 +39,24 @@ class DispensaryCaseFactsTest extends ClinicalTestCase
             ->where('dispensary.facts.queueNumber', $queueNumber)
             ->where('dispensary.facts.lastCall', null));
 
-        // A call to the dispensary on the TV (no rooms set up: the call has no room).
-        $this->travelTo(CarbonImmutable::parse('2026-11-30 02:41:00', 'UTC'));
+        // A call of this patient to the dispensary on the TV at 10:41 AM (no rooms set up: the call has no room).
         app(RoomCallService::class)->callToDispensary($f['ca'], $f['case']->refresh(), null, ['expected_branch_id' => $branch->id]);
-        $expectedAt = CarbonImmutable::parse('2026-11-30 02:41:00', 'UTC')->setTimezone($branch->timezone)->format('g:i A');
+        // A later call (10:50 AM) of ANOTHER patient at the same branch must not show on this case: the time tells them apart.
+        $other = $this->prepared();
+        $this->assertSame($branch->id, $other['visit']->branch_id);
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 02:50:00', 'UTC'));
+        $this->selectBranch($other['ca'], $branch);
+        app(RoomCallService::class)->callToDispensary($other['ca'], $other['case']->refresh(), null, ['expected_branch_id' => $branch->id]);
 
+        $this->selectBranch($f['ca'], $branch);
         $this->actingAs($f['ca'])->get(route('dispensary.show', $f['case']))->assertInertia(fn (Assert $page) => $page
-            ->where('dispensary.facts.lastCall.at', $expectedAt)
+            ->where('dispensary.facts.ageYears', 38)
+            ->where('dispensary.facts.lastCall.at', '10:41 AM')
             ->where('dispensary.facts.lastCall.number', $queueNumber)
             ->where('dispensary.facts.lastCall.room', null));
+        $this->selectBranch($other['ca'], $branch);
+        $this->actingAs($other['ca'])->get(route('dispensary.show', $other['case']))->assertInertia(fn (Assert $page) => $page
+            ->where('dispensary.facts.lastCall.at', '10:50 AM'));
     }
 
     public function test_a_panel_visit_reads_panel_and_its_name_and_an_unknown_birth_date_gives_no_age(): void
@@ -58,6 +70,17 @@ class DispensaryCaseFactsTest extends ClinicalTestCase
         $facts = app(DispensaryDirectoryService::class)->caseFacts($f['ca'], $f['case']->refresh());
         $this->assertNull($facts['ageYears']);
         $this->assertSame('Panel · Synthetic Panel', $facts['coverage']);
+    }
+
+    public function test_a_ca_at_another_branch_gets_not_found_on_the_case_page(): void
+    {
+        $f = $this->prepared();
+        $other = Branch::query()->where('organisation_id', $f['visit']->organisation_id)->whereKeyNot($f['visit']->branch_id)->firstOrFail();
+        // A CA working at another branch of the same organisation cannot open this case (or its facts).
+        $elsewhere = $this->actor('ca', $other);
+        $this->selectBranch($elsewhere, $other);
+
+        $this->actingAs($elsewhere)->get(route('dispensary.show', $f['case']))->assertNotFound();
     }
 
     public function test_the_facts_are_refused_from_another_branch(): void

@@ -1682,6 +1682,16 @@ const exceptionStatusLabels: Record<string, string> = {
             </div>
         </section>
 
+        <!-- CL3 (Daniel): below 640 px the counts sit at the top, since the summary card comes after every medicine. -->
+        <p
+            v-if="!dispensary.viewOnly"
+            class="mb-3 text-sm font-medium sm:hidden"
+            data-testid="dispensary-mobile-summary"
+        >
+            {{ visibleItems.length }}
+            {{ visibleItems.length === 1 ? 'medicine' : 'medicines' }}
+            · {{ unsaved.length + unsavedServices.length }} not saved
+        </p>
         <div
             class="grid gap-4 xl:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)]"
         >
@@ -1709,7 +1719,8 @@ const exceptionStatusLabels: Record<string, string> = {
                                     v-if="dispensary.facts?.ageYears != null"
                                 >
                                     ·
-                                    {{ dispensary.facts.ageYears }} y</template
+                                    <span class="sr-only">age </span
+                                    >{{ dispensary.facts.ageYears }} y</template
                                 ><template v-if="dispensary.facts?.queueNumber">
                                     ·
                                     <span class="sr-only">Queue number </span
@@ -2147,11 +2158,17 @@ const exceptionStatusLabels: Record<string, string> = {
                                 >
                                     {{ givenDirectionsText(item) }}
                                 </p>
+                                <!-- CL3 (Daniel): an unsaved line carries a dot and the words, not only a fainter Save button. -->
                                 <p
                                     v-if="item.status === 'pending'"
-                                    class="text-xs text-muted-foreground"
+                                    class="inline-flex items-center gap-1.5 self-start rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium text-warning-strong"
+                                    data-testid="line-unsaved"
                                 >
-                                    Not saved yet
+                                    <span
+                                        class="size-1.5 rounded-full bg-current"
+                                        aria-hidden="true"
+                                    ></span
+                                    >Not saved yet
                                 </p>
                             </div>
                         </div>
@@ -3534,9 +3551,11 @@ const exceptionStatusLabels: Record<string, string> = {
                                 <a
                                     :href="`/dispensary/${dispensary.publicId}/labels`"
                                     target="_blank"
-                                    rel="noopener"
+                                    rel="noopener noreferrer"
                                     class="inline-flex min-h-8 items-center text-[13px] font-medium text-primary hover:underline max-lg:min-h-11"
-                                    >Drug label ›</a
+                                    >Drug label ›<span class="sr-only">
+                                        (opens in a new tab)</span
+                                    ></a
                                 >
                             </li>
                         </ul>

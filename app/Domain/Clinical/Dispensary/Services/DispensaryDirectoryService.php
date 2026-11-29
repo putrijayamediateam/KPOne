@@ -212,7 +212,8 @@ class DispensaryDirectoryService
             ->orderByDesc('called_at')->orderByDesc('id')->first();
 
         return [
-            'ageYears' => $birth === null ? null : (int) CarbonImmutable::parse($birth)->diffInYears($today, true),
+            // The date of birth is a calendar date: read it in the branch zone, so the birthday itself counts the full year.
+            'ageYears' => $birth === null ? null : (int) CarbonImmutable::parse((string) $birth, $branch->timezone)->startOfDay()->diffInYears($today, true),
             'coverage' => $visit->coverage_type === 'panel' ? ($panel ? 'Panel · '.$panel : 'Panel') : 'Self-pay',
             'queueNumber' => $numbers[$visit->id] ?? null,
             'lastCall' => $call === null ? null : [
