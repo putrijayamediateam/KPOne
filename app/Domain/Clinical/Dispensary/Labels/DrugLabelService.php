@@ -32,6 +32,9 @@ final class DrugLabelService
     /** DSP-26: the Resident Doctor's view-only permission; it opens the preview, never a print. */
     public const VIEW_PERMISSION = 'dispensary.view_readonly.branch';
 
+    /** CL3: the most print log rows the Labels page shows. */
+    public const PRINT_LOG_LIMIT = 30;
+
     public const PLACEHOLDER_EXPIRY = '9999-12-31';
 
     public function __construct(private BranchAccessService $branches, private TransactionalActorAuthority $authority, private BranchLetterheadAssembler $letterheads, private DrugLabelLayout $layout, private DispensarySafetyValidator $safety, private AuditRecorder $audit) {}
@@ -55,6 +58,38 @@ final class DrugLabelService
         $built = $this->build($actor, $case, $itemPublicId);
 
         return ['labels' => $built['labels'], 'batchNotes' => $built['batchNotes'], 'reprints' => $built['reprints']];
+    }
+
+    /**
+     * CL3 (demo DrugLabel): the case's print log, read only, newest first: which line was printed, its print number
+     * (1, or a reprint after that), who printed it and when (branch time). Only for people who may print labels, and
+     * only for a case at their active branch in their organisation; the log holds no label content.
+     *
+     * @return list<array{name: string, printNumber: int, by: ?string, at: string}>
+     */
+    public function printLog(User $actor, DispensaryCase $case): array
+    {
+        $branch = $this->branches->activeBranch($actor);
+        if (! $actor->can(self::PERMISSION) || ! $branch || $case->organisation_id !== $actor->organisation_id || $case->branch_id !== $branch->id) {
+            return [];
+        }
+        $rows = DispensaryLabelPrint::query()
+            ->where('organisation_id', $actor->organisation_id)->where('branch_id', $branch->id)->where('dispensary_case_id', $case->id)
+            ->orderByDesc('printed_at')->orderByDesc('id')->limit(self::PRINT_LOG_LIMIT)
+            ->get(['dispensary_item_id', 'print_number', 'printed_by_user_id', 'printed_at']);
+        $names = DispensaryItem::query()->whereIn('id', $rows->pluck('dispensary_item_id')->unique())->pluck('medicine_name_snapshot', 'id');
+        $people = User::query()->where('organisation_id', $actor->organisation_id)->whereIn('id', $rows->pluck('printed_by_user_id')->unique())->pluck('name', 'id');
+        $out = [];
+        foreach ($rows as $row) {
+            $out[] = [
+                'name' => (string) $names->get($row->dispensary_item_id),
+                'printNumber' => (int) $row->print_number,
+                'by' => $people->get($row->printed_by_user_id),
+                'at' => CarbonImmutable::parse($row->printed_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
+            ];
+        }
+
+        return $out;
     }
 
     /**
