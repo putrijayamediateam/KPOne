@@ -16,6 +16,8 @@ type Routine = {
     total: number;
     removed: Array<{ id: string; title: string }>;
     max: number;
+    // Starter items for this person's role; each is added only when they tap it.
+    suggestions?: string[];
 };
 
 const props = defineProps<{ routine: Routine }>();
@@ -76,6 +78,25 @@ const add = () => {
         },
         () => {
             newTitle.value = '';
+            addKey.value = crypto.randomUUID();
+        },
+    );
+};
+// A starter suggestion is added exactly like a typed item (same lock version and idempotency key), only when the person taps it.
+const addSuggestion = (title: string) => {
+    if (busy.value || full.value) {
+        return;
+    }
+
+    send(
+        'post',
+        base,
+        {
+            title,
+            lock_version: props.routine.lockVersion,
+            idempotency_key: addKey.value,
+        },
+        () => {
             addKey.value = crypto.randomUUID();
         },
     );
@@ -271,6 +292,27 @@ const restore = (id: string) =>
                 >
             </p>
         </form>
+
+        <div
+            v-if="routine.suggestions?.length && !full"
+            class="mt-3 space-y-1"
+            data-test="routine-suggestions"
+        >
+            <p class="text-sm font-medium">Suggestions</p>
+            <ul class="flex flex-wrap gap-2">
+                <li v-for="s in routine.suggestions" :key="s">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="rounded-full max-lg:min-h-11"
+                        :disabled="busy"
+                        @click="addSuggestion(s)"
+                        >+ {{ s }}</Button
+                    >
+                </li>
+            </ul>
+        </div>
 
         <details v-if="routine.removed.length" class="mt-3 text-sm">
             <summary class="min-h-11 cursor-pointer py-2">
