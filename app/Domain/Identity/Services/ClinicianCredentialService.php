@@ -12,6 +12,7 @@ use App\Domain\Identity\Models\StaffProfile;
 use App\Domain\Organisation\Models\Branch;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -56,9 +57,9 @@ final class ClinicianCredentialService
      * Read only: the last five saves per profile from the audit trail. The audit stores which fields changed, never the values.
      *
      * @param  list<int>  $profileIds
-     * @return \Illuminate\Support\Collection<int, \Illuminate\Support\Collection<int, array<string, mixed>>>
+     * @return Collection<int, Collection<int, array<string, mixed>>>
      */
-    private function history(User $actor, array $profileIds): \Illuminate\Support\Collection
+    private function history(User $actor, array $profileIds): Collection
     {
         if ($profileIds === []) {
             return collect();
