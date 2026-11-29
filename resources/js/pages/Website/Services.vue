@@ -770,6 +770,8 @@ const inputClass =
                         <ServiceDraftPreview
                             :revision="preview"
                             :category="category"
+                            :branches="page.branches"
+                            :categories="page.categories"
                         />
                         <section
                             class="space-y-3 rounded-[14px] border bg-card p-5"
