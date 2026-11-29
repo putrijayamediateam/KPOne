@@ -1226,16 +1226,16 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                         visit.visitReason ??
                                         'No reason recorded'
                                     }}</span>
-                                    <span class="block text-muted-foreground"
-                                        >{{ visit.attendingClinician
-                                        }}<template v-if="visit.bloodPressure">
-                                            · BP
-                                            {{
-                                                visit.bloodPressure.systolic
-                                            }}/{{
-                                                visit.bloodPressure.diastolic
-                                            }}</template
-                                        ></span
+                                    <span class="block text-muted-foreground">{{
+                                        visit.attendingClinician
+                                    }}</span>
+                                    <span
+                                        v-if="visit.bloodPressure"
+                                        class="block whitespace-nowrap text-muted-foreground tabular-nums"
+                                        >BP
+                                        {{ visit.bloodPressure.systolic }}/{{
+                                            visit.bloodPressure.diastolic
+                                        }}</span
                                     >
                                 </span>
                             </li>
@@ -1245,15 +1245,28 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             class="mt-2 border-t pt-2 text-[13px]"
                             data-testid="consultation-bp-trend"
                         >
-                            <span class="text-muted-foreground">BP trend</span>
-                            <span class="ml-2 tabular-nums">{{
-                                bpTrend
-                                    .map(
-                                        (visit) =>
-                                            `${visit.bloodPressure?.systolic}/${visit.bloodPressure?.diastolic}`,
-                                    )
-                                    .join(' · ')
-                            }}</span>
+                            <p class="text-muted-foreground">
+                                BP trend, newest first
+                            </p>
+                            <ul class="mt-1 space-y-0.5 tabular-nums">
+                                <li
+                                    v-for="visit in bpTrend"
+                                    :key="visit.viewUrl"
+                                    class="whitespace-nowrap"
+                                >
+                                    {{ visit.bloodPressure?.systolic }}/{{
+                                        visit.bloodPressure?.diastolic
+                                    }}
+                                    <span class="text-muted-foreground"
+                                        >({{
+                                            formatDate(
+                                                visit.startedAt,
+                                                clinical.branch.timezone,
+                                            )
+                                        }})</span
+                                    >
+                                </li>
+                            </ul>
                         </div>
                     </section>
 
