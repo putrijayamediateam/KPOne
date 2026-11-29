@@ -244,7 +244,7 @@ const formatTime = (value: string) =>
             <div class="border-b bg-card-quiet px-5 py-4">
                 <h2 class="text-[15px] font-semibold">Visits</h2>
                 <p class="text-sm text-muted-foreground">
-                    Newest first, at this branch.
+                    Latest 10 visits, newest first, at this branch.
                 </p>
             </div>
             <p v-if="!visits.length" class="p-5 text-sm text-muted-foreground">
