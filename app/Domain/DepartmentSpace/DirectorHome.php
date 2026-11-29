@@ -116,7 +116,11 @@ final class DirectorHome
         return ['start' => $start, 'end' => $now];
     }
 
-    /** The same stretch of the previous day, month or year: the same elapsed time, so "same time yesterday" is a fair comparison. */
+    /**
+     * The same stretch of the previous day, month or year: the same elapsed time, so "same time yesterday" is a fair comparison.
+     *
+     * @return array{start: CarbonImmutable, end: CarbonImmutable}
+     */
     private function previous(Branch $branch, string $period): array
     {
         $w = $this->window($branch, $period);
@@ -202,6 +206,7 @@ final class DirectorHome
             $this->byHour($org, $branch, $w['start'], $w['end'], $today);
             $this->byHour($org, $branch, $w['start']->subDay(), $w['start'], $yesterday);
         }
+        /** @var \Closure(array<int, int>, int): list<int> $cumulate */
         $cumulate = static function (array $hours, int $upTo): array {
             $out = [];
             $running = 0;
@@ -216,7 +221,7 @@ final class DirectorHome
         return ['today' => $cumulate($today, $hour), 'yesterday' => $cumulate($yesterday, 23), 'hour' => $hour];
     }
 
-    /** @param list<int> $bucket */
+    /** @param array<int, int> $bucket */
     private function byHour(int $org, Branch $branch, CarbonImmutable $from, CarbonImmutable $to, array &$bucket): void
     {
         $rows = PostedReceiptProjection::query($org, $branch->id, $from->utc(), $to->utc())->get(['received_at', 'amount_sen']);
