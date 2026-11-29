@@ -106,6 +106,36 @@ class RoleHomeBranchTest extends VisitTestCase
         $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('heroLinks', [['title' => 'My attendance', 'href' => '/hr/attendance']])->where('forYou', []));
     }
 
+    public function test_the_doctor_gets_my_queue_and_never_a_link_that_would_be_refused(): void
+    {
+        $doctor = $this->actor('resident_doctor');
+        $this->selectBranch($doctor);
+        $links = $this->get(route('my-day'))->assertOk()->inertiaProps('heroLinks');
+        $titles = array_column($links, 'title');
+
+        $this->assertContains('My queue', $titles);
+        $this->assertNotContains('Registration board', $titles, 'a doctor does not register visits');
+        $this->assertNotContains('Queue board', $titles);
+        // Every hero link opens for this person.
+        foreach ($links as $link) {
+            $this->get($link['href'])->assertOk();
+        }
+    }
+
+    public function test_shortcuts_leave_out_the_spaces_the_hero_already_links(): void
+    {
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $props = $this->get(route('my-day'))->assertOk()->inertiaProps();
+        $this->assertContains('Registration board', array_column($props['heroLinks'], 'title'));
+        $this->assertNotContains('Front desk', array_column($props['shortcuts'], 'title'));
+
+        // A role with no hero link keeps its shortcut.
+        $this->selectBranch($panel = $this->actor('panel_officer'));
+        $props = $this->get(route('my-day'))->assertOk()->inertiaProps();
+        $this->assertNotContains('Registration board', array_column($props['heroLinks'], 'title'));
+    }
+
     public function test_the_leave_tile_offers_apply_only_when_a_leave_balance_is_set_up(): void
     {
         $ca = $this->actor('ca');

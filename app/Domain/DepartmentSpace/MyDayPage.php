@@ -33,9 +33,11 @@ final class MyDayPage
         $zone = $branch === null ? 'Asia/Kuala_Lumpur' : $branch->timezone;
         $me = $this->me->home($actor);
         $date = now()->setTimezone($zone)->format('D j M Y');
+        $hero = $this->hero($actor);
+        $covered = array_values(array_filter(array_column($hero, 'space')));
         $shortcuts = [];
         foreach ($this->spaces->spaces($actor) as $space) {
-            if ($space['key'] !== DepartmentSpaceNavigation::ME[0]) {
+            if ($space['key'] !== DepartmentSpaceNavigation::ME[0] && ! in_array($space['key'], $covered, true)) {
                 $shortcuts[] = ['title' => $space['title'], 'href' => route('spaces.show', ['space' => $space['key']], absolute: false)];
             }
         }
@@ -54,7 +56,7 @@ final class MyDayPage
             ],
             'waiting' => $this->waiting($actor),
             'next' => $this->nextThings->for($actor),
-            'heroLinks' => $this->heroLinks($actor),
+            'heroLinks' => array_map(static fn (array $l): array => ['title' => $l['title'], 'href' => $l['href']], $hero),
             'forYou' => $this->forYou($actor, $me),
             'branchToday' => $this->branchHome->today($actor),
             'branchWatch' => $this->branchHome->watch($actor),
@@ -122,25 +124,29 @@ final class MyDayPage
     }
 
     /**
-     * The hero's quick links: the three places a person on the floor opens first, each behind its own page's permission. Empty for a
-     * person with none of them (the page then falls back to the first shortcuts).
+     * The hero's quick links: the places a person on the floor opens first, each only when the person holds the permission the page
+     * itself needs, so a link that would be refused never shows. Registration board is front-desk work (it needs the permission to
+     * register as well as to view); a person who may see the whole queue gets Queue board, a doctor with only their own queue gets
+     * My queue. `space` names the space shortcut the link replaces, so Shortcuts does not repeat it.
      *
-     * @return list<array{title: string, href: string}>
+     * @return list<array{title: string, href: string, space: string|null}>
      */
-    private function heroLinks(User $actor): array
+    private function hero(User $actor): array
     {
         if ($this->branches->activeBranch($actor) === null) {
             return [];
         }
         $links = [];
-        if ($actor->can('visits.view.branch')) {
-            $links[] = ['title' => 'Registration board', 'href' => route('registration.index', absolute: false)];
+        if ($actor->can('visits.view.branch') && $actor->can('visits.create.branch')) {
+            $links[] = ['title' => 'Registration board', 'href' => route('registration.index', absolute: false), 'space' => 'front_desk'];
         }
-        if ($actor->canAny(['queue.view.own', 'queue.view.branch'])) {
-            $links[] = ['title' => 'Queue board', 'href' => route('queue.index', absolute: false)];
+        if ($actor->can('queue.view.branch')) {
+            $links[] = ['title' => 'Queue board', 'href' => route('queue.index', absolute: false), 'space' => 'consultation'];
+        } elseif ($actor->can('queue.view.own')) {
+            $links[] = ['title' => 'My queue', 'href' => route('queue.index', absolute: false), 'space' => 'consultation'];
         }
         if ($actor->can('hr.attendance.clock.own')) {
-            $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', absolute: false)];
+            $links[] = ['title' => 'My attendance', 'href' => route('hr.attendance.index', absolute: false), 'space' => null];
         }
 
         return array_slice($links, 0, 3);
@@ -152,7 +158,7 @@ final class MyDayPage
      * titles only; nothing here asks for a decision.
      *
      * @param  array<string, mixed>  $me
-     * @return list<array{kind: string, title: string, detail: string, href: string}>
+     * @return list<array{kind: string, title: string, detail: string, href: string, tone?: string}>
      */
     private function forYou(User $actor, array $me): array
     {
@@ -168,7 +174,7 @@ final class MyDayPage
             }
         }
         foreach (($me['credentials']['rows'] ?? []) as $credential) {
-            $items[] = ['kind' => 'credential', 'title' => $credential['name'], 'detail' => $credential['words'], 'href' => route('hr.credentials.index', absolute: false)];
+            $items[] = ['kind' => 'credential', 'title' => $credential['name'], 'detail' => $credential['words'], 'href' => route('hr.credentials.index', absolute: false), 'tone' => $credential['expired'] ? 'red' : 'amber'];
         }
         $claims = $me['tiles']['claims'] ?? null;
         if (is_array($claims) && $claims['text'] !== 'No claim is waiting.') {

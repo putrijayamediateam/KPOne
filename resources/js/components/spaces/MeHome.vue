@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import {
+    ArrowRight,
     Camera,
     CalendarClock,
     CalendarDays,
@@ -377,7 +378,26 @@ const tileList = computed(() =>
             data-test="me-tiles"
         >
             <li v-for="t in tileList" :key="t.key">
-                <Link :href="t.href" :class="`me-tile is-${t.key}`">
+                <!-- A tile with an action (leave: Apply) is not one big link, so the two links never nest. -->
+                <div v-if="t.action" :class="`me-tile is-${t.key} has-action`">
+                    <Link :href="t.href" class="me-tile-main">
+                        <span class="me-tile-icon" aria-hidden="true">
+                            <component :is="tileIcons[t.key]" />
+                        </span>
+                        <span class="me-tile-body">
+                            <strong>{{ t.title }}</strong>
+                            <span>{{ t.text }}</span>
+                        </span>
+                    </Link>
+                    <Link
+                        :href="t.action.href"
+                        class="me-tile-apply"
+                        data-test="me-tile-action"
+                        >{{ t.action.label
+                        }}<ArrowRight class="size-4" aria-hidden="true"
+                    /></Link>
+                </div>
+                <Link v-else :href="t.href" :class="`me-tile is-${t.key}`">
                     <span class="me-tile-icon" aria-hidden="true">
                         <component :is="tileIcons[t.key]" />
                     </span>
@@ -388,12 +408,6 @@ const tileList = computed(() =>
                                 ? 'Open attendance'
                                 : t.text
                         }}</span>
-                        <span
-                            v-if="t.action"
-                            class="me-tile-action"
-                            data-test="me-tile-action"
-                            >{{ t.action.label }}</span
-                        >
                     </span>
                 </Link>
             </li>

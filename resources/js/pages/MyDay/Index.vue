@@ -9,6 +9,7 @@ import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
+import { StatusBadge } from '@/components/ui/status';
 import { useLiveRefresh } from '@/composables/useLiveRefresh';
 import { greetingFor, hourFromAsOf, hourInZone } from '@/lib/greeting';
 
@@ -43,6 +44,7 @@ const props = defineProps<{
         title: string;
         detail: string;
         href: string;
+        tone?: string;
     }>;
     branchToday: {
         branchName: string;
@@ -405,6 +407,14 @@ const greetingText = computed(() =>
                                     f.detail
                                 }}</span>
                             </span>
+                            <StatusBadge
+                                v-if="f.tone"
+                                :status="f.tone"
+                                :label="
+                                    f.tone === 'red' ? 'Expired' : 'Expiring'
+                                "
+                                :tone="f.tone === 'red' ? 'danger' : 'warning'"
+                            />
                             <ChevronRight
                                 class="size-4 shrink-0 text-muted-foreground"
                                 aria-hidden="true"

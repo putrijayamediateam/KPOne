@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { refreshBlocked } from '@/lib/liveRefreshGuard';
 
 // My day's live refresh (CL3, owner 29 Nov 2026): the open page reloads only the named props about every 10 seconds, the way the
 // Registration board does, instead of a manual Refresh. It never reloads while the person is typing or a menu or dialog is open,
@@ -7,14 +8,6 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
 // row with a notice, keeping the last good figures on screen.
 const PERIOD = 10_000;
 const MAX_FAILURES = 3;
-
-const protectedNow = (): boolean =>
-    !!document.querySelector(
-        '[role="menu"][data-state="open"], [role="dialog"]:not([data-state="closed"]), [role="alertdialog"]:not([data-state="closed"]), [role="listbox"][data-state="open"], dialog[open]',
-    ) ||
-    !!document.activeElement?.matches(
-        'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [role="combobox"]',
-    );
 
 export function useLiveRefresh(only: string[]) {
     const notice = ref<string | null>(null);
@@ -50,7 +43,7 @@ export function useLiveRefresh(only: string[]) {
             return;
         }
 
-        if (protectedNow()) {
+        if (refreshBlocked(document)) {
             schedule();
 
             return;
@@ -60,6 +53,8 @@ export function useLiveRefresh(only: string[]) {
         let cancelled = false;
         router.reload({
             only,
+            // router.reload always keeps the scroll position and every component's state (a half-typed routine entry, an open card),
+            // and `only` leaves the routine out, so the refresh cannot touch what the person is typing.
             onSuccess: () => {
                 succeeded = true;
             },

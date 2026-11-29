@@ -58,6 +58,7 @@ test('the approvals count is shown once: the strip tile and Waiting for me give 
 });
 
 const live = readFileSync('resources/js/composables/useLiveRefresh.ts', 'utf8');
+const guard = readFileSync('resources/js/lib/liveRefreshGuard.ts', 'utf8');
 const meHome = readFileSync(
     'resources/js/components/spaces/MeHome.vue',
     'utf8',
@@ -68,8 +69,8 @@ test('role homes B: My day refreshes itself about every 10 seconds with the Regi
     assert.doesNotMatch(page, /<SpaceAsOf/);
     assert.match(live, /PERIOD = 10_000/);
     assert.match(live, /document\.hidden/);
-    assert.match(live, /role="menu"/);
-    assert.match(live, /input, textarea, select/);
+    assert.match(guard, /role="menu"/);
+    assert.match(guard, /input, textarea, select/);
     assert.match(live, /Math\.min\(60_000/);
     assert.match(live, /MAX_FAILURES = 3/);
     assert.match(live, /Live refresh paused/);
