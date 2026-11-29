@@ -57,7 +57,10 @@ test('DD-98: shared dropdowns, no native select, and Download CSV is an outline 
         flat,
         /<Button v-else type="button" variant="outline" disabled/,
     );
-    assert.match(flat, /<Button type="submit">Show invoices<\/Button>/);
+    assert.match(
+        flat,
+        /<Button type="submit" class="[^"]*" >Show invoices<\/Button >/,
+    );
 });
 
 test('DD-98: money cells line up as tabular numbers', () => {
@@ -77,6 +80,6 @@ test('DD-98: both Panel payment links at the top are outline buttons', () => {
     assert.doesNotMatch(page, /variant="secondary"/);
     assert.match(
         flat,
-        /<Button v-if="can\.recordRemittances" as-child variant="outline" size="sm" >/,
+        /<Button v-if="can\.recordRemittances" as-child variant="outline" size="sm" class="[^"]*" >/,
     );
 });
