@@ -184,6 +184,7 @@ const generalError = computed(
                         variant="ghost"
                         size="sm"
                         aria-label="Search suppliers"
+                        class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
                         ><svg
                             viewBox="0 0 24 24"
                             class="size-5"
@@ -203,6 +204,7 @@ const generalError = computed(
                     size="sm"
                     aria-label="Search suppliers"
                     @click="searching = true"
+                    class="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
                     ><svg
                         viewBox="0 0 24 24"
                         class="size-5"
@@ -234,13 +236,13 @@ const generalError = computed(
                                     </th>
                                     <th
                                         scope="col"
-                                        class="px-4 py-4 font-medium"
+                                        class="px-4 py-4 font-medium max-md:hidden"
                                     >
                                         PIC
                                     </th>
                                     <th
                                         scope="col"
-                                        class="px-4 py-4 font-medium"
+                                        class="px-4 py-4 font-medium max-md:hidden"
                                     >
                                         PHONE
                                     </th>
@@ -252,7 +254,7 @@ const generalError = computed(
                                     </th>
                                     <th
                                         scope="col"
-                                        class="px-4 py-4 text-right font-medium"
+                                        class="px-4 py-4 text-right font-medium max-md:hidden"
                                     >
                                         ACTION
                                     </th>
@@ -283,7 +285,7 @@ const generalError = computed(
                                             {{ supplier.name }}
                                         </button>
                                     </td>
-                                    <td class="px-4 py-4">
+                                    <td class="px-4 py-4 max-md:hidden">
                                         <p
                                             v-for="(
                                                 contact, index
@@ -297,7 +299,9 @@ const generalError = computed(
                                             >—</span
                                         >
                                     </td>
-                                    <td class="px-4 py-4 whitespace-nowrap">
+                                    <td
+                                        class="px-4 py-4 whitespace-nowrap max-md:hidden"
+                                    >
                                         <p
                                             v-for="(
                                                 contact, index
@@ -323,7 +327,9 @@ const generalError = computed(
                                             "
                                         />
                                     </td>
-                                    <td class="px-4 py-4 text-right">
+                                    <td
+                                        class="px-4 py-4 text-right max-md:hidden"
+                                    >
                                         <Button
                                             type="button"
                                             variant="ghost"
