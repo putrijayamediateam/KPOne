@@ -1935,7 +1935,7 @@ const exceptionStatusLabels: Record<string, string> = {
                             >
                         </li>
                     </ul>
-                    <div class="flex items-center justify-between gap-3">
+                    <div class="flex flex-col gap-1">
                         <span class="flex items-center gap-2"
                             ><TriangleAlert
                                 v-if="
@@ -1961,7 +1961,7 @@ const exceptionStatusLabels: Record<string, string> = {
                                     )
                                 }}</strong></span
                             ></span
-                        ><span>{{
+                        ><span class="pl-6">{{
                             dispensary.allergySafety.isCurrent
                                 ? 'Current'
                                 : 'Return to doctor required'
