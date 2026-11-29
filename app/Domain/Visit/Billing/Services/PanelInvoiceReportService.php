@@ -50,9 +50,10 @@ final class PanelInvoiceReportService
                 'can' => ['clinicalFilters' => $actor->can('panel.claims.clinical_filters.branch'), 'recordRemittances' => $actor->can(PanelRemittanceService::PERMISSION), 'reversePayments' => $actor->can(PanelPaymentCorrectionService::PERMISSION)],
                 'maxRows' => self::MAX_ROWS,
                 'downloadUrl' => null,
+                'downloads' => $this->ownDownloads($actor, $branch),
             ];
             if (! $filters['ready']) {
-                return $base + ['ready' => false, 'rows' => [], 'total' => 0, 'currentPage' => 1, 'lastPage' => 1, 'truncated' => false];
+                return $base + ['ready' => false, 'rows' => [], 'total' => 0, 'totals' => self::totals([]), 'currentPage' => 1, 'lastPage' => 1, 'truncated' => false];
             }
             [$rows, $truncated] = $this->rows($actor, $branch, $filters);
             $total = count($rows);
@@ -63,10 +64,55 @@ final class PanelInvoiceReportService
             return array_merge($base, [
                 'ready' => true,
                 'rows' => array_slice($rows, ($current - 1) * self::PER_PAGE, self::PER_PAGE),
-                'total' => $total, 'currentPage' => $current, 'lastPage' => $lastPage, 'truncated' => $truncated,
+                'total' => $total, 'totals' => self::totals($rows), 'currentPage' => $current, 'lastPage' => $lastPage, 'truncated' => $truncated,
                 'downloadUrl' => route('panel-invoices.download', $filters['query']),
             ]);
         });
+    }
+
+    /**
+     * Clean Look Stage 3: "Your downloads". The person's own recent exports at this branch, read from the audit trail
+     * the CSV already writes (filters and row count only, never the rows). Someone else's downloads are never listed.
+     *
+     * @return list<array{panel: string, from: string, to: string, rowCount: int, at: string}>
+     */
+    private function ownDownloads(User $actor, Branch $branch): array
+    {
+        return DB::table('audit_logs')
+            ->where('event', 'panel_invoices.exported')
+            ->where('actor_user_id', $actor->id)
+            ->where('organisation_id', $actor->organisation_id)
+            ->where('branch_id', $branch->id)
+            ->orderByDesc('occurred_at')->orderByDesc('id')
+            ->limit(5)
+            ->get(['metadata', 'occurred_at'])
+            ->map(function (object $row) use ($branch): array {
+                $meta = is_string($row->metadata) ? (json_decode($row->metadata, true) ?: []) : [];
+
+                return [
+                    'panel' => (string) ($meta['panel'] ?? ''),
+                    'from' => (string) ($meta['from'] ?? ''),
+                    'to' => (string) ($meta['to'] ?? ''),
+                    'rowCount' => (int) ($meta['row_count'] ?? 0),
+                    'at' => CarbonImmutable::parse((string) $row->occurred_at)->setTimezone($branch->timezone)->format('j M Y, g:i A'),
+                ];
+            })->all();
+    }
+
+    /**
+     * Clean Look Stage 3: the sums for the whole result (every page, up to MAX_ROWS), as integer sen. They add the same
+     * row figures the table and the CSV show, so the strip and the Total row can never disagree with the rows.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{invoiceTotalSen: int, panelAmountSen: int, panelAdjustmentSen: int}
+     */
+    private static function totals(array $rows): array
+    {
+        return [
+            'invoiceTotalSen' => (int) array_sum(array_column($rows, 'invoiceTotalSen')),
+            'panelAmountSen' => (int) array_sum(array_column($rows, 'panelAmountSen')),
+            'panelAdjustmentSen' => (int) array_sum(array_column($rows, 'panelAdjustmentSen')),
+        ];
     }
 
     /**
@@ -128,6 +174,7 @@ final class PanelInvoiceReportService
     private function rows(User $actor, Branch $branch, array $filters): array
     {
         $zone = $branch->timezone;
+        $canOpenInvoice = $actor->can('billing.view.branch') || $actor->can('billing.summary.branch');
         $query = DB::table('coverage_allocations as c')
             ->join('invoices as i', 'i.id', '=', 'c.invoice_id')
             ->join('visits as v', 'v.id', '=', 'i.visit_id')
@@ -175,6 +222,8 @@ final class PanelInvoiceReportService
             }
             $rows[] = [
                 'invoiceNumber' => (string) $row->invoice_number, 'visitNumber' => (string) $row->visit_number,
+                // Clean Look Stage 3: a link to the invoice only for someone who can already open it (the billing page's own permissions).
+                'invoiceUrl' => $canOpenInvoice ? route('billing.show', ['visit' => (string) $row->visit_number], false) : null,
                 'visitDate' => $at->format('j M Y'), 'visitTime' => $at->format('g:i A'),
                 'patientName' => (string) $row->patient_name, 'memberReference' => (string) ($row->member_reference ?? ''),
                 'panelName' => (string) $row->panel_name_snapshot, 'doctorName' => (string) ($row->doctor_name ?? ''),

@@ -10,6 +10,8 @@ import { OperationalSelect } from '@/components/ui/select';
 
 type Row = {
     invoiceNumber: string;
+    // A link to the invoice only for someone who can already open it; otherwise null and the number is plain text.
+    invoiceUrl: string | null;
     visitNumber: string;
     visitDate: string;
     visitTime: string;
@@ -48,6 +50,20 @@ const props = defineProps<{
     ready: boolean;
     rows: Row[];
     total: number;
+    // Sums for the whole result (every page), as integer sen, from the server.
+    totals: {
+        invoiceTotalSen: number;
+        panelAmountSen: number;
+        panelAdjustmentSen: number;
+    };
+    // The person's own recent downloads at this branch (filters and row count only), from the audit trail.
+    downloads: {
+        panel: string;
+        from: string;
+        to: string;
+        rowCount: number;
+        at: string;
+    }[];
     currentPage: number;
     lastPage: number;
     truncated: boolean;
@@ -232,6 +248,60 @@ const canDownload = computed(() => props.ready && props.total > 0);
                         >
                     </div>
                 </div>
+                <dl
+                    v-if="rows.length > 0"
+                    class="flex flex-wrap gap-3"
+                    data-testid="panel-invoice-summary"
+                >
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
+                        >
+                            {{ total.toLocaleString() }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Invoices
+                        </dt>
+                    </div>
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(totals.invoiceTotalSen) }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Invoice total
+                        </dt>
+                    </div>
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                        >
+                            {{ myr(totals.panelAmountSen) }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Panel amount
+                        </dt>
+                    </div>
+                    <div
+                        class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <dd
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                        >
+                            {{ adjustment(totals.panelAdjustmentSen) }}
+                        </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            Panel adjustment (included in Panel amount)
+                        </dt>
+                    </div>
+                </dl>
                 <p
                     v-if="truncated"
                     class="rounded-lg border bg-warning-wash p-3 text-sm text-warning"
@@ -266,7 +336,12 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                     {{ row.visitDate }} · {{ row.visitTime }}
                                 </p>
                             </div>
-                            <span class="shrink-0 font-mono text-xs">{{
+                            <Link
+                                v-if="row.invoiceUrl"
+                                :href="row.invoiceUrl"
+                                class="shrink-0 font-mono text-xs text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >{{ row.invoiceNumber }}</Link
+                            ><span v-else class="shrink-0 font-mono text-xs">{{
                                 row.invoiceNumber
                             }}</span>
                         </div>
@@ -363,8 +438,17 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                 :key="row.invoiceNumber"
                                 class="border-b last:border-0"
                             >
-                                <td class="p-3 font-mono text-xs">
-                                    {{ row.invoiceNumber }}
+                                <td
+                                    class="p-3 font-mono text-xs whitespace-nowrap"
+                                >
+                                    <Link
+                                        v-if="row.invoiceUrl"
+                                        :href="row.invoiceUrl"
+                                        class="text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        >{{ row.invoiceNumber }}</Link
+                                    ><template v-else>{{
+                                        row.invoiceNumber
+                                    }}</template>
                                 </td>
                                 <td class="p-3">
                                     {{ row.visitDate }}
@@ -379,13 +463,19 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                 </td>
                                 <td class="p-3">{{ row.doctorName || '—' }}</td>
                                 <td class="p-3">{{ row.visitType }}</td>
-                                <td class="p-3 text-right tabular-nums">
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(row.invoiceTotalSen) }}
                                 </td>
-                                <td class="p-3 text-right tabular-nums">
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{ myr(row.panelAmountSen) }}
                                 </td>
-                                <td class="p-3 text-right tabular-nums">
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
                                     {{
                                         row.panelAdjustmentSen === 0
                                             ? myr(0)
@@ -395,6 +485,30 @@ const canDownload = computed(() => props.ready && props.total > 0);
                                 <td class="p-3">{{ claimLabel(row) }}</td>
                             </tr>
                         </tbody>
+                        <tfoot
+                            class="border-t-2 bg-card-quiet font-semibold"
+                            data-testid="panel-invoice-total-row"
+                        >
+                            <tr>
+                                <td colspan="6" class="p-3">Total</td>
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ myr(totals.invoiceTotalSen) }}
+                                </td>
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ myr(totals.panelAmountSen) }}
+                                </td>
+                                <td
+                                    class="p-3 text-right whitespace-nowrap tabular-nums"
+                                >
+                                    {{ adjustment(totals.panelAdjustmentSen) }}
+                                </td>
+                                <td class="p-3"></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
                 <div class="flex items-center justify-between text-sm">
@@ -425,5 +539,74 @@ const canDownload = computed(() => props.ready && props.total > 0);
                 </div>
             </section>
         </template>
+        <section
+            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+            data-testid="panel-invoice-downloads"
+        >
+            <h2 class="text-lg font-semibold tracking-[-0.015em]">
+                Your downloads
+            </h2>
+            <p
+                v-if="downloads.length === 0"
+                class="text-sm text-muted-foreground"
+            >
+                No downloads yet.
+            </p>
+            <ul v-else class="divide-y text-sm">
+                <li
+                    v-for="(download, i) in downloads"
+                    :key="i"
+                    class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2 first:pt-0 last:pb-0"
+                >
+                    <span class="min-w-0 font-medium wrap-anywhere">
+                        {{ download.panel }} · {{ download.from }} to
+                        {{ download.to }}
+                    </span>
+                    <span class="text-muted-foreground tabular-nums">
+                        {{ download.rowCount.toLocaleString() }}
+                        invoice{{ download.rowCount === 1 ? '' : 's' }} ·
+                        {{ download.at }}
+                    </span>
+                </li>
+            </ul>
+        </section>
+        <section
+            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+            data-testid="panel-invoice-about"
+        >
+            <h2 class="text-lg font-semibold tracking-[-0.015em]">
+                About this list
+            </h2>
+            <dl class="space-y-2 text-sm">
+                <div>
+                    <dt class="inline font-semibold">Invoices:</dt>
+                    <dd class="inline text-muted-foreground">
+                        Finalised invoices with an approved Panel share, one row
+                        each.
+                    </dd>
+                </div>
+                <div>
+                    <dt class="inline font-semibold">Panel amount:</dt>
+                    <dd class="inline text-muted-foreground">
+                        The approved Panel share. A Panel adjustment is shown
+                        separately and is already included in the Panel amount.
+                    </dd>
+                </div>
+                <div>
+                    <dt class="inline font-semibold">Download:</dt>
+                    <dd class="inline text-muted-foreground">
+                        The CSV uses the same filters and holds up to
+                        {{ maxRows.toLocaleString() }} invoices.
+                    </dd>
+                </div>
+                <div>
+                    <dt class="inline font-semibold">Recorded:</dt>
+                    <dd class="inline text-muted-foreground">
+                        Each download is recorded with its filters and row count
+                        only. Up to 10 a minute.
+                    </dd>
+                </div>
+            </dl>
+        </section>
     </PageFrame>
 </template>
