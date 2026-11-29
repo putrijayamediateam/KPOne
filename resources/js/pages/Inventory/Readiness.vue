@@ -77,9 +77,21 @@ const checks = computed(() => {
     }
 
     return [
-        { label: 'Units verified', done: c.unitsToVerify === 0 },
-        { label: 'Openings signed off', done: c.openingsToSign === 0 },
-        { label: 'Barcodes unique', done: c.sharedBarcodes === 0 },
+        {
+            label: 'Units verified',
+            done: c.unitsToVerify === 0,
+            waiting: `${c.unitsToVerify} to verify`,
+        },
+        {
+            label: 'Openings signed off',
+            done: c.openingsToSign === 0,
+            waiting: `${c.openingsToSign} to sign`,
+        },
+        {
+            label: 'Barcodes unique',
+            done: c.sharedBarcodes === 0,
+            waiting: `${c.sharedBarcodes} shared`,
+        },
     ];
 });
 const checksDone = computed(
@@ -288,9 +300,14 @@ watch(
                             >{{ check.done ? '✓' : '!' }}</span
                         ><span class="flex-1"
                             >{{ check.label
-                            }}<span class="sr-only">{{
-                                check.done ? ': done' : ': not done yet'
-                            }}</span></span
+                            }}<span v-if="check.done" class="sr-only"
+                                >: done</span
+                            ></span
+                        ><span
+                            v-if="!check.done"
+                            class="rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium whitespace-nowrap text-warning-strong"
+                            ><span class="sr-only">Not done yet: </span
+                            >{{ check.waiting }}</span
                         >
                     </li>
                 </ul>
