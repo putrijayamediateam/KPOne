@@ -270,6 +270,16 @@ const generalError = computed(
         (form.errors as Record<string, string>).expected_branch_id ||
         form.errors.idempotency_key,
 );
+const organisationKeys = [
+    'legal_name',
+    'registration_type',
+    'registration_number',
+];
+const organisationHasError = computed(() =>
+    organisationKeys.some(
+        (key) => (form.errors as Record<string, string>)[key],
+    ),
+);
 // A validation error in the view that is hidden would go unseen, so show the view that holds it.
 watch(
     () => form.errors,
@@ -280,11 +290,6 @@ watch(
             return;
         }
 
-        const organisationKeys = [
-            'legal_name',
-            'registration_type',
-            'registration_number',
-        ];
         view.value = keys.some((key) => !organisationKeys.includes(key))
             ? 'branch'
             : 'clinic';
@@ -486,7 +491,12 @@ const reload = () =>
                 ]"
                 @click="view = 'clinic'"
             >
-                Clinic-wide
+                Clinic-wide<span
+                    v-if="organisationHasError"
+                    class="ml-1.5 inline-block size-2 rounded-full bg-destructive align-middle"
+                    role="img"
+                    aria-label="Has an error"
+                />
             </button>
         </div>
         <p v-if="!canEdit" class="mb-3 text-xs text-muted-foreground">
@@ -561,30 +571,6 @@ const reload = () =>
                                 <InputError
                                     :id="`${field.key}-error`"
                                     :message="form.errors[field.key]"
-                                />
-                            </div>
-                            <div class="grid gap-2">
-                                <Label for="label_address"
-                                    >Address on drug labels (optional)</Label
-                                >
-                                <Input
-                                    id="label_address"
-                                    v-model="form.label_address"
-                                    name="label_address"
-                                    maxlength="96"
-                                    :aria-invalid="!!form.errors.label_address"
-                                    aria-describedby="label_address-help label_address-error"
-                                />
-                                <p
-                                    id="label_address-help"
-                                    class="mt-1 text-sm text-muted-foreground"
-                                >
-                                    Used only on drug labels. Leave empty to
-                                    print the full address. Up to 96 characters.
-                                </p>
-                                <InputError
-                                    id="label_address-error"
-                                    :message="form.errors.label_address"
                                 />
                             </div>
                         </div>
@@ -723,6 +709,33 @@ const reload = () =>
                             </div>
                         </div>
                     </div>
+                    <div class="mt-5 grid gap-3 border-t pt-4">
+                        <h3 class="text-sm font-semibold">Drug labels</h3>
+                        <div class="grid gap-2">
+                            <Label for="label_address"
+                                >Address on drug labels (optional)</Label
+                            >
+                            <Input
+                                id="label_address"
+                                v-model="form.label_address"
+                                name="label_address"
+                                maxlength="96"
+                                :aria-invalid="!!form.errors.label_address"
+                                aria-describedby="label_address-help label_address-error"
+                            />
+                            <p
+                                id="label_address-help"
+                                class="mt-1 text-sm text-muted-foreground"
+                            >
+                                Used only on drug labels. Leave empty to print
+                                the full address. Up to 96 characters.
+                            </p>
+                            <InputError
+                                id="label_address-error"
+                                :message="form.errors.label_address"
+                            />
+                        </div>
+                    </div>
                 </section>
                 <section
                     v-show="view === 'clinic'"
@@ -821,7 +834,9 @@ const reload = () =>
                     type="submit"
                     class="min-h-11 text-xs lg:h-8 lg:min-h-0"
                     :disabled="form.processing || blocked"
-                    >{{ form.processing ? 'Saving…' : 'Save' }}</Button
+                    >{{
+                        form.processing ? 'Saving…' : 'Save clinic details'
+                    }}</Button
                 >
             </footer>
         </form>
