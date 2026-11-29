@@ -7,6 +7,7 @@ use App\Domain\Visit\Billing\Services\ResponsibilityService;
 use App\Domain\Visit\Models\Panel;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
+use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Clean Look Stage 3: the Panel invoices page carries the sums for the whole result as integer sen, so the summary
@@ -77,5 +78,37 @@ class PanelInvoiceTotalsTest extends BillingTestCase
         // Another officer at the same branch sees none of it.
         $this->selectBranch($other, $this->branch);
         $this->get(route('panel-invoices.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('downloads', []));
+    }
+
+    public function test_the_invoice_link_is_given_only_to_someone_who_can_open_the_invoice(): void
+    {
+        [, , $visit, $invoice] = $this->finalizedFixture(10000);
+        $finance = $this->actor('finance_officer');
+        $officer = $this->actor('panel_officer');
+        $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'name' => 'Synthetic Panel Links']);
+        DB::table('billing_approval_limits')->insert(['organisation_id' => $this->organisation->id, 'branch_id' => $this->branch->id, 'user_id' => $officer->id, 'capability' => 'panel', 'limit_sen' => 3000]);
+        $service = app(ResponsibilityService::class);
+        $this->selectBranch($finance);
+        $proposal = $service->propose($finance, $visit, $invoice->refresh(), 'panel', ['expected_branch_id' => $this->branch->id, 'lock_version' => $invoice->lock_version, 'amount_sen' => 3000, 'panel_id' => $panel->id, 'reason' => 'Synthetic panel']);
+        $this->selectBranch($officer);
+        $service->approve($officer, $visit, $invoice->refresh(), 'panel', $proposal->public_id, ['expected_branch_id' => $this->branch->id, 'lock_version' => $invoice->lock_version, 'proposal_lock_version' => $proposal->lock_version]);
+        app(PanelClaimService::class)->prepare($officer, $proposal->refresh(), ['expected_branch_id' => $this->branch->id]);
+
+        // A Panel officer holds billing.summary.branch, so the row carries the link to that visit's billing page.
+        $this->assertTrue($officer->can('billing.summary.branch'));
+        $this->selectBranch($officer, $this->branch);
+        $link = route('billing.show', ['visit' => $visit->visit_number], false);
+        $this->get(route('panel-invoices.index', ['panel' => 'Synthetic Panel Links']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('rows.0.invoiceUrl', $link));
+        $this->get($link)->assertOk();
+
+        // Without either billing permission the same person gets no link (the row is plain text on the page).
+        foreach (['billing.view.branch', 'billing.summary.branch'] as $permission) {
+            DB::table('role_has_permissions')->whereIn('permission_id', DB::table('permissions')->where('name', $permission)->pluck('id'))
+                ->whereIn('role_id', DB::table('roles')->where('name', 'panel_officer')->pluck('id'))->delete();
+        }
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
+        $this->get(route('panel-invoices.index', ['panel' => 'Synthetic Panel Links']))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('rows.0.invoiceUrl', null));
     }
 }
