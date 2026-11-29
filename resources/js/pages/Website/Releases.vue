@@ -26,6 +26,13 @@ defineOptions({
 });
 const page = ref<ReleasePage | null>(props.releases);
 const blocked = ref(false);
+const showFrozen = ref(false);
+const stateTone = (state: string) =>
+    state === 'approved'
+        ? 'success'
+        : state === 'prepared'
+          ? 'warning'
+          : 'neutral';
 const data = () => ({
     expected_branch_id: page.value?.branchId ?? 0,
     lock_version: page.value?.detail?.lockVersion ?? 0,
@@ -194,8 +201,14 @@ onUnmounted(remove);
                 <section
                     class="min-w-0 space-y-2 rounded-[14px] border bg-card p-4"
                 >
-                    <h2 class="text-xl font-semibold">
-                        {{ page.detail.number }} · {{ page.detail.state }}
+                    <h2
+                        class="flex flex-wrap items-center gap-2 text-xl font-semibold"
+                    >
+                        {{ page.detail.number }} ·
+                        <StatusBadge
+                            :status="page.detail.state"
+                            :tone="stateTone(page.detail.state)"
+                        />
                     </h2>
                     <p class="font-mono text-xs break-all">
                         Manifest SHA-256: {{ page.detail.hash }}
@@ -242,7 +255,13 @@ onUnmounted(remove);
                             "
                             @click="decide('approve')"
                             >Approve exact contents</Button
-                        ></template
+                        >
+                        <p
+                            v-if="form.confirmation !== page.detail.number"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            Type the release number to enable.
+                        </p></template
                     ><template
                         v-if="
                             ['prepared', 'approved'].includes(page.detail.state)
@@ -294,7 +313,22 @@ onUnmounted(remove);
                     <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
                         Frozen structured content · EN and BM
                     </h2>
-                    <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="sm:hidden"
+                        :aria-expanded="showFrozen"
+                        @click="showFrozen = !showFrozen"
+                        >{{
+                            showFrozen
+                                ? 'Hide frozen content'
+                                : 'Show frozen content'
+                        }}</Button
+                    >
+                    <div
+                        class="min-w-0 gap-4 sm:grid lg:grid-cols-2"
+                        :class="showFrozen ? 'grid' : 'hidden'"
+                    >
                         <article
                             v-for="item in page.detail.items"
                             :key="`${item.key}-${item.language}`"
