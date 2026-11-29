@@ -56,3 +56,5 @@ Cash count reason and note (`feature/cl3-billing-cashclose-reason` @ `085aabce6`
 Family bill data (`feature/cl3-billing-family-data` @ `b20964b17`): `family-data-*.png`. One member on a synthetic Panel above its RM 50.00 limit, the family roles, Family pays for, and Helpful info open. Synthetic data.
 
 Visit timeline and Helpful info (`feature/cl3-billing-visit-info` @ `9caa02444`, stacked on #1470): `visit-billing-info-*.png` and `invoice-info-*.png`. Synthetic data.
+
+#1453 Daniel fixes (`3b65c4cec`): `cashclose-days-counter-*.png` (the CA who counted: no Approve) and `cashclose-days-approver-*.png` refreshed.
