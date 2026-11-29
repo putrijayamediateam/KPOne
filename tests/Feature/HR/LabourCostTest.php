@@ -96,6 +96,24 @@ class LabourCostTest extends VisitTestCase
         $this->assertStringNotContainsString('"name"', $json);
     }
 
+    public function test_the_three_month_trend_shows_none_hidden_and_a_total_under_the_same_rules(): void
+    {
+        $three = fn (): array => array_map(fn () => $this->worker($this->actor('ca')), range(1, 3));
+        // September: three staff, RM 3,000.00 pay and RM 400.00 employer each = RM 10,200.00. October: no pay run at all.
+        // November: two staff only, so the clinic total is withheld.
+        $this->payRun($this->group('September'), 'approved', array_map(fn (int $w): array => [$w, 300000, 40000], $three()), month: '2026-09-01');
+        $this->payRun($this->group('November'), 'approved', array_map(fn (int $w): array => [$w, 300000, 40000], array_slice($three(), 0, 2)));
+
+        $trend = $this->page($this->actor('finance_officer'))['trend'];
+        $this->assertSame([
+            ['month' => '2026-09', 'label' => 'Sep 2026', 'state' => 'shown', 'total' => 'RM 10,200.00'],
+            ['month' => '2026-10', 'label' => 'Oct 2026', 'state' => 'none', 'total' => null],
+            ['month' => '2026-11', 'label' => 'Nov 2026', 'state' => 'hidden', 'total' => null],
+        ], $trend);
+        // The trend follows the month asked for.
+        $this->assertSame(['2026-08', '2026-09', '2026-10'], array_column($this->page($this->actor('director'), '2026-10')['trend'], 'month'));
+    }
+
     public function test_a_clinic_total_under_three_people_is_hidden_and_an_unreadable_total_is_counted(): void
     {
         $group = $this->group();
@@ -231,13 +249,13 @@ class LabourCostTest extends VisitTestCase
      * @param  list<array{int, int, int}>  $people  worker id, gross earnings (sen), employer contributions (sen)
      * @param  array<int, int>  $unpaid  worker id => unpaid-leave deduction (sen)
      */
-    private function payRun(int $group, string $status, array $people, array $unpaid = [], ?string $totalsOverride = null): int
+    private function payRun(int $group, string $status, array $people, array $unpaid = [], ?string $totalsOverride = null, string $month = self::MONTH): int
     {
         $org = $this->organisation->id;
         $preparer = $this->actor('hr_manager');
         $sender = $this->actor('hr_manager');
         $approver = $this->actor('director');
-        $id = DB::table('hr_payroll_runs')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'pay_group_id' => $group, 'month' => self::MONTH, 'kind' => 'regular',
+        $id = DB::table('hr_payroll_runs')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'pay_group_id' => $group, 'month' => $month, 'kind' => 'regular',
             'adjusts_run_id' => null, 'status' => 'draft', 'group_name' => 'g', 'prepared_by_user_id' => $preparer->id, 'prepared_at' => now(), 'created_at' => now(), 'updated_at' => now()]);
         foreach ($people as [$worker, $earnings, $employer]) {
             $personId = DB::table('hr_payroll_run_people')->insertGetId(['organisation_id' => $org, 'run_id' => $id, 'worker_id' => $worker, 'errors' => '[]', 'warnings' => '[]',

@@ -38,6 +38,12 @@ defineProps<{
         unassigned: number;
         locumCorrections: boolean;
         unreadable: number;
+        trend: {
+            month: string;
+            label: string;
+            state: 'shown' | 'hidden' | 'none';
+            total: string | null;
+        }[];
     };
 }>();
 
@@ -105,6 +111,51 @@ const muted = (value: string | null | undefined) =>
             pay rules are checked against current law. The Director's and HR
             Manager's own pay is kept outside KPOne.
         </p>
+
+        <section
+            class="flex flex-col gap-2"
+            aria-labelledby="labour-trend-title"
+            data-test="labour-cost-trend"
+        >
+            <h2 id="labour-trend-title" class="text-sm font-semibold">
+                Clinic total, last three months
+            </h2>
+            <dl class="grid gap-3 sm:grid-cols-3">
+                <div
+                    v-for="point in labourCost.trend"
+                    :key="point.month"
+                    class="rounded-xl border bg-card p-4"
+                    :class="
+                        point.month === labourCost.month ? 'bg-primary/10' : ''
+                    "
+                >
+                    <dt class="text-sm text-muted-foreground">
+                        {{ point.label }}
+                    </dt>
+                    <dd
+                        class="text-lg font-semibold tabular-nums"
+                        :class="
+                            point.total === null
+                                ? 'text-sm font-normal text-muted-foreground'
+                                : ''
+                        "
+                    >
+                        {{
+                            point.state === 'shown'
+                                ? point.total
+                                : point.state === 'none'
+                                  ? 'No pay recorded'
+                                  : 'Not shown'
+                        }}
+                    </dd>
+                </div>
+            </dl>
+            <p class="text-xs text-muted-foreground">
+                Management report: an estimate until the clinic's pay policy and
+                the accountant's confirmation are in. A month with no approved
+                pay run shows nothing, not RM 0.00.
+            </p>
+        </section>
 
         <EmptyState
             v-if="
