@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import ReleaseStructuredValue from '@/components/website/ReleaseStructuredValue.vue';
-import WebsiteSectionNav from '@/components/website/WebsiteSectionNav.vue';
 import type { OutputPlanPage } from '@/types/website-output-plans';
 const props = defineProps<{ outputPlans: OutputPlanPage }>();
 defineOptions({
@@ -97,7 +96,6 @@ const inputClass =
             >Website releases</Link
         >
         <PageHeader title="Website output plans" />
-        <WebsiteSectionNav current="releases" />
         <p class="rounded-[14px] bg-card-quiet p-4">
             Nothing is public. This does not build a website. A plan freezes
             site-level inputs only; no HTML output, artifact or deployment is
@@ -131,7 +129,8 @@ const inputClass =
                     Saved output plans
                 </h2>
                 <p v-if="!page.plans.length">
-                    No output plan has been prepared.
+                    No output plan has been prepared. Prepare a plan from an
+                    approved release.
                 </p>
                 <div class="grid min-w-0 gap-3 md:grid-cols-2">
                     <Link
