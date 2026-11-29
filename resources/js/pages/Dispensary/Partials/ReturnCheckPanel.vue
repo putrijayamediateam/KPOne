@@ -8,6 +8,7 @@ import { OperationalSelect } from '@/components/ui/select';
 import {
     fromThousandths,
     refuseReasonLabels,
+    RETURN_CHECK_OUTCOMES,
     toThousandths,
 } from '@/lib/dispensary-returns';
 import type {
@@ -25,20 +26,9 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ checked: [message: string] }>();
 
-const outcomeText: Record<string, { label: string; help: string }> = {
-    dispose: {
-        label: 'Dispose',
-        help: 'The returned units are destroyed. No stock goes back.',
-    },
-    quarantine: {
-        label: 'Quarantine',
-        help: 'The units go to a returns location, on hold for a later decision. They can never be dispensed from there.',
-    },
-    refuse: {
-        label: 'Refuse',
-        help: 'The return was recorded by mistake. Nothing changes in stock; the record stays as refused.',
-    },
-};
+// CL3: one source for the outcome words, shared with the Completed page's "What the check does" card.
+const outcomeText: Record<string, { label: string; help: string }> =
+    RETURN_CHECK_OUTCOMES;
 
 const id = (name: string) => `check-${props.row.publicId}-${name}`;
 const locations = computed(() => props.returns.returnsLocations);
@@ -433,13 +423,22 @@ const serverAlert = computed(() => {
                     >
                         (usual choice)</span
                     >
-                    <span class="block text-xs text-muted-foreground">{{
-                        outcome === 'quarantine' && locations.length === 0
-                            ? 'This branch has no returns location yet. Ask the Inventory team to set one up.'
-                            : outcome === 'quarantine' && quarantineBlocked
-                              ? `Only ${line.quarantineAvailable} ${line.unit} can go back to this line's batches. Dispose the return, or refuse it if it was recorded wrongly.`
-                              : outcomeText[outcome]?.help
-                    }}</span>
+                    <span
+                        class="block text-xs"
+                        :class="
+                            outcome === 'quarantine' &&
+                            (locations.length === 0 || quarantineBlocked)
+                                ? 'text-foreground'
+                                : 'text-muted-foreground'
+                        "
+                        >{{
+                            outcome === 'quarantine' && locations.length === 0
+                                ? 'This branch has no returns location yet. Ask the Inventory team to set one up.'
+                                : outcome === 'quarantine' && quarantineBlocked
+                                  ? `Only ${line.quarantineAvailable} ${line.unit} can go back to this line's batches. Dispose the return, or refuse it if it was recorded wrongly.`
+                                  : outcomeText[outcome]?.help
+                        }}</span
+                    >
                 </span>
             </label>
         </fieldset>

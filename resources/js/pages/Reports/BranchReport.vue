@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, usePage } from '@inertiajs/vue3';
+import { ChevronDown } from '@lucide/vue';
 import { computed, ref, watch, onBeforeUnmount } from 'vue';
 import MultiSelectFilterChip from '@/components/reports/MultiSelectFilterChip.vue';
 import ReportNav from '@/components/reports/ReportNav.vue';
@@ -31,6 +32,11 @@ type Result = {
     columns: string[];
     rows: string[][];
     totals: Record<string, string>;
+    // Clean Look Stage 3: the breakdowns behind two Daily summary columns, from the server (each adds up to its total).
+    breakdowns?: {
+        panel?: { name: string; invoices: number; amount: string }[];
+        due?: { label: string; bills: number; amount: string }[];
+    };
 };
 type Payload = {
     title: string;
@@ -115,6 +121,42 @@ const stickyBase =
     "sticky left-0 z-10 after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-2 after:translate-x-full after:border-l after:border-border after:bg-gradient-to-r after:from-[color-mix(in_oklab,var(--foreground)_14%,transparent)] after:to-transparent after:content-['']";
 const stickyHead = `${stickyBase} bg-[color-mix(in_oklab,var(--muted)_60%,var(--card))]`;
 const stickyCell = `${stickyBase} bg-card transition-colors [tr:hover_&]:bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))]`;
+// The Panel and Due cards open a breakdown (Daily summary only); the lists come from the server and add up to the cards.
+const PANEL_LABEL = 'Panel approved (invoice finalisation date, MYR)';
+const DUE_LABEL =
+    'Due approved pay-later outstanding (invoice finalisation date, MYR)';
+const openBreakdown = ref<'panel' | 'due' | null>(null);
+const breakdownKind = (label: string): 'panel' | 'due' | null =>
+    data.value?.breakdowns && label === PANEL_LABEL
+        ? 'panel'
+        : data.value?.breakdowns && label === DUE_LABEL
+          ? 'due'
+          : null;
+const toggleBreakdown = (kind: 'panel' | 'due') =>
+    (openBreakdown.value = openBreakdown.value === kind ? null : kind);
+watch(data, () => (openBreakdown.value = null));
+// The breakdown's Total row: the amount is the card's own server total (so it cannot disagree with the card); the count
+// adds the rows' counts.
+const breakdownTotal = computed(() => {
+    const result = data.value;
+    const kind = openBreakdown.value;
+    const rows =
+        kind === 'panel'
+            ? (result?.breakdowns?.panel ?? [])
+            : (result?.breakdowns?.due ?? []);
+
+    if (!result || !kind || rows.length === 0) {
+        return null;
+    }
+
+    return {
+        count: rows.reduce(
+            (sum, row) => sum + ('invoices' in row ? row.invoices : row.bills),
+            0,
+        ),
+        amount: result.totals[kind === 'panel' ? PANEL_LABEL : DUE_LABEL] ?? '',
+    };
+});
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -336,8 +378,33 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         <div
                             v-for="(value, label) in data.totals"
                             :key="label"
-                            class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                            class="relative flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
                         >
+                            <button
+                                v-if="breakdownKind(label)"
+                                type="button"
+                                class="absolute top-1 right-1 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-9"
+                                :aria-expanded="
+                                    openBreakdown === breakdownKind(label)
+                                "
+                                :aria-controls="`breakdown-${breakdownKind(label)}`"
+                                :aria-label="
+                                    breakdownKind(label) === 'panel'
+                                        ? 'Panel by Panel'
+                                        : 'Due by week'
+                                "
+                                @click="toggleBreakdown(breakdownKind(label)!)"
+                            >
+                                <ChevronDown
+                                    class="size-4 transition-transform"
+                                    :class="
+                                        openBreakdown === breakdownKind(label)
+                                            ? 'rotate-180'
+                                            : ''
+                                    "
+                                    aria-hidden="true"
+                                />
+                            </button>
                             <dd
                                 class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
                             >
@@ -360,6 +427,97 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </dd>
                         </div>
                     </dl>
+                    <section
+                        v-if="openBreakdown && data.breakdowns"
+                        :id="`breakdown-${openBreakdown}`"
+                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                        data-testid="report-breakdown"
+                    >
+                        <h2 class="text-lg font-semibold tracking-[-0.015em]">
+                            {{
+                                openBreakdown === 'panel'
+                                    ? 'Panel by Panel'
+                                    : 'Due by week'
+                            }}
+                        </h2>
+                        <OperationalTable
+                            :label="
+                                openBreakdown === 'panel'
+                                    ? 'Panel by Panel'
+                                    : 'Due by week'
+                            "
+                            :columns="3"
+                            min-width="320px"
+                            :empty="
+                                !(data.breakdowns[openBreakdown]?.length ?? 0)
+                            "
+                            empty-message="No matching rows."
+                        >
+                            <template #head>
+                                <tr>
+                                    <th scope="col">
+                                        {{
+                                            openBreakdown === 'panel'
+                                                ? 'Panel'
+                                                : 'Week'
+                                        }}
+                                    </th>
+                                    <th scope="col" class="text-right">
+                                        {{
+                                            openBreakdown === 'panel'
+                                                ? 'Invoices'
+                                                : 'Bills'
+                                        }}
+                                    </th>
+                                    <th scope="col" class="text-right">MYR</th>
+                                </tr>
+                            </template>
+                            <template #body>
+                                <tr
+                                    v-for="(item, i) in openBreakdown ===
+                                    'panel'
+                                        ? (data.breakdowns.panel ?? [])
+                                        : (data.breakdowns.due ?? [])"
+                                    :key="i"
+                                >
+                                    <td>
+                                        {{
+                                            'name' in item
+                                                ? item.name
+                                                : item.label
+                                        }}
+                                    </td>
+                                    <td class="text-right tabular-nums">
+                                        {{
+                                            'invoices' in item
+                                                ? item.invoices
+                                                : item.bills
+                                        }}
+                                    </td>
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ item.amount }}
+                                    </td>
+                                </tr>
+                                <tr
+                                    v-if="breakdownTotal"
+                                    class="border-t-2 bg-card-quiet font-semibold"
+                                    data-testid="breakdown-total-row"
+                                >
+                                    <td>Total</td>
+                                    <td class="text-right tabular-nums">
+                                        {{ breakdownTotal.count }}
+                                    </td>
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ breakdownTotal.amount }}
+                                    </td>
+                                </tr>
+                            </template>
+                        </OperationalTable>
+                    </section>
                     <section
                         class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
                     >

@@ -39,8 +39,13 @@ const mood = computed(() => {
 
     return 'idle';
 });
+// Only the selected agent shows its name; every other figure keeps a compact "AI agent" tag (the label is never hidden).
 const tagWidth = computed(() =>
-    Math.max(64, props.agent.displayName.length * 6.8 + 30),
+    props.selected
+        ? Math.max(64, props.agent.displayName.length * 6.8 + 30)
+        : props.agent.isEnabled
+          ? 70
+          : 92,
 );
 const bubbleWidth = computed(() =>
     props.bubble ? Math.min(210, props.bubble.length * 5.3 + 18) : 0,
@@ -282,7 +287,7 @@ const pants = '#334155';
                 x="0"
                 y="0"
                 :width="tagWidth"
-                height="27"
+                :height="selected ? 27 : 18"
                 rx="7"
             />
             <circle
@@ -291,14 +296,14 @@ const pants = '#334155';
                     pulse: agent.isEnabled && agent.light !== 'grey',
                 }"
                 cx="10"
-                cy="10"
+                :cy="selected ? 10 : 9"
                 r="4"
                 :fill="agent.isEnabled ? LIGHT_COLOURS[agent.light] : '#64748b'"
             />
-            <text class="tag-name" x="19" y="13.5">{{
+            <text v-if="selected" class="tag-name" x="19" y="13.5">{{
                 agent.displayName
             }}</text>
-            <text class="tag-sub" x="19" y="23">
+            <text class="tag-sub" x="19" :y="selected ? 23 : 12.5">
                 {{ agent.isEnabled ? 'AI agent' : 'AI agent · Off' }}
             </text>
         </g>

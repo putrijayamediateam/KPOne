@@ -79,6 +79,8 @@ class DispensaryController extends Controller
                 'returns' => app(DispensaryReturnService::class)->panel($request->user(), $dispensaryCase, $caseBranch),
                 // DSP-23: a separate prop, so the completed-case payload keeps its keys.
                 'supervisorCheck' => app(DispensaryDoctorCheckDirectory::class)->supervisorCheck($dispensaryCase, $caseBranch),
+                // CL3: the queue number and how the visit paid, for the header line; a separate prop for the same reason.
+                'facts' => collect($directory->caseFacts($request->user(), $dispensaryCase))->only(['queueNumber', 'coverage'])->all(),
             ]);
         }
 

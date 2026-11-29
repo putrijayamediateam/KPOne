@@ -52,7 +52,11 @@ test('Classic daily summary reloads its own route with the chosen date inside th
 });
 
 test('Classic daily summary draws only the parts the server sent (ag-17)', () => {
-    const page = read('resources/js/pages/Agents/DailySummary.vue');
+    // Whitespace is collapsed (also inside the quotes of a wrapped attribute) so a re-indent cannot break a guard check.
+    const page = read('resources/js/pages/Agents/DailySummary.vue')
+        .replace(/\s+/g, ' ')
+        .replace(/=" /g, '="')
+        .replace(/ "/g, '"');
 
     for (const guard of [
         'v-if="summary.faris"',

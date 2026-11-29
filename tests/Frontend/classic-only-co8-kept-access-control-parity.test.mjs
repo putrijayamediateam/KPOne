@@ -56,7 +56,7 @@ const compile = (path) => {
         exports: module.exports,
         require: (name) => {
             if (name === '@inertiajs/vue3') {
-                return { Head: stub() };
+                return { Head: stub(), usePage: () => ({ props: {} }) };
             }
 
             if (name === '@lucide/vue') {
@@ -158,7 +158,7 @@ test('for every real role, Classic shows its label, its count and exactly its pe
         );
 
         const label = labels.exports.formatRoleLabel(role.name);
-        const count = `${role.permissions.length} permissions`;
+        const count = `${role.permissions.length} ${role.permissions.length === 1 ? 'permission' : 'permissions'}`;
 
         assert.ok(flat(a).includes(label), `${role.name}: label ${label}`);
         assert.ok(flat(a).includes(count), `${role.name}: ${count}`);

@@ -3,6 +3,7 @@
 namespace App\Domain\Shared\Services;
 
 use App\Domain\Organisation\Models\Branch;
+use App\Domain\Visit\Billing\Models\CoverageAllocation;
 use App\Domain\Visit\Billing\Models\Invoice;
 use App\Domain\Visit\Billing\Models\Payment;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
@@ -69,13 +70,31 @@ class DailySummaryReportService extends BranchReportService
         if ($filters['visit_types'] !== []) {
             $query->whereIn('visit_id', DB::table('visits')->where('organisation_id', $actor->organisation_id)->whereIn('visit_type', $filters['visit_types'])->select('id'));
         }
-        $query->chunkById(500, function ($invoices) use (&$days, $branch): void {
+        // Clean Look Stage 3: the breakdowns behind the Panel and Due columns. They add the same figures the columns add
+        // (approved allocations and the ledger's deferred amount per invoice), so each breakdown sums to its total.
+        $panels = [];
+        $weeks = [];
+        $windowStart = CarbonImmutable::parse($filters['from'], $branch->timezone)->startOfDay();
+        $query->chunkById(500, function ($invoices) use (&$days, &$panels, &$weeks, $branch, $windowStart): void {
             $states = app(FinancialLedger::class)->states($invoices, withPanelAdjustments: false); // PCA-2: day story, original Panel share.
             foreach ($invoices as $invoice) {
                 $date = $invoice->finalized_at?->setTimezone($branch->timezone)->toDateString();
                 $state = $states[$invoice->id];
                 $days[$date][6] = ($days[$date][6] ?? 0) + $state['panel'];
                 $days[$date][7] = ($days[$date][7] ?? 0) + $state['deferred'];
+                if ($state['deferred'] > 0) {
+                    $week = intdiv((int) $windowStart->diffInDays(CarbonImmutable::parse($date, $branch->timezone)->startOfDay()), 7);
+                    $weeks[$week]['bills'] = ($weeks[$week]['bills'] ?? 0) + 1;
+                    $weeks[$week]['sen'] = ($weeks[$week]['sen'] ?? 0) + $state['deferred'];
+                }
+            }
+            foreach (CoverageAllocation::query()->whereIn('invoice_id', $invoices->modelKeys())->where('status', 'approved')
+                ->selectRaw('invoice_id, panel_name_snapshot, SUM(amount_sen) AS amount')->groupBy('invoice_id', 'panel_name_snapshot')->get() as $allocation) {
+                if ((int) $allocation->getAttribute('amount') > 0) {
+                    $name = (string) $allocation->panel_name_snapshot;
+                    $panels[$name]['invoices'] = ($panels[$name]['invoices'] ?? 0) + 1;
+                    $panels[$name]['sen'] = ($panels[$name]['sen'] ?? 0) + (int) $allocation->getAttribute('amount');
+                }
             }
         });
         $this->refunds($actor, $branch, $filters, $methods->keyBy('id'), $days);
@@ -101,7 +120,22 @@ class DailySummaryReportService extends BranchReportService
             $rows[] = [$date, ...array_map(ReportCsv::money(...), $values)];
         }
 
-        return ['columns' => $columns, 'rows' => $rows, 'totals' => array_combine(array_slice($columns, 1), array_map(ReportCsv::money(...), $sums))];
+        $to = CarbonImmutable::parse($filters['to'], $branch->timezone)->startOfDay();
+        uasort($panels, fn (array $a, array $b): int => [$b['sen'], $a['invoices']] <=> [$a['sen'], $b['invoices']]);
+        ksort($weeks);
+
+        return [
+            'columns' => $columns, 'rows' => $rows, 'totals' => array_combine(array_slice($columns, 1), array_map(ReportCsv::money(...), $sums)),
+            'breakdowns' => [
+                'panel' => array_map(fn (string $name): array => ['name' => $name, 'invoices' => $panels[$name]['invoices'], 'amount' => ReportCsv::money($panels[$name]['sen'])], array_keys($panels)),
+                'due' => array_map(function (int $week) use ($weeks, $windowStart, $to): array {
+                    $start = $windowStart->addDays($week * 7);
+                    $end = $start->addDays(6)->min($to);
+
+                    return ['label' => $start->equalTo($end) ? $start->format('j M') : $start->format('j M').' – '.$end->format('j M'), 'bills' => $weeks[$week]['bills'], 'amount' => ReportCsv::money($weeks[$week]['sen'])];
+                }, array_keys($weeks)),
+            ],
+        ];
     }
 
     /**

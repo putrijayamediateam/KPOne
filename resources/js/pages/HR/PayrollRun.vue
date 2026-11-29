@@ -55,6 +55,9 @@ const {
 } = usePayrollRunPage(props);
 
 // Layout only: these read what the page already has; no figure is worked out here.
+const anyCheck = computed(() =>
+    props.run.people.some((p) => p.errors.length || p.warnings.length),
+);
 const warningCount = computed(() =>
     props.run.people.reduce((n, p) => n + p.warnings.length, 0),
 );
@@ -198,15 +201,41 @@ const strip = computed(() => [
                     >
                         Employer pays
                     </h2>
-                    <div class="flex items-baseline justify-between gap-3">
-                        <span class="text-sm text-muted-foreground"
-                            >Employer contributions</span
+                    <p
+                        v-if="!run.employerPays.length"
+                        class="text-sm text-muted-foreground"
+                    >
+                        No employer contributions in this run.
+                    </p>
+                    <ul v-else class="flex flex-col" data-test="run-employer">
+                        <li
+                            v-for="row in run.employerPays"
+                            :key="row.scheme"
+                            class="flex min-h-8 items-center justify-between gap-3 text-sm"
                         >
+                            <span class="text-muted-foreground">{{
+                                row.label
+                            }}</span>
+                            <span
+                                class="font-medium whitespace-nowrap tabular-nums"
+                                >{{ myr(row.amountSen) }}</span
+                            >
+                        </li>
+                    </ul>
+                    <div
+                        class="mt-2 flex items-baseline justify-between gap-3 border-t pt-2"
+                        data-test="run-total-cost"
+                    >
+                        <span class="text-sm font-semibold">Total cost</span>
                         <span
                             class="text-xl font-semibold whitespace-nowrap tabular-nums"
-                            >{{ myr(run.total.employer) }}</span
+                            >{{ myr(run.totalCostSen) }}</span
                         >
                     </div>
+                    <p class="mt-1 text-xs text-muted-foreground">
+                        Gross pay plus employer contributions. Refunds are not
+                        part of it.
+                    </p>
                 </section>
                 <section
                     class="rounded-xl border bg-card p-4"
@@ -763,7 +792,7 @@ const strip = computed(() => [
                                 </th>
                                 <th
                                     scope="col"
-                                    class="px-3 py-2 text-right font-medium"
+                                    class="py-2 pr-6 pl-3 text-right font-medium whitespace-nowrap"
                                 >
                                     Employee contributions
                                 </th>
@@ -779,7 +808,11 @@ const strip = computed(() => [
                                 >
                                     Net
                                 </th>
-                                <th scope="col" class="px-3 py-2 font-medium">
+                                <th
+                                    v-if="anyCheck"
+                                    scope="col"
+                                    class="px-3 py-2 font-medium"
+                                >
                                     To check
                                 </th>
                             </tr>
@@ -801,6 +834,11 @@ const strip = computed(() => [
                                         :aria-label="`Lines for ${p.name}`"
                                         @click="openPerson(p)"
                                         >{{ p.name }}</Button
+                                    >
+                                    <span
+                                        v-if="p.role"
+                                        class="block text-xs font-normal text-muted-foreground"
+                                        >{{ p.role }}</span
                                     >
                                 </th>
                                 <td
@@ -833,7 +871,7 @@ const strip = computed(() => [
                                 >
                                     {{ myr(p.totals.net) }}
                                 </td>
-                                <td class="px-3 py-2">
+                                <td v-if="anyCheck" class="px-3 py-2">
                                     <div class="flex flex-wrap gap-1">
                                         <StatusBadge
                                             v-for="e in p.errors"
@@ -891,7 +929,7 @@ const strip = computed(() => [
                                 >
                                     {{ myr(run.total.net) }}
                                 </td>
-                                <td class="px-3 py-2"></td>
+                                <td v-if="anyCheck" class="px-3 py-2"></td>
                             </tr>
                         </tfoot>
                     </table>
@@ -909,9 +947,16 @@ const strip = computed(() => [
                         data-test="run-person-card"
                     >
                         <div class="flex items-start justify-between gap-2">
-                            <h3 class="font-semibold break-words">
-                                {{ p.name }}
-                            </h3>
+                            <div class="min-w-0">
+                                <h3 class="font-semibold break-words">
+                                    {{ p.name }}
+                                </h3>
+                                <span
+                                    v-if="p.role"
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ p.role }}</span
+                                >
+                            </div>
                             <span
                                 class="font-semibold whitespace-nowrap tabular-nums"
                                 >Net {{ myr(p.totals.net) }}</span

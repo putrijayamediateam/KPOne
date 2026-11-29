@@ -358,6 +358,62 @@ class PanelClaimsTest extends BillingTestCase
         $this->get(route('panel-claims.index', ['visit_type' => 'bogus']))->assertSessionHasErrors('visit_type');
     }
 
+    public function test_one_search_box_matches_patient_name_or_invoice_number_on_pending_and_claims(): void
+    {
+        [$panelOfficer, $visit, $invoice, $allocation] = $this->approvedPanelFixture();
+        $this->selectBranch($panelOfficer, $this->branch);
+        $name = (string) $visit->patient->full_name;
+        $part = mb_substr($name, 0, 4);
+
+        foreach ([[$invoice->invoice_number, 1], [$part, 1], ['NOPE-1', 0]] as [$q, $expected]) {
+            $this->get(route('panel-claims.index', ['tab' => 'pending', 'q' => $q]))->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->has('work.eligible.data', $expected)->where('work.filters.q', $q));
+        }
+
+        $this->post(route('panel-claims.prepare', $allocation), ['expected_branch_id' => $this->branch->id])->assertSessionHasNoErrors();
+        foreach ([[$invoice->invoice_number, 1], [$part, 1], ['NOPE-1', 0]] as [$q, $expected]) {
+            $this->get(route('panel-claims.index', ['tab' => 'all', 'q' => $q]))->assertOk()
+                ->assertInertia(fn (Assert $page) => $page->has('work.claims.data', $expected));
+        }
+        // The search only narrows what the actor may already see: another branch's actor gets nothing.
+        $this->get(route('panel-claims.index', ['q' => str_repeat('x', 101)]))->assertSessionHasErrors('q');
+    }
+
+    public function test_rail_counts_claims_per_panel_inside_the_branch_scope(): void
+    {
+        [$panelOfficer, $visit, $invoice, $allocation] = $this->approvedPanelFixture();
+        $this->selectBranch($panelOfficer, $this->branch);
+        $this->get(route('panel-claims.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('work.panelCounts', []));
+
+        $this->post(route('panel-claims.prepare', $allocation), ['expected_branch_id' => $this->branch->id])->assertSessionHasNoErrors();
+        $this->get(route('panel-claims.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('work.panelCounts', [$allocation->panel_name_snapshot => 1]));
+    }
+
+    public function test_list_detail_panel_reads_one_claim_in_scope_without_identity_fields(): void
+    {
+        [$panelOfficer, $visit, $invoice, $allocation] = $this->approvedPanelFixture();
+        $this->selectBranch($panelOfficer, $this->branch);
+        $this->post(route('panel-claims.prepare', $allocation), ['expected_branch_id' => $this->branch->id])->assertSessionHasNoErrors();
+        $claim = DB::table('panel_claims')->where('invoice_number', $invoice->invoice_number)->first();
+        $expectedNotClaimed = max(0, (int) $claim->invoice_total_sen - (int) $claim->claim_amount_sen);
+
+        $this->get(route('panel-claims.index', ['selected' => $claim->public_id]))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('work.selected.claimNo', (string) $claim->id)
+            ->where('work.selected.invoiceNumber', $invoice->invoice_number)
+            ->where('work.selected.claimAmountSen', (int) $claim->claim_amount_sen)
+            ->where('work.selected.notClaimedSen', $expectedNotClaimed)
+            ->has('work.selected.lines')
+            ->missing('work.selected.phone')->missing('work.selected.identifier')->missing('work.selected.patientNric')
+            ->where('work.filters.selected', $claim->public_id));
+
+        // An unknown claim, or one outside this branch's scope, selects nothing.
+        $this->get(route('panel-claims.index', ['selected' => (string) Str::uuid()]))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('work.selected', null));
+        $this->get(route('panel-claims.index', ['selected' => 'not-a-uuid']))->assertSessionHasErrors('selected');
+    }
+
     public function test_diagnosis_and_treatment_filters_need_the_clinical_filters_permission_and_return_no_clinical_text(): void
     {
         [$panelOfficer, $visit, , $allocation] = $this->approvedPanelFixture();

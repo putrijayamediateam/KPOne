@@ -117,29 +117,31 @@ for (const [name, page, label] of [
 
     test(`${name}: the switch keeps a visible track in dark mode and a status word`, () => {
         assert.doesNotMatch(page, /bg-emerald-500/);
+        // Clean Look: the row switch is either the older hand-made one (success track, visible ring, status word)
+        // or the shared Switch with the same Active / Archived words. Both appear twice (cards and table).
+        const shared = (page.match(/<Switch\b/g) ?? []).length;
 
-        // Clean Look stage 3: Medicine details uses the shared Switch (track and word live in the component).
-        if (/<Switch\b/.test(page)) {
-            assert.equal((page.match(/<Switch\b/g) ?? []).length, 2);
-            assert.equal((page.match(/on-word="Active"/g) ?? []).length, 2);
-            assert.equal((page.match(/off-word="Archived"/g) ?? []).length, 2);
-
-            return;
+        if (shared > 0) {
+            assert.equal(
+                (page.match(/on-word="Active"\s+off-word="Archived"/g) ?? [])
+                    .length,
+                2,
+            );
+        } else {
+            assert.equal(
+                (
+                    page.match(
+                        /\.active \? 'bg-success' : 'bg-muted-foreground\/40'/g,
+                    ) ?? []
+                ).length,
+                2,
+            );
+            assert.equal((page.match(/ring-1 ring-border/g) ?? []).length, 2);
+            assert.equal(
+                (page.match(/\.active \? 'Active' : 'Archived'/g) ?? []).length,
+                2,
+            );
         }
-
-        assert.equal(
-            (
-                page.match(
-                    /\.active \? 'bg-success' : 'bg-muted-foreground\/40'/g,
-                ) ?? []
-            ).length,
-            2,
-        );
-        assert.equal((page.match(/ring-1 ring-border/g) ?? []).length, 2);
-        assert.equal(
-            (page.match(/\.active \? 'Active' : 'Archived'/g) ?? []).length,
-            2,
-        );
     });
 
     test(`${name}: the row menu is a named icon button, 36 px on desktop and 44 px on a phone`, () => {
@@ -163,7 +165,7 @@ for (const [name, page, label] of [
     test(`${name}: tabs are 44 px tall and search has a visible label on a phone`, () => {
         assert.match(
             page,
-            /'(flex )?min-h-11 (shrink-0 )?(items-center gap-3 )?border-b-2 px-5 py-3/,
+            /'(flex )?min-h-11 (shrink-0 )?(items-center gap-3 )?(border-b-2 px-5 py-3|rounded-full px-4 text-\[13px\] font-medium capitalize lg:min-h-8)/,
         );
         assert.match(page, /class="text-xs font-medium md:sr-only"/);
     });

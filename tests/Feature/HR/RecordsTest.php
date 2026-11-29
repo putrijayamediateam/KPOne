@@ -132,6 +132,17 @@ class RecordsTest extends VisitTestCase
         $this->selectBranch($hr);
         $this->get(route('hr.records.show', $hrWorker->public_id))->assertInertia(fn (Assert $page) => $page->component('HR/StaffFile')
             ->where('file.isSelf', true)->where('file.canManage', false));
+
+        // Stage 3: the list beside the file carries the same people as the Staff files tab, by name, with role and status in
+        // words and nothing else (no pay, bank or identity), and is not capped while there are few.
+        $everyone = Worker::query()->where('organisation_id', $hr->organisation_id)->count();
+        $this->get(route('hr.records.show', $hrWorker->public_id))->assertInertia(fn (Assert $page) => $page
+            ->where('file.staffList.total', $everyone)->where('file.staffList.capped', false)
+            ->where('file.staffList.rows', fn ($rows) => count($rows) === $everyone
+                && collect($rows)->every(fn ($r) => array_keys($r) === ['id', 'name', 'kind', 'role', 'status', 'statusLabel'])
+                && collect($rows)->firstWhere('id', $directorWorker->public_id)['role'] === 'Director'
+                && collect($rows)->firstWhere('id', $hrWorker->public_id)['role'] === 'HR Manager'
+                && collect($rows)->pluck('name')->all() === collect($rows)->pluck('name')->sortBy(fn ($n) => mb_strtolower($n))->values()->all()));
     }
 
     public function test_employment_periods_never_overlap_and_an_ended_period_changes_only_with_a_reason(): void

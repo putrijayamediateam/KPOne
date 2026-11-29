@@ -44,6 +44,8 @@ final class CompliancePageService
             'today' => $today,
             'canManageLicences' => $canLicences,
             'setUp' => collect($types)->where('isActive', true)->isNotEmpty(),
+            // Stage 3: counts for the left navigation chips. Worked out from the rows already read above, so no extra query.
+            'navCounts' => $canLicences ? $this->navCounts($rows) : null,
             'options' => [
                 'branches' => DB::table('branches')->where('organisation_id', $orgId)->where('is_active', true)->orderBy('name')->get(['id', 'name'])
                     ->map(fn ($b): array => ['id' => (int) $b->id, 'name' => (string) $b->name])->all(),
@@ -138,6 +140,17 @@ final class CompliancePageService
         $noRecord = collect($types)->where('isActive', true)->filter(fn (array $t): bool => ! in_array($t['id'], $recordedTypes, true))->pluck('name')->values()->all();
 
         return ['counts' => $counts, 'attention' => $attention, 'typesWithoutRecord' => $noRecord];
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     * @return array{overview:int,licences:int}
+     */
+    private function navCounts(array $rows): array
+    {
+        $attention = collect($rows)->filter(fn (array $row): bool => $row['typeActive'] && in_array($row['status']['code'], ['expired', 'expiring'], true))->count();
+
+        return ['overview' => $attention, 'licences' => count($rows)];
     }
 
     private function decrypt(?string $value): ?string

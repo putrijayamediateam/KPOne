@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Search } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -43,6 +44,33 @@ type Props = {
         >;
         tabs: Record<string, number>;
         panels: string[];
+        panelCounts: Record<string, number>;
+        selected: {
+            publicId: string;
+            claimNo: string;
+            invoiceNumber: string;
+            panelName: string;
+            memberReference: string | null;
+            status: string;
+            showUrl: string;
+            invoiceTotalSen: number;
+            claimAmountSen: number;
+            notClaimedSen: number;
+            lines: {
+                number: number;
+                name: string;
+                quantity: string;
+                totalSen: number;
+            }[];
+            documents: { publicId: string; name: string; url: string }[];
+            events: {
+                type: string;
+                amountSen: number | null;
+                note: string | null;
+                occurredAt: string;
+                actor: string;
+            }[];
+        } | null;
         filters: {
             tab: string;
             range: string;
@@ -54,6 +82,8 @@ type Props = {
             amountMax: string;
             invoiceNo: string;
             name: string;
+            q: string;
+            selected: string;
             doctor: string;
             visitType: string;
             visitFrom: string;
@@ -165,6 +195,7 @@ const draft = reactive({
     amountMax: props.work.filters.amountMax,
     invoiceNo: props.work.filters.invoiceNo,
     name: props.work.filters.name,
+    q: props.work.filters.q,
     doctor: props.work.filters.doctor,
     visitType: props.work.filters.visitType,
     visitFrom: props.work.filters.visitFrom,
@@ -219,6 +250,7 @@ const filtersActive = computed(() =>
         draft.amountMax,
         draft.invoiceNo,
         draft.name,
+        draft.q,
         draft.doctor,
         draft.visitType,
         draft.visitFrom,
@@ -245,6 +277,8 @@ const query = (overrides: Record<string, string | number | null> = {}) => {
         amount_max: draft.amountMax,
         invoice_no: draft.invoiceNo,
         name: draft.name,
+        q: draft.q,
+        selected: props.work.filters.selected,
         doctor: draft.doctor,
         visit_type: draft.visitType,
         visit_from: draft.visitFrom,
@@ -320,6 +354,32 @@ const go = (overrides: Record<string, string | number | null> = {}) => {
         replace: true,
     });
 };
+// Log lines in the detail panel read as a sentence ("Claim prepared"), not the stored code.
+const eventLabel = (type: string) => {
+    const words = type.replace(/_/g, ' ');
+
+    return words === 'created' || words === 'prepared' || words === 'submitted'
+        ? `Claim ${words}`
+        : words.charAt(0).toUpperCase() + words.slice(1);
+};
+// On a phone the panel sits below the list, so bring it into view when a claim is chosen.
+const detailPanel = ref<HTMLElement | null>(null);
+watch(
+    () => props.work.selected?.publicId,
+    async (id) => {
+        if (id && window.matchMedia?.('(max-width: 1279px)').matches) {
+            await nextTick();
+            detailPanel.value?.scrollIntoView({ block: 'start' });
+        }
+    },
+    { immediate: true, flush: 'post' },
+);
+// Claims list detail panel: choose a claim (or close the panel) and stay on the same page of the list.
+const selectClaim = (publicId: string | null) =>
+    go({
+        selected: publicId,
+        claims_page: props.work.claims.currentPage,
+    });
 const resetFilters = () => {
     draft.panel = '';
     draft.claimNo = '';
@@ -327,6 +387,7 @@ const resetFilters = () => {
     draft.amountMax = '';
     draft.invoiceNo = '';
     draft.name = '';
+    draft.q = '';
     draft.doctor = '';
     draft.visitType = '';
     draft.visitFrom = '';
@@ -615,7 +676,12 @@ const visitTypeLabel = (value: string) =>
 <template>
     <Head title="Panel Claims" />
     <main
-        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:grid xl:grid-cols-[12rem_minmax(0,1fr)] xl:gap-4 xl:space-y-0 xl:[&>*]:col-span-full"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:grid xl:gap-4 xl:space-y-0 xl:[&>*]:col-span-full"
+        :class="
+            work.selected
+                ? 'xl:grid-cols-[12rem_minmax(0,1fr)_20rem]'
+                : 'xl:grid-cols-[12rem_minmax(0,1fr)]'
+        "
     >
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -671,6 +737,31 @@ const visitTypeLabel = (value: string) =>
                         />
                     </span>
                 </template>
+                <form
+                    role="search"
+                    class="min-w-0"
+                    @submit.prevent="
+                        go({ claims_page: null, allocations_page: null })
+                    "
+                >
+                    <label class="sr-only" for="claims-search"
+                        >Search claim, invoice or patient</label
+                    >
+                    <div class="relative">
+                        <Search
+                            class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                            aria-hidden="true"
+                        />
+                        <input
+                            id="claims-search"
+                            v-model="draft.q"
+                            type="search"
+                            maxlength="100"
+                            placeholder="Search claim, invoice or patient"
+                            class="h-11 w-80 max-w-full rounded-full border border-input bg-field-fill pr-4 pl-9 text-sm lg:h-9"
+                        />
+                    </div>
+                </form>
                 <OperationalSelect
                     :model-value="work.filters.range"
                     :options="rangeOptions"
@@ -807,7 +898,12 @@ const visitTypeLabel = (value: string) =>
                         });
                     "
                 >
-                    {{ option.label }}
+                    <span class="flex-1">{{ option.label }}</span>
+                    <span
+                        v-if="option.value !== ''"
+                        class="text-[12.5px] text-muted-foreground tabular-nums"
+                        >{{ work.panelCounts[option.value] ?? 0 }}</span
+                    >
                 </button>
             </nav>
         </aside>
@@ -1647,6 +1743,11 @@ const visitTypeLabel = (value: string) =>
                             v-for="row in work.claims.data"
                             :key="row.publicId"
                             class="grid min-w-0 gap-1.5 p-3 text-sm"
+                            :class="
+                                work.selected?.publicId === row.publicId
+                                    ? 'bg-accent shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                    : ''
+                            "
                         >
                             <div class="flex min-w-0 items-center gap-2">
                                 <label
@@ -1771,7 +1872,7 @@ const visitTypeLabel = (value: string) =>
                     class="hidden lg:block"
                     label="Panel claims"
                     :columns="shownColumnCount"
-                    min-width="820px"
+                    :min-width="work.selected ? '0px' : '820px'"
                 >
                     <template #head>
                         <tr>
@@ -1801,7 +1902,11 @@ const visitTypeLabel = (value: string) =>
                             <th v-if="visibleColumns.claimNo" scope="col">
                                 Claim no
                             </th>
-                            <th v-if="visibleColumns.panel" scope="col">
+                            <th
+                                v-if="visibleColumns.panel"
+                                scope="col"
+                                :class="work.selected ? 'xl:hidden' : ''"
+                            >
                                 Panel
                             </th>
                             <th v-if="visibleColumns.patient" scope="col">
@@ -1810,11 +1915,18 @@ const visitTypeLabel = (value: string) =>
                             <th v-if="visibleColumns.status" scope="col">
                                 Status
                             </th>
-                            <th v-if="visibleColumns.date" scope="col">Date</th>
+                            <th
+                                v-if="visibleColumns.date"
+                                scope="col"
+                                :class="work.selected ? 'xl:hidden' : ''"
+                            >
+                                Date
+                            </th>
                             <th
                                 v-if="visibleColumns.updatedBy"
                                 scope="col"
                                 class="xl:max-[1535px]:hidden"
+                                :class="work.selected ? 'xl:hidden' : ''"
                             >
                                 Updated by
                             </th>
@@ -1822,6 +1934,7 @@ const visitTypeLabel = (value: string) =>
                                 v-if="visibleColumns.remarks"
                                 scope="col"
                                 class="xl:max-[1535px]:hidden"
+                                :class="work.selected ? 'xl:hidden' : ''"
                             >
                                 Remarks
                             </th>
@@ -1831,7 +1944,15 @@ const visitTypeLabel = (value: string) =>
                         </tr>
                     </template>
                     <template #body>
-                        <tr v-for="row in work.claims.data" :key="row.publicId">
+                        <tr
+                            v-for="row in work.claims.data"
+                            :key="row.publicId"
+                            :class="
+                                work.selected?.publicId === row.publicId
+                                    ? 'bg-accent shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                    : ''
+                            "
+                        >
                             <td>
                                 <label
                                     class="inline-flex min-h-11 min-w-11 items-center justify-center"
@@ -1872,9 +1993,22 @@ const visitTypeLabel = (value: string) =>
                                 v-if="visibleColumns.claimNo"
                                 class="font-mono text-xs"
                             >
-                                {{ row.claimNo }}
+                                <button
+                                    type="button"
+                                    class="min-h-9 underline underline-offset-2"
+                                    :aria-pressed="
+                                        work.selected?.publicId === row.publicId
+                                    "
+                                    :aria-label="`Show claim ${row.claimNo} details`"
+                                    @click="selectClaim(row.publicId)"
+                                >
+                                    {{ row.claimNo }}
+                                </button>
                             </td>
-                            <td v-if="visibleColumns.panel">
+                            <td
+                                v-if="visibleColumns.panel"
+                                :class="work.selected ? 'xl:hidden' : ''"
+                            >
                                 {{ row.panelName }}
                             </td>
                             <td v-if="visibleColumns.patient">
@@ -1910,18 +2044,21 @@ const visitTypeLabel = (value: string) =>
                             <td
                                 v-if="visibleColumns.date"
                                 class="whitespace-nowrap"
+                                :class="work.selected ? 'xl:hidden' : ''"
                             >
                                 {{ row.createdAt }}
                             </td>
                             <td
                                 v-if="visibleColumns.updatedBy"
                                 class="xl:max-[1535px]:hidden"
+                                :class="work.selected ? 'xl:hidden' : ''"
                             >
                                 {{ row.updatedBy }}
                             </td>
                             <td
                                 v-if="visibleColumns.remarks"
                                 class="max-w-64 truncate xl:max-[1535px]:hidden"
+                                :class="work.selected ? 'xl:hidden' : ''"
                             >
                                 {{ row.remarks }}
                             </td>
@@ -1966,6 +2103,114 @@ const visitTypeLabel = (value: string) =>
                 />
             </template>
         </section>
+        <!-- Clean Look stage 3: the demo's detail panel for the chosen claim (same scope as the list; no patient identity fields). -->
+        <aside
+            v-if="work.selected"
+            ref="detailPanel"
+            aria-label="Claim details"
+            class="space-y-3 rounded-xl border bg-card p-4 xl:col-span-1! xl:col-start-3!"
+        >
+            <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Claim {{ work.selected.claimNo }} ·
+                        {{ work.selected.invoiceNumber }}
+                    </p>
+                    <h2 class="text-lg font-semibold">
+                        {{ work.selected.panelName }}
+                    </h2>
+                    <p
+                        v-if="work.selected.memberReference"
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        Member reference: {{ work.selected.memberReference }}
+                    </p>
+                </div>
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="min-h-11 lg:min-h-9"
+                    @click="selectClaim(null)"
+                    >Close</Button
+                >
+            </div>
+            <StatusBadge :status="work.selected.status" />
+            <h3 class="text-[13px] font-semibold text-muted-foreground">
+                Invoice items
+            </h3>
+            <ul class="divide-y text-sm">
+                <li
+                    v-for="line in work.selected.lines"
+                    :key="line.number"
+                    class="flex justify-between gap-3 py-2"
+                >
+                    <span class="min-w-0"
+                        >{{ line.name }} × {{ Number(line.quantity) }}</span
+                    >
+                    <span class="whitespace-nowrap tabular-nums">{{
+                        myr(line.totalSen)
+                    }}</span>
+                </li>
+            </ul>
+            <dl class="space-y-1 text-sm">
+                <div class="flex justify-between gap-3 font-semibold">
+                    <dt>Panel share</dt>
+                    <dd class="whitespace-nowrap tabular-nums">
+                        {{ myr(work.selected.claimAmountSen) }}
+                    </dd>
+                </div>
+                <div
+                    class="flex justify-between gap-3 text-[12.5px] text-muted-foreground"
+                >
+                    <dt>Not claimed from the Panel</dt>
+                    <dd class="whitespace-nowrap tabular-nums">
+                        {{ myr(work.selected.notClaimedSen) }}
+                    </dd>
+                </div>
+            </dl>
+            <h3 class="text-[13px] font-semibold text-muted-foreground">
+                Photos
+            </h3>
+            <p
+                v-if="work.selected.documents.length === 0"
+                class="text-sm text-muted-foreground"
+            >
+                No photos added.
+            </p>
+            <ul v-else class="space-y-1 text-sm">
+                <li v-for="doc in work.selected.documents" :key="doc.publicId">
+                    <a :href="doc.url" class="underline underline-offset-2">{{
+                        doc.name
+                    }}</a>
+                </li>
+            </ul>
+            <h3 class="text-[13px] font-semibold text-muted-foreground">
+                Logs
+            </h3>
+            <ul class="space-y-2 text-sm">
+                <li v-for="(event, index) in work.selected.events" :key="index">
+                    <span class="font-medium">{{
+                        eventLabel(event.type)
+                    }}</span>
+                    <span class="block text-[12.5px] text-muted-foreground"
+                        >{{ event.occurredAt }} · {{ event.actor }}</span
+                    >
+                    <span
+                        v-if="event.note"
+                        class="block text-[12.5px] text-muted-foreground"
+                        >{{ event.note }}</span
+                    >
+                </li>
+            </ul>
+            <Button
+                as-child
+                variant="outline"
+                class="min-h-11 w-full lg:min-h-9"
+            >
+                <Link :href="work.selected.showUrl">Open claim</Link>
+            </Button>
+        </aside>
     </main>
     <OperationalConfirmDialog
         :open="confirmingWaiting"

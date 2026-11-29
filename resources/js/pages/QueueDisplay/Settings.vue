@@ -32,6 +32,8 @@ const props = defineProps<{
         recalls: number;
         byService: Record<string, { calls: number; recalls: number }>;
     } | null;
+    // Who last saved this branch's screen settings and when (staff-visibility rule); null before the first save.
+    settingsSaved?: { savedAt: string | null; savedBy: string | null } | null;
 }>();
 
 const kindLabels: Record<RoomKind, string> = {
@@ -589,10 +591,27 @@ const removePoster = (posterId: string) => {
                         {{ settings.posters.length }} of {{ maxPosters }}
                     </dd>
                 </div>
-                <div class="flex justify-between gap-3 py-2.5">
+                <div class="flex justify-between gap-3 border-b py-2.5">
                     <dt class="text-muted-foreground">Settings version</dt>
                     <dd class="font-medium tabular-nums">
                         {{ settings.lockVersion }}
+                    </dd>
+                </div>
+                <div class="flex justify-between gap-3 py-2.5">
+                    <dt class="text-muted-foreground">Last saved</dt>
+                    <dd
+                        class="text-right font-medium"
+                        data-testid="settings-saved"
+                    >
+                        <template v-if="settingsSaved?.savedAt"
+                            >{{ settingsSaved.savedAt
+                            }}<span
+                                v-if="settingsSaved.savedBy"
+                                class="block text-[12.5px] font-normal text-muted-foreground"
+                                >by {{ settingsSaved.savedBy }}</span
+                            ></template
+                        >
+                        <template v-else>Not saved yet</template>
                     </dd>
                 </div>
             </dl>
