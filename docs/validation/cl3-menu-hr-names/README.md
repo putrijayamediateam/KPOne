@@ -1,3 +1,3 @@
-# CL3 HR menu names shots
+# CL3 menu names and hidden entries: shots
 
-HR Manager: Clinic management hub (full page) and the HR rail panel at 1440 light/dark; hub at 390 light. Real demo data.
+HR Manager: Clinic management hub (1440 light, dark; 390 light, signed in) and HR rail panel. CA Supervisor: hub without Returns to check or Waiting for the doctor check, Dispensary board and list with two tabs, avatar menu without Spaces. /spaces now opens My day. Real demo data.
