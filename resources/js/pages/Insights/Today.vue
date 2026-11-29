@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { OperationalSelect } from '@/components/ui/select';
+import { useScrollStrip } from '@/composables/useScrollStrip';
 import { formatDate } from '@/lib/presentation';
 import type { InsightRankingItem, TodayInsightsReport } from '@/types/insights';
 
@@ -37,6 +38,18 @@ const props = defineProps<{
 }>();
 
 // BIL-31: the Overview tab shows only to holders of the overview permission (Director, Finance Officer).
+// The eyebrow names the date only when there is one (no "Insights · —").
+const eyebrow = computed(() => {
+    const date = formatDate(props.report.date);
+
+    return date === '—' ? 'Insights' : `Insights · ${date}`;
+});
+
+// The report tabs scroll sideways on a phone, so they get the same edge fade as the other report pages.
+const reportTabs = ref<HTMLElement | null>(null);
+const { measure: measureReportTabs, fadeStyle: reportTabsFade } =
+    useScrollStrip(reportTabs, '[aria-current="page"]');
+
 const sections = [
     { id: 'today', title: 'Today', href: '/insights/today' },
     ...(props.canOverview
@@ -171,10 +184,8 @@ onUnmounted(() => {
             class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
         >
             <div>
-                <p
-                    class="text-xs font-medium tracking-[0.12em] text-muted-foreground uppercase"
-                >
-                    Insights · {{ formatDate(report.date) }}
+                <p class="text-[13px] font-medium text-muted-foreground">
+                    {{ eyebrow }}
                 </p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight">
                     Today
@@ -199,18 +210,22 @@ onUnmounted(() => {
         </header>
 
         <nav
-            class="flex gap-1 overflow-x-auto border-b"
+            ref="reportTabs"
+            class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
+            :style="reportTabsFade"
             aria-label="Insights reports"
+            @scroll.passive="measureReportTabs"
         >
             <a
                 v-for="item in sections"
                 :key="item.id"
                 :href="item.href"
-                class="border-b-2 px-3 py-2 text-sm whitespace-nowrap"
+                :aria-current="item.id === 'today' ? 'page' : undefined"
+                class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
                 :class="
                     item.id === 'today'
-                        ? 'border-primary font-medium text-foreground'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                        ? 'bg-card font-medium text-foreground shadow-card'
+                        : 'text-foreground hover:bg-accent'
                 "
             >
                 {{ item.title }}
