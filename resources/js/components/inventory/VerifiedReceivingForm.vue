@@ -337,9 +337,9 @@ watch(
                                 class="h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
                                 @change="entry.reason = null"
                             >
-                                <option>accepted</option>
-                                <option>quarantined</option>
-                                <option>rejected</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="quarantined">Quarantined</option>
+                                <option value="rejected">Rejected</option>
                             </select></label
                         >
                         <label
