@@ -15,10 +15,13 @@ import {
     onMounted,
     reactive,
     ref,
+    watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
 import PatientBoard from '@/components/patient-board/PatientBoard.vue';
 import VisitCancellationDialog from '@/components/patient-board/VisitCancellationDialog.vue';
+import BranchesTodayPanel from '@/components/registration/BranchesTodayPanel.vue';
+import type { BranchesToday } from '@/components/registration/BranchesTodayPanel.vue';
 import QrIntakeTable from '@/components/registration/QrIntakeTable.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -46,6 +49,8 @@ const props = defineProps<{
     };
     options: Pick<VisitOptions, 'branch' | 'doctors'>;
     canCreate: boolean;
+    // REG-STAGE4: counts for every branch; null unless the account already sees all branches.
+    branchesToday: BranchesToday | null;
     qrIntakes: {
         branch: { id: number; code: string; name: string };
         pendingCount: number;
@@ -698,6 +703,31 @@ onBeforeUnmount(() => {
 // CL3 (Clean Look stage 3, owner 28 Nov 2026): the demo layout. Everything below is computed in the browser from what
 // the page already receives; no request, permission or payload changes.
 // "Today" is the board (value 'all', so it also answers to the board's first tab); QR Intake keeps its own tab.
+// REG-STAGE4: "My branch" (the board) or "All branches" (counts only). Offered only when the server sent the counts.
+const branchScope = ref<'mine' | 'all'>('mine');
+const showAllBranches = computed(
+    () => props.branchesToday !== null && branchScope.value === 'all',
+);
+let branchesTimer: number | undefined;
+const stopBranchesTimer = () => {
+    if (branchesTimer !== undefined) {
+        window.clearInterval(branchesTimer);
+        branchesTimer = undefined;
+    }
+};
+watch(showAllBranches, (on) => {
+    stopBranchesTimer();
+
+    if (on) {
+        // The board refreshes through its own search; the all-branch counts reload on their own every 30 seconds.
+        branchesTimer = window.setInterval(() => {
+            if (!document.hidden) {
+                router.reload({ only: ['branchesToday'] });
+            }
+        }, 30000);
+    }
+});
+onBeforeUnmount(stopBranchesTimer);
 const viewTabs = computed(() => [
     { value: 'all', label: 'Today', count: tabCounts.value?.all },
     ...tabs.value.filter((tab) => tab.value === 'qr-intake'),
@@ -825,6 +855,31 @@ const relatedPages = computed(() =>
                     :tabs="viewTabs"
                     @update:model-value="selectView"
                 />
+                <div
+                    v-if="branchesToday"
+                    role="group"
+                    aria-label="Branch view"
+                    class="ml-auto flex gap-0.5 rounded-full bg-muted p-0.5"
+                >
+                    <button
+                        v-for="option in [
+                            { value: 'mine', label: 'My branch' },
+                            { value: 'all', label: 'All branches' },
+                        ] as const"
+                        :key="option.value"
+                        type="button"
+                        :aria-pressed="branchScope === option.value"
+                        class="min-h-11 rounded-full px-3.5 text-[13px] font-semibold text-muted-foreground transition-colors lg:min-h-[30px]"
+                        :class="
+                            branchScope === option.value
+                                ? 'bg-background text-foreground shadow-sm'
+                                : 'hover:text-foreground'
+                        "
+                        @click="branchScope = option.value"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
                 <Link
                     v-if="can('patients.search.organisation')"
                     href="/patients"
@@ -834,8 +889,13 @@ const relatedPages = computed(() =>
             </div>
         </header>
 
+        <BranchesTodayPanel
+            v-if="showAllBranches && branchesToday"
+            :today="branchesToday"
+        />
+
         <QrIntakeTable
-            v-if="isQrIntake && qrIntakes"
+            v-else-if="isQrIntake && qrIntakes"
             :branch="qrIntakes.branch"
             :items="qrIntakes.items"
             :history="qrIntakes.history"
