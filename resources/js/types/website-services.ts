@@ -24,6 +24,7 @@ export type ServiceItem = {
     slug: string;
     archived: boolean;
     lockVersion: number;
+    languages?: Record<'en' | 'bm', { number: number; complete: boolean }>;
     parentIds: string[];
 };
 export type ServiceRevision = {

@@ -17,6 +17,7 @@ export type PeopleItem = {
     slug: string;
     title: string;
     lockVersion: number;
+    languages?: Record<'en' | 'bm', { number: number; complete: boolean }>;
     archived: boolean;
     branchIds: number[];
 };

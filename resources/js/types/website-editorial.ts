@@ -22,6 +22,7 @@ export type EditorialItem = {
     slug: string;
     archived: boolean;
     lockVersion: number;
+    languages?: Record<'en' | 'bm', { number: number; complete: boolean }>;
 };
 export type EditorialRevision = {
     id: number | null;

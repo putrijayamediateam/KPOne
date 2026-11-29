@@ -318,6 +318,32 @@ const inputClass =
                                 >Version {{ item.lockVersion }}</span
                             >
                             <StatusBadge
+                                v-if="item.languages"
+                                :status="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'ready'
+                                        : 'incomplete'
+                                "
+                                :tone="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'success'
+                                        : 'warning'
+                                "
+                                :label="
+                                    item.languages.en.complete &&
+                                    item.languages.bm.complete
+                                        ? 'EN and BM ready'
+                                        : !item.languages.en.complete &&
+                                            !item.languages.bm.complete
+                                          ? 'EN and BM missing'
+                                          : item.languages.en.complete
+                                            ? 'BM missing'
+                                            : 'EN missing'
+                                "
+                            />
+                            <StatusBadge
                                 :status="item.archived ? 'archived' : 'draft'"
                                 :tone="item.archived ? 'neutral' : 'warning'"
                                 :label="
