@@ -170,13 +170,43 @@ watch(
         <summary class="min-h-11 cursor-pointer py-3 font-medium">
             Split lots and delivery exceptions
         </summary>
-        <p class="mb-3 text-sm text-muted-foreground">
-            A real future expiry and delivery reference are required. Enter SKU
-            base stock units, never purchase packs; identity factor 1.000.
-            Maximum 100 lots per receipt. Exceptions need a different approver
-            before posting. Quarantine holds the whole batch at this branch,
-            including any earlier balance. Nothing here releases a hold.
-        </p>
+        <ul
+            class="mb-3 flex flex-col gap-1 rounded-[10px] bg-card-quiet p-3 text-[13px] text-muted-foreground"
+            data-testid="receiving-rules"
+        >
+            <li class="flex gap-2">
+                <span aria-hidden="true" class="text-success">✓</span
+                ><span>{{
+                    'A real future expiry and delivery reference are required.'
+                }}</span>
+            </li>
+            <li class="flex gap-2">
+                <span aria-hidden="true" class="text-success">✓</span
+                ><span>{{
+                    'Enter SKU base stock units, never purchase packs; identity factor 1.000.'
+                }}</span>
+            </li>
+            <li class="flex gap-2">
+                <span aria-hidden="true" class="text-success">✓</span
+                ><span>{{ 'Maximum 100 lots per receipt.' }}</span>
+            </li>
+            <li class="flex gap-2">
+                <span aria-hidden="true" class="text-success">✓</span
+                ><span>{{
+                    'Exceptions need a different approver before posting.'
+                }}</span>
+            </li>
+            <li class="flex gap-2">
+                <span aria-hidden="true" class="text-success">✓</span
+                ><span>{{
+                    'Quarantine holds the whole batch at this branch, including any earlier balance.'
+                }}</span>
+            </li>
+            <li class="flex gap-2">
+                <span aria-hidden="true" class="text-success">✓</span
+                ><span>{{ 'Nothing here releases a hold.' }}</span>
+            </li>
+        </ul>
         <ScanInput
             context="receiving"
             :refocus-key="`receiving-${row.publicId}`"
