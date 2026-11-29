@@ -152,7 +152,7 @@ const statusText = computed(
     () =>
         ({
             not_counted: 'Not counted yet',
-            waiting: 'Counted, waiting for approval',
+            waiting: 'Waiting for approval',
             returned: 'Returned, count again',
             approved: 'Closed and approved',
         })[day.value.status],
@@ -280,15 +280,21 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                         class="w-full"
                         :message="errors.business_date"
                     />
-                    <p
+                    <div
                         v-if="day.status === 'waiting'"
-                        class="w-full text-sm text-warning-strong"
+                        class="w-full rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm"
+                        role="note"
                         data-testid="cash-closing-paused"
                     >
-                        Waiting for approval: new payments and changes to this
-                        day's bills are paused until it is approved or returned
-                        for a recount. Registration and consultations carry on.
-                    </p>
+                        <p class="font-medium text-warning-strong">
+                            Waiting for approval
+                        </p>
+                        <p class="mt-1 text-muted-foreground">
+                            New payments and changes to this day's bills are
+                            paused until it is approved or returned for a
+                            recount. Registration and consultations carry on.
+                        </p>
+                    </div>
                     <p
                         v-else-if="day.locked"
                         class="w-full text-sm text-success"
