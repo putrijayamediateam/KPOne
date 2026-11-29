@@ -39,7 +39,7 @@ class PublicIntakeReviewService
         private AuditRecorder $audit,
     ) {}
 
-    private const REVIEWABLE_STATUSES = [
+    public const REVIEWABLE_STATUSES = [
         PublicPatientIntake::STATUS_PENDING,
         PublicPatientIntake::STATUS_UNDER_REVIEW,
         PublicPatientIntake::STATUS_CORRECTION_REQUIRED,

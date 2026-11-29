@@ -52,7 +52,7 @@ final class DispensaryListService
 
         $query = $this->tabQuery($actor, $branch, $tab, $from, $to);
         $this->search($query, $search);
-        $query->with(['visit.patient:id,patient_number,full_name', 'visit.assignedDoctor:id,name', 'handoffs' => fn ($q) => $q->orderByDesc('attempt_number')->withCount(['items as given_count' => fn ($i) => $i->where('status', '!=', DispensaryItem::STATUS_NOT_DISPENSED)])]);
+        $query->with(['visit.patient:id,patient_number,full_name', 'visit.assignedDoctor:id,name', 'handoffs' => fn ($q) => $q->reorder('attempt_number', 'desc')->withCount(['items as given_count' => fn ($i) => $i->where('status', '!=', DispensaryItem::STATUS_NOT_DISPENSED)])]);
         $tab === self::TAB_DONE ? $query->orderByDesc('completed_at')->orderByDesc('id') : $query->orderBy('received_at')->orderBy('id');
         // A refresh can move cases between tabs; a page past the end falls back to the last page.
         $lastPage = max(1, (int) ceil((clone $query)->count() / self::PER_PAGE));
@@ -71,6 +71,7 @@ final class DispensaryListService
             'counts' => $counts,
             'canPrintLabels' => $mayPrint,
             'rows' => $cases->map(function (DispensaryCase $case) use ($numbers, $branch, $mayPrint, $mayPreview, $now): array {
+                // The latest handoff: the relation sorts attempts ascending, so the eager load uses reorder() above.
                 $handoff = $case->handoffs->first();
                 $received = CarbonImmutable::parse($case->received_at);
                 $completed = $case->completed_at === null ? null : CarbonImmutable::parse($case->completed_at);
