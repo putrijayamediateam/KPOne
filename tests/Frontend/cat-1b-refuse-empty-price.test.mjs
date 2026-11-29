@@ -24,7 +24,7 @@ test('the Pricing page no longer turns an empty amount box into zero', () => {
     assert.match(pricing, /const amountSen = rmToSen\(state\.amount\);/);
     assert.match(
         pricing,
-        /if \(amountSen === null\) \{\s*state\.error = emptyAmountMessage;\s*return;\s*\}/,
+        /if \(amountSen === null\) \{\s*state\.error = emptyAmountMessage;\s*return null;\s*\}/,
     );
     assert.ok(pricing.includes(`const emptyAmountMessage = '${message}';`));
 });
@@ -112,6 +112,6 @@ test('on a Pricing card "Publish price" is the clear main action', () => {
     );
     assert.match(
         cards,
-        /variant="outline"\s+:disabled="publishForm\(charge\)\.busy"/,
+        /variant="outline"\s+:disabled="\s*publishForm\(charge\)\.busy \|\|\s*unchanged\(charge\)\s*"/,
     );
 });

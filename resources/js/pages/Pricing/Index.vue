@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { Ellipsis } from '@lucide/vue';
-import { reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
@@ -155,13 +156,14 @@ const publishForm = (charge: ChargeRow) => {
     return publishForms[charge.publicId];
 };
 const emptyAmountMessage = 'Enter an amount. Type 0.00 if this is free.';
-const publish = (charge: ChargeRow) => {
+// Returns the amount in sen when the form is ready to publish, otherwise sets the message and returns null.
+const readyToPublish = (charge: ChargeRow): number | null => {
     const state = publishForm(charge);
 
     if (!activeBranchId) {
         state.error = 'Select an active branch before publishing a price.';
 
-        return;
+        return null;
     }
 
     // CAT-1b: an empty box is never read as RM 0.00; a typed 0.00 is allowed.
@@ -171,12 +173,67 @@ const publish = (charge: ChargeRow) => {
     if (amountSen === null) {
         state.error = emptyAmountMessage;
 
-        return;
+        return null;
     }
 
     if (!state.priceBook || !Number.isFinite(amountSen) || amountSen < 0) {
         state.error = 'Select a price book and enter a valid amount.';
 
+        return null;
+    }
+
+    return amountSen;
+};
+// Owner decision 2026-11-29: the button stays quiet while the amount is the one already published in that price book;
+// the server refuses it too (PricePublicationService::UNCHANGED_AMOUNT_MESSAGE).
+const unchanged = (charge: ChargeRow) => {
+    const state = publishForm(charge);
+    const current = charge.currentPrice;
+
+    return (
+        current !== null &&
+        current.amountSen !== null &&
+        current.priceBookPublicId === state.priceBook &&
+        rmToSen(state.amount) === current.amountSen
+    );
+};
+// Owner decision 2026-11-29: ask before a price is published.
+const pendingPublish = ref<ChargeRow | null>(null);
+const askPublish = (charge: ChargeRow) => {
+    publishForm(charge).error = '';
+
+    if (readyToPublish(charge) !== null) {
+        pendingPublish.value = charge;
+    }
+};
+const pendingText = computed(() => {
+    const charge = pendingPublish.value;
+
+    if (!charge) {
+        return '';
+    }
+
+    const state = publishForm(charge);
+    const sen = rmToSen(state.amount) ?? 0;
+    const book =
+        props.priceBooks.find((item) => item.publicId === state.priceBook)
+            ?.name ?? 'the selected price book';
+
+    return `Publish RM ${(sen / 100).toFixed(2)} for ${charge.displayName} in ${book}? This adds a new price version that billing uses from now. Earlier versions stay in the price history.`;
+});
+const confirmPublish = () => {
+    const charge = pendingPublish.value;
+    pendingPublish.value = null;
+
+    if (charge) {
+        publish(charge);
+    }
+};
+const publish = (charge: ChargeRow) => {
+    const state = publishForm(charge);
+    const amountSen = readyToPublish(charge);
+
+    if (amountSen === null) {
         return;
     }
 
@@ -427,8 +484,11 @@ const toggleCharge = (charge: ChargeRow) => {
                             <Button
                                 class="min-h-11 w-full"
                                 variant="outline"
-                                :disabled="publishForm(charge).busy"
-                                @click="publish(charge)"
+                                :disabled="
+                                    publishForm(charge).busy ||
+                                    unchanged(charge)
+                                "
+                                @click="askPublish(charge)"
                             >
                                 {{
                                     publishForm(charge).busy
@@ -552,8 +612,11 @@ const toggleCharge = (charge: ChargeRow) => {
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            :disabled="publishForm(charge).busy"
-                                            @click="publish(charge)"
+                                            :disabled="
+                                                publishForm(charge).busy ||
+                                                unchanged(charge)
+                                            "
+                                            @click="askPublish(charge)"
                                         >
                                             {{
                                                 publishForm(charge).busy
@@ -797,5 +860,18 @@ const toggleCharge = (charge: ChargeRow) => {
                 </div>
             </aside>
         </div>
+        <OperationalConfirmDialog
+            :open="pendingPublish !== null"
+            title="Publish this price?"
+            :description="pendingText"
+            confirm-label="Publish price"
+            processing-label="Publishing…"
+            @update:open="
+                (open) => {
+                    if (!open) pendingPublish = null;
+                }
+            "
+            @confirm="confirmPublish"
+        />
     </PageFrame>
 </template>
