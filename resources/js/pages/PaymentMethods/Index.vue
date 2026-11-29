@@ -414,6 +414,11 @@ const confirmDeactivate = () => {
                                 <tr
                                     v-for="method in methods"
                                     :key="method.id"
+                                    :class="
+                                        selected?.id === method.id
+                                            ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                            : ''
+                                    "
                                     class="border-b last:border-0"
                                 >
                                     <td class="py-3 pr-3 font-mono text-xs">
