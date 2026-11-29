@@ -4,6 +4,7 @@ import { getCountries, getCountryCallingCode } from 'libphonenumber-js/max';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
@@ -91,7 +92,7 @@ const save = () =>
             form.reset();
         },
     });
-const toggle = (supplier: Supplier) => {
+const applyToggle = (supplier: Supplier) => {
     if (busySupplier.value) {
         return;
     }
@@ -116,6 +117,25 @@ const toggle = (supplier: Supplier) => {
             },
         },
     );
+};
+// Owner decision 2026-11-29: archiving asks first (same pattern as Payment methods); activating does not.
+const archiving = ref<Supplier | null>(null);
+const toggle = (supplier: Supplier) => {
+    if (supplier.active) {
+        archiving.value = supplier;
+
+        return;
+    }
+
+    applyToggle(supplier);
+};
+const confirmArchive = () => {
+    const supplier = archiving.value;
+    archiving.value = null;
+
+    if (supplier) {
+        applyToggle(supplier);
+    }
 };
 const contactError = (index: number, field: string) =>
     (form.errors as Record<string, string>)[`contacts.${index}.${field}`];
@@ -547,5 +567,18 @@ const generalError = computed(
                 </aside>
             </div>
         </section>
+        <OperationalConfirmDialog
+            :open="archiving !== null"
+            title="Archive this supplier?"
+            :description="`${archiving?.name ?? ''} will show as Archived. Nothing is deleted, and you can activate the supplier again.`"
+            confirm-label="Archive"
+            destructive
+            @update:open="
+                (value) => {
+                    if (!value) archiving = null;
+                }
+            "
+            @confirm="confirmArchive"
+        />
     </PageFrame>
 </template>
