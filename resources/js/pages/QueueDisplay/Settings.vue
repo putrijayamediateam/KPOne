@@ -220,7 +220,10 @@ const removePoster = (posterId: string) => {
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 id="call-mode-title" class="text-[15px] font-semibold">
+            <h2
+                id="call-mode-title"
+                class="text-[17px] font-semibold tracking-[-0.01em]"
+            >
                 Call patients by
             </h2>
             <div
@@ -281,7 +284,7 @@ const removePoster = (posterId: string) => {
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[15px] font-semibold">Rooms</h2>
+            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">Rooms</h2>
             <p class="mt-1 text-[12.5px] text-muted-foreground">
                 Doctors choose their consultation room for the day in the
                 Consultation queue; once a branch has a consultation room, Call
@@ -457,7 +460,9 @@ const removePoster = (posterId: string) => {
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[15px] font-semibold">Screen content</h2>
+            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
+                Screen content
+            </h2>
             <form
                 id="screen-content-form"
                 class="mt-4 grid gap-3"
@@ -502,7 +507,7 @@ const removePoster = (posterId: string) => {
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[15px] font-semibold">
+            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
                 Posters ({{ settings.posters.length }} of {{ maxPosters }})
             </h2>
             <p class="mt-1 text-[12.5px] text-muted-foreground">
