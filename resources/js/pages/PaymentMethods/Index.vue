@@ -647,7 +647,7 @@ const confirmDeactivate = () => {
                                             on-word="Active"
                                             off-word="Inactive"
                                             @update:model-value="
-                                                changeStatus(method)
+                                                switchStatus(method)
                                             "
                                         />
                                     </td>
