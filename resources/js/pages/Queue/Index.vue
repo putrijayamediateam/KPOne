@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { LoaderCircle, Search } from '@lucide/vue';
 import {
     computed,
@@ -142,6 +142,23 @@ const tabs = computed<
     },
 ]);
 const live = ref(props.snapshot);
+const headerLinks = computed(() => {
+    const permissions = usePage().props.auth.permissions as string[];
+
+    return [
+        permissions.includes('visits.view.branch')
+            ? { href: '/registration', label: 'Visits today' }
+            : null,
+        permissions.some((permission) =>
+            [
+                'queue_display.manage.organisation',
+                'queue_display.manage.branch',
+            ].includes(permission),
+        )
+            ? { href: '/queue-display-settings', label: 'Waiting-room TV' }
+            : null,
+    ].filter((link): link is { href: string; label: string } => link !== null);
+});
 const readyAlerts = useCallReadinessAlerts(true);
 // Q-2: the attending doctor (own queue) is told when a treatment step is done.
 const treatmentAlerts = useTreatmentDoneAlerts(true);
@@ -764,6 +781,17 @@ onBeforeUnmount(() => {
                 <p class="text-[13px] text-muted-foreground">
                     {{ live.branch.name }}
                 </p>
+            </div>
+            <!-- CL3-QUEUE (demo QueueBoard header): quiet links to neighbouring pages, shown only to holders of those pages' own permissions. -->
+            <div v-if="headerLinks.length > 0" class="kp-control-group">
+                <Button
+                    v-for="link in headerLinks"
+                    :key="link.href"
+                    as-child
+                    variant="outline"
+                >
+                    <Link :href="link.href">{{ link.label }}</Link>
+                </Button>
             </div>
         </header>
         <RedZoneAlertBanner
