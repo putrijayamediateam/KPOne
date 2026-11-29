@@ -32,7 +32,9 @@ final class ShellMenu
     public function for(User $actor): array
     {
         $areas = [];
-        $today = [['title' => 'My day', 'href' => route('my-day', absolute: false)]];
+        // The TV account is refused My day (MyDayController::show), so the rail must not offer it a link that opens a 403 dialog.
+        // The same check as the controller, so the two cannot drift (a test opens the page for both kinds of account).
+        $today = $actor->hasRole(PermissionCatalogue::QUEUE_DISPLAY_ROLE) ? [] : [['title' => 'My day', 'href' => route('my-day', absolute: false)]];
         $areas['today'] = ['key' => 'today', 'title' => 'Today', 'icon' => 'home', 'sections' => [['title' => 'Today', 'links' => $today]]];
 
         $bySection = [];
@@ -66,6 +68,11 @@ final class ShellMenu
                 $sections[] = ['title' => $sectionTitle, 'links' => $links];
             }
             $areas[$key] = ['key' => $key, 'title' => $title, 'icon' => $icon, 'sections' => $sections];
+        }
+
+        // An area with no link is left out, Today included (the TV account has no My day and no approvals).
+        if ($areas['today']['sections'][0]['links'] === []) {
+            unset($areas['today']);
         }
 
         return array_values(array_map(static fn (array $a): array => $a + ['href' => $a['sections'][0]['links'][0]['href']], $areas));
