@@ -206,19 +206,24 @@ final class DirectorHome
             $this->byHour($org, $branch, $w['start'], $w['end'], $today);
             $this->byHour($org, $branch, $w['start']->subDay(), $w['start'], $yesterday);
         }
-        /** @var \Closure(array<int, int>, int): list<int> $cumulate */
-        $cumulate = static function (array $hours, int $upTo): array {
-            $out = [];
-            $running = 0;
-            for ($i = 0; $i <= $upTo; $i++) {
-                $running += $hours[$i];
-                $out[] = $running;
-            }
 
-            return $out;
-        };
+        return ['today' => $this->cumulate($today, $hour), 'yesterday' => $this->cumulate($yesterday, 23), 'hour' => $hour];
+    }
 
-        return ['today' => $cumulate($today, $hour), 'yesterday' => $cumulate($yesterday, 23), 'hour' => $hour];
+    /**
+     * @param  array<int, int>  $hours
+     * @return list<int>
+     */
+    private function cumulate(array $hours, int $upTo): array
+    {
+        $out = [];
+        $running = 0;
+        for ($i = 0; $i <= $upTo; $i++) {
+            $running += $hours[$i];
+            $out[] = $running;
+        }
+
+        return $out;
     }
 
     /** @param array<int, int> $bucket */
