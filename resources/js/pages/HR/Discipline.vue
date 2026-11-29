@@ -42,7 +42,7 @@ const {
         <PageHeader
             eyebrow="KPOne HR"
             title="Discipline"
-            description="Restricted cases: the allegation, show-cause letters, the staff member's reply and one outcome. Cases never show on the staff file, the dashboard or any export. KPOne never ends employment or changes an account."
+            description="Restricted cases: the allegation, show-cause letters, the staff member's reply and one outcome."
         >
             <template #actions>
                 <Button
@@ -53,6 +53,10 @@ const {
                 >
             </template>
         </PageHeader>
+        <p class="max-w-prose text-sm text-muted-foreground">
+            Cases never show on the staff file, the dashboard or any export.
+            KPOne never ends employment or changes an account.
+        </p>
         <SyntheticNote />
         <ErrorState v-if="failure && !form.open" :message="failure" />
 
