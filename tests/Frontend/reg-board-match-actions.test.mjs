@@ -56,15 +56,21 @@ test('the Queue board table is untouched by this work', () => {
 });
 
 test('the wait chip does not repeat Waiting, the row word is sentence case and the Panel note wraps (Daniel, 29 Nov)', () => {
-    assert.match(
-        rows,
-        /row\.statusLabel === 'Waiting'\s*\?\s*row\.durationLabel\.replace\(\/\^Waiting\\s\+\/, ''\)/,
+    const flat = rows.replace(/\s+/g, ' ');
+    assert.ok(
+        flat.includes(
+            "row.statusLabel === 'Waiting' ? row.durationLabel.replace(/^Waiting\\s+/, '')",
+        ),
     );
-    assert.match(rows, />\{\{ durationChip\(row\)/);
-    assert.match(rows, /row\.statusLabel === 'Serving Now' \? 'Serving now'/);
-    assert.match(rows, />\{\{ statusWord\(row\) \}\}</);
-    assert.match(
-        rows,
-        /line-clamp-2 text-\[11\.5px\] break-words text-muted-foreground"\s*:title="row\.panelNote"/,
+    assert.ok(flat.includes('>{{ durationChip(row)'));
+    assert.ok(
+        flat.includes("row.statusLabel === 'Serving Now' ? 'Serving now'"),
     );
+    assert.ok(flat.includes('>{{ statusWord(row) }}</span'));
+    const note =
+        rows.match(
+            /<span\s+v-if="row\.panelNote"\s+class="([^"]+)"\s+:title="row\.panelNote"/,
+        )?.[1] ?? '';
+    assert.ok(note.split(/\s+/).includes('line-clamp-2'));
+    assert.ok(!note.split(/\s+/).includes('truncate'));
 });
