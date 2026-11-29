@@ -460,7 +460,7 @@ const occupancyMax = computed(() =>
 
         <nav
             ref="reportTabs"
-            class="flex gap-1 overflow-x-auto border-b"
+            class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
             :style="reportTabsFade"
             aria-label="Insights reports"
             @scroll.passive="measureReportTabs"
@@ -470,11 +470,11 @@ const occupancyMax = computed(() =>
                 :key="item.id"
                 :href="item.href"
                 :aria-current="item.id === section ? 'page' : undefined"
-                class="inline-flex items-center border-b-2 px-3 py-2 text-sm whitespace-nowrap max-lg:min-h-11"
+                class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
                 :class="
                     item.id === section
-                        ? 'border-primary font-medium text-foreground'
-                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                        ? 'bg-card font-medium text-foreground shadow-card'
+                        : 'text-foreground hover:bg-accent'
                 "
             >
                 {{ item.title }}

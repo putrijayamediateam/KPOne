@@ -150,6 +150,34 @@ onBeforeUnmount(() => timer && clearInterval(timer));
             @update:model-value="selectTab"
         />
 
+        <div
+            role="group"
+            aria-label="Case counts"
+            class="grid grid-cols-3 gap-3"
+            data-testid="dispensary-tiles"
+        >
+            <button
+                v-for="tile in tabs"
+                :key="tile.value"
+                type="button"
+                class="flex min-h-11 flex-col items-start gap-1 rounded-xl border bg-card px-3 py-3 text-left shadow-card transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring sm:px-5 sm:py-4"
+                :class="
+                    list.tab === tile.value &&
+                    'border-primary ring-1 ring-primary'
+                "
+                :aria-pressed="list.tab === tile.value ? 'true' : 'false'"
+                @click="selectTab(tile.value)"
+            >
+                <span
+                    class="text-2xl font-semibold tabular-nums sm:text-[28px]"
+                    >{{ tile.count }}</span
+                >
+                <span class="text-xs text-muted-foreground sm:text-[13px]">{{
+                    tile.label
+                }}</span>
+            </button>
+        </div>
+
         <Alert
             v-if="list.tab === 'check'"
             class="text-sm"
@@ -162,25 +190,30 @@ onBeforeUnmount(() => timer && clearInterval(timer));
             </AlertDescription>
         </Alert>
 
-        <form
-            class="flex max-w-md gap-2"
-            role="search"
-            @submit.prevent="submitSearch"
+        <div
+            class="rounded-xl border bg-card p-3 shadow-card"
+            data-testid="dispensary-toolbar"
         >
-            <label for="dispensary-search" class="sr-only"
-                >Search patient name, KP number or visit number</label
+            <form
+                class="flex max-w-md gap-2"
+                role="search"
+                @submit.prevent="submitSearch"
             >
-            <Input
-                id="dispensary-search"
-                v-model="search"
-                type="search"
-                placeholder="Name, KP or visit no."
-                class="max-lg:min-h-11"
-            />
-            <Button type="submit" variant="outline" class="max-lg:min-h-11">
-                <Search class="size-4" aria-hidden="true" />Search
-            </Button>
-        </form>
+                <label for="dispensary-search" class="sr-only"
+                    >Search patient name, KP number or visit number</label
+                >
+                <Input
+                    id="dispensary-search"
+                    v-model="search"
+                    type="search"
+                    placeholder="Name, KP or visit no."
+                    class="max-lg:min-h-11"
+                />
+                <Button type="submit" variant="outline" class="max-lg:min-h-11">
+                    <Search class="size-4" aria-hidden="true" />Search
+                </Button>
+            </form>
+        </div>
 
         <EmptyState
             v-if="list.rows.length === 0"

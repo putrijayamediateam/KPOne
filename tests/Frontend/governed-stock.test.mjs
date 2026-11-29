@@ -34,7 +34,8 @@ test('movement report preserves unknown-type refusal and explains new adjusted m
     const report = read('app/Domain/Shared/Services/StockMovementReportService.php');
     assert.match(report, /invalid_types/);
     assert.match(report, /throw ValidationException/);
-    const page = read('resources/js/pages/Reports/BranchReport.vue');
+    // CL3 (layout assertion, owner standing approval 28 Nov): the note wraps by indentation, so the page is read with its whitespace normalised.
+    const page = read('resources/js/pages/Reports/BranchReport.vue').replace(/\s+/g, ' ');
     assert.match(page, /Adjusted includes opening-balance entries recorded during the/);
     assert.match(page, /stock write-offs and reversals are also included in Adjusted/);
 });
