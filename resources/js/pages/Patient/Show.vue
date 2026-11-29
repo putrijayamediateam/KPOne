@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { BadgeCheck, Pencil, Plus } from '@lucide/vue';
+import { BadgeCheck, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
@@ -252,8 +252,8 @@ const formatTime = (value: string) =>
             <div class="ml-auto flex flex-wrap items-center gap-2">
                 <Button
                     type="button"
-                    variant="secondary"
-                    class="rounded-full"
+                    variant="ghost"
+                    class="rounded-full bg-muted text-foreground hover:bg-muted/70"
                     :aria-expanded="showSide ? 'true' : 'false'"
                     @click="showSide = !showSide"
                     >{{
@@ -266,7 +266,7 @@ const formatTime = (value: string) =>
                     as-child
                     class="rounded-full"
                     ><Link :href="patientUrl() + '/edit'"
-                        ><Pencil class="size-4" /> Edit details</Link
+                        >Edit details</Link
                     ></Button
                 >
                 <Button v-if="canRegisterVisit" as-child class="rounded-full"

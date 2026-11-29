@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, LoaderCircle, Search, UserPlus, X } from '@lucide/vue';
 import {
     computed,
@@ -240,7 +240,48 @@ const form = useForm<RegistrationForm>({
     confirm_repeat: false,
 });
 watch(() => form.patient_number, loadRecommended);
-onMounted(loadRecommended);
+const dialog = ref<HTMLElement | null>(null);
+// Dialog behaviour: Escape closes to Registration; Tab stays inside the dialog.
+const dialogKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+        router.visit('/registration');
+
+        return;
+    }
+
+    if (event.key !== 'Tab' || !dialog.value) {
+        return;
+    }
+
+    const items = Array.from(
+        dialog.value.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+    ).filter((element) => element.offsetParent !== null);
+
+    if (items.length === 0) {
+        return;
+    }
+
+    const first = items[0];
+    const last = items[items.length - 1];
+
+    if (!dialog.value.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+    } else if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+    }
+};
+onMounted(() => {
+    loadRecommended();
+    window.addEventListener('keydown', dialogKeydown);
+});
+onBeforeUnmount(() => window.removeEventListener('keydown', dialogKeydown));
 const quick = ref({
     adult_confirmed: false,
     adult_confirmation_key: crypto.randomUUID(),
@@ -573,6 +614,7 @@ const checkSummary = computed(() => {
     <!-- Clean Look port (demo RegisterVisit): a dialog-style card over a dimmed page; Close and Cancel go back to Registration. -->
     <div aria-hidden="true" class="fixed inset-0 z-20 bg-black/30"></div>
     <main
+        ref="dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="register-visit-title"
@@ -1282,9 +1324,9 @@ const checkSummary = computed(() => {
             >
                 <Button
                     as-child
-                    variant="secondary"
+                    variant="ghost"
                     size="lg"
-                    class="ml-auto rounded-full"
+                    class="ml-auto rounded-full bg-muted hover:bg-muted/70"
                     ><Link href="/registration">Cancel</Link></Button
                 >
                 <Button
