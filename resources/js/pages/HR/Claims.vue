@@ -3,6 +3,7 @@
 // and Monthly (both). HR-PLAN 13.2 and 13.6, with Daniel's early look folded in. Staff claims are not Panel Claims,
 // and KPOne pays nothing.
 import { Head } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import ClaimSheet from '@/components/hr/claims/ClaimSheet.vue';
 import ReceiptList from '@/components/hr/claims/ReceiptList.vue';
 import { paidLine, statusTone } from '@/components/hr/claims/types';
@@ -32,6 +33,43 @@ import type { ClaimsPageProps } from '@/composables/hr/useClaimsPage';
 import { myr } from '@/types/billing';
 
 const props = defineProps<ClaimsPageProps>();
+
+// Clean Look: Approvals is a list with one claim open beside it. Selection is browser-only; Approve and Reject open the
+// same dialogs and routes. After a decision the first claim opens.
+const selectedApprovalId = ref<string | number | null>(null);
+const selectedApproval = computed(() => {
+    const rows = props.claims.approvals?.claims ?? [];
+
+    return (
+        rows.find((r) => r.id === selectedApprovalId.value) ?? rows[0] ?? null
+    );
+});
+// Same edge-fade as the Leave tab strip: while more tabs are hidden to the right the strip fades out (phones).
+const tabStrip = ref<HTMLElement | null>(null);
+const moreTabsRight = ref(false);
+const updateTabFade = () => {
+    const nav = tabStrip.value?.querySelector<HTMLElement>('[role="tablist"]');
+
+    moreTabsRight.value =
+        !!nav &&
+        nav.scrollWidth > nav.clientWidth + 1 &&
+        nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1;
+};
+onMounted(() => {
+    updateTabFade();
+    window.addEventListener('resize', updateTabFade);
+    tabStrip.value
+        ?.querySelector('[role="tablist"]')
+        ?.addEventListener('scroll', updateTabFade, { passive: true });
+});
+onBeforeUnmount(() => window.removeEventListener('resize', updateTabFade));
+const initials = (name: string) =>
+    name
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((w) => w[0]?.toUpperCase() ?? '')
+        .join('');
 
 const {
     errors,
@@ -80,14 +118,20 @@ const {
             <SyntheticNote />
         </div>
 
-        <OperationalTabs
-            v-if="tabs.length > 1"
-            :model-value="claims.tab"
-            :tabs="tabs"
-            label="Staff claim sections"
-            class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-            @update:model-value="selectTab"
-        />
+        <div v-if="tabs.length > 1" ref="tabStrip" class="min-w-0">
+            <OperationalTabs
+                :model-value="claims.tab"
+                :tabs="tabs"
+                label="Staff claim sections"
+                class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
+                :class="
+                    moreTabsRight
+                        ? '[mask-image:linear-gradient(to_right,#000_calc(100%-3.5rem),transparent)]'
+                        : ''
+                "
+                @update:model-value="selectTab"
+            />
+        </div>
 
         <ErrorState
             v-if="errors.claims && !dialogOpen"
@@ -222,75 +266,125 @@ const {
                 title="Nothing waiting for approval."
                 description="Claims staff send appear here. Limits only warn; you decide."
             />
-            <article
-                v-for="row in claims.approvals.claims"
-                :key="row.id"
-                class="flex flex-col gap-3 rounded-xl border bg-card p-4"
-                :aria-labelledby="`approve-${row.id}`"
-                data-test="approval-card"
+            <div
+                v-if="claims.approvals.claims.length"
+                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
             >
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1">
-                        <h3
-                            :id="`approve-${row.id}`"
-                            class="text-base font-semibold"
-                        >
-                            {{ row.person }} · {{ row.number }}
-                        </h3>
-                        <p class="text-sm text-muted-foreground">
-                            {{ row.category }} · paid {{ row.spentOn }} ·
-                            {{ row.branch }}
-                        </p>
-                    </div>
-                    <span
-                        class="shrink-0 text-base font-semibold whitespace-nowrap tabular-nums"
-                        >{{ row.amount }}</span
-                    >
-                </div>
-                <p v-if="row.purpose" class="text-sm break-words">
-                    {{ row.purpose }}
-                </p>
-                <p class="text-sm text-muted-foreground tabular-nums">
-                    {{ limitLine(row) }}
-                </p>
                 <ul
-                    v-if="row.warnings.length"
-                    class="flex flex-wrap gap-2"
-                    data-test="claim-warnings"
+                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    data-test="approval-list"
+                    aria-label="Claims waiting for approval"
                 >
-                    <li v-for="w in row.warnings" :key="w">
-                        <StatusBadge
-                            status="warning"
-                            :label="w"
-                            tone="warning"
-                        />
+                    <li v-for="row in claims.approvals.claims" :key="row.id">
+                        <button
+                            type="button"
+                            class="flex min-h-14 w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                selectedApproval?.id === row.id
+                                    ? 'bg-primary/10'
+                                    : ''
+                            "
+                            :aria-pressed="selectedApproval?.id === row.id"
+                            @click="selectedApprovalId = row.id"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
+                                >{{ initials(row.person) }}</span
+                            >
+                            <span class="flex min-w-0 flex-1 flex-col">
+                                <span class="truncate text-sm font-medium">{{
+                                    row.person
+                                }}</span>
+                                <span
+                                    class="truncate text-[12.5px] text-muted-foreground"
+                                    >{{ row.category }}</span
+                                >
+                            </span>
+                            <span
+                                class="shrink-0 text-sm font-semibold whitespace-nowrap tabular-nums"
+                                >{{ row.amount }}</span
+                            >
+                        </button>
                     </li>
                 </ul>
-                <ReceiptList :receipts="row.receipts" thumbnails />
-                <p
-                    v-if="row.refusal"
-                    class="text-sm text-muted-foreground"
-                    data-test="claim-refusal"
+                <article
+                    v-if="selectedApproval"
+                    :key="selectedApproval.id"
+                    class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                    :aria-labelledby="`approve-${selectedApproval.id}`"
+                    data-test="approval-card"
                 >
-                    {{ row.refusal }}
-                </p>
-                <div v-else class="flex flex-wrap gap-2">
-                    <Button
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        data-test="claim-approve"
-                        @click="askDecision(row, 'approve')"
-                        >Approve</Button
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                            <h3
+                                :id="`approve-${selectedApproval.id}`"
+                                class="text-base font-semibold"
+                            >
+                                {{ selectedApproval.person }} ·
+                                {{ selectedApproval.number }}
+                            </h3>
+                            <p class="text-sm text-muted-foreground">
+                                {{ selectedApproval.category }} · paid
+                                {{ selectedApproval.spentOn }} ·
+                                {{ selectedApproval.branch }}
+                            </p>
+                        </div>
+                        <span
+                            class="shrink-0 text-base font-semibold whitespace-nowrap tabular-nums"
+                            >{{ selectedApproval.amount }}</span
+                        >
+                    </div>
+                    <p
+                        v-if="selectedApproval.purpose"
+                        class="text-sm break-words"
                     >
-                    <Button
-                        variant="outline"
-                        class="max-lg:min-h-11"
-                        data-test="claim-reject"
-                        @click="askDecision(row, 'reject')"
-                        >Reject</Button
+                        {{ selectedApproval.purpose }}
+                    </p>
+                    <p class="text-sm text-muted-foreground tabular-nums">
+                        {{ limitLine(selectedApproval) }}
+                    </p>
+                    <ul
+                        v-if="selectedApproval.warnings.length"
+                        class="flex flex-wrap gap-2"
+                        data-test="claim-warnings"
                     >
-                </div>
-            </article>
+                        <li v-for="w in selectedApproval.warnings" :key="w">
+                            <StatusBadge
+                                status="warning"
+                                :label="w"
+                                tone="warning"
+                            />
+                        </li>
+                    </ul>
+                    <ReceiptList
+                        :receipts="selectedApproval.receipts"
+                        thumbnails
+                    />
+                    <p
+                        v-if="selectedApproval.refusal"
+                        class="text-sm text-muted-foreground"
+                        data-test="claim-refusal"
+                    >
+                        {{ selectedApproval.refusal }}
+                    </p>
+                    <div v-else class="flex flex-wrap gap-2">
+                        <Button
+                            class="max-lg:min-h-11"
+                            data-test="claim-approve"
+                            @click="askDecision(selectedApproval, 'approve')"
+                            >Approve</Button
+                        >
+                        <Button
+                            variant="outline"
+                            class="max-lg:min-h-11"
+                            data-test="claim-reject"
+                            @click="askDecision(selectedApproval, 'reject')"
+                            >Reject</Button
+                        >
+                    </div>
+                </article>
+            </div>
         </section>
 
         <!-- Pay -->
