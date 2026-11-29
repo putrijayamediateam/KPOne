@@ -243,9 +243,14 @@ const emptyDescription = computed(() =>
                         class="mt-1 block text-2xl font-semibold tabular-nums"
                         >{{ result.summary.attention }}</span
                     >
-                    <span class="mt-1 block text-xs text-muted-foreground">{{
-                        filters.attention ? 'Show all items' : 'Show only these'
-                    }}</span>
+                    <span
+                        class="mt-1 flex min-h-6 items-center gap-1 text-xs font-medium text-link underline underline-offset-2 max-lg:min-h-11"
+                        >{{
+                            filters.attention
+                                ? 'Show all items'
+                                : 'Show only these'
+                        }}<span aria-hidden="true">→</span></span
+                    >
                 </button>
                 <div class="min-w-0 rounded-xl border bg-card p-4">
                     <p class="text-xs text-muted-foreground">
@@ -304,6 +309,26 @@ const emptyDescription = computed(() =>
                             >Apply</Button
                         >
                     </form>
+                    <section
+                        class="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card xl:hidden"
+                    >
+                        <div class="min-w-0">
+                            <Label
+                                for="price-check-attention"
+                                class="block font-semibold"
+                                >Only items that need attention</Label
+                            >
+                            <p class="text-xs text-muted-foreground">
+                                Hides items with no flag
+                            </p>
+                        </div>
+                        <Switch
+                            id="price-check-attention"
+                            :model-value="filters.attention"
+                            hide-word
+                            @update:model-value="toggleAttention"
+                        />
+                    </section>
 
                     <section
                         class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:hidden"
@@ -327,7 +352,7 @@ const emptyDescription = computed(() =>
                                     <Link
                                         v-if="row.chargePublicId"
                                         :href="historyHref(row)"
-                                        class="inline-flex min-h-11 items-center break-words text-brand-strong underline underline-offset-2"
+                                        class="inline-flex min-h-11 items-center break-words text-link underline underline-offset-2"
                                         data-testid="history-link"
                                         >{{ row.displayName }}</Link
                                     >
@@ -445,7 +470,7 @@ const emptyDescription = computed(() =>
                                             <Link
                                                 v-if="row.chargePublicId"
                                                 :href="historyHref(row)"
-                                                class="text-brand-strong underline underline-offset-2"
+                                                class="text-link underline underline-offset-2"
                                                 data-testid="history-link"
                                                 >{{ row.displayName }}</Link
                                             >
@@ -554,11 +579,11 @@ const emptyDescription = computed(() =>
                     aria-label="Filters and flag meanings"
                 >
                     <section
-                        class="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card"
+                        class="flex items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card max-xl:hidden"
                     >
                         <div class="min-w-0">
                             <Label
-                                for="price-check-attention"
+                                for="price-check-attention-side"
                                 class="block font-semibold"
                                 >Only items that need attention</Label
                             >
@@ -567,7 +592,7 @@ const emptyDescription = computed(() =>
                             </p>
                         </div>
                         <Switch
-                            id="price-check-attention"
+                            id="price-check-attention-side"
                             :model-value="filters.attention"
                             hide-word
                             @update:model-value="toggleAttention"

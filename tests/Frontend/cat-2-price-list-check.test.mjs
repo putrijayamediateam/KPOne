@@ -147,7 +147,7 @@ test('"Need attention" toggles the filter using the applied filters only', () =>
     assert.match(page, /const next = !props\.filters\.attention;/);
     assert.match(page, /search\.value = props\.filters\.search \?\? '';/);
     assert.match(page, /type\.value = props\.filters\.type \?\? '';/);
-    assert.match(page, /'Show all items' : 'Show only these'/);
+    assert.match(page, /'Show all items'\s*:\s*'Show only these'/);
 });
 
 test('"Nothing needs attention" shows only when the attention filter alone is on', () => {
