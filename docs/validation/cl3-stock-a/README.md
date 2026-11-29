@@ -27,3 +27,7 @@ Demo: https://claude.ai/artifact/KUkn7hc8xW9k2REtRUCFbG
 More follow-ups: `fu-count-1440-light` (only the first Counts due row filled), `fu-usage-record-form-1440-light` (kind as selected cards), `fu-usage-390-light` (entries before the stock list).
 
 Recalls by role (#1370 layout): `recalls-director-*` (Start a recall; the Director started both, so may not lift them), `recalls-finance-lift-1440-light` (Lift recall).
+
+## Stage 3 server items (29 Nov)
+
+`usage-today-*` (today strip and Expired or held note), `count-people-*` (Who does what names, Differences after recount, rule cards; Finance Officer view).
