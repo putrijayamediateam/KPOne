@@ -42,3 +42,4 @@ Recalls by role (#1370 layout): `recalls-director-*` (Start a recall; the Direct
 `fu2-holds-released-*` (#1456: a released hold in the history, "All batches" with a pale fill; Finance Officer), `fu2-holds-placer-1440-light` (#1456: the person who placed the hold sees no Release hold, and "1 batch"),
 `fu2-health-*` (#1471: selected tile and period chip with a pale fill; dot on "No use in this period").
 `controlled-medicines-*` (Controlled medicines list above the dates on the register page; second CA Supervisor).
+`controlled-medicines-3-*` (#1488 after Daniel: three controlled medicines, outline chips, "Needs another checker").
