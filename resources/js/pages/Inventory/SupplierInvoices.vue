@@ -844,7 +844,9 @@ const decisionError = computed(() =>
                                     <span class="block font-medium">{{
                                         line.item
                                     }}</span>
-                                    <span class="text-xs text-muted-foreground"
+                                    <span
+                                        class="block truncate text-xs text-muted-foreground"
+                                        :title="`${line.sku}${invoices.showAmounts ? ` · Expected from: ${basisLabel[line.priceBasis ?? 'none']}` : ''}`"
                                         >{{ line.sku
                                         }}<template v-if="invoices.showAmounts">
                                             · Expected from:
@@ -907,6 +909,7 @@ const decisionError = computed(() =>
                                 <span class="min-w-0">
                                     <StatusBadge
                                         v-if="line.result"
+                                        class="!whitespace-normal"
                                         :status="line.result"
                                         :label="resultLabel[line.result]"
                                         :tone="
@@ -917,6 +920,7 @@ const decisionError = computed(() =>
                                     />
                                     <StatusBadge
                                         v-else
+                                        class="!whitespace-normal"
                                         status="quantity"
                                         :label="
                                             line.quantityMatches
