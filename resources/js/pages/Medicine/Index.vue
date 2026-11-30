@@ -570,28 +570,28 @@ const toggleDescription = computed(() => {
             data-testid="medicine-strip"
         >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-3 text-sm text-white"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.all
                 }}</span
                 >medicines</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.active
                 }}</span
                 >active</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.inactive
                 }}</span
                 >inactive</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.controlled
                 }}</span
@@ -649,7 +649,7 @@ const toggleDescription = computed(() => {
                     <article
                         v-for="row in medicines.data"
                         :key="row.publicId"
-                        class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
+                        class="grid min-w-0 gap-3 rounded-[14px] bg-card p-4 shadow-card"
                         data-testid="medicine-card"
                     >
                         <div
@@ -1045,9 +1045,11 @@ const toggleDescription = computed(() => {
                 data-testid="medicine-panel"
             >
                 <section
-                    class="grid gap-4 rounded-xl border bg-card p-4 shadow-card"
+                    class="grid gap-4 rounded-[14px] bg-card p-4 shadow-card"
                 >
-                    <div>
+                    <div
+                        class="-mx-4 -mt-4 rounded-t-[14px] bg-gradient-to-br from-[#007aff] to-[#0a84ff] p-4 text-white [&_p]:text-white/90"
+                    >
                         <p class="text-xs text-muted-foreground">Selected</p>
                         <h2 class="text-lg font-semibold break-words">
                             {{ selected.displayName }}
