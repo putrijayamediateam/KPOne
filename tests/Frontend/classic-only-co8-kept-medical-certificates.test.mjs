@@ -65,7 +65,7 @@ test('Classic Medical certificates keeps every wording string on this clinical d
         'Refresh history',
         'Void MC',
         'Replace MC',
-        'Only the original issuer may correct or void. Old content stays immutable. Wording remains draft.',
+        'Only the original issuer may correct or void. Old content stays immutable. Wording is doctor-approved.',
         'English · revision 3',
         'inclusive day(s) · maximum 30.',
         'Examination and issue dates are recorded by the server.',

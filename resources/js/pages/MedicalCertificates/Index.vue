@@ -287,8 +287,8 @@ const days = computed(() => {
                     }}</DialogTitle
                     ><DialogDescription
                         >Only the original issuer may correct or void. Old
-                        content stays immutable. Wording remains
-                        draft.</DialogDescription
+                        content stays immutable. Wording is
+                        doctor-approved.</DialogDescription
                     ></DialogHeader
                 >
                 <div
