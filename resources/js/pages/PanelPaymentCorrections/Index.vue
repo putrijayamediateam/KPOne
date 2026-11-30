@@ -259,7 +259,7 @@ const turnPage = (value: number) =>
                     <li
                         v-for="claim in payment.claims"
                         :key="claim.claimNo"
-                        class="flex flex-wrap justify-between gap-2"
+                        class="flex flex-wrap items-center justify-between gap-2"
                     >
                         <span class="min-w-0 wrap-anywhere">
                             Claim {{ claim.claimNo }} ·
