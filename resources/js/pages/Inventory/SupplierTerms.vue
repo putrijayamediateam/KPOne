@@ -425,6 +425,7 @@ const submitEdit = (row: Row) => {
                                 <p>Supplier (required)</p>
                                 <InventorySearchSelect
                                     v-model="create.supplier_public_id"
+                                    :show-label="false"
                                     :options="[]"
                                     label="Supplier"
                                     kind="suppliers"
@@ -440,6 +441,7 @@ const submitEdit = (row: Row) => {
                                 <p>SKU (required)</p>
                                 <InventorySearchSelect
                                     v-model="create.sku_public_id"
+                                    :show-label="false"
                                     :options="[]"
                                     label="SKU"
                                     kind="skus"

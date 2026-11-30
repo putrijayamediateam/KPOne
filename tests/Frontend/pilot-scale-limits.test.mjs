@@ -165,4 +165,10 @@ test('the picker is one search-as-you-type combobox: ARIA roles, keyboard, debou
     assert.match(component, /const PICKER_LIMIT = 25/);
     assert.match(component, /inventoryPickerUrl\(/);
     assert.match(component, /request !== sequence/);
+    // A persistent visible label names the box (a page that prints its own turns showLabel off); a row that cannot be picked
+    // says why in a word, and the chosen row carries a tick.
+    assert.match(template, /<label\s+v-if="showLabel"\s+:for="inputId"/);
+    assert.match(component, /'Inactive'/);
+    assert.match(component, /'Not available'/);
+    assert.match(template, />✓</);
 });

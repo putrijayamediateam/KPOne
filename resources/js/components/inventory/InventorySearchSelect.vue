@@ -23,8 +23,10 @@ const props = withDefaults(
         sku?: string;
         id?: string;
         disabled?: boolean;
+        // A page that already prints its own visible label for this box turns this off.
+        showLabel?: boolean;
     }>(),
-    { context: 'references', sku: '', disabled: false },
+    { context: 'references', sku: '', disabled: false, showLabel: true },
 );
 const emit = defineEmits<{ 'update:modelValue': [value: string | number] }>();
 const PICKER_LIMIT = 25;
@@ -72,6 +74,18 @@ const tooMany = computed(
     () => matches.value !== null && matches.value.length >= PICKER_LIMIT,
 );
 const optionId = (index: number) => `${listId}-${index}`;
+// A row that cannot be picked says why in a word: a held batch already starts "Held", an inactive supplier gets "Inactive".
+const disabledWord = (option: OperationalSelectOption) => {
+    if (!option.disabled) {
+        return null;
+    }
+
+    if (props.kind === 'suppliers') {
+        return 'Inactive';
+    }
+
+    return option.label.startsWith('Held') ? null : 'Not available';
+};
 watch(
     () => props.modelValue,
     (value) => {
@@ -220,6 +234,12 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 <template>
     <div class="relative min-w-0 space-y-1" data-test="picker">
+        <label
+            v-if="showLabel"
+            :for="inputId"
+            class="block text-[13px] font-medium text-muted-foreground"
+            >{{ label }}</label
+        >
         <div class="relative">
             <Input
                 :id="inputId"
@@ -231,7 +251,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 :aria-activedescendant="
                     open && active >= 0 ? optionId(active) : undefined
                 "
-                :aria-label="label"
+                :aria-label="showLabel ? undefined : label"
                 :placeholder="`Search ${label}`"
                 maxlength="100"
                 autocomplete="off"
@@ -273,7 +293,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 role="option"
                 :aria-selected="String(option.value) === String(modelValue)"
                 :aria-disabled="option.disabled ? 'true' : undefined"
-                class="flex min-h-11 cursor-pointer items-center rounded-[10px] px-3 py-2 text-sm lg:min-h-9"
+                class="flex min-h-11 cursor-pointer items-center justify-between rounded-[10px] px-3 py-2 text-sm lg:min-h-9"
                 :class="[
                     index === active ? 'bg-accent' : '',
                     option.disabled
@@ -286,7 +306,27 @@ onBeforeUnmount(() => clearTimeout(timer));
                 @mousemove="active = index"
                 @click="pick(option)"
             >
-                {{ option.label }}
+                <span class="min-w-0 flex-1 wrap-anywhere">{{
+                    option.label
+                }}</span>
+                <span
+                    v-if="disabledWord(option)"
+                    class="ms-3 shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                    >{{ disabledWord(option) }}</span
+                >
+                <span
+                    v-else-if="String(option.value) === String(modelValue)"
+                    aria-hidden="true"
+                    class="ms-3 shrink-0 text-brand"
+                    >✓</span
+                >
+            </li>
+            <li
+                v-if="error"
+                role="alert"
+                class="px-3 py-2 text-xs text-destructive"
+            >
+                {{ error }}
             </li>
             <li
                 v-if="loading"
@@ -296,7 +336,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 Searching…
             </li>
             <li
-                v-else-if="list.length === 0"
+                v-else-if="list.length === 0 && !error"
                 role="presentation"
                 class="px-3 py-2 text-xs text-muted-foreground"
             >
@@ -310,7 +350,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 Showing 25 of many: keep typing to narrow
             </li>
         </ul>
-        <p v-if="error" role="alert" class="text-xs text-destructive">
+        <p v-if="error && !open" role="alert" class="text-xs text-destructive">
             {{ error }}
         </p>
     </div>
