@@ -51,8 +51,9 @@ final class MyDayPage
         if ($this->management->hasDestinations($actor)) {
             $shortcuts[] = ['title' => 'Clinic Management', 'href' => route('clinic-management.index', absolute: false)];
         }
-        if ($actor->can('dashboard.view.own')) {
-            $shortcuts[] = ['title' => 'Main menu', 'href' => route('dashboard', absolute: false)];
+        // One name (owner, 30 Nov 2026): the old page is a shortcut only for someone with no hub page.
+        elseif ($actor->can('dashboard.view.own')) {
+            $shortcuts[] = ['title' => 'Clinic Management', 'href' => route('dashboard', absolute: false)];
         }
 
         return [

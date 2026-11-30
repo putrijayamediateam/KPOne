@@ -15,7 +15,9 @@ import { mainMenuGroups } from '@/lib/workspace-navigation';
 import type { WorkspaceDestination } from '@/lib/workspace-navigation';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Main Menu', href: '/dashboard' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Clinic Management', href: '/dashboard' }],
+    },
 });
 
 defineProps<{
@@ -41,7 +43,7 @@ const icons: Record<WorkspaceDestination['icon'], Component> = {
 </script>
 
 <template>
-    <Head title="Main Menu" />
+    <Head title="Clinic Management" />
     <main
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:p-6 lg:p-8"
     >
@@ -49,7 +51,7 @@ const icons: Record<WorkspaceDestination['icon'], Component> = {
             <h1
                 class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
             >
-                KPOne Main Menu
+                Clinic Management
             </h1>
             <p class="mt-1 max-w-2xl text-[13px] text-muted-foreground">
                 Open an authorized workspace for {{ summary.organisation
