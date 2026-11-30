@@ -44,7 +44,9 @@ final class StockJournalSummaryTest extends VisitTestCase
         app(InventoryMovementService::class)->openingBalance($supervisor, ['expected_branch_id' => $f['visit']->branch_id, 'location_public_id' => $f['location']->public_id,
             'sku_public_id' => $f['sku']->public_id, 'batch_public_id' => $batch->public_id, 'quantity' => '10.000', 'unit_cost_sen' => 100]);
         $this->travelBack();
-        $this->travelTo(now($zone)->setTime(11, 0));
+        // Day 11 of this month: the fixture's own batch (expiring on day 4) is then expired, so FEFO never asks for a reason;
+        // on the 1st to 4th of a month it was still eligible and the test failed (CLOCK-4).
+        $this->travelTo(now($zone)->startOfMonth()->addDays(10)->setTime(11, 0));
 
         $this->selectBranch($f['ca'], $f['visit']->branch);
         $book = new PriceBook;
