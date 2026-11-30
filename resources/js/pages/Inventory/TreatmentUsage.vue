@@ -15,6 +15,7 @@ import {
 import { PageHeader } from '@/components/ui/page-header';
 import { formatDate } from '@/lib/presentation';
 import type { ScannedSku } from '@/lib/scan';
+import { trimQuantity } from '@/lib/supplier-terms';
 import {
     firstReason,
     ineligibleBatchLabels,
@@ -316,15 +317,18 @@ watch(
                     >
                         <div class="min-w-0 flex-1 basis-64 text-sm">
                             <p class="font-medium break-words">
-                                {{ row.item_name }} · {{ row.sku_code }}
+                                {{ row.item_name }}
                             </p>
-                            <p class="break-words text-muted-foreground">
-                                batch {{ row.batch_number }} (expires
+                            <p
+                                class="text-xs break-words text-muted-foreground"
+                            >
+                                {{ row.sku_code }} · batch
+                                {{ row.batch_number }} · exp
                                 <span class="whitespace-nowrap">{{
                                     formatDate(row.expiry_date)
-                                }}</span
-                                >) · {{ row.location }} · on hand
-                                {{ row.on_hand }}
+                                }}</span>
+                                · {{ row.location }} · on hand
+                                {{ trimQuantity(row.on_hand) }}
                                 {{ row.stock_unit }}
                                 <span
                                     v-if="!row.usable"
