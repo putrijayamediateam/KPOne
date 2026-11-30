@@ -620,4 +620,12 @@ const panelRows = computed(() => props.panelHome?.figures?.rows ?? []);
         grid-template-columns: minmax(0, 1fr);
     }
 }
+/* On a phone the approvals are a money role's main job: they come directly under the hero, ahead of the shared "order: 2" cards. */
+@media (max-width: 899px) {
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        > .space-card.day-desk-first.day-desk-first.day-desk-first {
+        order: 0;
+    }
+}
 </style>

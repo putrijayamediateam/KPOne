@@ -34,6 +34,7 @@ final class MyDayPage
         private RoleHomeHr $hrHome,
         private DirectorHome $directorHome,
         private RoleHomeMoney $moneyHome,
+        private RoleHomeDoctor $doctorHome,
         private RoleHomeTotals $totalsHome,
         private RoleHomeSupplierBills $billsHome,
     ) {}
@@ -78,6 +79,7 @@ final class MyDayPage
             'hrHome' => $this->hrHome->for($actor),
             'directorHome' => $money === null ? $this->directorHome->for($actor) : null,
             'moneyHome' => $money,
+            'doctorHome' => $this->doctorHome->for($actor),
             'totalsHome' => $this->totalsHome->for($actor),
             'billsHome' => $this->billsHome->for($actor),
             'desk' => $this->desk($actor),
