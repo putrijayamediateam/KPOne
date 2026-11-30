@@ -303,7 +303,7 @@ export function usePayrollPage(props: PayrollPageProps) {
         { key: 'countsSocso', field: 'counts_socso', label: 'SOCSO' },
         { key: 'countsEis', field: 'counts_eis', label: 'EIS' },
         { key: 'countsMtd', field: 'counts_mtd', label: 'MTD' },
-        { key: 'countsHrd', field: 'counts_hrd', label: 'HRD' },
+        { key: 'countsHrd', field: 'counts_hrd', label: 'HRD Corp levy' },
     ] as const;
     type FlagKey = (typeof schemeFlags)[number]['key'];
     const typeForm = reactive({
