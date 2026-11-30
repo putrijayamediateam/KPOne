@@ -169,39 +169,44 @@ const countOf = (status: 'reported' | 'acknowledged') =>
                         >
                             <span
                                 aria-hidden="true"
-                                class="flex size-7 flex-none items-center justify-center rounded-[9px] text-[10.5px] font-bold"
+                                class="flex size-7 flex-none items-center justify-center self-start rounded-[9px] text-[10.5px] font-bold"
                                 :class="
                                     r.needsClinicalReview ? TONE.bad : TONE.mute
                                 "
                                 >{{ r.categoryLabel.charAt(0) }}</span
                             >
-                            <span class="min-w-0 flex-1 text-left"
-                                ><span class="block font-medium">{{
+                            <span
+                                class="flex min-w-0 flex-1 flex-col gap-1 text-left"
+                                ><span class="font-medium">{{
                                     r.categoryLabel
                                 }}</span
                                 ><span class="text-xs text-[#86868b]"
-                                    >{{ r.branch }} · {{ r.occurredAt
-                                    }}<template v-if="r.reporter">
-                                        · {{ r.reporter }}</template
-                                    ><template
+                                    >{{ r.branch }} · {{ r.occurredAt }}</span
+                                ><span
+                                    v-if="
+                                        r.reporter ||
+                                        (r.own && incidents.tab !== 'mine')
+                                    "
+                                    class="text-xs text-[#86868b]"
+                                    >{{ r.reporter
+                                    }}<template
                                         v-if="r.own && incidents.tab !== 'mine'"
                                     >
                                         · your own report</template
                                     ></span
-                                ></span
-                            >
-                            <span class="flex flex-col items-end gap-1"
-                                ><span :class="[chip, statusTone(r.status)]">{{
-                                    r.statusLabel
-                                }}</span
-                                ><span
-                                    v-if="r.needsClinicalReview"
-                                    :class="[chip, TONE.bad]"
-                                    >Needs clinical review</span
-                                ><span
-                                    v-if="r.directorOnly"
-                                    :class="[chip, TONE.mute]"
-                                    >Director only</span
+                                ><span class="flex flex-wrap gap-1"
+                                    ><span
+                                        :class="[chip, statusTone(r.status)]"
+                                        >{{ r.statusLabel }}</span
+                                    ><span
+                                        v-if="r.needsClinicalReview"
+                                        :class="[chip, TONE.bad]"
+                                        >Needs clinical review</span
+                                    ><span
+                                        v-if="r.directorOnly"
+                                        :class="[chip, TONE.mute]"
+                                        >Director only</span
+                                    ></span
                                 ></span
                             >
                         </button>
