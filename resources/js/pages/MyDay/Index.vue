@@ -735,6 +735,9 @@ const greetingText = computed(() =>
                     :home="staffHome"
                     :hr-home="hrHome"
                     :branch-watch="branchWatch"
+                    :for-you="forYou"
+                    :totals-home="totalsHome"
+                    :branch-money="branchMoney"
                 />
 
                 <DoctorCards
@@ -1188,7 +1191,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && staffHome?.layout !== 'admin'">
                     <section
                         v-if="totalsHome && !financeHome"
                         class="space-card shadow-card"
@@ -1388,7 +1391,14 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome && !supervisorHome && !workHome">
+                <template
+                    v-if="
+                        !moneyHome &&
+                        !supervisorHome &&
+                        !workHome &&
+                        staffHome?.layout !== 'admin'
+                    "
+                >
                     <section
                         v-if="moneyRows.length"
                         class="space-card shadow-card"

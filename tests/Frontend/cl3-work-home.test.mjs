@@ -29,7 +29,8 @@ test('the work cards carry the demo blocks and decide nothing', () => {
 test('My day mounts the work cards for those roles and hides the generic duplicates', () => {
     assert.match(day, /<WorkCards\s+v-if="workHome"/);
     assert.ok(
-        (day.match(/<template v-if="[^"]*!workHome[^"]*">/g) ?? []).length >= 4,
+        (day.match(/<template\s+v-if="[^"]*!workHome[^"]*"\s*>/g) ?? [])
+            .length >= 4,
     );
     assert.match(day, /'workHome'/);
 });

@@ -19,6 +19,20 @@ class StaffHomeTest extends VisitTestCase
         $this->assertNotSame('', $home['branchName']);
     }
 
+    public function test_the_administrator_and_the_office_roles_get_their_own_layouts(): void
+    {
+        foreach (['administrator' => 'admin', 'technical_admin' => 'office', 'marketing' => 'office', 'business_development' => 'office'] as $role => $layout) {
+            $actor = $this->actor($role);
+            $this->selectBranch($actor);
+            $home = app(RoleHomeStaff::class)->for($actor);
+            $this->assertNotNull($home, $role);
+            $this->assertSame($layout, $home['layout'], $role);
+        }
+        $admin = $this->actor('administrator');
+        $this->selectBranch($admin);
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('staffHome.layout', 'admin'));
+    }
+
     public function test_other_roles_get_nothing(): void
     {
         foreach (['ca', 'ca_supervisor', 'resident_doctor', 'finance_officer', 'panel_officer', 'director'] as $role) {

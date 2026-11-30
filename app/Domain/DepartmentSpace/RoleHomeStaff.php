@@ -6,7 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Models\User;
 
 /**
- * Clean Look staff homes (today the HR Manager): only says which demo layout to use. The figures are the page's existing HR block
+ * Clean Look staff homes (HR Manager 'hr', Administrator 'admin', Technical Admin, Marketing and Business Development 'office'): only says which demo layout to use. The figures are the page's existing HR block
  * (roster week, credentials due, away today) and Branch watch (staff on shift), each read behind its own permission; nothing new is
  * read here.
  */
@@ -23,6 +23,8 @@ final class RoleHomeStaff
         }
         $layout = match (true) {
             $actor->hasRole('hr_manager') => 'hr',
+            $actor->hasRole('administrator') => 'admin',
+            $actor->hasAnyRole(['technical_admin', 'marketing', 'business_development']) => 'office',
             default => null,
         };
 
