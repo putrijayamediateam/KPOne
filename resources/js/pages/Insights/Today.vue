@@ -500,21 +500,6 @@ onUnmounted(() => {
                         patient list or patient-level ranking.
                     </p>
                 </section>
-                <nav
-                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                    aria-label="Related pages"
-                >
-                    <h2 class="text-[15px] font-semibold">Related pages</h2>
-                    <a
-                        v-for="item in sections.filter(
-                            (entry) => entry.id !== 'today',
-                        )"
-                        :key="item.id"
-                        :href="item.href"
-                        class="flex min-h-11 items-center justify-center rounded-full bg-muted px-3 text-sm font-semibold hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >{{ item.title }}</a
-                    >
-                </nav>
             </aside>
         </div>
     </div>
