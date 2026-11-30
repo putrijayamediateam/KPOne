@@ -19,7 +19,8 @@ test('Classic SOPs takes its requests from useSopsPage', () => {
 });
 
 test('Classic SOPs renders its own markup and no V2 part', () => {
-    assert.match(classic, /<PageHeader\s+eyebrow="KPOne HR"\s+title="SOPs"/);
+    // Demo port: the page header is the breadcrumb bar (HR / SOPs) of the HR demo, not PageHeader.
+    assert.match(classic, /<h1[^>]*>\s*SOPs\s*<\/h1>/);
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });
 
