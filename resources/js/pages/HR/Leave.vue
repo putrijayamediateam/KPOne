@@ -861,19 +861,19 @@ const {
             >
                 Working days are not set up for this branch yet.
             </p>
-            <div class="hidden lg:block">
-                <OperationalTable
-                    :label="`Leave for ${branchName}, ${calendar.monthLabel}`"
-                    :columns="calendar.days.length + 1"
-                    :empty="calendar.rows.length === 0"
-                    empty-message="Nobody is on approved leave this month."
-                    min-width="1200px"
+            <div
+                class="hidden rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04] lg:block"
+            >
+                <!-- Fixed layout: 28-31 narrow day columns share the width, so the month fits at 1366 with no sideways scroll (TABLE-RULE). -->
+                <table
+                    class="w-full table-fixed text-sm"
+                    :aria-label="`Leave for ${branchName}, ${calendar.monthLabel}`"
                 >
-                    <template #head>
+                    <thead>
                         <tr>
                             <th
                                 scope="col"
-                                class="sticky left-0 z-10 w-40 bg-card"
+                                class="w-36 py-1 pr-2 text-left text-[13px] font-semibold text-muted-foreground"
                             >
                                 Staff
                             </th>
@@ -881,7 +881,7 @@ const {
                                 v-for="day in calendar.days"
                                 :key="day.date"
                                 scope="col"
-                                class="px-1 text-center text-xs"
+                                class="px-0 py-1 text-center text-[11px] font-medium"
                                 :class="[
                                     day.holiday ? 'bg-muted' : '',
                                     !day.working ? 'text-muted-foreground' : '',
@@ -897,24 +897,37 @@ const {
                                 }}</span>
                             </th>
                         </tr>
-                    </template>
-                    <template #body>
-                        <tr v-for="row in calendar.rows" :key="row.name">
+                    </thead>
+                    <tbody>
+                        <tr v-if="calendar.rows.length === 0">
+                            <td
+                                :colspan="calendar.days.length + 1"
+                                class="py-6 text-center text-sm text-muted-foreground"
+                            >
+                                Nobody is on approved leave this month.
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="row in calendar.rows"
+                            :key="row.name"
+                            class="border-t border-background"
+                        >
                             <th
                                 scope="row"
-                                class="sticky left-0 z-10 bg-card font-medium"
+                                class="truncate py-1.5 pr-2 text-left text-sm font-medium"
+                                :title="row.name"
                             >
                                 {{ row.name }}
                             </th>
                             <td
                                 v-for="day in calendar.days"
                                 :key="day.date"
-                                class="px-1 text-center text-xs"
+                                class="px-0 py-1.5 text-center text-xs"
                                 :class="day.holiday ? 'bg-muted' : ''"
                             >
                                 <span
                                     v-if="row.cells[day.date]"
-                                    class="inline-block rounded border px-1"
+                                    class="inline-block rounded-full bg-[#fde7ef] px-1 font-semibold text-brand"
                                     :title="
                                         cellName(
                                             row.name,
@@ -937,8 +950,8 @@ const {
                                 >
                             </td>
                         </tr>
-                    </template>
-                </OperationalTable>
+                    </tbody>
+                </table>
                 <p class="mt-2 text-xs text-muted-foreground">
                     • On leave · ½ Half day · shaded columns are public
                     holidays.
@@ -954,7 +967,7 @@ const {
                 <li
                     v-for="day in calendarDays"
                     :key="day.date"
-                    class="rounded-xl border bg-card p-3 text-sm"
+                    class="rounded-[18px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <p class="flex flex-wrap items-center gap-2">
                         <span class="font-medium">{{ day.label }}</span>
@@ -1007,10 +1020,17 @@ const {
             </div>
 
             <!-- 1. Leave types -->
-            <div class="rounded-xl border bg-card p-4" data-test="types-card">
+            <div
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-test="types-card"
+            >
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-base font-semibold">Leave types</h3>
+                        <h3
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            Leave types
+                        </h3>
                         <p class="text-xs text-muted-foreground">
                             Add the types the clinic uses, or start from the
                             KPOne defaults.
@@ -1104,10 +1124,10 @@ const {
 
             <!-- 2. Entitlements -->
             <div
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="entitlements-card"
             >
-                <h3 class="text-base font-semibold">
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Entitlements for {{ leave.year }}
                 </h3>
                 <p class="text-xs text-muted-foreground">
@@ -1137,66 +1157,15 @@ const {
                     Add a leave type that counts against a balance first.
                 </p>
                 <template v-else>
-                    <div class="mt-3 hidden overflow-x-auto md:block">
-                        <table class="w-full min-w-[560px] text-sm">
-                            <caption class="sr-only">
-                                Days per year by role and leave type
-                            </caption>
-                            <thead>
-                                <tr
-                                    class="text-left text-[13px] text-muted-foreground"
-                                >
-                                    <th scope="col" class="py-1 pr-2">Role</th>
-                                    <th
-                                        v-for="t in balanceTypes"
-                                        :key="t.id"
-                                        scope="col"
-                                        class="py-1 pr-2"
-                                    >
-                                        {{ t.name }}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="role in leave.settings.roles"
-                                    :key="role.value"
-                                >
-                                    <th
-                                        scope="row"
-                                        class="py-1 pr-2 text-left font-normal"
-                                    >
-                                        {{ role.label }}
-                                    </th>
-                                    <td
-                                        v-for="t in balanceTypes"
-                                        :key="t.id"
-                                        class="py-1 pr-2"
-                                    >
-                                        <Input
-                                            v-model="
-                                                entitlementValues[
-                                                    `${t.id}:${role.value}`
-                                                ]
-                                            "
-                                            inputmode="decimal"
-                                            class="h-11 w-20 tabular-nums sm:h-9"
-                                            :aria-label="`${t.name} days for ${role.label}`"
-                                        />
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <!-- Below 768 px: one card per role, one labelled field per leave type (Daniel). -->
+                    <!-- One card per role, one labelled field per leave type, at every width: a table of variable width would scroll sideways at 1366 (TABLE-RULE). -->
                     <ul
-                        class="mt-3 flex flex-col gap-3 md:hidden"
+                        class="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3"
                         data-test="entitlement-cards"
                     >
                         <li
                             v-for="role in leave.settings.roles"
                             :key="role.value"
-                            class="rounded-lg border p-3"
+                            class="rounded-[18px] bg-background p-3"
                         >
                             <h4 class="text-sm font-medium">
                                 {{ role.label }}
@@ -1331,10 +1300,10 @@ const {
 
             <!-- 3. Working days -->
             <div
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="working-days-card"
             >
-                <h3 class="text-base font-semibold">
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Working days ·
                     {{
                         leave.branches.find((b) => b.id === leave.branchId)
@@ -1376,10 +1345,10 @@ const {
 
             <!-- 4. Public holidays -->
             <div
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="holidays-card"
             >
-                <h3 class="text-base font-semibold">
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Public holidays {{ leave.year }} ·
                     {{
                         leave.branches.find((b) => b.id === leave.branchId)
@@ -1451,8 +1420,11 @@ const {
             </div>
 
             <!-- 5. Opening balances and adjustments -->
-            <div class="rounded-xl border bg-card p-4" data-test="entries-card">
-                <h3 class="text-base font-semibold">
+            <div
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-test="entries-card"
+            >
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Opening balances and adjustments
                 </h3>
                 <p class="text-xs text-muted-foreground">

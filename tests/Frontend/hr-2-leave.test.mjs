@@ -62,7 +62,7 @@ test('shared components only: tables on wide screens, cards on phones, confirm d
     assert.match(template, /<OperationalConfirmDialog/);
     assert.match(template, /<Sheet /);
     assert.match(template, /<StatusBadge/);
-    assert.match(template, /class="hidden lg:block"/);
+    assert.match(template, /class="hidden rounded-\[26px\][^"]*lg:block"/);
     assert.match(template, /lg:hidden/);
     assert.doesNotMatch(source, /window\.confirm|\balert\(/);
     assert.match(template, /min-h-11/);
@@ -148,7 +148,8 @@ test('Daniel: tabs scroll with a fade on phones, the calendar keeps names sticky
         template,
         /Leave for \$\{branchName\}, \$\{calendar\.monthLabel\}/,
     );
-    assert.match(template, /class="sticky left-0 z-10 bg-card font-medium"/);
+    // Stage 3: the month fits at 1366 with fixed day columns, so names no longer need to stick (TABLE-RULE).
+    assert.match(template, /class="w-full table-fixed text-sm"/);
     assert.match(source, /half day' : 'on leave'/);
     assert.match(template, /aria-live="polite"/);
     assert.match(template, /data-test="entitlement-cards"/);
