@@ -115,12 +115,7 @@ final class CycleCountService
      */
     public function classes(User $actor, Branch $branch): array
     {
-        $since = CarbonImmutable::now('UTC')->subDays(self::LOOK_BACK_DAYS);
-        $usage = DB::table('stock_movements as m')->join('inventory_locations as l', 'l.id', '=', 'm.source_location_id')
-            ->where('m.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('m.movement_type', StockMovement::TYPE_DISPENSE)->where('m.occurred_at', '>=', $since)
-            ->groupBy('m.inventory_sku_id')->selectRaw('m.inventory_sku_id, count(*) as uses')->orderByDesc('uses')->orderBy('m.inventory_sku_id')
-            ->pluck('uses', 'inventory_sku_id');
-        $classes = self::rank($usage->map(fn (mixed $uses): int => (int) $uses)->all());
+        $classes = $this->movementClasses($actor, $branch);
         $controlled = DB::table('medicine_catalogue_inventory_skus as map')->join('medicine_catalogue_items as m', 'm.id', '=', 'map.medicine_catalogue_item_id')
             ->where('map.organisation_id', $actor->organisation_id)->where('map.is_active', true)->where('m.is_controlled', true)->pluck('map.inventory_sku_id');
         foreach ($controlled as $skuId) {
@@ -128,6 +123,24 @@ final class CycleCountService
         }
 
         return $classes;
+    }
+
+    /**
+     * The same ABC ranking from dispensing alone, with no controlled-medicine override: one grouped query. A SKU that
+     * was not dispensed at the branch in the look-back has no entry. Shared by the cycle counts and the Fast / Slow
+     * moving chip on Stock health, so both read one rule.
+     *
+     * @return array<int, 'A'|'B'|'C'>
+     */
+    public function movementClasses(User $actor, Branch $branch): array
+    {
+        $since = CarbonImmutable::now('UTC')->subDays(self::LOOK_BACK_DAYS);
+        $usage = DB::table('stock_movements as m')->join('inventory_locations as l', 'l.id', '=', 'm.source_location_id')
+            ->where('m.organisation_id', $actor->organisation_id)->where('l.branch_id', $branch->id)->where('m.movement_type', StockMovement::TYPE_DISPENSE)->where('m.occurred_at', '>=', $since)
+            ->groupBy('m.inventory_sku_id')->selectRaw('m.inventory_sku_id, count(*) as uses')->orderByDesc('uses')->orderBy('m.inventory_sku_id')
+            ->pluck('uses', 'inventory_sku_id');
+
+        return self::rank($usage->map(fn (mixed $uses): int => (int) $uses)->all());
     }
 
     /**
