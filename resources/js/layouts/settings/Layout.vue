@@ -23,6 +23,12 @@ const sidebarNavItems: NavItem[] = [
         href: editAppearance(),
     },
 ];
+// The demo's second line under each entry.
+const notes: Record<string, string> = {
+    Profile: 'Name and email',
+    Security: 'Password',
+    Appearance: 'Light, dark or system',
+};
 
 const { isCurrentOrParentUrl } = useCurrentUrl();
 </script>
@@ -60,9 +66,9 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                             isCurrentOrParentUrl(item.href) ? 'page' : undefined
                         "
                         :class="[
-                            'flex min-h-11 items-center rounded-lg px-3 text-sm text-foreground transition-colors hover:bg-accent lg:min-h-9',
+                            'flex min-h-11 items-center rounded-[12px] px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-accent lg:min-h-12',
                             isCurrentOrParentUrl(item.href)
-                                ? 'bg-muted font-semibold'
+                                ? 'bg-info-wash font-semibold'
                                 : 'font-medium',
                         ]"
                     >
@@ -71,7 +77,13 @@ const { isCurrentOrParentUrl } = useCurrentUrl();
                             v-if="item.icon"
                             class="mr-2 size-4"
                         />
-                        {{ item.title }}
+                        <span class="min-w-0">
+                            <span class="block">{{ item.title }}</span>
+                            <span
+                                class="block text-[12.5px] font-normal text-muted-foreground"
+                                >{{ notes[item.title] }}</span
+                            >
+                        </span>
                     </Link>
                 </nav>
             </Card>

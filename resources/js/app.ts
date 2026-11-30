@@ -1,6 +1,7 @@
 import { createInertiaApp, router } from '@inertiajs/vue3';
 import { initializeTheme } from '@/composables/useAppearance';
 import AdminLayout from '@/layouts/AdminLayout.vue';
+import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import AuthLayout from '@/layouts/AuthLayout.vue';
 import ClinicLayout from '@/layouts/ClinicLayout.vue';
 import PublicCheckInLayout from '@/layouts/PublicCheckInLayout.vue';
@@ -39,8 +40,11 @@ if (authenticationHistory.ready) {
                 case name.startsWith('PublicCheckIn/'):
                 case name.startsWith('Careers/'):
                     return PublicCheckInLayout;
-                case name.startsWith('auth/'):
+                // Demo port: the sign-in page keeps the split brand panel; the password pages are one centred card.
+                case name === 'auth/Login':
                     return AuthLayout;
+                case name.startsWith('auth/'):
+                    return AuthSimpleLayout;
                 case name.startsWith('settings/'):
                     return [AdminLayout, SettingsLayout];
                 case name.startsWith('Registration/'):
