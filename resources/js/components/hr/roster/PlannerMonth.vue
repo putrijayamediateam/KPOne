@@ -30,6 +30,22 @@ const lastLabel = (week: PlannerMonthWeek) =>
     props.month.weeks[props.month.weeks.length - 1]?.label ?? week.label;
 // Keep "8:00 am" together so a narrow day column breaks after "to", not inside a time.
 const tight = (time: string) => time.replace(/ (am|pm)\b/gi, '\u00a0$1');
+// The station tags are short; list each one used in a week once, with its full name, under the table.
+const stationKey = (week: PlannerMonthWeek) => {
+    const seen = new Map<string, string>();
+
+    for (const row of week.rows) {
+        for (const cells of row.days) {
+            for (const cell of cells) {
+                if (cell.station && cell.stationLabel) {
+                    seen.set(cell.station, cell.stationLabel);
+                }
+            }
+        }
+    }
+
+    return [...seen.entries()];
+};
 const confirmOpen = ref(false);
 const ask = (week: PlannerMonthWeek) => {
     asking.value = week;
@@ -176,6 +192,19 @@ const confirm = () => {
                         </tr>
                     </tbody>
                 </table>
+                <p
+                    v-if="stationKey(week).length > 0"
+                    class="mt-2 text-xs text-muted-foreground"
+                    data-test="station-key"
+                >
+                    <template
+                        v-for="([short, full], i) in stationKey(week)"
+                        :key="short"
+                        ><template v-if="i > 0"> · </template
+                        ><span class="font-medium">{{ short }}</span>
+                        {{ full }}</template
+                    >
+                </p>
             </div>
             <!-- Below 1024 px: one card per person, only the days with a shift, so nothing scrolls sideways (TABLE-RULE). -->
             <ul
