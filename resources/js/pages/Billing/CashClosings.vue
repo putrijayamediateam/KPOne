@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, reactive } from 'vue';
+import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -244,6 +245,8 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                 </ActionLink>
             </template>
         </PageHeader>
+
+        <CollectCloseTabs current="cash" />
 
         <!-- CL3 (demo CashClosing): the day on the left, the count in the middle, the counts and decisions on the right. -->
         <div
