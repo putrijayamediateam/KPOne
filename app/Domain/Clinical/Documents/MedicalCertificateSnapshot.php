@@ -65,6 +65,7 @@ final class MedicalCertificateSnapshot
         $view = match ($template->renderer_version) {
             'mc-a4-v1' => 'medical-certificates.content',
             'mc-a4-v2' => 'medical-certificates.content-v2',
+            'mc-a4-v3' => 'medical-certificates.content-v3',
             default => throw new \LogicException('Unknown MC renderer'),
         };
         $snapshot['html'] = view($view, ['snapshot' => $snapshot])->render();

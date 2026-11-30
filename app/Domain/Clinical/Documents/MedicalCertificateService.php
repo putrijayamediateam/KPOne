@@ -27,7 +27,7 @@ final class MedicalCertificateService
             'expected_branch_id' => ['required', 'integer', 'min:1'], 'lock_version' => ['required', 'integer', 'min:0'],
             'idempotency_key' => ['required', 'uuid'], 'action' => ['required', Rule::in(['issue', 'replace', 'void'])],
             'document_id' => ['nullable', 'integer', 'min:1', 'required_unless:action,issue'],
-            'language' => ['required_unless:action,void', Rule::in(['en', 'bm'])],
+            'language' => ['required_unless:action,void', Rule::in(['en'])],
             'start_date' => ['required_unless:action,void', 'date_format:Y-m-d'], 'end_date' => ['required_unless:action,void', 'date_format:Y-m-d', 'after_or_equal:start_date'],
             'reason' => ['nullable', 'string', 'max:200', 'not_regex:/[<>\x00-\x1F\x7F]/u'],
             'reason_consent' => ['required_with:reason', 'boolean'],
