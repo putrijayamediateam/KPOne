@@ -394,8 +394,8 @@ const selectedRecall = computed(
                     : 'No recall has been lifted yet.'
             }}
         </p>
-        <!-- CL3 (demo Recalls): from xl a list of recalls on the left and the chosen recall beside it; phones keep
-             every card in one column. -->
+        <!-- Port (demo Recalls): the list of recalls, then only the chosen recall and its next steps; from xl
+             they sit side by side. -->
         <div
             v-else
             class="grid items-start gap-4 xl:grid-cols-[300px_minmax(0,1fr)_320px]"
@@ -403,7 +403,7 @@ const selectedRecall = computed(
             <div class="flex min-w-0 flex-col gap-4">
                 <nav
                     aria-label="Choose a recall"
-                    class="hidden flex-col rounded-xl bg-card p-2 shadow-card xl:flex"
+                    class="flex flex-col rounded-xl bg-card p-2 shadow-card"
                 >
                     <button
                         v-for="recall in recalls.recalls.rows"
@@ -451,8 +451,7 @@ const selectedRecall = computed(
                     :key="recall.publicId"
                     class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:p-5"
                     :class="{
-                        'xl:hidden':
-                            selectedRecall?.publicId !== recall.publicId,
+                        hidden: selectedRecall?.publicId !== recall.publicId,
                     }"
                     data-testid="recall-card"
                 >
