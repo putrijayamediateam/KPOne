@@ -85,3 +85,17 @@ test('Take button: Record new payment, Propose Panel and Request pay later stay 
     assert.match(template, /openEntry\('panel'\)/);
     assert.match(template, /Request pay later/);
 });
+
+test('Complete Visitation is an outline button while a due amount remains and filled once due is zero (class only)', () => {
+    assert.match(
+        template,
+        /v-if="!manage && billing\.can\.complete" class="w-full" :variant=" billing\.invoice && billing\.invoice\.state\.due_now > 0 \? 'outline' : 'default' " :disabled="busy" @click="completionOpen = true"/,
+    );
+});
+
+test('the amount on the Take button is the server due figure', () => {
+    assert.match(
+        script,
+        /const dueNowText = computed\(\(\) =>\s+props\.billing\.invoice\s+\? \(props\.billing\.invoice\.state\.due_now \/ 100\)\.toFixed\(2\)\s+: '',\s+\);/,
+    );
+});

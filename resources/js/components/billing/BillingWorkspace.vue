@@ -1695,6 +1695,11 @@ const reverse = (receipt: Receipt) =>
                 <Button
                     v-if="!manage && billing.can.complete"
                     class="w-full"
+                    :variant="
+                        billing.invoice && billing.invoice.state.due_now > 0
+                            ? 'outline'
+                            : 'default'
+                    "
                     :disabled="busy"
                     @click="completionOpen = true"
                     >Complete Visitation</Button
