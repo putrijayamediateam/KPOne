@@ -21,6 +21,9 @@ export type DoctorHome = {
 const props = defineProps<{ home: DoctorHome }>();
 
 const RC = 2 * Math.PI * 50;
+const targetTitle = computed(() =>
+    props.home.target ? `My target, ${props.home.target.month}` : 'My target',
+);
 const percent = computed(() => props.home.target?.percent ?? 0);
 const longest = computed(() =>
     props.home.waiting.reduce((m, w) => Math.max(m, w.minutes), 0),
@@ -37,11 +40,7 @@ const waitTone = (m: number) =>
             data-test="doctor-target"
         >
             <div class="dcards-head">
-                <h2 id="doc-target">
-                    My target<template v-if="home.target">
-                        , {{ home.target.month }}</template
-                    >
-                </h2>
+                <h2 id="doc-target">{{ targetTitle }}</h2>
                 <span class="dcards-chip">Only you and your managers</span>
             </div>
             <div class="dcards-ringrow">
@@ -331,6 +330,22 @@ const waitTone = (m: number) =>
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+.dcards-empty-spacer {
+    display: none;
+}
+@media (max-width: 640px) {
+    .dcards-row {
+        flex-wrap: wrap;
+        row-gap: 4px;
+        padding: 8px 0;
+    }
+    .dcards-name {
+        flex: 1 1 calc(100% - 64px);
+    }
+    .dcards-row .dcards-chip:first-of-type {
+        margin-left: 64px;
+    }
 }
 .dcards-empty {
     margin: 0;
