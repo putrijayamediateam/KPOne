@@ -1506,11 +1506,10 @@ const leaveRows = computed(() =>
 .kpca-day-t {
     font-size: 10.5px;
     line-height: 1.25;
-    white-space: nowrap;
+    text-align: center;
     opacity: 0.85;
     max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
 }
 .kpca-leave {
     display: flex;
@@ -1634,6 +1633,44 @@ const leaveRows = computed(() =>
 @media (max-width: 560px) {
     .kpca-tiles {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    /* Phone: the clock button sits on its own row under the date line, left-aligned like the other buttons. */
+    .kpca-clock {
+        flex: 1 1 100%;
+        align-items: flex-start;
+    }
+    /* Phone (the demo overflows here): a waiting row wraps, the not-ready flag drops under the name, nothing scrolls sideways. */
+    .kpca-wait-row {
+        flex-wrap: wrap;
+        row-gap: 4px;
+        padding: 8px 0;
+    }
+    .kpca-wait-name {
+        white-space: normal;
+    }
+    .kpca-flag {
+        order: 3;
+        margin-left: 64px;
+        max-width: calc(100% - 64px);
+        white-space: normal;
+    }
+    /* Next things: the title and line wrap instead of shrinking to a few letters. */
+    .kpca-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+    .kpca-row-text {
+        flex: 1 1 calc(100% - 52px);
+    }
+    .kpca-row-title {
+        flex-wrap: wrap;
+    }
+    .kpca-row-title > span:first-child,
+    .kpca-row-sub {
+        white-space: normal;
+    }
+    .kpca-act {
+        margin-left: 52px;
     }
 }
 @media (prefers-reduced-motion: reduce) {
