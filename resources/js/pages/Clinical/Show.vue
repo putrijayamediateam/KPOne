@@ -78,7 +78,28 @@ const consultationCompleted = computed(
 const canViewPatient = computed(() =>
     page.props.auth.permissions.includes('patients.view.organisation'),
 );
-const workspaceTab = ref<'treatment' | 'history'>('treatment');
+const documentLinks = computed(() => {
+    const permissions = page.props.auth.permissions;
+    const visit = props.clinical.visit.visitNumber;
+
+    return [
+        permissions.includes('medical_certificates.view.own')
+            ? {
+                  href: `/visits/${visit}/medical-certificates`,
+                  label: 'Medical certificates',
+              }
+            : null,
+        permissions.includes('referrals.view.own')
+            ? { href: `/visits/${visit}/referrals`, label: 'Referral letters' }
+            : null,
+        permissions.includes('attendance_documents.view.own')
+            ? {
+                  href: `/visits/${visit}/attendance`,
+                  label: 'Attendance confirmation',
+              }
+            : null,
+    ].filter((link): link is { href: string; label: string } => link !== null);
+});
 // CL3: the demo's "Past visits" card, from the history summaries this page already receives (no new data).
 const pastVisits = computed(() => props.clinical.history.slice(0, 3));
 // BP trend: the blood pressures of the last three earlier consultations, newest first.
@@ -86,10 +107,9 @@ const bpTrend = computed(() =>
     props.clinical.history.filter((visit) => visit.bloodPressure).slice(0, 3),
 );
 const openPreviousConsultations = () => {
-    workspaceTab.value = 'history';
     void nextTick(() =>
         document
-            .getElementById('consultation-treatment')
+            .getElementById('consultation-history')
             ?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
     );
 };
@@ -1003,7 +1023,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         </header>
         <!-- Panel notes are read-only in the consultation. -->
         <div
-            class="grid min-h-0 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] xl:grid-cols-[300px_minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-4"
+            class="grid min-h-0 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] xl:grid-cols-[300px_minmax(0,1fr)_290px] xl:items-start xl:gap-4"
         >
             <div
                 class="min-w-0 space-y-3 xl:contents"
@@ -1946,62 +1966,67 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             </p>
                         </section>
                     </form>
+                    <div data-testid="consultation-treatment-pane">
+                        <TreatmentPlanPanel
+                            ref="treatmentPlanPanelRef"
+                            @request-complete="requestComplete"
+                            :visit-number="clinical.visit.visitNumber"
+                            :branch-id="clinical.branch.id"
+                            :plan="clinical.treatmentPlan"
+                            :visit-version="clinical.visit.lockVersion"
+                            :queue-version="clinical.queue.lockVersion"
+                            :encounter-version="clinical.encounter.lockVersion"
+                            :allergies="clinical.allergies"
+                        />
+                    </div>
                 </div>
             </div>
             <aside
-                id="consultation-treatment"
+                id="consultation-history"
                 data-testid="consultation-right"
                 class="min-w-0 space-y-3 lg:sticky lg:top-3 lg:self-start"
             >
-                <nav
-                    aria-label="Consultation panels"
-                    class="flex gap-2 rounded-md border bg-card p-1"
+                <section
+                    class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    data-testid="consultation-my-queue"
                 >
-                    <Button
-                        type="button"
-                        size="sm"
-                        :variant="
-                            workspaceTab === 'treatment' ? 'secondary' : 'ghost'
-                        "
-                        :aria-pressed="workspaceTab === 'treatment'"
-                        class="h-11 lg:h-9"
-                        @click="workspaceTab = 'treatment'"
+                    <h2
+                        class="text-xs font-semibold tracking-wide text-muted-foreground"
                     >
-                        Treatment plan
+                        MY QUEUE
+                    </h2>
+                    <Button as-child variant="outline" class="w-full">
+                        <Link href="/queue">Open my queue</Link>
                     </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        :variant="
-                            workspaceTab === 'history' ? 'secondary' : 'ghost'
-                        "
-                        :aria-pressed="workspaceTab === 'history'"
-                        class="h-11 lg:h-9"
-                        @click="workspaceTab = 'history'"
-                    >
-                        Patient history
-                    </Button>
-                </nav>
-                <div
-                    v-show="workspaceTab === 'treatment'"
-                    data-testid="consultation-treatment-pane"
+                </section>
+                <section
+                    v-if="documentLinks.length > 0"
+                    class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    data-testid="consultation-documents"
                 >
-                    <TreatmentPlanPanel
-                        ref="treatmentPlanPanelRef"
-                        @request-complete="requestComplete"
-                        :visit-number="clinical.visit.visitNumber"
-                        :branch-id="clinical.branch.id"
-                        :plan="clinical.treatmentPlan"
-                        :visit-version="clinical.visit.lockVersion"
-                        :queue-version="clinical.queue.lockVersion"
-                        :encounter-version="clinical.encounter.lockVersion"
-                        :allergies="clinical.allergies"
-                    />
-                </div>
+                    <h2
+                        class="text-xs font-semibold tracking-wide text-muted-foreground"
+                    >
+                        DOCUMENTS
+                    </h2>
+                    <Button
+                        v-for="link in documentLinks"
+                        :key="link.href"
+                        as-child
+                        variant="outline"
+                        class="w-full justify-start"
+                    >
+                        <a :href="link.href" target="_blank" rel="noopener"
+                            >{{ link.label
+                            }}<span class="sr-only"
+                                >(opens in a new tab)</span
+                            ></a
+                        >
+                    </Button>
+                </section>
                 <div
-                    v-show="workspaceTab === 'history'"
                     data-testid="consultation-history-pane"
-                    class="min-h-0 rounded-lg border bg-card p-4 lg:h-[calc(100dvh-12rem)] lg:[&>div]:h-full"
+                    class="min-h-0 rounded-[14px] border bg-card p-4 shadow-card lg:h-[calc(100dvh-12rem)] lg:[&>div]:h-full"
                 >
                     <ClinicalHistoryPanel
                         :history="clinical.history"
