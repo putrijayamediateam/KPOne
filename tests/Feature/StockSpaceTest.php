@@ -49,7 +49,7 @@ class StockSpaceTest extends VisitTestCase
         $this->selectBranch($this->actor('ca_supervisor'));
         $this->postJson('/spaces/stock/ask', ['question' => 'stock.held_batches'])
             ->assertOk()->assertJsonPath('sentence', 'No batch is on hold.')->assertJsonPath('href', '/inventory/batch-holds');
-        $month = now()->format('F Y');
+        $month = now('Asia/Kuala_Lumpur')->format('F Y'); // the page counts the branch-local month (CLOCK-4)
         $this->postJson('/spaces/stock/ask', ['question' => 'stock.written_off'])
             ->assertOk()->assertJsonPath('sentence', 'Nothing was written off in '.$month.'.');
         $this->postJson('/spaces/stock/ask', ['question' => 'stock.no_order'])
