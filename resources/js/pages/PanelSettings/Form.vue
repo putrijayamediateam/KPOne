@@ -162,7 +162,7 @@ const submit = () => {
                 </Button>
                 <Button
                     type="submit"
-                    class="min-h-11 rounded-full"
+                    class="min-h-11 rounded-full max-sm:hidden"
                     :disabled="form.processing"
                     >Save</Button
                 >
@@ -488,18 +488,19 @@ const submit = () => {
                     <InputError :message="form.errors.claim_due_offset" />
                 </fieldset>
                 <label class="grid gap-1 text-xs">
-                    Follow-up days
-                    <span class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="text-sm leading-snug">
                         Follow up a claim after
                         <Input
                             v-model.number="form.claim_follow_up_days"
                             type="number"
                             min="1"
                             max="365"
-                            class="w-24"
+                            class="mx-1 my-0.5 inline-block w-24 align-middle"
                             aria-label="Follow-up days"
                         />
-                        days with no new action
+                        <span class="whitespace-nowrap"
+                            >days with no new action</span
+                        >
                     </span>
                     <span class="text-muted-foreground">
                         A claim of this Panel appears on the Follow-up list once
