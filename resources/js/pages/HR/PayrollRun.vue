@@ -11,7 +11,6 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -96,19 +95,35 @@ const strip = computed(() => [
 <template>
     <Head title="Payroll run" />
     <div
-        class="mx-auto flex w-full max-w-[1500px] flex-col gap-4 px-4 py-4 md:px-5"
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        data-test="hr-payroll-run"
     >
-        <div class="flex flex-col gap-1">
+        <header
+            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        >
+            <div class="text-[13px] text-muted-foreground">HR</div>
+            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
             <Link
                 href="/hr/payroll?tab=runs"
-                class="inline-flex min-h-11 items-center self-start text-sm text-muted-foreground hover:underline lg:min-h-0"
+                class="inline-flex min-h-11 items-center text-[13px] text-muted-foreground hover:underline lg:min-h-0"
                 >← Payroll runs</Link
             >
-            <PageHeader
-                eyebrow="KPOne HR"
-                :title="`${run.group} · ${run.month}${run.kind === 'adjustment' ? ' · adjustment' : ''}`"
-                description="A payroll run works out each person's pay from approved records. Someone other than the preparer approves it. KPOne makes no payment and files nothing."
-            />
+            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+            <h1 class="text-[13px] font-semibold">
+                {{
+                    `${run.group} · ${run.month}${run.kind === 'adjustment' ? ' · adjustment' : ''}`
+                }}
+            </h1>
+            <span
+                class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
+                >KPOne makes no payment and files nothing.</span
+            >
+        </header>
+        <div class="flex flex-col gap-1">
+            <p class="text-[12.5px] text-muted-foreground">
+                A payroll run works out each person's pay from approved records.
+                Someone other than the preparer approves it.
+            </p>
             <AccountantNote />
         </div>
 
@@ -144,12 +159,12 @@ const strip = computed(() => [
         </p>
 
         <div
-            class="grid items-start gap-4 xl:grid-cols-[17rem_minmax(0,1fr)] 2xl:grid-cols-[13.5rem_minmax(0,1fr)_17rem]"
+            class="grid items-start gap-4 xl:grid-cols-[15rem_minmax(0,1fr)] 2xl:grid-cols-[13.5rem_minmax(0,1fr)_17rem]"
             data-test="run-layout"
         >
             <!-- Left: where the run is (read only; it follows the run's status). -->
             <aside
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                 aria-labelledby="run-steps-heading"
                 data-test="run-progress"
             >
@@ -192,7 +207,7 @@ const strip = computed(() => [
                 data-test="run-side"
             >
                 <section
-                    class="rounded-xl border bg-card p-4"
+                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     aria-labelledby="run-employer-heading"
                 >
                     <h2
@@ -238,7 +253,7 @@ const strip = computed(() => [
                     </p>
                 </section>
                 <section
-                    class="rounded-xl border bg-card p-4"
+                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     aria-labelledby="run-checks-heading"
                 >
                     <h2
@@ -283,7 +298,7 @@ const strip = computed(() => [
                     </ul>
                 </section>
                 <div
-                    class="flex flex-wrap items-center gap-2 rounded-xl border bg-card p-4"
+                    class="flex flex-wrap items-center gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     data-test="run-steps"
                 >
                     <template v-if="run.status === 'draft'">
@@ -391,7 +406,7 @@ const strip = computed(() => [
                     <div
                         v-for="tile in strip"
                         :key="tile.label"
-                        class="rounded-xl border bg-card px-4 py-3"
+                        class="rounded-[26px] bg-card px-4 py-3 shadow-card ring-1 ring-foreground/[0.04]"
                     >
                         <span
                             class="block text-lg font-semibold whitespace-nowrap tabular-nums"
@@ -428,7 +443,7 @@ const strip = computed(() => [
 
                 <section
                     v-if="run.late.length"
-                    class="grid gap-3 rounded-xl border bg-card p-4"
+                    class="grid gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     aria-labelledby="run-late-heading"
                     data-test="run-late"
                 >
@@ -760,10 +775,12 @@ const strip = computed(() => [
                 <!-- 1024 px and wider: a table with a sticky person column (Daniel). -->
                 <div
                     v-if="run.people.length"
-                    class="hidden overflow-x-auto rounded-xl border bg-card lg:block"
+                    class="hidden overflow-x-auto rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04] lg:block"
                     data-test="run-table"
                 >
-                    <table class="w-full min-w-[50rem] text-sm">
+                    <table
+                        class="w-full min-w-[50rem] text-[13px] lg:min-w-0 [&_td]:px-1.5 [&_th]:px-1.5"
+                    >
                         <thead class="bg-muted/50 text-left">
                             <tr>
                                 <th
@@ -792,7 +809,7 @@ const strip = computed(() => [
                                 </th>
                                 <th
                                     scope="col"
-                                    class="py-2 pr-6 pl-3 text-right font-medium whitespace-nowrap"
+                                    class="py-2 pr-2 pl-2 text-right font-medium"
                                 >
                                     Employee contributions
                                 </th>
@@ -943,7 +960,7 @@ const strip = computed(() => [
                     <li
                         v-for="p in run.people"
                         :key="p.id"
-                        class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         data-test="run-person-card"
                     >
                         <div class="flex items-start justify-between gap-2">
