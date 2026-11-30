@@ -979,15 +979,32 @@ const strip = computed(() => [
                                 >Net {{ myr(p.totals.net) }}</span
                             >
                         </div>
-                        <p class="text-sm text-muted-foreground tabular-nums">
-                            Earnings {{ myr(p.totals.earnings) }} · Deductions
-                            {{ myr(p.totals.deduction)
-                            }}<template v-if="p.totals.refund">
-                                · Refunds {{ myr(p.totals.refund) }}</template
+                        <dl
+                            class="flex flex-col text-sm tabular-nums"
+                            data-test="run-person-lines"
+                        >
+                            <div
+                                v-for="line in [
+                                    ['Earnings', p.totals.earnings],
+                                    ['Deductions', p.totals.deduction],
+                                    ['Refunds', p.totals.refund],
+                                    [
+                                        'Employee contributions',
+                                        p.totals.employee,
+                                    ],
+                                    ['MTD', p.totals.mtd],
+                                ]"
+                                :key="String(line[0])"
+                                class="flex items-baseline justify-between gap-3 border-b border-foreground/5 py-1 last:border-0"
                             >
-                            · Employee contributions
-                            {{ myr(p.totals.employee) }}
-                        </p>
+                                <dt class="text-muted-foreground">
+                                    {{ line[0] }}
+                                </dt>
+                                <dd class="text-right whitespace-nowrap">
+                                    {{ myr(line[1] as number) }}
+                                </dd>
+                            </div>
+                        </dl>
                         <div
                             v-if="p.errors.length || p.warnings.length"
                             class="flex flex-wrap gap-1"
