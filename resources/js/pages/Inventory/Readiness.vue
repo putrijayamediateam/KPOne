@@ -6,6 +6,7 @@ import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
+import { formatDate } from '@/lib/presentation';
 
 type Row = {
     id: number;
@@ -69,6 +70,11 @@ const props = defineProps<{
 }>();
 const search = ref(props.readiness.q);
 // CL3 (demo checklist): the three checks KPOne records, counted across every page by the server.
+// When something waits for a second person's sign-off, that list is the main work: it comes before the SKU cards.
+// With nothing to sign the order is unchanged.
+const pendingFirst = computed(
+    () => (props.readiness.checklist?.openingsToSign ?? 0) > 0,
+);
 const checks = computed(() => {
     const c = props.readiness.checklist;
 
@@ -363,7 +369,11 @@ watch(
         >
             {{ error }}
         </p>
-        <form class="flex min-w-0 flex-wrap gap-2" @submit.prevent="run()">
+        <form
+            class="flex min-w-0 flex-wrap gap-2"
+            :class="pendingFirst ? 'order-2' : ''"
+            @submit.prevent="run()"
+        >
             <label class="grid min-w-0 flex-1 gap-1 text-sm"
                 ><span class="sr-only">Search SKU</span
                 ><input
@@ -378,12 +388,18 @@ watch(
                 Search
             </button>
         </form>
-        <p class="text-sm text-muted-foreground">
+        <p
+            class="text-sm text-muted-foreground"
+            :class="pendingFirst ? 'order-2' : ''"
+        >
             {{ readiness.total }} SKUs · 25 per page. Search includes items
             beyond this page. Mapping problems are flagged, never automatically
             repaired.
         </p>
-        <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+        <div
+            class="grid min-w-0 gap-4 lg:grid-cols-2"
+            :class="pendingFirst ? 'order-2' : ''"
+        >
             <article
                 v-for="row in readiness.rows"
                 :key="row.id"
@@ -435,12 +451,14 @@ watch(
         <p
             v-if="readiness.rows.length === 0"
             class="rounded-xl bg-card p-5 shadow-card"
+            :class="pendingFirst ? 'order-2' : ''"
         >
             No SKUs match this review.
         </p>
         <nav
             aria-label="Readiness pages"
             class="flex flex-wrap items-center gap-3"
+            :class="pendingFirst ? 'order-2' : ''"
         >
             <button
                 class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-40 lg:min-h-9"
@@ -458,7 +476,7 @@ watch(
                 Next
             </button>
         </nav>
-        <section class="space-y-3">
+        <section class="space-y-3" :class="pendingFirst ? 'order-1' : ''">
             <h2 class="text-lg font-semibold">
                 Opening counts awaiting independent check
             </h2>
@@ -487,7 +505,8 @@ watch(
                     </p>
                     <p>
                         Batch {{ opening.batch_number }} · expires
-                        {{ opening.expiry_date }} · {{ opening.quantity }}
+                        {{ formatDate(opening.expiry_date) }} ·
+                        {{ opening.quantity }}
                         {{
                             readiness.rows.find(
                                 (r) => r.id === opening.inventory_sku_id,
@@ -535,7 +554,11 @@ watch(
                 </button>
             </nav>
         </section>
-        <section class="space-y-3" aria-labelledby="shared-barcodes-heading">
+        <section
+            class="space-y-3"
+            :class="pendingFirst ? 'order-3' : ''"
+            aria-labelledby="shared-barcodes-heading"
+        >
             <h2 id="shared-barcodes-heading" class="text-lg font-semibold">
                 Barcodes shared by more than one SKU
             </h2>
