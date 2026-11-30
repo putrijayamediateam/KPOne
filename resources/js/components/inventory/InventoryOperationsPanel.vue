@@ -1343,6 +1343,15 @@ const saveReorder = () =>
                                 </dd>
                             </div>
                         </dl>
+                        <p
+                            class="text-[12.5px] text-muted-foreground"
+                            data-testid="po-approval-rule"
+                        >
+                            The person who prepared an order never approves
+                            it.<template v-if="row.raisedByYou !== true">
+                                You did not prepare this one.</template
+                            >
+                        </p>
                     </section>
                     <section
                         v-if="row.estimate"
