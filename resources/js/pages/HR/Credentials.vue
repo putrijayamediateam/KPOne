@@ -2,7 +2,7 @@
 // HR-5a /hr/credentials: My credentials (everyone), the register and credential types (Director, HR Manager).
 // HR-PLAN 12.2 and 12.6, with Daniel's early look folded in.
 import { Head } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import RecordSheet from '@/components/hr/credentials/RecordSheet.vue';
 import StatusChip from '@/components/hr/credentials/StatusChip.vue';
 import WorkPermitWarnings from '@/components/hr/credentials/WorkPermitWarnings.vue';
@@ -71,6 +71,18 @@ const {
 } = useCredentialsPage(props);
 
 // Layout only: the rail rows are the status filter values the form already has, with the counts the page already shows.
+// Layout only: the register shows the first three credential types as columns; the person pane lists every one.
+const MATRIX_TYPES = 3;
+const selectedRowId = ref<string | null>(null);
+const showFilters = ref(false);
+const selectedRow = computed(() => {
+    const rows = register.value?.rows ?? [];
+
+    return rows.find((r) => r.id === selectedRowId.value) ?? rows[0] ?? null;
+});
+const matrixTypes = computed(
+    () => register.value?.types.slice(0, MATRIX_TYPES) ?? [],
+);
 const railStatus = computed(() =>
     statusOptions.map((opt) => ({
         ...opt,
@@ -121,45 +133,31 @@ const railStatus = computed(() =>
             <SyntheticNote />
         </div>
 
-        <div
-            class="grid items-start gap-4 px-5 pt-3 pb-5"
-            :class="tabs.length > 1 ? 'xl:grid-cols-[230px_minmax(0,1fr)]' : ''"
-        >
-            <aside
+        <div class="flex flex-col gap-4 px-5 pt-3 pb-5">
+            <nav
                 v-if="tabs.length > 1"
-                aria-labelledby="h-cred-sections"
-                class="flex flex-col gap-0.5 rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04]"
+                aria-label="Credential sections"
+                class="flex flex-wrap gap-1.5"
             >
-                <h2
-                    id="h-cred-sections"
-                    class="px-2 pb-2.5 text-[17px] font-semibold tracking-[-0.01em]"
+                <button
+                    v-for="t in tabs"
+                    :key="t.value"
+                    type="button"
+                    class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :class="
+                        credentials.tab === t.value
+                            ? 'bg-card font-semibold ring-2 ring-foreground/25'
+                            : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
+                    "
+                    :aria-current="
+                        credentials.tab === t.value ? 'page' : undefined
+                    "
+                    :data-test="`credentials-tab-${t.value}`"
+                    @click="selectTab(t.value)"
                 >
-                    Credentials
-                </h2>
-                <nav
-                    aria-label="Credential sections"
-                    class="flex flex-col gap-0.5"
-                >
-                    <button
-                        v-for="t in tabs"
-                        :key="t.value"
-                        type="button"
-                        class="flex min-h-11 cursor-pointer items-center rounded-[14px] px-3 text-left text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        :class="
-                            credentials.tab === t.value
-                                ? 'bg-background font-semibold'
-                                : 'text-muted-foreground hover:bg-background'
-                        "
-                        :aria-current="
-                            credentials.tab === t.value ? 'page' : undefined
-                        "
-                        :data-test="`credentials-tab-${t.value}`"
-                        @click="selectTab(t.value)"
-                    >
-                        {{ t.label }}
-                    </button>
-                </nav>
-            </aside>
+                    {{ t.label }}
+                </button>
+            </nav>
 
             <div class="flex min-w-0 flex-col gap-4">
                 <ErrorState
@@ -398,7 +396,7 @@ const railStatus = computed(() =>
                     />
                     <template v-else>
                         <div
-                            class="grid items-start gap-4 xl:grid-cols-[13.5rem_minmax(0,1fr)]"
+                            class="grid items-start gap-4 xl:grid-cols-[12rem_minmax(0,1fr)_280px]"
                         >
                             <!-- From 1280 px: quick filters in a rail, as in the demo. They set the same filters and ask the same route as Show. -->
                             <aside
@@ -457,17 +455,37 @@ const railStatus = computed(() =>
                                 </button>
                             </aside>
                             <div class="flex min-w-0 flex-col gap-4">
-                                <p
-                                    class="text-sm font-medium"
-                                    data-test="register-summary"
+                                <div
+                                    class="flex flex-wrap items-center justify-between gap-2"
                                 >
-                                    {{ summaryLine }}
-                                </p>
+                                    <p
+                                        class="text-sm font-medium"
+                                        data-test="register-summary"
+                                    >
+                                        {{ summaryLine }}
+                                    </p>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        class="max-lg:min-h-11"
+                                        :aria-expanded="showFilters"
+                                        aria-controls="register-filters"
+                                        data-test="register-filters-toggle"
+                                        @click="showFilters = !showFilters"
+                                        >{{
+                                            showFilters
+                                                ? 'Hide filters'
+                                                : 'Filters'
+                                        }}</Button
+                                    >
+                                </div>
                                 <WorkPermitWarnings
                                     :items="register.permits"
                                     heading-id="permits-title"
                                 />
                                 <form
+                                    v-show="showFilters"
+                                    id="register-filters"
                                     class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] lg:flex-row lg:flex-wrap lg:items-end"
                                     @submit.prevent="applyFilters"
                                 >
@@ -675,7 +693,7 @@ const railStatus = computed(() =>
                                                         Person
                                                     </th>
                                                     <th
-                                                        v-for="t in register.types"
+                                                        v-for="t in matrixTypes"
                                                         :key="t.typeId"
                                                         scope="col"
                                                         class="sticky top-0 z-10 border-b bg-card px-3 py-2 text-left font-medium"
@@ -702,7 +720,21 @@ const railStatus = computed(() =>
                                                         scope="row"
                                                         class="sticky left-0 z-10 border-b bg-card px-3 py-2 text-left align-top font-medium"
                                                     >
-                                                        {{ row.name }}
+                                                        <button
+                                                            type="button"
+                                                            class="text-left font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                                            :aria-pressed="
+                                                                selectedRow?.id ===
+                                                                row.id
+                                                            "
+                                                            data-test="register-select"
+                                                            @click="
+                                                                selectedRowId =
+                                                                    row.id
+                                                            "
+                                                        >
+                                                            {{ row.name }}
+                                                        </button>
                                                         <span
                                                             class="block text-xs font-normal text-muted-foreground"
                                                         >
@@ -734,7 +766,7 @@ const railStatus = computed(() =>
                                                         >
                                                     </th>
                                                     <td
-                                                        v-for="t in register.types"
+                                                        v-for="t in matrixTypes"
                                                         :key="t.typeId"
                                                         class="border-b px-3 py-2 align-top"
                                                     >
@@ -796,6 +828,7 @@ const railStatus = computed(() =>
                                                             v-if="row.canEnter"
                                                             variant="outline"
                                                             size="sm"
+                                                            class="xl:hidden"
                                                             data-test="enter-record"
                                                             @click="
                                                                 startEnter(row)
@@ -808,6 +841,21 @@ const railStatus = computed(() =>
                                             </tbody>
                                         </table>
                                     </div>
+                                    <p
+                                        v-if="
+                                            register.types.length >
+                                            matrixTypes.length
+                                        "
+                                        class="hidden text-xs text-muted-foreground lg:block"
+                                        data-test="register-more-types"
+                                    >
+                                        {{
+                                            register.types.length -
+                                            matrixTypes.length
+                                        }}
+                                        more credential types are in the
+                                        person's details.
+                                    </p>
                                     <!-- Below 1024 px: one card per person, only what needs attention. -->
                                     <ul
                                         class="flex flex-col gap-3 lg:hidden"
@@ -879,6 +927,71 @@ const railStatus = computed(() =>
                                     </ul>
                                 </template>
                             </div>
+                            <aside
+                                v-if="selectedRow"
+                                class="hidden flex-col gap-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] xl:flex"
+                                aria-labelledby="register-detail-title"
+                                data-test="register-detail"
+                            >
+                                <div>
+                                    <h3
+                                        id="register-detail-title"
+                                        class="text-[17px] font-semibold tracking-[-0.01em]"
+                                    >
+                                        {{ selectedRow.name }}
+                                    </h3>
+                                    <p class="text-xs text-muted-foreground">
+                                        {{
+                                            [
+                                                selectedRow.role,
+                                                selectedRow.branch,
+                                            ]
+                                                .filter((p) => p)
+                                                .join(' · ')
+                                        }}
+                                    </p>
+                                </div>
+                                <ul class="flex flex-col">
+                                    <li
+                                        v-for="t in register.types"
+                                        :key="t.typeId"
+                                        class="flex min-h-[34px] flex-col items-start gap-1 border-b border-foreground/5 py-1.5 text-[13px]"
+                                    >
+                                        <span class="min-w-0 break-words">{{
+                                            t.name
+                                        }}</span>
+                                        <template
+                                            v-if="selectedRow.cells[t.typeId]"
+                                        >
+                                            <StatusChip
+                                                :status="
+                                                    selectedRow.cells[t.typeId]!
+                                                        .status
+                                                "
+                                                :record="
+                                                    cellRecord(
+                                                        selectedRow.cells[
+                                                            t.typeId
+                                                        ]!,
+                                                    )
+                                                "
+                                            />
+                                        </template>
+                                        <span
+                                            v-else
+                                            class="text-xs text-muted-foreground"
+                                            >Not required</span
+                                        >
+                                    </li>
+                                </ul>
+                                <Button
+                                    v-if="selectedRow.canEnter"
+                                    class="self-start max-lg:min-h-11"
+                                    data-test="enter-record-pane"
+                                    @click="startEnter(selectedRow)"
+                                    >Add a record</Button
+                                >
+                            </aside>
                         </div>
                     </template>
                 </section>
