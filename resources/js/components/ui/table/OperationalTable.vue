@@ -9,10 +9,13 @@ const props = withDefaults(
         empty?: boolean;
         emptyMessage?: string;
         loading?: boolean;
-        // The width the table needs to show every column side by side. It is no longer a forced minimum: when the
-        // wrapper is narrower than this, columns marked data-priority="low" fold into a second line of the row's
-        // first cell, and below 640 px each row becomes a label/value card (table rule, 30 Nov 2026).
+        // With fit: the width the table needs to show every column side by side. When the wrapper is narrower than
+        // this, columns marked data-priority="low" fold into labelled lines of the row's first cell, and below 640 px
+        // each row becomes a label/value card (table rule, 30 Nov 2026). Without fit: a forced minimum width.
         minWidth?: string;
+        // Opt in to the table rule: no forced minimum width, folding of low-priority columns and cards below 640 px.
+        // Without it the table behaves as before (it keeps its minimum width and scrolls sideways when narrower).
+        fit?: boolean;
     }>(),
     {
         variant: 'default',
@@ -20,6 +23,7 @@ const props = withDefaults(
         emptyMessage: 'No records are available.',
         loading: false,
         minWidth: '720px',
+        fit: false,
     },
 );
 
@@ -36,7 +40,7 @@ const syncCells = () => {
     const element = root.value;
     const table = element?.querySelector('table');
 
-    if (!element || !table) {
+    if (!props.fit || !element || !table) {
         return;
     }
 
@@ -67,6 +71,11 @@ const syncCells = () => {
 
             if (labels[index]) {
                 cell.setAttribute('data-label', labels[index]);
+            }
+
+            // A cell with several lines (a name and its number) stacks under its label in card mode.
+            if (cell.childElementCount > 1) {
+                cell.setAttribute('data-stack', '');
             }
 
             if (low[index]) {
@@ -102,7 +111,7 @@ const syncCells = () => {
 const measure = () => {
     const element = root.value;
 
-    if (!element) {
+    if (!props.fit || !element) {
         return;
     }
 
@@ -166,6 +175,7 @@ onBeforeUnmount(() => {
         <table
             class="w-full text-left"
             :class="variant === 'catalogue' ? 'text-xs' : 'text-sm'"
+            :style="fit ? undefined : { minWidth }"
             :aria-busy="loading"
         >
             <caption class="sr-only">
@@ -226,7 +236,8 @@ onBeforeUnmount(() => {
     line-height: 1rem;
     font-weight: 400;
     white-space: pre-line;
-    color: var(--muted-foreground);
+    color: var(--foreground);
+    opacity: 0.8;
 }
 
 /* Table rule: below 640 px every row is a card of label/value pairs. */
@@ -257,6 +268,11 @@ onBeforeUnmount(() => {
     gap: 0.125rem 0.75rem;
     text-align: right;
     padding: 0.25rem 0.75rem;
+}
+.operational-table[data-cards] tbody > tr > [data-stack] {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
 }
 .operational-table[data-cards] tbody > tr > [data-label]::before {
     content: attr(data-label);

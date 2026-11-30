@@ -377,6 +377,7 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                 label="Bills to collect"
                 :columns="9"
                 min-width="1120px"
+                fit
             >
                 <template #head>
                     <tr>

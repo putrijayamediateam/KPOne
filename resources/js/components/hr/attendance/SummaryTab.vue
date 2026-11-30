@@ -118,6 +118,7 @@ const { visit, branchOptions, figureKeys, periods } = useSummaryTab(props);
                         label="Attendance summary"
                         :columns="8"
                         min-width="1040px"
+                        fit
                     >
                         <template #head>
                             <tr>

@@ -86,6 +86,7 @@ const turnPage = (page: number) =>
             :label="title"
             :columns="columnCount"
             :min-width="panel ? '900px' : '1320px'"
+            fit
         >
             <template #head>
                 <tr>
