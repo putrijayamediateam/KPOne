@@ -643,4 +643,22 @@ class MedicalCertificateTest extends BillingTestCase
         $this->assertSame(2, DB::table('referral_template_revisions')->where('production_approved', true)->count());
         $this->assertSame(2, DB::table('attendance_template_revisions')->where('production_approved', true)->count());
     }
+
+    public function test_referral_and_attendance_approval_is_refused_for_any_revision_but_the_released_one(): void
+    {
+        foreach (['referral' => 'referral-a4-v1', 'attendance' => 'attendance-a4-v1'] as $kind => $renderer) {
+            foreach ([2, 1] as $revision) {
+                DB::beginTransaction();
+                try {
+                    DB::table("{$kind}_template_revisions")->insert(['language' => 'en', 'revision' => $revision, 'renderer_version' => $renderer, 'production_approved' => true, 'wording' => '{}']);
+                    $this->fail("An approved {$kind} row for revision {$revision} must be refused.");
+                } catch (QueryException) {
+                    $this->assertTrue(true);
+                } finally {
+                    DB::rollBack();
+                }
+            }
+            $this->assertSame(2, DB::table("{$kind}_template_revisions")->where('production_approved', true)->count());
+        }
+    }
 }

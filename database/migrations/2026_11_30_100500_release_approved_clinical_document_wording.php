@@ -23,6 +23,8 @@ return new class extends Migration
         DB::statement('ALTER TABLE mc_template_revisions ADD CONSTRAINT mc_template_shape '.self::SHAPE_APPROVAL_RELEASED);
         foreach (['referral', 'attendance'] as $kind) {
             DB::statement("ALTER TABLE {$kind}_template_revisions DROP CONSTRAINT {$kind}_template_revisions_production_approved_check");
+            // Narrower than the original: approval is allowed only for the released revision, so a later revision needs its own deliberate migration.
+            DB::statement("ALTER TABLE {$kind}_template_revisions ADD CONSTRAINT {$kind}_template_revisions_approval_released CHECK (NOT production_approved OR revision = 1)");
         }
 
         $this->approve('mc_template_revisions', 'mc_template_immutable', fn ($q) => $q->where('revision', 3)->where('language', 'en')->where('renderer_version', 'mc-a4-v3'));
@@ -47,6 +49,7 @@ return new class extends Migration
         DB::statement('ALTER TABLE mc_template_revisions DROP CONSTRAINT mc_template_shape');
         DB::statement('ALTER TABLE mc_template_revisions ADD CONSTRAINT mc_template_shape '.self::SHAPE_ALL_DRAFT);
         foreach (['referral', 'attendance'] as $kind) {
+            DB::statement("ALTER TABLE {$kind}_template_revisions DROP CONSTRAINT {$kind}_template_revisions_approval_released");
             DB::statement("ALTER TABLE {$kind}_template_revisions ADD CONSTRAINT {$kind}_template_revisions_production_approved_check CHECK (NOT production_approved)");
         }
     }
