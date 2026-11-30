@@ -188,7 +188,7 @@ test('Focus mode retains branch/account access and a one-line name while hiding 
     assert.ok(show.includes('aria-label="Open user menu"'));
     assert.ok(
         show.includes(
-            'class="truncate text-[14px] font-semibold xl:text-base xl:break-words xl:whitespace-normal"',
+            'class="text-xl leading-tight font-semibold break-words"',
         ),
     );
     assert.ok(show.includes(':title="clinical.patient.name"'));
