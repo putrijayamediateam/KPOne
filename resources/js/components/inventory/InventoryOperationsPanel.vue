@@ -1003,7 +1003,7 @@ const saveReorder = () =>
 
         <div class="flex min-w-0 flex-col gap-4">
             <section
-                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
                 data-testid="po-layout"
             >
                 <h3
@@ -1017,9 +1017,14 @@ const saveReorder = () =>
                     data-testid="po-strip"
                 >
                     <div
-                        v-for="tile in purchaseOrderStrip"
+                        v-for="(tile, tileIndex) in purchaseOrderStrip"
                         :key="tile.status"
-                        class="flex flex-col-reverse justify-end rounded-[10px] bg-card-quiet px-3.5 py-2.5"
+                        class="flex flex-col-reverse justify-end rounded-[18px] px-3.5 py-2.5"
+                        :class="
+                            tileIndex === 0
+                                ? 'bg-gradient-to-br from-[#2f8cff] to-[#0a56d1] text-white [&_dt]:text-white/85'
+                                : 'bg-card-quiet'
+                        "
                     >
                         <dt class="text-[12.5px] text-muted-foreground">
                             {{ tile.label }}
@@ -1033,7 +1038,7 @@ const saveReorder = () =>
                 </dl>
                 <ul
                     v-if="operations.purchaseOrders.length"
-                    class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
+                    class="flex min-w-0 flex-col gap-0.5 rounded-[22px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
                     aria-label="Purchase Orders"
                 >
                     <li
@@ -1075,7 +1080,7 @@ const saveReorder = () =>
                     v-for="row in operations.purchaseOrders"
                     v-show="selectedPurchaseOrderId === row.publicId"
                     :key="row.publicId"
-                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
+                    class="min-w-0 space-y-2 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <div class="flex flex-wrap items-center gap-2.5">
                         <span
@@ -1148,7 +1153,7 @@ const saveReorder = () =>
                             row.status === 'draft' &&
                             operations.permissions.createPurchaseOrders
                         "
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
+                        class="grid gap-2 rounded-[18px] bg-card-quiet p-3 sm:grid-cols-2"
                         @submit.prevent="updatePurchaseOrder(row)"
                     >
                         <InventorySearchSelect
@@ -1293,7 +1298,7 @@ const saveReorder = () =>
                 >
                     <section
                         v-if="row.people"
-                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        class="flex flex-col gap-1 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                         data-testid="po-people"
                     >
                         <h4 class="text-[15px] font-semibold">Approval</h4>
@@ -1327,7 +1332,7 @@ const saveReorder = () =>
                     </section>
                     <section
                         v-if="row.estimate"
-                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        class="flex flex-col gap-1 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                         data-testid="po-estimate"
                     >
                         <p class="flex items-baseline justify-between gap-3">
@@ -1357,7 +1362,7 @@ const saveReorder = () =>
                         </p>
                     </section>
                     <div
-                        class="flex flex-wrap gap-2.5 rounded-[10px] border border-border p-3.5 empty:hidden"
+                        class="flex flex-wrap gap-2.5 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] empty:hidden"
                     >
                         <Button
                             v-if="canPurchase(row, 'submit')"
@@ -1448,7 +1453,7 @@ const saveReorder = () =>
                             operations.permissions.createPurchaseOrders ||
                             operations.permissions.approvePurchaseOrders
                         "
-                        class="flex flex-col gap-2 rounded-[10px] border border-border p-3.5"
+                        class="flex flex-col gap-2 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                         aria-label="Printable order preview"
                         data-testid="po-preview"
                     >
@@ -1511,7 +1516,7 @@ const saveReorder = () =>
                 </aside>
                 <form
                     v-if="operations.permissions.createPurchaseOrders"
-                    class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
+                    class="col-span-full grid gap-2 rounded-[18px] bg-card-quiet p-3 sm:grid-cols-2"
                     @submit.prevent="createPurchaseOrder"
                 >
                     <InventorySearchSelect
@@ -1540,7 +1545,7 @@ const saveReorder = () =>
                     <fieldset
                         v-for="(line, index) in purchaseOrder.lines"
                         :key="line.key"
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                        class="grid gap-2 rounded-[18px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
                     >
                         <legend class="px-1 text-[13px] font-semibold">
                             Order line {{ index + 1 }}
