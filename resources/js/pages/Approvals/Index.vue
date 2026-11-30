@@ -163,13 +163,13 @@ const waitingText = (entry: Entry) =>
                 data-test="approvals-nav"
             >
                 <div
-                    class="flex gap-4 overflow-x-auto pb-1 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
+                    class="flex flex-wrap gap-x-4 gap-y-2 lg:flex-col lg:gap-1"
                 >
                     <section
                         v-for="group in navGroups"
                         :key="group.kind"
                         :aria-labelledby="`appr-${group.kind}`"
-                        class="flex flex-none items-center gap-1 lg:flex-col lg:items-stretch"
+                        class="flex min-w-0 flex-wrap items-center gap-1 lg:flex-col lg:items-stretch"
                     >
                         <h2
                             :id="`appr-${group.kind}`"
