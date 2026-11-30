@@ -218,7 +218,7 @@ const {
     >
         <aside
             aria-labelledby="approvals-title"
-            class="flex flex-col gap-1 rounded-[26px] bg-card px-3 py-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+            class="flex flex-col gap-1 rounded-[26px] bg-card px-3 py-[18px] shadow-card ring-1 ring-foreground/[0.04] max-xl:order-1"
         >
             <div class="flex items-center justify-between px-2 pb-1.5">
                 <h2
@@ -315,7 +315,7 @@ const {
             </ul>
         </aside>
 
-        <main class="flex min-w-0 flex-col gap-3.5">
+        <main class="flex min-w-0 flex-col gap-3.5 max-xl:order-3">
             <div class="flex flex-wrap gap-2.5">
                 <div
                     class="flex flex-[1_1_140px] items-baseline gap-2 rounded-[18px] bg-gradient-to-br from-[#e0457f] via-brand to-[#7a2bd1] px-4 py-2.5 text-white"
@@ -409,7 +409,7 @@ const {
             </section>
         </main>
 
-        <aside class="flex min-w-0 flex-col gap-3.5">
+        <aside class="flex min-w-0 flex-col gap-3.5 max-xl:order-2">
             <section
                 v-if="selectedPending"
                 :key="selectedPending.publicId"
