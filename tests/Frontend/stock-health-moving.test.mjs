@@ -31,7 +31,7 @@ test('Stock health filters All, Fast moving and Slow moving through the server a
     assert.match(flat, /move: move\.value \?\? undefined/);
     assert.match(
         flat,
-        /Based on how often it was dispensed at this branch in the last \{\{ health\.movementDays \?\? 90 \}\} days\./,
+        /Based on how often it was dispensed at this branch in the last \{\{ health\.movementDays \?\? 90 \}\} days, whichever period you choose\./,
     );
     // Read only: no write call and no cost on this page.
     assert.doesNotMatch(page, /router\.(post|put|patch|delete)/);

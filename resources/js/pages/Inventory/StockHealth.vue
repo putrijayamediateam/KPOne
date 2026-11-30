@@ -260,7 +260,7 @@ const plural = (count: number, one: string, many: string) =>
                                     class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                                     :class="
                                         move === option.value
-                                            ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]'
+                                            ? 'bg-info-wash font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
                                             : 'bg-muted text-foreground/80 hover:bg-accent'
                                     "
                                     @click="chooseMove(option.value)"
@@ -279,7 +279,8 @@ const plural = (count: number, one: string, many: string) =>
                         data-testid="stock-health-movement-hint"
                     >
                         Based on how often it was dispensed at this branch in
-                        the last {{ health.movementDays ?? 90 }} days.
+                        the last {{ health.movementDays ?? 90 }} days, whichever
+                        period you choose.
                     </p>
                     <p
                         v-if="health.rows.length === 0"
