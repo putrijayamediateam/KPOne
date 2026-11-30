@@ -12,19 +12,10 @@ const claimsIndex = read('resources/js/pages/PanelClaims/Index.vue');
 const claimShow = read('resources/js/pages/PanelClaims/Show.vue');
 const invoices = read('resources/js/pages/PanelInvoices/Index.vue');
 
-test('Panel Claims list keeps the hidden Actions label inside the table scroll box', () => {
-    // An absolutely positioned sr-only label with no positioned ancestor escapes
-    // the overflow-x-auto table wrapper and widened the page to about 1,000 px.
-    const actionHeaders = [
-        ...claimsIndex.matchAll(
-            /<th([^>]*)>\s*<span class="sr-only">Actions<\/span>/g,
-        ),
-    ];
-    assert.equal(actionHeaders.length, 2);
-
-    for (const [, attributes] of actionHeaders) {
-        assert.match(attributes, /class="[^"]*\brelative\b[^"]*"/);
-    }
+test('Panel Claims list has no table header whose hidden Actions label can escape a scroll box', () => {
+    // Port 1:1: the list is a two-line row list from lg, so there is no table scroll box and no sr-only Actions header.
+    assert.doesNotMatch(claimsIndex, /<th[\s>]/);
+    assert.doesNotMatch(claimsIndex, /<span class="sr-only">Actions<\/span>/);
 });
 
 test('Panel claim page wraps long references, document names and notes', () => {

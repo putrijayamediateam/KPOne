@@ -18,7 +18,6 @@ import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTable } from '@/components/ui/table';
 import { OperationalTabs } from '@/components/ui/tabs';
 import { myr } from '@/types/billing';
 
@@ -226,11 +225,6 @@ const invoiceMode = computed(() => props.work.filters.tab === 'pending');
 const columnList = computed(() =>
     invoiceMode.value ? invoiceColumns : claimColumns,
 );
-const shownColumnCount = computed(
-    () =>
-        columnList.value.filter((column) => visibleColumns.value[column.key])
-            .length + 2,
-);
 const tabs = computed(() =>
     tabLabels.map(([value, label]) => ({
         value,
@@ -415,6 +409,20 @@ const createClaim = (allocationId: string) => {
 // PNL-2: bulk claim creation for several invoices of one Panel. Each claim keeps its own idempotency key,
 // so a retry after a refused batch reuses the same keys and never creates a duplicate.
 type EligibleRow = Props['work']['eligible']['data'][number];
+// Port 1:1: the middle pane lists the rows; the right pane shows the focused pending invoice (first row by default).
+const focusedAllocation = ref<string | null>(null);
+const focusedRow = computed(
+    () =>
+        props.work.eligible.data.find(
+            (row) => row.allocationId === focusedAllocation.value,
+        ) ??
+        props.work.eligible.data[0] ??
+        null,
+);
+const jumpToBulkBar = () =>
+    document
+        .querySelector('[data-testid="bulk-claim-bar"]')
+        ?.scrollIntoView({ block: 'center' });
 const bulkErrors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
 );
@@ -620,6 +628,34 @@ const clearPack = async () => {
     ).find(onScreen);
     (selectAll ?? firstRow)?.focus();
 };
+const invoiceMeta = (row: EligibleRow) =>
+    [
+        visibleColumns.value.invoiceNo ? row.invoiceNumber : null,
+        visibleColumns.value.panel ? row.panelName : null,
+        visibleColumns.value.visitDate ? `visit ${row.visitDate}` : null,
+        visibleColumns.value.dueDate ? `due ${row.dueDate}` : null,
+        visibleColumns.value.doctor ? row.doctorName : null,
+        visibleColumns.value.remarks && row.remarkNote
+            ? `Remark: ${row.remarkNote}`
+            : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+const claimMeta = (row: ClaimRow) =>
+    [
+        visibleColumns.value.claimNo ? `Claim ${row.claimNo}` : null,
+        row.invoiceNumber,
+        visibleColumns.value.panel ? row.panelName : null,
+        visibleColumns.value.date ? row.createdAt : null,
+        visibleColumns.value.updatedBy && row.updatedBy
+            ? `by ${row.updatedBy}`
+            : null,
+        visibleColumns.value.remarks && row.remarks
+            ? `Remarks: ${row.remarks}`
+            : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
 const printPack = () => {
     if (packRows.value.length === 0) {
         return;
@@ -679,7 +715,7 @@ const visitTypeLabel = (value: string) =>
     <main
         class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:grid xl:gap-4 xl:space-y-0 xl:[&>*]:col-span-full"
         :class="
-            work.selected
+            work.selected || invoiceMode
                 ? 'xl:grid-cols-[12rem_minmax(0,1fr)_20rem]'
                 : 'xl:grid-cols-[12rem_minmax(0,1fr)]'
         "
@@ -927,35 +963,59 @@ const visitTypeLabel = (value: string) =>
                             })
                     "
                 />
-                <DropdownMenu>
-                    <DropdownMenuTrigger as-child>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            size="sm"
-                            class="hidden lg:inline-flex"
-                            aria-label="Customize columns"
-                        >
-                            Columns
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="w-56">
-                        <DropdownMenuLabel>Customize column</DropdownMenuLabel>
-                        <DropdownMenuCheckboxItem
-                            v-for="column in columnList"
-                            :key="column.key"
-                            :model-value="visibleColumns[column.key]"
-                            @select.prevent
-                            @update:model-value="
-                                (value) =>
-                                    (visibleColumns[column.key] =
-                                        Boolean(value))
-                            "
-                        >
-                            {{ column.label }}
-                        </DropdownMenuCheckboxItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <span class="ml-auto flex flex-wrap items-center gap-2">
+                    <Button
+                        v-if="invoiceMode"
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        :disabled="selectedRows.length === 0"
+                        @click="jumpToBulkBar"
+                    >
+                        Claim ticked ({{ selectedRows.length }})
+                    </Button>
+                    <Button
+                        v-else
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        :disabled="packRows.length === 0"
+                        @click="printPack"
+                    >
+                        Print pack ({{ packRows.length }})
+                    </Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                class="hidden lg:inline-flex"
+                                aria-label="Customize columns"
+                            >
+                                Columns
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" class="w-56">
+                            <DropdownMenuLabel
+                                >Customize column</DropdownMenuLabel
+                            >
+                            <DropdownMenuCheckboxItem
+                                v-for="column in columnList"
+                                :key="column.key"
+                                :model-value="visibleColumns[column.key]"
+                                @select.prevent
+                                @update:model-value="
+                                    (value) =>
+                                        (visibleColumns[column.key] =
+                                            Boolean(value))
+                                "
+                            >
+                                {{ column.label }}
+                            </DropdownMenuCheckboxItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </span>
             </div>
 
             <p
@@ -1467,71 +1527,44 @@ const visitTypeLabel = (value: string) =>
                         </li>
                     </ul>
                 </div>
-                <OperationalTable
+                <div
                     v-if="work.eligible.data.length > 0"
                     class="hidden lg:block"
-                    label="Approved Panel invoices without a claim"
-                    :columns="shownColumnCount"
-                    min-width="820px"
+                    role="region"
+                    aria-label="Approved Panel invoices without a claim"
                 >
-                    <template #head>
-                        <tr>
-                            <th scope="col" class="w-10">
-                                <Checkbox
-                                    :model-value="headerState"
-                                    :disabled="selectAllRows.length === 0"
-                                    :aria-label="
-                                        selectAllPanel
-                                            ? `Select all ${selectAllPanel} invoices on this page`
-                                            : 'Filter by one Panel to select all invoices on this page'
-                                    "
-                                    @update:model-value="
-                                        () => toggleAll(!allSelected)
-                                    "
-                                />
-                            </th>
-                            <th v-if="visibleColumns.amount" scope="col">
-                                Amount
-                            </th>
-                            <th v-if="visibleColumns.invoiceNo" scope="col">
-                                Invoice no
-                            </th>
-                            <th v-if="visibleColumns.panel" scope="col">
-                                Panel
-                            </th>
-                            <th v-if="visibleColumns.patient" scope="col">
-                                Patient name
-                            </th>
-                            <th v-if="visibleColumns.status" scope="col">
-                                Status
-                            </th>
-                            <th v-if="visibleColumns.visitDate" scope="col">
-                                Visit date
-                            </th>
-                            <th v-if="visibleColumns.dueDate" scope="col">
-                                Due date
-                            </th>
-                            <th v-if="visibleColumns.doctor" scope="col">
-                                Doctor
-                            </th>
-                            <th
-                                v-if="visibleColumns.remarks"
-                                scope="col"
-                                class="xl:max-[1535px]:hidden"
-                            >
-                                Remark note
-                            </th>
-                            <th scope="col" class="relative text-right">
-                                <span class="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
+                    <label
+                        class="flex min-h-11 items-center gap-3 px-2 text-xs font-medium text-muted-foreground"
+                    >
+                        <Checkbox
+                            :model-value="headerState"
+                            :disabled="selectAllRows.length === 0"
+                            :aria-label="
+                                selectAllPanel
+                                    ? `Select all ${selectAllPanel} invoices on this page`
+                                    : 'Filter by one Panel to select all invoices on this page'
+                            "
+                            @update:model-value="() => toggleAll(!allSelected)"
+                        />
+                        <span
+                            >Tick invoices of one Panel to claim them
+                            together</span
+                        >
+                    </label>
+                    <ul class="flex flex-col">
+                        <li
                             v-for="row in work.eligible.data"
                             :key="row.allocationId"
+                            class="grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_6.5rem_7rem_2.75rem] items-center gap-3 rounded-[14px] px-2"
+                            :class="
+                                focusedRow?.allocationId === row.allocationId
+                                    ? 'bg-muted shadow-[inset_3px_0_0_#c2185b]'
+                                    : ''
+                            "
                         >
-                            <td>
+                            <label
+                                class="inline-flex min-h-11 min-w-11 items-center justify-center"
+                            >
                                 <Checkbox
                                     :model-value="
                                         Boolean(selected[row.allocationId])
@@ -1548,34 +1581,37 @@ const visitTypeLabel = (value: string) =>
                                             toggleRow(row, value === true)
                                     "
                                 />
-                            </td>
-                            <td
-                                v-if="visibleColumns.amount"
-                                class="whitespace-nowrap tabular-nums"
+                            </label>
+                            <button
+                                type="button"
+                                class="min-h-11 min-w-0 text-left"
+                                :aria-pressed="
+                                    focusedRow?.allocationId ===
+                                    row.allocationId
+                                "
+                                :aria-label="`Show invoice ${row.invoiceNumber} details`"
+                                @click="focusedAllocation = row.allocationId"
                             >
-                                {{ myr(row.amountSen) }}
-                            </td>
-                            <td
-                                v-if="visibleColumns.invoiceNo"
-                                class="font-mono text-xs"
-                            >
-                                {{ row.invoiceNumber }}
-                            </td>
-                            <td v-if="visibleColumns.panel">
-                                {{ row.panelName }}
-                            </td>
-                            <td v-if="visibleColumns.patient">
-                                <span class="block font-medium text-foreground">
-                                    {{ row.patientName }}
-                                </span>
                                 <span
-                                    class="block text-xs text-muted-foreground"
+                                    class="block truncate font-medium text-foreground"
+                                    :title="row.patientName"
+                                    >{{ row.patientName }}</span
                                 >
-                                    {{ row.visitNumber }} ·
-                                    {{ visitTypeLabel(row.visitType) }}
-                                </span>
-                            </td>
-                            <td v-if="visibleColumns.status">
+                                <span
+                                    class="block truncate text-xs text-muted-foreground"
+                                    :title="invoiceMeta(row)"
+                                    >{{ invoiceMeta(row) }}</span
+                                >
+                            </button>
+                            <span
+                                class="text-right font-semibold whitespace-nowrap tabular-nums"
+                                >{{
+                                    visibleColumns.amount
+                                        ? myr(row.amountSen)
+                                        : ''
+                                }}</span
+                            >
+                            <span v-if="visibleColumns.status">
                                 <StatusBadge
                                     v-if="row.overdue"
                                     status="overdue"
@@ -1589,59 +1625,35 @@ const visitTypeLabel = (value: string) =>
                                     label="Pending"
                                     tone="warning"
                                 />
-                            </td>
-                            <td
-                                v-if="visibleColumns.visitDate"
-                                class="whitespace-nowrap"
-                            >
-                                {{ row.visitDate }}
-                            </td>
-                            <td
-                                v-if="visibleColumns.dueDate"
-                                class="whitespace-nowrap"
-                            >
-                                {{ row.dueDate }}
-                            </td>
-                            <td v-if="visibleColumns.doctor">
-                                {{ row.doctorName }}
-                            </td>
-                            <td
-                                v-if="visibleColumns.remarks"
-                                class="max-w-64 truncate xl:max-[1535px]:hidden"
-                            >
-                                {{ row.remarkNote }}
-                            </td>
-                            <td class="text-right">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            :aria-label="`Actions for invoice ${row.invoiceNumber}`"
+                            </span>
+                            <span v-else />
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        class="min-h-11 min-w-11"
+                                        :aria-label="`Actions for invoice ${row.invoiceNumber}`"
+                                    >
+                                        …
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem as-child>
+                                        <a :href="row.invoiceUrl"
+                                            >View invoice</a
                                         >
-                                            …
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem as-child>
-                                            <a :href="row.invoiceUrl"
-                                                >View invoice</a
-                                            >
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem
-                                            @select="
-                                                createClaim(row.allocationId)
-                                            "
-                                        >
-                                            Create claim
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        @select="createClaim(row.allocationId)"
+                                    >
+                                        Create claim
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </li>
+                    </ul>
+                </div>
                 <CompactPagination
                     v-if="work.eligible.total > 0"
                     :current-page="work.eligible.currentPage"
@@ -1888,162 +1900,98 @@ const visitTypeLabel = (value: string) =>
                         </li>
                     </ul>
                 </div>
-                <OperationalTable
+                <div
                     v-if="work.claims.data.length > 0"
                     class="hidden lg:block"
-                    label="Panel claims"
-                    :columns="shownColumnCount"
-                    :min-width="work.selected ? '0px' : '820px'"
+                    role="region"
+                    aria-label="Panel claims"
                 >
-                    <template #head>
-                        <tr>
-                            <th scope="col" class="w-12">
-                                <label
-                                    class="inline-flex min-h-11 min-w-11 items-center justify-center"
-                                >
-                                    <Checkbox
-                                        id="pack-select-all"
-                                        :model-value="packHeaderState"
-                                        :disabled="packAllRows.length === 0"
-                                        :aria-label="
-                                            packAllPanel
-                                                ? `Select all ${packAllPanel} claims on this page`
-                                                : 'Filter by one Panel to select all claims on this page'
-                                        "
-                                        @update:model-value="
-                                            () =>
-                                                togglePackAll(!packAllSelected)
-                                        "
-                                    />
-                                </label>
-                            </th>
-                            <th v-if="visibleColumns.amount" scope="col">
-                                Amount
-                            </th>
-                            <th v-if="visibleColumns.claimNo" scope="col">
-                                Claim no
-                            </th>
-                            <th
-                                v-if="visibleColumns.panel"
-                                scope="col"
-                                :class="work.selected ? 'xl:hidden' : ''"
-                            >
-                                Panel
-                            </th>
-                            <th v-if="visibleColumns.patient" scope="col">
-                                Patient name
-                            </th>
-                            <th v-if="visibleColumns.status" scope="col">
-                                Status
-                            </th>
-                            <th
-                                v-if="visibleColumns.date"
-                                scope="col"
-                                :class="work.selected ? 'xl:hidden' : ''"
-                            >
-                                Date
-                            </th>
-                            <th
-                                v-if="visibleColumns.updatedBy"
-                                scope="col"
-                                class="xl:max-[1535px]:hidden"
-                                :class="work.selected ? 'xl:hidden' : ''"
-                            >
-                                Updated by
-                            </th>
-                            <th
-                                v-if="visibleColumns.remarks"
-                                scope="col"
-                                class="xl:max-[1535px]:hidden"
-                                :class="work.selected ? 'xl:hidden' : ''"
-                            >
-                                Remarks
-                            </th>
-                            <th scope="col" class="relative text-right">
-                                <span class="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
+                    <label
+                        class="flex min-h-11 items-center gap-3 px-2 text-xs font-medium text-muted-foreground"
+                    >
+                        <Checkbox
+                            id="pack-select-all"
+                            :model-value="packHeaderState"
+                            :disabled="packAllRows.length === 0"
+                            :aria-label="
+                                packAllPanel
+                                    ? `Select all ${packAllPanel} claims on this page`
+                                    : 'Filter by one Panel to select all claims on this page'
+                            "
+                            @update:model-value="
+                                () => togglePackAll(!packAllSelected)
+                            "
+                        />
+                        <span
+                            >Tick claims of one Panel to print them
+                            together</span
+                        >
+                    </label>
+                    <ul class="flex flex-col">
+                        <li
                             v-for="row in work.claims.data"
                             :key="row.publicId"
+                            class="grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_6.5rem_7rem_2.75rem] items-center gap-3 rounded-[14px] px-2"
                             :class="
                                 work.selected?.publicId === row.publicId
-                                    ? 'bg-accent shadow-[inset_3px_0_0_#c2185b]'
+                                    ? 'bg-muted shadow-[inset_3px_0_0_#c2185b]'
                                     : ''
                             "
                         >
-                            <td>
-                                <label
-                                    class="inline-flex min-h-11 min-w-11 items-center justify-center"
-                                >
-                                    <Checkbox
-                                        :model-value="
-                                            Boolean(packSelected[row.publicId])
-                                        "
-                                        :disabled="
-                                            !canPack(row) ||
-                                            (atPackMax &&
-                                                !packSelected[row.publicId])
-                                        "
-                                        :title="packLockedReason(row)"
-                                        :aria-describedby="
-                                            canPack(row)
-                                                ? undefined
-                                                : 'pack-panel-rule'
-                                        "
-                                        :aria-label="`Select claim ${row.claimNo} for a claim pack`"
-                                        @update:model-value="
-                                            (value) =>
-                                                togglePackRow(
-                                                    row,
-                                                    value === true,
-                                                )
-                                        "
-                                    />
-                                </label>
-                            </td>
-                            <td
-                                v-if="visibleColumns.amount"
-                                class="whitespace-nowrap tabular-nums"
+                            <label
+                                class="inline-flex min-h-11 min-w-11 items-center justify-center"
                             >
-                                {{ myr(row.claimAmountSen) }}
-                            </td>
-                            <td
-                                v-if="visibleColumns.claimNo"
-                                class="font-mono text-xs"
-                            >
-                                <button
-                                    type="button"
-                                    class="min-h-9 underline underline-offset-2"
-                                    :aria-pressed="
-                                        work.selected?.publicId === row.publicId
+                                <Checkbox
+                                    :model-value="
+                                        Boolean(packSelected[row.publicId])
                                     "
-                                    :aria-label="`Show claim ${row.claimNo} details`"
-                                    @click="selectClaim(row.publicId)"
-                                >
-                                    {{ row.claimNo }}
-                                </button>
-                            </td>
-                            <td
-                                v-if="visibleColumns.panel"
-                                :class="work.selected ? 'xl:hidden' : ''"
+                                    :disabled="
+                                        !canPack(row) ||
+                                        (atPackMax &&
+                                            !packSelected[row.publicId])
+                                    "
+                                    :title="packLockedReason(row)"
+                                    :aria-describedby="
+                                        canPack(row)
+                                            ? undefined
+                                            : 'pack-panel-rule'
+                                    "
+                                    :aria-label="`Select claim ${row.claimNo} for a claim pack`"
+                                    @update:model-value="
+                                        (value) =>
+                                            togglePackRow(row, value === true)
+                                    "
+                                />
+                            </label>
+                            <button
+                                type="button"
+                                class="min-h-11 min-w-0 text-left"
+                                :aria-pressed="
+                                    work.selected?.publicId === row.publicId
+                                "
+                                :aria-label="`Show claim ${row.claimNo} details`"
+                                @click="selectClaim(row.publicId)"
                             >
-                                {{ row.panelName }}
-                            </td>
-                            <td v-if="visibleColumns.patient">
-                                <span class="block font-medium text-foreground">
-                                    {{ row.patientName }}
-                                </span>
                                 <span
-                                    class="block text-xs text-muted-foreground"
+                                    class="block truncate font-medium text-foreground"
+                                    :title="row.patientName"
+                                    >{{ row.patientName }}</span
                                 >
-                                    {{ row.visitNumber }} ·
-                                    {{ row.invoiceNumber }}
-                                </span>
-                            </td>
-                            <td v-if="visibleColumns.status">
+                                <span
+                                    class="block truncate text-xs text-muted-foreground"
+                                    :title="claimMeta(row)"
+                                    >{{ claimMeta(row) }}</span
+                                >
+                            </button>
+                            <span
+                                class="text-right font-semibold whitespace-nowrap tabular-nums"
+                                >{{
+                                    visibleColumns.amount
+                                        ? myr(row.claimAmountSen)
+                                        : ''
+                                }}</span
+                            >
+                            <span v-if="visibleColumns.status">
                                 <StatusBadge
                                     v-if="row.overdue"
                                     status="overdue"
@@ -2061,60 +2009,36 @@ const visitTypeLabel = (value: string) =>
                                     "
                                     :dot="row.status === 'Prepared'"
                                 />
-                            </td>
-                            <td
-                                v-if="visibleColumns.date"
-                                class="whitespace-nowrap"
-                                :class="work.selected ? 'xl:hidden' : ''"
-                            >
-                                {{ row.createdAt }}
-                            </td>
-                            <td
-                                v-if="visibleColumns.updatedBy"
-                                class="xl:max-[1535px]:hidden"
-                                :class="work.selected ? 'xl:hidden' : ''"
-                            >
-                                {{ row.updatedBy }}
-                            </td>
-                            <td
-                                v-if="visibleColumns.remarks"
-                                class="max-w-64 truncate xl:max-[1535px]:hidden"
-                                :class="work.selected ? 'xl:hidden' : ''"
-                            >
-                                {{ row.remarks }}
-                            </td>
-                            <td class="text-right">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            :aria-label="`Actions for claim ${row.claimNo}`"
+                            </span>
+                            <span v-else />
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        class="min-h-11 min-w-11"
+                                        :aria-label="`Actions for claim ${row.claimNo}`"
+                                    >
+                                        …
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem as-child>
+                                        <a :href="row.showUrl">View claim</a>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        v-if="canMarkSubmitted(row.status)"
+                                        as-child
+                                    >
+                                        <a :href="row.showUrl"
+                                            >Submit claim (manual)</a
                                         >
-                                            …
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem as-child>
-                                            <a :href="row.showUrl"
-                                                >View claim</a
-                                            >
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem
-                                            v-if="canMarkSubmitted(row.status)"
-                                            as-child
-                                        >
-                                            <a :href="row.showUrl"
-                                                >Submit claim (manual)</a
-                                            >
-                                        </DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </li>
+                    </ul>
+                </div>
                 <CompactPagination
                     v-if="work.claims.total > 0"
                     :current-page="work.claims.currentPage"
@@ -2124,6 +2048,86 @@ const visitTypeLabel = (value: string) =>
                 />
             </template>
         </section>
+        <aside
+            v-if="invoiceMode && focusedRow"
+            aria-label="Invoice details"
+            class="flex flex-col gap-3.5 xl:col-span-1! xl:col-start-3!"
+        >
+            <section
+                class="space-y-3 rounded-[26px] bg-card p-[18px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >{{ focusedRow.invoiceNumber }} · visit
+                        {{ focusedRow.visitDate }}</span
+                    >
+                    <StatusBadge
+                        v-if="focusedRow.overdue"
+                        status="overdue"
+                        label="Overdue"
+                        tone="warning"
+                        dot
+                    />
+                </div>
+                <h2 class="text-[19px] font-semibold tracking-[-0.02em]">
+                    {{ focusedRow.patientName }}
+                </h2>
+                <p class="text-[12.5px] text-muted-foreground">
+                    {{ focusedRow.panelName }} · {{ focusedRow.visitNumber }} ·
+                    {{ visitTypeLabel(focusedRow.visitType)
+                    }}<template v-if="focusedRow.doctorName">
+                        · {{ focusedRow.doctorName }}</template
+                    >
+                </p>
+                <dl class="text-sm">
+                    <div
+                        class="flex min-h-10 items-center justify-between gap-3 border-b border-border/60"
+                    >
+                        <dt class="text-muted-foreground">Invoice total</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(focusedRow.invoiceTotalSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex min-h-10 items-center justify-between gap-3 border-b border-border/60"
+                    >
+                        <dt class="font-semibold">Panel share</dt>
+                        <dd class="text-[17px] font-bold tabular-nums">
+                            {{ myr(focusedRow.amountSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex min-h-10 items-center justify-between gap-3"
+                    >
+                        <dt class="text-muted-foreground">Due date</dt>
+                        <dd>{{ focusedRow.dueDate }}</dd>
+                    </div>
+                </dl>
+                <p
+                    v-if="focusedRow.remarkNote"
+                    class="text-[12.5px] wrap-anywhere text-muted-foreground"
+                >
+                    Remark note: {{ focusedRow.remarkNote }}
+                </p>
+                <div class="flex flex-wrap gap-2">
+                    <Button
+                        as-child
+                        variant="secondary"
+                        class="min-h-11 rounded-full"
+                    >
+                        <a :href="focusedRow.invoiceUrl">View invoice</a>
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 rounded-full"
+                        @click="createClaim(focusedRow.allocationId)"
+                    >
+                        Create claim
+                    </Button>
+                </div>
+            </section>
+        </aside>
         <!-- Clean Look stage 3: the demo's detail panel for the chosen claim (same scope as the list; no patient identity fields). -->
         <aside
             v-if="work.selected"
