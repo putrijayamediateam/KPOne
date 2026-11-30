@@ -14,7 +14,7 @@ test('daily aggregate actions compile with permission URLs, bounded mobile layou
     assert.match(page, /Download receipts by payment method CSV/);
     assert.match(page, /:href="dailyDownloadUrl"/);
     assert.match(page, /v-if="!exportDirty"/);
-    assert.match(page, /v-else disabled class="w-full sm:w-auto"/);
+    assert.match(page, /v-else\s+disabled\s+variant="outline"\s+class="w-full sm:w-auto"/);
     assert.match(page, /overflow-x-auto/);
     assert.match(page, /Receipt date, not invoice date/);
     assert.match(page, /not refund-date cash flow/);
@@ -93,6 +93,9 @@ test('receipt display hides only all-zero rows and the sales trend exposes daily
     assert.match(points[0].detail,/2 distinct patients/);
     const singular = new Function('report','money','patientNoun', bodies.chartPoints.slice(1,-1))({value:{kind:'sales',dailyTrend:[{date:'2026-12-31',salesSen:1234,patients:1}]}}, value=>String(value), noun);
     assert.match(singular[0].detail, /1 distinct patient$/);
-    assert.match(page.replace(/\s+/g, ' '),/point.patients }} {{ patientNoun\(point.patients\) }}/);
-    assert.match(page,/Daily counts need not sum/);
+    // Daniel: under each bar only the number; the word "patients" appears once, in the caption.
+    assert.match(page.replace(/\s+/g, ' '),/>\{\{ point\.patients \}\}<\/span/);
+    assert.doesNotMatch(page.replace(/\s+/g, ' '),/point\.patients \}\} \{\{ patientNoun/);
+    assert.match(page.replace(/\s+/g, ' '),/The number under each date is that day's patients/);
+    assert.match(page,/Daily counts need not\s+sum/);
 });
