@@ -63,7 +63,7 @@ const ghost =
         <header
             class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
         >
-            <div class="text-[13px] text-muted-foreground">HR</div>
+            <div class="text-[13px] text-muted-foreground">Human Capital</div>
             <span aria-hidden="true" class="text-[#c7c7cc]">/</span>
             <h1 class="text-[13px] font-semibold">Discipline</h1>
             <span

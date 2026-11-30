@@ -82,7 +82,7 @@ const {
         <header
             class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
         >
-            <div class="text-[13px] text-muted-foreground">HR</div>
+            <div class="text-[13px] text-muted-foreground">Human Capital</div>
             <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
             <div class="text-[13px] font-semibold">Payroll</div>
             <span
@@ -480,9 +480,9 @@ const {
                                 Statutory tables
                             </h2>
                             <p class="text-sm text-muted-foreground">
-                                EPF, SOCSO, EIS and the HRD levy, entered by the
-                                clinic from the official tables. KPOne ships no
-                                statutory number.
+                                EPF, SOCSO, EIS and the HRD Corp levy, entered
+                                by the clinic from the official tables. KPOne
+                                ships no statutory number.
                             </p>
                         </div>
                         <Button
