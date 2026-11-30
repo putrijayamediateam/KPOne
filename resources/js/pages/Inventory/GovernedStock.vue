@@ -132,6 +132,22 @@ const states: Record<string, string> = {
     closed_zero: 'Closed: zero variance, no stock movement',
     posted: 'Posted: immutable movement recorded',
 };
+// Write-off filters (layout only): the same state values the select offered, as three pill tabs.
+const writeoffTabs = [
+    { label: 'Waiting', value: 'awaiting_approval' },
+    { label: 'Approved', value: 'posted' },
+    { label: 'All', value: '' },
+];
+const caseChip = (
+    row: Case,
+): { label: string; tone: 'warning' | 'success' | 'neutral' } =>
+    row.kind === 'reversal' && row.state === 'awaiting_approval'
+        ? { label: 'Reversal proposed', tone: 'neutral' }
+        : row.state === 'awaiting_approval'
+          ? { label: 'Waiting for approval', tone: 'warning' }
+          : row.state === 'posted'
+            ? { label: 'Posted', tone: 'success' }
+            : { label: states[row.state] ?? row.state, tone: 'neutral' };
 const q = ref(props.stock.q);
 const state = ref(props.stock.state);
 const open = ref(false);
@@ -409,7 +425,8 @@ const differences = computed(() =>
 <template>
     <Head :title="title" />
     <main
-        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        :data-mode="stock.mode"
+        class="group mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 data-[mode=writeoff]:[&_.rounded-xl]:rounded-[26px] data-[mode=writeoff]:[&_.rounded-xl]:ring-1 data-[mode=writeoff]:[&_.rounded-xl]:ring-foreground/[0.04]"
     >
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader :title="title" :description="stock.branchName" />
@@ -458,7 +475,7 @@ const differences = computed(() =>
                 </div>
                 <!-- CL3 (demo "Who does what"): the rules GovernedStockService and its permissions enforce. -->
                 <section
-                    class="space-y-2 rounded-xl bg-card p-4 shadow-card"
+                    class="space-y-2 rounded-xl bg-card p-4 shadow-card group-data-[mode=writeoff]:-order-1"
                     aria-labelledby="who-does-what-heading"
                     data-testid="who-does-what"
                 >
@@ -530,7 +547,9 @@ const differences = computed(() =>
                         </li>
                     </ul>
                 </section>
-                <div class="rounded-xl bg-card p-4 shadow-card">
+                <div
+                    class="rounded-xl bg-card p-4 shadow-card group-data-[mode=writeoff]:order-last"
+                >
                     <ScanInput
                         context="search"
                         :refocus-key="`governed-${stock.mode}`"
@@ -698,6 +717,54 @@ const differences = computed(() =>
                 :class="hasDueColumn ? 'xl:col-start-2' : 'xl:col-start-1'"
             >
                 <form
+                    v-if="stock.mode === 'writeoff'"
+                    class="flex flex-wrap items-center gap-2"
+                    data-test="writeoff-filters"
+                    @submit.prevent="search()"
+                >
+                    <div
+                        role="group"
+                        aria-label="Status"
+                        class="inline-flex gap-0.5 rounded-full bg-muted p-1"
+                    >
+                        <button
+                            v-for="tab in writeoffTabs"
+                            :key="tab.label"
+                            type="button"
+                            class="inline-flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :class="
+                                state === tab.value
+                                    ? 'bg-card font-semibold shadow-card'
+                                    : 'text-muted-foreground'
+                            "
+                            :aria-pressed="state === tab.value"
+                            @click="
+                                state = tab.value;
+                                search();
+                            "
+                        >
+                            {{ tab.label }}
+                        </button>
+                    </div>
+                    <label class="min-w-[min(100%,14rem)] flex-1 basis-56"
+                        ><span class="sr-only"
+                            >Search SKU, batch or location</span
+                        ><input
+                            v-model="q"
+                            maxlength="100"
+                            type="search"
+                            placeholder="Search SKU, batch or location"
+                            class="min-h-11 w-full rounded-full border-0 bg-muted px-4 text-sm lg:min-h-9"
+                    /></label>
+                    <button
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                        type="submit"
+                    >
+                        Search
+                    </button>
+                </form>
+                <form
+                    v-else
                     class="flex flex-wrap items-end gap-2"
                     @submit.prevent="search()"
                 >
@@ -995,14 +1062,45 @@ const differences = computed(() =>
                             :key="row.id"
                             class="min-w-0 space-y-1.5 border-t border-border/60 pt-3"
                         >
-                            <h3 class="font-medium break-words">
-                                {{ caseKindLabel(row.kind) }} ·
-                                {{ row.sku_code }} ·
-                                {{ row.batch_number }}
-                            </h3>
-                            <p>
-                                {{ row.location }} ·
-                                {{ formatInventoryReason(row.reason) }}
+                            <div
+                                class="flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:gap-2"
+                            >
+                                <h3 class="min-w-0 font-medium break-words">
+                                    {{ caseKindLabel(row.kind) }} ·
+                                    {{ row.sku_code }} ·
+                                    {{ row.batch_number }}
+                                </h3>
+                                <span
+                                    class="flex shrink-0 flex-wrap justify-end gap-1"
+                                >
+                                    <StatusBadge
+                                        :status="row.state"
+                                        :label="caseChip(row).label"
+                                        :tone="caseChip(row).tone"
+                                    />
+                                    <span
+                                        class="inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                                        >{{
+                                            formatInventoryReason(row.reason)
+                                        }}</span
+                                    >
+                                </span>
+                            </div>
+                            <p
+                                class="text-[12.5px] text-muted-foreground"
+                                data-test="writeoff-summary"
+                            >
+                                {{ row.location
+                                }}<template v-if="!row.blind">
+                                    · Snapshot {{ row.expected_quantity }}
+                                    {{ row.stock_unit }}</template
+                                ><template v-if="row.quantity">
+                                    · Requested {{ row.quantity }}
+                                    {{ row.stock_unit }}</template
+                                ><template v-if="row.people?.proposer">
+                                    · Proposed by
+                                    {{ row.people.proposer }}</template
+                                >
                             </p>
                             <ul
                                 v-if="row.reports?.length"
@@ -1036,13 +1134,6 @@ const differences = computed(() =>
                                 Blind count: the expected quantity shows to the
                                 approver once the counts are in.
                             </p>
-                            <p v-else>
-                                Snapshot {{ row.expected_quantity }}
-                                {{ row.stock_unit }}
-                            </p>
-                            <p v-if="row.quantity">
-                                Requested quantity {{ row.quantity }}
-                            </p>
                             <p
                                 v-if="row.disposal_reference"
                                 class="break-words"
@@ -1058,7 +1149,6 @@ const differences = computed(() =>
                             >
                                 <div
                                     v-for="[label, name] in [
-                                        ['Proposed by', row.people.proposer],
                                         ['Counted by', row.people.counter],
                                         ['Recounted by', row.people.recounter],
                                         ['Approved by', row.people.approver],
@@ -1072,7 +1162,9 @@ const differences = computed(() =>
                                     <dd class="font-medium">{{ name }}</dd>
                                 </div>
                             </dl>
-                            <p class="text-[13px] font-semibold">
+                            <p
+                                class="rounded-[14px] bg-background px-3 py-2 text-[12.5px] text-muted-foreground"
+                            >
                                 {{ states[row.state] }}
                             </p>
                             <div class="flex flex-wrap gap-2">
@@ -1107,7 +1199,7 @@ const differences = computed(() =>
                                     Propose reversal</button
                                 ><button
                                     type="button"
-                                    class="inline-flex min-h-11 items-center px-2 underline lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground hover:bg-accent lg:min-h-9"
                                     @click="history = row"
                                 >
                                     Evidence history
