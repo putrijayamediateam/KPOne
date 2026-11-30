@@ -274,12 +274,17 @@ const errorFor = (field: string) =>
         >
             <label
                 class="grid min-w-0 basis-full gap-2 text-[13px] font-medium sm:flex-1 sm:basis-auto"
-                >Search SKU code, name or barcode
-                <Input v-model="q" maxlength="100" class="border-0 bg-muted" />
+                ><span class="sr-only">Search SKU code, name or barcode</span>
+                <Input
+                    v-model="q"
+                    maxlength="100"
+                    placeholder="Search SKU code, name or barcode"
+                    class="border-0 bg-muted"
+                />
             </label>
             <div
-                class="flex flex-wrap items-center gap-1.5"
-                role="group"
+                class="flex flex-wrap items-center gap-1"
+                role="radiogroup"
                 aria-label="Show"
                 data-testid="sku-status-tabs"
             >
@@ -287,8 +292,9 @@ const errorFor = (field: string) =>
                     v-for="option in statusOptions"
                     :key="option.value"
                     type="button"
-                    :aria-pressed="status === option.value"
-                    class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    role="radio"
+                    :aria-checked="status === option.value"
+                    class="min-h-11 rounded-full px-2.5 text-[12.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                     :class="
                         status === option.value
                             ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
