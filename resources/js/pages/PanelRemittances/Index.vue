@@ -672,7 +672,7 @@ const record = () => {
                 <h2 class="text-base font-semibold">Recorded Panel payments</h2>
                 <Button v-if="canReverse" as-child variant="outline" size="sm">
                     <Link href="/panel-payment-corrections"
-                        >Correct a Panel payment</Link
+                        >Reverse a Panel Payment</Link
                     >
                 </Button>
             </div>

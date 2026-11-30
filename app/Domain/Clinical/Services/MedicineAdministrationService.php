@@ -305,7 +305,7 @@ class MedicineAdministrationService
     {
         Gate::forUser($actor)->authorize(self::PERMISSION);
         if (! $actor->is_active || ! $actor->organisation_id) {
-            throw new AuthorizationException('You may not manage the Medicine Catalogue.');
+            throw new AuthorizationException('You may not manage the Medicine catalogue.');
         }
     }
 

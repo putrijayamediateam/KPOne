@@ -68,8 +68,8 @@ const props = defineProps<Payload>();
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Clinic management', href: '/clinic-management' },
-            { title: 'Billing Detail', href: '/reports/billing-detail' },
+            { title: 'Clinic Management', href: '/clinic-management' },
+            { title: 'Invoice Detail Report', href: '/reports/billing-detail' },
         ],
     },
 });
@@ -250,10 +250,10 @@ function applyTime() {
 }
 </script>
 <template>
-    <Head title="Billing Detail" />
+    <Head title="Invoice Detail Report" />
     <PageFrame width="wide">
         <PageHeader
-            title="Billing Detail"
+            title="Invoice Detail Report"
             :description="`${branch.name} · ${branch.timezone} · MYR`"
         />
         <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
@@ -426,7 +426,7 @@ function applyTime() {
                             <h2
                                 class="text-lg font-semibold tracking-[-0.015em]"
                             >
-                                Billing Detail
+                                Invoice Detail Report
                             </h2>
                             <Button
                                 v-if="canExport"
@@ -530,7 +530,7 @@ function applyTime() {
                             <div
                                 class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
                                 tabindex="0"
-                                aria-label="Billing Detail table; scroll horizontally for settlement columns"
+                                aria-label="Invoice Detail Report table; scroll horizontally for settlement columns"
                             >
                                 <table
                                     class="w-full min-w-[1200px] text-left text-sm"

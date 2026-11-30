@@ -144,14 +144,14 @@ class BillingDirectoryService
     {
         return match (true) {
             $actor->can('visits.view.branch') => ['label' => 'Registration', 'href' => '/registration'],
-            $actor->can('panel.work.view.branch') => ['label' => 'Panel Responsibility', 'href' => '/panel-responsibility'],
-            $actor->can('finance.work.view.branch') => ['label' => 'Finance / Billing', 'href' => '/financial-work'],
+            $actor->can('panel.work.view.branch') => ['label' => 'Panel responsibility', 'href' => '/panel-responsibility'],
+            $actor->can('finance.work.view.branch') => ['label' => 'Billing Desk', 'href' => '/financial-work'],
             default => null,
         };
     }
 
     /**
-     * Patient billing "Waiting to pay": the active branch's Awaiting Billing board, read through the same
+     * Patient billing "Waiting to pay": the active branch's Awaiting billing board, read through the same
      * directory read the Registration tab uses (same permission and branch scope). Read only, at most ten rows,
      * a short name and the queue number; null when the viewer may not see the board.
      *

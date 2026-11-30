@@ -56,7 +56,7 @@ const mainNavItems = computed<NavItem[]>(() => [
     can('public_checkin_links.manage.branch')
         ? [
               {
-                  title: 'QR check-in links',
+                  title: 'Check-in QR Links',
                   href: '/public-checkin-links',
                   icon: QrCode,
               },
@@ -86,7 +86,7 @@ const mainNavItems = computed<NavItem[]>(() => [
           ]
         : []),
     ...(can('audit.view.organisation')
-        ? [{ title: 'Audit Logs', href: '/audit-logs', icon: FileText }]
+        ? [{ title: 'Audit logs', href: '/audit-logs', icon: FileText }]
         : []),
 ]);
 </script>

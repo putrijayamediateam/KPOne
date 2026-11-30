@@ -66,17 +66,17 @@ final class ClinicManagementNavigation
             [$settings, 'Business details', 'Manage organisation identity, branch contact details and the shared logo.', 'business-details.index'],
             [$actor->can('compliance.licences.manage.organisation') || $actor->can('compliance.fridge.manage.organisation') || $actor->can('compliance.fridge.record.branch') || $actor->can('compliance.fridge.review.branch'), 'Compliance & Quality', 'Clinic licences and the vaccine fridge log.', 'clinic-compliance.index'],
             [$settings, 'Registration settings', 'Set required details in registration.', 'registration-settings.index'],
-            [$actor->can('public_checkin_links.manage.organisation') || $actor->can('public_checkin_links.manage.branch'), 'QR check-in links', 'Manage the public check-in QR links for your authorized branches.', 'public-checkin-links.index'],
+            [$actor->can('public_checkin_links.manage.organisation') || $actor->can('public_checkin_links.manage.branch'), 'Check-in QR Links', 'Manage the public check-in QR links for your authorized branches.', 'public-checkin-links.index'],
             [$settings, 'Consultation settings', 'Manage preset diagnoses for consultations.', 'diagnosis-presets.index'],
-            [$branch && $actor->can('clinical_suggestions.approve.organisation'), 'Review suggestions', 'Review the diagnoses and phrases offered to doctors while they type.', 'suggestion-review.index'],
+            [$branch && $actor->can('clinical_suggestions.approve.organisation'), 'Review Clinical Suggestions', 'Review the diagnoses and phrases offered to doctors while they type.', 'suggestion-review.index'],
             // TRI-1b: the triage guideline (Director and HR Manager enter and approve, two people).
             [$actor->can('triage.guideline.manage.organisation'), 'Triage guideline', 'Enter and approve the signed triage guideline: red flags, yellow signs and limits.', 'triage-guideline.index'],
-            [$panels, 'Checkout settings', 'Manage Panels, verification details and claim due rules.', 'panel-settings.index'],
-            [$actor->can('payment_methods.manage.organisation'), 'Payment Methods', 'Configure the payment methods available at checkout.', 'payment-methods.index'],
-            [$actor->can('billing.approval_limits.manage.organisation'), 'Billing Approval Limits', 'Manage the existing Panel and pay-later approval limits.', 'billing-approval-limits.index'],
+            [$panels, 'Panel Setup', 'Manage Panels, verification details and claim due rules.', 'panel-settings.index'],
+            [$actor->can('payment_methods.manage.organisation'), 'Payment methods', 'Configure the payment methods available at checkout.', 'payment-methods.index'],
+            [$actor->can('billing.approval_limits.manage.organisation'), 'Approval Limits', 'Manage the existing Panel and pay-later approval limits.', 'billing-approval-limits.index'],
             [$branch && $actor->can('visits.view.branch'), 'Patient Registration', 'Open the existing branch registration board.', 'registration.index'],
             [$branch && ($actor->can('queue.view.own') || $actor->can('queue.view.branch')), 'Consultation', 'Open your authorized consultation queue.', 'queue.index'],
-            [$branch && $actor->can('public_intakes.review.branch'), 'QR Intake', 'Review patients who checked in by QR before they join the queue.', 'registration-review.index'],
+            [$branch && $actor->can('public_intakes.review.branch'), 'Online Check-in Requests', 'Review patients who checked in by QR before they join the queue.', 'registration-review.index'],
         ]);
         $add('Inventory & services', 'inventory', [
             // Owner request 2026-11-29: one entry for both lists (Medicine and Service are tabs of the Catalogue). It opens the
@@ -85,55 +85,55 @@ final class ClinicManagementNavigation
             [$actor->can('pricing.references.manage.organisation'), 'Pricing', 'Manage charge definitions and governed price books.', 'pricing.index'],
             // CAT-12 (B.E.R.N.I.S.S for the owner; wording and group from Staff Experience): the price check page
             // shows results only with an active branch.
-            [$branch && $actor->can('pricing.references.manage.organisation'), 'Check price list', 'See the price billing uses for every active item, with gaps flagged.', 'pricing.price-check'],
-            [$settings, 'Medicine details', 'Configure shared prescribing options.', 'medicine-details.index'],
+            [$branch && $actor->can('pricing.references.manage.organisation'), 'Price Check', 'See the price billing uses for every active item, with gaps flagged.', 'pricing.price-check'],
+            [$settings, 'Prescribing Options', 'Configure shared prescribing options.', 'medicine-details.index'],
             [$settings, 'Suppliers', 'Manage supplier names and contact details.', 'supplier-settings.index'],
             [$branch && $actor->can('inventory.view.branch'), 'Inventory', 'Review stock, batches and movements for this branch.', 'inventory.index'],
             // Returns to check and Waiting for doctor's check are in no menu (owner, 29 Nov 2026); their pages, routes and permissions stay.
             [$branch && $actor->can('dispensary.settings.manage.branch'), 'Dispensary settings', 'Turn on the doctor\'s check of prepared medicine for this branch.', 'dispensary-settings.show'],
         ]);
         $add('Patients', 'patients', [
-            [$actor->can('patients.search.organisation'), 'Patient Records', 'Find patients within your existing access.', 'patients.index'],
-            [$branch && $this->billing->finance($actor), 'Finance / Billing', 'Review invoices and outstanding balances for this branch.', 'billing.work'],
+            [$actor->can('patients.search.organisation'), 'Patient records', 'Find patients within your existing access.', 'patients.index'],
+            [$branch && $this->billing->finance($actor), 'Billing Desk', 'Review invoices and outstanding balances for this branch.', 'billing.work'],
             [$branch && $actor->can('outstanding.view.branch'), 'Bills to collect', 'Money patients still owe at this branch: approved pay later and money due on completed visits, oldest first.', 'billing.pay-later-collections'],
-            [$branch && $actor->can('payments.reconcile.branch'), 'Terminal Reconciliation', 'Review the branch terminal closing and recorded payments.', 'payment-reconciliations.index'],
+            [$branch && $actor->can('payments.reconcile.branch'), 'Card Terminal Reconciliation', 'Review the branch terminal closing and recorded payments.', 'payment-reconciliations.index'],
             [$branch && $actor->canAny(['payments.reconcile.branch', 'payments.cash_closing.view.branch']), 'Daily cash closing', 'Count the day\'s cash takings; someone else approves the closing.', 'cash-closings.index'],
         ]);
         $add('Queue', 'queue', [
-            [$branch && $display, 'Queue Display settings', 'Manage rooms and waiting-room TV content.', 'queue-display.settings'],
-            [$branch && ($display || $actor->can('queue.display.branch')), 'TV Screen', 'Open the queue display for this branch.', 'queue-display.screen'],
+            [$branch && $display, 'Waiting-room Display Settings', 'Manage rooms and waiting-room TV content.', 'queue-display.settings'],
+            [$branch && ($display || $actor->can('queue.display.branch')), 'Waiting-room Display', 'Open the queue display for this branch.', 'queue-display.screen'],
         ]);
         $add('Reports', 'reports', [
-            [$branch && $actor->can('reports.transactions.view.branch'), 'Transaction Detail', 'Reconcile branch receipt-date transactions with invoice-linked patient identities.', 'reports.transactions.index'],
+            [$branch && $actor->can('reports.transactions.view.branch'), 'Receipt Detail Report', 'Reconcile branch receipt-date transactions with invoice-linked patient identities.', 'reports.transactions.index'],
             [$branch && $actor->can('reports.stock_movement.view.branch'), 'Stock movement summary', 'Review branch quantities and reconciled movements without valuation.', 'reports.stock-movement.index'],
             [$branch && $actor->can('reports.panel_summary.view.branch'), 'Panel summary', 'Review aggregate responsibility, claims and ageing for this branch.', 'reports.panel-summary.index'],
             [$branch && $actor->can('reports.daily_summary.view.branch'), 'Daily summary', 'Review receipt-date cash and non-cash with separately dated invoice responsibility.', 'reports.daily-summary.index'],
-            [$branch && $actor->can('insights.overview.view.organisation'), 'Director and Finance overview', 'Targets, Panel money owed, items waiting for a decision and the month so far, for every branch.', 'insights.overview'],
+            [$branch && $actor->can('insights.overview.view.organisation'), 'Management Overview', 'Targets, Panel money owed, items waiting for a decision and the month so far, for every branch.', 'insights.overview'],
             [$branch && $actor->can('sales_targets.manage.organisation'), 'Sales targets', 'Set each month\'s sales target for every branch and doctor, and see how far each has reached.', 'sales-targets.index'],
-            [$branch && $actor->can('reports.patient_billing.view.branch'), 'Billing Detail', 'Reconcile patient invoices and current settlement for this branch.', 'patient-billing-report.index'],
+            [$branch && $actor->can('reports.patient_billing.view.branch'), 'Invoice Detail Report', 'Reconcile patient invoices and current settlement for this branch.', 'patient-billing-report.index'],
             [$actor->can('insights.view.organisation'), 'Insights', 'Review existing aggregate clinic reports.', 'insights.today'],
         ]);
         $add('Panel', 'panel', [
-            [$branch && $this->billing->panel($actor), 'Panel Responsibility', 'Review Panel responsibility and approvals for this branch.', 'clinic.panel-responsibility'],
+            [$branch && $this->billing->panel($actor), 'Panel responsibility', 'Review Panel responsibility and approvals for this branch.', 'clinic.panel-responsibility'],
             [$branch && $actor->can('panel.claims.manage.branch'), 'Claim Management', 'Manage manual claims and their progress.', 'panel-claims.index'],
             // PNL-10 (B.E.R.N.I.S.S for the owner; Staff Experience agreed): each Panel page under its own permission.
             [$branch && $actor->can('panel.claims.manage.branch'), 'Claims follow-up', "Open claims with no action for their Panel's follow-up days.", 'panel-claims.follow-up'],
             [$branch && $actor->can('panel.remittances.record.branch'), 'Panel payments', "Record a Panel's payment and split it across its accepted claims.", 'panel-remittances.index'],
-            [$branch && $actor->can('panel.claim_payments.reverse.branch'), 'Correct a Panel payment', 'Reverse a wrongly recorded Panel payment.', 'panel-payment-corrections.index'],
+            [$branch && $actor->can('panel.claim_payments.reverse.branch'), 'Reverse a Panel Payment', 'Reverse a wrongly recorded Panel payment.', 'panel-payment-corrections.index'],
             [$branch && ($actor->can('panel.prices.propose.organisation') || $actor->can('panel.prices.approve.organisation')), 'Panel price changes', 'Propose a Panel price change, or approve one that someone else proposed.', 'panel-price-changes.index'],
             [$branch && $actor->can('panel.invoices.export.branch'), 'Panel invoices', 'Review the existing branch Panel invoice report.', 'panel-invoices.index'],
-            [$panels, 'Claims message template', 'Manage the claim message in Checkout settings.', 'panel-settings.index'],
+            [$panels, 'Claim Message Template', 'Manage the claim message in Panel Setup.', 'panel-settings.index'],
         ]);
         $add('Website', 'website', [
             [$branch && $actor->can('website.content.view.organisation'), 'Doctor profiles', 'Manual private public-profile drafts. Nothing is public yet.', 'website.doctors.index'],
             [$branch && $actor->can('website.content.view.organisation'), 'Careers', 'Private careers content only. No applications or publishing.', 'website.careers.index'],
             [$branch && $actor->can('website.content.view.organisation'), 'Promotions', 'Private manual offer drafts. No coupons or publishing.', 'website.promotions.index'],
             [$branch && $actor->can('website.content.view.organisation'), 'Activities', 'Private activity drafts. Dates trigger nothing.', 'website.activities.index'],
-            [$branch && $actor->can('website.content.view.organisation'), 'Little Shield', 'Private programme information only. No forms or publishing.', 'website.little-shield.index'],
+            [$branch && $actor->can('website.content.view.organisation'), 'Little Shield Programme', 'Private programme information only. No forms or publishing.', 'website.little-shield.index'],
             [$branch && $actor->can('website.releases.prepare.organisation'), 'Website releases', 'Private frozen content and Director approval. Nothing is public.', 'website.releases.index'],
             [$branch && $actor->can('website.content.view.organisation'), 'FAQs', 'Private questions and answers. Nothing is public yet.', 'website.faqs.index'],
             [$branch && $actor->can('website.content.view.organisation'), 'Service categories', 'Private category and subcategory drafts. Nothing is public yet.', 'website.categories.index'],
-            [$branch && $actor->can('website.content.view.organisation'), 'Services', 'Manual public-service drafts. No clinical or pricing connection.', 'website.services.index'],
+            [$branch && $actor->can('website.content.view.organisation'), 'Website Services', 'Manual public-service drafts. No clinical or pricing connection.', 'website.services.index'],
             [$branch && $actor->can('website.content.view.organisation'), 'Branch public profiles', 'Edit private EN and BM website drafts. Nothing is public yet.', 'website.profiles'],
             [$branch && $actor->can('website.assets.manage.organisation'), 'Media library', 'Manage sanitised private website images and rights references.', 'website.media'],
         ]);
@@ -142,14 +142,14 @@ final class ClinicManagementNavigation
         // the registry and office are organisation-wide.
         $add('AI agents', 'agents', [
             [$actor->can('ai_agents.view.organisation'), 'All agents', 'See each AI agent, what it reads and its latest runs.', 'agents.index'],
-            [$actor->can('ai_agents.view.organisation'), 'Agent office', 'Watch the AI agents at work in the office view.', 'agents.office'],
-            [$actor->can('ai_assistant.use.organisation'), 'Quick answers', 'Ask preset questions about today, money, Panel and stock.', 'agents.assistant'],
+            [$actor->can('ai_agents.view.organisation'), 'AI Agent Office', 'Watch the AI agents at work in the office view.', 'agents.office'],
+            [$actor->can('ai_assistant.use.organisation'), 'Ask KPJaya', 'Ask preset questions about today, money, Panel and stock.', 'agents.assistant'],
             // AG-8's page lists every branch the viewer works at today, so it needs no active branch.
             [$actor->can('ai_daily_summary.view.branch'), 'AI daily summary', 'Read the 07:00 report and the 14:00 update from the AI agents.', 'agents.daily-summary'],
-            [$activeBranch !== null && $actor->can('ai_proposals.view.branch') && (! $exact || $this->branches->hasEffectiveAssignment($actor, $activeBranch)), 'Approval inbox', 'Approve or reject AI agent suggestions for this branch. Approving changes nothing in stock.', 'agents.inbox'],
+            [$activeBranch !== null && $actor->can('ai_proposals.view.branch') && (! $exact || $this->branches->hasEffectiveAssignment($actor, $activeBranch)), 'AI Approval Inbox', 'Approve or reject AI agent suggestions for this branch. Approving changes nothing in stock.', 'agents.inbox'],
         ]);
         $add('Documents', 'documents', [
-            [$settings, 'MC template previews', 'Review fixed English and Bahasa Melayu wording. No issuance.', 'medical-certificate-templates.index'],
+            [$settings, 'Medical Certificate Template Previews', 'Review fixed English and Bahasa Melayu wording. No issuance.', 'medical-certificate-templates.index'],
         ]);
         $add('Staff & branches', 'staff', [
             [$branch && $actor->can('clinician_credentials.manage.organisation'), 'Clinician credentials', 'Verify professional names and MMC registration numbers.', 'clinician-credentials.index'],
@@ -160,7 +160,7 @@ final class ClinicManagementNavigation
             [$actor->can('hr.attendance.clock.own') || $actor->can('hr.attendance.review.organisation'), 'Attendance', 'Clock in and out, correct your times and review attendance.', 'hr.attendance.index'],
             [$actor->can('hr.records.view.own') || $actor->can('hr.records.view.organisation'), 'Staff files', 'Your HR details, and staff files for HR.', 'hr.records.index'],
             [$actor->can('hr.credentials.view.own') || $actor->can('hr.credentials.manage.organisation'), 'Credentials', 'Your certificates and renewals, and the credentials register for HR.', 'hr.credentials.index'],
-            [$actor->can('hr.sops.acknowledge.own') || $actor->can('hr.sops.manage.organisation'), 'SOPs', 'SOPs to read for your role, and who has acknowledged them for HR.', 'hr.sops.index'],
+            [$actor->can('hr.sops.acknowledge.own') || $actor->can('hr.sops.manage.organisation'), 'Standard Operating Procedures', 'SOPs to read for your role, and who has acknowledged them for HR.', 'hr.sops.index'],
             [$actor->can('hr.memos.read.own') || $actor->can('hr.memos.publish.organisation'), 'Memos', 'Memos from HR to read, and who has read them for HR.', 'hr.memos.index'],
             [$actor->can('hr.records.view.own') || $actor->can('hr.letters.issue.organisation'), 'Letters', 'Letters HR issued to you, and letter templates and issued letters for HR.', 'hr.letters.index'],
             [$actor->can('hr.appraisal.view.own') || $actor->can('hr.appraisal.manage.organisation'), 'Appraisals', 'Your appraisals, and appraisal cycles and criteria for HR.', 'hr.appraisals.index'],

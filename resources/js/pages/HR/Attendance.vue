@@ -27,7 +27,6 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -39,7 +38,6 @@ import {
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useAttendancePage } from '@/composables/hr/useAttendancePage';
 import type {
@@ -145,7 +143,6 @@ const {
     tabs,
     reviewQuery,
     visit,
-    tabFade,
     selectTab,
     aboutPhotos,
     reviewHasOthersPhotos,
@@ -182,24 +179,44 @@ const {
 
 <template>
     <Head title="Attendance" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
-        <PageHeader
-            eyebrow="KPOne HR"
-            title="Attendance"
-            description="Clock in and out on your own account. Someone else approves each correction."
-        />
-
+    <header
+        class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 text-[14px] leading-[1.45] backdrop-blur max-sm:px-4"
+        data-test="hr-attendance"
+    >
+        <div class="text-[13px] text-muted-foreground">HR</div>
+        <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+        <h1 class="text-[13px] font-semibold">Attendance</h1>
+        <!-- The pills wrap, so nothing scrolls sideways; the strip is found by its tablist role. -->
         <div v-if="tabs.length > 1" ref="tabStrip" class="min-w-0">
-            <OperationalTabs
-                :model-value="attendance.tab"
-                :tabs="tabs"
-                label="Attendance sections"
-                class="min-w-0 max-sm:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-                :style="tabFade"
-                @update:model-value="selectTab"
-            />
+            <div
+                role="tablist"
+                aria-label="Attendance sections"
+                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px]"
+            >
+                <button
+                    v-for="t in tabs"
+                    :key="t.value"
+                    type="button"
+                    role="tab"
+                    :aria-selected="attendance.tab === t.value"
+                    :class="[
+                        'inline-flex min-h-8 items-center rounded-full px-3 text-[12.5px] max-lg:min-h-11',
+                        attendance.tab === t.value
+                            ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1)]'
+                            : 'font-medium text-muted-foreground',
+                    ]"
+                    @click="selectTab(t.value)"
+                >
+                    {{ t.label }}
+                </button>
+            </div>
         </div>
-
+        <span class="ml-auto text-[12.5px] text-[#86868b]"
+            >Clock in and out on your own account. Someone else approves each
+            correction.</span
+        >
+    </header>
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <p aria-live="polite" class="sr-only" data-test="clock-announcer">
             {{ announcement }}
         </p>
@@ -236,7 +253,7 @@ const {
             >
                 <div class="flex min-w-0 flex-col gap-4">
                     <div
-                        class="grid gap-4 rounded-xl border bg-card p-4 sm:p-5"
+                        class="grid gap-4 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] sm:p-5"
                         data-test="clock-card"
                     >
                         <div class="flex flex-col gap-3">
@@ -430,7 +447,7 @@ const {
                     <!-- Earlier days that need a clock-out time -->
                     <div
                         v-if="attendance.my.attention.length > 0"
-                        class="rounded-xl border bg-card p-4"
+                        class="rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         data-test="attention"
                     >
                         <h3 class="text-sm font-semibold">
@@ -464,7 +481,9 @@ const {
                         class="flex flex-wrap items-center justify-between gap-2"
                     >
                         <div class="flex flex-col gap-1">
-                            <h3 class="text-base font-semibold">
+                            <h3
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
                                 This week
                                 <span
                                     class="text-sm font-normal text-muted-foreground"
@@ -518,7 +537,7 @@ const {
                         <li
                             v-for="r in attendance.my.week"
                             :key="r.key"
-                            class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[8rem_1fr_auto] md:items-center"
+                            class="grid gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] md:grid-cols-[8rem_1fr_auto] md:items-center"
                         >
                             <h4 class="text-sm font-semibold">
                                 {{ r.dateLabel }}
@@ -618,7 +637,11 @@ const {
                         v-if="attendance.my.corrections.length > 0"
                         class="flex flex-col gap-2"
                     >
-                        <h3 class="text-base font-semibold">My corrections</h3>
+                        <h3
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            My corrections
+                        </h3>
                         <ul
                             class="flex flex-col gap-2"
                             data-test="my-corrections"
@@ -626,7 +649,7 @@ const {
                             <li
                                 v-for="c in attendance.my.corrections"
                                 :key="c.publicId"
-                                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm"
+                                class="flex flex-wrap items-center justify-between gap-2 rounded-[22px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                             >
                                 <div class="flex min-w-0 flex-col gap-1">
                                     <span class="font-medium"
@@ -666,7 +689,7 @@ const {
                             attendance.my.overtime.eligible &&
                             attendance.my.overtime.choices.length > 0
                         "
-                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 text-sm"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-[22px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                         data-test="overtime-days"
                     >
                         <span
@@ -783,7 +806,7 @@ const {
                 <div
                     class="flex flex-wrap items-baseline justify-between gap-2"
                 >
-                    <h3 class="text-base font-semibold">
+                    <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                         {{ attendance.review.dateLabel }}
                     </h3>
                     <p
@@ -805,20 +828,19 @@ const {
                     description="Approved shifts and clock times for this branch appear here."
                 />
                 <template v-else>
-                    <div class="hidden lg:block">
+                    <div
+                        class="hidden rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04] lg:block"
+                    >
                         <OperationalTable
                             label="Roster against attendance"
-                            :columns="7"
-                            min-width="960px"
+                            :columns="4"
+                            min-width="640px"
                         >
                             <template #head>
                                 <tr>
-                                    <th scope="col">Person</th>
-                                    <th scope="col">Shift</th>
-                                    <th scope="col">In</th>
-                                    <th scope="col">Out</th>
-                                    <th scope="col">Worked</th>
-                                    <th scope="col">Flags</th>
+                                    <th scope="col">Person and shift</th>
+                                    <th scope="col">In and out</th>
+                                    <th scope="col">Worked and flags</th>
                                     <th scope="col">
                                         <span class="sr-only">Actions</span>
                                     </th>
@@ -839,15 +861,23 @@ const {
                                             :tone="weekTone(r.week.level)"
                                             class="mt-1"
                                         />
-                                    </td>
-                                    <td>{{ r.shift?.label ?? 'No shift' }}</td>
-                                    <td class="min-w-64 tabular-nums">
-                                        <div
-                                            class="flex flex-wrap items-center gap-2 xl:flex-nowrap"
+                                        <p
+                                            class="text-xs font-normal text-muted-foreground"
                                         >
-                                            <span>{{
-                                                r.session?.in ?? '–'
-                                            }}</span>
+                                            {{ r.shift?.label ?? 'No shift' }}
+                                        </p>
+                                    </td>
+                                    <td class="tabular-nums">
+                                        <div
+                                            class="flex flex-wrap items-center gap-2"
+                                        >
+                                            <span
+                                                ><span
+                                                    class="text-xs text-muted-foreground"
+                                                    >In</span
+                                                >
+                                                {{ r.session?.in ?? '–' }}</span
+                                            >
                                             <ClockPhotoThumb
                                                 v-if="r.photos?.in"
                                                 :photo="r.photos.in"
@@ -861,14 +891,18 @@ const {
                                         >
                                             {{ r.location.in }}
                                         </p>
-                                    </td>
-                                    <td class="min-w-64 tabular-nums">
                                         <div
-                                            class="flex flex-wrap items-center gap-2 xl:flex-nowrap"
+                                            class="flex flex-wrap items-center gap-2"
                                         >
-                                            <span>{{
-                                                r.session?.out ?? '–'
-                                            }}</span>
+                                            <span
+                                                ><span
+                                                    class="text-xs text-muted-foreground"
+                                                    >Out</span
+                                                >
+                                                {{
+                                                    r.session?.out ?? '–'
+                                                }}</span
+                                            >
                                             <ClockPhotoThumb
                                                 v-if="r.photos?.out"
                                                 :photo="r.photos.out"
@@ -890,11 +924,17 @@ const {
                                             {{ r.undoneLabel }}
                                         </p>
                                     </td>
-                                    <td class="tabular-nums">
-                                        {{ r.worked ?? '–' }}
-                                    </td>
                                     <td>
-                                        <div class="flex flex-wrap gap-1">
+                                        <p class="tabular-nums">
+                                            {{ r.worked ?? '–' }}
+                                        </p>
+                                        <div
+                                            v-if="
+                                                r.flags.length > 0 ||
+                                                r.correctionWaiting
+                                            "
+                                            class="mt-1 flex flex-wrap gap-1"
+                                        >
                                             <StatusBadge
                                                 v-for="f in r.flags"
                                                 :key="f.code"
@@ -953,7 +993,7 @@ const {
                         <li
                             v-for="r in attendance.review.rows"
                             :key="r.key"
-                            class="rounded-xl border bg-card p-4 text-sm"
+                            class="rounded-[22px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <p class="font-semibold">{{ r.person }}</p>
                             <StatusBadge
@@ -1076,10 +1116,12 @@ const {
                 </template>
 
                 <div
-                    class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                    class="flex flex-col gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     data-test="pending-corrections"
                 >
-                    <h3 class="text-base font-semibold">Corrections waiting</h3>
+                    <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
+                        Corrections waiting
+                    </h3>
                     <p
                         v-if="attendance.review.pending.length === 0"
                         class="text-sm text-muted-foreground"
@@ -1187,7 +1229,7 @@ const {
                 In force since {{ attendance.settings.current.effectiveFrom }}.
             </p>
             <form
-                class="grid max-w-xl gap-4 rounded-xl border bg-card p-4"
+                class="grid max-w-xl gap-4 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="settings-form"
                 @submit.prevent="saveSettings"
             >

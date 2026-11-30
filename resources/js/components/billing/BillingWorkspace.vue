@@ -770,7 +770,7 @@ const reverse = (receipt: Receipt) =>
                     <span class="text-[13px] text-muted-foreground">{{
                         billing.invoice
                             ? (billing.invoice.number ?? 'Draft Invoice')
-                            : 'Awaiting Billing'
+                            : 'Awaiting billing'
                     }}</span>
                     <StatusBadge
                         v-if="billing.invoice"
@@ -788,7 +788,7 @@ const reverse = (receipt: Receipt) =>
                         v-if="!billing.invoice"
                         class="px-4 py-6 text-xs text-muted-foreground"
                     >
-                        Awaiting Billing. Build the draft from completed
+                        Awaiting billing. Build the draft from completed
                         fulfilment and confirmed services. No stock is moved
                         here.
                     </p>

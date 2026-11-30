@@ -179,7 +179,7 @@ const removePoster = (posterId: string) => {
             data-testid="tv-settings-bar"
         >
             <h1 class="text-[17px] font-semibold tracking-[-0.01em]">
-                Queue Display (TV)
+                Waiting-room Display
             </h1>
             <div class="flex items-center gap-2">
                 <span id="tv-branch-label" class="sr-only">Branch</span>
@@ -666,9 +666,9 @@ const removePoster = (posterId: string) => {
                 </div>
             </dl>
             <p class="text-xs text-muted-foreground">
-                The TV signs in with a Queue Display (TV) staff account assigned
-                to this branch and opens the screen automatically. It sees only
-                called numbers, rooms and times for its own branch.
+                The TV signs in with a Waiting-room Display staff account
+                assigned to this branch and opens the screen automatically. It
+                sees only called numbers, rooms and times for its own branch.
             </p>
             <div class="flex flex-col gap-2 border-t pt-3">
                 <h3 class="text-[15px] font-semibold">Who can change this</h3>

@@ -10,8 +10,8 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Visit\VisitTestCase;
 
 /**
- * CAT-12 (B.E.R.N.I.S.S for the owner, 2026-11-06; wording and group from Staff Experience): a "Check price list"
- * card in Clinic management, straight after Pricing, for holders of the existing pricing permission.
+ * CAT-12 (B.E.R.N.I.S.S for the owner, 2026-11-06; wording and group from Staff Experience): a "Price Check"
+ * card in Clinic Management, straight after Pricing, for holders of the existing pricing permission.
  */
 class PriceCheckCardTest extends VisitTestCase
 {
@@ -45,7 +45,7 @@ class PriceCheckCardTest extends VisitTestCase
             $this->assertIsInt($at, $role);
             $this->assertGreaterThan(0, $at, $role);
             $this->assertSame('/pricing', $hrefs[$at - 1], $role);
-            $this->assertSame(['title' => 'Check price list', 'description' => 'See the price billing uses for every active item, with gaps flagged.', 'href' => '/pricing/price-check'], $links[$at]);
+            $this->assertSame(['title' => 'Price Check', 'description' => 'See the price billing uses for every active item, with gaps flagged.', 'href' => '/pricing/price-check'], $links[$at]);
             $this->get('/pricing/price-check')->assertOk();
         }
     }

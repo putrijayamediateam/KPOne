@@ -103,7 +103,7 @@ const percent = (done: number, all: number) =>
 </script>
 
 <template>
-    <Head title="SOPs" />
+    <Head title="Standard Operating Procedures" />
     <div
         class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
         data-test="hr-sops"

@@ -7,7 +7,7 @@ use App\Domain\Visit\Billing\Services\BillingDirectoryService;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * Patient billing "Waiting to pay": a read-only list from the same Awaiting Billing read the Registration tab uses.
+ * Patient billing "Waiting to pay": a read-only list from the same Awaiting billing read the Registration tab uses.
  * It follows the viewer's own permissions and active branch, and carries only a short name and the queue number.
  */
 class WaitingToPayTest extends BillingTestCase

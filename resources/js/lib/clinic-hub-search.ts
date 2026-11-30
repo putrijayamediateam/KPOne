@@ -1,5 +1,5 @@
 /**
- * The Clinic management "Find a page" rule (Classic hub): narrow the links the server already listed. Every typed word
+ * The Clinic Management "Find a page" rule (Classic hub): narrow the links the server already listed. Every typed word
  * must be in the page's title, its description or its card's title (case does not matter), so "stock count", "refund"
  * or "panel" finds what it should. It only filters: it never adds a link, so a page the person's permissions hide
  * cannot appear.
@@ -8,7 +8,7 @@ export type HubSearchLink = { title: string; description: string };
 
 /**
  * Hidden extra words for the search, keyed by the page's title exactly as ClinicManagementNavigation.php sends it, so a
- * common term finds the right page ("refund" finds Finance / Billing, "stock count" finds Inventory). They are never
+ * common term finds the right page ("refund" finds Billing Desk, "stock count" finds Inventory). They are never
  * shown. They ride on the links the server already filtered by permission: a page the person cannot open is not in the
  * list, so its words are never searched. Owner-approved list, 2026-11-16. A test fails if a key is not a real hub title.
  */
@@ -33,7 +33,7 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'replenish',
         'controlled drug',
     ],
-    'Finance / Billing': [
+    'Billing Desk': [
         'refund',
         'invoice',
         'receipt',
@@ -61,13 +61,13 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'takings',
         'till',
     ],
-    'Terminal Reconciliation': ['card terminal', 'settlement', 'card payment'],
-    'Payment Methods': ['cash', 'card', 'QR pay', 'e-wallet', 'bank transfer'],
-    'Billing Approval Limits': [
-        'discount limit',
-        'approval limit',
-        'pay later limit',
+    'Card Terminal Reconciliation': [
+        'card terminal',
+        'settlement',
+        'card payment',
     ],
+    'Payment methods': ['cash', 'card', 'QR pay', 'e-wallet', 'bank transfer'],
+    'Approval Limits': ['discount limit', 'approval limit', 'pay later limit'],
     'Patient Registration': [
         'register',
         'walk-in',
@@ -76,8 +76,8 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'new patient',
     ],
     Consultation: ['doctor', 'call in', 'hold', 'queue'],
-    'QR Intake': ['check-in', 'QR', 'pending patients'],
-    'Patient Records': ['patient', 'search patient', 'duplicate', 'merge'],
+    'Online Check-in Requests': ['check-in', 'QR', 'pending patients'],
+    'Patient records': ['patient', 'search patient', 'duplicate', 'merge'],
     Catalogue: [
         'drug',
         'medicine',
@@ -91,7 +91,7 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'clinical service',
     ],
     Pricing: ['price list', 'price book', 'publish price', 'charge'],
-    'Medicine details': [
+    'Prescribing Options': [
         'dosage',
         'frequency',
         'route',
@@ -102,9 +102,9 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     Suppliers: ['vendor', 'supplier'],
     'Claim Management': ['insurance', 'TPA', 'claim', 'submit'],
     'Panel payments': ['remittance', 'payment advice', 'statement'],
-    'Correct a Panel payment': ['reverse payment', 'wrong payment'],
-    'Panel Responsibility': ['guarantee letter', 'coverage', 'approval'],
-    'Transaction Detail': ['receipts', 'transactions', 'payments report'],
+    'Reverse a Panel Payment': ['reverse payment', 'wrong payment'],
+    'Panel responsibility': ['guarantee letter', 'coverage', 'approval'],
+    'Receipt Detail Report': ['receipts', 'transactions', 'payments report'],
     'Daily summary': ['sales', 'takings', 'cash', 'non-cash'],
     Insights: ['dashboard', 'analytics', 'sales', 'patients report'],
     Staff: ['employee', 'account', 'role', 'branch assignment', 'deactivate'],
@@ -116,16 +116,16 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     Payroll: ['payslip', 'salary', 'EPF', 'SOCSO'],
     'Staff claims': ['expenses', 'reimbursement'],
     'Compliance & Quality': ['fridge', 'temperature', 'licence'],
-    'TV Screen': ['television', 'waiting room', 'display'],
-    'Queue Display settings': [
+    'Waiting-room Display': ['television', 'waiting room', 'display'],
+    'Waiting-room Display Settings': [
         'television',
         'waiting room',
         'rooms',
         'posters',
     ],
-    'Approval inbox': ['AI', 'assistant', 'suggestions'],
+    'AI Approval Inbox': ['AI', 'assistant', 'suggestions'],
     'All agents': ['AI', 'assistant', 'suggestions'],
-    'Quick answers': ['AI', 'assistant', 'suggestions'],
+    'Ask KPJaya': ['AI', 'assistant', 'suggestions'],
 };
 
 /** The hidden words for a page, or none. */

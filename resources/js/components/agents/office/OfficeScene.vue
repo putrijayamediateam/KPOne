@@ -395,7 +395,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
         :data-motion="motionOff ? 'off' : 'on'"
         :viewBox="`0 0 ${VIEW_W} ${VIEW_H}`"
         role="group"
-        aria-label="Agent office"
+        aria-label="AI Agent Office"
         data-test="office-scene"
     >
         <defs>
@@ -690,7 +690,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
                     :class="{ clickable: canOpenInbox }"
                     :role="canOpenInbox ? 'button' : 'img'"
                     :tabindex="canOpenInbox ? 0 : undefined"
-                    :aria-label="`Approval inbox: ${inboxCount} waiting for a decision`"
+                    :aria-label="`AI Approval Inbox: ${inboxCount} waiting for a decision`"
                     data-test="office-inbox"
                     @click="canOpenInbox && emit('openInbox')"
                     @keydown.enter.prevent="canOpenInbox && emit('openInbox')"
@@ -727,7 +727,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
                             text-anchor="middle"
                             class="inbox-label-text"
                         >
-                            Approval inbox
+                            AI Approval Inbox
                         </text>
                         <circle
                             cx="0"

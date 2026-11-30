@@ -180,7 +180,7 @@ const generalError = computed(
             <Link
                 href="/inventory-services-settings/medicine-details"
                 class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
-                >Medicine details</Link
+                >Prescribing Options</Link
             >
             <span
                 aria-current="page"
@@ -190,7 +190,7 @@ const generalError = computed(
         </nav>
         <section class="min-w-0">
             <p class="mb-3 text-[13px] text-muted-foreground">
-                Clinic management <span class="mx-2">/</span> Inventory and
+                Clinic Management <span class="mx-2">/</span> Inventory and
                 services settings
             </p>
             <PageHeader title="Inventory and services settings" />
