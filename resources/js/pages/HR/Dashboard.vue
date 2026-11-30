@@ -130,7 +130,7 @@ const attention = computed(() => [
 </script>
 
 <template>
-    <Head title="HR dashboard" />
+    <Head title="Human Capital dashboard" />
     <div
         class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
         data-test="hr-dashboard"

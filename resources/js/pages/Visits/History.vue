@@ -10,7 +10,7 @@ import { myr } from '@/types/billing';
 import type { VisitHistoryPage } from '@/types/visitHistory';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Registration', href: '/registration' }] },
+    layout: { breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }] },
 });
 
 const props = defineProps<{ history: VisitHistoryPage }>();

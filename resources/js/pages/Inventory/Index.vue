@@ -336,7 +336,7 @@ const clearFilters = () => {
 </script>
 
 <template>
-    <Head title="Inventory" />
+    <Head title="Procurement & Inventory" />
     <main
         class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:[&>*]:col-start-1"
         :class="
@@ -346,7 +346,7 @@ const clearFilters = () => {
         "
     >
         <PageHeader
-            title="Inventory"
+            title="Procurement & Inventory"
             :description="`Stock, batches and movement history for ${inventory.branch}.`"
             class="xl:col-span-2"
         >

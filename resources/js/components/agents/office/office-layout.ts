@@ -135,8 +135,8 @@ export const ZONES: Zone[] = [
         ],
     },
     {
-        key: 'Technology',
-        label: 'Technology',
+        key: 'IT & Digital',
+        label: 'IT & Digital',
         gx: 0.6,
         gy: 6.6,
         w: 6,

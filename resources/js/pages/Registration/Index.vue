@@ -35,7 +35,7 @@ import {
 import type { PatientBoardRow, VisitOptions, VisitRow } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Registration', href: '/registration' }] },
+    layout: { breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }] },
 });
 
 const props = defineProps<{
@@ -848,7 +848,7 @@ const relatedPages = computed(() =>
 </script>
 
 <template>
-    <Head title="Registration" />
+    <Head title="Patient Registration" />
     <main
         class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
