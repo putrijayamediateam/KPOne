@@ -331,7 +331,7 @@ export function useMemosPage(props: MemosPageProps) {
             {
                 forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => (form.open = false),
+                onSuccess: () => startPublish(),
                 onFinish: () => (form.processing = false),
             },
         );
