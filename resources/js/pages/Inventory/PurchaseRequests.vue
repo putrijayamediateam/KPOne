@@ -720,10 +720,15 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
 
         <Dialog v-model:open="sendOpen">
             <DialogContent
-                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-2xl"
+                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-3xl"
             >
                 <DialogHeader>
-                    <DialogTitle>New purchase request</DialogTitle>
+                    <DialogTitle class="flex flex-wrap items-center gap-2"
+                        >New purchase request<span
+                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                            >Draft</span
+                        ></DialogTitle
+                    >
                     <DialogDescription
                         >Another person reviews it and turns it into a draft
                         purchase order.</DialogDescription
@@ -741,50 +746,99 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                     >
                         {{ sendGeneral }}
                     </p>
-                    <div class="space-y-1">
-                        <label
-                            for="request-location"
-                            class="text-sm font-medium"
-                            >Deliver to</label
+                    <section
+                        class="space-y-3 rounded-[14px] border bg-card p-4"
+                        aria-labelledby="request-where"
+                    >
+                        <h3
+                            id="request-where"
+                            class="text-[15px] font-semibold"
                         >
-                        <OperationalSelect
-                            id="request-location"
-                            v-model="send.location"
-                            label="Deliver to"
-                            placeholder="Choose a location"
-                            trigger-class="min-h-11"
-                            :options="locationOptions"
-                            :invalid="
-                                !!sendErrors.destination_location_public_id
-                            "
-                            describedby="request-location-error"
-                        />
-                        <InputError
-                            id="request-location-error"
-                            :message="sendErrors.destination_location_public_id"
-                        />
-                    </div>
-                    <div class="space-y-1">
-                        <label
-                            for="request-supplier"
-                            class="text-sm font-medium"
-                            >Preferred supplier (optional)</label
-                        >
-                        <InventorySearchSelect
-                            id="request-supplier"
-                            v-model="send.supplier"
-                            label="Preferred supplier"
-                            :options="[]"
-                            kind="suppliers"
-                            context="operations"
-                            :expected-branch-id="requests.expectedBranchId"
-                        />
-                        <InputError
-                            :message="sendErrors.preferred_supplier_public_id"
-                        />
-                    </div>
-                    <fieldset class="min-w-0 space-y-3">
-                        <legend class="text-sm font-medium">Lines</legend>
+                            Where and why
+                        </h3>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="space-y-1">
+                                <label
+                                    for="request-location"
+                                    class="text-sm font-medium"
+                                    >Deliver to</label
+                                >
+                                <OperationalSelect
+                                    id="request-location"
+                                    v-model="send.location"
+                                    label="Deliver to"
+                                    placeholder="Choose a location"
+                                    trigger-class="min-h-11"
+                                    :options="locationOptions"
+                                    :invalid="
+                                        !!sendErrors.destination_location_public_id
+                                    "
+                                    describedby="request-location-error"
+                                />
+                                <InputError
+                                    id="request-location-error"
+                                    :message="
+                                        sendErrors.destination_location_public_id
+                                    "
+                                />
+                            </div>
+                            <div class="space-y-1">
+                                <label
+                                    for="request-supplier"
+                                    class="text-sm font-medium"
+                                    >Preferred supplier (optional)</label
+                                >
+                                <InventorySearchSelect
+                                    id="request-supplier"
+                                    v-model="send.supplier"
+                                    label="Preferred supplier"
+                                    :options="[]"
+                                    kind="suppliers"
+                                    context="operations"
+                                    :expected-branch-id="
+                                        requests.expectedBranchId
+                                    "
+                                />
+                                <InputError
+                                    :message="
+                                        sendErrors.preferred_supplier_public_id
+                                    "
+                                />
+                            </div>
+                            <div class="space-y-1">
+                                <label
+                                    for="request-needed-by"
+                                    class="text-sm font-medium"
+                                    >Needed by</label
+                                >
+                                <Input
+                                    id="request-needed-by"
+                                    class="min-h-11"
+                                    disabled
+                                    placeholder="Not recorded yet"
+                                />
+                            </div>
+                            <div class="space-y-1">
+                                <label
+                                    for="request-why"
+                                    class="text-sm font-medium"
+                                    >Why</label
+                                >
+                                <Input
+                                    id="request-why"
+                                    class="min-h-11"
+                                    disabled
+                                    placeholder="Not recorded yet"
+                                />
+                            </div>
+                        </div>
+                    </section>
+                    <fieldset
+                        class="min-w-0 space-y-3 rounded-[14px] border bg-card p-4 [&>legend]:float-left [&>legend]:mb-3 [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
+                    >
+                        <legend class="px-1 text-[15px] font-semibold">
+                            Items
+                        </legend>
                         <div
                             v-for="(line, index) in send.lines"
                             :key="line.key"
@@ -873,13 +927,33 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                         <Button
                             v-if="send.lines.length < 30"
                             type="button"
-                            variant="outline"
-                            class="min-h-11 lg:min-h-9"
+                            variant="secondary"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                             @click="send.lines.push(newLine())"
-                            >Add a line</Button
+                            >+ Add an item</Button
                         >
                         <InputError :message="sendErrors.lines" />
                     </fieldset>
+                    <section
+                        class="space-y-2 rounded-[14px] border bg-card p-4"
+                        aria-labelledby="request-note-heading"
+                    >
+                        <h3
+                            id="request-note-heading"
+                            class="text-[15px] font-semibold"
+                        >
+                            Note for the reviewer
+                        </h3>
+                        <label for="request-reviewer-note" class="text-sm"
+                            >Note (optional)</label
+                        >
+                        <textarea
+                            id="request-reviewer-note"
+                            class="min-h-20 w-full rounded-[14px] border-0 bg-muted px-3 py-2 text-sm"
+                            disabled
+                            placeholder="Use a line note for now"
+                        ></textarea>
+                    </section>
                     <p
                         class="rounded-md border bg-muted p-2 text-sm"
                         data-testid="purchase-request-summary"
@@ -891,16 +965,23 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                     >
                         <Button
                             type="button"
-                            variant="outline"
-                            class="min-h-11 lg:min-h-9"
+                            variant="secondary"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                             @click="sendOpen = false"
                             >Cancel</Button
                         >
                         <Button
+                            type="button"
+                            variant="secondary"
+                            class="min-h-11 rounded-full border-0 bg-muted lg:min-h-9"
+                            disabled
+                            >Save draft</Button
+                        >
+                        <Button
                             type="submit"
-                            class="min-h-11 lg:min-h-9"
+                            class="min-h-11 rounded-full lg:min-h-9"
                             :disabled="busy"
-                            >Send for review</Button
+                            >Send request</Button
                         >
                     </div>
                 </form>
