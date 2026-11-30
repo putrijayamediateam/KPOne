@@ -165,7 +165,7 @@ export function useSopsPage(props: SopsPageProps) {
             {
                 forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => (form.open = false),
+                onSuccess: () => startPublish(),
                 onFinish: () => (form.processing = false),
             },
         );
