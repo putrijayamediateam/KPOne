@@ -818,7 +818,7 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                                             <Link
                                                 :href="`/cash-closings?date=${row.date}`"
                                                 :aria-label="`Open ${dayLabel(row.date)}`"
-                                                >Open</Link
+                                                >Open day</Link
                                             >
                                         </Button>
                                     </td>
@@ -960,7 +960,7 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                                                 </p>
                                                 <div
                                                     v-if="closing.canDecide"
-                                                    class="mt-3 grid gap-2 border-t pt-3 sm:grid-cols-2 sm:items-end"
+                                                    class="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2 sm:items-end"
                                                 >
                                                     <label
                                                         class="grid gap-1 text-sm font-medium sm:col-span-2"
