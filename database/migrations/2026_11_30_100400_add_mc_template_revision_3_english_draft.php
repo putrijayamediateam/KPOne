@@ -24,7 +24,7 @@ return new class extends Migration
 
         DB::table('mc_template_revisions')->insert([
             'language' => 'en', 'revision' => 3, 'title' => 'MEDICAL CERTIFICATE',
-            'wording' => "This is to certify that {{patient_name}} , {{identification}}\nwill be unfit on duty {{days_number}} day(s) (from {{start_date}} until {{end_date}})\nHe/She is to be re-examined on ____________ He/She is able to resume duties from ____________",
+            'wording' => "This is to certify that {{patient_name}} , {{identification}}\nwill be unfit on duty {{days_number}} day(s) (from {{start_date}} until {{end_date}})\nHe/She is to be re-examined on _______ He/She is able to resume duties from _______",
             'merge_fields' => json_encode(self::FIELDS, JSON_THROW_ON_ERROR), 'renderer_version' => 'mc-a4-v3',
             'production_approved' => false, 'created_at' => now()->utc()->format('Y-m-d H:i:s.uP'),
         ]);

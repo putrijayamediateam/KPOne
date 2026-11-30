@@ -497,7 +497,7 @@ class MedicalCertificateTest extends BillingTestCase
         $html = $snapshot['html'];
         foreach (['DRAFT WORDING', '<h1>MEDICAL CERTIFICATE</h1>', '<strong>MC No:</strong> MC/KP/CHR/', '<strong>Date:</strong> '.$today->format('d/m/Y'),
             'will be unfit on duty <strong class="mc-u">3</strong> day(s) (from <strong class="mc-u">'.$today->format('d/m/Y').'</strong> until <strong class="mc-u">'.$today->addDays(2)->format('d/m/Y').'</strong>)',
-            'He/She is to be re-examined on ____________ He/She is able to resume duties from ____________',
+            'He/She is to be re-examined on _______ He/She is able to resume duties from _______',
             '<strong>Diagnosis</strong> ____________________________________________', '________________________</div>',
             '(NOT VALID IN THE COURT OF LAW)', 'Synthetic MC Doctor (MMC No: '.(100000 + $doctor->id).')'] as $expected) {
             $this->assertStringContainsString($expected, $html);
