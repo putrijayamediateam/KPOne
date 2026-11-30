@@ -520,6 +520,7 @@ const railStatus = computed(() =>
                                     <div class="flex flex-wrap gap-2">
                                         <Button
                                             type="submit"
+                                            variant="secondary"
                                             class="max-lg:min-h-11"
                                             >Show</Button
                                         >
