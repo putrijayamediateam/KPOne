@@ -25,7 +25,7 @@ test('Classic Messages takes its requests from useMessagesPage', () => {
 test('Classic Messages renders its own markup and no V2 part', () => {
     assert.match(
         classic,
-        /<PageHeader\s+eyebrow="KPOne HR"\s+title="Messages"/,
+        /<h1 class="text-\[13px\] font-semibold">Messages<\/h1>/,
     );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Chip/);
 });

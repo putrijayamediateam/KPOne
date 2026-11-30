@@ -11,7 +11,6 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -22,7 +21,6 @@ import {
 } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { useOpenShiftsPage } from '@/composables/hr/useOpenShiftsPage';
 import type { OpenShiftsPageProps } from '@/composables/hr/useOpenShiftsPage';
 
@@ -75,24 +73,25 @@ const selectedShift = computed(
 
 <template>
     <Head title="Open shifts" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
-        <PageHeader
-            eyebrow="KPOne HR"
-            title="Open shifts"
-            :description="description"
+    <div
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        data-test="hr-open-shifts"
+    >
+        <header
+            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
         >
-            <template
+            <div class="text-[13px] text-muted-foreground">KPOne HR</div>
+            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+            <h1 class="text-[13px] font-semibold">Open shifts</h1>
+            <Button
                 v-if="openShifts.canManage && openShifts.tab === 'open'"
-                #actions
+                class="ml-auto min-h-[38px] bg-foreground px-5 text-[14px] font-semibold text-background hover:bg-foreground/85 max-lg:min-h-11"
+                data-test="open-shift-new"
+                @click="startPost"
+                >Post an open shift</Button
             >
-                <Button
-                    class="max-lg:min-h-11"
-                    data-test="open-shift-new"
-                    @click="startPost"
-                    >Post an open shift</Button
-                >
-            </template>
-        </PageHeader>
+        </header>
+        <p class="text-[12.5px] text-muted-foreground">{{ description }}</p>
         <SyntheticNote />
         <ErrorState
             v-if="failure && !form.open && !declining.ask && !confirming.ask"
@@ -106,14 +105,27 @@ const selectedShift = computed(
             Your sign-in is not linked to a locum file yet. Ask HR.
         </p>
 
-        <OperationalTabs
+        <nav
             v-if="tabs.length > 1"
-            :model-value="openShifts.tab"
-            :tabs="tabs"
-            label="Open shift sections"
-            class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-            @update:model-value="selectTab"
-        />
+            aria-label="Open shift sections"
+            class="flex flex-wrap gap-1.5"
+        >
+            <button
+                v-for="t in tabs"
+                :key="t.value"
+                type="button"
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                :class="
+                    openShifts.tab === t.value
+                        ? 'bg-card font-semibold ring-2 ring-foreground/25'
+                        : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
+                "
+                :aria-current="openShifts.tab === t.value ? 'page' : undefined"
+                @click="selectTab(t.value)"
+            >
+                {{ t.label }}
+            </button>
+        </nav>
 
         <!-- A locum: open shifts at their branches -->
         <template v-if="openShifts.tab === 'available'">
@@ -124,7 +136,7 @@ const selectedShift = computed(
             />
             <ul
                 v-else
-                class="divide-y rounded-xl border bg-card"
+                class="divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="open-shift-available"
             >
                 <li
@@ -166,7 +178,7 @@ const selectedShift = computed(
             />
             <ul
                 v-else
-                class="divide-y rounded-xl border bg-card"
+                class="divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="open-shift-mine"
             >
                 <li
@@ -232,7 +244,7 @@ const selectedShift = computed(
                 class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
             >
                 <ul
-                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    class="flex flex-col gap-1 rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04]"
                     data-test="open-shift-managed"
                     aria-label="Shifts"
                 >
@@ -263,7 +275,7 @@ const selectedShift = computed(
                 <article
                     v-if="selectedShift"
                     :key="selectedShift.id"
-                    class="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-[minmax(0,1fr)_auto]"
+                    class="grid gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] sm:grid-cols-[minmax(0,1fr)_auto]"
                 >
                     <div class="min-w-0">
                         <p

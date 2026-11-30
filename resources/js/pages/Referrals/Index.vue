@@ -40,6 +40,7 @@ type Snapshot = {
     patient: Source['patient'];
     visit: string;
     pages: { text: string; heading: boolean }[][];
+    productionApproved?: boolean;
     number: string;
 };
 const props = defineProps<{
@@ -246,7 +247,7 @@ async function voidReferral() {
 <template>
     <Head title="Referral letters" />
     <main class="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
-        <!-- Port of the demo letter dialog header: 19px title, visit under it, amber DRAFT pill. -->
+        <!-- Port of the demo letter dialog header: 19px title, visit under it -->
         <header class="flex flex-wrap items-center gap-2.5">
             <div class="flex min-w-0 flex-col gap-0.5">
                 <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
@@ -256,10 +257,6 @@ async function voidReferral() {
                     {{ referrals.visitNumber }} · Own referrals only
                 </p>
             </div>
-            <span
-                class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
-                >Wording is a DRAFT until a doctor approves it</span
-            >
             <Button
                 v-if="referrals.canIssue && referrals.canFirstIssue"
                 class="ml-auto"
@@ -270,9 +267,9 @@ async function voidReferral() {
             >
         </header>
         <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
-            DRAFT EN/BM wording awaits doctor approval. Pre-signature evidence
-            only; wet-sign paper and retain a signed duplicate. No charge. Each
-            referral has its own chain; voiding closes that chain.
+            Doctor-approved EN/BM wording. Pre-signature evidence only; wet-sign
+            paper and retain a signed duplicate. No charge. Each referral has
+            its own chain; voiding closes that chain.
         </p>
         <p v-if="!referrals.canFirstIssue" class="text-sm">
             First issue requires Serving, not held, before clinical checkout.
@@ -304,13 +301,9 @@ async function voidReferral() {
                         class="text-[19px] font-semibold tracking-[-0.01em]"
                         >Referral letter</DialogTitle
                     >
-                    <span
-                        class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
-                        >Wording is a DRAFT until a doctor approves it</span
-                    >
                     <DialogDescription class="sr-only"
-                        >Draft wording. Only the original issuer may correct or
-                        void.</DialogDescription
+                        >Doctor-approved wording. Only the original issuer may
+                        correct or void.</DialogDescription
                     >
                 </DialogHeader>
                 <section
@@ -596,7 +589,11 @@ async function voidReferral() {
                                     class="max-h-14 max-w-20 object-contain"
                                 />
                                 <p class="font-bold">
-                                    DRAFT · {{ preview.title }}
+                                    {{
+                                        preview.productionApproved
+                                            ? ''
+                                            : 'DRAFT · '
+                                    }}{{ preview.title }}
                                 </p>
                                 <p class="text-xs">
                                     {{ preview.letterhead.details.clinic_name

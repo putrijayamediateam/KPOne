@@ -118,6 +118,7 @@ const { visit, branchOptions, periods } = useSummaryTab(props);
                         label="Attendance summary"
                         :columns="5"
                         min-width="720px"
+                        fit
                     >
                         <template #head>
                             <tr>
@@ -131,7 +132,11 @@ const { visit, branchOptions, periods } = useSummaryTab(props);
                                 <th scope="col" class="text-right">
                                     No clock-in and no clock-out
                                 </th>
-                                <th scope="col" class="text-right">
+                                <th
+                                    scope="col"
+                                    class="text-right"
+                                    data-priority="low"
+                                >
                                     Overtime approved
                                 </th>
                             </tr>
