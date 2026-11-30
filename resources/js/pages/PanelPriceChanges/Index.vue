@@ -520,7 +520,7 @@ const turnPage = (value: number) =>
                     v-model="form.price"
                     inputmode="decimal"
                     autocomplete="off"
-                    class="h-11 w-full rounded-[14px] border-0 bg-muted/60 px-3.5 text-sm tabular-nums"
+                    class="h-11 w-full rounded-md border bg-background px-3 text-sm tabular-nums"
                     :aria-invalid="errors.amount_sen ? 'true' : undefined"
                 />
                 <span
@@ -559,7 +559,7 @@ const turnPage = (value: number) =>
                     v-model="form.reference"
                     maxlength="120"
                     autocomplete="off"
-                    class="h-11 w-full rounded-[14px] border-0 bg-muted/60 px-3.5 text-sm"
+                    class="h-11 w-full rounded-md border bg-background px-3 text-sm"
                     :aria-invalid="
                         errors.agreement_reference ? 'true' : undefined
                     "
@@ -598,7 +598,7 @@ const turnPage = (value: number) =>
                     <input
                         v-model="form.time"
                         type="time"
-                        class="h-11 w-full rounded-[14px] border-0 bg-muted/60 px-3.5 text-sm"
+                        class="h-11 w-full rounded-md border bg-background px-3 text-sm"
                     />
                 </label>
             </div>

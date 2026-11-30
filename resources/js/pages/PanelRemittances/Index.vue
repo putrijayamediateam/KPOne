@@ -146,6 +146,12 @@ const splitRows = computed(() =>
 const splitTotalSen = computed(() =>
     splitRows.value.reduce((sum, row) => sum + row.sen, 0),
 );
+// A claim that gets less than its unpaid balance is only partly paid by this payment.
+const isPart = (claim: OpenClaim) => {
+    const sen = partSen(claim) ?? 0;
+
+    return sen > 0 && sen < claim.outstandingSen;
+};
 const leftSen = computed(() => (amountSen.value ?? 0) - splitTotalSen.value);
 // The same running message as the Check card, shown beside the split table while the person types.
 const splitMessage = computed(() =>
@@ -448,6 +454,11 @@ const record = () => {
                             >
                                 <span class="font-medium tabular-nums">
                                     Unpaid {{ myr(claim.outstandingSen) }}
+                                    <span
+                                        v-if="isPart(claim)"
+                                        class="ml-1 inline-flex items-center rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
+                                        >Part</span
+                                    >
                                 </span>
                                 <!-- PNL-14 (Daniel): the box carries the same visible label as the table column. -->
                                 <label
@@ -509,7 +520,7 @@ const record = () => {
                                     v-for="claim in openClaims"
                                     :key="claim.publicId"
                                 >
-                                    <td>
+                                    <td class="whitespace-nowrap">
                                         <div class="font-medium">
                                             Claim {{ claim.claimNo }}
                                         </div>
@@ -536,11 +547,17 @@ const record = () => {
                                         {{ myr(claim.receivedSen) }}
                                     </td>
                                     <td
-                                        class="text-right font-medium tabular-nums"
+                                        class="text-right font-medium whitespace-nowrap tabular-nums"
                                     >
                                         {{ myr(claim.outstandingSen) }}
                                     </td>
                                     <td class="text-right">
+                                        <span
+                                            v-if="isPart(claim)"
+                                            class="mr-2 inline-flex items-center rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning-strong"
+                                            data-testid="split-part-chip"
+                                            >Part</span
+                                        >
                                         <input
                                             v-model="parts[claim.publicId]"
                                             inputmode="decimal"

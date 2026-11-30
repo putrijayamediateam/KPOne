@@ -139,26 +139,30 @@ const turnPage = (page: number) =>
                             · {{ row.branch }}</span
                         >
                     </span>
-                    <span class="font-semibold tabular-nums">{{
-                        myr(row.amountSen!)
-                    }}</span>
-                    <StatusBadge :status="row.status" />
-                    <StatusBadge
-                        v-if="row.overLimit"
-                        status="over_limit"
-                        label="Over your limit"
-                        tone="warning"
-                        dot
-                    />
                     <span
-                        class="text-xs whitespace-nowrap text-muted-foreground"
-                        >{{ row.requestedAt }}</span
+                        class="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:basis-full max-sm:pl-11"
                     >
+                        <span class="font-semibold tabular-nums">{{
+                            myr(row.amountSen!)
+                        }}</span>
+                        <StatusBadge :status="row.status" />
+                        <StatusBadge
+                            v-if="row.overLimit"
+                            status="over_limit"
+                            label="Over your limit"
+                            tone="danger"
+                            dot
+                        />
+                        <span
+                            class="text-xs whitespace-nowrap text-muted-foreground"
+                            >{{ row.requestedAt }}</span
+                        >
+                    </span>
                     <ActionLink
                         :href="row.reviewUrl"
                         variant="secondary"
                         size="sm"
-                        class="min-h-11 rounded-full px-4"
+                        class="min-h-11 rounded-full px-4 max-sm:ml-11"
                         :aria-label="`Review ${row.invoiceNumber}`"
                     >
                         Review
