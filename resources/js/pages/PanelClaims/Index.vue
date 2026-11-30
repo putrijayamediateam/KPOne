@@ -633,7 +633,6 @@ const invoiceMeta = (row: EligibleRow) =>
         visibleColumns.value.invoiceNo ? row.invoiceNumber : null,
         visibleColumns.value.panel ? row.panelName : null,
         visibleColumns.value.visitDate ? `visit ${row.visitDate}` : null,
-        visibleColumns.value.dueDate ? `due ${row.dueDate}` : null,
         visibleColumns.value.doctor ? row.doctorName : null,
         visibleColumns.value.remarks && row.remarkNote
             ? `Remark: ${row.remarkNote}`
@@ -1555,7 +1554,7 @@ const visitTypeLabel = (value: string) =>
                         <li
                             v-for="row in work.eligible.data"
                             :key="row.allocationId"
-                            class="grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_6.5rem_7rem_2.75rem] items-center gap-3 rounded-[14px] px-2"
+                            class="grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_6.5rem_9rem_2.75rem] items-center gap-3 rounded-[14px] px-2 py-1.5"
                             :class="
                                 focusedRow?.allocationId === row.allocationId
                                     ? 'bg-muted shadow-[inset_3px_0_0_#c2185b]'
@@ -1598,7 +1597,7 @@ const visitTypeLabel = (value: string) =>
                                     >{{ row.patientName }}</span
                                 >
                                 <span
-                                    class="block truncate text-xs text-muted-foreground"
+                                    class="line-clamp-2 block text-xs text-muted-foreground"
                                     :title="invoiceMeta(row)"
                                     >{{ invoiceMeta(row) }}</span
                                 >
@@ -1611,22 +1610,26 @@ const visitTypeLabel = (value: string) =>
                                         : ''
                                 }}</span
                             >
-                            <span v-if="visibleColumns.status">
-                                <StatusBadge
-                                    v-if="row.overdue"
-                                    status="overdue"
-                                    label="Overdue"
-                                    tone="warning"
-                                    dot
-                                />
-                                <StatusBadge
-                                    v-else
-                                    status="pending"
-                                    label="Pending"
-                                    tone="warning"
-                                />
+                            <span class="flex flex-col items-start gap-0.5">
+                                <template v-if="visibleColumns.status"
+                                    ><StatusBadge
+                                        v-if="row.overdue"
+                                        status="overdue"
+                                        label="Overdue"
+                                        tone="warning"
+                                        dot />
+                                    <StatusBadge
+                                        v-else
+                                        status="pending"
+                                        label="Pending"
+                                        tone="warning"
+                                /></template>
+                                <span
+                                    class="text-xs whitespace-nowrap text-muted-foreground"
+                                    >Due {{ row.dueDate }}</span
+                                >
                             </span>
-                            <span v-else />
+
                             <DropdownMenu>
                                 <DropdownMenuTrigger as-child>
                                     <Button
@@ -1931,7 +1934,7 @@ const visitTypeLabel = (value: string) =>
                         <li
                             v-for="row in work.claims.data"
                             :key="row.publicId"
-                            class="grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_6.5rem_7rem_2.75rem] items-center gap-3 rounded-[14px] px-2"
+                            class="grid min-h-14 grid-cols-[2.75rem_minmax(0,1fr)_6.5rem_7rem_2.75rem] items-center gap-3 rounded-[14px] px-2 py-1.5"
                             :class="
                                 work.selected?.publicId === row.publicId
                                     ? 'bg-muted shadow-[inset_3px_0_0_#c2185b]'
@@ -1978,7 +1981,7 @@ const visitTypeLabel = (value: string) =>
                                     >{{ row.patientName }}</span
                                 >
                                 <span
-                                    class="block truncate text-xs text-muted-foreground"
+                                    class="line-clamp-2 block text-xs text-muted-foreground"
                                     :title="claimMeta(row)"
                                     >{{ claimMeta(row) }}</span
                                 >
@@ -2051,7 +2054,7 @@ const visitTypeLabel = (value: string) =>
         <aside
             v-if="invoiceMode && focusedRow"
             aria-label="Invoice details"
-            class="flex flex-col gap-3.5 xl:col-span-1! xl:col-start-3!"
+            class="flex flex-col gap-3.5 max-xl:hidden xl:col-span-1! xl:col-start-3!"
         >
             <section
                 class="space-y-3 rounded-[26px] bg-card p-[18px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
@@ -2119,7 +2122,9 @@ const visitTypeLabel = (value: string) =>
                     </Button>
                     <Button
                         type="button"
-                        variant="secondary"
+                        :variant="
+                            selectedRows.length > 0 ? 'secondary' : 'default'
+                        "
                         class="min-h-11 rounded-full"
                         @click="createClaim(focusedRow.allocationId)"
                     >
