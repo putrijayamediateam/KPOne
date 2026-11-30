@@ -166,12 +166,12 @@ watch(
 );
 </script>
 <template>
-    <details class="min-w-0 rounded-[10px] border border-border bg-card p-3.5">
+    <details class="min-w-0 rounded-[22px] bg-card-quiet p-[18px]">
         <summary class="min-h-11 cursor-pointer py-3 font-medium">
             Split lots and exceptions
         </summary>
         <ul
-            class="mb-3 flex flex-col gap-1 rounded-[10px] bg-card-quiet p-3 text-[13px] text-muted-foreground"
+            class="mb-3 flex flex-col gap-1 rounded-[18px] bg-card p-3 text-[13px] text-muted-foreground"
             data-testid="receiving-rules"
         >
             <li class="flex gap-2">
@@ -226,7 +226,7 @@ watch(
                 v-for="(line, index) in form.lines"
                 :id="`receiving-line-${line.line_public_id}`"
                 :key="line.line_public_id"
-                class="min-w-0 space-y-3 rounded-[10px] bg-card-quiet p-3.5"
+                class="min-w-0 space-y-3 rounded-[18px] bg-card p-3.5 shadow-card ring-1 ring-foreground/[0.04]"
                 :class="{
                     'border-2 border-primary':
                         scannedLine === line.line_public_id,
@@ -281,7 +281,7 @@ watch(
                     <div
                         v-for="(entry, number) in line.lots"
                         :key="number"
-                        class="grid min-w-0 gap-2.5 rounded-[10px] bg-card p-3 sm:grid-cols-2 2xl:grid-cols-3"
+                        class="grid min-w-0 gap-2.5 rounded-[18px] bg-card-quiet p-3 sm:grid-cols-2 2xl:grid-cols-3"
                     >
                         <p
                             class="text-[12.5px] font-semibold text-muted-foreground sm:col-span-2 2xl:col-span-3"

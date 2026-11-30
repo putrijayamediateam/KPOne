@@ -1225,7 +1225,7 @@ const saveReorder = () =>
                         <fieldset
                             v-for="line in row.lines"
                             :key="line.publicId"
-                            class="grid items-start gap-2 rounded-lg border p-2 sm:grid-cols-2"
+                            class="grid items-start gap-2 rounded-[18px] bg-card-quiet p-3.5 sm:grid-cols-2 xl:grid-cols-4"
                         >
                             <legend class="px-1 text-[13px] font-semibold">
                                 {{ line.sku }} · {{ line.receivedQuantity }}/{{
