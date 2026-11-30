@@ -90,8 +90,8 @@ const turnPage = (page: number) =>
             <template #head>
                 <tr>
                     <th scope="col">Patient / Visit</th>
-                    <th scope="col">Invoice</th>
-                    <th scope="col">Branch</th>
+                    <th scope="col" data-priority="low">Invoice</th>
+                    <th scope="col" data-priority="low">Branch</th>
                     <template v-if="panel">
                         <th scope="col" class="text-right">Responsibility</th>
                         <th scope="col">Requested</th>
