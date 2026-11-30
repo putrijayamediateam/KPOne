@@ -128,11 +128,16 @@ test('dates use the branch time zone and leave slots are compared in branch-loca
     );
 });
 
-test('HR demo port: the rules are a footnote under the branch column, the month figures are one table that scrolls sideways on a phone, and a missing minimum links to the roster tab', () => {
+test('HR demo port: the rules are a footnote under the branch column, the month figures never scroll sideways (a full table when it fits, label/value cards when narrow), and a missing minimum links to the roster tab', () => {
     assert.match(page, /data-test="rules-note"/);
     assert.match(page, /Minimums apply to every day/);
-    assert.match(page, /overflow-x-auto/);
-    assert.match(page, /min-w-\[640px\]/);
+    // Owner rule 30 Nov: no table scrolls sideways at 1366 px. The section is a container; below 760 px of its own width
+    // the figures are label/value cards.
+    assert.doesNotMatch(page, /overflow-x-auto|min-w-\[640px\]|scroll-hint/);
+    assert.match(page, /@container/);
+    assert.match(page, /@min-\[760px\]:hidden/);
+    assert.match(page, /@min-\[760px\]:block/);
+    assert.match(page, /data-test="month-cards"/);
     assert.match(page, /xl:grid-cols-\[300px_minmax\(0,1fr\)_320px\]/);
     assert.match(page, /\/hr\/roster\?tab=minimums&branch=\$\{branch\.id\}/);
     assert.match(page, /v-if="dashboard\.can\.roster"/);
