@@ -28,6 +28,7 @@ type Snapshot = {
     patient: Source['patient'];
     visit: string;
     pages: { text: string; heading: boolean }[][];
+    productionApproved?: boolean;
     number: string;
 };
 const props = defineProps<{
