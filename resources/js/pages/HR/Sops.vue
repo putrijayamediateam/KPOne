@@ -688,8 +688,7 @@ const percent = (done: number, all: number) =>
                                             : 'text-transparent ring-[1.5px] ring-[#c7c7cc]'
                                     "
                                     >✓</span
-                                ><span class="flex-1">{{ r.label }}</span
-                                ><span class="text-xs text-[#86868b]">—</span>
+                                ><span class="flex-1">{{ r.label }}</span>
                             </button>
                             <InputError :message="errors.roles" />
                         </fieldset>
