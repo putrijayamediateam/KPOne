@@ -9,6 +9,8 @@ import type { DirectorHome } from '@/components/spaces/DirectorDashboard.vue';
 import MeHome from '@/components/spaces/MeHome.vue';
 import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
+import type { SupervisorHome } from '@/components/spaces/SupervisorCards.vue';
+import SupervisorCards from '@/components/spaces/SupervisorCards.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
@@ -62,6 +64,7 @@ const props = defineProps<{
         cashYesterday: { status: string; text: string; href: string } | null;
     } | null;
     directorHome: DirectorHome | null;
+    supervisorHome: SupervisorHome | null;
     hrHome: {
         branchName: string;
         roster: {
@@ -511,6 +514,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'storeHome',
     'hrHome',
     'directorHome',
+    'supervisorHome',
     'totalsHome',
     'billsHome',
     'desk',
@@ -636,6 +640,15 @@ const greetingText = computed(() =>
                     </li>
                 </ul>
 
+                <SupervisorCards
+                    v-if="supervisorHome"
+                    :home="supervisorHome"
+                    :desk="desk"
+                    :branch-today="branchToday"
+                    :branch-watch="branchWatch"
+                    :branch-money="branchMoney"
+                />
+
                 <NextThings :next="next" />
 
                 <section
@@ -688,74 +701,82 @@ const greetingText = computed(() =>
                     </ul>
                 </section>
 
-                <section
-                    v-if="branchTiles.length"
-                    class="space-card shadow-card"
-                    aria-labelledby="day-branch"
-                    data-test="day-branch-today"
-                >
-                    <h2 id="day-branch">{{ branchToday?.branchName }} today</h2>
-                    <ul class="space-tiles is-fill">
-                        <li v-for="t in branchTiles" :key="t.key">
-                            <component
-                                :is="t.href ? Link : 'div'"
-                                :href="t.href ?? undefined"
-                                class="space-tile"
-                            >
-                                <strong :class="{ 'is-word': t.word }">{{
-                                    t.value
-                                }}</strong>
-                                <span class="space-muted">{{ t.label }}</span>
-                                <span v-if="t.note" class="space-muted">{{
-                                    t.note
-                                }}</span>
-                            </component>
-                        </li>
-                    </ul>
-                </section>
+                <template v-if="!supervisorHome">
+                    <section
+                        v-if="branchTiles.length"
+                        class="space-card shadow-card"
+                        aria-labelledby="day-branch"
+                        data-test="day-branch-today"
+                    >
+                        <h2 id="day-branch">
+                            {{ branchToday?.branchName }} today
+                        </h2>
+                        <ul class="space-tiles is-fill">
+                            <li v-for="t in branchTiles" :key="t.key">
+                                <component
+                                    :is="t.href ? Link : 'div'"
+                                    :href="t.href ?? undefined"
+                                    class="space-tile"
+                                >
+                                    <strong :class="{ 'is-word': t.word }">{{
+                                        t.value
+                                    }}</strong>
+                                    <span class="space-muted">{{
+                                        t.label
+                                    }}</span>
+                                    <span v-if="t.note" class="space-muted">{{
+                                        t.note
+                                    }}</span>
+                                </component>
+                            </li>
+                        </ul>
+                    </section>
+                </template>
             </template>
 
-            <section
-                v-if="desk"
-                class="space-card shadow-card"
-                aria-labelledby="day-desk"
-                data-test="day-desk"
-            >
-                <h2 id="day-desk">Approvals on your desk</h2>
-                <p class="space-muted mb-4">
-                    {{ desk.total }} waiting for your decision. You never decide
-                    something you recorded yourself.
-                </p>
-                <ul class="space-list">
-                    <li v-for="s in desk.sources" :key="s.label">
-                        <Link :href="s.href" class="space-row">
-                            <span class="space-row-text">
-                                <span class="space-row-main">{{
-                                    s.label
-                                }}</span>
-                                <span class="space-row-sub"
-                                    >{{ s.area
-                                    }}<template v-if="s.oldest">
-                                        · {{ s.oldest }}</template
-                                    ></span
-                                >
-                            </span>
-                            <span class="font-medium tabular-nums">{{
-                                s.count
-                            }}</span>
-                            <ChevronRight
-                                class="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                        </Link>
-                    </li>
-                </ul>
-                <Link
-                    href="/approvals"
-                    class="mt-2 inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:h-9"
-                    >Open Approvals &amp; tasks</Link
+            <template v-if="!supervisorHome">
+                <section
+                    v-if="desk"
+                    class="space-card shadow-card"
+                    aria-labelledby="day-desk"
+                    data-test="day-desk"
                 >
-            </section>
+                    <h2 id="day-desk">Approvals on your desk</h2>
+                    <p class="space-muted mb-4">
+                        {{ desk.total }} waiting for your decision. You never
+                        decide something you recorded yourself.
+                    </p>
+                    <ul class="space-list">
+                        <li v-for="s in desk.sources" :key="s.label">
+                            <Link :href="s.href" class="space-row">
+                                <span class="space-row-text">
+                                    <span class="space-row-main">{{
+                                        s.label
+                                    }}</span>
+                                    <span class="space-row-sub"
+                                        >{{ s.area
+                                        }}<template v-if="s.oldest">
+                                            · {{ s.oldest }}</template
+                                        ></span
+                                    >
+                                </span>
+                                <span class="font-medium tabular-nums">{{
+                                    s.count
+                                }}</span>
+                                <ChevronRight
+                                    class="size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                            </Link>
+                        </li>
+                    </ul>
+                    <Link
+                        href="/approvals"
+                        class="mt-2 inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:h-9"
+                        >Open Approvals &amp; tasks</Link
+                    >
+                </section>
+            </template>
 
             <template v-if="!directorHome">
                 <section
@@ -1224,68 +1245,75 @@ const greetingText = computed(() =>
                     </ul>
                 </section>
 
-                <section
-                    v-if="moneyRows.length"
-                    class="space-card shadow-card"
-                    aria-labelledby="day-money"
-                    data-test="day-branch-money"
-                >
-                    <h2 id="day-money">
-                        {{ branchToday?.branchName ?? 'Branch' }} money and
-                        stock
-                    </h2>
-                    <ul class="space-list">
-                        <li v-for="r in moneyRows" :key="r.key">
-                            <Link :href="r.href" class="space-row">
-                                <span class="space-row-text">
-                                    <span class="space-row-main">{{
-                                        r.label
-                                    }}</span>
-                                    <span v-if="r.note" class="space-row-sub">{{
-                                        r.note
-                                    }}</span>
-                                </span>
-                                <span
-                                    class="font-medium tabular-nums"
-                                    :class="
-                                        r.tone === 'amber'
-                                            ? 'text-warning-strong'
-                                            : ''
-                                    "
-                                    >{{ r.value }}</span
-                                >
-                                <ChevronRight
-                                    class="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                            </Link>
-                        </li>
-                    </ul>
-                </section>
+                <template v-if="!supervisorHome">
+                    <section
+                        v-if="moneyRows.length"
+                        class="space-card shadow-card"
+                        aria-labelledby="day-money"
+                        data-test="day-branch-money"
+                    >
+                        <h2 id="day-money">
+                            {{ branchToday?.branchName ?? 'Branch' }} money and
+                            stock
+                        </h2>
+                        <ul class="space-list">
+                            <li v-for="r in moneyRows" :key="r.key">
+                                <Link :href="r.href" class="space-row">
+                                    <span class="space-row-text">
+                                        <span class="space-row-main">{{
+                                            r.label
+                                        }}</span>
+                                        <span
+                                            v-if="r.note"
+                                            class="space-row-sub"
+                                            >{{ r.note }}</span
+                                        >
+                                    </span>
+                                    <span
+                                        class="font-medium tabular-nums"
+                                        :class="
+                                            r.tone === 'amber'
+                                                ? 'text-warning-strong'
+                                                : ''
+                                        "
+                                        >{{ r.value }}</span
+                                    >
+                                    <ChevronRight
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </li>
+                        </ul>
+                    </section>
+                </template>
 
-                <section
-                    v-if="watchRows.length"
-                    class="space-card shadow-card"
-                    aria-labelledby="day-watch"
-                    data-test="day-branch-watch"
-                >
-                    <h2 id="day-watch">Branch watch</h2>
-                    <ul class="space-list">
-                        <li v-for="r in watchRows" :key="r.key">
-                            <Link :href="r.href" class="space-row">
-                                <span>{{ r.label }}</span>
-                                <span class="flex items-center gap-3">
-                                    <span class="font-medium tabular-nums">{{
-                                        r.count
-                                    }}</span>
-                                    <span class="text-sm text-link">{{
-                                        r.action
-                                    }}</span>
-                                </span>
-                            </Link>
-                        </li>
-                    </ul>
-                </section>
+                <template v-if="!supervisorHome">
+                    <section
+                        v-if="watchRows.length"
+                        class="space-card shadow-card"
+                        aria-labelledby="day-watch"
+                        data-test="day-branch-watch"
+                    >
+                        <h2 id="day-watch">Branch watch</h2>
+                        <ul class="space-list">
+                            <li v-for="r in watchRows" :key="r.key">
+                                <Link :href="r.href" class="space-row">
+                                    <span>{{ r.label }}</span>
+                                    <span class="flex items-center gap-3">
+                                        <span
+                                            class="font-medium tabular-nums"
+                                            >{{ r.count }}</span
+                                        >
+                                        <span class="text-sm text-link">{{
+                                            r.action
+                                        }}</span>
+                                    </span>
+                                </Link>
+                            </li>
+                        </ul>
+                    </section>
+                </template>
 
                 <MeHome
                     v-if="today.ring || today.week"

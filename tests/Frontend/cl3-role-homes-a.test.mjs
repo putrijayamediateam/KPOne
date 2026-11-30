@@ -20,7 +20,7 @@ test('the approvals desk only links to the desk of each source and decides nothi
     assert.match(page, /Approvals on your desk/);
     assert.match(
         page,
-        /You never decide[\s\S]*?something you recorded yourself/,
+        /You\s+never\s+decide\s+something\s+you\s+recorded\s+yourself/,
     );
     const desk = page.slice(
         page.indexOf('id="day-desk"'),
