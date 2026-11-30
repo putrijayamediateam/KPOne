@@ -4,7 +4,7 @@ import { computed } from 'vue';
 
 // Clean Look CA Supervisor home: the demo's layout (approvals ring, "<branch> today" tiles, Branch watch, branch money). Every figure is
 // one the page already carries behind its own permission; a block the server did not send is simply not drawn.
-export type SupervisorHome = { branchName: string };
+export type SupervisorHome = { branchName: string; approvals?: boolean };
 
 type Desk = {
     total: number;

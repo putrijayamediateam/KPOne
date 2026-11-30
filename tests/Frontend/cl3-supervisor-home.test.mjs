@@ -30,7 +30,10 @@ test('the approvals card sits beside the hero, links only and decides nothing', 
         desk,
         /<button|router\.(post|put|patch|delete)|useForm/,
     );
-    assert.match(day, /<SupervisorDesk\s+v-if="supervisorHome && desk"/);
+    assert.match(
+        day,
+        /<SupervisorDesk\s+v-if="\s*supervisorHome\s+&&\s+supervisorHome\.approvals\s+!==\s+false\s+&&\s+desk\s*"/,
+    );
 });
 
 test('My day swaps the generic branch cards for the supervisor cards and decides nothing there', () => {

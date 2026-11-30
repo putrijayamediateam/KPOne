@@ -689,7 +689,14 @@ const greetingText = computed(() =>
                     </nav>
                 </section>
 
-                <SupervisorDesk v-if="supervisorHome && desk" :desk="desk" />
+                <SupervisorDesk
+                    v-if="
+                        supervisorHome &&
+                        supervisorHome.approvals !== false &&
+                        desk
+                    "
+                    :desk="desk"
+                />
 
                 <MyRoutine :routine="routine" class="day-routine" />
 
@@ -709,7 +716,7 @@ const greetingText = computed(() =>
                 <SupervisorCards
                     v-if="supervisorHome"
                     :home="supervisorHome"
-                    :desk="desk"
+                    :desk="supervisorHome.approvals === false ? null : desk"
                     :branch-today="branchToday"
                     :branch-watch="branchWatch"
                     :branch-money="branchMoney"
