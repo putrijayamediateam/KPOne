@@ -810,8 +810,9 @@ const railStatus = computed(() =>
                                                         <template v-else>
                                                             <span
                                                                 aria-hidden="true"
-                                                                class="text-muted-foreground"
-                                                                >—</span
+                                                                class="text-xs text-muted-foreground"
+                                                                >Not
+                                                                required</span
                                                             >
                                                             <span
                                                                 class="sr-only"
