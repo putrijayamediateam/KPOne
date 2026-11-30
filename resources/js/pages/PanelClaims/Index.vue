@@ -262,6 +262,7 @@ const filtersActive = computed(() =>
     ].some((value) => value !== ''),
 );
 
+const showFilters = ref(false);
 const selected = ref<Record<string, EligibleRow>>({});
 type ClaimRow = Props['work']['claims']['data'][number];
 const packSelected = ref<Record<string, ClaimRow>>({});
@@ -1047,7 +1048,26 @@ const visitTypeLabel = (value: string) =>
                 </ul>
             </section>
 
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    variant="secondary"
+                    class="min-h-11 rounded-full lg:min-h-9"
+                    :aria-expanded="showFilters"
+                    aria-controls="claims-filters"
+                    @click="showFilters = !showFilters"
+                >
+                    {{ showFilters ? 'Hide filters' : 'Filters' }}
+                </Button>
+                <span
+                    v-if="filtersActive && !showFilters"
+                    class="text-[12.5px] text-muted-foreground"
+                    >Filters applied</span
+                >
+            </div>
             <form
+                v-show="showFilters"
+                id="claims-filters"
                 class="flex flex-wrap items-end gap-3"
                 @submit.prevent="
                     go({ claims_page: null, allocations_page: null })
