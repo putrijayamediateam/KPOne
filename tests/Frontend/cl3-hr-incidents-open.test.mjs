@@ -24,10 +24,11 @@ test('the open report is read only: every action stays on the report page, one p
         panel,
         /router\.|useForm|\.post\(|@submit|<form|<Input|<Textarea/,
     );
-    assert.match(panel, /`\/hr\/incidents\/\$\{report\.id\}`/);
-    assert.match(panel, />Open the full report</);
-    // One filled button on the page ("Report an incident"); the link to the full report is outline.
-    assert.match(panel, /<Button as-child variant="outline"/);
+    // Demo port: the link to the full report is in the page's Status card (right column), a grey pill beside the one filled
+    // "Report an incident" button.
+    assert.match(page, /`\/hr\/incidents\/\$\{incidents\.open\.id\}`/);
+    assert.match(page, />Open the full report</);
+    assert.match(page, /:class="ghost"/);
     assert.match(page, /data-test="incident-new"/);
 });
 
