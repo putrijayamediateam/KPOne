@@ -109,11 +109,11 @@ onMounted(() => {
         v-if="total > 1"
         ref="strip"
         aria-label="Reports"
-        class="kp-left flex min-h-0 w-full min-w-0 flex-none flex-row items-center gap-1 overflow-auto rounded-[26px] bg-card px-3 py-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+        class="kp-left flex min-h-0 w-full min-w-0 flex-none flex-row items-center gap-1 overflow-auto rounded-[26px] bg-card px-3 py-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] min-[1760px]:w-60 min-[1760px]:flex-col min-[1760px]:items-stretch min-[1760px]:gap-0.5 min-[1760px]:px-3 min-[1760px]:py-4"
     >
         <template v-for="group in groups" :key="group.title">
             <span
-                class="hidden px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground"
+                class="hidden px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground min-[1760px]:block"
                 >{{ group.title }}</span
             >
             <Link

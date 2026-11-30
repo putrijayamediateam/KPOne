@@ -51,6 +51,7 @@ type Payload = {
     result: Result | null;
 };
 const props = defineProps<Payload>();
+defineOptions({ layout: { wide: true } });
 const page = usePage();
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const draft = ref(clone(props.filters));
@@ -626,7 +627,9 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 `${branch.name} · ${branch.timezone}`
             }}</span>
         </header>
-        <div class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 lg:px-5">
+        <div
+            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 min-[1760px]:flex-row min-[1760px]:items-start lg:px-5"
+        >
             <ReportNav />
             <div class="flex min-w-0 flex-1 flex-col gap-3.5">
                 <section
@@ -1443,7 +1446,9 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     automatically.
                 </p>
             </div>
-            <aside class="kp-right flex min-w-0 flex-none flex-col gap-3.5">
+            <aside
+                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 min-[1760px]:w-[300px]"
+            >
                 <details
                     class="rounded-[26px] bg-card px-[18px] py-4 text-[13px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     data-testid="report-basis"
