@@ -14,10 +14,7 @@ test('the board status chips use tokens: neutral waiting, warning On Hold, accen
         board,
         /held: 'border-warning\/25 bg-warning\/10 text-warning-strong'/,
     );
-    assert.match(
-        board,
-        /serving: 'border-info\/25 bg-info-wash text-info'/,
-    );
+    assert.match(board, /serving: 'border-info\/25 bg-info-wash text-info'/);
 
     for (const tone of ['neutral', 'cancelled', 'removed']) {
         assert.match(
@@ -28,22 +25,22 @@ test('the board status chips use tokens: neutral waiting, warning On Hold, accen
 
     assert.match(
         board,
-        /class="inline-flex rounded-md border px-2 py-0\.5 text-\[11px\] font-normal"\s*:class="statusClass\(row\.statusTone\)"/,
+        /class="inline-flex rounded-md border px-2 py-0\.5 text-xs font-normal"\s*:class="statusClass\(row\.statusTone\)"/,
     );
 });
 
 test('Urgent is the danger tone on the board and the consultation page; Returned is neutral', () => {
     assert.match(
         board,
-        /border-destructive\/25 bg-destructive\/10 px-2 py-0\.5 text-\[11px\] font-normal text-destructive"\s*>Urgent</,
+        /border-destructive\/25 bg-destructive\/10 px-2 py-0\.5 text-xs font-normal text-destructive"\s*>Urgent</,
     );
     assert.match(
         board,
-        /border border-border bg-muted px-2 py-0\.5 text-\[11px\] font-normal text-foreground"\s*>Returned</,
+        /border border-border bg-muted px-2 py-0\.5 text-xs font-normal text-foreground"\s*>Returned</,
     );
     assert.match(
         show,
-        /border border-destructive\/25 bg-destructive\/10 px-2 py-1 text-xs font-medium text-destructive"\s*>Urgent</,
+        /rounded-full bg-white px-2\.5 py-0\.5 text-destructive"\s*>Urgent</,
     );
 });
 

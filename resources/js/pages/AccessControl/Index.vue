@@ -14,7 +14,9 @@ import { formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'User Access Management', href: '/access-control' }],
+        breadcrumbs: [
+            { title: 'User Access Management', href: '/access-control' },
+        ],
     },
 });
 const props = defineProps<{
@@ -386,9 +388,7 @@ const groups = computed(() => {
                                 role="region"
                                 aria-label="Role permission matrix"
                             >
-                                <table
-                                    class="w-full min-w-max border-collapse text-left"
-                                >
+                                <table class="w-full border-collapse text-left">
                                     <thead class="sticky top-0 z-10 bg-card">
                                         <tr>
                                             <th
@@ -441,7 +441,7 @@ const groups = computed(() => {
                                                     class="px-4 py-2 font-mono text-[13px] font-normal text-foreground sm:px-5"
                                                 >
                                                     <span
-                                                        class="block w-36 [overflow-wrap:anywhere] sm:w-auto sm:min-w-60"
+                                                        class="block w-28 [overflow-wrap:anywhere] sm:w-auto sm:min-w-60"
                                                         >{{ name }}</span
                                                     >
                                                 </th>

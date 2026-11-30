@@ -7,15 +7,15 @@ const visit = read('resources/js/components/billing/BillingWorkspace.vue');
 const invoice = read('resources/js/pages/Billing/Invoice.vue');
 const history = read('resources/js/pages/Visits/History.vue');
 
-test('visit Billing at 390: patient name, then Due now and Payment method, then Bill to and the notes (order classes)', () => {
+test('visit Billing at 390: patient name, then the invoice lines, then Due now and Payment method, then Bill to and the notes (order classes)', () => {
     assert.match(visit, /data-testid="billing-patient-phone"/);
-    assert.match(visit, /max-lg:order-1[^"]*max-lg:flex-col/);
+    assert.match(visit, /max-lg:order-2[^"]*max-lg:flex-col/);
     assert.match(
         visit,
         /max-lg:-order-2"\s+data-testid="billing-due-now-hero"/,
     );
     assert.match(visit, /bg-card-quiet p-3 max-lg:-order-1/);
-    assert.match(visit, /gap-3 max-lg:order-2"/);
+    assert.match(visit, /gap-3 max-lg:order-3"/);
 });
 
 test('the chosen payment method has a clear selected look and keeps its handler', () => {

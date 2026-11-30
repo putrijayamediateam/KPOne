@@ -256,21 +256,32 @@ const presetEmptyDescription = computed(() =>
                         },
                     ]"
                     :key="item.key"
-                    class="flex items-baseline gap-2 rounded-[14px] border bg-card px-4 py-3"
+                    class="flex items-baseline gap-2 rounded-[14px] px-4 py-3"
+                    :class="
+                        item.key === 'all'
+                            ? 'bg-gradient-to-r from-[#007aff] to-[#0a84ff] text-white'
+                            : 'bg-card shadow-card'
+                    "
                 >
                     <span class="text-xl font-semibold tabular-nums">{{
                         item.value
                     }}</span>
-                    <span class="text-[13px] text-muted-foreground">{{
-                        item.label
-                    }}</span>
+                    <span
+                        class="text-[13px]"
+                        :class="
+                            item.key === 'all'
+                                ? 'text-white/90'
+                                : 'text-muted-foreground'
+                        "
+                        >{{ item.label }}</span
+                    >
                 </li>
             </ul>
             <div
                 class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_360px]"
             >
                 <section
-                    class="min-w-0 space-y-4 rounded-[14px] border bg-card p-4 md:p-5"
+                    class="min-w-0 space-y-4 rounded-[14px] bg-card p-4 shadow-card md:p-5"
                 >
                     <div>
                         <h2 class="text-[17px] font-semibold">
@@ -588,7 +599,7 @@ const presetEmptyDescription = computed(() =>
                 <aside class="space-y-4">
                     <section
                         :class="showAdd ? '' : 'hidden xl:block'"
-                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        class="rounded-[14px] bg-card p-4 shadow-card md:p-5"
                         aria-labelledby="add-diagnosis-title"
                     >
                         <h2
@@ -672,7 +683,7 @@ const presetEmptyDescription = computed(() =>
                     </section>
                     <section
                         v-if="selected"
-                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        class="rounded-[14px] bg-card p-4 shadow-card md:p-5"
                         aria-labelledby="selected-diagnosis-title"
                     >
                         <h2
@@ -747,7 +758,9 @@ const presetEmptyDescription = computed(() =>
                             </div>
                         </form>
                     </section>
-                    <section class="rounded-[14px] border bg-card p-4 md:p-5">
+                    <section
+                        class="rounded-[14px] bg-card p-4 shadow-card md:p-5"
+                    >
                         <div>
                             <h2 class="text-[17px] font-semibold">
                                 Clinical modules

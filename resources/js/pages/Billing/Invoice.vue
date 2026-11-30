@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { FileText, UserRound } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { FileText, UserRound, X } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import ForeignPatientNote from '@/components/billing/ForeignPatientNote.vue';
 import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
@@ -18,6 +18,14 @@ import { myr } from '@/types/billing';
 import type { CompletedInvoicePage } from '@/types/completedInvoice';
 
 const props = defineProps<{ invoice: CompletedInvoicePage }>();
+// Dialog behaviour: Escape closes back to where the invoice was opened from.
+const closeOnEscape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+        router.visit(props.invoice.links.back);
+    }
+};
+onMounted(() => window.addEventListener('keydown', closeOnEscape));
+onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
 const tab = ref('all');
 // BIL-5: billing prints are recorded; the old print address only redirects to Issued copies (BIL-14).
 const billingPrint = /\/billing\/[^/]+\/(?:receipts\/[^/]+\/)?print$/;
@@ -103,14 +111,24 @@ const totals = computed(() => {
     <Head
         :title="`Invoice ${invoice.financial?.invoiceNumber ?? invoice.visit.visitNumber}`"
     />
+    <!-- Clean Look port (demo InvoiceView): a dialog-style card over a dimmed page; Escape and the X go back. -->
+    <div aria-hidden="true" class="fixed inset-0 z-20 bg-black/30"></div>
     <main
-        class="invoice-workspace flex flex-1 flex-col text-sm"
+        role="dialog"
+        aria-modal="true"
+        class="invoice-workspace relative z-30 mx-auto my-10 flex max-h-[calc(100vh-72px)] w-[min(1180px,calc(100%-32px))] flex-col overflow-y-auto rounded-[20px] border border-white/65 bg-card/95 text-sm shadow-[0_24px_64px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-xl max-sm:rounded-b-none"
         data-testid="completed-invoice"
     >
         <!-- CL3 (demo InvoiceView): back link above; title and subline; the page's actions on the right. -->
         <header class="flex flex-col gap-2 px-4 pt-4 pb-2 sm:px-6 lg:px-8">
-            <div class="flex">
+            <div class="flex items-center gap-2">
                 <BackLink :href="invoice.links.back" label="Registration" />
+                <Link
+                    :href="invoice.links.back"
+                    aria-label="Close"
+                    class="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-muted/70 max-lg:size-11"
+                    ><X class="size-4"
+                /></Link>
             </div>
             <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <h1

@@ -16,6 +16,8 @@ import InputError from '@/components/InputError.vue';
 import PatientBoard from '@/components/patient-board/PatientBoard.vue';
 import VisitCancellationDialog from '@/components/patient-board/VisitCancellationDialog.vue';
 import CallNextControl from '@/components/queue/CallNextControl.vue';
+import HelpfulInfoPanel from '@/components/queue/HelpfulInfoPanel.vue';
+import MyQueueMetrics from '@/components/queue/MyQueueMetrics.vue';
 import QueueCallDialog from '@/components/queue/QueueCallDialog.vue';
 import QueueRowDetailsDialog from '@/components/queue/QueueRowDetailsDialog.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
@@ -142,6 +144,33 @@ const tabs = computed<
     },
 ]);
 const live = ref(props.snapshot);
+// Demo MyQueue (own scope only): metric tiles and the "Helpful information" aside. Display only.
+const myQueueMetrics = computed(() =>
+    tabs.value
+        .filter((tab) => tab.value !== 'all')
+        .map((tab) => ({
+            value: tab.value,
+            label: tab.label,
+            count: tab.count ?? 0,
+        })),
+);
+const helpfulInfoProps = computed(() => ({
+    tabLabel:
+        tabs.value.find((tab) => tab.value === activeTab.value)?.label ?? '',
+    note: tabNotes[activeTab.value] ?? '',
+    glance: myQueueMetrics.value,
+    related: headerLinks.value,
+    tip: 'Red zone patients come first. Back from treatment means the MA has recorded the procedure; read it before completing.',
+}));
+const tabNotes: Record<string, string> = {
+    all: 'Everything active at this branch: waiting, serving and held. Urgent first, then by arrival. Live, refreshes every 3 seconds.',
+    waiting:
+        'Urgent first, then by arrival. Today before carry-over. Live, refreshes every 3 seconds.',
+    serving: 'Patients currently with a doctor, newest calls first.',
+    held: 'A doctor may hold at most three consultations; a patient held over 30 minutes is flagged.',
+    removed:
+        'Completed today. When your medicine checks wait, this tab shows a pill such as "1 to check".',
+};
 const headerLinks = computed(() => {
     const permissions = usePage().props.auth.permissions as string[];
 
@@ -803,50 +832,70 @@ onBeforeUnmount(() => {
             "
             :branch-id="live.branch.id"
         />
-        <div
-            v-if="roomChoice"
-            class="flex flex-wrap items-center gap-2 rounded-xl border px-4 py-3 text-[13px] shadow-card"
-            :class="
-                roomChoice.currentRoomId === null
-                    ? 'border-warning/25 bg-warning/10 text-warning-strong'
-                    : 'bg-card'
-            "
-            data-testid="doctor-room-choice"
-        >
-            <span id="doctor-room-label" class="font-medium"
-                >My room today</span
-            >
-            <OperationalSelect
-                :model-value="roomChoice.currentRoomId ?? ''"
-                label="My room today"
-                labelledby="doctor-room-label"
-                :options="roomOptions"
-                :disabled="roomSaving || roomChoice.rooms.length === 0"
-                trigger-class="h-8 w-48"
-                @update:model-value="chooseRoom"
-            />
-            <span
-                v-if="roomChoice.rooms.length === 0"
-                class="text-xs text-muted-foreground"
-                >No consultation rooms are set up for this branch yet. Ask a
-                supervisor to add them in Waiting-room Display.</span
-            >
-            <span v-else-if="roomChoice.currentRoomId === null" class="text-xs"
-                >Choose your room before calling. Call In stays blocked until
-                you do, so the TV can tell patients where to go.</span
-            >
-            <span v-else class="text-xs text-muted-foreground"
-                >The TV shows this room when you call a patient in.</span
-            >
-            <InputError :message="roomError" />
-        </div>
-        <!-- BIL-30 (Daniel): below the room picker, one calm line. -->
-        <MySalesTarget v-if="mySalesTarget" :target="mySalesTarget" />
         <!-- Clean Look (Stage 3): the board card on the left, the Call next card on the right (demo QueueBoard). -->
-        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+        <div
+            class="flex flex-col gap-4 2xl:flex-row 2xl:items-start"
+            :class="
+                live.scope === 'own'
+                    ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start 2xl:grid-cols-[minmax(0,1fr)_330px]'
+                    : ''
+            "
+        >
+            <MyQueueMetrics
+                class="xl:col-start-1"
+                v-if="live.scope === 'own'"
+                :metrics="myQueueMetrics"
+                :active="activeTab"
+                @select="selectOperationalTab($event)"
+            />
+            <div
+                v-if="roomChoice"
+                class="flex flex-wrap items-center gap-2 rounded-xl border px-4 py-3 text-[13px] shadow-card xl:col-start-1"
+                :class="
+                    roomChoice.currentRoomId === null
+                        ? 'border-warning/25 bg-warning/10 text-warning-strong'
+                        : 'bg-card'
+                "
+                data-testid="doctor-room-choice"
+            >
+                <span id="doctor-room-label" class="font-medium"
+                    >My room today</span
+                >
+                <OperationalSelect
+                    :model-value="roomChoice.currentRoomId ?? ''"
+                    label="My room today"
+                    labelledby="doctor-room-label"
+                    :options="roomOptions"
+                    :disabled="roomSaving || roomChoice.rooms.length === 0"
+                    trigger-class="h-8 w-48"
+                    @update:model-value="chooseRoom"
+                />
+                <span
+                    v-if="roomChoice.rooms.length === 0"
+                    class="text-xs text-muted-foreground"
+                    >No consultation rooms are set up for this branch yet. Ask a
+                    supervisor to add them in Waiting-room Display.</span
+                >
+                <span
+                    v-else-if="roomChoice.currentRoomId === null"
+                    class="text-xs"
+                    >Choose your room before calling. Call In stays blocked
+                    until you do, so the TV can tell patients where to go.</span
+                >
+                <span v-else class="text-xs text-muted-foreground"
+                    >The TV shows this room when you call a patient in.</span
+                >
+                <InputError :message="roomError" />
+            </div>
+            <!-- BIL-30 (Daniel): below the room picker, one calm line. -->
+            <MySalesTarget
+                class="xl:col-start-1"
+                v-if="mySalesTarget"
+                :target="mySalesTarget"
+            />
             <div
                 id="queue-board-card"
-                class="flex min-w-0 flex-col gap-3 overflow-hidden rounded-[14px] border bg-card pt-3 shadow-card 2xl:flex-1"
+                class="flex min-w-0 flex-col gap-3 overflow-hidden rounded-[14px] border bg-card pt-3 shadow-card xl:col-start-1 2xl:flex-1"
             >
                 <!-- DD-30: on phones the live line sits under the tab strip, which keeps scrolling at full width. -->
                 <div class="px-4">
@@ -957,6 +1006,7 @@ onBeforeUnmount(() => {
                         :branch-id="live.branch.id"
                         from="queue"
                         :rows="boardRows"
+                        :compact="live.scope === 'own'"
                         :busy-key="busyKey"
                         @call="requestCall"
                         @recall="recall"
@@ -1049,12 +1099,22 @@ onBeforeUnmount(() => {
                 </section>
             </div>
 
+            <HelpfulInfoPanel
+                v-if="live.scope === 'own'"
+                class="order-last flex xl:hidden"
+                v-bind="helpfulInfoProps"
+            />
             <aside
-                v-if="live.scope === 'branch' || live.callNext"
-                class="order-first flex flex-col gap-4 2xl:order-last 2xl:w-[330px] 2xl:shrink-0"
+                v-if="
+                    live.scope === 'branch' ||
+                    live.callNext ||
+                    live.scope === 'own'
+                "
+                class="order-first flex flex-col gap-4 xl:order-none xl:col-start-2 xl:row-span-3 xl:row-start-1 2xl:order-last 2xl:w-[330px] 2xl:shrink-0"
                 aria-label="Call next"
             >
                 <div
+                    v-if="live.scope === 'branch' || live.callNext"
                     class="flex flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card"
                 >
                     <h2 class="text-base font-semibold">Call next</h2>
@@ -1106,6 +1166,11 @@ onBeforeUnmount(() => {
                 <RoomsTodayCard
                     v-if="live.scope === 'branch'"
                     :branch-id="live.branch.id"
+                />
+                <HelpfulInfoPanel
+                    v-if="live.scope === 'own'"
+                    class="hidden xl:flex"
+                    v-bind="helpfulInfoProps"
                 />
             </aside>
         </div>

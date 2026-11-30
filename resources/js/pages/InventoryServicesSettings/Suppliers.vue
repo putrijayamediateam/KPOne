@@ -24,6 +24,29 @@ const props = defineProps<{
     pagination: { currentPage: number; lastPage: number; total: number };
 }>();
 const page = usePage();
+// The demo's count tiles, worked out from the suppliers on this page.
+const tiles = computed(() => [
+    {
+        label: 'active suppliers',
+        value: props.suppliers.filter((row) => row.active).length,
+    },
+    {
+        label: 'archived',
+        value: props.suppliers.filter((row) => !row.active).length,
+    },
+    {
+        label: 'contacts',
+        value: props.suppliers.reduce((n, row) => n + row.contacts.length, 0),
+    },
+    {
+        label: 'with no phone',
+        value: props.suppliers.filter(
+            (row) =>
+                row.contacts.length === 0 ||
+                row.contacts.every((contact) => !contact.phone),
+        ).length,
+    },
+]);
 const search = ref(props.q);
 const searching = ref(Boolean(props.q));
 watch(
@@ -239,9 +262,28 @@ const generalError = computed(
                 <Button type="button" @click="open">Add new</Button>
             </div>
             <div
-                class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]"
+                class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4"
+                data-testid="supplier-tiles"
             >
-                <div class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5">
+                <div
+                    v-for="tile in tiles"
+                    :key="tile.label"
+                    class="flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 shadow-card"
+                >
+                    <span class="text-xl font-semibold tabular-nums">{{
+                        tile.value
+                    }}</span>
+                    <span class="text-[13px] text-muted-foreground">{{
+                        tile.label
+                    }}</span>
+                </div>
+            </div>
+            <div
+                class="mt-4 grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_400px]"
+            >
+                <div
+                    class="min-w-0 rounded-[14px] bg-card p-4 shadow-card md:p-5"
+                >
                     <div class="overflow-x-auto">
                         <table class="w-full text-left text-sm">
                             <thead>
@@ -250,25 +292,25 @@ const generalError = computed(
                                 >
                                     <th
                                         scope="col"
-                                        class="px-4 py-4 font-medium"
+                                        class="px-4 py-4 text-[11.5px] font-semibold tracking-[0.04em]"
                                     >
                                         NAME
                                     </th>
                                     <th
                                         scope="col"
-                                        class="px-4 py-4 font-medium max-md:hidden"
+                                        class="px-4 py-4 text-[11.5px] font-semibold tracking-[0.04em] max-md:hidden"
                                     >
                                         PIC
                                     </th>
                                     <th
                                         scope="col"
-                                        class="px-4 py-4 font-medium max-md:hidden"
+                                        class="px-4 py-4 text-[11.5px] font-semibold tracking-[0.04em] max-md:hidden"
                                     >
                                         PHONE
                                     </th>
                                     <th
                                         scope="col"
-                                        class="px-4 py-4 font-medium"
+                                        class="px-4 py-4 text-[11.5px] font-semibold tracking-[0.04em]"
                                     >
                                         STATUS
                                     </th>
@@ -287,7 +329,7 @@ const generalError = computed(
                                     :class="
                                         selected?.publicId ===
                                             supplier.publicId && !adding
-                                            ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                            ? 'bg-info-wash'
                                             : ''
                                     "
                                     class="border-b"
@@ -388,7 +430,7 @@ const generalError = computed(
                 <aside class="space-y-4">
                     <section
                         v-if="adding"
-                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        class="rounded-[14px] bg-card p-4 shadow-card md:p-5"
                         aria-labelledby="add-supplier-title"
                     >
                         <h2
@@ -512,57 +554,63 @@ const generalError = computed(
                     </section>
                     <section
                         v-else-if="selected"
-                        class="rounded-[14px] border bg-card p-4 md:p-5"
+                        class="overflow-hidden rounded-[14px] bg-card shadow-card"
                         aria-labelledby="selected-supplier-title"
                     >
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Sold by
-                        </p>
-                        <h2
-                            id="selected-supplier-title"
-                            class="text-[17px] font-semibold [overflow-wrap:anywhere]"
+                        <div
+                            class="bg-gradient-to-br from-[#007aff] to-[#0a84ff] px-[18px] py-4 text-white"
                         >
-                            {{ selected.name }}
-                        </h2>
-                        <p class="mt-1 text-sm text-muted-foreground">
-                            {{ selected.active ? 'Active' : 'Archived' }} ·
-                            {{ selected.contacts.length }}
-                            {{
-                                selected.contacts.length === 1
-                                    ? 'contact'
-                                    : 'contacts'
-                            }}
-                        </p>
-                        <ul class="mt-3 grid gap-2">
-                            <li
-                                v-for="(contact, index) in selected.contacts"
-                                :key="index"
-                                class="rounded-[10px] bg-card-quiet px-3 py-2 text-sm"
+                            <p class="text-[12.5px] opacity-90">Sold by</p>
+                            <h2
+                                id="selected-supplier-title"
+                                class="text-[19px] font-semibold [overflow-wrap:anywhere]"
                             >
-                                <span
-                                    class="block text-xs text-muted-foreground"
-                                    >PIC name</span
+                                {{ selected.name }}
+                            </h2>
+                            <p class="mt-0.5 text-[12.5px] opacity-90">
+                                {{ selected.active ? 'Active' : 'Archived' }} ·
+                                {{ selected.contacts.length }}
+                                {{
+                                    selected.contacts.length === 1
+                                        ? 'contact'
+                                        : 'contacts'
+                                }}
+                            </p>
+                        </div>
+                        <div class="p-4 md:p-5">
+                            <ul class="grid gap-2">
+                                <li
+                                    v-for="(
+                                        contact, index
+                                    ) in selected.contacts"
+                                    :key="index"
+                                    class="rounded-[10px] bg-card-quiet px-3 py-2 text-sm"
                                 >
-                                {{ contact.name || '—' }}
-                                <span
-                                    class="mt-1 block text-xs text-muted-foreground"
-                                    >Phone number</span
-                                >
-                                <span class="tabular-nums">{{
-                                    contact.phone || '—'
-                                }}</span>
-                            </li>
-                        </ul>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="mt-4 min-h-11 lg:min-h-9"
-                            :disabled="busySupplier !== null"
-                            @click="toggle(selected)"
-                            >{{
-                                selected.active ? 'Archive' : 'Activate'
-                            }}</Button
-                        >
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >PIC name</span
+                                    >
+                                    {{ contact.name || '—' }}
+                                    <span
+                                        class="mt-1 block text-xs text-muted-foreground"
+                                        >Phone number</span
+                                    >
+                                    <span class="tabular-nums">{{
+                                        contact.phone || '—'
+                                    }}</span>
+                                </li>
+                            </ul>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                class="mt-4 min-h-11 lg:min-h-9"
+                                :disabled="busySupplier !== null"
+                                @click="toggle(selected)"
+                                >{{
+                                    selected.active ? 'Archive' : 'Activate'
+                                }}</Button
+                            >
+                        </div>
                     </section>
                 </aside>
             </div>

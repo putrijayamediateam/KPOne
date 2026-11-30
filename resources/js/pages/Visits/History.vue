@@ -10,7 +10,9 @@ import { myr } from '@/types/billing';
 import type { VisitHistoryPage } from '@/types/visitHistory';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }],
+    },
 });
 
 const props = defineProps<{ history: VisitHistoryPage }>();
@@ -202,23 +204,25 @@ const totals = computed(() => {
             <section class="min-w-0 rounded-xl border bg-card p-4">
                 <!-- CL3 (demo VisitHistory visit banner): the visit this page shows, from data the page has. -->
                 <div
-                    class="mb-3 flex flex-wrap items-center gap-3 rounded-[10px] bg-info-wash px-4 py-3 text-info"
+                    class="mb-3 flex flex-wrap items-center gap-3 rounded-[14px] bg-[radial-gradient(120%_160%_at_0%_0%,#5ac8fa_0%,#007aff_40%,#0062cc_100%)] px-5 py-4 text-white"
                     data-testid="history-banner"
                 >
                     <div class="min-w-0 flex-1">
-                        <p class="text-[12.5px]">
+                        <p class="text-[12.5px] opacity-90">
                             {{ history.visit.visitNumber }} ·
                             <span class="capitalize">{{
                                 history.visit.type
                             }}</span>
                             · {{ history.visit.branch }}
                         </p>
-                        <p class="text-lg font-semibold break-words">
+                        <p
+                            class="text-[22px] font-semibold tracking-[-0.02em] break-words"
+                        >
                             {{ text(history.visit.completedAt) }}
                         </p>
                     </div>
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-lg bg-card/70 px-2.5 py-1 text-[12.5px] font-semibold"
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[12px] font-semibold"
                         ><span
                             class="size-2 shrink-0 rounded-full bg-current"
                             aria-hidden="true"

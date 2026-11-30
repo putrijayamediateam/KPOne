@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
-import { Check } from '@lucide/vue';
-import { computed, reactive, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { Check, X } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import type { FamilyBillPage } from '@/types/billing';
@@ -32,6 +30,18 @@ const payable = computed(() =>
 );
 const form = reactive({ amount: '', method: '', reference: '' });
 const busy = ref(false);
+// Dialog behaviour: Escape closes back to the billing page (unless a confirmation is open).
+const closeOnEscape = (event: KeyboardEvent) => {
+    if (
+        event.key === 'Escape' &&
+        !event.defaultPrevented &&
+        !removeOpen.value
+    ) {
+        router.visit(anchorBillingUrl.value);
+    }
+};
+onMounted(() => window.addEventListener('keydown', closeOnEscape));
+onBeforeUnmount(() => window.removeEventListener('keydown', closeOnEscape));
 const error = ref('');
 // One retry key per attempt: a repeat of the same press returns the same receipts.
 const attemptKey = ref(crypto.randomUUID());
@@ -190,22 +200,38 @@ const anchorBillingUrl = computed(
 
 <template>
     <Head title="Family bill" />
+    <!-- Clean Look port (demo FamilyBill): a dialog-style card over a dimmed page; the X goes back to the billing page. -->
+    <div aria-hidden="true" class="fixed inset-0 z-20 bg-black/30"></div>
     <main
-        class="mx-auto w-full max-w-6xl space-y-4 px-4 py-6 md:px-6 lg:px-8 max-lg:[&_[data-slot=button]]:min-h-11 max-lg:[&_input]:min-h-11 max-lg:[&_select]:min-h-11"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="family-bill-title"
+        class="relative z-30 mx-auto my-10 max-h-[calc(100vh-72px)] w-[min(980px,calc(100%-32px))] space-y-4 overflow-y-auto rounded-[20px] border border-white/65 bg-card/95 px-6 pt-[22px] pb-6 shadow-[0_24px_64px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-xl max-sm:rounded-b-none max-sm:px-4 max-lg:[&_[data-slot=button]]:min-h-11 max-lg:[&_input]:min-h-11 max-lg:[&_select]:min-h-11"
         data-testid="family-bill"
     >
-        <BackLink
-            :href="anchorBillingUrl"
-            label="Back to billing"
-            data-testid="family-bill-back"
-        />
-        <PageHeader
-            title="Family bill"
-            :description="`${family.branch} · ${names}`"
-        />
+        <header class="flex items-start gap-3">
+            <div class="flex min-w-0 flex-col gap-1">
+                <h1
+                    id="family-bill-title"
+                    class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
+                >
+                    Family bill
+                </h1>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ family.branch }} · {{ names }}
+                </p>
+            </div>
+            <Link
+                :href="anchorBillingUrl"
+                aria-label="Close"
+                class="ml-auto flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground hover:bg-muted/70 max-lg:size-11"
+                data-testid="family-bill-back"
+                ><X class="size-4"
+            /></Link>
+        </header>
 
         <p
-            class="rounded-xl border bg-card-quiet px-4 py-3 text-sm text-muted-foreground"
+            class="rounded-[14px] border bg-card-quiet px-4 py-3 text-sm text-muted-foreground"
         >
             Each person keeps their own invoice and receipt. Panel shares, pay
             later, adjustments and printing stay on each person's billing page.
@@ -225,7 +251,7 @@ const anchorBillingUrl = computed(
                 <section
                     v-for="member in family.members"
                     :key="member.visitNumber"
-                    class="min-w-0 rounded-xl border bg-card p-4 sm:p-5"
+                    class="min-w-0 rounded-[14px] border bg-card p-4 sm:p-5"
                     :aria-label="`${member.patientName}, ${member.invoice.number ?? 'invoice'}`"
                     data-testid="family-bill-member"
                 >
@@ -340,7 +366,9 @@ const anchorBillingUrl = computed(
                 aria-label="Family total"
                 data-testid="family-bill-total"
             >
-                <div class="grid gap-2 rounded-xl border bg-card p-4 sm:p-5">
+                <div
+                    class="grid gap-2 rounded-[14px] border bg-card p-4 sm:p-5"
+                >
                     <div>
                         <p class="text-[13px] text-muted-foreground">
                             Family due now
@@ -375,7 +403,7 @@ const anchorBillingUrl = computed(
                     </p>
                 </div>
                 <details
-                    class="rounded-xl border bg-card p-4 text-sm sm:p-5"
+                    class="rounded-[14px] border bg-card p-4 text-sm sm:p-5"
                     data-testid="family-bill-info"
                 >
                     <summary class="cursor-pointer font-semibold">
@@ -396,13 +424,13 @@ const anchorBillingUrl = computed(
                 <p
                     v-if="error"
                     role="alert"
-                    class="rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
+                    class="rounded-[14px] border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
                 >
                     {{ error }}
                 </p>
                 <form
                     v-if="family.can.pay && family.totalDueNowSen > 0"
-                    class="grid gap-3 rounded-xl border bg-card p-4 sm:p-5"
+                    class="grid gap-3 rounded-[14px] border bg-card p-4 sm:p-5"
                     data-testid="family-bill-pay"
                     @submit.prevent="pay"
                 >
@@ -480,7 +508,7 @@ const anchorBillingUrl = computed(
                 </form>
                 <p
                     v-if="family.paused"
-                    class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-xs text-warning-strong"
+                    class="rounded-[14px] border border-warning/25 bg-warning-wash p-3 text-xs text-warning-strong"
                     role="status"
                 >
                     Today's cash closing is waiting for approval, so payments
@@ -491,7 +519,7 @@ const anchorBillingUrl = computed(
 
         <section
             v-if="family.removed.length"
-            class="rounded-xl border bg-card p-4 sm:p-5"
+            class="rounded-[14px] border bg-card p-4 sm:p-5"
             aria-labelledby="family-removed-heading"
             data-testid="family-bill-removed"
         >

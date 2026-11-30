@@ -141,7 +141,7 @@ test('Pricing opens the history from each card and row', () => {
                 /:href="`\/pricing\/charges\/\$\{charge\.publicId\}\/history`"/g,
             ) ?? []
         ).length,
-        2,
+        3, // demo port: the row menu also links the history on wide screens
     );
     assert.equal(
         (

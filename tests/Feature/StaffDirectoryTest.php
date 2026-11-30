@@ -36,8 +36,8 @@ class StaffDirectoryTest extends TestCase
         $this->organisation = Organisation::query()->where('code', 'KLINIK_PUTRIJAYA')->firstOrFail();
         $this->cheras = Branch::query()->where('code', 'CHERAS')->firstOrFail();
         $this->puchong = Branch::query()->where('code', 'PUCHONG')->firstOrFail();
-        $this->clinical = Department::query()->where('name', 'Clinical')->firstOrFail();
-        $this->finance = Department::query()->where('name', 'Finance')->firstOrFail();
+        $this->clinical = Department::query()->where('code', 'CLINICAL')->firstOrFail();
+        $this->finance = Department::query()->where('code', 'FINANCE')->firstOrFail();
     }
 
     public function test_the_deactivation_date_is_shown_only_to_viewers_who_manage_staff(): void
@@ -74,7 +74,7 @@ class StaffDirectoryTest extends TestCase
             ->component('Staff/Index')
             ->has('staff.data', 1)
             ->where('staff.data.0.id', $matching->id)
-            ->where('staff.data.0.department', 'Finance')
+            ->where('staff.data.0.department', 'Finance & Accounts')
             ->where('staff.data.0.primaryBranch.code', 'PUCHONG'));
     }
 
@@ -126,7 +126,7 @@ class StaffDirectoryTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Staff/Show')
                 ->where('staff.isActive', true)
-                ->where('staff.department', 'Finance')
+                ->where('staff.department', 'Finance & Accounts')
                 ->where('staff.primaryBranch.code', 'CHERAS')
                 ->where('staff.roles.0', 'finance_officer')
                 ->has('staff.assignments', 2)

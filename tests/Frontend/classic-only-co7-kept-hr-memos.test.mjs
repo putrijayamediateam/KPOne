@@ -18,10 +18,8 @@ test('Classic Memos takes its requests from useMemosPage', () => {
 });
 
 test('Classic Memos renders its own markup and no V2 part', () => {
-    assert.match(
-        classic,
-        /<PageHeader\s+eyebrow="Human Capital"\s+title="Memos"/,
-    );
+    // Demo port: the page header is the breadcrumb bar (HR / Memos) of the HR demo, not PageHeader.
+    assert.match(classic, /<h1[^>]*>\s*Memos\s*<\/h1>/);
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });
 

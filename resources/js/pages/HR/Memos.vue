@@ -2,28 +2,17 @@
 // HR-8 /hr/memos: memos to read (everyone) and the memo list with who has not read yet (Director, HR Manager).
 // In KPOne only: nothing is sent by email, push, SMS or WhatsApp.
 import { Head } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
 import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
-import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { useMemosPage } from '@/composables/hr/useMemosPage';
 import type { MemosPageProps } from '@/composables/hr/useMemosPage';
 
@@ -54,6 +43,7 @@ const {
     replaceOptions,
     audienceWords,
     peopleWords,
+    peopleKnown,
     confirmPublish,
     sendForm,
     withdrawing,
@@ -61,8 +51,6 @@ const {
     withdrawBusy,
     askWithdraw,
     withdraw,
-    expanded,
-    toggle,
     published,
     withdrawn,
 } = useMemosPage(props);
@@ -84,387 +72,471 @@ const selectedPublishedList = computed(() => {
 
     return chosen ? [chosen] : [];
 });
+
+// Demo port: the write form is a card in the right column, ready on the All memos tab (it reset itself after a publish).
+onMounted(() => {
+    if (props.memos.tab === 'manage' && props.memos.canPublish) {
+        startPublish();
+    }
+});
+// While the server count loads, nothing is said about the number of people (no "checking…" text on the page).
+const aboutWords = computed(() =>
+    peopleKnown.value ? ` (about ${peopleWords.value})` : '',
+);
+const toggleIn = (list: string[], value: string) => {
+    const at = list.indexOf(value);
+
+    if (at === -1) {
+        list.push(value);
+    } else {
+        list.splice(at, 1);
+    }
+};
+
+const chip =
+    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold';
+const TONE = {
+    ok: 'bg-success-wash text-success',
+    info: 'bg-info-wash text-info',
+    mute: 'bg-background text-muted-foreground',
+    bad: 'bg-background text-destructive',
+} as const;
+const myChip = (m: { status: string; acknowledgedOn: string | null }) =>
+    m.acknowledgedOn
+        ? { text: 'Read', tone: TONE.ok }
+        : m.status === 'open'
+          ? { text: 'To read', tone: TONE.bad }
+          : {
+                text: statusLabel[m.status as keyof typeof statusLabel],
+                tone: m.status === 'replaced' ? TONE.info : TONE.mute,
+            };
+const managedChip = (status: string) =>
+    status === 'open'
+        ? { text: 'Published', tone: TONE.ok }
+        : {
+              text: statusLabel[status as keyof typeof statusLabel],
+              tone: status === 'replaced' ? TONE.info : TONE.mute,
+          };
+const rowClass = (on: boolean) =>
+    `flex min-h-[52px] w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${on ? 'bg-background shadow-[inset_3px_0_0_#007aff,inset_0_0_0_1px_rgba(0,0,0,0.12)]' : 'hover:bg-accent'}`;
+const card = 'rounded-[14px] bg-card shadow-card ring-1 ring-foreground/[0.04]';
+const pill =
+    'inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] max-lg:min-h-11';
+const ghost =
+    'inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-full bg-card px-3.5 text-[13px] font-semibold text-foreground ring-1 ring-foreground/[0.14] hover:bg-accent disabled:opacity-50 max-lg:min-h-11';
+const tick =
+    'min-h-[34px] cursor-pointer rounded-full px-3 text-[12.5px] font-semibold max-lg:min-h-11';
 </script>
 
 <template>
     <Head title="Memos" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
-        <div class="flex flex-col gap-1">
-            <PageHeader
-                eyebrow="Human Capital"
-                title="Memos"
-                :description="
-                    memos.canPublish
-                        ? 'Write a memo for all staff, a branch or a role, and see who has not read it yet. A correction is a new memo that replaces the old one. Nothing is sent by email or message: people see it here.'
-                        : 'Memos from HR. Open each one, then press I have read this.'
-                "
-            />
+    <div
+        class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
+        data-test="hr-memos"
+    >
+        <header
+            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        >
+            <div class="text-[13px] text-muted-foreground">HR</div>
+            <span aria-hidden="true" class="text-[#c7c7cc]">/</span>
+            <h1 class="text-[13px] font-semibold">Memos</h1>
+            <nav
+                v-if="tabs.length > 1"
+                aria-label="Memo sections"
+                class="ml-3 flex gap-0.5 rounded-full bg-[#e9e9ee] p-[3px]"
+            >
+                <button
+                    v-for="t in tabs"
+                    :key="t.value"
+                    type="button"
+                    :aria-pressed="memos.tab === t.value"
+                    :class="[
+                        pill,
+                        memos.tab === t.value
+                            ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1)]'
+                            : 'font-medium text-muted-foreground',
+                    ]"
+                    @click="selectTab(t.value)"
+                >
+                    {{ t.label }}
+                </button>
+            </nav>
+            <span class="ml-auto text-[12.5px] text-[#86868b]"
+                >Nothing is sent by email or message: people see memos
+                here.</span
+            >
+        </header>
+
+        <div class="flex flex-col gap-1 px-5 pt-3">
             <SyntheticNote />
         </div>
 
-        <OperationalTabs
-            v-if="tabs.length > 1"
-            :model-value="memos.tab"
-            :tabs="tabs"
-            label="Memo sections"
-            class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-            @update:model-value="selectTab"
-        />
-
         <ErrorState
             v-if="failure && !form.open && !withdrawing"
+            class="mx-5 mt-3"
             :message="failure"
         />
 
         <!-- My memos -->
-        <section
+        <div
             v-if="memos.tab === 'my' && memos.my"
-            aria-labelledby="my-memos-title"
-            class="flex flex-col gap-3"
+            class="grid items-start gap-4 px-5 pt-4 pb-5 xl:grid-cols-[300px_minmax(0,1fr)_340px]"
             data-test="my-memos"
         >
-            <h2 id="my-memos-title" class="sr-only">My memos</h2>
-            <InfoDisclosure
-                title="How reading works"
-                data-test="memo-how-reading-works"
+            <aside
+                aria-labelledby="h-list"
+                :class="[card, 'flex flex-col gap-0.5 px-3 py-4']"
             >
-                <ul class="list-disc space-y-1 pl-5">
-                    <li>
-                        Open a memo to read it. Opening is recorded. Then press
-                        I have read this.
-                    </li>
-                    <li>
-                        A memo is never edited. A correction is a new memo that
-                        replaces the old one.
-                    </li>
-                    <li>Withdrawing a memo keeps every read.</li>
-                    <li>
-                        Nothing is sent by email or message: people see it here.
-                    </li>
-                </ul>
-            </InfoDisclosure>
-            <EmptyState
-                v-if="!memos.my.length"
-                title="No memos for you."
-                description="When HR publishes a memo for you, it appears here."
-            />
-            <div
-                v-if="memos.my.length"
-                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
-            >
+                <div class="flex items-center justify-between px-2 pb-2">
+                    <h2
+                        id="h-list"
+                        class="text-[17px] font-semibold tracking-[-0.01em]"
+                    >
+                        Memos for you
+                    </h2>
+                    <span class="text-[12.5px] text-[#86868b]"
+                        >newest first</span
+                    >
+                </div>
+                <EmptyState
+                    v-if="!memos.my.length"
+                    title="No memos for you."
+                    description="When HR publishes a memo for you, it appears here."
+                />
                 <ul
-                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    v-else
+                    class="flex flex-col gap-0.5"
                     data-test="my-memo-list"
                     aria-label="Memos for you"
                 >
                     <li v-for="m in memos.my" :key="m.id">
                         <button
                             type="button"
-                            class="flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :class="
-                                selectedMyList[0]?.id === m.id
-                                    ? 'bg-primary/10'
-                                    : ''
-                            "
+                            :class="rowClass(selectedMyList[0]?.id === m.id)"
                             :aria-pressed="selectedMyList[0]?.id === m.id"
                             @click="selectedMyId = m.id"
                         >
-                            <span class="flex min-w-0 flex-col">
-                                <span class="truncate text-sm font-medium">{{
+                            <span class="min-w-0 flex-1 text-left"
+                                ><span class="block font-medium">{{
                                     m.title
-                                }}</span>
-                                <span
-                                    class="truncate text-[12.5px] text-muted-foreground"
-                                    >{{ m.publishedBy }} ·
-                                    {{ m.publishedOn }}</span
-                                >
-                            </span>
+                                }}</span
+                                ><span class="text-xs text-[#86868b]"
+                                    >{{ m.publishedOn }} · from
+                                    {{ m.publishedBy }}</span
+                                ></span
+                            >
+                            <span :class="[chip, myChip(m).tone]">{{
+                                myChip(m).text
+                            }}</span>
                         </button>
                     </li>
                 </ul>
-                <div class="flex min-w-0 flex-col gap-3">
-                    <article
-                        v-for="memo in selectedMyList"
-                        :key="memo.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
-                        :aria-labelledby="`memo-${memo.id}`"
-                        data-test="memo-card"
+            </aside>
+
+            <main class="flex min-w-0 flex-col gap-3.5">
+                <article
+                    v-for="memo in selectedMyList"
+                    :key="memo.id"
+                    :class="[card, 'flex flex-col gap-2.5 px-[22px] py-5']"
+                    :aria-labelledby="`memo-${memo.id}`"
+                    data-test="memo-card"
+                >
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-xs text-muted-foreground"
+                            >{{ memo.publishedBy }} · {{ memo.publishedOn
+                            }}<template v-if="memo.openUntil">
+                                · open until {{ memo.openUntil }}</template
+                            ></span
+                        >
+                        <span :class="[chip, myChip(memo).tone]">{{
+                            myChip(memo).text
+                        }}</span>
+                    </div>
+                    <h2
+                        :id="`memo-${memo.id}`"
+                        class="text-[21px] font-semibold tracking-[-0.02em] break-words"
                     >
-                        <div
-                            class="flex flex-wrap items-start justify-between gap-2"
+                        {{ memo.title }}
+                    </h2>
+                    <p
+                        v-if="memo.replacementWithdrawnOn"
+                        class="text-sm"
+                        data-test="memo-applies-again"
+                    >
+                        Its replacement was withdrawn on
+                        {{ memo.replacementWithdrawnOn }}; this memo applies
+                        again.
+                    </p>
+                    <p
+                        v-if="
+                            memo.status === 'replaced' && !memo.acknowledgedOn
+                        "
+                        class="text-sm"
+                        data-test="memo-replaced"
+                    >
+                        <template v-if="memo.replacedBy"
+                            >This memo was replaced by a newer memo. Please read
+                            the newer one.</template
+                        ><template v-else
+                            >This memo was replaced and no longer takes
+                            reads.</template
                         >
-                            <div class="min-w-0">
-                                <h3
-                                    :id="`memo-${memo.id}`"
-                                    class="text-base font-semibold break-words"
-                                >
-                                    {{ memo.title }}
-                                </h3>
-                                <p class="text-sm text-muted-foreground">
-                                    {{ memo.publishedBy }} ·
-                                    {{ memo.publishedOn
-                                    }}<template v-if="memo.openUntil">
-                                        · open until
-                                        {{ memo.openUntil }}</template
-                                    >
-                                </p>
-                            </div>
-                            <StatusBadge
-                                v-if="memo.acknowledgedOn"
-                                status="acknowledged"
-                                label="Read"
-                                tone="success"
-                            />
-                            <StatusBadge
-                                v-else-if="memo.status !== 'open'"
-                                :status="memo.status"
-                                :label="statusLabel[memo.status]"
-                                tone="neutral"
-                            />
-                        </div>
-
-                        <p
-                            v-if="memo.replacementWithdrawnOn"
-                            class="text-sm"
-                            data-test="memo-applies-again"
+                    </p>
+                    <p
+                        v-else-if="
+                            memo.status === 'closed' && !memo.acknowledgedOn
+                        "
+                        class="text-sm text-muted-foreground"
+                        data-test="memo-closed"
+                    >
+                        This memo is closed. It no longer takes new reads.
+                    </p>
+                    <p
+                        v-if="memo.acknowledgedOn"
+                        class="text-sm text-muted-foreground"
+                    >
+                        You read this on {{ memo.acknowledgedOn }}.
+                    </p>
+                    <div
+                        v-if="bodies[memo.id] !== undefined"
+                        class="max-w-[70ch] break-words whitespace-pre-wrap text-[#3a3a3c]"
+                        data-test="memo-body"
+                    >
+                        {{ bodies[memo.id] }}
+                    </div>
+                    <p
+                        v-if="openError[memo.id]"
+                        class="text-sm text-destructive"
+                        role="alert"
+                    >
+                        {{ openError[memo.id] }}
+                    </p>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            :class="ghost"
+                            :disabled="opening === memo.id"
+                            :aria-label="`${bodies[memo.id] === undefined ? 'Open' : 'Reload'} ${memo.title}`"
+                            data-test="memo-open"
+                            @click="openMemo(memo, true)"
                         >
-                            Its replacement was withdrawn on
-                            {{ memo.replacementWithdrawnOn }}; this memo applies
-                            again.
-                        </p>
-                        <p
-                            v-if="
-                                memo.status === 'replaced' &&
-                                !memo.acknowledgedOn
-                            "
-                            class="text-sm"
-                            data-test="memo-replaced"
-                        >
-                            <template v-if="memo.replacedBy"
-                                >This memo was replaced by a newer memo. Please
-                                read the newer one.</template
-                            ><template v-else
-                                >This memo was replaced and no longer takes
-                                reads.</template
-                            >
-                        </p>
-                        <p
-                            v-else-if="
-                                memo.status === 'closed' && !memo.acknowledgedOn
-                            "
-                            class="text-sm text-muted-foreground"
-                            data-test="memo-closed"
-                        >
-                            This memo is closed. It no longer takes new reads.
-                        </p>
-                        <p
-                            v-if="memo.acknowledgedOn"
-                            class="text-sm text-muted-foreground"
-                        >
-                            You read this on {{ memo.acknowledgedOn }}.
-                        </p>
-
-                        <div
+                            {{
+                                opening === memo.id
+                                    ? 'Opening…'
+                                    : bodies[memo.id] === undefined
+                                      ? 'Open'
+                                      : 'Open again'
+                            }}
+                        </button>
+                        <button
                             v-if="bodies[memo.id] !== undefined"
-                            class="rounded-lg border bg-muted/40 p-3 text-sm break-words whitespace-pre-wrap"
-                            data-test="memo-body"
+                            type="button"
+                            :class="ghost"
+                            @click="hideBody(memo.id)"
                         >
-                            {{ bodies[memo.id] }}
-                        </div>
-                        <p
-                            v-if="openError[memo.id]"
-                            class="text-sm text-destructive"
-                            role="alert"
+                            Hide
+                        </button>
+                        <a
+                            v-if="memo.hasPdf"
+                            :href="pdfUrl(memo.id)"
+                            :class="ghost"
+                            :aria-label="`Open the PDF of ${memo.title}`"
+                            data-test="memo-pdf"
+                            @click="markPdfOpened(memo.id)"
+                            >Open the PDF</a
                         >
-                            {{ openError[memo.id] }}
-                        </p>
+                    </div>
+                </article>
+                <section
+                    v-if="memos.my.length"
+                    :class="[card, 'flex flex-col gap-2 px-5 py-[18px]']"
+                >
+                    <InfoDisclosure
+                        title="How reading works"
+                        data-test="memo-how-reading-works"
+                    >
+                        <ul class="list-disc space-y-1 pl-5">
+                            <li>
+                                Open a memo to read it. Opening is recorded.
+                                Then press I have read this.
+                            </li>
+                            <li>
+                                A memo is never edited. A correction is a new
+                                memo that replaces the old one.
+                            </li>
+                            <li>Withdrawing a memo keeps every read.</li>
+                            <li>
+                                Nothing is sent by email or message: people see
+                                it here.
+                            </li>
+                        </ul>
+                    </InfoDisclosure>
+                </section>
+            </main>
 
-                        <div class="flex flex-wrap items-center gap-2">
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                :disabled="opening === memo.id"
-                                :aria-label="`${bodies[memo.id] === undefined ? 'Open' : 'Reload'} ${memo.title}`"
-                                data-test="memo-open"
-                                @click="openMemo(memo, true)"
-                            >
-                                {{
-                                    opening === memo.id
-                                        ? 'Opening…'
-                                        : bodies[memo.id] === undefined
-                                          ? 'Open'
-                                          : 'Open again'
-                                }}
-                            </Button>
-                            <Button
-                                v-if="bodies[memo.id] !== undefined"
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                @click="hideBody(memo.id)"
-                                >Hide</Button
-                            >
-                            <Button
-                                v-if="memo.hasPdf"
-                                as-child
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                            >
-                                <a
-                                    :href="pdfUrl(memo.id)"
-                                    :aria-label="`Open the PDF of ${memo.title}`"
-                                    data-test="memo-pdf"
-                                    @click="markPdfOpened(memo.id)"
-                                    >Open the PDF</a
-                                >
-                            </Button>
-                            <template
-                                v-if="
-                                    memo.status === 'open' &&
-                                    !memo.acknowledgedOn
+            <aside class="flex min-w-0 flex-col gap-3.5">
+                <template v-for="memo in selectedMyList" :key="memo.id">
+                    <section :class="[card, 'flex flex-col gap-2.5 p-[18px]']">
+                        <h2
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            Your read
+                        </h2>
+                        <div
+                            v-for="step in [
+                                {
+                                    k: 'Memo opened',
+                                    on:
+                                        memo.opened ||
+                                        bodies[memo.id] !== undefined,
+                                },
+                                {
+                                    k: 'PDF opened',
+                                    on: memo.pdfOpened || !memo.hasPdf,
+                                },
+                                {
+                                    k: 'I have read this',
+                                    on: !!memo.acknowledgedOn,
+                                },
+                            ]"
+                            :key="step.k"
+                            class="flex min-h-10 items-center gap-2.5"
+                        >
+                            <span
+                                class="flex size-6 flex-none items-center justify-center rounded-lg text-[13px] font-bold"
+                                :class="
+                                    step.on
+                                        ? 'bg-success-wash text-success'
+                                        : 'bg-card ring-1 ring-foreground/20'
                                 "
-                            >
-                                <Button
-                                    class="max-lg:min-h-11"
-                                    :disabled="
-                                        !ready(memo) ||
-                                        (ack.processing && ack.id === memo.id)
-                                    "
-                                    :aria-describedby="
-                                        ready(memo)
-                                            ? undefined
-                                            : `hint-${memo.id}`
-                                    "
-                                    data-test="memo-acknowledge"
-                                    @click="acknowledge(memo)"
-                                >
-                                    {{
-                                        ack.processing && ack.id === memo.id
-                                            ? 'Saving…'
-                                            : 'I have read this'
-                                    }}
-                                </Button>
-                                <span
-                                    v-if="!ready(memo)"
-                                    :id="`hint-${memo.id}`"
-                                    class="text-sm text-muted-foreground"
-                                    >{{ hint(memo) }}</span
-                                >
-                            </template>
+                                >{{ step.on ? '✓' : '' }}</span
+                            ><span class="flex-1">{{ step.k }}</span>
                         </div>
-                    </article>
-                </div>
-            </div>
-        </section>
+                        <span
+                            v-if="
+                                memo.status === 'open' &&
+                                !memo.acknowledgedOn &&
+                                !ready(memo)
+                            "
+                            :id="`hint-${memo.id}`"
+                            class="text-xs text-[#86868b]"
+                            >{{ hint(memo) }}</span
+                        >
+                    </section>
+                    <button
+                        v-if="memo.status === 'open' && !memo.acknowledgedOn"
+                        type="button"
+                        class="min-h-12 cursor-pointer rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
+                        :disabled="
+                            !ready(memo) ||
+                            (ack.processing && ack.id === memo.id)
+                        "
+                        :aria-describedby="
+                            ready(memo) ? undefined : `hint-${memo.id}`
+                        "
+                        data-test="memo-acknowledge"
+                        @click="acknowledge(memo)"
+                    >
+                        {{
+                            ack.processing && ack.id === memo.id
+                                ? 'Saving…'
+                                : 'I have read this'
+                        }}
+                    </button>
+                </template>
+            </aside>
+        </div>
 
         <!-- All memos (Director, HR Manager) -->
-        <section
+        <div
             v-if="memos.tab === 'manage' && memos.manage"
-            aria-labelledby="manage-memos-title"
-            class="flex flex-col gap-3"
+            class="grid items-start gap-4 px-5 pt-4 pb-5 xl:grid-cols-[300px_minmax(0,1fr)_340px]"
             data-test="manage-memos"
         >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="manage-memos-title" class="text-base font-semibold">
-                    Published memos
-                </h2>
-                <Button
-                    class="max-lg:min-h-11"
-                    data-test="memo-publish"
-                    @click="startPublish()"
-                    >Write a memo</Button
-                >
-            </div>
-            <EmptyState
-                v-if="!published.length"
-                title="No memos yet."
-                description="Write a memo and choose who it is for."
-            />
-            <div
-                v-if="published.length"
-                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
+            <aside
+                aria-labelledby="h-list"
+                :class="[card, 'flex flex-col gap-0.5 px-3 py-4']"
             >
+                <div class="flex items-center justify-between px-2 pb-2">
+                    <h2
+                        id="h-list"
+                        class="text-[17px] font-semibold tracking-[-0.01em]"
+                    >
+                        Published memos
+                    </h2>
+                    <span class="text-[12.5px] text-[#86868b]"
+                        >newest first</span
+                    >
+                </div>
+                <EmptyState
+                    v-if="!published.length"
+                    title="No memos yet."
+                    description="Write a memo and choose who it is for."
+                />
                 <ul
-                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
+                    v-else
+                    class="flex flex-col gap-0.5"
                     data-test="managed-memo-list"
                     aria-label="Published memos"
                 >
                     <li v-for="m in published" :key="m.id">
                         <button
                             type="button"
-                            class="flex min-h-14 w-full items-center gap-3 rounded-[10px] px-3 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                             :class="
-                                selectedPublishedList[0]?.id === m.id
-                                    ? 'bg-primary/10'
-                                    : ''
+                                rowClass(selectedPublishedList[0]?.id === m.id)
                             "
                             :aria-pressed="
                                 selectedPublishedList[0]?.id === m.id
                             "
                             @click="selectedPublishedId = m.id"
                         >
-                            <span class="flex min-w-0 flex-col">
-                                <span class="truncate text-sm font-medium">{{
+                            <span class="min-w-0 flex-1 text-left"
+                                ><span class="block font-medium">{{
                                     m.title
-                                }}</span>
-                                <span
-                                    class="truncate text-[12.5px] text-muted-foreground"
+                                }}</span
+                                ><span class="text-xs text-[#86868b]"
                                     >{{ m.publishedOn }} ·
-                                    {{ m.audienceLabel }}</span
-                                >
-                            </span>
+                                    {{ m.audienceLabel }} · {{ m.read }} of
+                                    {{ m.expected }} read</span
+                                ></span
+                            >
+                            <span :class="[chip, managedChip(m.status).tone]">{{
+                                managedChip(m.status).text
+                            }}</span>
                         </button>
                     </li>
                 </ul>
-                <div class="flex min-w-0 flex-col gap-3">
+            </aside>
+
+            <main class="flex min-w-0 flex-col gap-3.5">
+                <template v-for="memo in selectedPublishedList" :key="memo.id">
                     <article
-                        v-for="memo in selectedPublishedList"
-                        :key="memo.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        :class="[card, 'flex flex-col gap-2.5 px-[22px] py-5']"
                         :aria-labelledby="`manage-${memo.id}`"
                         data-test="managed-memo"
                     >
-                        <div
-                            class="flex flex-wrap items-start justify-between gap-2"
-                        >
-                            <div class="min-w-0">
-                                <h3
-                                    :id="`manage-${memo.id}`"
-                                    class="text-base font-semibold break-words"
-                                >
-                                    {{ memo.title }}
-                                </h3>
-                                <p class="text-sm text-muted-foreground">
-                                    {{ memo.publishedOn }} by
-                                    {{ memo.publishedBy }} · for
-                                    {{ memo.audienceLabel
-                                    }}<template v-if="memo.openUntil">
-                                        · open until
-                                        {{ memo.openUntil }}</template
-                                    ><template v-if="memo.hasPdf">
-                                        · with PDF</template
-                                    ><template v-if="memo.replacesTitle">
-                                        · replaces "{{
-                                            memo.replacesTitle
-                                        }}"</template
-                                    >
-                                </p>
-                            </div>
-                            <div class="flex flex-col items-end gap-1">
-                                <StatusBadge
-                                    v-if="memo.status !== 'open'"
-                                    :status="memo.status"
-                                    :label="statusLabel[memo.status]"
-                                    tone="neutral"
-                                />
-                                <p
-                                    class="text-sm font-medium tabular-nums"
-                                    data-test="memo-count"
-                                >
-                                    {{ memo.read }} of
-                                    {{ memo.expected }} expected now have read
-                                </p>
-                            </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="text-xs text-muted-foreground"
+                                >{{ memo.publishedOn }} by {{ memo.publishedBy
+                                }}<template v-if="memo.openUntil">
+                                    · open until {{ memo.openUntil }}</template
+                                ><template v-if="memo.replacesTitle">
+                                    · replaces "{{
+                                        memo.replacesTitle
+                                    }}"</template
+                                ></span
+                            >
+                            <span
+                                :class="[chip, managedChip(memo.status).tone]"
+                                >{{ managedChip(memo.status).text }}</span
+                            >
                         </div>
+                        <h2
+                            :id="`manage-${memo.id}`"
+                            class="text-[21px] font-semibold tracking-[-0.02em] break-words"
+                        >
+                            {{ memo.title }}
+                        </h2>
                         <p
                             v-if="memo.replacementWithdrawnOn"
                             class="text-sm"
@@ -475,56 +547,11 @@ const selectedPublishedList = computed(() => {
                             again.
                         </p>
                         <div
-                            class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap max-sm:[&>*]:h-auto max-sm:[&>*]:min-h-11 max-sm:[&>*]:px-3 max-sm:[&>*]:py-2 max-sm:[&>*]:whitespace-normal"
+                            v-if="bodies[memo.id] !== undefined"
+                            class="max-w-[70ch] break-words whitespace-pre-wrap text-[#3a3a3c]"
+                            data-test="memo-body"
                         >
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                :disabled="opening === memo.id"
-                                @click="openMemo(memo, false)"
-                                >Open</Button
-                            >
-                            <Button
-                                v-if="memo.hasPdf"
-                                as-child
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                            >
-                                <a
-                                    :href="pdfUrl(memo.id)"
-                                    :aria-label="`Open the PDF of ${memo.title}`"
-                                    >Open the PDF</a
-                                >
-                            </Button>
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                :aria-expanded="expanded === memo.id"
-                                :aria-controls="`details-${memo.id}`"
-                                @click="toggle(memo.id)"
-                                >{{
-                                    expanded === memo.id
-                                        ? 'Hide who has not read'
-                                        : `Who hasn't read yet (${memo.notYet.length})`
-                                }}</Button
-                            >
-                            <Button
-                                v-if="
-                                    memo.status === 'open' ||
-                                    memo.status === 'closed'
-                                "
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                data-test="memo-replace"
-                                @click="startPublish(memo.id)"
-                                >Replace with a new memo</Button
-                            >
-                            <Button
-                                variant="outline"
-                                class="max-lg:min-h-11"
-                                @click="askWithdraw(memo)"
-                                >Withdraw</Button
-                            >
+                            {{ bodies[memo.id] }}
                         </div>
                         <p
                             v-if="openError[memo.id]"
@@ -533,259 +560,351 @@ const selectedPublishedList = computed(() => {
                         >
                             {{ openError[memo.id] }}
                         </p>
-                        <div
-                            v-if="bodies[memo.id] !== undefined"
-                            class="rounded-lg border bg-muted/40 p-3 text-sm break-words whitespace-pre-wrap"
-                            data-test="memo-body"
-                        >
-                            {{ bodies[memo.id] }}
-                        </div>
-                        <div
-                            v-if="expanded === memo.id"
-                            :id="`details-${memo.id}`"
-                            class="flex flex-col gap-2"
-                        >
-                            <p
-                                v-if="memo.status === 'replaced'"
-                                class="text-sm"
-                                data-test="memo-replaced-note"
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button
+                                type="button"
+                                :class="ghost"
+                                :disabled="opening === memo.id"
+                                @click="openMemo(memo, false)"
                             >
-                                Replaced by "{{ memo.replacedByTitle }}". The
-                                people below are asked to read the newer memo.
-                            </p>
-                            <h4 class="text-sm font-semibold">
-                                Who hasn't read<template
+                                Open
+                            </button>
+                            <a
+                                v-if="memo.hasPdf"
+                                :href="pdfUrl(memo.id)"
+                                :class="ghost"
+                                :aria-label="`Open the PDF of ${memo.title}`"
+                                >Open the PDF</a
+                            >
+                            <span class="text-[12.5px] text-[#86868b]"
+                                >For {{ memo.audienceLabel }}</span
+                            >
+                        </div>
+                    </article>
+                    <section
+                        :class="[
+                            card,
+                            'flex flex-col gap-0.5 px-3.5 pt-4 pb-2.5',
+                        ]"
+                        :aria-labelledby="`notyet-${memo.id}`"
+                    >
+                        <div
+                            class="mx-1.5 mb-2 flex flex-wrap items-center gap-2.5"
+                        >
+                            <h3
+                                :id="`notyet-${memo.id}`"
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
+                                Who hasn't read yet<template
                                     v-if="memo.status === 'replaced'"
                                 >
                                     (replaced memo)</template
                                 >
-                            </h4>
-                            <p
-                                v-if="!memo.notYet.length"
-                                class="text-sm text-muted-foreground"
+                            </h3>
+                            <span
+                                class="text-[12.5px] text-[#86868b] tabular-nums"
+                                data-test="memo-count"
+                                >{{ memo.read }} of {{ memo.expected }} expected
+                                now have read</span
                             >
-                                Everyone expected now has read it.
-                            </p>
-                            <ul
-                                v-else
-                                class="flex flex-col divide-y text-sm"
-                                data-test="memo-not-yet"
-                            >
-                                <li
-                                    v-for="p in memo.notYet"
-                                    :key="p.name + p.role"
-                                    class="py-2"
+                            <span class="ml-auto flex gap-1.5">
+                                <button
+                                    v-if="
+                                        memo.status === 'open' ||
+                                        memo.status === 'closed'
+                                    "
+                                    type="button"
+                                    :class="ghost"
+                                    data-test="memo-replace"
+                                    @click="startPublish(memo.id)"
                                 >
-                                    <span class="font-medium">{{
-                                        p.name
-                                    }}</span>
-                                    · {{ p.role
-                                    }}<template v-if="p.branch">
-                                        · {{ p.branch }}</template
-                                    >
-                                    · published {{ p.publishedOn }}
-                                </li>
-                            </ul>
+                                    Replace with a new memo
+                                </button>
+                                <button
+                                    type="button"
+                                    class="min-h-[38px] cursor-pointer rounded-full px-2.5 text-[12.5px] font-semibold text-muted-foreground max-lg:min-h-11"
+                                    @click="askWithdraw(memo)"
+                                >
+                                    Withdraw
+                                </button>
+                            </span>
                         </div>
-                    </article>
-                </div>
-            </div>
-
-            <section
-                v-if="withdrawn.length"
-                aria-labelledby="withdrawn-title"
-                class="flex flex-col gap-2"
-            >
-                <h2 id="withdrawn-title" class="text-sm font-semibold">
-                    Withdrawn
-                </h2>
-                <ul
-                    class="flex flex-col divide-y rounded-xl border bg-card text-sm"
+                        <p
+                            v-if="memo.status === 'replaced'"
+                            class="px-2.5 pb-1 text-sm"
+                            data-test="memo-replaced-note"
+                        >
+                            Replaced by "{{ memo.replacedByTitle }}". The people
+                            below are asked to read the newer memo.
+                        </p>
+                        <p
+                            v-if="!memo.notYet.length"
+                            class="px-2.5 py-3 text-sm text-muted-foreground"
+                        >
+                            Everyone expected now has read it.
+                        </p>
+                        <ul
+                            v-else
+                            class="flex flex-col"
+                            data-test="memo-not-yet"
+                        >
+                            <li
+                                v-for="p in memo.notYet"
+                                :key="p.name + p.role"
+                                class="flex min-h-11 items-center gap-3 border-b border-background px-2.5 py-1"
+                            >
+                                <span class="min-w-0 flex-1"
+                                    ><span class="block font-medium">{{
+                                        p.name
+                                    }}</span
+                                    ><span class="text-xs text-[#86868b]"
+                                        >{{ p.role
+                                        }}<template v-if="p.branch">
+                                            · {{ p.branch }}</template
+                                        ></span
+                                    ></span
+                                >
+                                <span
+                                    class="text-[12.5px] text-muted-foreground"
+                                    >Published {{ p.publishedOn }}</span
+                                >
+                            </li>
+                        </ul>
+                    </section>
+                </template>
+                <section
+                    v-if="withdrawn.length"
+                    aria-labelledby="withdrawn-title"
+                    :class="[card, 'flex flex-col gap-2 px-5 py-4']"
                 >
-                    <li
-                        v-for="memo in withdrawn"
-                        :key="memo.id"
-                        class="px-4 py-3"
-                    >
-                        {{ memo.title }} · withdrawn {{ memo.withdrawnOn }} by
-                        {{ memo.withdrawnBy
-                        }}<template v-if="memo.withdrawnReason">
-                            ({{ memo.withdrawnReason }})</template
-                        >. {{ memo.read }} of {{ memo.expected }} had read it;
-                        every read is kept.
-                    </li>
-                </ul>
-            </section>
-        </section>
+                    <h2 id="withdrawn-title" class="text-[15px] font-semibold">
+                        Withdrawn
+                    </h2>
+                    <ul class="flex flex-col divide-y text-sm">
+                        <li
+                            v-for="memo in withdrawn"
+                            :key="memo.id"
+                            class="py-3"
+                        >
+                            {{ memo.title }} · withdrawn
+                            {{ memo.withdrawnOn }} by {{ memo.withdrawnBy
+                            }}<template v-if="memo.withdrawnReason">
+                                ({{ memo.withdrawnReason }})</template
+                            >. {{ memo.read }} of {{ memo.expected }} had read
+                            it; every read is kept.
+                        </li>
+                    </ul>
+                </section>
+            </main>
 
-        <Sheet v-model:open="form.open">
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="memo-sheet"
-            >
-                <SheetHeader>
-                    <SheetTitle>Write a memo</SheetTitle>
-                    <SheetDescription
-                        >A published memo cannot be edited. To correct it,
-                        publish a new memo that replaces it.</SheetDescription
-                    >
-                </SheetHeader>
+            <aside class="flex min-w-0 flex-col gap-3.5">
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="memo-form"
+                    class="flex flex-col gap-3.5"
+                    data-test="memo-sheet"
                     @submit.prevent="confirmPublish = true"
                 >
-                    <ErrorState v-if="failure" :message="failure" />
-                    <div class="grid gap-1.5">
-                        <Label for="memo-title">Title *</Label>
-                        <Input
-                            id="memo-title"
-                            v-model="form.title"
-                            maxlength="120"
-                            class="max-lg:h-11"
-                            aria-describedby="memo-title-help"
-                            :aria-invalid="!!errors.title"
-                        />
-                        <p
-                            id="memo-title-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Don't put a staff member's name, health or pay in
-                            the title.
-                        </p>
-                        <InputError :message="errors.title" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="memo-body">Memo *</Label>
-                        <textarea
-                            id="memo-body"
-                            v-model="form.body"
-                            rows="8"
-                            :maxlength="memos.options.maxBody"
-                            class="w-full rounded-[10px] border border-input bg-transparent px-3 py-2 text-sm shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[invalid=true]:border-destructive"
-                            aria-describedby="memo-body-help"
-                            :aria-invalid="errors.body ? 'true' : undefined"
-                        ></textarea>
-                        <p
-                            id="memo-body-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            Plain text, {{ form.body.length }} of
-                            {{ memos.options.maxBody }} characters.
-                        </p>
-                        <InputError :message="errors.body" />
-                    </div>
-                    <fieldset class="flex flex-col gap-1">
-                        <legend class="mb-1 text-sm font-medium">
-                            Branches (none ticked means all)
-                        </legend>
-                        <label
-                            v-for="b in memos.options.branches"
-                            :key="b.value"
-                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
-                        >
-                            <input
-                                v-model="form.branches"
-                                type="checkbox"
-                                :value="b.value"
-                                class="size-4"
-                            />
-                            {{ b.label }}
-                        </label>
-                    </fieldset>
-                    <fieldset class="flex flex-col gap-1">
-                        <legend class="mb-1 text-sm font-medium">
-                            Roles (none ticked means all)
-                        </legend>
-                        <label
-                            v-for="r in memos.options.roles"
-                            :key="r.value"
-                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
-                        >
-                            <input
-                                v-model="form.roles"
-                                type="checkbox"
-                                :value="r.value"
-                                class="size-4"
-                            />
-                            {{ r.label }}
-                        </label>
-                        <p class="text-xs text-muted-foreground">
-                            With both branches and roles ticked, a person must
-                            match a ticked branch and a ticked role.
-                        </p>
-                    </fieldset>
-                    <p
-                        class="text-sm font-medium"
-                        role="status"
-                        data-test="memo-audience-count"
+                    <section
+                        aria-labelledby="h-write"
+                        :class="[card, 'flex flex-col gap-3 p-[18px]']"
                     >
-                        This memo goes to: {{ audienceWords }} (about
-                        {{ peopleWords }})
-                    </p>
-                    <InputError :message="errors.audience" />
-                    <div class="grid gap-1.5">
-                        <Label for="memo-until">Open until (optional)</Label>
-                        <DateField
-                            id="memo-until"
-                            v-model="form.openUntil"
-                            :min="memos.options.today"
-                            :aria-invalid="!!errors.open_until"
-                        />
-                        <InputError :message="errors.open_until" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label id="memo-replaces-label"
-                            >Replaces (optional)</Label
+                        <h2
+                            id="h-write"
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
                         >
-                        <OperationalSelect
-                            :model-value="form.replaces"
-                            :options="replaceOptions"
-                            label="Replaces"
-                            labelledby="memo-replaces-label"
-                            trigger-class="max-lg:min-h-11"
-                            @update:model-value="
-                                (v) => (form.replaces = String(v))
-                            "
-                        />
-                        <InputError :message="errors.replaces" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="memo-file">PDF file (optional)</Label>
-                        <FileChooseButton
-                            id="memo-file"
-                            ref="fileInput"
-                            accept="application/pdf"
-                            label="Choose PDF"
-                            :status="fileStatus"
-                            status-id="memo-file-name"
-                            aria-describedby="memo-file-help"
-                            @change="onFile"
-                        />
-                        <p
-                            id="memo-file-help"
-                            class="text-xs text-muted-foreground"
-                        >
-                            PDF only, up to {{ memos.options.maxMb }} MB. People
-                            open it before they can mark the memo as read.
+                            Write a memo
+                        </h2>
+                        <p class="text-xs text-[#86868b]">
+                            A published memo cannot be edited. To correct it,
+                            publish a new memo that replaces it.
                         </p>
-                        <InputError :message="errors.file" />
-                    </div>
-                    <Button
+                        <ErrorState v-if="failure" :message="failure" />
+                        <div class="grid gap-1.5">
+                            <Label for="memo-title">Title *</Label>
+                            <Input
+                                id="memo-title"
+                                v-model="form.title"
+                                maxlength="120"
+                                class="min-h-11 rounded-[14px] border-0 bg-background"
+                                aria-describedby="memo-title-help"
+                                :aria-invalid="!!errors.title"
+                            />
+                            <p
+                                id="memo-title-help"
+                                class="text-xs text-[#86868b]"
+                            >
+                                Don't put a staff member's name, health or pay
+                                in the title.
+                            </p>
+                            <InputError :message="errors.title" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="memo-body"
+                                >Memo *
+                                <span class="font-normal text-[#86868b]"
+                                    >· plain text, up to
+                                    {{ memos.options.maxBody }} characters</span
+                                ></Label
+                            >
+                            <textarea
+                                id="memo-body"
+                                v-model="form.body"
+                                rows="4"
+                                :maxlength="memos.options.maxBody"
+                                class="w-full rounded-[14px] border-0 bg-background px-3.5 py-3 text-[13px] shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none aria-[invalid=true]:border-destructive"
+                                aria-describedby="memo-body-help"
+                                :aria-invalid="errors.body ? 'true' : undefined"
+                            ></textarea>
+                            <p
+                                id="memo-body-help"
+                                class="text-xs text-[#86868b]"
+                            >
+                                Plain text, {{ form.body.length }} of
+                                {{ memos.options.maxBody }} characters.
+                            </p>
+                            <InputError :message="errors.body" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <span class="text-[13px] font-medium"
+                                >Branches
+                                <span class="font-normal text-[#86868b]"
+                                    >· none ticked = all</span
+                                ></span
+                            >
+                            <div class="flex flex-wrap gap-1.5">
+                                <button
+                                    v-for="b in memos.options.branches"
+                                    :key="b.value"
+                                    type="button"
+                                    :aria-pressed="
+                                        form.branches.includes(String(b.value))
+                                    "
+                                    :class="[
+                                        tick,
+                                        form.branches.includes(String(b.value))
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-background text-[#3a3a3c]',
+                                    ]"
+                                    @click="
+                                        toggleIn(form.branches, String(b.value))
+                                    "
+                                >
+                                    {{ b.label }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid gap-1.5">
+                            <span class="text-[13px] font-medium"
+                                >Roles
+                                <span class="font-normal text-[#86868b]"
+                                    >· none ticked = all</span
+                                ></span
+                            >
+                            <div class="flex flex-wrap gap-1.5">
+                                <button
+                                    v-for="r in memos.options.roles"
+                                    :key="r.value"
+                                    type="button"
+                                    :aria-pressed="
+                                        form.roles.includes(String(r.value))
+                                    "
+                                    :class="[
+                                        tick,
+                                        form.roles.includes(String(r.value))
+                                            ? 'bg-primary text-primary-foreground'
+                                            : 'bg-background text-[#3a3a3c]',
+                                    ]"
+                                    @click="
+                                        toggleIn(form.roles, String(r.value))
+                                    "
+                                >
+                                    {{ r.label }}
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid gap-2.5 [&>*]:min-w-0">
+                            <div class="grid gap-1.5">
+                                <Label for="memo-until">Open until</Label>
+                                <div
+                                    class="max-lg:[&_button]:min-h-11 max-lg:[&_input]:min-h-11"
+                                >
+                                    <DateField
+                                        id="memo-until"
+                                        v-model="form.openUntil"
+                                        :min="memos.options.today"
+                                        :aria-invalid="!!errors.open_until"
+                                    />
+                                </div>
+                                <InputError :message="errors.open_until" />
+                            </div>
+                            <div class="grid gap-1.5">
+                                <Label id="memo-replaces-label">Replaces</Label>
+                                <OperationalSelect
+                                    :model-value="form.replaces"
+                                    :options="replaceOptions"
+                                    label="Replaces"
+                                    labelledby="memo-replaces-label"
+                                    trigger-class="max-lg:min-h-11"
+                                    @update:model-value="
+                                        (v) => (form.replaces = String(v))
+                                    "
+                                />
+                                <InputError :message="errors.replaces" />
+                            </div>
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="memo-file">PDF file (optional)</Label>
+                            <FileChooseButton
+                                id="memo-file"
+                                ref="fileInput"
+                                accept="application/pdf"
+                                label="Choose PDF"
+                                :status="fileStatus"
+                                status-id="memo-file-name"
+                                aria-describedby="memo-file-help"
+                                @change="onFile"
+                            />
+                            <p
+                                id="memo-file-help"
+                                class="text-xs text-[#86868b]"
+                            >
+                                PDF only, up to {{ memos.options.maxMb }} MB.
+                                People open it before they can mark the memo as
+                                read.
+                            </p>
+                            <InputError :message="errors.file" />
+                        </div>
+                        <div
+                            class="rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 text-[13px]"
+                            role="status"
+                            data-test="memo-audience-count"
+                        >
+                            Who will see this:
+                            <span class="font-semibold"
+                                >{{ audienceWords }}{{ aboutWords }}</span
+                            ><span class="block text-xs text-[#86868b]"
+                                >Branch and role ticked together means both must
+                                match.</span
+                            >
+                        </div>
+                        <InputError :message="errors.audience" />
+                    </section>
+                    <button
                         type="submit"
-                        class="max-lg:min-h-11"
+                        class="min-h-12 cursor-pointer rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
                         :disabled="form.processing"
                         data-test="memo-save"
                     >
                         {{ form.processing ? 'Publishing…' : 'Publish memo' }}
-                    </Button>
+                    </button>
                 </form>
-            </SheetContent>
-        </Sheet>
+            </aside>
+        </div>
 
         <OperationalConfirmDialog
             :open="confirmPublish"
             title="Publish this memo?"
-            :description="`${form.title}. It goes to ${audienceWords} (about ${peopleWords}). A published memo cannot be edited; to correct it you publish a new memo that replaces it.`"
+            :description="`${form.title}. It goes to ${audienceWords}${aboutWords}. A published memo cannot be edited; to correct it you publish a new memo that replaces it.`"
             confirm-label="Publish memo"
             processing-label="Publishing…"
             :processing="form.processing"
