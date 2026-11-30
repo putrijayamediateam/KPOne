@@ -846,16 +846,7 @@ const decisionError = computed(() =>
                                     }}</span>
                                     <span
                                         class="block truncate text-xs text-muted-foreground"
-                                        :title="`${line.sku}${invoices.showAmounts ? ` · Expected from: ${basisLabel[line.priceBasis ?? 'none']}` : ''}`"
-                                        >{{ line.sku
-                                        }}<template v-if="invoices.showAmounts">
-                                            · Expected from:
-                                            {{
-                                                basisLabel[
-                                                    line.priceBasis ?? 'none'
-                                                ]
-                                            }}</template
-                                        ></span
+                                        >{{ line.sku }}</span
                                     >
                                 </span>
                                 <span class="min-w-0 text-[13px]">
@@ -903,6 +894,17 @@ const decisionError = computed(() =>
                                             invoices.showAmounts
                                                 ? money(line.expectedSen)
                                                 : '—'
+                                        }}</span
+                                    >
+                                    <span
+                                        v-if="invoices.showAmounts"
+                                        class="block text-xs text-muted-foreground"
+                                        data-testid="expected-basis"
+                                        >From
+                                        {{
+                                            basisLabel[
+                                                line.priceBasis ?? 'none'
+                                            ]
                                         }}</span
                                     >
                                 </span>
