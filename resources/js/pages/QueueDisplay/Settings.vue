@@ -732,6 +732,13 @@ const removePoster = (posterId: string) => {
         text-align: right;
         padding-right: 0;
     }
+    /* The room name is the card's title: its own bold line under the label. */
+    .room-table td[data-label='Name'] {
+        flex-direction: column;
+        align-items: flex-start;
+        text-align: left;
+        font-weight: 600;
+    }
     .room-table td[data-label]::before {
         content: attr(data-label);
         flex: none;
