@@ -25,11 +25,15 @@ test('the case list opens a case beside it through a partial reload that the ser
 });
 
 test('the open case is read only and links to the full case page', () => {
-    assert.match(panel, /Open the full case/);
-    assert.match(panel, /variant="outline"/);
+    // Demo port: the link to the full case is a grey pill in the page's Outcome card (right column), not in the case card.
+    assert.match(page, />Open the full case</);
+    assert.match(page, /`\/hr\/discipline\/\$\{discipline\.open\.id\}`/);
+    assert.match(page, /:class="ghost"/);
     assert.doesNotMatch(panel, /<form|<textarea|router\.post|\/files\//);
 });
 
-test('the page uses the standard frame', () => {
-    assert.match(page, /max-w-7xl[^"]*px-4 py-4 md:px-5/);
+test('the page uses the HR demo frame: a breadcrumb bar over three panes', () => {
+    // Demo port: the standard frame (max-w-7xl, px-4 py-4) is replaced by the breadcrumb bar and the three-pane grid.
+    assert.match(page, /data-test="hr-discipline"/);
+    assert.match(page, /xl:grid-cols-\[290px_minmax\(0,1fr\)_300px\]/);
 });

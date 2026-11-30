@@ -165,7 +165,7 @@ class RefundAfterCompletionTest extends BillingTestCase
         $this->assertSame(['0.00', '15.00', '15.00'], [$daily['rows'][1][11], $daily['rows'][1][12], $daily['rows'][1][15]]);
         $this->assertSame('15.00', $daily['totals']['Refunded after completion (payout date, MYR)']);
         $this->assertSame('40.00', $daily['totals']['Total received (Cash + Non-cash) (receipt date, MYR)']);
-        // Decision C: Transaction Detail shows it on the receipt's own row and in a total; original and net are unchanged.
+        // Decision C: Receipt Detail Report shows it on the receipt's own row and in a total; original and net are unchanged.
         $tx = $this->postJson(route('reports.transactions.run'), $range)->assertOk()->json('result');
         $this->assertSame('Refunded after completion (MYR)', end($tx['columns']));
         $this->assertSame(['40.00', '0.00', '40.00', 'Posted', '15.00'], array_slice($tx['rows'][0], 8));

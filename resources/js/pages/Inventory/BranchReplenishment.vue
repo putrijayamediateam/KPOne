@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
+import { ChevronDown } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
@@ -79,6 +80,25 @@ const quantity = (value: string, unit: string) => {
     const amount = trimQuantity(value);
 
     return `${amount} ${pluralUnit(amount, unit)}`;
+};
+
+// Port to the demo: a branch filter row (browser state only) and a chevron that opens one suggestion's detail.
+const branchFilter = ref<string | null>(null);
+const branchNames = computed(() => [
+    ...new Set(props.suggestions.rows.map((row) => row.to.branch)),
+]);
+const visibleRows = computed(() =>
+    branchFilter.value === null
+        ? props.suggestions.rows
+        : props.suggestions.rows.filter(
+              (row) => row.to.branch === branchFilter.value,
+          ),
+);
+const openKeys = ref<string[]>([]);
+const toggleOpen = (key: string) => {
+    openKeys.value = openKeys.value.includes(key)
+        ? openKeys.value.filter((k) => k !== key)
+        : [...openKeys.value, key];
 };
 
 // Tick suggestions that go from one of our locations to one of theirs, then check and send them as a stock request.
@@ -263,44 +283,9 @@ const generalError = computed(
                 >Request these</Button
             >
         </header>
-        <div>
-            <h1 class="text-[26px] font-semibold tracking-tight">
-                Stock other branches need
-            </h1>
-            <p class="text-[13px] text-muted-foreground">
-                {{
-                    `${suggestions.branchName} · Other branches at or below their reorder level, and stock this branch can spare. Nothing is sent from this page.`
-                }}
-            </p>
-        </div>
-        <p
-            class="rounded-xl bg-card-quiet p-4 text-sm"
-            data-testid="replenishment-method"
-        >
-            Their need is what brings them up to their maximum (or reorder
-            level). What we can spare is our usable stock above our own level,
-            less what is already waiting to be sent. The suggestion is the
-            smaller of the two, in whole units.
-        </p>
-
-        <form
-            class="flex flex-wrap items-end gap-3"
-            role="search"
-            @submit.prevent="visit()"
-        >
-            <label
-                class="grid min-w-0 basis-full gap-2 text-[13px] font-medium sm:flex-1 sm:basis-auto"
-                >Search SKU, item, branch or location
-                <Input v-model="q" maxlength="100" class="h-11 lg:h-9" />
-            </label>
-            <Button type="submit" variant="outline" class="h-11 lg:h-9"
-                >Search</Button
-            >
-        </form>
-
         <aside
             v-if="suggestions.canRequest && suggestions.rows.length"
-            class="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-card lg:col-start-2! lg:row-span-5 lg:row-start-2"
+            class="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-card lg:col-start-2! lg:row-span-2 lg:row-start-2"
             data-testid="replenishment-request-bar"
             aria-label="New stock request"
         >
@@ -390,11 +375,16 @@ const generalError = computed(
                     >
                 </li>
             </ul>
+            <p class="text-xs text-muted-foreground">
+                Press <strong>Request these</strong> at the top. It is approved
+                and sent from this branch in Transfers, and received by the
+                other branch.
+            </p>
             <Button
-                v-if="ticked.length"
                 type="button"
-                variant="outline"
-                class="min-h-11 self-start lg:min-h-9"
+                variant="secondary"
+                :disabled="!ticked.length"
+                class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
                 data-testid="replenishment-clear"
                 @click="
                     ticked = [];
@@ -412,216 +402,360 @@ const generalError = computed(
                 </h3>
                 <ActionLink
                     href="/inventory"
-                    variant="ghost"
-                    class="min-h-11 justify-start px-0 lg:min-h-9"
+                    variant="secondary"
+                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
                     >Inventory operations</ActionLink
                 >
                 <ActionLink
                     href="/inventory/reorder-suggestions"
-                    variant="ghost"
-                    class="min-h-11 justify-start px-0 lg:min-h-9"
+                    variant="secondary"
+                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
                     >Reorder suggestions</ActionLink
                 >
             </nav>
         </aside>
 
-        <p
-            v-if="suggestions.rows.length === 0"
-            class="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
+        <section
+            class="flex flex-col gap-3 rounded-xl bg-card px-5 py-4 shadow-card"
+            aria-labelledby="replenishment-title"
         >
-            No other branch needs stock this branch can spare.
-        </p>
-        <ul
-            v-else
-            class="divide-y divide-border overflow-hidden rounded-xl bg-card shadow-card"
-            aria-label="Stock other branches need"
-        >
-            <li
-                v-for="row in suggestions.rows"
-                :key="row.key"
-                class="space-y-3 px-4 py-3.5"
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                <h1
+                    id="replenishment-title"
+                    class="text-[17px] font-semibold tracking-tight"
+                >
+                    Stock other branches need
+                </h1>
+                <span class="text-[12.5px] text-muted-foreground">{{
+                    `What ${suggestions.branchName} can spare${branchNames.length ? ` for ${branchNames.join(' and ')}` : ''}`
+                }}</span>
+            </div>
+            <p class="sr-only">
+                {{
+                    `${suggestions.branchName} · Other branches at or below their reorder level, and stock this branch can spare. Nothing is sent from this page.`
+                }}
+            </p>
+            <p
+                class="text-[12.5px] text-muted-foreground"
+                data-testid="replenishment-method"
             >
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                    <component
-                        :is="suggestions.canRequest ? 'label' : 'div'"
-                        class="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 lg:min-h-0"
-                        data-testid="replenishment-card-header"
+                Their need is what brings them up to their maximum (or reorder
+                level). What we can spare is our usable stock above our own
+                level, less what is already waiting to be sent. The suggestion
+                is the smaller of the two, in whole units.
+            </p>
+            <form
+                class="flex flex-wrap items-center gap-2"
+                role="search"
+                @submit.prevent="visit()"
+            >
+                <label class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
+                    ><span class="sr-only"
+                        >Search SKU, item, branch or location</span
                     >
-                        <input
-                            v-if="suggestions.canRequest"
-                            v-model="ticked"
-                            type="checkbox"
-                            class="mt-0.5 size-6 shrink-0 lg:size-4"
-                            :value="row.key"
-                            :aria-label="`Send ${row.skuCode} to ${row.to.branch}, ${row.to.location}`"
-                        />
-                        <span class="min-w-0">
-                            <span class="block font-medium break-words">
-                                {{ row.skuCode }} · {{ row.itemName }}
-                            </span>
-                            <span class="block text-sm text-muted-foreground">
-                                From {{ row.from.location }} to
-                                {{ row.to.branch }} · {{ row.to.location }}
-                            </span>
-                        </span>
-                    </component>
-                    <div class="flex items-center gap-4 sm:text-right">
-                        <span
-                            class="rounded-lg bg-muted px-2 py-0.5 text-[12.5px] font-semibold"
-                            >{{ row.to.branch }}</span
-                        >
-                        <div>
-                            <p class="text-lg font-semibold tabular-nums">
-                                {{
-                                    quantity(
-                                        row.suggestedQuantity,
-                                        row.stockUnit,
-                                    )
-                                }}
-                            </p>
-                            <p class="text-[12.5px] text-muted-foreground">
-                                Suggested to send
-                            </p>
-                        </div>
-                    </div>
+                    <Input
+                        v-model="q"
+                        maxlength="100"
+                        placeholder="Search SKU, item, branch or location"
+                        class="h-11 border-0 bg-muted lg:h-10"
+                    />
+                </label>
+                <div
+                    class="flex flex-wrap items-center gap-1.5"
+                    role="group"
+                    aria-label="Branch"
+                    data-testid="replenishment-branches"
+                >
+                    <button
+                        v-for="name in [null, ...branchNames]"
+                        :key="name ?? 'all'"
+                        type="button"
+                        :aria-pressed="branchFilter === name"
+                        class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                        :class="
+                            branchFilter === name
+                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                                : 'bg-muted text-foreground/80 hover:bg-accent'
+                        "
+                        @click="branchFilter = name"
+                    >
+                        {{ name ?? 'All branches' }}
+                    </button>
                 </div>
-                <div class="grid gap-3 text-sm md:grid-cols-2">
-                    <section
-                        class="min-w-0 rounded-[10px] bg-card-quiet p-3"
-                        :aria-label="`${row.to.branch} needs`"
+                <Button type="submit" variant="outline" class="sr-only"
+                    >Search</Button
+                >
+            </form>
+            <p
+                v-if="suggestions.rows.length === 0"
+                class="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
+            >
+                No other branch needs stock this branch can spare.
+            </p>
+            <ul
+                v-else
+                class="divide-y divide-border"
+                aria-label="Stock other branches need"
+            >
+                <li
+                    v-for="row in visibleRows"
+                    :key="row.key"
+                    class="space-y-3 px-2 py-2.5"
+                >
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-2"
                     >
-                        <h3 class="font-medium">{{ row.to.branch }} needs</h3>
-                        <dl
-                            class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 min-[480px]:grid-cols-3"
+                        <component
+                            :is="suggestions.canRequest ? 'label' : 'div'"
+                            class="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 lg:min-h-0"
+                            data-testid="replenishment-card-header"
                         >
+                            <input
+                                v-if="suggestions.canRequest"
+                                v-model="ticked"
+                                type="checkbox"
+                                class="mt-0.5 size-6 shrink-0 lg:size-4"
+                                :value="row.key"
+                                :aria-label="`Send ${row.skuCode} to ${row.to.branch}, ${row.to.location}`"
+                            />
+                            <span class="min-w-0">
+                                <span class="block font-medium break-words">
+                                    {{ row.skuCode }} · {{ row.itemName }}
+                                </span>
+                                <span
+                                    class="block text-sm text-muted-foreground"
+                                >
+                                    From {{ row.from.location }} to
+                                    {{ row.to.branch }} · {{ row.to.location }}
+                                </span>
+                            </span>
+                        </component>
+                        <div class="flex items-center gap-4 sm:text-right">
+                            <span
+                                class="rounded-full bg-info-wash px-2.5 py-0.5 text-xs font-semibold text-info"
+                                >{{ row.to.branch }}</span
+                            >
                             <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    On hand
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{ quantity(row.to.onHand, row.stockUnit) }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Reorder level
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{
-                                        quantity(
-                                            row.to.reorderLevel,
-                                            row.stockUnit,
-                                        )
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Maximum
-                                </dt>
-                                <dd
-                                    v-if="row.to.maxLevel !== null"
-                                    class="tabular-nums"
+                                <p
+                                    class="text-[15px] font-semibold tabular-nums"
                                 >
                                     {{
-                                        quantity(row.to.maxLevel, row.stockUnit)
+                                        quantity(
+                                            row.suggestedQuantity,
+                                            row.stockUnit,
+                                        )
                                     }}
-                                </dd>
-                                <dd v-else class="text-muted-foreground">
-                                    Not set
-                                </dd>
+                                </p>
+                                <p class="text-[12.5px] text-muted-foreground">
+                                    Suggested to send
+                                </p>
                             </div>
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    On order
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{
-                                        quantity(row.to.onOrder, row.stockUnit)
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Incoming
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{
-                                        quantity(row.to.incoming, row.stockUnit)
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Need
-                                </dt>
-                                <dd class="font-medium tabular-nums">
-                                    {{ quantity(row.to.need, row.stockUnit) }}
-                                </dd>
-                            </div>
-                        </dl>
-                    </section>
-                    <section
-                        class="min-w-0 rounded-[10px] bg-card-quiet p-3"
-                        :aria-label="`${row.from.location} can spare`"
+                            <button
+                                type="button"
+                                class="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-8"
+                                :aria-expanded="openKeys.includes(row.key)"
+                                :aria-label="`Details for ${row.skuCode}`"
+                                @click="toggleOpen(row.key)"
+                            >
+                                <ChevronDown
+                                    class="size-4 transition-transform"
+                                    :class="{
+                                        'rotate-180': openKeys.includes(
+                                            row.key,
+                                        ),
+                                    }"
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </div>
+                    </div>
+                    <div
+                        v-if="openKeys.includes(row.key)"
+                        class="grid gap-3 text-sm md:grid-cols-2"
                     >
-                        <h3 class="font-medium">
-                            {{ row.from.location }} can spare
-                        </h3>
-                        <dl
-                            class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 min-[480px]:grid-cols-3"
+                        <section
+                            class="min-w-0 rounded-[10px] bg-card-quiet p-3"
+                            :aria-label="`${row.to.branch} needs`"
                         >
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Usable
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{
-                                        quantity(row.from.usable, row.stockUnit)
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Our own level
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{
-                                        quantity(row.from.target, row.stockUnit)
-                                    }}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Waiting to be sent
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{
-                                        quantity(
-                                            row.from.sending,
-                                            row.stockUnit,
-                                        )
-                                    }}
-                                </dd>
-                            </div>
-                            <div v-if="row.from.alreadySuggested !== '0.000'">
-                                <dt class="text-[12.5px] text-muted-foreground">
-                                    Already suggested
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{
-                                        quantity(
-                                            row.from.alreadySuggested,
-                                            row.stockUnit,
-                                        )
-                                    }}
-                                </dd>
-                            </div>
-                        </dl>
-                    </section>
-                </div>
-            </li>
-        </ul>
+                            <h3 class="font-medium">
+                                {{ row.to.branch }} needs
+                            </h3>
+                            <dl
+                                class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 min-[480px]:grid-cols-3"
+                            >
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        On hand
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.to.onHand,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Reorder level
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.to.reorderLevel,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Maximum
+                                    </dt>
+                                    <dd
+                                        v-if="row.to.maxLevel !== null"
+                                        class="tabular-nums"
+                                    >
+                                        {{
+                                            quantity(
+                                                row.to.maxLevel,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                    <dd v-else class="text-muted-foreground">
+                                        Not set
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        On order
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.to.onOrder,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Incoming
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.to.incoming,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Need
+                                    </dt>
+                                    <dd class="font-medium tabular-nums">
+                                        {{
+                                            quantity(row.to.need, row.stockUnit)
+                                        }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </section>
+                        <section
+                            class="min-w-0 rounded-[10px] bg-card-quiet p-3"
+                            :aria-label="`${row.from.location} can spare`"
+                        >
+                            <h3 class="font-medium">
+                                {{ row.from.location }} can spare
+                            </h3>
+                            <dl
+                                class="mt-1 grid grid-cols-2 gap-x-4 gap-y-1 min-[480px]:grid-cols-3"
+                            >
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Usable
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.from.usable,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Our own level
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.from.target,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Waiting to be sent
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.from.sending,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                                <div
+                                    v-if="row.from.alreadySuggested !== '0.000'"
+                                >
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Already suggested
+                                    </dt>
+                                    <dd class="tabular-nums">
+                                        {{
+                                            quantity(
+                                                row.from.alreadySuggested,
+                                                row.stockUnit,
+                                            )
+                                        }}
+                                    </dd>
+                                </div>
+                            </dl>
+                        </section>
+                    </div>
+                </li>
+            </ul>
+        </section>
         <CompactPagination
             v-if="suggestions.total > 0"
             :current-page="suggestions.page"

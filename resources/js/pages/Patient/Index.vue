@@ -44,7 +44,7 @@ const canRegisterVisit = computed(
 const frameTabs = [
     { label: 'Today', href: '/registration', active: false },
     {
-        label: 'QR Intake',
+        label: 'Online Check-in Requests',
         href: '/registration?tab=qr-intake',
         active: false,
     },
@@ -515,7 +515,7 @@ const identifierLabel = (result: Result) =>
                                         patient.patientName
                                     }}</span>
                                     <span
-                                        class="ml-2 font-mono text-xs text-muted-foreground"
+                                        class="ml-2 inline-block font-mono text-xs whitespace-nowrap text-muted-foreground"
                                         >{{ patient.patientNumber }}</span
                                     ></span
                                 >

@@ -35,7 +35,9 @@ import {
 import type { PatientBoardRow, VisitOptions, VisitRow } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Registration', href: '/registration' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }],
+    },
 });
 
 const props = defineProps<{
@@ -108,12 +110,12 @@ const tabs = computed<
     { value: 'serving', label: 'Serving Now', count: tabCounts.value?.serving },
     {
         value: 'dispensary',
-        label: 'Dispensary',
+        label: 'Dispensing',
         count: tabCounts.value?.dispensary,
     },
     {
         value: 'billing',
-        label: 'Awaiting Billing',
+        label: 'Awaiting billing',
         count: tabCounts.value?.billing,
     },
     {
@@ -130,7 +132,7 @@ const tabs = computed<
         ? [
               {
                   value: 'qr-intake' as const,
-                  label: 'QR Intake',
+                  label: 'Online Check-in Requests',
                   count: props.qrIntakes.pendingCount,
               },
           ]
@@ -259,7 +261,7 @@ const boardRows = computed<PatientBoardRow[]>(() =>
             visit.status === 'completed'
                 ? { label: 'Completed', tone: 'neutral' as const }
                 : visit.awaitingBilling
-                  ? { label: 'Awaiting Billing', tone: 'neutral' as const }
+                  ? { label: 'Awaiting billing', tone: 'neutral' as const }
                   : visit.dispensaryStatus
                     ? {
                           label:
@@ -712,7 +714,7 @@ onBeforeUnmount(() => {
 });
 // CL3 (Clean Look stage 3, owner 28 Nov 2026): the demo layout. Everything below is computed in the browser from what
 // the page already receives; no request, permission or payload changes.
-// "Today" is the board (value 'all', so it also answers to the board's first tab); QR Intake keeps its own tab.
+// "Today" is the board (value 'all', so it also answers to the board's first tab); Online Check-in Requests keeps its own tab.
 // REG-STAGE4: "My branch" (the board) or "All branches" (counts only). Offered only when the server sent the counts.
 const branchScope = ref<'mine' | 'all'>('mine');
 const showAllBranches = computed(
@@ -746,7 +748,7 @@ const statusTabs = computed(() =>
     tabs.value.filter((tab) => tab.value !== 'qr-intake'),
 );
 const selectView = (value: string) => {
-    // Choosing Today or QR Intake leaves the all-branch counts, so the tab the person pressed is the one they see.
+    // Choosing Today or Online Check-in Requests leaves the all-branch counts, so the tab the person pressed is the one they see.
     branchScope.value = 'mine';
 
     return selectTab(
@@ -848,7 +850,7 @@ const relatedPages = computed(() =>
 </script>
 
 <template>
-    <Head title="Registration" />
+    <Head title="Patient Registration" />
     <main
         class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >

@@ -378,11 +378,11 @@ const unusedSuggestions = computed(() => {
 </script>
 
 <template>
-    <Head title="Clinic compliance" />
+    <Head title="Compliance & Quality" />
     <PageFrame>
         <PageHeader
             eyebrow="Clinic compliance"
-            title="Clinic compliance"
+            title="Compliance & Quality"
             description="Clinic licences and the vaccine fridge log. Warnings only: nothing here stops clinical work. Dates and temperatures are what someone typed; KPOne does not check them."
         >
             <template

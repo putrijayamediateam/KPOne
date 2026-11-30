@@ -144,7 +144,7 @@ const days = computed(() => {
         <Link href="/queue" class="text-sm text-link underline"
             >Back to Queue</Link
         >
-        <!-- Port of the demo MC dialog header: 19px title, patient and visit under it, amber DRAFT pill. -->
+        <!-- Port of the demo MC dialog header: 19px title, patient and visit under it. -->
         <header class="flex flex-wrap items-center gap-2.5">
             <div class="flex min-w-0 flex-col gap-0.5">
                 <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
@@ -158,10 +158,6 @@ const days = computed(() => {
                     {{ certificates.visitNumber }} · MC only · no charge
                 </p>
             </div>
-            <span
-                class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
-                >Wording is a DRAFT until a doctor approves it</span
-            >
             <Button
                 v-if="certificates.canIssue && loaded"
                 class="ml-auto"
@@ -177,10 +173,10 @@ const days = computed(() => {
             >
         </header>
         <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
-            <strong>Draft wording — awaiting doctor approval.</strong> Fixed
-            EN/BM revision 2. Issuance retains pre-signature content only.
-            Wet-sign the paper and retain a signed duplicate. No signed original
-            or final PDF is archived.
+            <strong>Doctor-approved wording.</strong> Fixed English revision 3.
+            Issuance retains pre-signature content only. Wet-sign the paper and
+            retain a signed duplicate. No signed original or final PDF is
+            archived.
         </p>
         <p
             v-if="certificates.canIssue && !certificates.credentialVerified"
@@ -278,7 +274,9 @@ const days = computed(() => {
             </nav>
         </section>
         <Dialog v-model:open="open"
-            ><DialogContent class="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
+            ><DialogContent
+                class="max-h-[90dvh] overflow-y-auto sm:max-w-xl md:max-w-4xl"
+            >
                 <DialogHeader
                     ><DialogTitle>{{
                         form.action === 'void'
@@ -289,157 +287,222 @@ const days = computed(() => {
                     }}</DialogTitle
                     ><DialogDescription
                         >Only the original issuer may correct or void. Old
-                        content stays immutable. Wording remains
-                        draft.</DialogDescription
+                        content stays immutable. Wording is
+                        doctor-approved.</DialogDescription
                     ></DialogHeader
                 >
-                <form class="space-y-4" @submit.prevent="submit">
-                    <template v-if="form.action !== 'void'">
-                        <label class="block text-sm"
-                            >Language<select
-                                v-model="form.language"
+                <div
+                    class="grid items-start gap-4"
+                    :class="
+                        form.action === 'void'
+                            ? ''
+                            : 'md:grid-cols-[minmax(0,1fr)_300px]'
+                    "
+                >
+                    <form class="space-y-4" @submit.prevent="submit">
+                        <template v-if="form.action !== 'void'">
+                            <label class="block text-sm"
+                                >Language<select
+                                    v-model="form.language"
+                                    class="mt-1 w-full rounded-md border bg-background p-2"
+                                >
+                                    <option value="en">
+                                        English · revision 3
+                                    </option></select
+                                ><InputError :message="form.errors.language"
+                            /></label>
+                            <div class="grid items-start gap-3 sm:grid-cols-2">
+                                <label class="block text-sm"
+                                    >Start date<DateField
+                                        v-model="form.start_date"
+                                        required
+                                        :max="certificates.today" /><InputError
+                                        :message="form.errors.start_date"
+                                /></label>
+                                <label class="block text-sm"
+                                    >End date<DateField
+                                        v-model="form.end_date"
+                                        required
+                                        :min="form.start_date" /><InputError
+                                        :message="form.errors.end_date"
+                                /></label>
+                            </div>
+                            <p class="text-sm">
+                                {{ days }} inclusive day(s) · maximum 30.
+                                Examination and issue dates are recorded by the
+                                server.
+                            </p>
+                            <label class="block text-sm"
+                                >Reason to print (optional, 200
+                                characters)<textarea
+                                    v-model="form.reason"
+                                    maxlength="200"
+                                    rows="2"
+                                    class="mt-1 w-full rounded-md border bg-background p-2" /><InputError
+                                    :message="form.errors.reason"
+                            /></label>
+                            <p class="text-xs text-muted-foreground">
+                                No diagnosis is copied automatically. Leave
+                                blank unless the patient explicitly consents.
+                            </p>
+                            <label
+                                v-if="form.reason"
+                                class="flex items-start gap-2 text-sm"
+                                ><input
+                                    v-model="form.reason_consent"
+                                    type="checkbox"
+                                    class="mt-1"
+                                />The patient explicitly consents to this reason
+                                appearing on the MC.</label
+                            ><InputError
+                                :message="form.errors.reason_consent"
+                            />
+                        </template>
+                        <label
+                            v-if="form.action !== 'issue'"
+                            class="block text-sm"
+                            >{{
+                                form.action === 'void'
+                                    ? 'Reason'
+                                    : 'Change category'
+                            }}<select
+                                v-model="form.change_reason"
                                 class="mt-1 w-full rounded-md border bg-background p-2"
                             >
-                                <option value="en">English · revision 2</option>
-                                <option value="bm">
-                                    Bahasa Melayu · revision 2
+                                <option
+                                    v-if="form.action === 'void'"
+                                    value=""
+                                    disabled
+                                >
+                                    Choose a reason
+                                </option>
+                                <option value="dates_corrected">
+                                    Dates corrected
+                                </option>
+                                <option value="details_corrected">
+                                    Details corrected
+                                </option>
+                                <option value="entered_in_error">
+                                    Entered in error
+                                </option>
+                                <option value="patient_request">
+                                    Patient request
                                 </option></select
-                            ><InputError :message="form.errors.language"
+                            ><InputError :message="form.errors.change_reason"
                         /></label>
-                        <div class="grid items-start gap-3 sm:grid-cols-2">
-                            <label class="block text-sm"
-                                >Start date<DateField
-                                    v-model="form.start_date"
-                                    required
-                                    :max="certificates.today" /><InputError
-                                    :message="form.errors.start_date"
-                            /></label>
-                            <label class="block text-sm"
-                                >End date<DateField
-                                    v-model="form.end_date"
-                                    required
-                                    :min="form.start_date" /><InputError
-                                    :message="form.errors.end_date"
-                            /></label>
-                        </div>
-                        <p class="text-sm">
-                            {{ days }} inclusive day(s) · maximum 30.
-                            Examination and issue dates are recorded by the
-                            server.
+                        <p v-if="form.action === 'void'" class="text-sm">
+                            This permanently voids the selected MC. Its original
+                            snapshot stays readable and every copy is marked
+                            VOID.
                         </p>
-                        <label class="block text-sm"
-                            >Reason to print (optional, 200 characters)<textarea
-                                v-model="form.reason"
-                                maxlength="200"
-                                rows="2"
-                                class="mt-1 w-full rounded-md border bg-background p-2" /><InputError
-                                :message="form.errors.reason"
-                        /></label>
-                        <p class="text-xs text-muted-foreground">
-                            No diagnosis is copied automatically. Leave blank
-                            unless the patient explicitly consents.
-                        </p>
-                        <label
-                            v-if="form.reason"
-                            class="flex items-start gap-2 text-sm"
-                            ><input
-                                v-model="form.reason_consent"
-                                type="checkbox"
-                                class="mt-1"
-                            />The patient explicitly consents to this reason
-                            appearing on the MC.</label
-                        ><InputError :message="form.errors.reason_consent" />
-                    </template>
-                    <label v-if="form.action !== 'issue'" class="block text-sm"
-                        >{{
-                            form.action === 'void'
-                                ? 'Reason'
-                                : 'Change category'
-                        }}<select
-                            v-model="form.change_reason"
-                            class="mt-1 w-full rounded-md border bg-background p-2"
-                        >
-                            <option
-                                v-if="form.action === 'void'"
-                                value=""
-                                disabled
-                            >
-                                Choose a reason
-                            </option>
-                            <option value="dates_corrected">
-                                Dates corrected
-                            </option>
-                            <option value="details_corrected">
-                                Details corrected
-                            </option>
-                            <option value="entered_in_error">
-                                Entered in error
-                            </option>
-                            <option value="patient_request">
-                                Patient request
-                            </option></select
-                        ><InputError :message="form.errors.change_reason"
-                    /></label>
-                    <p v-if="form.action === 'void'" class="text-sm">
-                        This permanently voids the selected MC. Its original
-                        snapshot stays readable and every copy is marked VOID.
-                    </p>
-                    <InputError
-                        v-for="key in [
-                            'certificate',
-                            'lock_version',
-                            'expected_branch_id',
-                            'idempotency_key',
-                            'document_id',
-                        ] as const"
-                        :key="key"
-                        :message="(form.errors as Record<string, string>)[key]"
-                    />
-                    <Button
-                        v-if="form.errors.lock_version"
-                        type="button"
-                        variant="outline"
-                        @click="
-                            open = false;
-                            router.reload();
-                        "
-                        >Reload history</Button
-                    >
-                    <p
-                        v-if="form.action === 'void' && !form.change_reason"
-                        class="text-sm text-muted-foreground"
-                    >
-                        Pick a reason to continue.
-                    </p>
-                    <DialogFooter
-                        ><Button
+                        <InputError
+                            v-for="key in [
+                                'certificate',
+                                'lock_version',
+                                'expected_branch_id',
+                                'idempotency_key',
+                                'document_id',
+                            ] as const"
+                            :key="key"
+                            :message="
+                                (form.errors as Record<string, string>)[key]
+                            "
+                        />
+                        <Button
+                            v-if="form.errors.lock_version"
                             type="button"
                             variant="outline"
-                            :disabled="form.processing"
-                            @click="open = false"
-                            >Cancel</Button
-                        ><Button
-                            type="submit"
-                            :variant="
-                                form.action === 'void'
-                                    ? 'destructive'
-                                    : 'default'
+                            @click="
+                                open = false;
+                                router.reload();
                             "
-                            :disabled="
-                                form.processing ||
-                                branchChanged ||
-                                (form.action === 'void' && !form.change_reason)
-                            "
-                            >{{
-                                form.processing
-                                    ? 'Saving…'
-                                    : form.action === 'void'
-                                      ? 'Confirm void'
-                                      : 'Save pre-signature MC'
-                            }}</Button
-                        ></DialogFooter
+                            >Reload history</Button
+                        >
+                        <p
+                            v-if="form.action === 'void' && !form.change_reason"
+                            class="text-sm text-muted-foreground"
+                        >
+                            Pick a reason to continue.
+                        </p>
+                        <DialogFooter
+                            ><Button
+                                type="button"
+                                variant="outline"
+                                :disabled="form.processing"
+                                @click="open = false"
+                                >Cancel</Button
+                            ><Button
+                                type="submit"
+                                :variant="
+                                    form.action === 'void'
+                                        ? 'destructive'
+                                        : 'default'
+                                "
+                                :disabled="
+                                    form.processing ||
+                                    branchChanged ||
+                                    (form.action === 'void' &&
+                                        !form.change_reason)
+                                "
+                                >{{
+                                    form.processing
+                                        ? 'Saving…'
+                                        : form.action === 'void'
+                                          ? 'Confirm void'
+                                          : 'Save pre-signature MC'
+                                }}</Button
+                            ></DialogFooter
+                        >
+                    </form>
+                    <!-- Port of the demo's A4 preview card: a summary of what was entered, not the approved template wording (that is applied by the server when the MC is issued). -->
+                    <section
+                        v-if="form.action !== 'void'"
+                        class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                        data-testid="mc-preview"
+                        aria-label="Preview"
                     >
-                </form>
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-base font-semibold">Preview</h3>
+                            <span class="text-xs text-muted-foreground"
+                                >A4 · English</span
+                            >
+                        </div>
+                        <div
+                            class="flex aspect-[210/297] flex-col gap-2 overflow-hidden rounded-[10px] border bg-white p-4 text-[11px] text-neutral-700 shadow-card"
+                        >
+                            <div>
+                                <div class="text-neutral-500">Patient</div>
+                                <div class="font-semibold">
+                                    {{ certificates.patientName }}
+                                </div>
+                                <div class="text-neutral-500">
+                                    {{ certificates.visitNumber }}
+                                </div>
+                            </div>
+                            <dl
+                                class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 leading-5"
+                            >
+                                <dt class="text-neutral-500">From</dt>
+                                <dd class="font-semibold">
+                                    {{ form.start_date }}
+                                </dd>
+                                <dt class="text-neutral-500">To</dt>
+                                <dd class="font-semibold">
+                                    {{ form.end_date }}
+                                </dd>
+                                <dt class="text-neutral-500">Days</dt>
+                                <dd class="font-semibold">{{ days }}</dd>
+                            </dl>
+                            <div v-if="form.reason && form.reason_consent">
+                                Reason: {{ form.reason }}
+                            </div>
+                            <div class="mt-auto text-neutral-500">
+                                The printed MC uses the approved template. Open
+                                "View / print copy" after it is issued.
+                            </div>
+                        </div>
+                    </section>
+                </div>
             </DialogContent></Dialog
         >
     </main>

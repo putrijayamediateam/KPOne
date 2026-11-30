@@ -203,7 +203,7 @@ test('view-only clinic identity users cannot submit identity edits; fields and e
     assert.match(source, /href="\/clinic-management"/);
     assert.match(
         source,
-        /<BackLink href="\/clinic-management" label="Clinic management" \/>/,
+        /<BackLink href="\/clinic-management" label="Clinic Management" \/>/,
     );
     assert.match(source, /v-model="footerForm.footer_text"/);
     assert.doesNotMatch(

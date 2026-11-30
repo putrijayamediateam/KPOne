@@ -96,7 +96,7 @@ const go = (panel: string, page = 1) =>
         <p class="text-sm text-muted-foreground">
             An action is a submission, query, decision, amount change, note,
             payment or photo. Paid and rejected claims are not listed. Change a
-            Panel's follow-up days in Checkout settings.
+            Panel's follow-up days in Panel Setup.
         </p>
         <p class="text-sm text-muted-foreground">
             Claims not yet submitted are on the Overdue tab.

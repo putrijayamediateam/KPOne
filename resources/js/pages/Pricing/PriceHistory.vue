@@ -232,6 +232,7 @@ const emptyDescription = computed(() =>
                 :empty="result.rows.length === 0"
                 :empty-message="`${emptyTitle} ${emptyDescription}`"
                 min-width="960px"
+                fit
             >
                 <template #head>
                     <tr>
@@ -239,7 +240,9 @@ const emptyDescription = computed(() =>
                         <th class="w-[8%] text-right">Version</th>
                         <th class="w-[14%] text-right">Amount</th>
                         <th class="w-[18%]">In effect from</th>
-                        <th class="w-[18%]">Published by</th>
+                        <th class="w-[18%]" data-priority="low">
+                            Published by
+                        </th>
                         <th class="w-[16%]">Status</th>
                     </tr>
                 </template>

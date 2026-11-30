@@ -35,12 +35,18 @@ const can = (permission: string) =>
 const mainNavItems = computed<NavItem[]>(() => [
     { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     ...(can('insights.view.organisation')
-        ? [{ title: 'Insights', href: '/insights/today', icon: Activity }]
+        ? [
+              {
+                  title: 'Business Analysis',
+                  href: '/insights/today',
+                  icon: Activity,
+              },
+          ]
         : []),
     ...(can('visits.view.branch')
         ? [
               {
-                  title: 'Registration',
+                  title: 'Patient Registration',
                   href: '/registration',
                   icon: ClipboardPlus,
               },
@@ -50,7 +56,7 @@ const mainNavItems = computed<NavItem[]>(() => [
     can('public_checkin_links.manage.branch')
         ? [
               {
-                  title: 'QR check-in links',
+                  title: 'Check-in QR Links',
                   href: '/public-checkin-links',
                   icon: QrCode,
               },
@@ -73,14 +79,14 @@ const mainNavItems = computed<NavItem[]>(() => [
     ...(can('access.view.organisation')
         ? [
               {
-                  title: 'Access Control',
+                  title: 'User Access Management',
                   href: '/access-control',
                   icon: ShieldCheck,
               },
           ]
         : []),
     ...(can('audit.view.organisation')
-        ? [{ title: 'Audit Logs', href: '/audit-logs', icon: FileText }]
+        ? [{ title: 'Audit logs', href: '/audit-logs', icon: FileText }]
         : []),
 ]);
 </script>

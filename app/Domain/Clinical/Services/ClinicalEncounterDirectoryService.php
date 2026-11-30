@@ -65,7 +65,7 @@ class ClinicalEncounterDirectoryService
         $isActiveConsultation = $encounter->visit->queueEntry?->status === QueueEntry::STATUS_SERVING;
         // Mirrors ConsultationHoldService::assertActiveConsultation() exactly: On Hold
         // and Resume are offered only while the backend would actually allow them, so
-        // they never appear on an Awaiting Billing or completed consultation.
+        // they never appear on an Awaiting billing or completed consultation.
         $canActOnConsultation = $isActiveConsultation
             && $encounter->visit->status === Visit::STATUS_REGISTERED
             && $encounter->visit->visit_type === 'consultation'

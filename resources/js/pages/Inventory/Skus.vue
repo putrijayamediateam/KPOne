@@ -61,6 +61,15 @@ const props = defineProps<{
 
 const q = ref(props.skus.filters.q);
 const status = ref(props.skus.filters.status);
+const statusOptions = [
+    { value: 'active', label: 'Active SKUs' },
+    { value: 'inactive', label: 'Inactive SKUs' },
+    { value: 'all', label: 'All SKUs' },
+] as const;
+const chooseStatus = (value: 'active' | 'inactive' | 'all') => {
+    status.value = value;
+    visit();
+};
 const visit = (page = 1) =>
     router.get(
         '/inventory/skus',
@@ -241,7 +250,11 @@ const errorFor = (field: string) =>
     <main
         class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
     >
-        <BackLink href="/inventory" label="Inventory" />
+        <BackLink
+            class="justify-self-start"
+            href="/inventory"
+            label="Inventory"
+        />
         <PageHeader
             title="SKUs"
             :description="`${skus.branchName} · Names, barcode, storage and active status for each stock item.`"
@@ -261,21 +274,38 @@ const errorFor = (field: string) =>
         >
             <label
                 class="grid min-w-0 basis-full gap-2 text-[13px] font-medium sm:flex-1 sm:basis-auto"
-                >Search SKU code, name or barcode
-                <Input v-model="q" maxlength="100" />
+                ><span class="sr-only">Search SKU code, name or barcode</span>
+                <Input
+                    v-model="q"
+                    maxlength="100"
+                    placeholder="Search SKU code, name or barcode"
+                    class="border-0 bg-muted"
+                />
             </label>
-            <label class="grid gap-2 text-[13px] font-medium"
-                >Show
-                <select
-                    v-model="status"
-                    class="h-11 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+            <div
+                class="flex flex-wrap items-center gap-1"
+                role="radiogroup"
+                aria-label="Show"
+                data-testid="sku-status-tabs"
+            >
+                <button
+                    v-for="option in statusOptions"
+                    :key="option.value"
+                    type="button"
+                    role="radio"
+                    :aria-checked="status === option.value"
+                    class="min-h-11 rounded-full px-2.5 text-[12.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :class="
+                        status === option.value
+                            ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                            : 'bg-muted text-foreground/80 hover:bg-accent'
+                    "
+                    @click="chooseStatus(option.value)"
                 >
-                    <option value="active">Active SKUs</option>
-                    <option value="inactive">Inactive SKUs</option>
-                    <option value="all">All SKUs</option>
-                </select>
-            </label>
-            <Button type="submit" variant="outline" class="h-11 lg:h-9"
+                    {{ option.label }}
+                </button>
+            </div>
+            <Button type="submit" variant="outline" class="sr-only"
                 >Search</Button
             >
         </form>

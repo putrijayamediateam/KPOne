@@ -8,9 +8,9 @@ const show = readFileSync(
 );
 const flat = show.replace(/\s+/g, ' ');
 
-test('DD-25: the page title is "Dispensary" and only the patient card names the patient', () => {
+test('DD-25: the page title is "Dispensing" and only the patient card names the patient', () => {
     assert.ok(show.includes('<PageHeader'));
-    assert.ok(show.includes('title="Dispensary"'));
+    assert.ok(show.includes('title="Dispensing"'));
     assert.ok(
         show.includes('description="Check each line, save it, then complete."'),
     );

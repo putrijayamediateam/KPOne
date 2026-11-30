@@ -76,12 +76,12 @@ test('My credentials: one outline Add or Renew per card, the reference masked wi
     );
     assert.match(
         page,
-        /From Clinician credentials\. The Director updates this\./,
+        /From\s+Clinician\s+credentials\.\s+The\s+Director\s+updates\s+this\./,
     );
     assert.match(page, /Someone\s+else checks this\./);
     assert.match(page, /Your role needs no credentials\./);
     assert.match(page, /Credentials are not set up yet\./);
-    assert.match(page, /Opening a document is recorded\./);
+    assert.match(page, /Opening\s+a\s+document\s+is\s+recorded\./);
 });
 
 test('the register: summary line, sticky header and person column, "—" read as not required, outline Accept and Reject', () => {
@@ -91,7 +91,7 @@ test('the register: summary line, sticky header and person column, "—" read as
     assert.match(page, /class="sticky left-0 z-10/);
     assert.match(
         page,
-        /aria-hidden="true"[\s\S]{0,200}>—<\/span[\s\S]{0,300}not\s+required/,
+        /aria-hidden="true"[\s\S]{0,300}>Not\s+required<\/span[\s\S]{0,400}not\s+required/,
     );
 
     for (const label of ['Accept', 'Reject']) {
@@ -123,7 +123,7 @@ test('the sheet asks only Done or Not done and a date for a health item, with vi
     assert.match(sheet, /accept="application\/pdf,image\/jpeg,image\/png"/);
     assert.match(sheet, /kept in the\s+staff file as a Certificate\./);
     assert.match(source.sheet, /forceFormData: true/);
-    assert.match(template('page'), /seen only by the person and by managers/);
+    assert.match(template('page'), /seen\s+only\s+by\s+the\s+person\s+and\s+by\s+managers/);
 });
 
 test('My roster and My attendance show the reminder line in words, linking to the page; nothing is sent', () => {

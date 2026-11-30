@@ -13,6 +13,7 @@ import type {
     DifferenceState,
     DifferenceTarget,
 } from '@/components/inventory/ReportDifferenceSheet.vue';
+import ScanInput from '@/components/inventory/ScanInput.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -23,11 +24,11 @@ import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
-import { OperationalTabs } from '@/components/ui/tabs';
 import {
     formatInventoryHoldLabel,
     formatInventoryReason,
 } from '@/lib/inventory-picker';
+import type { ScannedSku } from '@/lib/scan';
 import { inventoryFilterError } from '@/types/inventory-operations';
 import type {
     InventoryOperations,
@@ -186,6 +187,49 @@ const taskLinkClass =
 // CL3: the side panel of helpful information can be hidden, as in the demo; it is open by default. From xl the page is
 // two columns: everything in the first, the panel in the second beside the summary, filters and table.
 const helpOpen = ref(true);
+// Port to the demo (header actions): each pill opens a flow that already exists in KPOne.
+const scanOpen = ref(false);
+const reportHint = ref(false);
+function scrollToId(id: string): void {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+}
+function scanned(sku: ScannedSku): void {
+    search.value = sku.sku_code;
+    scanOpen.value = false;
+    applyFilters();
+}
+async function showReportHint(): Promise<void> {
+    reportHint.value = true;
+    await nextTick();
+    scrollToId('inventory-report-hint');
+}
+// Pinned right-hand cells (Count and the row menu): opaque so scrolled text never shows through, a soft left edge, and
+// the row's hover colour kept so the pinned cells match their row.
+// The item cell shows the name once and the SKU, strength and form on one small line. The stored item text reads
+// "generic · name · strength · form"; anything that does not fit that shape is shown as stored.
+function itemParts(row: InventoryRow): { name: string; detail: string } {
+    const parts = String(row.itemName ?? '').split(' · ');
+    const sku = String(row.skuCode ?? '');
+
+    if (parts.length >= 4) {
+        return {
+            name: String(row.medicineName ?? parts[1]),
+            detail: [sku, parts[2], parts[3]].filter(Boolean).join(' · '),
+        };
+    }
+
+    return {
+        name: String(row.medicineName ?? row.itemName ?? ''),
+        detail: sku,
+    };
+}
+const pinHeadMenu = 'sticky right-0 z-10 w-[76px] min-w-[76px] bg-card-quiet';
+const pinHeadCount =
+    'sticky z-10 w-[96px] min-w-[96px] bg-card-quiet shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.18)]';
+const pinCellMenu =
+    'sticky right-0 z-10 w-[76px] min-w-[76px] bg-card text-right group-hover/row:bg-muted';
+const pinCellCount =
+    'sticky z-10 w-[96px] min-w-[96px] bg-card text-right shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.18)] group-hover/row:bg-muted';
 const filterError = computed(() => inventoryFilterError(props.errors ?? {}));
 
 watch(
@@ -227,8 +271,8 @@ const movementOptions = [
     { value: 'purchase_receipt', label: 'Purchase Receipt' },
     { value: 'transfer_dispatch', label: 'Transfer Dispatch' },
     { value: 'transfer_receipt', label: 'Transfer Receipt' },
-    { value: 'stocktake_gain', label: 'Stocktake Gain' },
-    { value: 'stocktake_loss', label: 'Stocktake Loss' },
+    { value: 'stocktake_gain', label: 'Stock Count Gain' },
+    { value: 'stocktake_loss', label: 'Stock Count Loss' },
     { value: 'adjustment_in', label: 'Adjustment In' },
     { value: 'adjustment_out', label: 'Adjustment Out' },
     { value: 'supplier_return', label: 'Supplier Return' },
@@ -292,7 +336,7 @@ const clearFilters = () => {
 </script>
 
 <template>
-    <Head title="Inventory" />
+    <Head title="Procurement & Inventory" />
     <main
         class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:[&>*]:col-start-1"
         :class="
@@ -302,19 +346,63 @@ const clearFilters = () => {
         "
     >
         <PageHeader
-            title="Inventory"
+            title="Procurement & Inventory"
             :description="`Stock, batches and movement history for ${inventory.branch}.`"
             class="xl:col-span-2"
         >
             <template #actions>
-                <ActionLink
-                    href="/inventory/counts"
-                    variant="default"
-                    class="min-h-9 rounded-full px-4 max-lg:min-h-11"
-                    >Stock count (governed)</ActionLink
-                >
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-9 rounded-full border-0 bg-muted px-4 hover:bg-accent max-lg:min-h-11"
+                        @click="scrollToId('inventory-operations-title')"
+                        >Receive delivery</Button
+                    >
+                    <Button
+                        v-if="canReport"
+                        type="button"
+                        variant="secondary"
+                        class="min-h-9 rounded-full border-0 bg-muted px-4 hover:bg-accent max-lg:min-h-11"
+                        @click="showReportHint"
+                        >Report a difference</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-9 rounded-full border-0 bg-muted px-4 hover:bg-accent max-lg:min-h-11"
+                        :aria-expanded="scanOpen"
+                        @click="scanOpen = !scanOpen"
+                        >Scan barcode</Button
+                    >
+                    <ActionLink
+                        href="/inventory/counts"
+                        variant="default"
+                        class="min-h-9 rounded-full px-4 max-lg:min-h-11"
+                        >Stock count (governed)</ActionLink
+                    >
+                </div>
             </template>
         </PageHeader>
+        <div
+            v-if="scanOpen"
+            class="rounded-xl bg-card p-4 shadow-card xl:col-span-2"
+        >
+            <ScanInput
+                context="search"
+                refocus-key="inventory-hub"
+                @found="scanned"
+            />
+        </div>
+        <p
+            v-if="reportHint"
+            id="inventory-report-hint"
+            class="rounded-xl bg-info-wash px-4 py-2 text-[13px] text-info"
+            role="status"
+        >
+            To report a difference, find the item below and open its row menu,
+            then choose Report a difference.
+        </p>
 
         <!-- CL3 (demo layout): group pills, then one row of links for the chosen group. Every link stays in the page
              (v-show), in the same order as before; the controlled register still shows only to its viewers. -->
@@ -334,7 +422,7 @@ const clearFilters = () => {
                         class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13.5px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11"
                         :class="
                             taskGroup === group.key
-                                ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06),0_2px_8px_rgba(0,0,0,0.04)]'
+                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor,0_1px_2px_rgba(0,0,0,0.06),0_2px_8px_rgba(0,0,0,0.04)]'
                                 : 'font-medium text-muted-foreground hover:text-foreground'
                         "
                         @click="taskGroup = group.key"
@@ -348,12 +436,28 @@ const clearFilters = () => {
                     </button>
                 </div>
                 <div id="inventory-tasks-views" v-show="taskGroup === 'views'">
-                    <OperationalTabs
-                        :model-value="inventory.tab"
-                        :tabs="tabs"
-                        label="Inventory views"
-                        @update:model-value="changeTab"
-                    />
+                    <div
+                        role="tablist"
+                        aria-label="Inventory views"
+                        class="flex flex-wrap gap-x-5 border-b border-border"
+                    >
+                        <button
+                            v-for="tab in tabs"
+                            :key="tab.value"
+                            type="button"
+                            role="tab"
+                            :aria-selected="inventory.tab === tab.value"
+                            class="-mb-px min-h-11 border-b-2 px-0.5 text-[13.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                            :class="
+                                inventory.tab === tab.value
+                                    ? 'border-foreground font-semibold text-foreground'
+                                    : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
+                            "
+                            @click="changeTab(tab.value)"
+                        >
+                            {{ tab.label }}
+                        </button>
+                    </div>
                 </div>
                 <div
                     id="inventory-tasks-count"
@@ -529,9 +633,9 @@ const clearFilters = () => {
             </div>
         </section>
 
-        <section class="rounded-xl border bg-card p-4">
+        <section>
             <form
-                class="grid gap-3 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 [&_label]:text-[13px]"
+                class="flex flex-wrap items-start gap-x-3 gap-y-2 [&_label]:text-[12px] [&_label]:text-muted-foreground [&>div]:min-w-[11rem] [&>div]:flex-1 [&>div]:basis-44"
                 aria-label="Inventory filters"
                 @submit.prevent="applyFilters"
             >
@@ -615,11 +719,18 @@ const clearFilters = () => {
                         placeholder="Batch number"
                     />
                 </div>
-                <div class="flex items-end gap-2">
-                    <Button type="submit" :disabled="loading">Apply</Button>
+                <div class="flex flex-[0_0_auto]! items-end gap-2 self-end">
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        class="rounded-full"
+                        :disabled="loading"
+                        >Apply</Button
+                    >
                     <Button
                         type="button"
                         variant="outline"
+                        class="rounded-full"
                         :disabled="loading"
                         @click="clearFilters"
                     >
@@ -666,22 +777,28 @@ const clearFilters = () => {
         <OperationalTable
             v-else-if="inventory.tab === 'stock'"
             label="Stock Overview"
-            :columns="canReport ? 9 : 8"
-            min-width="1040px"
+            :columns="canReport ? 10 : 9"
+            min-width="0px"
             :loading="loading"
-            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-sm [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground"
+            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
         >
             <template #head
                 ><tr>
                     <th scope="col">SKU / Item</th>
-                    <th scope="col">Medicine</th>
                     <th scope="col">Location</th>
-                    <th scope="col">Branch</th>
                     <th scope="col">Batch</th>
-                    <th scope="col">Expiry</th>
-                    <th scope="col" class="min-w-28 text-right">Quantity</th>
-                    <th scope="col" class="min-w-32">Status</th>
-                    <th v-if="canReport" scope="col" class="relative w-14">
+                    <th scope="col" class="text-right">Quantity</th>
+                    <th scope="col">Status</th>
+                    <th
+                        scope="col"
+                        :class="[
+                            pinHeadCount,
+                            canReport ? 'right-[76px]' : 'right-0',
+                        ]"
+                    >
+                        <span class="sr-only">Count</span>
+                    </th>
+                    <th v-if="canReport" scope="col" :class="pinHeadMenu">
                         <span class="sr-only">Actions</span>
                     </th>
                 </tr></template
@@ -689,67 +806,109 @@ const clearFilters = () => {
             <template #body>
                 <tr
                     v-for="(row, index) in inventory.data"
+                    class="group/row"
                     :key="`${row.skuCode}-${row.location}-${row.batchNumber}-${index}`"
                 >
-                    <td class="max-w-56 min-w-44 break-words whitespace-normal">
-                        <span
-                            class="block font-mono text-xs"
-                            :title="String(row.skuCode)"
-                            >{{ row.skuCode }}</span
-                        ><span class="block font-medium">{{
-                            row.itemName
-                        }}</span>
-                    </td>
-                    <td class="max-w-64 min-w-44 break-words whitespace-normal">
-                        {{ row.medicineName ?? 'Not mapped to Medicine' }}
-                    </td>
-                    <td class="max-w-56 min-w-44 break-words whitespace-normal">
-                        <span class="block" :title="String(row.location)">{{
-                            row.location
-                        }}</span
-                        ><span class="text-xs text-muted-foreground">{{
-                            row.locationType
-                        }}</span>
-                    </td>
-                    <td class="min-w-32 break-words whitespace-normal">
-                        {{ row.branch }}
+                    <td
+                        data-label="SKU / Item"
+                        class="max-w-64 break-words whitespace-normal"
+                    >
+                        <div class="min-w-0 max-lg:text-right">
+                            <span
+                                class="block font-medium"
+                                :title="String(row.itemName)"
+                                >{{ itemParts(row).name }}</span
+                            ><span
+                                class="block text-xs text-muted-foreground"
+                                >{{ itemParts(row).detail }}</span
+                            ><span
+                                v-if="row.medicineName == null"
+                                class="block text-xs text-muted-foreground"
+                                >Not mapped to Medicine</span
+                            >
+                        </div>
                     </td>
                     <td
-                        class="max-w-56 min-w-44 font-mono text-xs break-words whitespace-normal"
+                        data-label="Location"
+                        class="max-w-56 break-words whitespace-normal"
+                    >
+                        <div class="min-w-0 max-lg:text-right">
+                            <span class="block" :title="String(row.location)">{{
+                                row.location
+                            }}</span
+                            ><span class="block text-xs text-muted-foreground"
+                                >{{ row.locationType }} · {{ row.branch }}</span
+                            >
+                        </div>
+                    </td>
+                    <td
+                        data-label="Batch"
+                        class="max-w-44 break-words whitespace-normal"
                         :title="String(row.batchNumber)"
                     >
-                        {{ row.batchNumber }}
+                        <div class="min-w-0 max-lg:text-right">
+                            <span class="block font-mono text-xs">{{
+                                row.batchNumber
+                            }}</span
+                            ><span
+                                class="block text-xs whitespace-nowrap text-muted-foreground"
+                                >Expiry {{ row.expiryDate }}</span
+                            >
+                        </div>
                     </td>
-                    <td class="whitespace-nowrap">{{ row.expiryDate }}</td>
                     <td
-                        class="min-w-28 text-right font-semibold whitespace-nowrap tabular-nums"
+                        data-label="Quantity"
+                        class="text-right font-semibold whitespace-nowrap tabular-nums"
                     >
-                        {{ row.quantity }} {{ row.stockUnit }}
+                        <div class="min-w-0 max-lg:text-right">
+                            {{ row.quantity }} {{ row.stockUnit }}
+                        </div>
                     </td>
-                    <td class="min-w-32">
-                        <StatusBadge
-                            :status="row.available ? 'available' : 'inactive'"
-                            :label="
-                                row.holdReason ||
-                                row.held === true ||
-                                String(row.availabilityStatus).toLowerCase() ===
-                                    'held'
-                                    ? formatInventoryHoldLabel(
-                                          formatInventoryReason(row.holdReason),
-                                      )
-                                    : String(row.availabilityStatus)
-                            "
-                        />
-                        <StatusBadge
-                            v-if="row.difference?.openCount"
-                            class="mt-1"
-                            status="count_open"
-                            label="Count open"
-                            tone="neutral"
-                            dot
-                        />
+                    <td data-label="Status">
+                        <div class="min-w-0 max-lg:text-right">
+                            <StatusBadge
+                                :status="
+                                    row.available ? 'available' : 'inactive'
+                                "
+                                :label="
+                                    row.holdReason ||
+                                    row.held === true ||
+                                    String(
+                                        row.availabilityStatus,
+                                    ).toLowerCase() === 'held'
+                                        ? formatInventoryHoldLabel(
+                                              formatInventoryReason(
+                                                  row.holdReason,
+                                              ),
+                                          )
+                                        : String(row.availabilityStatus)
+                                "
+                            />
+                            <StatusBadge
+                                v-if="row.difference?.openCount"
+                                class="mt-1"
+                                status="count_open"
+                                label="Count open"
+                                tone="neutral"
+                                dot
+                            />
+                        </div>
                     </td>
-                    <td v-if="canReport" class="w-14 text-right">
+                    <td
+                        :class="[
+                            pinCellCount,
+                            canReport ? 'right-[76px]' : 'right-0',
+                        ]"
+                    >
+                        <ActionLink
+                            :href="`/inventory/counts?q=${encodeURIComponent(String(row.skuCode))}`"
+                            variant="secondary"
+                            class="min-h-9 rounded-full border-0 bg-muted px-3 hover:bg-accent max-lg:min-h-11"
+                            :aria-label="`Count ${row.itemName}`"
+                            >Count</ActionLink
+                        >
+                    </td>
+                    <td v-if="canReport" :class="pinCellMenu">
                         <DifferenceRowMenu
                             v-if="row.difference"
                             :difference="row.difference"
@@ -764,22 +923,18 @@ const clearFilters = () => {
         <OperationalTable
             v-else-if="inventory.tab === 'batches'"
             label="Batch & Expiry"
-            :columns="9"
-            min-width="1120px"
+            :columns="5"
+            min-width="0px"
             :loading="loading"
-            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-sm [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground"
+            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
         >
             <template #head
                 ><tr>
                     <th scope="col">SKU / Item</th>
-                    <th scope="col">Medicine</th>
                     <th scope="col">Batch</th>
-                    <th scope="col">Location</th>
-                    <th scope="col">Received</th>
-                    <th scope="col">Expiry</th>
-                    <th scope="col">Expiry status</th>
-                    <th scope="col">Batch status</th>
-                    <th scope="col" class="min-w-28 text-right">Quantity</th>
+                    <th scope="col">Dates</th>
+                    <th scope="col">Status</th>
+                    <th scope="col" class="text-right">Quantity</th>
                 </tr></template
             >
             <template #body>
@@ -787,63 +942,86 @@ const clearFilters = () => {
                     v-for="(row, index) in inventory.data"
                     :key="`${row.skuCode}-${row.location}-${row.batchNumber}-${index}`"
                 >
-                    <td class="max-w-56 min-w-44 break-words whitespace-normal">
-                        <span
-                            class="block font-mono text-xs"
-                            :title="String(row.skuCode)"
-                            >{{ row.skuCode }}</span
-                        ><span class="block font-medium">{{
-                            row.itemName
-                        }}</span>
-                    </td>
-                    <td class="max-w-64 min-w-44 break-words whitespace-normal">
-                        {{ row.medicineName ?? 'Not mapped to Medicine' }}
+                    <td
+                        data-label="SKU / Item"
+                        class="max-w-64 break-words whitespace-normal"
+                    >
+                        <div class="min-w-0 max-lg:text-right">
+                            <span
+                                class="block font-medium"
+                                :title="String(row.itemName)"
+                                >{{ itemParts(row).name }}</span
+                            ><span
+                                class="block text-xs text-muted-foreground"
+                                >{{ itemParts(row).detail }}</span
+                            ><span
+                                v-if="row.medicineName == null"
+                                class="block text-xs text-muted-foreground"
+                                >Not mapped to Medicine</span
+                            >
+                        </div>
                     </td>
                     <td
-                        class="max-w-56 min-w-44 font-mono text-xs break-words whitespace-normal"
+                        data-label="Batch"
+                        class="max-w-56 break-words whitespace-normal"
                         :title="String(row.batchNumber)"
                     >
-                        {{ row.batchNumber }}
+                        <div class="min-w-0 max-lg:text-right">
+                            <span class="block font-mono text-xs">{{
+                                row.batchNumber
+                            }}</span
+                            ><span
+                                class="block text-xs text-muted-foreground"
+                                :title="String(row.location)"
+                                >{{ row.location }}</span
+                            >
+                        </div>
+                    </td>
+                    <td data-label="Dates" class="text-xs whitespace-nowrap">
+                        <div class="min-w-0 max-lg:text-right">
+                            <span class="block text-muted-foreground"
+                                >Received {{ row.receivedDate ?? '—' }}</span
+                            ><span class="block"
+                                >Expiry {{ row.expiryDate }}</span
+                            >
+                        </div>
+                    </td>
+                    <td data-label="Status">
+                        <div class="min-w-0 max-lg:text-right">
+                            <StatusBadge
+                                :status="String(row.expiryStatus).toLowerCase()"
+                                :label="String(row.expiryStatus)"
+                                :tone="
+                                    row.expiryStatus === 'Expired'
+                                        ? 'danger'
+                                        : 'success'
+                                "
+                            />
+                            <StatusBadge
+                                class="mt-1"
+                                :status="String(row.batchStatus).toLowerCase()"
+                                :label="
+                                    row.holdReason ||
+                                    row.held === true ||
+                                    String(row.batchStatus).toLowerCase() ===
+                                        'held'
+                                        ? formatInventoryHoldLabel(
+                                              formatInventoryReason(
+                                                  row.holdReason,
+                                              ),
+                                          )
+                                        : String(row.batchStatus)
+                                "
+                            />
+                        </div>
                     </td>
                     <td
-                        class="max-w-56 min-w-44 break-words whitespace-normal"
-                        :title="String(row.location)"
+                        data-label="Quantity"
+                        class="text-right font-semibold whitespace-nowrap tabular-nums"
                     >
-                        {{ row.location }}
-                    </td>
-                    <td class="whitespace-nowrap">
-                        {{ row.receivedDate ?? '—' }}
-                    </td>
-                    <td class="whitespace-nowrap">{{ row.expiryDate }}</td>
-                    <td>
-                        <StatusBadge
-                            :status="String(row.expiryStatus).toLowerCase()"
-                            :label="String(row.expiryStatus)"
-                            :tone="
-                                row.expiryStatus === 'Expired'
-                                    ? 'danger'
-                                    : 'success'
-                            "
-                        />
-                    </td>
-                    <td>
-                        <StatusBadge
-                            :status="String(row.batchStatus).toLowerCase()"
-                            :label="
-                                row.holdReason ||
-                                row.held === true ||
-                                String(row.batchStatus).toLowerCase() === 'held'
-                                    ? formatInventoryHoldLabel(
-                                          formatInventoryReason(row.holdReason),
-                                      )
-                                    : String(row.batchStatus)
-                            "
-                        />
-                    </td>
-                    <td
-                        class="min-w-28 text-right font-semibold whitespace-nowrap tabular-nums"
-                    >
-                        {{ row.quantity }} {{ row.stockUnit }}
+                        <div class="min-w-0 max-lg:text-right">
+                            {{ row.quantity }} {{ row.stockUnit }}
+                        </div>
                     </td>
                 </tr>
             </template>
@@ -852,20 +1030,17 @@ const clearFilters = () => {
         <OperationalTable
             v-else
             label="Stock Movements"
-            :columns="8"
-            min-width="1120px"
+            :columns="5"
+            min-width="0px"
             :loading="loading"
-            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-sm [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground"
+            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
         >
             <template #head
                 ><tr>
                     <th scope="col">Date / Time</th>
-                    <th scope="col">Type</th>
                     <th scope="col">SKU / Item</th>
-                    <th scope="col">Medicine</th>
                     <th scope="col">Batch</th>
-                    <th scope="col">Direction</th>
-                    <th scope="col" class="min-w-28 text-right">Quantity</th>
+                    <th scope="col" class="text-right">Quantity</th>
                     <th scope="col">Reference</th>
                 </tr></template
             >
@@ -874,39 +1049,70 @@ const clearFilters = () => {
                     v-for="(row, index) in inventory.data"
                     :key="`${row.occurredAt}-${row.skuCode}-${row.batchNumber}-${index}`"
                 >
-                    <td class="whitespace-nowrap">{{ row.occurredAt }}</td>
-                    <td>
-                        <StatusBadge
-                            :status="String(row.type)"
-                            :label="String(row.typeLabel)"
-                        />
-                    </td>
-                    <td class="max-w-56 min-w-44 break-words whitespace-normal">
-                        <span
-                            class="block font-mono text-xs"
-                            :title="String(row.skuCode)"
-                            >{{ row.skuCode }}</span
-                        ><span class="block font-medium">{{
-                            row.itemName
-                        }}</span>
-                    </td>
-                    <td class="max-w-64 min-w-44 break-words whitespace-normal">
-                        {{ row.medicineName ?? 'Not mapped to Medicine' }}
+                    <td
+                        data-label="Date / Time"
+                        class="text-xs whitespace-nowrap"
+                    >
+                        <div class="min-w-0 max-lg:text-right">
+                            <span class="block text-[13px]">{{
+                                row.occurredAt
+                            }}</span>
+                            <StatusBadge
+                                class="mt-1"
+                                :status="String(row.type)"
+                                :label="String(row.typeLabel)"
+                            />
+                        </div>
                     </td>
                     <td
-                        class="max-w-56 min-w-44 font-mono text-xs break-words whitespace-normal"
+                        data-label="SKU / Item"
+                        class="max-w-64 break-words whitespace-normal"
+                    >
+                        <div class="min-w-0 max-lg:text-right">
+                            <span
+                                class="block font-medium"
+                                :title="String(row.itemName)"
+                                >{{ itemParts(row).name }}</span
+                            ><span
+                                class="block text-xs text-muted-foreground"
+                                >{{ itemParts(row).detail }}</span
+                            ><span
+                                v-if="row.medicineName == null"
+                                class="block text-xs text-muted-foreground"
+                                >Not mapped to Medicine</span
+                            >
+                        </div>
+                    </td>
+                    <td
+                        data-label="Batch"
+                        class="max-w-44 break-words whitespace-normal"
                         :title="String(row.batchNumber)"
                     >
-                        {{ row.batchNumber }}
+                        <div class="min-w-0 max-lg:text-right">
+                            <span class="block font-mono text-xs">{{
+                                row.batchNumber
+                            }}</span
+                            ><span
+                                class="block text-xs text-muted-foreground"
+                                >{{ row.direction }}</span
+                            >
+                        </div>
                     </td>
-                    <td>{{ row.direction }}</td>
                     <td
-                        class="min-w-28 text-right font-semibold whitespace-nowrap tabular-nums"
+                        data-label="Quantity"
+                        class="text-right font-semibold whitespace-nowrap tabular-nums"
                     >
-                        {{ row.quantityDisplay }} {{ row.stockUnit }}
+                        <div class="min-w-0 max-lg:text-right">
+                            {{ row.quantityDisplay }} {{ row.stockUnit }}
+                        </div>
                     </td>
-                    <td class="max-w-56 min-w-40 break-words whitespace-normal">
-                        {{ row.reference }}
+                    <td
+                        data-label="Reference"
+                        class="max-w-56 break-words whitespace-normal"
+                    >
+                        <div class="min-w-0 max-lg:text-right">
+                            {{ row.reference }}
+                        </div>
                     </td>
                 </tr>
             </template>
@@ -948,6 +1154,72 @@ const clearFilters = () => {
                     Dates and times use {{ inventory.branchTimezone }}.
                     <span class="block">Movement records are read-only.</span>
                 </p>
+            </details>
+            <!-- Port to the demo: Today at a glance (the three counts this page already has) and Related pages (existing routes). -->
+            <section
+                class="rounded-[14px] bg-card px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] dark:border"
+                aria-labelledby="inventory-glance-heading"
+                data-testid="inventory-glance"
+            >
+                <h2 id="inventory-glance-heading" class="text-sm font-semibold">
+                    Today at a glance
+                </h2>
+                <dl class="mt-2 divide-y divide-border text-[13px]">
+                    <div class="flex min-h-9 items-center justify-between">
+                        <dt>SKUs with stock</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ inventory.summary.skusWithStock }}
+                        </dd>
+                    </div>
+                    <div class="flex min-h-9 items-center justify-between">
+                        <dt>Total batches</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ inventory.summary.totalBatches }}
+                        </dd>
+                    </div>
+                    <div class="flex min-h-9 items-center justify-between">
+                        <dt>Expired batches</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ inventory.summary.expiredBatches }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+            <details
+                class="group rounded-[14px] bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] dark:border"
+            >
+                <summary
+                    class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold focus-visible:rounded-[14px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                >
+                    Related pages
+                    <ChevronDown
+                        class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                        aria-hidden="true"
+                    />
+                </summary>
+                <nav
+                    class="flex flex-col gap-1 px-4 pb-3"
+                    aria-label="Related pages"
+                >
+                    <ActionLink
+                        href="/inventory/stock-health"
+                        variant="secondary"
+                        class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
+                        >Stock health</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/stock-review"
+                        variant="secondary"
+                        class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
+                        >Stock review</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/reorder-suggestions"
+                        variant="secondary"
+                        class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
+                        >Reorder suggestions</ActionLink
+                    >
+                </nav>
             </details>
         </aside>
 

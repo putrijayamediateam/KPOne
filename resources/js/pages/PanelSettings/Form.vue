@@ -201,7 +201,7 @@ const submit = () => {
                     <InputError :message="form.errors.panel_type" />
                 </fieldset>
                 <label class="grid gap-1 text-xs">
-                    Company registration number (12-digit SSM ID)
+                    SSM number (company registration number, 12 digits)
                     <Input
                         v-model="form.company_registration_number"
                         inputmode="numeric"
@@ -528,7 +528,7 @@ const submit = () => {
                     has its own. Manage them in Pricing.
                 </p>
                 <label class="grid gap-1 text-xs">
-                    Income Tax Number (TIN) for e-invoice
+                    TIN (tax number) for e-invoice
                     <Input
                         v-model="form.income_tax_number"
                         maxlength="20"

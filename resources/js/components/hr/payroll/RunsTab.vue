@@ -34,7 +34,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
         </div>
 
         <form
-            class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+            class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
             aria-labelledby="prepare-title"
             data-test="run-prepare"
             @submit.prevent="prepare"
@@ -63,7 +63,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
                         labelledby="run-group-label"
                         label="Pay group"
                         placeholder="Choose a pay group"
-                        trigger-class="max-lg:h-11"
+                        trigger-class="max-lg:!h-11"
                         :options="groups"
                         :invalid="!!errors.pay_group_id"
                     />
@@ -78,7 +78,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
                         v-model="form.month"
                         labelledby="run-month-label"
                         label="Month"
-                        trigger-class="max-lg:h-11"
+                        trigger-class="max-lg:!h-11"
                         :options="months"
                         :invalid="!!errors.month"
                     />
@@ -93,7 +93,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
                         v-model="form.kind"
                         labelledby="run-kind-label"
                         label="Kind"
-                        trigger-class="max-lg:h-11"
+                        trigger-class="max-lg:!h-11"
                         :options="kinds"
                     />
                 </div>
@@ -122,7 +122,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
             <li v-for="r in runs" :key="r.id">
                 <Link
                     :href="`/hr/payroll/runs/${r.id}`"
-                    class="flex flex-wrap items-start justify-between gap-2 rounded-xl border bg-card p-4 hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    class="flex flex-wrap items-start justify-between gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     data-test="payroll-run"
                 >
                     <span class="min-w-0">

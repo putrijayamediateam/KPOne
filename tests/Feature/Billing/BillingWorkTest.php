@@ -37,6 +37,43 @@ class BillingWorkTest extends BillingTestCase
         $this->get(route('billing.work'))->assertForbidden();
     }
 
+    public function test_panel_responsibility_shows_only_the_actors_own_branch_limit_read_only(): void
+    {
+        [, $ca, $visit, $invoice] = $this->finalizedFixture();
+        $panelActor = $this->actor('panel_officer');
+        $other = $this->actor('panel_officer');
+        $panel = Panel::factory()->create(['organisation_id' => $visit->organisation_id]);
+        $this->selectBranch($ca);
+        app(ResponsibilityService::class)->propose($ca, $visit, $invoice, 'panel', ['expected_branch_id' => $visit->branch_id, 'lock_version' => $invoice->lock_version, 'amount_sen' => 3000, 'reason' => 'Synthetic coverage', 'panel_id' => $panel->id, 'member_reference' => 'SYNTHETIC-1']);
+
+        // No limit set: the prop is null and no row is over a limit.
+        $this->selectBranch($panelActor);
+        $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('work.approvalLimitSen', null)->where('work.data.0.overLimit', false));
+
+        // A limit for this actor at this branch, a limit for the same actor at another branch and a limit for another user: only the first shows.
+        $otherBranch = Branch::query()->where('organisation_id', $visit->organisation_id)->where('id', '<>', $visit->branch_id)->firstOrFail();
+        DB::table('billing_approval_limits')->insert([
+            ['organisation_id' => $visit->organisation_id, 'branch_id' => $visit->branch_id, 'user_id' => $panelActor->id, 'capability' => 'panel', 'limit_sen' => 2000],
+            ['organisation_id' => $visit->organisation_id, 'branch_id' => $otherBranch->id, 'user_id' => $panelActor->id, 'capability' => 'panel', 'limit_sen' => 9999],
+            ['organisation_id' => $visit->organisation_id, 'branch_id' => $visit->branch_id, 'user_id' => $other->id, 'capability' => 'panel', 'limit_sen' => 8888],
+            ['organisation_id' => $visit->organisation_id, 'branch_id' => $visit->branch_id, 'user_id' => $panelActor->id, 'capability' => 'deferment', 'limit_sen' => 7777],
+        ]);
+        $this->get(route('clinic.panel-responsibility'))->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->where('work.approvalLimitSen', 2000)->where('work.data.0.amountSen', 3000)->where('work.data.0.overLimit', true));
+
+        // Reading the page changes nothing: the limits stay as they were.
+        $this->assertSame(4, DB::table('billing_approval_limits')->count());
+        $this->assertSame(2000, (int) DB::table('billing_approval_limits')->where('user_id', $panelActor->id)->where('branch_id', $visit->branch_id)->where('capability', 'panel')->value('limit_sen'));
+
+        // Same permission gate as before: clinic roles stay forbidden, and the Finance page carries no limit prop.
+        $this->selectBranch($ca, $visit->branch);
+        $this->get(route('clinic.panel-responsibility'))->assertForbidden();
+        $finance = $this->actor('finance_officer');
+        $this->selectBranch($finance);
+        $this->get(route('billing.work'))->assertOk()->assertInertia(fn (Assert $p) => $p->missing('work.approvalLimitSen')->missing('work.data.0.overLimit'));
+    }
+
     public function test_finance_navigation_has_financial_summary_only_and_no_new_operational_authority(): void
     {
         [, , $visit, $invoice] = $this->finalizedFixture();

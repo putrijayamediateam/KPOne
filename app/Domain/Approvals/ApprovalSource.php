@@ -25,7 +25,7 @@ interface ApprovalSource
     /** Fixed English label, for example "Daily cash close". */
     public function label(): string;
 
-    /** Area heading; it matches a Clinic management group name (for example "Money", "Stock"). */
+    /** Area heading; it matches a Clinic Management group name (for example "Money", "Stock"). */
     public function area(): string;
 
     /** self::APPROVAL or self::TASK. */

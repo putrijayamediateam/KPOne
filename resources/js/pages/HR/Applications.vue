@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -22,7 +21,6 @@ import {
 } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 
 import { useApplicationsPage } from '@/composables/hr/useApplicationsPage';
 import type { ApplicationsPageProps } from '@/composables/hr/useApplicationsPage';
@@ -108,18 +106,28 @@ const {
 
 <template>
     <Head title="Job applications" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
+    <div
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        data-test="hr-applications"
+    >
+        <header
+            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        >
+            <div class="text-[13px] text-muted-foreground">Human Capital</div>
+            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+            <h1 class="text-[13px] font-semibold">Job applications</h1>
+        </header>
         <div class="flex flex-col gap-1">
-            <PageHeader
-                eyebrow="KPOne HR"
-                title="Job applications"
-                description="Applications sent from the public form, the positions shown on it, and how long applications are kept. Turning an applicant into staff stays with the account administrator."
-            />
+            <p class="text-[12.5px] text-muted-foreground">
+                Applications sent from the public form, the positions shown on
+                it, and how long applications are kept. Turning an applicant
+                into staff stays with the account administrator.
+            </p>
             <SyntheticNote />
         </div>
 
         <p
-            class="rounded-xl border bg-card p-3 text-sm"
+            class="rounded-[26px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
             data-test="applications-form-state"
         >
             <template v-if="applications.form.state === 'on'">
@@ -160,13 +168,28 @@ const {
             </span>
         </p>
 
-        <OperationalTabs
-            :model-value="applications.tab"
-            :tabs="tabs"
-            label="Job application sections"
-            class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-            @update:model-value="selectTab"
-        />
+        <nav
+            aria-label="Job application sections"
+            class="flex flex-wrap gap-1.5"
+        >
+            <button
+                v-for="t in tabs"
+                :key="t.value"
+                type="button"
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                :class="
+                    applications.tab === t.value
+                        ? 'bg-card font-semibold ring-2 ring-foreground/25'
+                        : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
+                "
+                :aria-current="
+                    applications.tab === t.value ? 'page' : undefined
+                "
+                @click="selectTab(t.value)"
+            >
+                {{ t.label }}
+            </button>
+        </nav>
 
         <ErrorState
             v-if="failure && !viewing && !positionForm.open"
@@ -184,7 +207,7 @@ const {
             <section
                 v-if="needsYouCount > 0 || applications.needsYou.noWorkingDays"
                 aria-labelledby="needs-you-title"
-                class="flex flex-col gap-3 rounded-xl border bg-card p-3"
+                class="flex flex-col gap-3 rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="needs-you"
             >
                 <h3 id="needs-you-title" class="font-semibold">
@@ -371,7 +394,7 @@ const {
             />
             <ul
                 v-else
-                class="divide-y overflow-hidden rounded-xl border bg-card"
+                class="divide-y overflow-hidden rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
             >
                 <li
                     v-for="row in list.rows"
@@ -459,7 +482,7 @@ const {
                 <li
                     v-for="position in applications.positions"
                     :key="position.id"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04]"
                     data-test="position-row"
                 >
                     <div class="min-w-0">
@@ -519,7 +542,7 @@ const {
             </div>
             <div
                 v-if="invitationLink"
-                class="flex max-w-3xl flex-col gap-2 rounded-xl border bg-card p-3 text-sm"
+                class="flex max-w-3xl flex-col gap-2 rounded-[26px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="pool-invitation-link"
             >
                 <p>
@@ -577,7 +600,7 @@ const {
                 <li
                     v-for="member in applications.pool.members"
                     :key="member.id"
-                    class="flex flex-col gap-3 rounded-xl border bg-card p-3 text-sm lg:flex-row lg:items-center lg:justify-between"
+                    class="flex flex-col gap-3 rounded-[26px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04] lg:flex-row lg:items-center lg:justify-between"
                     data-test="pool-member"
                 >
                     <div class="flex min-w-0 flex-col gap-0.5">
@@ -639,7 +662,7 @@ const {
         <section
             v-if="applications.tab === 'settings'"
             aria-labelledby="settings-title"
-            class="flex max-w-xl flex-col gap-3 rounded-xl border bg-card p-4"
+            class="flex max-w-xl flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
             data-test="applications-settings"
         >
             <h2 id="settings-title" class="text-base font-semibold">
@@ -704,7 +727,7 @@ const {
         <section
             v-if="applications.tab === 'settings'"
             aria-labelledby="pool-days-title"
-            class="flex max-w-xl flex-col gap-3 rounded-xl border bg-card p-4"
+            class="flex max-w-xl flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
             data-test="pool-settings"
         >
             <h2 id="pool-days-title" class="text-base font-semibold">
@@ -762,7 +785,7 @@ const {
         <section
             v-if="applications.tab === 'settings'"
             aria-labelledby="checklist-title"
-            class="flex max-w-xl flex-col gap-3 rounded-xl border bg-card p-4"
+            class="flex max-w-xl flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
             data-test="screening-checklist"
         >
             <h2 id="checklist-title" class="text-base font-semibold">
@@ -805,7 +828,7 @@ const {
         <section
             v-if="applications.tab === 'settings'"
             aria-labelledby="interview-docs-title"
-            class="flex max-w-xl flex-col gap-4 rounded-xl border bg-card p-4"
+            class="flex max-w-xl flex-col gap-4 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
             data-test="interview-documents"
         >
             <div class="flex flex-col gap-1">

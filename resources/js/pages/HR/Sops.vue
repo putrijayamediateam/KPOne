@@ -103,7 +103,7 @@ const percent = (done: number, all: number) =>
 </script>
 
 <template>
-    <Head title="SOPs" />
+    <Head title="Standard Operating Procedures" />
     <div
         class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
         data-test="hr-sops"
@@ -111,7 +111,7 @@ const percent = (done: number, all: number) =>
         <header
             class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
         >
-            <div class="text-[13px] text-muted-foreground">HR</div>
+            <div class="text-[13px] text-muted-foreground">Human Capital</div>
             <span aria-hidden="true" class="text-[#c7c7cc]">/</span>
             <h1 class="text-[13px] font-semibold">SOPs</h1>
             <nav

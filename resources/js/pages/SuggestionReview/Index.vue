@@ -71,9 +71,9 @@ const approve = (
 </script>
 
 <template>
-    <Head title="Review suggestions" />
+    <Head title="Review Clinical Suggestions" />
     <div class="mx-auto w-full max-w-3xl space-y-4 p-4">
-        <PageHeader title="Review suggestions">
+        <PageHeader title="Review Clinical Suggestions">
             <template #title-extra>
                 <span class="text-sm text-muted-foreground"
                     >{{ waiting }} waiting</span

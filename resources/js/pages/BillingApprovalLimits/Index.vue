@@ -151,7 +151,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8"
     >
         <PageHeader
-            title="Billing Approval Limits"
+            title="Approval Limits"
             description="Set branch-specific maximum approval amounts (in sen) for Panel and Pay later approvals."
         />
 
@@ -182,7 +182,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                 >
                     No branch-assigned approvers were found for this branch.
                 </div>
-                <div v-else class="mt-3 overflow-x-auto">
+                <div v-else class="mt-3">
                     <table class="w-full text-left text-sm">
                         <thead>
                             <tr
@@ -217,7 +217,9 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                 class="border-b last:border-0"
                                 data-testid="approver-limit-row"
                             >
-                                <td class="py-3 pr-3 pl-3">
+                                <td
+                                    class="py-3 pr-3 pl-3 max-sm:pr-2 max-sm:pl-2"
+                                >
                                     <button
                                         type="button"
                                         class="min-h-11 text-left lg:min-h-0"
@@ -234,7 +236,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     </button>
                                 </td>
                                 <td
-                                    class="py-3 pr-3 text-right whitespace-nowrap tabular-nums"
+                                    class="py-3 pr-3 text-right whitespace-nowrap tabular-nums max-sm:pr-2"
                                 >
                                     <template v-if="!row.canPanelApprove"
                                         ><span class="max-lg:hidden"
@@ -272,7 +274,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
                                     >
                                 </td>
                                 <td
-                                    class="py-3 pr-3 text-right whitespace-nowrap tabular-nums"
+                                    class="py-3 pr-3 text-right whitespace-nowrap tabular-nums max-sm:pr-2"
                                 >
                                     <template v-if="!row.canDefermentApprove"
                                         ><span class="max-lg:hidden"

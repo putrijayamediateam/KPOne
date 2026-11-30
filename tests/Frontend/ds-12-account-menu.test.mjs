@@ -8,7 +8,7 @@ const page = read('resources/js/pages/Spaces/Show.vue');
 const css = read('resources/css/space-shell-layout.css');
 const clock = read('resources/js/composables/useClockShortcut.ts');
 
-test('DS-12: the account menu lists the own pages from the server, then My profile, Security and Log out', () => {
+test('DS-12: the account menu lists the own pages from the server, then My profile, Security and Sign out', () => {
     assert.match(menu, /page\.props\.workspace\?\.accountMenu/);
     assert.match(menu, /v-for="link in accountMenu\?\.links/);
     assert.match(menu, /My profile/);

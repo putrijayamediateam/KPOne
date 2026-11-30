@@ -790,6 +790,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                                 >
                                 <InventorySearchSelect
                                     id="request-supplier"
+                                    :show-label="false"
                                     v-model="send.supplier"
                                     label="Supplier"
                                     :options="[]"
@@ -974,6 +975,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                         >
                         <InventorySearchSelect
                             id="convert-supplier"
+                            :show-label="false"
                             v-model="convert.supplier"
                             label="Supplier"
                             :options="supplierPin"

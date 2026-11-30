@@ -47,8 +47,8 @@ class StaffAdministrationTest extends TestCase
         $this->cheras = Branch::query()->where('code', 'CHERAS')->firstOrFail();
         $this->puchong = Branch::query()->where('code', 'PUCHONG')->firstOrFail();
         $this->sungaiBesi = Branch::query()->where('code', 'SUNGAI_BESI')->firstOrFail();
-        $this->clinical = Department::query()->where('name', 'Clinical')->firstOrFail();
-        $this->finance = Department::query()->where('name', 'Finance')->firstOrFail();
+        $this->clinical = Department::query()->where('code', 'CLINICAL')->firstOrFail();
+        $this->finance = Department::query()->where('code', 'FINANCE')->firstOrFail();
     }
 
     public function test_authorised_profile_and_department_changes_are_explicit_and_audited(): void

@@ -51,6 +51,8 @@ final class StockHealthService
             'page' => ['sometimes', 'integer', 'min:1', 'max:1000000'],
             // CL3 (demo tiles as filters): one of the three summary groups, across every page.
             'show' => ['nullable', 'string', 'in:no_use,slow,expiry_loss'],
+            // Fast / Slow moving: from how often the SKU was dispensed at this branch in the last 90 days.
+            'move' => ['nullable', 'string', 'in:fast,slow'],
         ])->validate();
         $days = (int) ($data['days'] ?? self::DEFAULT_PERIOD);
         $organisationId = (int) $actor->organisation_id;
@@ -62,6 +64,8 @@ final class StockHealthService
         $used = $this->used($organisationId, $since, $locationIds);
         [$in, $out] = $this->flows($organisationId, $since, $locationIds);
         [$expired, $writtenOff] = $this->writeOffs($organisationId, $since, $locationIds);
+        // One grouped query for the whole page: A fast, B normal, C slow; stock never dispensed is slow too.
+        $movementClasses = app(CycleCountService::class)->movementClasses($actor, $branch);
 
         $rows = [];
         $summary = ['slow' => 0, 'noUse' => 0, 'expiryLoss' => 0];
@@ -97,6 +101,7 @@ final class StockHealthService
                 'averageOnHand' => StockUnitQuantity::format($average),
                 'daysOnHand' => $daysOnHand,
                 'noUse' => $noUse,
+                'movement' => self::movement($movementClasses[(int) $pair->sku_id] ?? null, $closing),
                 'slow' => $slow,
                 'expiryLoss' => $expiredMilli > 0,
                 // Two decimals, rounded down, as a string so the browser never does the arithmetic.
@@ -117,6 +122,10 @@ final class StockHealthService
             $flag = ['no_use' => 'noUse', 'slow' => 'slow', 'expiry_loss' => 'expiryLoss'][$show];
             $rows = array_values(array_filter($rows, fn (array $row): bool => $row[$flag]));
         }
+        $move = $data['move'] ?? null;
+        if ($move !== null) {
+            $rows = array_values(array_filter($rows, fn (array $row): bool => $row['movement'] === $move));
+        }
         // Stock nobody used first, then the most days on hand, then by code and location.
         usort($rows, fn (array $a, array $b): int => [$b['noUse'], $b['daysOnHand'] ?? -1, $a['skuCode'], $a['location']] <=> [$a['noUse'], $a['daysOnHand'] ?? -1, $b['skuCode'], $b['location']]);
 
@@ -128,13 +137,31 @@ final class StockHealthService
             'branchName' => $branch->name,
             'periods' => self::PERIODS,
             'slowDays' => self::SLOW_DAYS,
-            'filters' => ['days' => $days, 'q' => $data['q'] ?? '', 'show' => $show],
+            'filters' => ['days' => $days, 'q' => $data['q'] ?? '', 'show' => $show, 'move' => $move],
+            'movementDays' => CycleCountService::LOOK_BACK_DAYS,
             'summary' => $summary,
             'rows' => array_slice($rows, ($page - 1) * self::PER_PAGE, self::PER_PAGE),
             'page' => $page,
             'lastPage' => $lastPage,
             'total' => $total,
         ];
+    }
+
+    /**
+     * Fast / Slow moving from the ABC class: A is fast, B is normal, C is slow. A SKU with stock on hand and no
+     * dispensing in the look-back is slow; with no stock and no dispensing it has no label.
+     *
+     * @return 'fast'|'normal'|'slow'|null
+     */
+    public static function movement(?string $class, int $onHandMilli): ?string
+    {
+        return match (true) {
+            $class === 'A' => 'fast',
+            $class === 'B' => 'normal',
+            $class === 'C' => 'slow',
+            $onHandMilli > 0 => 'slow',
+            default => null,
+        };
     }
 
     /** Every active SKU and active, non-returns location of the branch with a balance row, and its quantity now. */

@@ -23,7 +23,7 @@ const schemes = [
     { key: 'socso', label: 'SOCSO' },
     { key: 'eis', label: 'EIS' },
     { key: 'mtd', label: 'MTD (PCB)' },
-    { key: 'hrd', label: 'HRD levy' },
+    { key: 'hrd', label: 'HRD Corp levy' },
 ] as const;
 // Fixed labels only; the form itself stays per sheet (Suresh M1: pay values must not outlive the sheet).
 export type SchemeKey = (typeof schemes)[number]['key'];
@@ -86,7 +86,7 @@ export function useProfileSheet(props: ProfileSheetProps, close: () => void) {
                     socso: !!pick('SOCSO'),
                     eis: !!pick('EIS'),
                     mtd: !!pick('MTD'),
-                    hrd: !!pick('HRD levy'),
+                    hrd: !!pick('HRD Corp levy'),
                 },
                 epfCategory: category('EPF'),
                 socsoCategory: category('SOCSO'),

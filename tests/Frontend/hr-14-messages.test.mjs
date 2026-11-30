@@ -53,6 +53,6 @@ test('the sent list never shows message text, and the page keeps nothing in the 
     assert.doesNotMatch(source, /localStorage|sessionStorage|indexedDB/);
     assert.match(
         template,
-        /never carry an amount, a reason or anything about patients/,
+        /never\s+carry\s+an\s+amount,\s+a\s+reason\s+or\s+anything\s+about\s+patients/,
     );
 });

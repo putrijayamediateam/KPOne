@@ -28,7 +28,7 @@ test('Business details uses PageHeader, with the shared BackLink pill above it (
     );
     assert.match(
         businessTemplate,
-        /<BackLink href="\/clinic-management" label="Clinic management" \/>\s*<PageHeader/,
+        /<BackLink href="\/clinic-management" label="Clinic Management" \/>\s*<PageHeader/,
     );
     assert.match(
         header,
@@ -91,7 +91,7 @@ test('Business details fields use the shared components, and every starred field
 });
 
 for (const [name, page, label] of [
-    ['Medicine details', medicine, 'Medicine details options'],
+    ['Prescribing Options', medicine, 'Prescribing Options options'],
     ['Preset diagnoses', presets, 'Preset diagnoses'],
 ]) {
     test(`${name}: OperationalTable from 768 px and cards on a phone, in sentence case`, () => {
@@ -181,7 +181,7 @@ test('Clinical Service: the publication branch select is connected to its visibl
     );
 });
 
-test('Daniel (CAT-5 review): Medicine details tabs fade at the right edge and bring the current or focused tab into view', () => {
+test('Daniel (CAT-5 review): Prescribing Options tabs fade at the right edge and bring the current or focused tab into view', () => {
     const source = read(
         'resources/js/pages/InventoryServicesSettings/MedicineDetails.vue',
     );

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // UX-15 (design debt DD-17): Staff Experience's own pages drew their own title in their own size
-// (Clinic management at text-lg). They now start with the shared PageHeader, which renders the one h1.
+// (Clinic Management at text-lg). They now start with the shared PageHeader, which renders the one h1.
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const template = (path) => {
