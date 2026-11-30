@@ -277,7 +277,7 @@ const turnPage = (value: number) =>
                         >
                         <Link
                             :href="claim.showUrl"
-                            class="-my-2 inline-flex min-h-11 items-center rounded-full border bg-background px-3 text-xs font-semibold hover:bg-accent"
+                            class="my-1 inline-flex min-h-11 items-center rounded-full border border-foreground/30 bg-field-fill px-3 text-xs font-semibold hover:bg-accent"
                             :aria-label="`Open claim ${claim.claimNo}`"
                             >Open claim</Link
                         >
