@@ -36,8 +36,8 @@ class StaffDirectoryTest extends TestCase
         $this->organisation = Organisation::query()->where('code', 'KLINIK_PUTRIJAYA')->firstOrFail();
         $this->cheras = Branch::query()->where('code', 'CHERAS')->firstOrFail();
         $this->puchong = Branch::query()->where('code', 'PUCHONG')->firstOrFail();
-        $this->clinical = Department::query()->where('name', 'Clinical')->firstOrFail();
-        $this->finance = Department::query()->where('name', 'Finance')->firstOrFail();
+        $this->clinical = Department::query()->where('code', 'CLINICAL')->firstOrFail();
+        $this->finance = Department::query()->where('code', 'FINANCE')->firstOrFail();
     }
 
     public function test_the_deactivation_date_is_shown_only_to_viewers_who_manage_staff(): void
