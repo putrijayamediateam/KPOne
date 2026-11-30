@@ -178,7 +178,7 @@ const logs = {
     ],
 };
 
-test('Classic Audit Logs shows every field of each event and the total from the props', async () => {
+test('Classic Audit logs shows every field of each event and the total from the props', async () => {
     const a = await render(classic, { logs });
 
     for (const log of logs.data) {

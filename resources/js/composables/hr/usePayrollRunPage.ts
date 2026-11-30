@@ -131,14 +131,14 @@ export function usePayrollRunPage(props: PayrollRunPageProps) {
         { key: 'employer', label: 'Employer contributions (information)' },
     ];
 
-    // HR-7d: an employer-only scheme (the HRD levy) has no employee part, so its zero employee line is not shown (Daniel).
+    // HR-7d: an employer-only scheme (the HRD Corp levy) has no employee part, so its zero employee line is not shown (Daniel).
     const shownLines = (lines: Line[], section: Line['section']) =>
         lines.filter(
             (l) =>
                 l.section === section &&
                 !(
                     l.amountSen === 0 &&
-                    l.explanation.startsWith('HRD levy employee')
+                    l.explanation.startsWith('HRD Corp levy employee')
                 ),
         );
     // HR-7d: which MTD figure counts, said next to the figure (Daniel).

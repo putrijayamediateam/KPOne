@@ -93,7 +93,7 @@ test('TAB-COUNTS-1: every Registration badge uses its aggregate including zero, 
     assert.equal(
         byTab()['qr-intake'],
         7,
-        'QR Intake retains its independent prop',
+        'Online Check-in Requests retains its independent prop',
     );
 });
 
@@ -149,12 +149,12 @@ test('TAB-COUNTS-1: the actual shared badge renders zero and omits an unavailabl
             modelValue: 'waiting',
             tabs: [
                 { value: 'waiting', label: 'Waiting', count: 0 },
-                { value: 'billing', label: 'Awaiting Billing' },
+                { value: 'billing', label: 'Awaiting billing' },
             ],
         }),
     );
     assert.match(html, /Waiting\s*<span[^>]*>0<\/span>/);
-    assert.doesNotMatch(html.split('Awaiting Billing')[1], /<span/);
+    assert.doesNotMatch(html.split('Awaiting billing')[1], /<span/);
 });
 
 test('TAB-COUNTS-1: Registration accepts counts with the guarded response and clears them only with manual results', () => {

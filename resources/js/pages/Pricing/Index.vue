@@ -325,12 +325,12 @@ const toggleCharge = (charge: ChargeRow) => {
             <template #description>
                 Manage charge definitions, price books and published prices.
                 Current price is the Self-pay price. Panel prices are changed by
-                proposal. A Panel Officer proposes them in Clinic management,
+                proposal. A Panel Officer proposes them in Clinic Management,
                 Panel price changes.
             </template>
             <template #actions>
                 <Button variant="outline" size="sm" as-child>
-                    <Link href="/pricing/price-check">Check price list</Link>
+                    <Link href="/pricing/price-check">Price Check</Link>
                 </Button>
             </template>
         </PageHeader>

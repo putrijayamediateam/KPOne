@@ -87,17 +87,14 @@ test('Every write is permission-filtered and branch switch clears all loaded sta
 test('Both destinations use existing view authority and forbidden families stay absent', () => {
     const nav = read('app/Domain/Access/ClinicManagementNavigation.php');
 
-    for (const label of ['Service categories', 'Services']) {
+    for (const label of ['Service categories', 'Website Services']) {
         assert.match(
             nav,
             new RegExp(`website.content.view.organisation'\\), '${label}'`),
         );
     }
 
-    assert.doesNotMatch(
-        nav,
-        /website\.publish|website\.requests/,
-    );
+    assert.doesNotMatch(nav, /website\.publish|website\.requests/);
 });
 test('Actual saved preview escapes clinical-looking markup without interpreting it and retains section and gallery order', async () => {
     const require = createRequire(import.meta.url);

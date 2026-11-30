@@ -48,7 +48,7 @@ const purposeLabel: Record<string, string> = {
 </script>
 
 <template>
-    <Head title="QR Intake" />
+    <Head title="Online Check-in Requests" />
     <main class="flex flex-1 flex-col gap-6 p-4 md:p-7">
         <BackLink
             v-if="canOpenRegistration"
@@ -58,7 +58,9 @@ const purposeLabel: Record<string, string> = {
         <header class="space-y-1">
             <div class="flex items-center gap-2">
                 <ClipboardCheck class="size-6 text-pink-700" />
-                <h1 class="text-2xl font-semibold tracking-tight">QR Intake</h1>
+                <h1 class="text-2xl font-semibold tracking-tight">
+                    Online Check-in Requests
+                </h1>
             </div>
             <p class="text-sm text-muted-foreground">
                 {{ branch.name }} · Review public intake once before creating

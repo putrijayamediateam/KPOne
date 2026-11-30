@@ -56,7 +56,7 @@ final class ApprovalSources
 
     /**
      * The decide permissions of every registered APPROVAL source (tasks do not count): who gets the number, the account
-     * menu row and the Clinic management row.
+     * menu row and the Clinic Management row.
      *
      * @return list<string>
      */

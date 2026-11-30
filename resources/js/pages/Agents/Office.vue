@@ -91,7 +91,7 @@ const legend: Light[] = ['green', 'yellow', 'red', 'grey'];
 </script>
 
 <template>
-    <Head title="Agent office" />
+    <Head title="AI Agent Office" />
     <main
         class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:px-8"
     >
@@ -104,7 +104,7 @@ const legend: Light[] = ['green', 'yellow', 'red', 'grey'];
                 ‹ AI agents
             </Link>
             <PageHeader
-                title="Agent office"
+                title="AI Agent Office"
                 description="Where the AI agents work. Click an agent to see what it is doing."
             >
                 <template #title-extra>

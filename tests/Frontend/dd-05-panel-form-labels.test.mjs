@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// DD-05: every control on the Panel form (Add or Edit panel in Checkout settings) has a visible label. The address
+// DD-05: every control on the Panel form (Add or Edit panel in Panel Setup) has a visible label. The address
 // fields keep their accessible names; Frequency and Day use the shared select and Time uses the shared time field.
 const form = readFileSync(
     new URL('../../resources/js/pages/PanelSettings/Form.vue', import.meta.url),

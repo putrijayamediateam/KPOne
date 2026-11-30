@@ -226,7 +226,7 @@ const {
                 <p class="text-sm text-muted-foreground">
                     {{
                         appraisal.summaryLive
-                            ? 'Worked out now from KPOne HR; it is frozen when the appraisal is sent.'
+                            ? 'Worked out now from Human Capital; it is frozen when the appraisal is sent.'
                             : 'As it was when the appraisal was sent.'
                     }}
                 </p>

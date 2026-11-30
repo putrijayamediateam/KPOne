@@ -8,7 +8,7 @@ const read = (p) =>
 const classic = read('resources/js/pages/ClinicalService/Index.vue');
 const normal = (s) => s.replace(/\s+/g, ' ');
 
-test('Classic Clinical Service Catalogue uses its list, setup, update and activation routes', () => {
+test('Classic Clinical service catalogue uses its list, setup, update and activation routes', () => {
     for (const route of [
         "'/clinical-services'",
         '`/clinical-services/${row.publicId}/setup`',
@@ -19,7 +19,7 @@ test('Classic Clinical Service Catalogue uses its list, setup, update and activa
     }
 });
 
-test('Classic Clinical Service Catalogue keeps its toggle wording and the Consultation tariff panel', () => {
+test('Classic Clinical service catalogue keeps its toggle wording and the Consultation tariff panel', () => {
     for (const text of [
         'will no longer be available to order on a Treatment Plan.',
         'will become available to order on a Treatment Plan again.',

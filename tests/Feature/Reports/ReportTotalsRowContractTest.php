@@ -10,7 +10,7 @@ use Tests\Feature\Billing\BillingTestCase;
 /**
  * Clean Look Stage 3: the report tables show a Total row taken from the report's own `totals` (computed on the server
  * across every page, nothing summed in the browser). This pins the contract the page relies on: a total is found by its
- * column heading (Transaction Detail by two explicit aliases), and it equals the column's sum for a hand-checked example.
+ * column heading (Receipt Detail Report by two explicit aliases), and it equals the column's sum for a hand-checked example.
  */
 class ReportTotalsRowContractTest extends BillingTestCase
 {
@@ -48,7 +48,7 @@ class ReportTotalsRowContractTest extends BillingTestCase
         $panel = $this->postJson(route('reports.panel-summary.run'), $this->filters())->assertOk()->json('result');
         $this->assertSame([], array_values(array_diff(array_keys($panel['totals']), $panel['columns'])));
 
-        // Transaction Detail: the two aliased columns find their totals, and the amounts add up to the same 43.00.
+        // Receipt Detail Report: the two aliased columns find their totals, and the amounts add up to the same 43.00.
         $transactions = $this->postJson(route('reports.transactions.run'), $this->filters())->assertOk()->json('result');
         $this->assertCount(2, $transactions['rows']);
         foreach (['Original receipts (MYR)' => 'Original receipt (MYR)', 'Reversed receipts (MYR)' => 'Reversed (MYR)', 'Net received (MYR)' => 'Net received (MYR)', 'Refunded after completion (MYR)' => 'Refunded after completion (MYR)'] as $totalKey => $columnHeading) {

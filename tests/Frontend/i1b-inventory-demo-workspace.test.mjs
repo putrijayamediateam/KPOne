@@ -65,8 +65,8 @@ test('Inventory workspace exposes three read-only operational views and filters'
         'Purchase Receipt',
         'Transfer Dispatch',
         'Transfer Receipt',
-        'Stocktake Gain',
-        'Stocktake Loss',
+        'Stock Count Gain',
+        'Stock Count Loss',
         'Adjustment In',
         'Adjustment Out',
     ]) {

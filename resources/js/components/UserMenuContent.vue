@@ -99,7 +99,7 @@ onMounted(() => {
             class="max-lg:min-h-11"
         >
             <Link class="block w-full cursor-pointer" href="/clinic-management">
-                <Building2 class="mr-2 h-4 w-4" />Clinic management
+                <Building2 class="mr-2 h-4 w-4" />Clinic Management
             </Link>
         </DropdownMenuItem>
     </DropdownMenuGroup>
@@ -128,7 +128,7 @@ onMounted(() => {
             data-test="logout-button"
         >
             <LogOut class="mr-2 h-4 w-4" />
-            Log out
+            Sign out
         </Link>
     </DropdownMenuItem>
 </template>

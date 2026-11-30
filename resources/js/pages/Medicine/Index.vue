@@ -556,7 +556,7 @@ const toggleDescription = computed(() => {
     <PageFrame width="wide">
         <PageHeader
             title="Catalogue"
-            description="Create and manage the organisation Medicine Catalogue."
+            description="Create and manage the organisation Medicine catalogue."
         >
             <template #actions>
                 <CatalogueAddMenu current="medicine" @add="openCreate" />
@@ -639,7 +639,7 @@ const toggleDescription = computed(() => {
 
                 <section
                     class="grid gap-3 lg:hidden"
-                    aria-label="Medicine Catalogue"
+                    aria-label="Medicine catalogue"
                 >
                     <EmptyState
                         v-if="medicines.data.length === 0"
@@ -819,7 +819,7 @@ const toggleDescription = computed(() => {
 
                 <div class="hidden min-w-0 lg:block">
                     <OperationalTable
-                        label="Medicine Catalogue"
+                        label="Medicine catalogue"
                         variant="catalogue"
                         :columns="setup.canManagePrices ? 8 : 7"
                         min-width="640px"
@@ -1173,7 +1173,7 @@ const toggleDescription = computed(() => {
                     <DialogDescription>
                         {{
                             editing
-                                ? 'Update this Medicine Catalogue entry.'
+                                ? 'Update this Medicine catalogue entry.'
                                 : 'Complete the sections below on this page. Inventory, prices and opening stock are linked to this medicine when you save.'
                         }}
                     </DialogDescription>

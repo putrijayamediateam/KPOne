@@ -874,7 +874,7 @@ onBeforeUnmount(() => {
                     v-if="roomChoice.rooms.length === 0"
                     class="text-xs text-muted-foreground"
                     >No consultation rooms are set up for this branch yet. Ask a
-                    supervisor to add them in Queue Display (TV).</span
+                    supervisor to add them in Waiting-room Display.</span
                 >
                 <span
                     v-else-if="roomChoice.currentRoomId === null"

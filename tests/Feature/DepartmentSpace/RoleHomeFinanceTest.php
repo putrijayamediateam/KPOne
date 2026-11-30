@@ -24,7 +24,7 @@ class RoleHomeFinanceTest extends VisitTestCase
         $this->assertSame(0, $home['money']['daysToApprove']['count']);
         $this->assertMatchesRegularExpression('/^[A-Z][a-z]+ \d{4}$/', $home['month'], 'a readable month, not 2026-11');
         $this->assertNull($home['target'], 'no branch has a target, so no clinic bar');
-        $this->assertContains('Director and Finance overview', array_column($home['links'], 'title'));
+        $this->assertContains('Management Overview', array_column($home['links'], 'title'));
         $this->assertContains('Daily cash closing', array_column($home['links'], 'title'));
     }
 

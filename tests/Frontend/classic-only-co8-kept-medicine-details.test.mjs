@@ -10,7 +10,7 @@ const classic = read(
 );
 const squash = (t) => t.replace(/\s+/g, '').replace(/,([)\]}])/g, '$1');
 
-test('Classic Medicine details calls its routes with the payloads and lock versions', () => {
+test('Classic Prescribing Options calls its routes with the payloads and lock versions', () => {
     for (const key of [
         "'/inventory-services-settings/medicine-details'",
         '`/inventory-services-settings/medicine-details/${dialogType.value}`',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// PNL-26 (item 16a): an optional per-Panel limit per visit in Checkout settings. It only ever warns; it never blocks.
+// PNL-26 (item 16a): an optional per-Panel limit per visit in Panel Setup. It only ever warns; it never blocks.
 const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const form = read('resources/js/pages/PanelSettings/Form.vue');

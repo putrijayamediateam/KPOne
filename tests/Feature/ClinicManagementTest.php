@@ -263,8 +263,8 @@ class ClinicManagementTest extends VisitTestCase
         $entries = $links()->where('title', 'Catalogue');
         $this->assertCount(1, $entries);
         $this->assertSame('/medicines', $entries->first()['href']);
-        $this->assertNull($links()->firstWhere('title', 'Medicine Catalogue'));
-        $this->assertNull($links()->firstWhere('title', 'Clinical Service Catalogue'));
+        $this->assertNull($links()->firstWhere('title', 'Medicine catalogue'));
+        $this->assertNull($links()->firstWhere('title', 'Clinical service catalogue'));
 
         // Only the service permission: the single entry opens the Service tab, and the medicine page stays forbidden.
         $actor = $this->actor('ca');
