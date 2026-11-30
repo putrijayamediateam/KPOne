@@ -114,7 +114,7 @@ const tiles = computed<Tile[]>(() => {
                 key: 'orders',
                 label: 'POs waiting for the Director',
                 value: String(props.storeHome.orders.count),
-                sub: 'you prepare, the Director approves',
+                sub: 'you prepare, Director approves',
                 href: props.storeHome.orders.href,
                 warn: false,
             });
@@ -191,7 +191,7 @@ const rows = computed(() => props.panelHome?.figures?.rows ?? []);
 
         <section
             v-if="home.layout === 'panel' && rows.length"
-            class="space-card shadow-card"
+            class="space-card wcards-full shadow-card"
             aria-labelledby="wc-figures"
             data-test="work-figures"
         >
@@ -277,12 +277,19 @@ const rows = computed(() => props.panelHome?.figures?.rows ?? []);
 .wcards-list {
     grid-template-columns: minmax(0, 1fr);
 }
+@media (min-width: 900px) {
+    .wcards-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 @media (max-width: 900px) {
     .wcards-tiles {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 .wcards-tile {
+    height: 100%;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: 4px;
