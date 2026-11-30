@@ -99,6 +99,6 @@ test('Lock run is the primary step and never red (Daniel)', () => {
     assert.doesNotMatch(lock, /variant=|destructive/);
     assert.match(
         template('run'),
-        /Employee contributions\s+\{\{\s*myr\(p\.totals\.employee\)\s*\}\}/,
+        /'Employee contributions',\s*p\.totals\.employee/,
     );
 });

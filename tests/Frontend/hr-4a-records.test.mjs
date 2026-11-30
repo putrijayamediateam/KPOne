@@ -166,7 +166,7 @@ test('review fixes: Confirm waits for Show, targets are 44 px below 1024 px, and
     assert.match(file, /data-test="bank-confirm"\s+:disabled="!waitingShown"/);
     assert.match(
         file,
-        /Show the new account number to check it before you\s+confirm\./,
+        /Show\s+the\s+new\s+account\s+number\s+to\s+check\s+it\s+before\s+you\s+confirm\./,
     );
     assert.match(
         file,

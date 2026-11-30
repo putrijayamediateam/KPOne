@@ -5,7 +5,8 @@ import test from 'node:test';
 const page = readFileSync('resources/js/pages/HR/Leave.vue', 'utf8');
 
 test('a waiting request shows the balance now, the cover on its days and the week of decisions', () => {
-    assert.match(page, /Balance now: \{\{ selectedPending\.balanceNow \}\}/);
+    // Demo port: the balance is a tile (Balance now / Left after this) in the detail card.
+    assert.match(page, /Balance now[\s\S]{0,200}selectedPending\.balanceNow/);
     assert.match(page, /data-test="roster-on"/);
     assert.match(page, /Roster on those days/);
     assert.match(page, /Decided this week/);
@@ -17,7 +18,7 @@ test('a waiting request shows the balance now, the cover on its days and the wee
 
 test('the decided list is read only', () => {
     const start = page.indexOf('data-test="decided-list"');
-    const end = page.indexOf('Approved leave</h2>');
+    const end = page.indexOf('id="approved-title"');
 
     assert.ok(start > 0 && end > start);
     assert.doesNotMatch(page.slice(start, end), /<Button|@click|router\./);

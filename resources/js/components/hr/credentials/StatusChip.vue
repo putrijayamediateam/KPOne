@@ -17,6 +17,12 @@ const props = defineProps<{
 }>();
 
 const line = computed(() => statusLine(props.status, props.record));
+// The register shows "21 days left", not the bare "21 days".
+const shortWords = computed(() =>
+    /^\d+ days?$/.test(props.status.short)
+        ? `${props.status.short} left`
+        : props.status.short,
+);
 const spoken = computed(() =>
     props.name
         ? `${props.name}, ${line.value.replace(' · ', ', ')}`
@@ -33,7 +39,7 @@ const spoken = computed(() =>
         />
         <StatusBadge
             :status="status.code"
-            :label="short ? status.short : line"
+            :label="short ? shortWords : line"
             :tone="statusTone(status.code)"
             :class="status.code === 'expired' ? 'font-semibold' : undefined"
             :aria-hidden="short || name ? 'true' : undefined"
