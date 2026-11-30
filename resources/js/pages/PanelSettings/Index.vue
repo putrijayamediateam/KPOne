@@ -100,35 +100,36 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
             description="Panels and the payment methods used at checkout."
         />
 
-        <section class="rounded-xl border bg-card p-4" data-testid="panel-list">
+        <section
+            class="rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            data-testid="panel-list"
+        >
             <h2 class="text-base font-semibold">Panel payment method</h2>
             <p class="text-sm text-muted-foreground">
                 Add, edit, archive or restore your Panels. A Panel that has
                 visits or claims is archived, never deleted.
             </p>
 
-            <div
-                class="mt-4 flex flex-wrap items-center justify-between gap-3 border-b"
-            >
-                <div class="flex gap-5" role="tablist">
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap gap-1.5" role="tablist">
                     <button
                         v-for="item in tabs"
                         :key="item.key"
                         type="button"
                         role="tab"
                         :aria-selected="tab === item.key"
-                        class="-mb-px border-b-2 px-1 pb-2 text-sm"
+                        class="min-h-11 rounded-full px-4 text-sm"
                         :class="
                             tab === item.key
-                                ? 'border-foreground font-semibold'
-                                : 'border-transparent text-muted-foreground'
+                                ? 'bg-muted font-semibold shadow-[inset_0_0_0_1.5px_var(--foreground)]'
+                                : 'bg-muted/50 text-muted-foreground'
                         "
                         @click="go({ tab: item.key, page: 1 })"
                     >
                         {{ item.label }} ({{ counts[item.key] }})
                     </button>
                 </div>
-                <div class="flex items-center gap-2 pb-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <form
                         class="flex items-center gap-2"
                         @submit.prevent="go({ page: 1 })"
@@ -139,10 +140,13 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                             placeholder="Search Panel"
                             maxlength="100"
                             aria-label="Search Panel"
-                            class="h-9 w-48"
+                            class="h-11 w-56 rounded-full"
                         />
                     </form>
-                    <Button as-child>
+                    <Button
+                        as-child
+                        :variant="messageForm.isDirty ? 'secondary' : 'default'"
+                    >
                         <Link href="/checkout-settings/panels/create">
                             Add panel
                         </Link>
@@ -156,34 +160,33 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
             >
                 No Panels found.
             </div>
-            <div v-else class="mt-2 overflow-x-auto">
-                <table class="w-full min-w-[760px] text-left text-sm">
-                    <thead>
-                        <tr class="border-b text-[13px] text-muted-foreground">
-                            <th class="py-2 pr-3 font-medium">Name</th>
-                            <th class="py-2 pr-3 font-medium">Verify link</th>
-                            <th class="py-2 pr-3 font-medium">Price tier</th>
-                            <th class="py-2 pr-3 font-medium">Status</th>
-                            <th class="py-2 font-medium">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="panel in panels"
-                            :key="panel.id"
-                            class="border-b last:border-0"
+            <ul v-else class="mt-3 flex flex-col" aria-label="Panels">
+                <li
+                    v-for="panel in panels"
+                    :key="panel.id"
+                    class="relative flex min-h-14 flex-wrap items-center gap-x-3.5 gap-y-1 rounded-[14px] px-3 py-2 hover:bg-muted/50"
+                >
+                    <span
+                        aria-hidden="true"
+                        class="flex size-8 shrink-0 items-center justify-center rounded-full bg-info-wash text-[11px] font-semibold text-info"
+                        >{{ panel.code.slice(0, 3).toUpperCase() }}</span
+                    >
+                    <div class="min-w-0 flex-[1_1_220px]">
+                        <div class="truncate font-medium" :title="panel.name">
+                            {{ panel.name }}
+                        </div>
+                        <div
+                            class="truncate text-xs text-muted-foreground"
+                            :title="
+                                panel.verificationUrl ||
+                                panel.verificationRemark ||
+                                ''
+                            "
                         >
-                            <td class="py-3 pr-3">
-                                <div class="font-medium">{{ panel.name }}</div>
-                                <div
-                                    class="font-mono text-xs text-muted-foreground"
-                                >
-                                    {{ panel.code }}
-                                </div>
-                            </td>
-                            <td class="max-w-[22rem] py-3 pr-3 break-all">
+                            <span class="font-mono">{{ panel.code }}</span>
+                            <template v-if="panel.verificationUrl">
+                                ·
                                 <a
-                                    v-if="panel.verificationUrl"
                                     :href="panel.verificationUrl"
                                     target="_blank"
                                     rel="noopener noreferrer"
@@ -191,96 +194,95 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                                 >
                                     {{ panel.verificationUrl }}
                                 </a>
-                                <span
-                                    v-else-if="panel.verificationRemark"
-                                    class="text-muted-foreground"
-                                >
-                                    {{ panel.verificationRemark }}
-                                </span>
-                            </td>
-                            <td class="py-3 pr-3">
-                                <div class="flex flex-wrap gap-1">
-                                    <span
-                                        v-for="tier in panel.priceTiers"
-                                        :key="tier"
-                                        class="rounded bg-muted px-2 py-0.5 text-xs"
-                                    >
-                                        {{ tier }}
-                                    </span>
-                                </div>
-                            </td>
-                            <td class="py-3 pr-3">
-                                <button
-                                    type="button"
-                                    role="switch"
-                                    :aria-checked="panel.isActive"
-                                    :aria-label="
-                                        panel.isActive
-                                            ? `Archive ${panel.name}`
-                                            : `Restore ${panel.name}`
-                                    "
-                                    class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
-                                    :class="
-                                        panel.isActive
-                                            ? 'bg-success'
-                                            : 'bg-muted-foreground/40'
-                                    "
-                                    @click="toggle(panel)"
-                                >
-                                    <span
-                                        class="inline-block size-5 rounded-full bg-white transition-transform"
-                                        :class="
-                                            panel.isActive
-                                                ? 'translate-x-5'
-                                                : 'translate-x-0.5'
-                                        "
-                                    />
-                                </button>
-                            </td>
-                            <td class="relative py-3">
-                                <button
-                                    type="button"
-                                    class="rounded px-2 py-1 hover:bg-muted"
-                                    :aria-label="`Actions for ${panel.name}`"
-                                    @click="
-                                        menuFor =
-                                            menuFor === panel.id
-                                                ? null
-                                                : panel.id
-                                    "
-                                >
-                                    •••
-                                </button>
-                                <div
-                                    v-if="menuFor === panel.id"
-                                    class="absolute top-10 right-0 z-10 w-36 rounded-lg border bg-card p-1 shadow-md"
-                                >
-                                    <Link
-                                        :href="panel.editUrl"
-                                        class="block rounded px-3 py-2 text-sm hover:bg-muted"
-                                    >
-                                        Edit
-                                    </Link>
-                                    <button
-                                        type="button"
-                                        class="block w-full rounded px-3 py-2 text-left text-sm hover:bg-muted"
-                                        @click="
-                                            menuFor = null;
-                                            toggle(panel);
-                                        "
-                                    >
-                                        {{
-                                            panel.isActive
-                                                ? 'Archive'
-                                                : 'Restore'
-                                        }}
-                                    </button>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                            </template>
+                            <template v-else-if="panel.verificationRemark">
+                                · {{ panel.verificationRemark }}
+                            </template>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap gap-1">
+                        <span
+                            v-for="tier in panel.priceTiers"
+                            :key="tier"
+                            class="rounded-full bg-muted px-2.5 py-0.5 text-xs"
+                        >
+                            {{ tier }}
+                        </span>
+                    </div>
+                    <span
+                        class="text-xs font-semibold"
+                        :class="
+                            panel.isActive
+                                ? 'text-success'
+                                : 'text-muted-foreground'
+                        "
+                        >{{ panel.isActive ? 'Active' : 'Archived' }}</span
+                    >
+                    <button
+                        type="button"
+                        role="switch"
+                        :aria-checked="panel.isActive"
+                        :aria-label="
+                            panel.isActive
+                                ? `Archive ${panel.name}`
+                                : `Restore ${panel.name}`
+                        "
+                        class="relative inline-flex h-11 w-14 items-center justify-center"
+                        @click="toggle(panel)"
+                    >
+                        <span
+                            class="relative inline-flex h-6 w-11 items-center rounded-full transition-colors"
+                            :class="
+                                panel.isActive
+                                    ? 'bg-success'
+                                    : 'bg-muted-foreground/40'
+                            "
+                        >
+                            <span
+                                class="inline-block size-5 rounded-full bg-white transition-transform"
+                                :class="
+                                    panel.isActive
+                                        ? 'translate-x-5'
+                                        : 'translate-x-0.5'
+                                "
+                            />
+                        </span>
+                    </button>
+                    <div class="relative">
+                        <button
+                            type="button"
+                            class="min-h-11 min-w-11 rounded-full hover:bg-muted"
+                            :aria-label="`Actions for ${panel.name}`"
+                            @click="
+                                menuFor = menuFor === panel.id ? null : panel.id
+                            "
+                        >
+                            •••
+                        </button>
+                        <div
+                            v-if="menuFor === panel.id"
+                            class="absolute top-12 right-0 z-10 w-36 rounded-lg border bg-card p-1 shadow-md"
+                        >
+                            <Link
+                                :href="panel.editUrl"
+                                class="block rounded px-3 py-2.5 text-sm hover:bg-muted"
+                            >
+                                Edit
+                            </Link>
+                            <button
+                                type="button"
+                                class="block min-h-11 w-full rounded px-3 py-2 text-left text-sm hover:bg-muted"
+                                @click="
+                                    menuFor = null;
+                                    toggle(panel);
+                                "
+                            >
+                                {{ panel.isActive ? 'Archive' : 'Restore' }}
+                            </button>
+                        </div>
+                    </div>
+                </li>
+            </ul>
 
             <div
                 v-if="pagination.lastPage > 1"
@@ -309,7 +311,7 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
         </section>
 
         <section
-            class="rounded-xl border bg-card p-4"
+            class="rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
             data-testid="claim-message"
         >
             <h2 class="text-base font-semibold">Claim message template</h2>
@@ -324,11 +326,13 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                     v-model="messageForm.body"
                     rows="8"
                     :maxlength="claimMessage.maxLength"
-                    class="w-full rounded-md border bg-background p-3 text-sm"
+                    class="w-full rounded-[14px] border-0 bg-muted/60 p-3.5 text-sm"
                     placeholder="Type the message, then insert smart fields below"
                     aria-label="Claim message"
                 />
-                <div class="flex justify-between text-xs text-muted-foreground">
+                <div
+                    class="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground"
+                >
                     <span>These fields are filled in from the claim:</span>
                     <span>
                         Characters: {{ messageForm.body.length }} /
@@ -340,7 +344,7 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                         v-for="field in claimMessage.fields"
                         :key="field.key"
                         type="button"
-                        class="rounded-full border px-3 py-1 text-xs hover:bg-muted"
+                        class="min-h-11 rounded-full border px-4 text-sm hover:bg-muted"
                         @click="insertField(field.key)"
                     >
                         {{ field.label }}
@@ -349,14 +353,20 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                 <InputError :message="messageForm.errors.body" />
                 <InputError :message="messageForm.errors.lock_version" />
                 <div>
-                    <Button type="submit" :disabled="messageForm.processing">
+                    <Button
+                        type="submit"
+                        :variant="messageForm.isDirty ? 'default' : 'outline'"
+                        :disabled="messageForm.processing"
+                    >
                         Save message
                     </Button>
                 </div>
             </form>
         </section>
 
-        <section class="rounded-xl border bg-card p-4">
+        <section
+            class="rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+        >
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-base font-semibold">

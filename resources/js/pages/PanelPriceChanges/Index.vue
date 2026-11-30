@@ -421,6 +421,7 @@ const turnPage = (value: number) =>
 
         <OperationalTabs
             class="[&>button[aria-selected=true]]:text-foreground"
+            wrap
             :model-value="tab"
             label="Panel price changes"
             :tabs="tabs.map((item) => ({ value: item.id, label: item.label }))"

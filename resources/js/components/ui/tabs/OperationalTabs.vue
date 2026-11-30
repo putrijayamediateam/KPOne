@@ -16,6 +16,8 @@ const props = defineProps<{
     label: string;
     /** Clean Look demo looks: 'pill' (white active pill, solid blue count) and 'segmented' (grey track, white active segment). Default is unchanged. */
     variant?: 'default' | 'pill' | 'segmented';
+    /** Let the tabs wrap onto a second line instead of scrolling sideways (for a few tabs with long names on a phone). */
+    wrap?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -164,6 +166,7 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
                 ? 'w-fit gap-0.5 rounded-full bg-muted p-0.5 pb-0.5'
                 : '',
             variant === 'pill' ? 'gap-1.5' : '',
+            wrap ? 'flex-wrap overflow-x-visible!' : '',
             moreTabsRight
                 ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
                 : '',
