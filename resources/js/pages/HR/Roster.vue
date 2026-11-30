@@ -625,7 +625,15 @@ const isPlannerMonth = computed(
                                     scope="col"
                                     class="!px-2"
                                 >
-                                    {{ day.label }}
+                                    <span class="xl:hidden">{{
+                                        day.label
+                                            .split(' ')
+                                            .slice(0, 2)
+                                            .join(' ')
+                                    }}</span
+                                    ><span class="max-xl:hidden">{{
+                                        day.label
+                                    }}</span>
                                 </th>
                             </tr>
                         </template>
@@ -677,7 +685,7 @@ const isPlannerMonth = computed(
                                                     ? 'button'
                                                     : undefined
                                             "
-                                            class="min-h-11 rounded-md border bg-card px-2 py-1 text-left text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            class="min-h-11 rounded-md border bg-card px-2 py-1 text-left text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-xl:min-h-0 max-xl:border-0 max-xl:bg-transparent max-xl:px-0"
                                             :class="
                                                 planner.can.edit
                                                     ? 'hover:bg-muted'
@@ -693,17 +701,16 @@ const isPlannerMonth = computed(
                                                 openEdit(shift)
                                             "
                                         >
-                                            <!-- Each time stays whole, never "2:00 / PM" (Daniel, HR-5b nit). -->
+                                            <!-- Each time stays whole, never "2:00 / PM" (Daniel, HR-5b nit); the dash stays with the start time. Under 1280 px the card border, the session word and the dots go, so a cell is at most three short lines. -->
                                             <span
                                                 class="block font-medium tabular-nums"
-                                                ><span
-                                                    class="whitespace-nowrap"
+                                                ><span class="whitespace-nowrap"
                                                     >{{
                                                         shift.startLabel
-                                                    }}</span
-                                                >
-                                                –
-                                                <span
+                                                    }}
+                                                    –</span
+                                                >{{ ' '
+                                                }}<span
                                                     class="whitespace-nowrap"
                                                     >{{ shift.endLabel }}</span
                                                 ></span
@@ -711,21 +718,29 @@ const isPlannerMonth = computed(
                                             <span
                                                 class="block text-muted-foreground"
                                             >
-                                                {{ shift.sessionLabel
-                                                }}<template
+                                                <span class="max-xl:hidden">{{
+                                                    shift.sessionLabel
+                                                }}</span
+                                                ><span
                                                     v-if="shift.roomName"
-                                                >
-                                                    ·
-                                                    {{
-                                                        shift.roomName
-                                                    }}</template
-                                                ><template
+                                                    class="max-xl:block"
+                                                    ><span
+                                                        class="max-xl:hidden"
+                                                    >
+                                                        ·
+                                                    </span>
+                                                    {{ shift.roomName }}</span
+                                                ><span
                                                     v-if="shift.stationLabel"
-                                                >
-                                                    ·
+                                                    class="max-xl:block"
+                                                    ><span
+                                                        class="max-xl:hidden"
+                                                    >
+                                                        ·
+                                                    </span>
                                                     {{
                                                         shift.stationLabel
-                                                    }}</template
+                                                    }}</span
                                                 >
                                             </span>
                                         </component>
