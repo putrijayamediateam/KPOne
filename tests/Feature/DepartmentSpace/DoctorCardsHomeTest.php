@@ -16,7 +16,6 @@ class DoctorCardsHomeTest extends VisitTestCase
 
         $this->assertNotNull($home);
         $this->assertNull($home['target'], 'no target is invented');
-        $this->assertSame([], $home['waiting']);
         $this->assertNotSame('', $home['branchName']);
     }
 
@@ -33,7 +32,7 @@ class DoctorCardsHomeTest extends VisitTestCase
     {
         $doctor = $this->actor('resident_doctor');
         $this->selectBranch($doctor);
-        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->has('doctorHome.waiting')->where('doctorHome.target', null));
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->has('doctorHome.branchName')->where('doctorHome.target', null));
 
         $this->selectBranch($this->actor('ca'));
         $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('doctorHome', null));

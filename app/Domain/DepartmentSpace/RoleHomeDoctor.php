@@ -7,14 +7,14 @@ use App\Models\User;
 
 /**
  * Clean Look Resident doctor home: the demo's "My target" and "My patients right now" cards. Read only, own branch only.
- * Today there is nothing to fill them with (the doctor's own target, sales and waiting rows are a separate read), so both cards
- * come back empty and the screen shows its empty states; the shape below is the contract that read will fill.
+ * The waiting count and rows come from the page's existing `next` block (the doctor's own queue, same source as "Right now" and "Your next
+ * things"); the doctor's own target is not read here until the owner decides who sees it, so `target` stays null.
  */
 final class RoleHomeDoctor
 {
     public function __construct(private BranchAccessService $branches) {}
 
-    /** @return array{branchName: string, target: array{month: string, doneText: string, goalText: string, percent: int}|null, waiting: list<array{number: string, name: string, reason: string, minutes: int, zone: string|null}>}|null */
+    /** @return array{branchName: string, target: array{month: string, doneText: string, goalText: string, percent: int}|null}|null */
     public function for(User $actor): ?array
     {
         $active = $this->branches->activeBranch($actor);
@@ -22,6 +22,6 @@ final class RoleHomeDoctor
             return null;
         }
 
-        return ['branchName' => $active->name, 'target' => null, 'waiting' => []];
+        return ['branchName' => $active->name, 'target' => null];
     }
 }

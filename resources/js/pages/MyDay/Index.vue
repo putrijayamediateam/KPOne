@@ -640,7 +640,11 @@ const greetingText = computed(() =>
                     </li>
                 </ul>
 
-                <DoctorCards v-if="doctorHome" :home="doctorHome" />
+                <DoctorCards
+                    v-if="doctorHome"
+                    :home="doctorHome"
+                    :next="next"
+                />
 
                 <NextThings :next="next" />
 

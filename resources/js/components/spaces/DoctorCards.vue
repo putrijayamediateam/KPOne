@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import type { NextBlock } from '@/components/spaces/NextThings.vue';
 
 export type DoctorHome = {
     branchName: string;
@@ -9,16 +11,29 @@ export type DoctorHome = {
         goalText: string;
         percent: number;
     } | null;
-    waiting: Array<{
-        number: string;
-        name: string;
-        reason: string;
-        minutes: number;
-        zone: string | null;
-    }>;
 };
 
-const props = defineProps<{ home: DoctorHome }>();
+const props = defineProps<{ home: DoctorHome; next: NextBlock | null }>();
+
+// The count and the rows come from the page's own "next" block (the doctor's own queue), so this card can never disagree with
+// "Right now" and "Your next things".
+const waitingCount = computed(() => props.next?.live?.myWaiting ?? 0);
+const rows = computed(() =>
+    (props.next?.things ?? [])
+        .filter((t) => t.kind === 'consult')
+        .map((t) => ({
+            key: t.href + t.title,
+            number: t.title.split(' ')[0] ?? '',
+            name: t.title.split(' ').slice(1).join(' '),
+            minutes: t.minutes,
+            zone: t.triage?.zone
+                ? `${t.triage.zone[0]?.toUpperCase()}${t.triage.zone.slice(1)} zone`
+                : null,
+            urgent: !!t.urgent,
+            href: t.href,
+        }))
+        .sort((a, b) => b.minutes - a.minutes),
+);
 
 const RC = 2 * Math.PI * 50;
 const targetTitle = computed(() =>
@@ -26,7 +41,7 @@ const targetTitle = computed(() =>
 );
 const percent = computed(() => props.home.target?.percent ?? 0);
 const longest = computed(() =>
-    props.home.waiting.reduce((m, w) => Math.max(m, w.minutes), 0),
+    rows.value.reduce((m, w) => Math.max(m, w.minutes), 0),
 );
 const waitTone = (m: number) =>
     m >= 60 ? 'is-red' : m >= 30 ? 'is-amber' : '';
@@ -133,9 +148,9 @@ const waitTone = (m: number) =>
             <ul class="dcards-tiles">
                 <li class="dcards-tile" :class="{ 'is-warn': longest >= 30 }">
                     <span class="space-muted">Waiting for me now</span>
-                    <strong>{{ home.waiting.length }}</strong>
+                    <strong>{{ waitingCount }}</strong>
                     <span class="space-muted">{{
-                        home.waiting.length
+                        rows.length
                             ? `longest ${longest} min`
                             : 'nobody waiting'
                     }}</span>
@@ -159,23 +174,20 @@ const waitTone = (m: number) =>
                 </li>
             </ul>
             <h3 class="dcards-sub">Waiting for me, longest first</h3>
-            <ul v-if="home.waiting.length" class="dcards-rows">
-                <li
-                    v-for="w in home.waiting"
-                    :key="w.number"
-                    class="dcards-row"
-                >
+            <ul v-if="rows.length" class="dcards-rows">
+                <li v-for="w in rows" :key="w.key" class="dcards-row">
                     <strong class="dcards-no">{{ w.number }}</strong>
-                    <span class="dcards-name"
-                        >{{ w.name }}
-                        <span class="space-muted">· {{ w.reason }}</span></span
-                    >
+                    <Link :href="w.href" class="dcards-name">{{ w.name }}</Link>
+                    <span v-if="w.urgent" class="dcards-chip">Urgent</span>
                     <span v-if="w.zone" class="dcards-chip">{{ w.zone }}</span>
                     <span class="dcards-chip" :class="waitTone(w.minutes)"
                         >Waiting {{ w.minutes }} min</span
                     >
                 </li>
             </ul>
+            <p v-else-if="waitingCount > 0" class="space-muted dcards-empty">
+                {{ waitingCount }} waiting. Open My queue to see them.
+            </p>
             <p v-else class="space-muted dcards-empty">
                 Nobody is waiting for you right now. Your queue is on My queue.
             </p>
@@ -323,7 +335,8 @@ const waitTone = (m: number) =>
 }
 .dcards-no {
     flex: none;
-    width: 52px;
+    width: 64px;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 .dcards-name {
@@ -343,10 +356,10 @@ const waitTone = (m: number) =>
         padding: 8px 0;
     }
     .dcards-name {
-        flex: 1 1 calc(100% - 64px);
+        flex: 1 1 calc(100% - 76px);
     }
     .dcards-row .dcards-chip:first-of-type {
-        margin-left: 64px;
+        margin-left: 76px;
     }
 }
 .dcards-empty {
