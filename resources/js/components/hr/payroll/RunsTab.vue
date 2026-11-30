@@ -63,7 +63,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
                         labelledby="run-group-label"
                         label="Pay group"
                         placeholder="Choose a pay group"
-                        trigger-class="max-lg:h-11"
+                        trigger-class="max-lg:!h-11"
                         :options="groups"
                         :invalid="!!errors.pay_group_id"
                     />
@@ -78,7 +78,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
                         v-model="form.month"
                         labelledby="run-month-label"
                         label="Month"
-                        trigger-class="max-lg:h-11"
+                        trigger-class="max-lg:!h-11"
                         :options="months"
                         :invalid="!!errors.month"
                     />
@@ -93,7 +93,7 @@ const { errors, form, kinds, prepare } = useRunsTab(props);
                         v-model="form.kind"
                         labelledby="run-kind-label"
                         label="Kind"
-                        trigger-class="max-lg:h-11"
+                        trigger-class="max-lg:!h-11"
                         :options="kinds"
                     />
                 </div>

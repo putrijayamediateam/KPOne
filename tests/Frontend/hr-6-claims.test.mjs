@@ -55,7 +55,7 @@ test('Approved and Paid are success, told apart by their words, and nothing is r
 
     assert.match(
         template('page'),
-        /`Payment reversed: \$\{row\.reversed\.reason\}`[\s\S]{0,40}tone="neutral"/,
+        /`Payment reversed: \$\{selectedPay\.reversed\.reason\}`[\s\S]{0,40}tone="neutral"/,
     );
 });
 

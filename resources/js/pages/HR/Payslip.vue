@@ -67,163 +67,223 @@ const print = () => window.print();
 
 <template>
     <Head :title="title" />
-    <main
-        class="document-print payslip mx-auto max-w-3xl min-w-0 bg-background p-4 text-sm text-foreground sm:p-8 print:bg-white print:text-black"
-        data-test="payslip"
+    <div
+        class="payslip-frame min-h-screen bg-background px-4 py-6 text-sm text-foreground sm:px-6 print:min-h-0 print:p-0"
     >
         <div
-            class="mb-4 flex flex-wrap items-center gap-3 print:hidden"
-            data-testid="print-toolbar"
+            class="mx-auto flex w-full max-w-[920px] min-w-0 flex-col gap-4 rounded-[20px] bg-card/95 p-4 shadow-card ring-1 ring-foreground/[0.06] sm:p-6 print:max-w-none print:rounded-none print:bg-transparent print:p-0 print:shadow-none print:ring-0"
         >
-            <button
-                type="button"
-                class="min-h-11 rounded-md border px-3 py-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                @click="print"
+            <div
+                class="flex flex-wrap items-center gap-2.5 print:hidden"
+                data-test="payslip-frame-head"
             >
-                Print payslip
-            </button>
-            <a
-                :href="payslip.own ? '/hr/records' : '/hr/payroll?tab=runs'"
-                class="inline-flex min-h-11 items-center rounded-md px-3 py-2 underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                >{{
-                    payslip.own
-                        ? 'Back to My HR details'
-                        : 'Back to payroll runs'
-                }}</a
-            >
-        </div>
-
-        <!-- The same letterhead text block as the other letters (Daniel): the clinic name first and bold, the address on
-             one line, then "Tel: …" printed through PrintedPhone on the server. No logo in v1. -->
-        <header class="mb-5 border-b pb-4" data-test="payslip-letterhead">
-            <p class="text-base font-bold">
-                {{ payslip.letterhead.clinicName }}
-            </p>
-            <p
-                v-for="line in payslip.letterhead.address"
-                :key="line"
-                class="text-xs"
-            >
-                {{ line }}
-            </p>
-            <p v-if="payslip.letterhead.contact.length" class="text-xs">
-                {{ payslip.letterhead.contact.join(' · ') }}
-            </p>
-        </header>
-
-        <section class="mb-5 flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-                <h1 class="text-lg font-semibold text-balance">{{ title }}</h1>
-                <p class="break-words">{{ payslip.name }}</p>
-                <p class="text-xs text-muted-foreground print:text-black">
-                    {{ payslip.group
-                    }}<template v-if="payslip.payDay">
-                        · pay day {{ payslip.payDay }}</template
+                <div class="flex min-w-0 flex-col gap-0.5">
+                    <p class="text-[19px] font-semibold tracking-[-0.01em]">
+                        Payslip
+                    </p>
+                    <span class="text-[13px] break-words text-muted-foreground"
+                        >{{ payslip.name
+                        }}<template v-if="payslip.own">
+                            · your own payslips</template
+                        ></span
                     >
-                    · issued {{ payslip.issuedOn }}
-                </p>
+                </div>
             </div>
-            <div class="text-right">
-                <p class="text-xs">Net pay</p>
-                <p
-                    class="text-xl font-bold tabular-nums"
-                    data-test="payslip-net"
+
+            <div
+                class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_260px]"
+            >
+                <main
+                    class="document-print payslip mx-auto flex w-full max-w-[720px] min-w-0 flex-col gap-4 rounded-[14px] bg-card p-5 text-sm text-foreground shadow-card ring-1 ring-foreground/[0.06] sm:px-9 sm:py-8 print:bg-white print:text-black"
+                    data-test="payslip"
                 >
-                    {{ myr(payslip.totals.net) }}
-                </p>
-                <p v-if="payslip.bank" class="text-xs">
-                    Paid to {{ payslip.bank.name }} ending
-                    {{ payslip.bank.last4 }}
-                </p>
-                <p v-else class="text-xs">No bank account on file.</p>
-            </div>
-        </section>
-
-        <template v-for="s in sections" :key="s.key">
-            <section
-                v-if="linesFor(s.key).length"
-                class="mb-4 break-inside-avoid"
-            >
-                <h2 class="mb-1 font-semibold">{{ s.title }}</h2>
-                <table class="w-full text-sm">
-                    <thead class="sr-only">
-                        <tr>
-                            <th scope="col">Item</th>
-                            <th scope="col">Amount</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr
-                            v-for="(line, i) in linesFor(s.key)"
-                            :key="`${s.key}-${i}`"
-                            class="border-t"
-                        >
-                            <td class="py-1 pr-3 break-words">
-                                {{ line.explanation }}
-                            </td>
-                            <td
-                                class="py-1 text-right whitespace-nowrap tabular-nums"
-                            >
-                                {{ myr(line.amountSen) }}
-                            </td>
-                        </tr>
-                        <tr class="border-t font-medium">
-                            <td class="py-1 pr-3">Total</td>
-                            <td
-                                class="py-1 text-right whitespace-nowrap tabular-nums"
-                            >
-                                {{ myr(payslip.totals[s.total]) }}
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </section>
-        </template>
-
-        <section
-            class="mb-4 flex items-baseline justify-between border-y py-2 text-base font-bold"
-        >
-            <span>Net pay</span>
-            <span class="tabular-nums">{{ myr(payslip.totals.net) }}</span>
-        </section>
-
-        <section v-if="employer.length" class="mb-4 break-inside-avoid">
-            <h2 class="mb-1 font-semibold">
-                Employer contributions (information)
-            </h2>
-            <table class="w-full text-sm">
-                <thead class="sr-only">
-                    <tr>
-                        <th scope="col">Item</th>
-                        <th scope="col">Amount</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr
-                        v-for="(line, i) in employer"
-                        :key="`employer-${i}`"
-                        class="border-t"
+                    <!-- The same letterhead text block as the other letters (Daniel): the clinic name first and bold, the address on
+             one line, then "Tel: …" printed through PrintedPhone on the server. No logo in v1. -->
+                    <header
+                        class="border-b border-foreground/10 pb-3.5"
+                        data-test="payslip-letterhead"
                     >
-                        <td class="py-1 pr-3 break-words">
-                            {{ line.explanation }}
-                        </td>
-                        <td
-                            class="py-1 text-right whitespace-nowrap tabular-nums"
+                        <p class="text-base font-bold">
+                            {{ payslip.letterhead.clinicName }}
+                        </p>
+                        <p
+                            v-for="line in payslip.letterhead.address"
+                            :key="line"
+                            class="text-[12.5px]"
                         >
-                            {{ myr(line.amountSen) }}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </section>
+                            {{ line }}
+                        </p>
+                        <p
+                            v-if="payslip.letterhead.contact.length"
+                            class="text-[12.5px]"
+                        >
+                            {{ payslip.letterhead.contact.join(' · ') }}
+                        </p>
+                    </header>
 
-        <p class="mt-6 text-xs">
-            Generated by KPOne. Statutory figures come from the tables the
-            clinic entered and checked in KPOne. Check them against current law
-            (official KWSP/EPF, PERKESO/SOCSO, HRD Corp and LHDN schedules)
-            before real use. Synthetic data only.
-        </p>
-    </main>
+                    <section
+                        class="flex flex-wrap items-start justify-between gap-4"
+                    >
+                        <div class="min-w-0">
+                            <h1 class="text-lg font-semibold text-balance">
+                                {{ title }}
+                            </h1>
+                            <p class="break-words">{{ payslip.name }}</p>
+                            <p
+                                class="text-[12.5px] text-muted-foreground print:text-black"
+                            >
+                                {{ payslip.group
+                                }}<template v-if="payslip.payDay">
+                                    · pay day {{ payslip.payDay }}</template
+                                >
+                                · issued {{ payslip.issuedOn }}
+                            </p>
+                        </div>
+                        <div class="text-right">
+                            <p class="text-xs">Net pay</p>
+                            <p
+                                class="text-xl font-bold tabular-nums"
+                                data-test="payslip-net"
+                            >
+                                {{ myr(payslip.totals.net) }}
+                            </p>
+                            <p v-if="payslip.bank" class="text-xs">
+                                Paid to {{ payslip.bank.name }} ending
+                                {{ payslip.bank.last4 }}
+                            </p>
+                            <p v-else class="text-xs">
+                                No bank account on file.
+                            </p>
+                        </div>
+                    </section>
+
+                    <template v-for="s in sections" :key="s.key">
+                        <section v-if="linesFor(s.key).length">
+                            <h2 class="mb-1 text-[14.5px] font-semibold">
+                                {{ s.title }}
+                            </h2>
+                            <table class="w-full text-[13.5px]">
+                                <thead class="sr-only">
+                                    <tr>
+                                        <th scope="col">Item</th>
+                                        <th scope="col">Amount</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr
+                                        v-for="(line, i) in linesFor(s.key)"
+                                        :key="`${s.key}-${i}`"
+                                    >
+                                        <td class="py-1.5 pr-3 break-words">
+                                            {{ line.explanation }}
+                                        </td>
+                                        <td
+                                            class="py-1.5 text-right whitespace-nowrap tabular-nums"
+                                        >
+                                            {{ myr(line.amountSen) }}
+                                        </td>
+                                    </tr>
+                                    <tr
+                                        class="border-t border-foreground/10 font-semibold"
+                                    >
+                                        <td class="py-1.5 pr-3">Total</td>
+                                        <td
+                                            class="py-1.5 text-right whitespace-nowrap tabular-nums"
+                                        >
+                                            {{ myr(payslip.totals[s.total]) }}
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </section>
+                    </template>
+
+                    <section
+                        class="flex items-baseline justify-between rounded-xl bg-background px-3.5 py-2.5 text-base font-bold print:bg-transparent print:px-0"
+                    >
+                        <span>Net pay</span>
+                        <span class="tabular-nums">{{
+                            myr(payslip.totals.net)
+                        }}</span>
+                    </section>
+
+                    <section v-if="employer.length">
+                        <h2 class="mb-1 text-[14.5px] font-semibold">
+                            Employer contributions (information)
+                        </h2>
+                        <table class="w-full text-[13.5px]">
+                            <thead class="sr-only">
+                                <tr>
+                                    <th scope="col">Item</th>
+                                    <th scope="col">Amount</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr
+                                    v-for="(line, i) in employer"
+                                    :key="`employer-${i}`"
+                                >
+                                    <td class="py-1.5 pr-3 break-words">
+                                        {{ line.explanation }}
+                                    </td>
+                                    <td
+                                        class="py-1.5 text-right whitespace-nowrap tabular-nums"
+                                    >
+                                        {{ myr(line.amountSen) }}
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </section>
+
+                    <p class="text-xs text-muted-foreground print:text-black">
+                        Generated by KPOne. Statutory figures come from the
+                        tables the clinic entered and checked in KPOne. Check
+                        them against current law (official KWSP/EPF,
+                        PERKESO/SOCSO, HRD Corp and LHDN schedules) before real
+                        use. Synthetic data only.
+                    </p>
+                </main>
+
+                <aside class="flex min-w-0 flex-col gap-3.5 print:hidden">
+                    <section
+                        class="flex flex-col gap-2 rounded-[14px] bg-card px-[18px] py-4 shadow-card ring-1 ring-foreground/[0.04]"
+                    >
+                        <h2 class="text-base font-semibold tracking-[-0.01em]">
+                            Opened from
+                        </h2>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            You see your own payslips. The HR Manager and
+                            Director also open them from a payroll run. Each
+                            open is recorded.
+                        </p>
+                    </section>
+                </aside>
+            </div>
+
+            <div
+                class="flex flex-wrap items-center justify-end gap-2.5 pt-1 print:hidden"
+                data-testid="print-toolbar"
+            >
+                <a
+                    :href="payslip.own ? '/hr/records' : '/hr/payroll?tab=runs'"
+                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-secondary px-[18px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >{{
+                        payslip.own
+                            ? 'Back to My HR details'
+                            : 'Back to payroll runs'
+                    }}</a
+                >
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-[22px] font-semibold whitespace-nowrap text-primary-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    @click="print"
+                >
+                    Print payslip
+                </button>
+            </div>
+        </div>
+    </div>
 </template>
 
 <style>
@@ -232,11 +292,16 @@ const print = () => window.print();
     margin: 15mm;
 }
 @media print {
+    .payslip-frame {
+        background: white;
+    }
     .payslip {
         max-width: none;
         padding: 0;
         background: white;
         color: black;
+        box-shadow: none;
+        border-radius: 0;
     }
     .payslip tr,
     .payslip section {
