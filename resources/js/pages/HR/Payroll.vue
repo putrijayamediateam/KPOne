@@ -199,7 +199,7 @@ const {
                     <article
                         v-for="person in payroll.profiles.people"
                         :key="person.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         :aria-labelledby="`person-${person.id}`"
                         data-test="pay-person"
                     >
@@ -501,7 +501,7 @@ const {
                     <article
                         v-for="t in payroll.tables.tables"
                         :key="t.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         :aria-labelledby="`table-${t.id}`"
                         data-test="statutory-table"
                     >
@@ -533,8 +533,65 @@ const {
                         <p class="text-sm break-words">
                             Source: {{ t.sourceNote }}
                         </p>
-                        <div class="overflow-x-auto rounded-lg border">
-                            <table class="w-full min-w-[28rem] text-sm">
+                        <ul
+                            class="flex flex-col gap-2 sm:hidden"
+                            aria-label="Bands"
+                        >
+                            <li
+                                v-for="(r, i) in t.rows"
+                                :key="i"
+                                class="rounded-[18px] bg-muted/40 p-3 text-sm"
+                            >
+                                <dl class="flex flex-col gap-1">
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Wages from
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.from }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            To
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.to ?? 'and above' }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Employee
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.employee }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Employer
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.employer }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </li>
+                        </ul>
+                        <div
+                            class="hidden overflow-x-auto rounded-lg border sm:block"
+                        >
+                            <table
+                                class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
+                            >
                                 <thead class="bg-muted/50 text-left">
                                     <tr>
                                         <th
@@ -680,7 +737,7 @@ const {
                     <article
                         v-for="m in payroll.tables.mtdSchedules"
                         :key="m.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         :aria-labelledby="`mtd-${m.id}`"
                         data-test="mtd-schedule"
                     >
@@ -724,8 +781,75 @@ const {
                                 <dd class="tabular-nums">{{ r.amount }}</dd>
                             </div>
                         </dl>
-                        <div class="overflow-x-auto rounded-lg border">
-                            <table class="w-full min-w-[36rem] text-sm">
+                        <ul
+                            class="flex flex-col gap-2 sm:hidden"
+                            aria-label="Bands"
+                        >
+                            <li
+                                v-for="(r, i) in m.rows"
+                                :key="i"
+                                class="rounded-[18px] bg-muted/40 p-3 text-sm"
+                            >
+                                <dl class="flex flex-col gap-1">
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            From (M)
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.from }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            To
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.to ?? 'and above' }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Rate (R)
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.rate }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Tax on M, categories 1 and 3
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.baseCat13 }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Tax on M, category 2
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.baseCat2 }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </li>
+                        </ul>
+                        <div
+                            class="hidden overflow-x-auto rounded-lg border sm:block"
+                        >
+                            <table
+                                class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
+                            >
                                 <caption class="sr-only">
                                     Chargeable income bands for
                                     {{
@@ -879,7 +1003,7 @@ const {
                         />
                         <ul
                             v-else
-                            class="flex flex-col divide-y rounded-xl border bg-card"
+                            class="flex flex-col divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <li
                                 v-for="g in payroll.settings.groups"
@@ -954,7 +1078,7 @@ const {
                         </div>
                         <ul
                             v-if="payroll.settings.itemTypes.length"
-                            class="flex flex-col divide-y rounded-xl border bg-card"
+                            class="flex flex-col divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <li
                                 v-for="t in payroll.settings.itemTypes"
@@ -993,7 +1117,7 @@ const {
                     </div>
 
                     <form
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         aria-labelledby="line-types-title"
                         data-test="line-types"
                         @submit.prevent="saveLineTypes"
@@ -1089,7 +1213,7 @@ const {
                     </form>
 
                     <form
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         aria-labelledby="rates-title"
                         data-test="rate-settings"
                         @submit.prevent="saveRates"

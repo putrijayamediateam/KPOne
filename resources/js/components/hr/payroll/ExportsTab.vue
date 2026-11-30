@@ -69,7 +69,7 @@ const {
         <article
             v-for="run in runs"
             :key="run.id"
-            class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+            class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
             data-test="export-run"
         >
             <div class="flex flex-wrap items-start justify-between gap-2">
