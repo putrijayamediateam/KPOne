@@ -646,10 +646,15 @@ const generalError = computed(
 
         <Dialog v-model:open="sendOpen">
             <DialogContent
-                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-xl"
+                class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-3xl"
             >
                 <DialogHeader>
-                    <DialogTitle>New stock request</DialogTitle>
+                    <DialogTitle class="flex flex-wrap items-center gap-2"
+                        >New stock request<span
+                            class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                            >Draft</span
+                        ></DialogTitle
+                    >
                     <DialogDescription
                         >From {{ draft.fromName }} to {{ draft.toName }}. It is
                         approved and sent from this branch in Inventory
@@ -662,51 +667,112 @@ const generalError = computed(
                     novalidate
                     @submit.prevent="sendRequest"
                 >
-                    <ul class="space-y-2" aria-label="Lines">
-                        <li
-                            v-for="(line, index) in draft.lines"
-                            :key="line.sku"
-                            class="min-w-0"
+                    <section
+                        class="space-y-2 rounded-[14px] border bg-card p-4"
+                        aria-labelledby="stock-request-where"
+                    >
+                        <h3
+                            id="stock-request-where"
+                            class="text-[15px] font-semibold"
                         >
-                            <label class="grid gap-2 text-[13px] font-medium"
-                                >{{ line.label }} ({{ line.unit }})
-                                <Input
-                                    v-model="line.quantity"
-                                    inputmode="decimal"
-                                    class="h-11 lg:h-9"
-                                    :aria-describedby="`line-${index}-cap line-${index}-error`"
-                                    :aria-invalid="
-                                        lineError(index) ? true : undefined
-                                    "
-                                />
-                            </label>
-                            <p
-                                :id="`line-${index}-cap`"
-                                class="mt-1 text-[12.5px] text-muted-foreground"
+                            Request
+                        </h3>
+                        <div class="grid gap-3 sm:grid-cols-2">
+                            <div class="space-y-1">
+                                <p class="text-[12.5px] font-medium">From</p>
+                                <p
+                                    class="flex min-h-11 items-center rounded-[14px] bg-muted px-3"
+                                >
+                                    {{ draft.fromName }}
+                                </p>
+                            </div>
+                            <div class="space-y-1">
+                                <p class="text-[12.5px] font-medium">Into</p>
+                                <p
+                                    class="flex min-h-11 items-center rounded-[14px] bg-muted px-3"
+                                >
+                                    {{ draft.toName }}
+                                </p>
+                            </div>
+                        </div>
+                    </section>
+                    <section
+                        class="space-y-2 rounded-[14px] border bg-card p-4"
+                        aria-labelledby="stock-request-items"
+                    >
+                        <h3
+                            id="stock-request-items"
+                            class="text-[15px] font-semibold"
+                        >
+                            Items
+                        </h3>
+                        <ul class="space-y-2" aria-label="Lines">
+                            <li
+                                v-for="(line, index) in draft.lines"
+                                :key="line.sku"
+                                class="min-w-0"
                             >
-                                Suggested {{ line.suggested }} {{ line.unit }}.
-                                This branch can spare {{ line.spare }}.
-                            </p>
-                            <InputError
-                                :id="`line-${index}-error`"
-                                :message="lineError(index)"
-                            />
-                        </li>
-                    </ul>
+                                <label
+                                    class="grid gap-2 text-[13px] font-medium"
+                                    >{{ line.label }} ({{ line.unit }})
+                                    <Input
+                                        v-model="line.quantity"
+                                        inputmode="decimal"
+                                        class="h-11 lg:h-9"
+                                        :aria-describedby="`line-${index}-cap line-${index}-error`"
+                                        :aria-invalid="
+                                            lineError(index) ? true : undefined
+                                        "
+                                    />
+                                </label>
+                                <p
+                                    :id="`line-${index}-cap`"
+                                    class="mt-1 text-[12.5px] text-muted-foreground"
+                                >
+                                    Suggested {{ line.suggested }}
+                                    {{ line.unit }}. This branch can spare
+                                    {{ line.spare }}.
+                                </p>
+                                <InputError
+                                    :id="`line-${index}-error`"
+                                    :message="lineError(index)"
+                                />
+                            </li>
+                        </ul>
+                    </section>
+                    <section
+                        class="space-y-2 rounded-[14px] border bg-card p-4"
+                        aria-labelledby="stock-request-urgency"
+                    >
+                        <h3
+                            id="stock-request-urgency"
+                            class="text-[15px] font-semibold"
+                        >
+                            Urgency
+                        </h3>
+                        <label
+                            class="flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
+                            ><input
+                                type="checkbox"
+                                class="size-5"
+                                disabled
+                            />Urgent (not recorded yet)</label
+                        >
+                    </section>
                     <InputError :message="generalError" />
                     <div
                         class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
                     >
                         <Button
                             type="button"
-                            variant="outline"
-                            class="min-h-11 lg:min-h-9"
+                            variant="secondary"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                             @click="sendOpen = false"
                             >Cancel</Button
                         >
                         <Button
                             type="submit"
-                            class="min-h-11 lg:min-h-9"
+                            class="min-h-11 rounded-full lg:min-h-9"
                             :disabled="busy"
                             >Send request</Button
                         >
