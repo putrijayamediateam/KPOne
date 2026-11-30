@@ -1719,23 +1719,27 @@ const saveReorder = () =>
                         role="group"
                         aria-label="Filter transfers"
                     >
-                        <Button
+                        <button
                             v-for="tab in transferTabs"
                             :key="tab.key"
                             type="button"
-                            size="sm"
-                            :variant="
-                                transferTab === tab.key ? 'default' : 'outline'
-                            "
                             :aria-pressed="transferTab === tab.key"
+                            class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :class="
+                                transferTab === tab.key
+                                    ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                                    : 'bg-muted text-foreground/80 hover:bg-accent'
+                            "
                             @click="transferTab = tab.key"
-                            >{{ tab.label }} ({{ tab.count }})</Button
                         >
+                            {{ tab.label }} ({{ tab.count }})
+                        </button>
                     </div>
                     <Button
                         v-if="operations.permissions.createRequests"
                         type="button"
                         size="sm"
+                        variant="outline"
                         :aria-expanded="requestFormOpen"
                         @click="requestFormOpen = !requestFormOpen"
                         >Request stock</Button
@@ -1798,7 +1802,7 @@ const saveReorder = () =>
                     </p>
                     <table
                         v-if="row.lines.length"
-                        class="w-full text-sm"
+                        class="w-full text-sm max-sm:block"
                         data-testid="transfer-lines"
                     >
                         <caption class="sr-only">
@@ -1807,7 +1811,7 @@ const saveReorder = () =>
                                 row.number
                             }}
                         </caption>
-                        <thead>
+                        <thead class="max-sm:sr-only">
                             <tr
                                 class="text-left text-[12.5px] text-muted-foreground"
                             >
@@ -1834,11 +1838,11 @@ const saveReorder = () =>
                                 </th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody class="max-sm:block">
                             <tr
                                 v-for="line in row.lines"
                                 :key="`transfer-line-${line.publicId}`"
-                                class="border-b border-border align-top last:border-0"
+                                class="border-b border-border align-top last:border-0 max-sm:block max-sm:py-2"
                             >
                                 <td class="py-2 pr-2 break-words">
                                     <span class="block font-medium">{{
@@ -1853,7 +1857,8 @@ const saveReorder = () =>
                                     >
                                 </td>
                                 <td
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Requested"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -1863,7 +1868,8 @@ const saveReorder = () =>
                                     }}
                                 </td>
                                 <td
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Sent"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -1873,7 +1879,8 @@ const saveReorder = () =>
                                     }}
                                 </td>
                                 <td
-                                    class="py-2 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Received"
+                                    class="py-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
