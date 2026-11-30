@@ -18,6 +18,8 @@ import type { NextBlock } from '@/components/spaces/NextThings.vue';
 import type { SupervisorHome } from '@/components/spaces/SupervisorCards.vue';
 import SupervisorCards from '@/components/spaces/SupervisorCards.vue';
 import SupervisorDesk from '@/components/spaces/SupervisorDesk.vue';
+import type { WorkHome } from '@/components/spaces/WorkCards.vue';
+import WorkCards from '@/components/spaces/WorkCards.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
@@ -80,6 +82,7 @@ const props = defineProps<{
     directorHome: DirectorHome | null;
     moneyHome: MoneyHome | null;
     supervisorHome: SupervisorHome | null;
+    workHome: WorkHome | null;
     doctorHome: DoctorHome | null;
     hrHome: {
         branchName: string;
@@ -534,6 +537,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'directorHome',
     'moneyHome',
     'supervisorHome',
+    'workHome',
     'doctorHome',
     'totalsHome',
     'billsHome',
@@ -707,6 +711,14 @@ const greetingText = computed(() =>
                     :branch-money="branchMoney"
                 />
 
+                <WorkCards
+                    v-if="workHome"
+                    :home="workHome"
+                    :panel-home="panelHome"
+                    :store-home="storeHome"
+                    :branch-money="branchMoney"
+                />
+
                 <DoctorCards
                     v-if="doctorHome"
                     :home="doctorHome"
@@ -715,7 +727,7 @@ const greetingText = computed(() =>
 
                 <NextThings :next="next" />
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !workHome">
                     <section
                         v-if="storeHome"
                         class="space-card shadow-card"
@@ -897,7 +909,7 @@ const greetingText = computed(() =>
                     </ul>
                 </section>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !workHome">
                     <section
                         v-if="panelTiles.length"
                         class="space-card shadow-card"
@@ -949,7 +961,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !workHome">
                     <section
                         v-if="
                             !financeHome &&
@@ -1352,7 +1364,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome && !supervisorHome">
+                <template v-if="!moneyHome && !supervisorHome && !workHome">
                     <section
                         v-if="moneyRows.length"
                         class="space-card shadow-card"
