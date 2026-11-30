@@ -47,7 +47,7 @@ const tiles = computed(() => {
             value: h.roster.shortDays > 0 ? String(h.roster.shortDays) : '0',
             sub:
                 h.roster.shortDays > 0
-                    ? `${h.roster.shortDays === 1 ? 'day' : 'days'} short · ${h.roster.status}`
+                    ? `${h.roster.shortDays === 1 ? 'day' : 'days'} with too few staff`
                     : h.roster.status,
             href: h.roster.href,
             warn: h.roster.shortDays > 0,
