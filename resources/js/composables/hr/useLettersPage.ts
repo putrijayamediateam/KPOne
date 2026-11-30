@@ -247,7 +247,7 @@ export function useLettersPage(props: LettersPageProps) {
             },
             {
                 preserveScroll: true,
-                onSuccess: () => (issue.open = false),
+                onSuccess: () => startIssue(),
                 onFinish: () => (issue.processing = false),
             },
         );

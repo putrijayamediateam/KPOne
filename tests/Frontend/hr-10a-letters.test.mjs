@@ -89,21 +89,11 @@ test('My HR details links to your letters', () => {
 
 test('Daniel round 1: given state, the "…" menu below 1024 px, the closing line, 30 mm stamp space, a real page margin', () => {
     const page = template('page');
-    assert.match(page, /'Waiting to be given'/);
+    // Demo port: the given state is a chip on the selected letter, and Replace and Void… are a pill row (no "…" menu).
+    assert.match(script('page'), /'Waiting to be given'/);
     assert.match(page, /data-test="letter-given-state"/);
-    assert.match(page, /class="hidden lg:inline-flex"/);
-    assert.match(
-        page,
-        /variant="outline"\s+size="icon"\s+class="min-h-11 min-w-11 lg:hidden"/,
-    );
-    assert.match(
-        page,
-        /:aria-label="`More actions for \$\{letter\.reference\}`"/,
-    );
-    assert.match(
-        page,
-        /variant="destructive"[\s\S]{0,220}@select="askVoid\(letter\)"/,
-    );
+    assert.match(page, /data-test="letter-replace"/);
+    assert.match(page, /data-test="letter-void"/);
     assert.match(page, /for="tpl-title-bm">Malay title \*/);
     const letter = template('letter');
     assert.match(letter, /data-test="letter-closing"/);
