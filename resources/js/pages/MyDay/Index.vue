@@ -640,18 +640,6 @@ const greetingText = computed(() =>
                     </li>
                 </ul>
 
-                <MoneyCards
-                    v-if="moneyHome"
-                    :home="moneyHome"
-                    :finance-home="financeHome"
-                    :branch-today="branchToday"
-                    :clinic-home="clinicHome"
-                    :branch-money="branchMoney"
-                    :panel-home="panelHome"
-                    :bills-home="billsHome"
-                    :store-home="storeHome"
-                />
-
                 <NextThings :next="next" />
 
                 <template v-if="!moneyHome">
@@ -780,6 +768,18 @@ const greetingText = computed(() =>
                     >Open Approvals &amp; tasks</Link
                 >
             </section>
+
+            <MoneyCards
+                v-if="moneyHome"
+                :home="moneyHome"
+                :finance-home="financeHome"
+                :branch-today="branchToday"
+                :clinic-home="clinicHome"
+                :branch-money="branchMoney"
+                :panel-home="panelHome"
+                :bills-home="billsHome"
+                :store-home="storeHome"
+            />
 
             <template v-if="!directorHome">
                 <section

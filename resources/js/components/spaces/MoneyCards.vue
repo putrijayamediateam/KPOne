@@ -333,126 +333,132 @@ const panelRows = computed(() => props.panelHome?.figures?.rows ?? []);
             </ul>
         </section>
 
-        <section
-            v-if="financeHome && financeHome.branches.length"
-            class="space-card mcards-wide shadow-card"
-            aria-labelledby="mc-branches"
-            data-test="money-branches"
-        >
-            <div class="mcards-head">
-                <h2 id="mc-branches">Branch money and targets</h2>
-                <span class="space-muted"
-                    >All branches · {{ financeHome.month }}</span
-                >
-            </div>
-            <ul class="mcards-list">
-                <li
-                    v-for="b in financeHome.branches"
-                    :key="b.name"
-                    class="mcards-branch"
-                >
-                    <div class="mcards-between">
-                        <strong>{{ b.name }}</strong>
-                        <span class="space-muted"
-                            >Today {{ b.todayText }} · month
-                            {{ b.monthText }}</span
-                        >
-                    </div>
-                    <div aria-hidden="true" class="mcards-bar">
-                        <span
-                            class="mcards-bar-fill"
-                            :style="{
-                                width: Math.min(100, b.percent ?? 0) + '%',
-                            }"
-                        ></span>
-                    </div>
-                    <span class="space-muted">{{
-                        b.percent === null
-                            ? 'No target set'
-                            : `${b.percent}% of ${b.targetText}`
-                    }}</span>
-                </li>
-            </ul>
-            <p v-if="financeHome.target" class="space-muted mcards-note">
-                Clinic: {{ financeHome.target.achievedText }} of
-                {{ financeHome.target.targetText }} ({{
-                    financeHome.target.percent
-                }}%)
-            </p>
-        </section>
-
-        <section
-            v-if="stockTiles.length"
-            class="space-card mcards-side shadow-card"
-            aria-labelledby="mc-stock"
-            data-test="money-stock"
-        >
-            <h2 id="mc-stock">Branch money and stock</h2>
-            <ul class="mcards-list">
-                <li v-for="t in stockTiles" :key="t.key">
-                    <Link
-                        :href="t.href ?? '#'"
-                        class="mcards-tile"
-                        :class="{ 'is-warn': t.warn }"
+        <div class="mcards-left">
+            <section
+                v-if="financeHome && financeHome.branches.length"
+                class="space-card shadow-card"
+                aria-labelledby="mc-branches"
+                data-test="money-branches"
+            >
+                <div class="mcards-head">
+                    <h2 id="mc-branches">Branch money and targets</h2>
+                    <span class="space-muted"
+                        >All branches · {{ financeHome.month }}</span
                     >
-                        <span class="space-muted">{{ t.label }}</span>
-                        <strong class="mcards-v20">{{ t.value }}</strong>
-                        <span class="space-muted">{{ t.sub }}</span>
-                    </Link>
-                </li>
-            </ul>
-        </section>
-
-        <section
-            v-if="panelRows.length"
-            class="space-card mcards-wide shadow-card"
-            aria-labelledby="mc-panel"
-            data-test="money-panel"
-        >
-            <div class="mcards-head">
-                <h2 id="mc-panel">Panel outstanding</h2>
-                <Link
-                    v-if="panelHome?.figures?.href"
-                    :href="panelHome.figures.href"
-                    class="mcards-a"
-                    >Panel summary →</Link
-                >
-            </div>
-            <ul class="mcards-list">
-                <li v-for="r in panelRows" :key="r.key">
-                    <Link :href="r.href" class="mcards-line">
-                        <span>{{ r.label }}</span>
-                        <strong>{{ r.text }}</strong>
-                        <span v-if="r.over90" class="mcards-warn"
-                            >{{ r.over90 }} over 90 days</span
+                </div>
+                <ul class="mcards-list">
+                    <li
+                        v-for="b in financeHome.branches"
+                        :key="b.name"
+                        class="mcards-branch"
+                    >
+                        <div class="mcards-between">
+                            <strong>{{ b.name }}</strong>
+                            <span class="space-muted"
+                                >Today {{ b.todayText }} · month
+                                {{ b.monthText }}</span
+                            >
+                        </div>
+                        <div aria-hidden="true" class="mcards-bar">
+                            <span
+                                class="mcards-bar-fill"
+                                :style="{
+                                    width: Math.min(100, b.percent ?? 0) + '%',
+                                }"
+                            ></span>
+                        </div>
+                        <span class="space-muted">{{
+                            b.percent === null
+                                ? 'No target set'
+                                : `${b.percent}% of ${b.targetText}`
+                        }}</span>
+                    </li>
+                </ul>
+                <p v-if="financeHome.target" class="space-muted mcards-note">
+                    Clinic: {{ financeHome.target.achievedText }} of
+                    {{ financeHome.target.targetText }} ({{
+                        financeHome.target.percent
+                    }}%)
+                </p>
+            </section>
+            <section
+                v-if="panelRows.length"
+                class="space-card shadow-card"
+                aria-labelledby="mc-panel"
+                data-test="money-panel"
+            >
+                <div class="mcards-head">
+                    <h2 id="mc-panel">Panel outstanding</h2>
+                    <Link
+                        v-if="panelHome?.figures?.href"
+                        :href="panelHome.figures.href"
+                        class="mcards-a"
+                        >Panel summary →</Link
+                    >
+                </div>
+                <ul class="mcards-list">
+                    <li v-for="r in panelRows" :key="r.key">
+                        <Link :href="r.href" class="mcards-line">
+                            <span>{{ r.label }}</span>
+                            <strong>{{ r.text }}</strong>
+                            <span v-if="r.over90" class="mcards-warn"
+                                >{{ r.over90 }} over 90 days</span
+                            >
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+        </div>
+        <div class="mcards-right">
+            <section
+                v-if="stockTiles.length"
+                class="space-card shadow-card"
+                aria-labelledby="mc-stock"
+                data-test="money-stock"
+            >
+                <h2 id="mc-stock">Branch money and stock</h2>
+                <ul class="mcards-list">
+                    <li v-for="t in stockTiles" :key="t.key">
+                        <Link
+                            :href="t.href ?? '#'"
+                            class="mcards-tile"
+                            :class="{ 'is-warn': t.warn }"
                         >
-                    </Link>
-                </li>
-            </ul>
-        </section>
-
-        <section
-            v-if="financeHome && financeHome.links.length"
-            class="space-card mcards-side shadow-card"
-            aria-labelledby="mc-go"
-            data-test="money-go"
-        >
-            <h2 id="mc-go">Go to</h2>
-            <ul class="mcards-list">
-                <li v-if="financeHome.payLater">
-                    <Link :href="financeHome.payLater.href" class="mcards-line">
-                        <span>Pay later still owed</span>
-                        <strong>{{ financeHome.payLater.overdueText }}</strong>
-                    </Link>
-                </li>
-                <li v-for="l in financeHome.links" :key="l.href + l.title">
-                    <Link :href="l.href" class="mcards-line">
-                        <span>{{ l.title }}</span>
-                        <span aria-hidden="true">→</span>
-                    </Link>
-                </li>
-            </ul>
-        </section>
+                            <span class="space-muted">{{ t.label }}</span>
+                            <strong class="mcards-v20">{{ t.value }}</strong>
+                            <span class="space-muted">{{ t.sub }}</span>
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+            <section
+                v-if="financeHome && financeHome.links.length"
+                class="space-card shadow-card"
+                aria-labelledby="mc-go"
+                data-test="money-go"
+            >
+                <h2 id="mc-go">Go to</h2>
+                <ul class="mcards-list">
+                    <li v-if="financeHome.payLater">
+                        <Link
+                            :href="financeHome.payLater.href"
+                            class="mcards-line"
+                        >
+                            <span>Pay later still owed</span>
+                            <strong>{{
+                                financeHome.payLater.overdueText
+                            }}</strong>
+                        </Link>
+                    </li>
+                    <li v-for="l in financeHome.links" :key="l.href + l.title">
+                        <Link :href="l.href" class="mcards-line">
+                            <span>{{ l.title }}</span>
+                            <span aria-hidden="true">→</span>
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+        </div>
     </div>
 </template>
 
@@ -473,9 +479,16 @@ const panelRows = computed(() => props.panelHome?.figures?.rows ?? []);
     .space-shell[data-classic-frame] .space-main.is-day .mcards .mcards-full {
         grid-column: 1 / -1;
     }
-    .space-shell[data-classic-frame] .space-main.is-day .mcards .mcards-wide {
+    .space-shell[data-classic-frame] .space-main.is-day .mcards .mcards-left {
         grid-column: span 2;
     }
+}
+.mcards-left,
+.mcards-right {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
 }
 .mcards h2 {
     margin: 0;
@@ -601,5 +614,10 @@ const panelRows = computed(() => props.panelHome?.figures?.rows ?? []);
     font-weight: 600;
     color: inherit;
     text-decoration: none;
+}
+@media (max-width: 520px) {
+    .mcards .mcards-tiles {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 </style>
