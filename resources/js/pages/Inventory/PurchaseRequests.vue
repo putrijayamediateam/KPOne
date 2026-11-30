@@ -805,32 +805,6 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                                     "
                                 />
                             </div>
-                            <div class="space-y-1">
-                                <label
-                                    for="request-needed-by"
-                                    class="text-sm font-medium"
-                                    >Needed by</label
-                                >
-                                <Input
-                                    id="request-needed-by"
-                                    class="min-h-11"
-                                    disabled
-                                    placeholder="Not recorded yet"
-                                />
-                            </div>
-                            <div class="space-y-1">
-                                <label
-                                    for="request-why"
-                                    class="text-sm font-medium"
-                                    >Why</label
-                                >
-                                <Input
-                                    id="request-why"
-                                    class="min-h-11"
-                                    disabled
-                                    placeholder="Not recorded yet"
-                                />
-                            </div>
                         </div>
                     </section>
                     <fieldset
@@ -934,26 +908,6 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                         >
                         <InputError :message="sendErrors.lines" />
                     </fieldset>
-                    <section
-                        class="space-y-2 rounded-[14px] border bg-card p-4"
-                        aria-labelledby="request-note-heading"
-                    >
-                        <h3
-                            id="request-note-heading"
-                            class="text-[15px] font-semibold"
-                        >
-                            Note for the reviewer
-                        </h3>
-                        <label for="request-reviewer-note" class="text-sm"
-                            >Note (optional)</label
-                        >
-                        <textarea
-                            id="request-reviewer-note"
-                            class="min-h-20 w-full rounded-[14px] border-0 bg-muted px-3 py-2 text-sm"
-                            disabled
-                            placeholder="Use a line note for now"
-                        ></textarea>
-                    </section>
                     <p
                         class="rounded-md border bg-muted p-2 text-sm"
                         data-testid="purchase-request-summary"
@@ -961,7 +915,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                         {{ sendSummary }}
                     </p>
                     <div
-                        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
+                        class="sticky bottom-0 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-popover px-6 py-3 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
                     >
                         <Button
                             type="button"
@@ -969,13 +923,6 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                             class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                             @click="sendOpen = false"
                             >Cancel</Button
-                        >
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            class="min-h-11 rounded-full border-0 bg-muted lg:min-h-9"
-                            disabled
-                            >Save draft</Button
                         >
                         <Button
                             type="submit"

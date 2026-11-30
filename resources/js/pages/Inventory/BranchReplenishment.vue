@@ -740,28 +740,9 @@ const generalError = computed(
                             </li>
                         </ul>
                     </section>
-                    <section
-                        class="space-y-2 rounded-[14px] border bg-card p-4"
-                        aria-labelledby="stock-request-urgency"
-                    >
-                        <h3
-                            id="stock-request-urgency"
-                            class="text-[15px] font-semibold"
-                        >
-                            Urgency
-                        </h3>
-                        <label
-                            class="flex min-h-11 items-center gap-2 text-sm text-muted-foreground"
-                            ><input
-                                type="checkbox"
-                                class="size-5"
-                                disabled
-                            />Urgent (not recorded yet)</label
-                        >
-                    </section>
                     <InputError :message="generalError" />
                     <div
-                        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
+                        class="sticky bottom-0 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-popover px-6 py-3 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
                     >
                         <Button
                             type="button"
