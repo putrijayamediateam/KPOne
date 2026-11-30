@@ -409,7 +409,8 @@ const differences = computed(() =>
 <template>
     <Head :title="title" />
     <main
-        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        :data-mode="stock.mode"
+        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 data-[mode=writeoff]:[&_.rounded-xl]:rounded-[26px] data-[mode=writeoff]:[&_.rounded-xl]:ring-1 data-[mode=writeoff]:[&_.rounded-xl]:ring-foreground/[0.04]"
     >
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader :title="title" :description="stock.branchName" />
