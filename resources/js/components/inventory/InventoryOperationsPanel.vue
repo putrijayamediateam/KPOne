@@ -1101,36 +1101,50 @@ const saveReorder = () =>
                     >
                         From purchase request {{ row.fromRequest }}
                     </p>
-                    <p
+                    <div
                         v-for="line in row.lines"
                         :key="line.publicId"
-                        class="flex min-h-11 flex-wrap items-center gap-x-1 border-b border-border px-1 py-2 text-[12.5px] text-muted-foreground last-of-type:border-0"
+                        class="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 border-b border-border px-1 py-2.5 last-of-type:border-0"
                         data-testid="po-line-progress"
                     >
-                        <span class="text-foreground">{{
-                            line.item ?? line.sku
-                        }}</span>
-                        <template v-if="line.item"> · {{ line.sku }}</template>
-                        · {{ lineProgress(row, line) }}
-                        <span
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium wrap-anywhere">
+                                {{ line.item ?? line.sku }}
+                            </p>
+                            <p
+                                class="text-[12.5px] wrap-anywhere text-muted-foreground"
+                            >
+                                <template v-if="line.item"
+                                    >{{ line.sku }} · </template
+                                >{{ lineProgress(row, line) }}
+                            </p>
+                        </div>
+                        <div
                             v-if="line.estimatedUnitSen !== undefined"
-                            class="ms-auto text-right tabular-nums"
+                            class="text-right whitespace-nowrap tabular-nums"
                             data-testid="po-line-estimate"
-                            ><template v-if="line.estimatedUnitSen === null"
-                                >No price yet</template
-                            ><template v-else
-                                >Est. RM&nbsp;{{
-                                    formatRinggit(line.estimatedUnitSen)
-                                }}
-                                per {{ line.stockUnit }} ·
-                                <span class="font-semibold text-foreground"
-                                    >RM&nbsp;{{
-                                        formatRinggit(line.estimatedLineSen)
-                                    }}</span
-                                ></template
-                            ></span
                         >
-                    </p>
+                            <p
+                                v-if="line.estimatedUnitSen === null"
+                                class="text-[12.5px] text-muted-foreground"
+                            >
+                                No price yet
+                            </p>
+                            <template v-else>
+                                <p class="text-sm font-semibold">
+                                    RM&nbsp;{{
+                                        formatRinggit(line.estimatedLineSen)
+                                    }}
+                                </p>
+                                <p class="text-[12.5px] text-muted-foreground">
+                                    Est. RM&nbsp;{{
+                                        formatRinggit(line.estimatedUnitSen)
+                                    }}
+                                    per {{ line.stockUnit }}
+                                </p>
+                            </template>
+                        </div>
+                    </div>
                     <div
                         v-if="row.closeKind === 'short'"
                         class="text-sm"
@@ -1578,7 +1592,7 @@ const saveReorder = () =>
                         <Button
                             type="button"
                             size="sm"
-                            variant="ghost"
+                            variant="outline"
                             :disabled="purchaseOrder.lines.length === 1"
                             @click="removePurchaseOrderLine(index)"
                             >Remove</Button
@@ -1591,7 +1605,11 @@ const saveReorder = () =>
                         @click="addPurchaseOrderLine"
                         >Add PO line</Button
                     >
-                    <Button type="submit" :disabled="busy" class="sm:col-span-2"
+                    <Button
+                        type="submit"
+                        variant="outline"
+                        :disabled="busy"
+                        class="sm:col-span-2"
                         >Create PO draft</Button
                     >
                 </form>
