@@ -399,7 +399,11 @@ const anyOpen = () =>
                             {{
                                 locumPay.statement.paid
                                     ? 'Paid'
-                                    : 'Not paid yet'
+                                    : (locumPay.locums.find(
+                                          (l) =>
+                                              l.id ===
+                                              locumPay.statement?.workerId,
+                                      )?.statusLabel ?? 'Not paid yet')
                             }}</SheetTitle
                         >
                         <SheetDescription
