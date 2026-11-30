@@ -254,7 +254,7 @@ watch(
         <!-- CL3 (demo Pilot readiness): the import link and the rules in a side panel; the SKUs and openings in
              cards on the left. -->
         <aside
-            class="flex min-w-0 flex-col gap-3 lg:col-start-2! lg:row-span-12 lg:row-start-3"
+            class="flex min-w-0 flex-col gap-3 max-lg:order-last lg:col-start-2! lg:row-span-12 lg:row-start-3"
         >
             <div
                 v-if="readiness.canImportOpening"
@@ -353,10 +353,12 @@ watch(
         </p>
         <form class="flex min-w-0 flex-wrap gap-2" @submit.prevent="run()">
             <label class="grid min-w-0 flex-1 gap-1 text-sm"
-                >Search SKU<input
+                ><span class="sr-only">Search SKU</span
+                ><input
                     v-model="search"
                     maxlength="100"
-                    class="min-h-11 min-w-0 rounded-[10px] border border-input bg-field-fill px-3" /></label
+                    placeholder="Search SKU"
+                    class="min-h-11 min-w-0 rounded-[10px] border-0 bg-muted px-3 placeholder:text-muted-foreground" /></label
             ><button
                 class="inline-flex min-h-11 items-center justify-center self-end rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                 type="submit"
