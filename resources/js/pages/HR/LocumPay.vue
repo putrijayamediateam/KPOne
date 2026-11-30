@@ -75,6 +75,7 @@ const anyOpen = () =>
     <Head title="Locum pay" />
     <div
         class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        :class="locumPay.statement ? 'xl:pr-[48rem]' : ''"
         data-test="hr-locum-pay"
     >
         <header
