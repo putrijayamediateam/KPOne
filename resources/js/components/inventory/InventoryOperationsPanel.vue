@@ -435,6 +435,62 @@ const purchaseOrderSteps = [
     { key: 'submitted', label: 'Submitted by' },
     { key: 'approved', label: 'Approved by' },
 ];
+// Layout only: browser-side tabs, tiles and a "Request stock" toggle; the server decides every action.
+type TransferTab = 'all' | 'into' | 'from';
+const transferTab = ref<TransferTab>('all');
+const requestFormOpen = ref(false);
+const transferRows = computed(() =>
+    props.operations.stockRequests.filter((row) =>
+        transferTab.value === 'into'
+            ? row.atDestination === true
+            : transferTab.value === 'from'
+              ? row.atSource === true
+              : true,
+    ),
+);
+const transferTabs = computed(() => [
+    {
+        key: 'all' as TransferTab,
+        label: 'All',
+        count: props.operations.stockRequests.length,
+    },
+    {
+        key: 'into' as TransferTab,
+        label: 'Into this branch',
+        count: props.operations.stockRequests.filter(
+            (r) => r.atDestination === true,
+        ).length,
+    },
+    {
+        key: 'from' as TransferTab,
+        label: 'From this branch',
+        count: props.operations.stockRequests.filter((r) => r.atSource === true)
+            .length,
+    },
+]);
+const transferTiles = computed(() => [
+    {
+        label: 'To receive',
+        count: props.operations.stockRequests.filter(
+            (r) => r.status === 'dispatched',
+        ).length,
+    },
+    {
+        label: 'Differences open',
+        count: props.operations.stockRequests.reduce(
+            (n, r) =>
+                n +
+                (r.differences ?? []).filter((d) => d.status === 'open').length,
+            0,
+        ),
+    },
+    {
+        label: 'To dispatch',
+        count: props.operations.stockRequests.filter(
+            (r) => r.status === 'approved',
+        ).length,
+    },
+]);
 // CL3: every open difference across the listed transfers, newest transfer first; picking one shows its transfer.
 const openTransferDifferences = computed(() =>
     props.operations.stockRequests.flatMap((row) =>
@@ -1773,13 +1829,64 @@ const saveReorder = () =>
                 >
                     Stock Requests & Transfers
                 </h3>
+                <div
+                    class="col-span-full grid grid-cols-3 gap-2"
+                    data-testid="transfer-tiles"
+                >
+                    <div
+                        v-for="tile in transferTiles"
+                        :key="tile.label"
+                        class="rounded-[10px] bg-card-quiet px-3 py-2"
+                    >
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ tile.label }}
+                        </p>
+                        <p class="text-lg font-semibold tabular-nums">
+                            {{ tile.count }}
+                        </p>
+                    </div>
+                </div>
+                <div
+                    class="col-span-full flex flex-wrap items-center justify-between gap-2"
+                >
+                    <div
+                        class="flex flex-wrap gap-1"
+                        role="group"
+                        aria-label="Filter transfers"
+                    >
+                        <button
+                            v-for="tab in transferTabs"
+                            :key="tab.key"
+                            type="button"
+                            :aria-pressed="transferTab === tab.key"
+                            class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :class="
+                                transferTab === tab.key
+                                    ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                                    : 'bg-muted text-foreground/80 hover:bg-accent'
+                            "
+                            @click="transferTab = tab.key"
+                        >
+                            {{ tab.label }} ({{ tab.count }})
+                        </button>
+                    </div>
+                    <Button
+                        v-if="operations.permissions.createRequests"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :aria-expanded="requestFormOpen"
+                        @click="requestFormOpen = !requestFormOpen"
+                        >Request stock</Button
+                    >
+                </div>
                 <ul
                     v-if="operations.stockRequests.length"
                     class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5"
                     aria-label="Stock Requests & Transfers"
                 >
                     <li
-                        v-for="row in operations.stockRequests"
+                        v-for="row in transferRows"
                         :key="`transfer-pick-${row.publicId}`"
                     >
                         <button
@@ -1830,7 +1937,7 @@ const saveReorder = () =>
                     </p>
                     <table
                         v-if="row.lines.length"
-                        class="w-full text-sm"
+                        class="w-full text-sm max-sm:block"
                         data-testid="transfer-lines"
                     >
                         <caption class="sr-only">
@@ -1839,7 +1946,7 @@ const saveReorder = () =>
                                 row.number
                             }}
                         </caption>
-                        <thead>
+                        <thead class="max-sm:sr-only">
                             <tr
                                 class="text-left text-[12.5px] text-muted-foreground"
                             >
@@ -1866,11 +1973,11 @@ const saveReorder = () =>
                                 </th>
                             </tr>
                         </thead>
-                        <tbody>
+                        <tbody class="max-sm:block">
                             <tr
                                 v-for="line in row.lines"
                                 :key="`transfer-line-${line.publicId}`"
-                                class="border-b border-border align-top last:border-0"
+                                class="border-b border-border align-top last:border-0 max-sm:block max-sm:py-2"
                             >
                                 <td class="py-2 pr-2 break-words">
                                     <span class="block font-medium">{{
@@ -1885,7 +1992,8 @@ const saveReorder = () =>
                                     >
                                 </td>
                                 <td
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Requested"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -1895,7 +2003,8 @@ const saveReorder = () =>
                                     }}
                                 </td>
                                 <td
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Sent"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -1905,7 +2014,8 @@ const saveReorder = () =>
                                     }}
                                 </td>
                                 <td
-                                    class="py-2 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Received"
+                                    class="py-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -2041,6 +2151,7 @@ const saveReorder = () =>
                 </aside>
                 <form
                     v-if="operations.permissions.createRequests"
+                    v-show="requestFormOpen"
                     class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
                     @submit.prevent="createStockRequest"
                 >

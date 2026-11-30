@@ -146,21 +146,26 @@ const turnPage = (page: number) =>
                         >
                     </span>
                     <span
-                        class="flex flex-wrap items-center gap-x-3 gap-y-1 max-sm:basis-full max-sm:pl-11"
+                        class="flex flex-wrap items-center gap-x-3.5 gap-y-1 max-sm:basis-full max-sm:pl-11"
                     >
-                        <span class="font-semibold tabular-nums">{{
-                            myr(row.amountSen!)
-                        }}</span>
-                        <StatusBadge :status="row.status" />
-                        <StatusBadge
-                            v-if="row.overLimit"
-                            status="over_limit"
-                            label="Over your limit"
-                            tone="danger"
-                            dot
-                        />
                         <span
-                            class="text-xs whitespace-nowrap text-muted-foreground"
+                            class="font-semibold tabular-nums sm:w-28 sm:text-right"
+                            >{{ myr(row.amountSen!) }}</span
+                        >
+                        <span
+                            class="flex flex-row flex-wrap items-center gap-1 sm:w-40 sm:flex-col sm:items-start"
+                        >
+                            <StatusBadge :status="row.status" />
+                            <StatusBadge
+                                v-if="row.overLimit"
+                                status="over_limit"
+                                label="Over your limit"
+                                tone="danger"
+                                dot
+                            />
+                        </span>
+                        <span
+                            class="text-xs whitespace-nowrap text-muted-foreground sm:w-36"
                             >{{ row.requestedAt }}</span
                         >
                     </span>

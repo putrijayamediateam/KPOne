@@ -80,6 +80,19 @@ const go = (panel: string, page = 1) =>
                 />
             </div>
         </div>
+        <div class="flex flex-wrap gap-2.5">
+            <div
+                class="flex min-h-11 flex-[0_1_220px] items-baseline gap-2 rounded-[18px] bg-[linear-gradient(120deg,#e0457f,#c2185b_45%,#7a2bd1)] px-4 py-2.5 text-white"
+            >
+                <span class="text-lg font-semibold tracking-[-0.02em]">{{
+                    claims.total
+                }}</span>
+                <span class="text-[12.5px] opacity-85"
+                    >{{ claims.total === 1 ? 'claim' : 'claims' }} to follow
+                    up</span
+                >
+            </div>
+        </div>
         <p class="text-sm text-muted-foreground">
             An action is a submission, query, decision, amount change, note,
             payment or photo. Paid and rejected claims are not listed. Change a
@@ -91,67 +104,88 @@ const go = (panel: string, page = 1) =>
 
         <p
             v-if="claims.data.length === 0"
-            class="rounded-xl border border-dashed p-10 text-center text-sm text-muted-foreground"
+            class="rounded-[26px] border border-dashed p-10 text-center text-sm text-muted-foreground"
             data-testid="follow-up-empty"
         >
             No claim needs a follow-up right now.
         </p>
-        <ul
+        <section
             v-else
-            class="divide-y rounded-xl border bg-card"
-            aria-label="Claims to follow up"
+            class="rounded-[26px] bg-card p-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
         >
-            <li
-                v-for="claim in claims.data"
-                :key="claim.publicId"
-                class="grid gap-2 p-4 text-sm md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto] md:items-center"
-            >
-                <div class="min-w-0">
-                    <Link
-                        :href="claim.showUrl"
-                        class="font-medium underline-offset-2 hover:underline"
-                    >
-                        Claim {{ claim.claimNo
-                        }}<template v-if="claim.supplementaryTo">
-                            · Supplementary to
-                            {{ claim.supplementaryTo }}</template
-                        >
-                    </Link>
-                    <span class="font-mono text-xs text-muted-foreground">
-                        · {{ claim.invoiceNumber }}</span
-                    >
-                    <p class="wrap-anywhere">
-                        {{ claim.patientName }} · {{ claim.panelName }}
-                    </p>
-                    <p class="text-xs text-muted-foreground">
-                        {{ claim.status }} · {{ claim.amountLabel }}
-                        {{ myr(claim.amountSen) }}
-                    </p>
-                </div>
-                <div class="min-w-0">
-                    <p class="font-medium">{{ claim.lastAction }}</p>
-                    <p class="text-xs wrap-anywhere text-muted-foreground">
-                        {{ claim.lastActionDate }}
-                        <template v-if="claim.lastActionBy">
-                            · by {{ claim.lastActionBy }}</template
-                        >
-                    </p>
-                </div>
-                <p
-                    class="font-medium text-destructive tabular-nums md:text-right"
+            <div class="mx-2 mb-2 flex flex-wrap items-baseline gap-2.5 pt-1">
+                <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
+                    {{ filters.panel === '' ? 'All Panels' : filters.panel }} ·
+                    {{ claims.total }} to follow up
+                </h2>
+                <span class="text-[12.5px] text-muted-foreground"
+                    >longest without action first · read only</span
                 >
-                    {{ claim.daysSinceAction }}
-                    {{ claim.daysSinceAction === 1 ? 'day' : 'days' }}, no
-                    action
-                    <span
-                        class="block text-xs font-normal text-muted-foreground"
+            </div>
+            <ul class="flex flex-col" aria-label="Claims to follow up">
+                <li
+                    v-for="claim in claims.data"
+                    :key="claim.publicId"
+                    class="grid gap-2 rounded-[14px] px-3 py-2.5 text-sm hover:bg-muted/50 md:min-h-14 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto] md:items-center"
+                >
+                    <div class="min-w-0">
+                        <Link
+                            :href="claim.showUrl"
+                            class="font-medium underline-offset-2 hover:underline"
+                        >
+                            Claim {{ claim.claimNo
+                            }}<template v-if="claim.supplementaryTo">
+                                · Supplementary to
+                                {{ claim.supplementaryTo }}</template
+                            >
+                        </Link>
+                        <span class="font-mono text-xs text-muted-foreground">
+                            · {{ claim.invoiceNumber }}</span
+                        >
+                        <p class="wrap-anywhere">
+                            {{ claim.patientName }} · {{ claim.panelName }}
+                        </p>
+                        <p class="text-xs text-muted-foreground">
+                            {{ claim.status }} · {{ claim.amountLabel }}
+                            {{ myr(claim.amountSen) }}
+                        </p>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="font-medium">{{ claim.lastAction }}</p>
+                        <p class="text-xs wrap-anywhere text-muted-foreground">
+                            {{ claim.lastActionDate }}
+                            <template v-if="claim.lastActionBy">
+                                · by {{ claim.lastActionBy }}</template
+                            >
+                        </p>
+                    </div>
+                    <p
+                        class="font-medium text-destructive tabular-nums md:text-right"
                     >
-                        Follow up after {{ claim.followUpDays }}
-                        {{ claim.followUpDays === 1 ? 'day' : 'days' }}
-                    </span>
-                </p>
-            </li>
-        </ul>
+                        {{ claim.daysSinceAction }}
+                        {{ claim.daysSinceAction === 1 ? 'day' : 'days' }}, no
+                        action
+                        <span
+                            class="block text-xs font-normal text-muted-foreground"
+                        >
+                            Follow up after {{ claim.followUpDays }}
+                            {{ claim.followUpDays === 1 ? 'day' : 'days' }}
+                        </span>
+                    </p>
+                    <Button
+                        as-child
+                        variant="secondary"
+                        class="min-h-11 rounded-full px-4"
+                    >
+                        <Link
+                            :href="claim.showUrl"
+                            :aria-label="`Open claim ${claim.claimNo}`"
+                            >Open claim</Link
+                        >
+                    </Button>
+                </li>
+            </ul>
+        </section>
         <CompactPagination
             v-if="claims.total > 0"
             :current-page="claims.currentPage"

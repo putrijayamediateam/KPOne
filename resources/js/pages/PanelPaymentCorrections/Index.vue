@@ -2,6 +2,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, reactive, ref } from 'vue';
 import { Button } from '@/components/ui/button';
+import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
@@ -20,6 +21,7 @@ type RecordedPayment = {
     recordedByMe: boolean;
     claims: {
         claimNo: string;
+        showUrl: string;
         invoiceNumber: string;
         patientName: string;
         amountSen: number;
@@ -57,6 +59,8 @@ const errorMessages = computed(() => [
 ]);
 
 const open = ref<string | null>(null);
+// Pressing Reverse asks once more; the confirmed press makes the same server call as before.
+const confirming = ref<RecordedPayment | null>(null);
 const form = reactive({
     reason: '',
     note: '',
@@ -90,6 +94,14 @@ const canSubmit = computed(
         form.confirmed,
 );
 
+const confirmReverse = () => {
+    const payment = confirming.value;
+    confirming.value = null;
+
+    if (payment) {
+        reverse(payment);
+    }
+};
 const reverse = (payment: RecordedPayment) => {
     if (!canSubmit.value) {
         return;
@@ -189,13 +201,13 @@ const turnPage = (value: number) =>
         />
         <ul
             v-else
-            class="divide-y rounded-xl border bg-card"
+            class="grid gap-2 rounded-[26px] bg-card p-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
             aria-label="Recorded Panel payments"
         >
             <li
                 v-for="payment in payments.data"
                 :key="`${payment.kind}-${payment.publicId}`"
-                class="space-y-2 p-4 text-sm"
+                class="space-y-2 rounded-[14px] px-3 py-3 text-sm hover:bg-muted/40"
             >
                 <div
                     class="flex flex-wrap items-baseline justify-between gap-2"
@@ -215,6 +227,20 @@ const turnPage = (value: number) =>
                                     : 'Payment on one claim'
                             }}
                         </span>
+                        <span
+                            v-if="!payment.reversal"
+                            class="ml-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                            :class="
+                                payment.recordedByMe
+                                    ? 'bg-warning-wash text-warning-strong'
+                                    : 'bg-success-wash text-success'
+                            "
+                            >{{
+                                payment.recordedByMe
+                                    ? 'You recorded it'
+                                    : 'Can reverse'
+                            }}</span
+                        >
                     </span>
                     <strong
                         class="tabular-nums"
@@ -233,13 +259,14 @@ const turnPage = (value: number) =>
                     <li
                         v-for="claim in payment.claims"
                         :key="claim.claimNo"
-                        class="flex flex-wrap justify-between gap-2"
+                        class="flex flex-wrap items-center justify-between gap-2"
                     >
                         <span class="min-w-0 wrap-anywhere">
                             Claim {{ claim.claimNo }} ·
                             {{ claim.invoiceNumber }} ·
                             {{ claim.patientName }}
                         </span>
+
                         <span
                             class="ml-auto text-right tabular-nums"
                             :class="{
@@ -247,6 +274,12 @@ const turnPage = (value: number) =>
                                     payment.reversal,
                             }"
                             >{{ myr(claim.amountSen) }}</span
+                        >
+                        <Link
+                            :href="claim.showUrl"
+                            class="my-1 inline-flex min-h-11 items-center rounded-full border border-foreground/30 bg-field-fill px-3 text-xs font-semibold hover:bg-accent"
+                            :aria-label="`Open claim ${claim.claimNo}`"
+                            >Open claim</Link
                         >
                     </li>
                 </ul>
@@ -271,9 +304,8 @@ const turnPage = (value: number) =>
                         v-if="open !== payment.publicId"
                         :id="`reverse-start-${payment.publicId}`"
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        class="max-sm:min-h-11"
+                        variant="secondary"
+                        class="min-h-11 rounded-full px-4"
                         @click="start(payment)"
                     >
                         Reverse this payment
@@ -281,7 +313,9 @@ const turnPage = (value: number) =>
                     <form
                         v-else
                         class="grid max-w-xl gap-3 rounded-lg border p-3"
-                        @submit.prevent="reverse(payment)"
+                        @submit.prevent="
+                            confirming = canSubmit ? payment : null
+                        "
                     >
                         <div class="grid min-w-0 gap-1 text-xs">
                             <span
@@ -411,4 +445,12 @@ const turnPage = (value: number) =>
             @change="turnPage"
         />
     </main>
+    <OperationalConfirmDialog
+        :open="confirming !== null"
+        :title="`Reverse ${confirming ? myr(confirming.amountSen) : ''} from ${confirming?.panelName ?? ''}?`"
+        description="Nothing is paid back to the Panel. The payment stays listed as reversed and no longer counts as received. A payment split across several claims is reversed as a whole."
+        confirm-label="Reverse payment"
+        @update:open="(value: boolean) => !value && (confirming = null)"
+        @confirm="confirmReverse"
+    />
 </template>

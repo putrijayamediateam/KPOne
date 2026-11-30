@@ -146,19 +146,34 @@ const submit = () => {
     >
         <PageHeader :title="editing ? 'Edit panel' : 'Add panel'">
             <template #actions>
-                <Button variant="outline" size="sm" as-child>
+                <Button
+                    variant="secondary"
+                    as-child
+                    class="min-h-11 min-w-11 rounded-full"
+                >
                     <Link href="/checkout-settings" aria-label="Back">←</Link>
                 </Button>
-                <Button variant="outline" as-child>
+                <Button
+                    variant="outline"
+                    as-child
+                    class="min-h-11 rounded-full"
+                >
                     <Link href="/checkout-settings">Cancel</Link>
                 </Button>
-                <Button type="submit" :disabled="form.processing">Save</Button>
+                <Button
+                    type="submit"
+                    class="min-h-11 rounded-full max-sm:hidden"
+                    :disabled="form.processing"
+                    >Save</Button
+                >
             </template>
         </PageHeader>
         <InputError :message="(form.errors as Record<string, string>).panel" />
 
         <div class="grid gap-6 lg:grid-cols-[1fr_1fr_1fr]">
-            <section class="grid content-start gap-4 lg:col-span-1">
+            <section
+                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:col-span-1"
+            >
                 <div>
                     <h2 class="text-sm font-semibold">Panel information</h2>
                     <p class="text-xs text-muted-foreground">
@@ -228,7 +243,15 @@ const submit = () => {
                 </label>
             </section>
 
-            <section class="grid content-start gap-4">
+            <section
+                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
+                <div>
+                    <h2 class="text-sm font-semibold">Contact and address</h2>
+                    <p class="text-xs text-muted-foreground">
+                        How to reach the Panel.
+                    </p>
+                </div>
                 <label class="grid gap-1 text-xs">
                     Phone number
                     <Input v-model="form.phone" maxlength="32" />
@@ -298,14 +321,16 @@ const submit = () => {
                 </fieldset>
             </section>
 
-            <section class="grid content-start gap-4">
+            <section
+                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
                 <div>
                     <h2 class="text-sm font-semibold">Panel verification</h2>
                     <p class="text-xs text-muted-foreground">
                         Provide a link for users to review panel information.
                     </p>
                 </div>
-                <fieldset class="flex gap-4 text-sm">
+                <fieldset class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
                     <label class="flex items-center gap-2">
                         <input
                             v-model="form.verification_mode"
@@ -359,7 +384,7 @@ const submit = () => {
                     <legend class="mb-1 font-medium">
                         Claim submission due date
                     </legend>
-                    <div class="flex gap-4 text-sm">
+                    <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
                         <label class="flex items-center gap-2">
                             <input
                                 type="radio"
@@ -368,7 +393,9 @@ const submit = () => {
                             />
                             Days after the visit
                         </label>
-                        <label class="flex items-center gap-2">
+                        <label
+                            class="flex items-center gap-2 whitespace-nowrap"
+                        >
                             <input
                                 type="radio"
                                 :checked="scheduled"
@@ -461,18 +488,19 @@ const submit = () => {
                     <InputError :message="form.errors.claim_due_offset" />
                 </fieldset>
                 <label class="grid gap-1 text-xs">
-                    Follow-up days
-                    <span class="flex flex-wrap items-center gap-2 text-sm">
+                    <span class="text-sm leading-snug">
                         Follow up a claim after
                         <Input
                             v-model.number="form.claim_follow_up_days"
                             type="number"
                             min="1"
                             max="365"
-                            class="w-24"
+                            class="mx-1 my-0.5 inline-block w-24 align-middle"
                             aria-label="Follow-up days"
                         />
-                        days with no new action
+                        <span class="whitespace-nowrap"
+                            >days with no new action</span
+                        >
                     </span>
                     <span class="text-muted-foreground">
                         A claim of this Panel appears on the Follow-up list once
