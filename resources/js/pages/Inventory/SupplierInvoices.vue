@@ -183,7 +183,7 @@ const pick = (invoice: Invoice) => {
     recordOpen.value = false;
 };
 const lineGrid =
-    'grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)] gap-x-3';
+    'grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,1.05fr)_minmax(0,1.6fr)] gap-x-3';
 
 const visit = (tab: Tab, pageNumber = 1) =>
     router.get(
