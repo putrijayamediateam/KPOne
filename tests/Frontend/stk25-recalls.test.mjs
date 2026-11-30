@@ -44,7 +44,7 @@ test('STK-25: notes carry the no-patient hint and the starter is told someone el
     assert.match(
         page,
         // CL3: the card is one level deeper, so the sentence wraps one word earlier.
-        /You started this recall, so another person\s+must\s+lift it\./,
+        /You started this recall, so another person\s+must\s+lift\s+it\./,
     );
     assert.match(page, /lock_version: recall\.lockVersion/);
     // A lift sent twice is the same lift; a slow batch list for an earlier SKU is ignored.
@@ -52,5 +52,6 @@ test('STK-25: notes carry the no-patient hint and the starter is told someone el
     assert.match(page, /if \(request === batchRequest\)/);
     // The reference carries the same hint and says who sees it.
     assert.match(page, /id="recall-reference-hint"/);
-    assert.match(page, /v-if="recalls\.can\.lift"/);
+    // Port (demo Recalls): the lift control moved into the right column, still behind recalls.can.lift.
+    assert.match(page, /v-if="\s*recalls\.can\.lift/);
 });

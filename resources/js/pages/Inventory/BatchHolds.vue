@@ -146,10 +146,10 @@ watch(
                         >Search SKU or batch<input
                             v-model="query"
                             maxlength="100"
-                            class="mt-1 h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 lg:h-9"
+                            class="mt-1 h-11 w-full rounded-[14px] border-0 bg-muted px-3 lg:h-9"
                     /></label>
                     <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                     >
                         Search
                     </button>
@@ -171,7 +171,7 @@ watch(
                         class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[38px]"
                         :class="
                             (holds.show ?? 'all') === view
-                                ? 'bg-info-wash font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
+                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]'
                                 : 'bg-muted text-foreground/80 hover:bg-accent'
                         "
                         @click="search(1, view)"
@@ -188,6 +188,11 @@ watch(
                     <li
                         v-for="row in holds.rows"
                         :key="row.public_id"
+                        :class="
+                            focused?.public_id === row.public_id
+                                ? 'rounded-[14px] bg-muted px-3 shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                : 'px-3'
+                        "
                         class="flex min-w-0 flex-col gap-2 border-t border-border/60 py-3 sm:flex-row sm:items-center sm:gap-3"
                     >
                         <div class="min-w-0 flex-1">
@@ -220,7 +225,7 @@ watch(
                         </p>
                         <p
                             v-else
-                            class="text-[12.5px] whitespace-nowrap text-muted-foreground"
+                            class="self-start rounded-full bg-muted px-2.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground sm:self-center"
                         >
                             No active branch hold
                         </p>
@@ -229,14 +234,14 @@ watch(
                         >
                             <button
                                 v-if="row.canPlace"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                                 @click="show(row, 'place')"
                             >
                                 Place safety hold
                             </button>
                             <button
                                 v-if="row.canRelease"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-muted/70 lg:min-h-9"
                                 @click="show(row, 'release')"
                             >
                                 Release hold
@@ -256,7 +261,7 @@ watch(
                     class="flex items-center gap-3 border-t border-border/60 pt-3"
                 >
                     <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
                         :disabled="holds.lastPage <= 1 || holds.page <= 1"
                         @click="search(holds.page - 1)"
                     >
@@ -264,7 +269,7 @@ watch(
                     ><span class="text-[13px] text-muted-foreground"
                         >{{ holds.page }} / {{ holds.lastPage }}</span
                     ><button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
                         :disabled="
                             holds.lastPage <= 1 || holds.page >= holds.lastPage
                         "
@@ -300,6 +305,15 @@ watch(
                     </p>
                     <p v-else class="text-[12.5px] text-muted-foreground">
                         No active branch hold
+                    </p>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Expiry {{ formatDate(focused.expiry_date) }} ·
+                        {{ label(focused.status) }}.
+                        {{
+                            focused.reason
+                                ? 'Held stock cannot be dispensed.'
+                                : 'Dispensing uses this batch normally.'
+                        }}
                     </p>
                     <ul
                         v-if="focused.history?.length"
@@ -341,6 +355,12 @@ watch(
                         variant="outline"
                         class="min-h-11 rounded-full lg:min-h-9"
                         >Recalls</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/writeoffs"
+                        variant="outline"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        >Write off stock</ActionLink
                     >
                 </section>
                 <section class="rounded-xl bg-card px-4 py-[18px] shadow-card">
@@ -393,7 +413,7 @@ watch(
                     <div class="flex flex-wrap justify-end gap-2">
                         <button
                             type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                             @click="open = false"
                         >
                             Cancel</button
