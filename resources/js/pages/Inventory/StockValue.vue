@@ -2,7 +2,6 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ChevronRight, Info, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { CompactPagination } from '@/components/ui/pagination';
