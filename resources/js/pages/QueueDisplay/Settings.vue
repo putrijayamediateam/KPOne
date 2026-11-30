@@ -400,8 +400,8 @@ const removePoster = (posterId: string) => {
                 No rooms yet. Add the consultation rooms first, for example
                 Consultation Room 1 to 4.
             </div>
-            <div v-else class="mt-4 overflow-x-auto">
-                <table class="w-full min-w-[640px] text-left text-sm">
+            <div v-else class="room-table mt-4" data-testid="rooms-table">
+                <table class="w-full text-left text-sm">
                     <thead>
                         <tr
                             class="border-b bg-card-quiet text-[13px] text-muted-foreground"
@@ -420,7 +420,7 @@ const removePoster = (posterId: string) => {
                             class="border-b last:border-0"
                         >
                             <template v-if="editingId === room.id">
-                                <td class="py-2 pr-3">
+                                <td class="py-2 pr-3" data-label="Name">
                                     <Input
                                         v-model="editForm.name"
                                         maxlength="60"
@@ -433,10 +433,10 @@ const removePoster = (posterId: string) => {
                                         :message="editForm.errors.lock_version"
                                     />
                                 </td>
-                                <td class="py-2 pr-3">
+                                <td class="py-2 pr-3" data-label="Type">
                                     {{ kindLabels[room.kind] }}
                                 </td>
-                                <td class="py-2 pr-3">
+                                <td class="py-2 pr-3" data-label="Order">
                                     <Input
                                         v-model.number="editForm.sort_order"
                                         type="number"
@@ -446,8 +446,8 @@ const removePoster = (posterId: string) => {
                                         aria-label="Order"
                                     />
                                 </td>
-                                <td class="py-2 pr-3" />
-                                <td class="py-2">
+                                <td class="py-2 pr-3" data-label="Status" />
+                                <td class="py-2" data-label="Actions">
                                     <div class="flex gap-2">
                                         <Button
                                             size="sm"
@@ -465,14 +465,19 @@ const removePoster = (posterId: string) => {
                                 </td>
                             </template>
                             <template v-else>
-                                <td class="py-3 pr-3 font-medium">
+                                <td
+                                    class="py-3 pr-3 font-medium"
+                                    data-label="Name"
+                                >
                                     {{ room.name }}
                                 </td>
-                                <td class="py-3 pr-3">
+                                <td class="py-3 pr-3" data-label="Type">
                                     {{ kindLabels[room.kind] }}
                                 </td>
-                                <td class="py-3 pr-3">{{ room.sortOrder }}</td>
-                                <td class="py-3 pr-3">
+                                <td class="py-3 pr-3" data-label="Order">
+                                    {{ room.sortOrder }}
+                                </td>
+                                <td class="py-3 pr-3" data-label="Status">
                                     <StatusBadge
                                         :status="
                                             room.isActive
@@ -481,7 +486,7 @@ const removePoster = (posterId: string) => {
                                         "
                                     />
                                 </td>
-                                <td class="py-3">
+                                <td class="py-3" data-label="Actions">
                                     <div class="flex flex-wrap gap-2">
                                         <Button
                                             size="sm"
@@ -692,3 +697,47 @@ const removePoster = (posterId: string) => {
         </aside>
     </main>
 </template>
+
+<style scoped>
+/* Table rule: in a panel narrower than 560 px the rooms table is one card of label/value lines per room. */
+.room-table {
+    container-type: inline-size;
+}
+@container (max-width: 560px) {
+    .room-table table,
+    .room-table tbody,
+    .room-table tr,
+    .room-table td {
+        display: block;
+    }
+    .room-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .room-table tbody > tr {
+        padding: 0.5rem 0;
+    }
+    .room-table td {
+        padding: 0.125rem 0;
+    }
+    .room-table td[data-label] {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.25rem 0.75rem;
+        text-align: right;
+        padding-right: 0;
+    }
+    .room-table td[data-label]::before {
+        content: attr(data-label);
+        flex: none;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--muted-foreground);
+    }
+}
+</style>
