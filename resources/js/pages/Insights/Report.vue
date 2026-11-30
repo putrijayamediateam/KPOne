@@ -88,6 +88,18 @@ const doctorOptions = computed(() => [
 ]);
 
 // BIL-31: the Overview tab shows only to holders of the overview permission (Director, Finance Officer).
+// Short search placeholders (owner-approved wording): the full ranking title does not fit the box.
+const searchPlaceholder = (title: string) =>
+    title.startsWith('Services')
+        ? 'Search services'
+        : title.startsWith('Medicines')
+          ? 'Search medicines'
+          : title.startsWith('Packages')
+            ? 'Search packages'
+            : title.startsWith('Provider')
+              ? 'Search providers'
+              : `Search ${title.toLocaleLowerCase()}`;
+
 const sections = [
     { id: 'today', title: 'Today', href: '/insights/today' },
     ...(props.canOverview
@@ -559,12 +571,17 @@ const occupancyMax = computed(() =>
                     <Button
                         v-if="!exportDirty"
                         as-child
+                        variant="outline"
                         class="w-full sm:w-auto"
                         ><a :href="summaryDownloadUrl"
                             >Download summary CSV</a
                         ></Button
                     >
-                    <Button v-else disabled class="w-full sm:w-auto"
+                    <Button
+                        v-else
+                        disabled
+                        variant="outline"
+                        class="w-full sm:w-auto"
                         >Download summary CSV</Button
                     >
                 </div>
@@ -599,6 +616,7 @@ const occupancyMax = computed(() =>
                     <Button
                         v-if="!exportDirty"
                         as-child
+                        variant="outline"
                         class="w-full sm:w-auto"
                         ><a :href="dailyDownloadUrl">{{
                             section === 'sales'
@@ -606,11 +624,17 @@ const occupancyMax = computed(() =>
                                 : 'Download receipts by payment method CSV'
                         }}</a></Button
                     >
-                    <Button v-else disabled class="w-full sm:w-auto">{{
-                        section === 'sales'
-                            ? 'Download daily CSV'
-                            : 'Download receipts by payment method CSV'
-                    }}</Button>
+                    <Button
+                        v-else
+                        disabled
+                        variant="outline"
+                        class="w-full sm:w-auto"
+                        >{{
+                            section === 'sales'
+                                ? 'Download daily CSV'
+                                : 'Download receipts by payment method CSV'
+                        }}</Button
+                    >
                 </section>
 
                 <section
@@ -983,7 +1007,7 @@ const occupancyMax = computed(() =>
                             <Input
                                 v-model="searches[group.title]"
                                 class="h-9 max-w-56"
-                                :placeholder="`Search ${group.title.toLocaleLowerCase()}`"
+                                :placeholder="searchPlaceholder(group.title)"
                                 :aria-label="`Search ${group.title}`"
                             />
                         </div>
@@ -1051,7 +1075,11 @@ const occupancyMax = computed(() =>
                                         <td
                                             class="p-2 font-medium max-sm:[overflow-wrap:anywhere]"
                                         >
-                                            {{ row.name }}
+                                            <span
+                                                class="line-clamp-2"
+                                                :title="row.name"
+                                                >{{ row.name }}</span
+                                            >
                                         </td>
                                         <template
                                             v-if="
@@ -1060,7 +1088,7 @@ const occupancyMax = computed(() =>
                                             "
                                         >
                                             <td
-                                                class="p-2 text-right tabular-nums"
+                                                class="p-2 text-right whitespace-nowrap tabular-nums"
                                             >
                                                 {{
                                                     money(
@@ -1069,7 +1097,7 @@ const occupancyMax = computed(() =>
                                                 }}
                                             </td>
                                             <td
-                                                class="p-2 text-right tabular-nums"
+                                                class="p-2 text-right whitespace-nowrap tabular-nums"
                                             >
                                                 {{
                                                     money(
@@ -1079,7 +1107,7 @@ const occupancyMax = computed(() =>
                                                 }}
                                             </td>
                                             <td
-                                                class="p-2 text-right tabular-nums"
+                                                class="p-2 text-right whitespace-nowrap tabular-nums"
                                             >
                                                 {{
                                                     money(
@@ -1089,7 +1117,7 @@ const occupancyMax = computed(() =>
                                                 }}
                                             </td>
                                             <td
-                                                class="p-2 text-right tabular-nums"
+                                                class="p-2 text-right whitespace-nowrap tabular-nums"
                                             >
                                                 {{
                                                     money(
@@ -1101,7 +1129,7 @@ const occupancyMax = computed(() =>
                                         </template>
                                         <template v-else>
                                             <td
-                                                class="p-2 text-right tabular-nums"
+                                                class="p-2 text-right whitespace-nowrap tabular-nums"
                                             >
                                                 {{
                                                     money(
@@ -1113,7 +1141,7 @@ const occupancyMax = computed(() =>
                                                 }}
                                             </td>
                                             <td
-                                                class="p-2 text-right tabular-nums"
+                                                class="p-2 text-right whitespace-nowrap tabular-nums"
                                             >
                                                 <template
                                                     v-if="
@@ -1205,21 +1233,6 @@ const occupancyMax = computed(() =>
                         patient list or patient-level ranking.
                     </p>
                 </section>
-                <nav
-                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                    aria-label="Related pages"
-                >
-                    <h2 class="text-[15px] font-semibold">Related pages</h2>
-                    <a
-                        v-for="item in sections.filter(
-                            (entry) => entry.id !== section,
-                        )"
-                        :key="item.id"
-                        :href="item.href"
-                        class="flex min-h-11 items-center justify-center rounded-full bg-muted px-3 text-sm font-semibold hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >{{ item.title }}</a
-                    >
-                </nav>
             </aside>
         </div>
     </div>

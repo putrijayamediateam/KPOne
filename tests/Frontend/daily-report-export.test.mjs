@@ -14,7 +14,7 @@ test('daily aggregate actions compile with permission URLs, bounded mobile layou
     assert.match(page, /Download receipts by payment method CSV/);
     assert.match(page, /:href="dailyDownloadUrl"/);
     assert.match(page, /v-if="!exportDirty"/);
-    assert.match(page, /v-else disabled class="w-full sm:w-auto"/);
+    assert.match(page, /v-else\s+disabled\s+variant="outline"\s+class="w-full sm:w-auto"/);
     assert.match(page, /overflow-x-auto/);
     assert.match(page, /Receipt date, not invoice date/);
     assert.match(page, /not refund-date cash flow/);
