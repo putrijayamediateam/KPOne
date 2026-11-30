@@ -93,6 +93,9 @@ test('receipt display hides only all-zero rows and the sales trend exposes daily
     assert.match(points[0].detail,/2 distinct patients/);
     const singular = new Function('report','money','patientNoun', bodies.chartPoints.slice(1,-1))({value:{kind:'sales',dailyTrend:[{date:'2026-12-31',salesSen:1234,patients:1}]}}, value=>String(value), noun);
     assert.match(singular[0].detail, /1 distinct patient$/);
-    assert.match(page.replace(/\s+/g, ' '),/point.patients }} {{ patientNoun\(point.patients\) }}/);
+    // Daniel: under each bar only the number; the word "patients" appears once, in the caption.
+    assert.match(page.replace(/\s+/g, ' '),/>\{\{ point\.patients \}\}<\/span/);
+    assert.doesNotMatch(page.replace(/\s+/g, ' '),/point\.patients \}\} \{\{ patientNoun/);
+    assert.match(page.replace(/\s+/g, ' '),/The number under each date is that day's patients/);
     assert.match(page,/Daily counts need not\s+sum/);
 });

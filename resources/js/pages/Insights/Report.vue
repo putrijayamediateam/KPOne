@@ -100,6 +100,11 @@ const searchPlaceholder = (title: string) =>
               ? 'Search providers'
               : `Search ${title.toLocaleLowerCase()}`;
 
+// Under a long trend (a month of bars) only every 2nd or 5th date and its number is shown, so the labels never run together.
+const labelStep = computed(() =>
+    chartPoints.value.length > 24 ? 5 : chartPoints.value.length > 12 ? 2 : 1,
+);
+
 const sections = [
     { id: 'today', title: 'Today', href: '/insights/today' },
     ...(props.canOverview
@@ -753,6 +758,7 @@ const occupancyMax = computed(() =>
                         v-if="report.kind === 'sales'"
                         class="mt-2 text-sm text-muted-foreground"
                     >
+                        The number under each date is that day's patients.
                         Patients are distinct patient records in the net-sales
                         invoice cohort, once per local finalisation date across
                         selected branches. Repeat invoices on that date count
@@ -763,7 +769,7 @@ const occupancyMax = computed(() =>
                         class="mt-5 flex h-56 items-end gap-1 overflow-x-auto border-b border-l px-2"
                     >
                         <div
-                            v-for="point in chartPoints"
+                            v-for="(point, pointIndex) in chartPoints"
                             :key="point.label"
                             class="group flex h-full min-w-5 flex-1 flex-col justify-end"
                         >
@@ -782,13 +788,18 @@ const occupancyMax = computed(() =>
                             </div>
                             <span
                                 class="mt-1 truncate text-center text-[10px] text-muted-foreground"
+                                :class="
+                                    pointIndex % labelStep ? 'invisible' : ''
+                                "
                                 >{{ point.label }}</span
                             >
                             <span
                                 v-if="point.patients !== undefined"
                                 class="text-center text-[10px] text-muted-foreground"
-                                >{{ point.patients }}
-                                {{ patientNoun(point.patients) }}</span
+                                :class="
+                                    pointIndex % labelStep ? 'invisible' : ''
+                                "
+                                >{{ point.patients }}</span
                             >
                         </div>
                     </div>
