@@ -69,6 +69,7 @@ const waitTone = (m: number) =>
                         stroke-width="12"
                     />
                     <circle
+                        v-if="home.target"
                         cx="60"
                         cy="60"
                         r="50"
@@ -87,9 +88,10 @@ const waitTone = (m: number) =>
                         font-weight="700"
                         class="dcards-svgtext"
                     >
-                        {{ percent }}%
+                        {{ home.target ? `${percent}%` : '—' }}
                     </text>
                     <text
+                        v-if="home.target"
                         x="60"
                         y="78"
                         text-anchor="middle"
