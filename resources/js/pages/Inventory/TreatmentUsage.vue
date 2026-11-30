@@ -333,10 +333,10 @@ watch(
                                 class="text-xs break-words text-muted-foreground"
                             >
                                 {{ row.sku_code }} · batch
-                                {{ row.batch_number }} · exp
-                                <span class="whitespace-nowrap">{{
-                                    formatDate(row.expiry_date)
-                                }}</span>
+                                {{ row.batch_number }} ·
+                                <span class="whitespace-nowrap"
+                                    >exp {{ formatDate(row.expiry_date) }}</span
+                                >
                                 · {{ row.location }}
                                 <span
                                     v-if="!row.usable"
