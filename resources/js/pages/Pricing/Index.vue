@@ -785,6 +785,15 @@ const toggleCharge = (charge: ChargeRow) => {
                                                 class="w-48"
                                             >
                                                 <DropdownMenuItem
+                                                    as-child
+                                                    class="hidden xl:flex"
+                                                >
+                                                    <Link
+                                                        :href="`/pricing/charges/${charge.publicId}/history`"
+                                                        >Price history</Link
+                                                    >
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
                                                     @select="
                                                         toggleCharge(charge)
                                                     "
@@ -1045,6 +1054,7 @@ const toggleCharge = (charge: ChargeRow) => {
                         <Button
                             type="submit"
                             size="sm"
+                            variant="outline"
                             class="justify-self-start"
                             :disabled="chargeForm.processing"
                             >Create charge definition</Button
