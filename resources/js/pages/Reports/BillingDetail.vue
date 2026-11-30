@@ -92,6 +92,13 @@ const dirty = computed(
             (times.value.from !== draft.value.time_from ||
                 times.value.to !== draft.value.time_to)),
 );
+// Static wording from what KPOne already documents for this report (no server change).
+const PRIVACY_RULES = [
+    'No identity-document number is shown.',
+    'Each page and each download is recorded before rows show.',
+    'One branch and up to 31 dates per run.',
+    'A download over 5,000 rows is refused, never cut.',
+];
 const columns = [
     { key: 'netSen', label: 'Net invoice' },
     { key: 'receivedSen', label: 'Net patient receipts' },
@@ -717,15 +724,30 @@ function applyTime() {
                     </p>
                 </details>
                 <section
-                    class="flex flex-col rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                    aria-label="Your downloads"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Privacy and limits"
                 >
-                    <h2 class="mb-1 text-[15px] font-semibold">
-                        Your downloads
+                    <h2 class="text-[15px] font-semibold">
+                        Privacy and limits
                     </h2>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        No downloads to show.
-                    </p>
+                    <div
+                        v-for="rule in PRIVACY_RULES"
+                        :key="rule"
+                        class="flex gap-2 text-[12.5px]"
+                    >
+                        <span aria-hidden="true" class="text-[#1d7a3a]">✓</span>
+                        <span>{{ rule }}</span>
+                    </div>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Your recent runs"
+                >
+                    <h2 class="text-[15px] font-semibold">Your recent runs</h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >No recent runs to show. Files are not kept in
+                        KPOne.</span
+                    >
                 </section>
             </aside>
         </div>

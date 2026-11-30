@@ -412,6 +412,13 @@ const groupTotal = (name: string): string => {
 
     return at < 0 ? '' : (totalCells.value?.[at] ?? '');
 };
+// Static wording from what KPOne already documents for these reports (no server change).
+const PRIVACY_RULES = [
+    'No identity-document number is shown.',
+    'Each page and each download is recorded before rows show.',
+    'One branch and up to 31 dates per run.',
+    'A download over 5,000 rows is refused, never cut.',
+];
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -1468,6 +1475,47 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     >
                 </section>
                 <section
+                    v-if="endpoint === '/reports/stock-movement'"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Who sees this"
+                >
+                    <h2 class="text-[15px] font-semibold">Who sees this</h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Director, Finance Officer and Administrator. Quantities
+                        only: no cost, value, supplier or patient is shown.
+                        Every run and download is recorded.</span
+                    >
+                </section>
+                <section
+                    v-if="endpoint === '/reports/transactions'"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Privacy and limits"
+                >
+                    <h2 class="text-[15px] font-semibold">
+                        Privacy and limits
+                    </h2>
+                    <div
+                        v-for="rule in PRIVACY_RULES"
+                        :key="rule"
+                        class="flex gap-2 text-[12.5px]"
+                    >
+                        <span aria-hidden="true" class="text-[#1d7a3a]">✓</span>
+                        <span>{{ rule }}</span>
+                    </div>
+                </section>
+                <section
+                    v-if="endpoint === '/reports/transactions'"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Your recent runs"
+                >
+                    <h2 class="text-[15px] font-semibold">Your recent runs</h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >No recent runs to show. Files are not kept in
+                        KPOne.</span
+                    >
+                </section>
+                <section
+                    v-if="endpoint === '/reports/daily-summary'"
                     class="flex flex-col rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     aria-label="Your downloads"
                 >
