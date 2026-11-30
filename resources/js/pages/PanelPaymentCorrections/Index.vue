@@ -189,13 +189,13 @@ const turnPage = (value: number) =>
         />
         <ul
             v-else
-            class="divide-y rounded-xl border bg-card"
+            class="grid gap-2 rounded-[26px] bg-card p-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
             aria-label="Recorded Panel payments"
         >
             <li
                 v-for="payment in payments.data"
                 :key="`${payment.kind}-${payment.publicId}`"
-                class="space-y-2 p-4 text-sm"
+                class="space-y-2 rounded-[14px] px-3 py-3 text-sm hover:bg-muted/40"
             >
                 <div
                     class="flex flex-wrap items-baseline justify-between gap-2"
@@ -215,6 +215,20 @@ const turnPage = (value: number) =>
                                     : 'Payment on one claim'
                             }}
                         </span>
+                        <span
+                            v-if="!payment.reversal"
+                            class="ml-1 inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold"
+                            :class="
+                                payment.recordedByMe
+                                    ? 'bg-warning-wash text-warning-strong'
+                                    : 'bg-success-wash text-success'
+                            "
+                            >{{
+                                payment.recordedByMe
+                                    ? 'You recorded it'
+                                    : 'Can reverse'
+                            }}</span
+                        >
                     </span>
                     <strong
                         class="tabular-nums"
@@ -271,9 +285,8 @@ const turnPage = (value: number) =>
                         v-if="open !== payment.publicId"
                         :id="`reverse-start-${payment.publicId}`"
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        class="max-sm:min-h-11"
+                        variant="secondary"
+                        class="min-h-11 rounded-full px-4"
                         @click="start(payment)"
                     >
                         Reverse this payment
