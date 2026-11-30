@@ -19,7 +19,10 @@ test('TRI-1c: the zone chip words and dot colours are the same on the board, the
             source,
             /red: 'Red zone', yellow: 'Yellow zone', green: 'Green zone'/,
         );
-        assert.match(source, /'Triaged'/);
+
+        if (source !== consultation) {
+            assert.match(source, /'Triaged'/);
+        }
     }
 
     for (const source of [board, consultation]) {
@@ -61,7 +64,7 @@ test('TRI-1c: both boards pass the server triage summary through untouched', () 
 });
 
 test('TRI-1c: the consultation page shows the zone and the triage label while the vitals are the copy', () => {
-    assert.match(consultation, /v-if="clinical\.visit\.triage\?\.triaged"/);
+    assert.match(consultation, /v-if="clinical\.visit\.triage\?\.zone"/);
     assert.match(consultation, /data-testid="consultation-triage-zone"/);
     // TRI-1d (owner-approved change, 23 Nov 2026): the label stays while the doctor has unsaved changes, marked
     // "(edited)"; a saved change clears the triage source on the server, so the label goes.

@@ -263,7 +263,7 @@ const sendMistake = () => {
         <article
             v-for="f in fridge.fridges"
             :key="f.id"
-            class="rounded-[14px] border bg-card p-4 shadow-card"
+            class="rounded-[14px] bg-card p-4 shadow-card"
             data-test="fridge-card"
         >
             <div class="flex flex-wrap items-start justify-between gap-3">

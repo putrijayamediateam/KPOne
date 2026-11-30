@@ -440,6 +440,7 @@ const reverse = (receipt: Receipt) =>
                         :href="billing.familyBillUrl"
                         variant="outline"
                         data-testid="family-bill-link"
+                        class="rounded-full"
                         >Family bill</ActionLink
                     >
                     <ActionLink
@@ -447,6 +448,7 @@ const reverse = (receipt: Receipt) =>
                         :href="`${base}/payments`"
                         variant="outline"
                         data-testid="billing-header-manage"
+                        class="rounded-full"
                         >Manage payments</ActionLink
                     >
                     <template v-if="!manage && billing.invoice"
@@ -466,14 +468,14 @@ const reverse = (receipt: Receipt) =>
         <p
             v-if="error"
             role="alert"
-            class="mx-4 mt-3 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-destructive sm:mx-6 lg:mx-8"
+            class="mx-4 mt-3 rounded-[14px] border border-destructive/25 bg-destructive/10 p-3 text-destructive sm:mx-6 lg:mx-8"
         >
             {{ error }}
         </p>
         <!-- BIL-32 (Daniel): the day-close state sits at the top, above the columns, so nobody hunts for a missing button. -->
         <div
             v-if="billing.dayClose"
-            class="mx-4 mt-3 flex items-start gap-2 rounded-xl border p-3 text-sm sm:mx-6 lg:mx-8"
+            class="mx-4 mt-3 flex items-start gap-2 rounded-[14px] border p-3 text-sm sm:mx-6 lg:mx-8"
             :class="
                 billing.dayClose.paused
                     ? 'border-warning/25 bg-warning-wash text-warning-strong'
@@ -502,7 +504,7 @@ const reverse = (receipt: Receipt) =>
             <!-- At 390 px the patient name comes first, then Due now and Payment method (the right column), then Bill to and the notes. -->
             <section
                 v-if="!manage"
-                class="overflow-hidden rounded-xl border bg-card lg:hidden"
+                class="overflow-hidden rounded-[14px] border bg-card lg:hidden"
                 data-testid="billing-patient-phone"
             >
                 <div class="flex items-start gap-3 p-4">
@@ -522,10 +524,10 @@ const reverse = (receipt: Receipt) =>
                     >
                 </div>
             </section>
-            <aside v-if="!manage" class="grid min-w-0 gap-3 max-lg:order-2">
+            <aside v-if="!manage" class="grid min-w-0 gap-3 max-lg:order-3">
                 <section
                     v-if="billing.waitingToPay"
-                    class="overflow-hidden rounded-xl border bg-card"
+                    class="overflow-hidden rounded-[14px] border bg-card"
                     aria-labelledby="billing-waiting-heading"
                     data-testid="billing-waiting-to-pay"
                 >
@@ -576,7 +578,7 @@ const reverse = (receipt: Receipt) =>
                     </ul>
                 </section>
                 <section
-                    class="overflow-hidden rounded-xl border bg-card max-lg:[&>div:first-child+div]:border-t-0"
+                    class="overflow-hidden rounded-[14px] border bg-card max-lg:[&>div:first-child+div]:border-t-0"
                 >
                     <div class="flex items-start gap-3 p-4 max-lg:hidden">
                         <div
@@ -657,7 +659,7 @@ const reverse = (receipt: Receipt) =>
                 <OutstandingBills :groups="billing.outstanding" />
                 <section
                     v-if="billing.voidedInvoices?.length"
-                    class="rounded-xl border bg-card p-4 text-[13px]"
+                    class="rounded-[14px] border bg-card p-4 text-[13px]"
                     aria-labelledby="voided-invoices-heading"
                     data-testid="voided-invoices"
                 >
@@ -722,7 +724,7 @@ const reverse = (receipt: Receipt) =>
                 <!-- CL3 (demo PatientBilling): the visit's timeline and the page's helpful info. -->
                 <div
                     v-if="billing.activity"
-                    class="rounded-xl border bg-card p-4"
+                    class="rounded-[14px] border bg-card p-4"
                     data-testid="billing-timeline"
                 >
                     <InvoiceActivityList :context="billing.activity" />
@@ -737,7 +739,7 @@ const reverse = (receipt: Receipt) =>
             </aside>
             <section
                 v-if="!manage"
-                class="min-w-0 overflow-hidden rounded-xl border bg-card max-lg:order-3"
+                class="min-w-0 overflow-hidden rounded-[14px] border bg-card max-lg:order-1"
             >
                 <div
                     v-if="billing.familyBillUrl"
@@ -896,7 +898,7 @@ const reverse = (receipt: Receipt) =>
                 </div>
             </section>
             <aside
-                class="min-w-0 rounded-xl border bg-card p-4 max-lg:order-1 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0"
+                class="min-w-0 rounded-[14px] border bg-card p-4 max-lg:order-2 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0"
                 :class="
                     manage
                         ? 'space-y-3 xl:flow-root xl:[&>*:not([data-testid=billing-financial-summary])]:ml-[324px]'
@@ -1610,7 +1612,7 @@ const reverse = (receipt: Receipt) =>
                     v-if="billing.panelVisitLimit?.over"
                     role="note"
                     data-testid="panel-visit-limit"
-                    class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-xs text-warning-strong"
+                    class="rounded-[14px] border border-warning/25 bg-warning-wash p-3 text-xs text-warning-strong"
                 >
                     <p class="flex items-center gap-2 font-semibold">
                         <span
@@ -1631,7 +1633,7 @@ const reverse = (receipt: Receipt) =>
                     v-if="billing.panelShortfall"
                     role="note"
                     data-testid="panel-shortfall"
-                    class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-xs text-warning-strong"
+                    class="rounded-[14px] border border-warning/25 bg-warning-wash p-3 text-xs text-warning-strong"
                 >
                     <p class="font-semibold">
                         Panel shortfall:

@@ -72,7 +72,7 @@ test('REG-1: the visit result action row wraps on a phone instead of widening th
 
 test('REG-1: the visit number stays on one line and its badges wrap below it', () => {
     const title = elements(root).find(
-        (node) => node.tag === 'h1' && classes(node).includes('font-mono'),
+        (node) => node.tag === 'p' && classes(node).includes('font-mono'),
     );
     assert.ok(title, 'visit number heading exists');
     assert.ok(classes(title).includes('whitespace-nowrap'));

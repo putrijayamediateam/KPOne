@@ -43,7 +43,7 @@ test('Urgent is the danger tone on the board and the consultation page; Returned
     );
     assert.match(
         show,
-        /border border-destructive\/25 bg-destructive\/10 px-2 py-1 text-xs font-medium text-destructive"\s*>Urgent</,
+        /rounded-full bg-white px-2\.5 py-0\.5 text-destructive"\s*>Urgent</,
     );
 });
 
