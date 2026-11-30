@@ -205,6 +205,9 @@ const shownCounted = (date: string) =>
           props.cashClosing.closings[0] ??
           null)
         : null;
+// A day other than the chosen one carries no figures on this page; the chosen day with no count says so with a dash.
+const emptyCell = (date: string) =>
+    date === props.cashClosing.businessDate ? '—' : 'Not shown here';
 const dayOptions = computed(() => {
     const options = dayRows.value.map((row) => ({
         date: row.date,
@@ -729,10 +732,18 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                                         class="py-2 pr-3"
                                         data-label="Counted by"
                                     >
-                                        {{
-                                            shownCounted(row.date)?.countedBy ??
-                                            '—'
-                                        }}
+                                        <template
+                                            v-if="shownCounted(row.date)"
+                                            >{{
+                                                shownCounted(row.date)!
+                                                    .countedBy
+                                            }}</template
+                                        >
+                                        <span
+                                            v-else
+                                            class="text-xs text-muted-foreground"
+                                            >{{ emptyCell(row.date) }}</span
+                                        >
                                     </td>
                                     <td
                                         class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
@@ -744,8 +755,12 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                                                       shownCounted(row.date)!
                                                           .expectedCashSen,
                                                   )
-                                                : '—'
-                                        }}
+                                                : ''
+                                        }}<span
+                                            v-if="!shownCounted(row.date)"
+                                            class="text-xs text-muted-foreground"
+                                            >{{ emptyCell(row.date) }}</span
+                                        >
                                     </td>
                                     <td
                                         class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
@@ -757,8 +772,12 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                                                       shownCounted(row.date)!
                                                           .countedCashSen,
                                                   )
-                                                : '—'
-                                        }}
+                                                : ''
+                                        }}<span
+                                            v-if="!shownCounted(row.date)"
+                                            class="text-xs text-muted-foreground"
+                                            >{{ emptyCell(row.date) }}</span
+                                        >
                                     </td>
                                     <td class="py-2 pr-3" data-label="Status">
                                         <StatusBadge
@@ -777,7 +796,9 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                                         <Button
                                             v-if="
                                                 row.date === day.businessDate &&
-                                                day.can.count
+                                                day.can.count &&
+                                                (day.status === 'not_counted' ||
+                                                    day.status === 'returned')
                                             "
                                             type="button"
                                             size="sm"
@@ -787,17 +808,8 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
                                         >
                                         <Button
                                             v-else-if="
-                                                row.date === day.businessDate
+                                                row.date !== day.businessDate
                                             "
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            class="max-lg:min-h-11"
-                                            @click="toggleRow(row.date)"
-                                            >Open</Button
-                                        >
-                                        <Button
-                                            v-else
                                             as-child
                                             size="sm"
                                             variant="outline"
