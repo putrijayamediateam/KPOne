@@ -205,6 +205,24 @@ async function showReportHint(): Promise<void> {
 }
 // Pinned right-hand cells (Count and the row menu): opaque so scrolled text never shows through, a soft left edge, and
 // the row's hover colour kept so the pinned cells match their row.
+// The item cell shows the name once and the SKU, strength and form on one small line. The stored item text reads
+// "generic · name · strength · form"; anything that does not fit that shape is shown as stored.
+function itemParts(row: InventoryRow): { name: string; detail: string } {
+    const parts = String(row.itemName ?? '').split(' · ');
+    const sku = String(row.skuCode ?? '');
+
+    if (parts.length >= 4) {
+        return {
+            name: String(row.medicineName ?? parts[1]),
+            detail: [sku, parts[2], parts[3]].filter(Boolean).join(' · '),
+        };
+    }
+
+    return {
+        name: String(row.medicineName ?? row.itemName ?? ''),
+        detail: sku,
+    };
+}
 const pinHeadMenu = 'sticky right-0 z-10 w-[76px] min-w-[76px] bg-card-quiet';
 const pinHeadCount =
     'sticky z-10 w-[96px] min-w-[96px] bg-card-quiet shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.18)]';
@@ -750,14 +768,6 @@ const clearFilters = () => {
             :reports="differences.myReports"
         />
 
-        <p
-            v-if="inventory.tab === 'stock' && inventory.data.length > 0"
-            class="text-xs text-muted-foreground lg:hidden"
-            data-testid="inventory-swipe-hint"
-        >
-            Swipe to see more columns
-        </p>
-
         <EmptyState
             v-if="!loading && inventory.data.length === 0"
             title="No inventory records"
@@ -770,7 +780,7 @@ const clearFilters = () => {
             :columns="canReport ? 10 : 9"
             min-width="0px"
             :loading="loading"
-            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:block max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
+            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
         >
             <template #head
                 ><tr>
@@ -805,17 +815,16 @@ const clearFilters = () => {
                     >
                         <div class="min-w-0 max-lg:text-right">
                             <span
-                                class="block font-mono text-xs"
-                                :title="String(row.skuCode)"
-                                >{{ row.skuCode }}</span
-                            ><span class="block font-medium">{{
-                                row.itemName
-                            }}</span
+                                class="block font-medium"
+                                :title="String(row.itemName)"
+                                >{{ itemParts(row).name }}</span
                             ><span
                                 class="block text-xs text-muted-foreground"
-                                >{{
-                                    row.medicineName ?? 'Not mapped to Medicine'
-                                }}</span
+                                >{{ itemParts(row).detail }}</span
+                            ><span
+                                v-if="row.medicineName == null"
+                                class="block text-xs text-muted-foreground"
+                                >Not mapped to Medicine</span
                             >
                         </div>
                     </td>
@@ -917,7 +926,7 @@ const clearFilters = () => {
             :columns="5"
             min-width="0px"
             :loading="loading"
-            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:block max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
+            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
         >
             <template #head
                 ><tr>
@@ -939,17 +948,16 @@ const clearFilters = () => {
                     >
                         <div class="min-w-0 max-lg:text-right">
                             <span
-                                class="block font-mono text-xs"
-                                :title="String(row.skuCode)"
-                                >{{ row.skuCode }}</span
-                            ><span class="block font-medium">{{
-                                row.itemName
-                            }}</span
+                                class="block font-medium"
+                                :title="String(row.itemName)"
+                                >{{ itemParts(row).name }}</span
                             ><span
                                 class="block text-xs text-muted-foreground"
-                                >{{
-                                    row.medicineName ?? 'Not mapped to Medicine'
-                                }}</span
+                                >{{ itemParts(row).detail }}</span
+                            ><span
+                                v-if="row.medicineName == null"
+                                class="block text-xs text-muted-foreground"
+                                >Not mapped to Medicine</span
                             >
                         </div>
                     </td>
@@ -1025,7 +1033,7 @@ const clearFilters = () => {
             :columns="5"
             min-width="0px"
             :loading="loading"
-            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:block max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
+            class="max-lg:[&_table]:block max-lg:[&_tbody]:block [&_tbody_td]:px-4 [&_tbody_td]:py-3 max-lg:[&_td]:static! max-lg:[&_td]:flex max-lg:[&_td]:w-auto! max-lg:[&_td]:min-w-0! max-lg:[&_td]:basis-full max-lg:[&_td]:items-start max-lg:[&_td]:justify-between max-lg:[&_td]:gap-3 max-lg:[&_td]:px-0! max-lg:[&_td]:py-1.5! max-lg:[&_td]:text-left max-lg:[&_td]:shadow-none! max-lg:[&_td]:before:shrink-0 max-lg:[&_td]:before:text-xs max-lg:[&_td]:before:text-muted-foreground max-lg:[&_td]:before:content-[attr(data-label)] max-lg:[&_td:not([data-label])]:basis-auto! max-lg:[&_td[data-label]+td:not([data-label])]:ml-auto max-lg:[&_thead]:hidden [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground max-lg:[&_tr]:flex max-lg:[&_tr]:flex-wrap max-lg:[&_tr]:items-center max-lg:[&_tr]:px-4 max-lg:[&_tr]:py-2"
         >
             <template #head
                 ><tr>
@@ -1062,17 +1070,16 @@ const clearFilters = () => {
                     >
                         <div class="min-w-0 max-lg:text-right">
                             <span
-                                class="block font-mono text-xs"
-                                :title="String(row.skuCode)"
-                                >{{ row.skuCode }}</span
-                            ><span class="block font-medium">{{
-                                row.itemName
-                            }}</span
+                                class="block font-medium"
+                                :title="String(row.itemName)"
+                                >{{ itemParts(row).name }}</span
                             ><span
                                 class="block text-xs text-muted-foreground"
-                                >{{
-                                    row.medicineName ?? 'Not mapped to Medicine'
-                                }}</span
+                                >{{ itemParts(row).detail }}</span
+                            ><span
+                                v-if="row.medicineName == null"
+                                class="block text-xs text-muted-foreground"
+                                >Not mapped to Medicine</span
                             >
                         </div>
                     </td>
