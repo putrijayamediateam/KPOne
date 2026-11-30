@@ -149,6 +149,30 @@ const toggleSort = (key: typeof sortKey.value) => {
     }
 };
 
+// Aside: today's averages and the difference from yesterday, both straight from the server's own report values.
+const timeAverages = computed(() =>
+    (
+        [
+            { key: 'waiting', title: 'Average waiting time' },
+            { key: 'serving', title: 'Average serving time' },
+            { key: 'inClinic', title: 'Average in-clinic time' },
+        ] as const
+    ).map(({ key, title }) => {
+        const average = props.report.time[key].average;
+        const change = average - props.report.time[key].previousAverage;
+
+        return {
+            key,
+            title,
+            average,
+            delta:
+                change === 0
+                    ? 'same as yesterday'
+                    : `${change > 0 ? '+' : '−'}${Math.abs(change)} min vs yesterday`,
+        };
+    }),
+);
+
 const changeBranch = () =>
     router.get(
         '/insights/today',
@@ -177,213 +201,308 @@ onUnmounted(() => {
 
 <template>
     <Head title="Business Analysis · Today" />
-    <main
-        class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 md:gap-6 md:p-6"
-    >
+    <div class="flex min-w-0 flex-1 flex-col">
         <header
-            class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+            class="flex items-center gap-3 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
         >
-            <div>
-                <p class="text-[13px] font-medium text-muted-foreground">
-                    {{ eyebrow }}
-                </p>
-                <h1 class="mt-1 text-2xl font-semibold tracking-tight">
-                    Today
-                </h1>
-                <p class="mt-1 text-sm text-muted-foreground">
-                    Sales and clinic activity, refreshed every minute.
-                </p>
-            </div>
-            <label
-                class="grid gap-1.5 text-xs font-medium text-muted-foreground"
+            <div class="text-[13px] text-muted-foreground">Insights</div>
+            <span aria-hidden="true" class="text-muted-foreground/60">/</span>
+            <div class="text-[13px] font-semibold">Today</div>
+            <span class="ml-auto text-[12.5px] text-muted-foreground"
+                >Aggregates only. No patient list or patient-level
+                ranking.</span
             >
-                Branch
-                <OperationalSelect
-                    id="insights-today-branch"
-                    v-model="branchSelection"
-                    label="Branch"
-                    :options="branchOptions"
-                    trigger-class="h-10 min-w-60"
-                    @update:model-value="changeBranch"
-                />
-            </label>
         </header>
-
-        <nav
-            ref="reportTabs"
-            class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
-            :style="reportTabsFade"
-            aria-label="Insights reports"
-            @scroll.passive="measureReportTabs"
+        <div
+            class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-4 pb-5 lg:px-5"
         >
-            <a
-                v-for="item in sections"
-                :key="item.id"
-                :href="item.href"
-                :aria-current="item.id === 'today' ? 'page' : undefined"
-                class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
-                :class="
-                    item.id === 'today'
-                        ? 'bg-card font-medium text-foreground shadow-card'
-                        : 'text-foreground hover:bg-accent'
-                "
-            >
-                {{ item.title }}
-            </a>
-        </nav>
+            <main class="flex min-w-0 flex-1 flex-col gap-5 md:gap-6">
+                <header
+                    class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"
+                >
+                    <div>
+                        <p
+                            class="text-[13px] font-medium text-muted-foreground"
+                        >
+                            {{ eyebrow }}
+                        </p>
+                        <h1 class="mt-1 text-2xl font-semibold tracking-tight">
+                            Today
+                        </h1>
+                        <p class="mt-1 text-sm text-muted-foreground">
+                            Sales and clinic activity, refreshed every minute.
+                        </p>
+                    </div>
+                    <label
+                        class="grid gap-1.5 text-xs font-medium text-muted-foreground"
+                    >
+                        Branch
+                        <OperationalSelect
+                            id="insights-today-branch"
+                            v-model="branchSelection"
+                            label="Branch"
+                            :options="branchOptions"
+                            trigger-class="h-10 min-w-60"
+                            @update:model-value="changeBranch"
+                        />
+                    </label>
+                </header>
 
-        <section
-            class="grid gap-3 md:grid-cols-2"
-            aria-label="New and returning sales"
-        >
-            <div
-                class="rounded-xl border border-border bg-card p-4 shadow-card md:p-5"
-            >
-                <p class="text-xs text-muted-foreground">New net sales</p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums">
-                    {{ money(report.sales.newSen) }}
-                </p>
-            </div>
-            <div
-                class="rounded-xl border border-border bg-card p-4 shadow-card md:p-5"
-            >
-                <p class="text-xs text-muted-foreground">Returning net sales</p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums">
-                    {{ money(report.sales.returningSen) }}
-                </p>
-            </div>
-        </section>
+                <nav
+                    ref="reportTabs"
+                    class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
+                    :style="reportTabsFade"
+                    aria-label="Insights reports"
+                    @scroll.passive="measureReportTabs"
+                >
+                    <a
+                        v-for="item in sections"
+                        :key="item.id"
+                        :href="item.href"
+                        :aria-current="item.id === 'today' ? 'page' : undefined"
+                        class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
+                        :class="
+                            item.id === 'today'
+                                ? 'bg-card font-medium text-foreground shadow-card'
+                                : 'text-foreground hover:bg-accent'
+                        "
+                    >
+                        {{ item.title }}
+                    </a>
+                </nav>
 
-        <section class="grid gap-3 sm:grid-cols-3" aria-label="Today's totals">
-            <div
-                class="rounded-xl border border-border bg-card p-4 shadow-card md:p-5"
-            >
-                <p class="text-xs text-muted-foreground">Net invoice sales</p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums">
-                    {{ money(report.sales.totalSen) }}
-                </p>
-            </div>
-            <div
-                class="rounded-xl border border-border bg-card p-4 shadow-card md:p-5"
-            >
-                <p class="text-xs text-muted-foreground">Patients</p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums">
-                    {{ report.sales.patientCount }}
-                </p>
-            </div>
-            <div
-                class="rounded-xl border border-border bg-card p-4 shadow-card md:p-5"
-            >
-                <p class="text-xs text-muted-foreground">
-                    Net sales per patient
-                </p>
-                <p class="mt-1 text-2xl font-semibold tabular-nums">
-                    {{ money(report.sales.averagePerPatientSen) }}
-                </p>
-            </div>
-        </section>
+                <section
+                    class="grid gap-3 md:grid-cols-2"
+                    aria-label="New and returning sales"
+                >
+                    <div
+                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
+                    >
+                        <p class="text-xs text-muted-foreground">
+                            New net sales
+                        </p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">
+                            {{ money(report.sales.newSen) }}
+                        </p>
+                    </div>
+                    <div
+                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
+                    >
+                        <p class="text-xs text-muted-foreground">
+                            Returning net sales
+                        </p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">
+                            {{ money(report.sales.returningSen) }}
+                        </p>
+                    </div>
+                </section>
 
-        <section
-            class="grid gap-3 lg:grid-cols-3"
-            aria-label="Sales and patient comparisons with yesterday"
-        >
-            <ComparisonCard
-                title="Net invoice sales comparison"
-                :current="report.sales.totalSen"
-                :previous="report.sales.previousTotalSen"
-                :money="true"
-                unit=""
-            />
-            <ComparisonCard
-                title="Average patient comparison"
-                :current="report.sales.patientCount"
-                :previous="report.sales.previousPatientCount"
-                unit=" patients"
-            />
-            <ComparisonCard
-                title="Net sales per patient comparison"
-                :current="report.sales.averagePerPatientSen"
-                :previous="report.sales.previousAveragePerPatientSen"
-                :money="true"
-                unit=""
-            />
-        </section>
+                <section
+                    class="grid gap-3 sm:grid-cols-3"
+                    aria-label="Today's totals"
+                >
+                    <div
+                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
+                    >
+                        <p class="text-xs text-muted-foreground">
+                            Net invoice sales
+                        </p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">
+                            {{ money(report.sales.totalSen) }}
+                        </p>
+                    </div>
+                    <div
+                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
+                    >
+                        <p class="text-xs text-muted-foreground">Patients</p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">
+                            {{ report.sales.patientCount }}
+                        </p>
+                    </div>
+                    <div
+                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
+                    >
+                        <p class="text-xs text-muted-foreground">
+                            Net sales per patient
+                        </p>
+                        <p class="mt-1 text-2xl font-semibold tabular-nums">
+                            {{ money(report.sales.averagePerPatientSen) }}
+                        </p>
+                    </div>
+                </section>
 
-        <HourlyTrendChart
-            title="Net invoice sales trend"
-            :summary="salesTrendSummary"
-            :points="
-                report.salesTrend.map((point) => ({
-                    hour: point.hour,
-                    value: point.salesSen,
-                }))
-            "
-            :money="true"
-        />
+                <section
+                    class="grid gap-3 lg:grid-cols-3"
+                    aria-label="Sales and patient comparisons with yesterday"
+                >
+                    <ComparisonCard
+                        title="Net invoice sales comparison"
+                        :current="report.sales.totalSen"
+                        :previous="report.sales.previousTotalSen"
+                        :money="true"
+                        unit=""
+                    />
+                    <ComparisonCard
+                        title="Average patient comparison"
+                        :current="report.sales.patientCount"
+                        :previous="report.sales.previousPatientCount"
+                        unit=" patients"
+                    />
+                    <ComparisonCard
+                        title="Net sales per patient comparison"
+                        :current="report.sales.averagePerPatientSen"
+                        :previous="report.sales.previousAveragePerPatientSen"
+                        :money="true"
+                        unit=""
+                    />
+                </section>
 
-        <SalesReconciliation :totals="report.sales.reconciliation" />
-        <section
-            class="grid gap-4 xl:grid-cols-2"
-            aria-label="Today's rankings"
-        >
-            <RankingCard
-                title="Services · gross item sales"
-                kind="service"
-                :items="report.rankings.services"
-                @view-all="openDetails"
-            />
-            <RankingCard
-                title="Medicines · gross item sales"
-                kind="medicine"
-                :items="report.rankings.medicines"
-                @view-all="openDetails"
-            />
-            <RankingCard
-                title="Packages ranking"
-                kind="package"
-                :items="report.rankings.packages"
-                empty-message="Package sales are not supported by the current billing catalogue."
-            />
-            <RankingCard
-                title="Provider · net invoice sales"
-                kind="provider"
-                :items="report.rankings.providers"
-                @view-all="openDetails"
-            />
-        </section>
-
-        <section
-            class="grid gap-4 xl:grid-cols-3"
-            aria-label="Clinic time averages"
-        >
-            <div
-                v-for="metric in [
-                    { key: 'inClinic', title: 'Average in-clinic time' },
-                    { key: 'waiting', title: 'Average waiting time' },
-                    { key: 'serving', title: 'Average serving time' },
-                ] as const"
-                :key="metric.key"
-                class="space-y-3"
-            >
-                <ComparisonCard
-                    :title="`${metric.title} comparison`"
-                    :current="report.time[metric.key].average"
-                    :previous="report.time[metric.key].previousAverage"
-                    unit=" min"
-                />
                 <HourlyTrendChart
-                    :title="`${metric.title} trend`"
-                    :summary="`Today · average ${report.time[metric.key].average} min; longest ${report.time[metric.key].longest} min${report.time[metric.key].longestAt ? ` at ${report.time[metric.key].longestAt}` : ''}`"
+                    title="Net invoice sales trend"
+                    :summary="salesTrendSummary"
                     :points="
-                        report.time[metric.key].trend.map((point) => ({
+                        report.salesTrend.map((point) => ({
                             hour: point.hour,
-                            value: point.minutes,
+                            value: point.salesSen,
                         }))
                     "
+                    :money="true"
                 />
-            </div>
-        </section>
-    </main>
+
+                <SalesReconciliation :totals="report.sales.reconciliation" />
+                <section
+                    class="grid gap-4 xl:grid-cols-2"
+                    aria-label="Today's rankings"
+                >
+                    <RankingCard
+                        title="Services · gross item sales"
+                        kind="service"
+                        :items="report.rankings.services"
+                        @view-all="openDetails"
+                    />
+                    <RankingCard
+                        title="Medicines · gross item sales"
+                        kind="medicine"
+                        :items="report.rankings.medicines"
+                        @view-all="openDetails"
+                    />
+                    <RankingCard
+                        title="Packages ranking"
+                        kind="package"
+                        :items="report.rankings.packages"
+                        empty-message="Package sales are not supported by the current billing catalogue."
+                    />
+                    <RankingCard
+                        title="Provider · net invoice sales"
+                        kind="provider"
+                        :items="report.rankings.providers"
+                        @view-all="openDetails"
+                    />
+                </section>
+
+                <section
+                    class="grid gap-4 xl:grid-cols-3"
+                    aria-label="Clinic time averages"
+                >
+                    <div
+                        v-for="metric in [
+                            {
+                                key: 'inClinic',
+                                title: 'Average in-clinic time',
+                            },
+                            { key: 'waiting', title: 'Average waiting time' },
+                            { key: 'serving', title: 'Average serving time' },
+                        ] as const"
+                        :key="metric.key"
+                        class="space-y-3"
+                    >
+                        <ComparisonCard
+                            :title="`${metric.title} comparison`"
+                            :current="report.time[metric.key].average"
+                            :previous="report.time[metric.key].previousAverage"
+                            unit=" min"
+                        />
+                        <HourlyTrendChart
+                            :title="`${metric.title} trend`"
+                            :summary="`Today · average ${report.time[metric.key].average} min; longest ${report.time[metric.key].longest} min${report.time[metric.key].longestAt ? ` at ${report.time[metric.key].longestAt}` : ''}`"
+                            :points="
+                                report.time[metric.key].trend.map((point) => ({
+                                    hour: point.hour,
+                                    value: point.minutes,
+                                }))
+                            "
+                        />
+                    </div>
+                </section>
+            </main>
+            <aside
+                class="flex min-w-0 flex-none flex-col gap-3.5"
+                aria-label="About this page"
+            >
+                <section
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-labelledby="today-time-averages"
+                >
+                    <h2
+                        id="today-time-averages"
+                        class="text-[15px] font-semibold"
+                    >
+                        Clinic time averages
+                    </h2>
+                    <div
+                        v-for="metric in timeAverages"
+                        :key="metric.key"
+                        class="flex items-baseline justify-between gap-3 border-b border-border/60 py-1.5 text-[13px] last:border-0"
+                    >
+                        <span>{{ metric.title }}</span>
+                        <span class="text-right">
+                            <span class="block font-semibold tabular-nums"
+                                >{{ metric.average }} min</span
+                            >
+                            <span
+                                class="block text-[11.5px] text-muted-foreground"
+                                >{{ metric.delta }}</span
+                            >
+                        </span>
+                    </div>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Downloads"
+                >
+                    <h2 class="text-[15px] font-semibold">Downloads</h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Today has no download. Use Sales or Payments.
+                    </p>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="How this tab counts"
+                >
+                    <h2 class="text-[15px] font-semibold">
+                        How this tab counts
+                    </h2>
+                    <p class="rounded-xl bg-muted px-2.5 py-2 text-[12.5px]">
+                        Comparisons are against yesterday.
+                    </p>
+                    <p class="rounded-xl bg-muted px-2.5 py-2 text-[12.5px]">
+                        Sales are net of invoice adjustments; item rankings stay
+                        gross.
+                    </p>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="About this page"
+                >
+                    <h2 class="text-[15px] font-semibold">About this page</h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Aggregate reports across the clinic. Aggregates only. No
+                        patient list or patient-level ranking.
+                    </p>
+                </section>
+            </aside>
+        </div>
+    </div>
 
     <Dialog v-model:open="detailOpen">
         <DialogContent
