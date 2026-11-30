@@ -828,8 +828,8 @@ const toggleDescription = computed(() => {
                     >
                         <template #head>
                             <tr>
-                                <th class="min-w-32">Code</th>
-                                <th class="min-w-56">Name</th>
+                                <th class="min-w-28">Code</th>
+                                <th class="min-w-40">Name</th>
                                 <th class="max-2xl:hidden">Strength</th>
                                 <th class="max-2xl:hidden">Dosage form</th>
                                 <th class="max-2xl:hidden">Order unit</th>
