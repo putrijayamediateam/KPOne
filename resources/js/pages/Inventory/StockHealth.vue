@@ -28,6 +28,8 @@ type Row = {
     turnover: string | null;
     expired: string;
     expiryLossPercent: string | null;
+    /** Fast / Slow moving from the ABC class of dispensing at this branch in the last 90 days; normal has no chip. */
+    movement?: 'fast' | 'normal' | 'slow' | null;
 };
 
 const props = defineProps<{
@@ -39,7 +41,9 @@ const props = defineProps<{
             days: number;
             q: string;
             show?: 'no_use' | 'slow' | 'expiry_loss' | null;
+            move?: 'fast' | 'slow' | null;
         };
+        movementDays?: number;
         summary: { slow: number; noUse: number; expiryLoss: number };
         rows: Row[];
         page: number;
@@ -52,6 +56,16 @@ const q = ref(props.health.filters.q);
 const days = ref(props.health.filters.days);
 type Group = 'no_use' | 'slow' | 'expiry_loss';
 const show = ref<Group | null>(props.health.filters.show ?? null);
+const move = ref<'fast' | 'slow' | null>(props.health.filters.move ?? null);
+const moveOptions: { value: 'fast' | 'slow' | null; label: string }[] = [
+    { value: null, label: 'All' },
+    { value: 'fast', label: 'Fast moving' },
+    { value: 'slow', label: 'Slow moving' },
+];
+const chooseMove = (value: 'fast' | 'slow' | null) => {
+    move.value = value;
+    visit();
+};
 const visit = (page = 1) =>
     router.get(
         '/inventory/stock-health',
@@ -60,6 +74,7 @@ const visit = (page = 1) =>
             days: days.value,
             page,
             show: show.value ?? undefined,
+            move: move.value ?? undefined,
         },
         { preserveScroll: true },
     );
@@ -226,12 +241,46 @@ const plural = (count: number, one: string, many: string) =>
                                     Last {{ period }} days
                                 </button>
                             </div>
+                            <div
+                                class="flex flex-wrap items-center gap-1.5"
+                                role="group"
+                                aria-label="Movement"
+                                data-testid="stock-health-movement"
+                            >
+                                <span
+                                    class="text-[12.5px] text-muted-foreground"
+                                    aria-hidden="true"
+                                    >Movement</span
+                                >
+                                <button
+                                    v-for="option in moveOptions"
+                                    :key="option.label"
+                                    type="button"
+                                    :aria-pressed="move === option.value"
+                                    class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                    :class="
+                                        move === option.value
+                                            ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]'
+                                            : 'bg-muted text-foreground/80 hover:bg-accent'
+                                    "
+                                    @click="chooseMove(option.value)"
+                                >
+                                    {{ option.label }}
+                                </button>
+                            </div>
                             <Button type="submit" class="sr-only"
                                 >Search</Button
                             >
                         </form>
                     </div>
 
+                    <p
+                        class="mx-2.5 mb-2 text-[12.5px] text-muted-foreground"
+                        data-testid="stock-health-movement-hint"
+                    >
+                        Based on how often it was dispensed at this branch in
+                        the last {{ health.movementDays ?? 90 }} days.
+                    </p>
                     <p
                         v-if="health.rows.length === 0"
                         class="mx-2.5 mb-2 text-sm text-muted-foreground"
@@ -272,6 +321,26 @@ const plural = (count: number, one: string, many: string) =>
                                             {{ row.itemName }}
                                         </button>
                                     </p>
+                                    <span
+                                        v-if="row.movement === 'fast'"
+                                        class="mb-0.5 inline-flex items-center gap-1.5 rounded-full bg-success-wash px-2 py-0.5 text-xs font-semibold text-success"
+                                        data-testid="movement-chip"
+                                        ><span
+                                            class="size-1.5 rounded-full bg-current"
+                                            aria-hidden="true"
+                                        ></span
+                                        >Fast moving</span
+                                    >
+                                    <span
+                                        v-else-if="row.movement === 'slow'"
+                                        class="mb-0.5 inline-flex items-center gap-1.5 rounded-full bg-warning-wash px-2 py-0.5 text-xs font-semibold text-warning"
+                                        data-testid="movement-chip"
+                                        ><span
+                                            class="size-1.5 rounded-full bg-current"
+                                            aria-hidden="true"
+                                        ></span
+                                        >Slow moving</span
+                                    >
                                     <p class="text-xs text-muted-foreground">
                                         {{ row.location }} ·
                                         {{ row.locationCode }} ·
