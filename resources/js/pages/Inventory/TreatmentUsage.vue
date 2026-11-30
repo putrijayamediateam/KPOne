@@ -233,7 +233,7 @@ watch(
             "
         >
             <aside
-                class="order-1 flex flex-col gap-3.5 xl:order-none xl:col-end-[-1] xl:row-start-1"
+                class="order-3 flex flex-col gap-3.5 xl:order-none xl:col-end-[-1] xl:row-start-1"
             >
                 <div class="rounded-xl bg-card p-4 shadow-card">
                     <p class="text-[12.5px] text-muted-foreground">
@@ -272,7 +272,7 @@ watch(
             </aside>
             <div
                 v-if="usage.canRecord"
-                class="order-3 min-w-0 xl:order-none xl:col-start-1 xl:row-start-1"
+                class="order-1 min-w-0 xl:order-none xl:col-start-1 xl:row-start-1"
             >
                 <section
                     class="space-y-3 rounded-xl bg-card p-4 shadow-card"
@@ -290,12 +290,13 @@ watch(
                         class="flex flex-wrap items-end gap-2"
                         @submit.prevent="search(1, 1)"
                     >
-                        <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
+                        <label
+                            class="min-w-[min(100%,18rem)] flex-1 basis-72 text-[12.5px] text-muted-foreground"
                             >Search item, SKU or batch<input
                                 v-model="stockQ"
                                 maxlength="100"
                                 type="search"
-                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
+                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
                         /></label>
                         <button
                             type="submit"
@@ -316,8 +317,17 @@ watch(
                         class="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3"
                     >
                         <div class="min-w-0 flex-1 basis-64 text-sm">
-                            <p class="font-medium break-words">
-                                {{ row.item_name }}
+                            <p
+                                class="flex items-baseline justify-between gap-3 font-medium"
+                            >
+                                <span class="min-w-0 break-words">{{
+                                    row.item_name
+                                }}</span
+                                ><span
+                                    class="shrink-0 font-semibold whitespace-nowrap tabular-nums"
+                                    >{{ trimQuantity(row.on_hand) }}
+                                    {{ row.stock_unit }}</span
+                                >
                             </p>
                             <p
                                 class="text-xs break-words text-muted-foreground"
@@ -327,9 +337,7 @@ watch(
                                 <span class="whitespace-nowrap">{{
                                     formatDate(row.expiry_date)
                                 }}</span>
-                                · {{ row.location }} · on hand
-                                {{ trimQuantity(row.on_hand) }}
-                                {{ row.stock_unit }}
+                                · {{ row.location }}
                                 <span
                                     v-if="!row.usable"
                                     class="ml-1 inline-flex items-center gap-1.5 rounded-full bg-warning-wash px-2 py-0.5 align-middle text-xs font-medium whitespace-nowrap text-warning-strong"
@@ -347,6 +355,7 @@ watch(
                         </div>
                         <button
                             v-if="row.usable"
+                            :aria-label="`Record use or waste: ${row.item_name} batch ${row.batch_number}`"
                             class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                             @click="showRecord(row)"
                         >
@@ -396,12 +405,13 @@ watch(
                         class="flex flex-wrap items-end gap-2"
                         @submit.prevent="search(1, usage.stock.page)"
                     >
-                        <label class="min-w-[min(100%,18rem)] flex-1 basis-72"
+                        <label
+                            class="min-w-[min(100%,18rem)] flex-1 basis-72 text-[12.5px] text-muted-foreground"
                             >Search item, SKU, batch or entry number<input
                                 v-model="q"
                                 maxlength="100"
                                 type="search"
-                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
+                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
                         /></label>
                         <button
                             type="submit"
@@ -558,7 +568,7 @@ watch(
                                 v-model="form.quantity"
                                 inputmode="decimal"
                                 required
-                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3"
+                                class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground"
                         /></label>
                         <InputError
                             :message="form.errors.quantity ?? form.errors.unit"
