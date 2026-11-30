@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
 
 const page = usePage();
 const name = page.props.name;
@@ -69,7 +68,11 @@ defineProps<{
                     href="/"
                     class="mb-8 inline-flex min-h-11 items-center gap-3 rounded-lg font-semibold tracking-tight text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:outline-none lg:hidden"
                 >
-                    <AppLogoIcon class="size-10 text-brand" />
+                    <span
+                        class="flex size-10 items-center justify-center rounded-[12px] bg-gradient-to-br from-[#5ac8fa] to-[#007aff] text-[13px] font-bold text-white"
+                        aria-hidden="true"
+                        >KP</span
+                    >
                     {{ name }}
                 </Link>
                 <div class="space-y-1">

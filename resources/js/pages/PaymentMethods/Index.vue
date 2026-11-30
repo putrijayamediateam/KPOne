@@ -447,16 +447,25 @@ const confirmDeactivate = () => {
                                         </div>
                                     </td>
                                     <td class="py-3 pr-3">
-                                        <p>
-                                            {{
+                                        <span
+                                            class="inline-flex rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold"
+                                            :class="
+                                                method.classification === 'cash'
+                                                    ? 'bg-success-wash text-success'
+                                                    : method.classification ===
+                                                        'non_cash'
+                                                      ? 'bg-info-wash text-info'
+                                                      : 'bg-warning-wash text-warning'
+                                            "
+                                            >{{
                                                 method.classification === 'cash'
                                                     ? 'Cash'
                                                     : method.classification ===
                                                         'non_cash'
                                                       ? 'Non-cash'
                                                       : 'Not classified'
-                                            }}
-                                        </p>
+                                            }}</span
+                                        >
                                     </td>
                                     <td class="py-3 pr-3">
                                         {{
