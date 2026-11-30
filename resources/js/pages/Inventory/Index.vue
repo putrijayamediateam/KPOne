@@ -13,6 +13,7 @@ import type {
     DifferenceState,
     DifferenceTarget,
 } from '@/components/inventory/ReportDifferenceSheet.vue';
+import ScanInput from '@/components/inventory/ScanInput.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -27,6 +28,7 @@ import {
     formatInventoryHoldLabel,
     formatInventoryReason,
 } from '@/lib/inventory-picker';
+import type { ScannedSku } from '@/lib/scan';
 import { inventoryFilterError } from '@/types/inventory-operations';
 import type {
     InventoryOperations,
@@ -185,6 +187,22 @@ const taskLinkClass =
 // CL3: the side panel of helpful information can be hidden, as in the demo; it is open by default. From xl the page is
 // two columns: everything in the first, the panel in the second beside the summary, filters and table.
 const helpOpen = ref(true);
+// Port to the demo (header actions): each pill opens a flow that already exists in KPOne.
+const scanOpen = ref(false);
+const reportHint = ref(false);
+function scrollToId(id: string): void {
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+}
+function scanned(sku: ScannedSku): void {
+    search.value = sku.sku_code;
+    scanOpen.value = false;
+    applyFilters();
+}
+async function showReportHint(): Promise<void> {
+    reportHint.value = true;
+    await nextTick();
+    scrollToId('inventory-report-hint');
+}
 const filterError = computed(() => inventoryFilterError(props.errors ?? {}));
 
 watch(
@@ -306,14 +324,58 @@ const clearFilters = () => {
             class="xl:col-span-2"
         >
             <template #actions>
-                <ActionLink
-                    href="/inventory/counts"
-                    variant="default"
-                    class="min-h-9 rounded-full px-4 max-lg:min-h-11"
-                    >Stock count (governed)</ActionLink
-                >
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-9 rounded-full border-0 bg-muted px-4 hover:bg-accent max-lg:min-h-11"
+                        @click="scrollToId('inventory-operations-title')"
+                        >Receive delivery</Button
+                    >
+                    <Button
+                        v-if="canReport"
+                        type="button"
+                        variant="secondary"
+                        class="min-h-9 rounded-full border-0 bg-muted px-4 hover:bg-accent max-lg:min-h-11"
+                        @click="showReportHint"
+                        >Report a difference</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-9 rounded-full border-0 bg-muted px-4 hover:bg-accent max-lg:min-h-11"
+                        :aria-expanded="scanOpen"
+                        @click="scanOpen = !scanOpen"
+                        >Scan barcode</Button
+                    >
+                    <ActionLink
+                        href="/inventory/counts"
+                        variant="default"
+                        class="min-h-9 rounded-full px-4 max-lg:min-h-11"
+                        >Stock count (governed)</ActionLink
+                    >
+                </div>
             </template>
         </PageHeader>
+        <div
+            v-if="scanOpen"
+            class="rounded-xl bg-card p-4 shadow-card xl:col-span-2"
+        >
+            <ScanInput
+                context="search"
+                refocus-key="inventory-hub"
+                @found="scanned"
+            />
+        </div>
+        <p
+            v-if="reportHint"
+            id="inventory-report-hint"
+            class="rounded-xl bg-info-wash px-4 py-2 text-[13px] text-info"
+            role="status"
+        >
+            To report a difference, find the item below and open its row menu,
+            then choose Report a difference.
+        </p>
 
         <!-- CL3 (demo layout): group pills, then one row of links for the chosen group. Every link stays in the page
              (v-show), in the same order as before; the controlled register still shows only to its viewers. -->
@@ -333,7 +395,7 @@ const clearFilters = () => {
                         class="inline-flex min-h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-4 text-[13.5px] whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11"
                         :class="
                             taskGroup === group.key
-                                ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.06),0_2px_8px_rgba(0,0,0,0.04)]'
+                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor,0_1px_2px_rgba(0,0,0,0.06),0_2px_8px_rgba(0,0,0,0.04)]'
                                 : 'font-medium text-muted-foreground hover:text-foreground'
                         "
                         @click="taskGroup = group.key"
@@ -633,6 +695,7 @@ const clearFilters = () => {
                 <div class="flex flex-[0_0_auto]! items-end gap-2 self-end">
                     <Button
                         type="submit"
+                        variant="outline"
                         class="rounded-full"
                         :disabled="loading"
                         >Apply</Button
@@ -687,7 +750,7 @@ const clearFilters = () => {
         <OperationalTable
             v-else-if="inventory.tab === 'stock'"
             label="Stock Overview"
-            :columns="canReport ? 9 : 8"
+            :columns="canReport ? 10 : 9"
             min-width="1040px"
             :loading="loading"
             class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground"
@@ -702,6 +765,9 @@ const clearFilters = () => {
                     <th scope="col">Expiry</th>
                     <th scope="col" class="min-w-28 text-right">Quantity</th>
                     <th scope="col" class="min-w-32">Status</th>
+                    <th scope="col" class="w-24">
+                        <span class="sr-only">Count</span>
+                    </th>
                     <th v-if="canReport" scope="col" class="relative w-14">
                         <span class="sr-only">Actions</span>
                     </th>
@@ -769,6 +835,15 @@ const clearFilters = () => {
                             tone="neutral"
                             dot
                         />
+                    </td>
+                    <td class="w-24 text-right">
+                        <ActionLink
+                            :href="`/inventory/counts?q=${encodeURIComponent(String(row.skuCode))}`"
+                            variant="secondary"
+                            class="min-h-9 rounded-full border-0 bg-muted px-3 hover:bg-accent"
+                            :aria-label="`Count ${row.itemName}`"
+                            >Count</ActionLink
+                        >
                     </td>
                     <td v-if="canReport" class="w-14 text-right">
                         <DifferenceRowMenu
