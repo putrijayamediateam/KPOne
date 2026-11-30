@@ -706,236 +706,223 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                     {{ mode.label }}
                                 </button>
                             </div>
-                            <div class="max-w-full overflow-x-auto">
-                                <table
-                                    class="w-full min-w-[760px] border-collapse text-[13px] tabular-nums"
-                                    data-testid="panel-summary-table"
-                                >
-                                    <thead>
-                                        <tr>
-                                            <th colspan="7"></th>
-                                            <th
-                                                colspan="4"
-                                                scope="colgroup"
-                                                class="border-b px-2 pb-1 text-center text-[11.5px] font-semibold whitespace-nowrap text-muted-foreground"
-                                            >
-                                                {{ activeMode.title }} by age
-                                                (RM)
-                                            </th>
-                                        </tr>
-                                        <tr
-                                            class="text-[11.5px] font-semibold tracking-[0.03em] text-muted-foreground"
+                            <OperationalTable
+                                label="Panel summary table; scroll horizontally"
+                                :columns="11"
+                                min-width="760px"
+                                :empty="!data!.rows.length"
+                                empty-message="No matching rows."
+                                data-testid="panel-summary-table"
+                            >
+                                <template #head>
+                                    <tr>
+                                        <th colspan="7"></th>
+                                        <th
+                                            colspan="4"
+                                            scope="colgroup"
+                                            class="border-b px-2 pb-1 text-center text-[11.5px] font-semibold whitespace-nowrap text-muted-foreground"
                                         >
-                                            <th
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-left whitespace-nowrap"
-                                            >
-                                                Panel
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
-                                            >
-                                                Invoices
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
-                                            >
-                                                Approved (RM)
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
-                                            >
-                                                Claimed (RM)
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
-                                            >
-                                                Unclaimed (RM)
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
-                                            >
-                                                Accepted (RM)
-                                            </th>
-                                            <th
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
-                                            >
-                                                Outstanding (RM)
-                                            </th>
-                                            <th
-                                                v-for="column in ageColumns"
-                                                :key="column.name"
-                                                scope="col"
-                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
-                                            >
-                                                {{ column.short }}
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr
-                                            v-for="(row, i) in data!.rows"
-                                            :key="i"
-                                            class="border-b"
+                                            {{ activeMode.title }} by age (RM)
+                                        </th>
+                                    </tr>
+                                    <tr
+                                        class="text-[11.5px] font-semibold tracking-[0.03em] text-muted-foreground"
+                                    >
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-left whitespace-nowrap"
                                         >
-                                            <th
-                                                scope="row"
-                                                class="h-[42px] px-2 text-left font-medium whitespace-nowrap"
-                                            >
-                                                {{ row[0] }}
-                                            </th>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    cell(
-                                                        row,
-                                                        'Approved invoices',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    cell(
-                                                        row,
-                                                        'Approved responsibility (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    cell(
-                                                        row,
-                                                        'Claimed current (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    cell(
-                                                        row,
-                                                        'Unclaimed responsibility (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    cell(row, 'Accepted (MYR)')
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right font-semibold whitespace-nowrap"
-                                            >
-                                                {{
-                                                    cell(
-                                                        row,
-                                                        'Accepted outstanding (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                v-for="(
-                                                    column, j
-                                                ) in ageColumns"
-                                                :key="column.name"
-                                                class="px-2 text-right whitespace-nowrap"
-                                                :class="
-                                                    j === 3
-                                                        ? 'font-semibold text-[#c2185b]'
-                                                        : j === 2
-                                                          ? 'text-[#8a5a00]'
-                                                          : ''
-                                                "
-                                            >
-                                                {{
-                                                    cell(row, column.name) ===
-                                                    '0.00'
-                                                        ? '—'
-                                                        : cell(row, column.name)
-                                                }}
-                                            </td>
-                                        </tr>
-                                    </tbody>
-                                    <tfoot>
-                                        <tr
-                                            class="border-t-2 border-foreground font-semibold"
-                                            data-testid="report-total-row"
+                                            Panel
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
                                         >
-                                            <th
-                                                scope="row"
-                                                class="h-11 px-2 text-left"
-                                            >
-                                                Total
-                                            </th>
-                                            <td class="px-2 text-right">
-                                                {{ total('Approved invoices') }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    total(
-                                                        'Approved responsibility (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    total(
-                                                        'Claimed current (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    total(
-                                                        'Unclaimed responsibility (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{ total('Accepted (MYR)') }}
-                                            </td>
-                                            <td
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{
-                                                    total(
-                                                        'Accepted outstanding (MYR)',
-                                                    )
-                                                }}
-                                            </td>
-                                            <td
-                                                v-for="column in ageColumns"
-                                                :key="column.name"
-                                                class="px-2 text-right whitespace-nowrap"
-                                            >
-                                                {{ money(total(column.name)) }}
-                                            </td>
-                                        </tr>
-                                    </tfoot>
-                                </table>
-                            </div>
+                                            Invoices
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Approved (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Claimed (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Unclaimed (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Accepted (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Outstanding (RM)
+                                        </th>
+                                        <th
+                                            v-for="column in ageColumns"
+                                            :key="column.name"
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ column.short }}
+                                        </th>
+                                    </tr>
+                                </template>
+                                <template #body>
+                                    <tr
+                                        v-for="(row, i) in data!.rows"
+                                        :key="i"
+                                        class="border-b"
+                                    >
+                                        <th
+                                            scope="row"
+                                            class="h-[42px] px-2 text-left font-medium whitespace-nowrap"
+                                        >
+                                            {{ row[0] }}
+                                        </th>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ cell(row, 'Approved invoices') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Approved responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Claimed current (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Unclaimed responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ cell(row, 'Accepted (MYR)') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right font-semibold whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Accepted outstanding (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            v-for="(column, j) in ageColumns"
+                                            :key="column.name"
+                                            class="px-2 text-right whitespace-nowrap"
+                                            :class="
+                                                j === 3
+                                                    ? 'font-semibold text-[#c2185b]'
+                                                    : j === 2
+                                                      ? 'text-[#8a5a00]'
+                                                      : ''
+                                            "
+                                        >
+                                            {{
+                                                cell(row, column.name) ===
+                                                '0.00'
+                                                    ? '—'
+                                                    : cell(row, column.name)
+                                            }}
+                                        </td>
+                                    </tr>
+
+                                    <tr
+                                        class="border-t-2 border-foreground font-semibold"
+                                        data-testid="report-total-row"
+                                    >
+                                        <th
+                                            scope="row"
+                                            class="h-11 px-2 text-left"
+                                        >
+                                            Total
+                                        </th>
+                                        <td class="px-2 text-right">
+                                            {{ total('Approved invoices') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                total(
+                                                    'Approved responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ total('Claimed current (MYR)') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                total(
+                                                    'Unclaimed responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ total('Accepted (MYR)') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                total(
+                                                    'Accepted outstanding (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            v-for="column in ageColumns"
+                                            :key="column.name"
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ money(total(column.name)) }}
+                                        </td>
+                                    </tr>
+                                </template>
+                            </OperationalTable>
                         </template>
                         <ul
                             v-if="!panelSummary"
