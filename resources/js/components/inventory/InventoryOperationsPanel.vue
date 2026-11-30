@@ -427,6 +427,62 @@ const purchaseOrderSteps = [
     { key: 'submitted', label: 'Submitted by' },
     { key: 'approved', label: 'Approved by' },
 ];
+// Layout only: browser-side tabs, tiles and a "Request stock" toggle; the server decides every action.
+type TransferTab = 'all' | 'into' | 'from';
+const transferTab = ref<TransferTab>('all');
+const requestFormOpen = ref(false);
+const transferRows = computed(() =>
+    props.operations.stockRequests.filter((row) =>
+        transferTab.value === 'into'
+            ? row.atDestination === true
+            : transferTab.value === 'from'
+              ? row.atSource === true
+              : true,
+    ),
+);
+const transferTabs = computed(() => [
+    {
+        key: 'all' as TransferTab,
+        label: 'All',
+        count: props.operations.stockRequests.length,
+    },
+    {
+        key: 'into' as TransferTab,
+        label: 'Into this branch',
+        count: props.operations.stockRequests.filter(
+            (r) => r.atDestination === true,
+        ).length,
+    },
+    {
+        key: 'from' as TransferTab,
+        label: 'From this branch',
+        count: props.operations.stockRequests.filter((r) => r.atSource === true)
+            .length,
+    },
+]);
+const transferTiles = computed(() => [
+    {
+        label: 'To receive',
+        count: props.operations.stockRequests.filter(
+            (r) => r.status === 'dispatched',
+        ).length,
+    },
+    {
+        label: 'Differences open',
+        count: props.operations.stockRequests.reduce(
+            (n, r) =>
+                n +
+                (r.differences ?? []).filter((d) => d.status === 'open').length,
+            0,
+        ),
+    },
+    {
+        label: 'To dispatch',
+        count: props.operations.stockRequests.filter(
+            (r) => r.status === 'approved',
+        ).length,
+    },
+]);
 // CL3: every open difference across the listed transfers, newest transfer first; picking one shows its transfer.
 const openTransferDifferences = computed(() =>
     props.operations.stockRequests.flatMap((row) =>
@@ -1638,13 +1694,60 @@ const saveReorder = () =>
                 >
                     Stock Requests & Transfers
                 </h3>
+                <div
+                    class="col-span-full grid grid-cols-3 gap-2"
+                    data-testid="transfer-tiles"
+                >
+                    <div
+                        v-for="tile in transferTiles"
+                        :key="tile.label"
+                        class="rounded-[10px] bg-card-quiet px-3 py-2"
+                    >
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ tile.label }}
+                        </p>
+                        <p class="text-lg font-semibold tabular-nums">
+                            {{ tile.count }}
+                        </p>
+                    </div>
+                </div>
+                <div
+                    class="col-span-full flex flex-wrap items-center justify-between gap-2"
+                >
+                    <div
+                        class="flex flex-wrap gap-1"
+                        role="group"
+                        aria-label="Filter transfers"
+                    >
+                        <Button
+                            v-for="tab in transferTabs"
+                            :key="tab.key"
+                            type="button"
+                            size="sm"
+                            :variant="
+                                transferTab === tab.key ? 'default' : 'outline'
+                            "
+                            :aria-pressed="transferTab === tab.key"
+                            @click="transferTab = tab.key"
+                            >{{ tab.label }} ({{ tab.count }})</Button
+                        >
+                    </div>
+                    <Button
+                        v-if="operations.permissions.createRequests"
+                        type="button"
+                        size="sm"
+                        :aria-expanded="requestFormOpen"
+                        @click="requestFormOpen = !requestFormOpen"
+                        >Request stock</Button
+                    >
+                </div>
                 <ul
                     v-if="operations.stockRequests.length"
                     class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5"
                     aria-label="Stock Requests & Transfers"
                 >
                     <li
-                        v-for="row in operations.stockRequests"
+                        v-for="row in transferRows"
                         :key="`transfer-pick-${row.publicId}`"
                     >
                         <button
@@ -1906,6 +2009,7 @@ const saveReorder = () =>
                 </aside>
                 <form
                     v-if="operations.permissions.createRequests"
+                    v-show="requestFormOpen"
                     class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
                     @submit.prevent="createStockRequest"
                 >
