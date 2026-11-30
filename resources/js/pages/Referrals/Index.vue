@@ -297,8 +297,17 @@ async function voidReferral() {
             <DialogContent
                 class="max-h-[90dvh] overflow-y-auto sm:max-w-xl md:max-w-5xl"
             >
-                <DialogHeader>
-                    <DialogTitle class="sr-only">Referral letter</DialogTitle>
+                <DialogHeader
+                    class="flex flex-row flex-wrap items-center gap-2.5"
+                >
+                    <DialogTitle
+                        class="text-[19px] font-semibold tracking-[-0.01em]"
+                        >Referral letter</DialogTitle
+                    >
+                    <span
+                        class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
+                        >Wording is a DRAFT until a doctor approves it</span
+                    >
                     <DialogDescription class="sr-only"
                         >Draft wording. Only the original issuer may correct or
                         void.</DialogDescription
@@ -306,7 +315,7 @@ async function voidReferral() {
                 </DialogHeader>
                 <section
                     aria-label="Compose referral"
-                    class="grid min-w-0 gap-6 lg:grid-cols-2"
+                    class="grid min-w-0 gap-6 lg:grid-cols-2 max-lg:[&_button]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:items-center"
                 >
                     <form
                         class="min-w-0 space-y-4 rounded-[14px] border bg-card p-4 shadow-card"
@@ -345,7 +354,7 @@ async function voidReferral() {
                                 >
                                     <button
                                         type="button"
-                                        class="min-h-9 rounded-full px-4 text-sm"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
                                         :class="
                                             form.language === 'en'
                                                 ? 'bg-card font-semibold text-foreground shadow-card'
@@ -358,7 +367,7 @@ async function voidReferral() {
                                     </button>
                                     <button
                                         type="button"
-                                        class="min-h-9 rounded-full px-4 text-sm"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
                                         :class="
                                             form.language === 'bm'
                                                 ? 'bg-card font-semibold text-foreground shadow-card'
@@ -399,7 +408,7 @@ async function voidReferral() {
                                 >
                                     <button
                                         type="button"
-                                        class="min-h-9 rounded-full px-4 text-sm"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
                                         :class="
                                             form.urgency === 'routine'
                                                 ? 'bg-card font-semibold text-foreground shadow-card'
@@ -414,7 +423,7 @@ async function voidReferral() {
                                     </button>
                                     <button
                                         type="button"
-                                        class="min-h-9 rounded-full px-4 text-sm"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
                                         :class="
                                             form.urgency === 'urgent'
                                                 ? 'bg-card font-semibold text-foreground shadow-card'
@@ -625,7 +634,7 @@ async function voidReferral() {
                                 <div
                                     v-for="(line, n) in lines"
                                     :key="n"
-                                    class="min-h-4 text-sm break-all whitespace-pre-wrap"
+                                    class="min-h-4 text-sm break-words whitespace-pre-wrap"
                                     :class="line.heading ? 'font-semibold' : ''"
                                 >
                                     {{ line.text }}
