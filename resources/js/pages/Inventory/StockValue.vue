@@ -184,6 +184,15 @@ const periodShortcuts = computed(() => {
         { label: 'Last 30 days', from: thirty, to: today },
     ];
 });
+// Two shortcuts can cover the same dates (This month and Last 30 days on the 30th): only the first match looks pressed.
+const pressedPeriod = computed(
+    () =>
+        periodShortcuts.value.find(
+            (period) =>
+                period.from === props.report.filters.from &&
+                period.to === props.report.filters.to,
+        )?.label ?? '',
+);
 const applyShortcut = (period: { from: string; to: string }) => {
     from.value = period.from;
     to.value = period.to;
@@ -431,7 +440,7 @@ const lossHelp: Record<string, string> = {
     <Head title="Stock value and cost" />
     <div class="flex min-w-0 flex-1 flex-col">
         <header
-            class="flex items-center gap-3 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
         >
             <Link
                 href="/inventory"
@@ -440,9 +449,12 @@ const lossHelp: Record<string, string> = {
             >
             <span aria-hidden="true" class="text-muted-foreground/60">/</span>
             <h1 class="text-[13px] font-semibold">Stock value and cost</h1>
-            <span class="ml-auto text-[12.5px] text-muted-foreground">{{
-                `${report.scopeLabel} · ${periodWords} · Generated ${report.generatedAt} (${report.timezone})`
-            }}</span>
+            <span
+                class="w-full text-[12.5px] text-muted-foreground lg:ml-auto lg:w-auto"
+                >{{
+                    `${report.scopeLabel} · ${periodWords} · Generated ${report.generatedAt} (${report.timezone})`
+                }}</span
+            >
         </header>
         <div
             class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-4 pb-5 lg:px-5"
@@ -481,15 +493,11 @@ const lossHelp: Record<string, string> = {
                             type="button"
                             class="inline-flex h-11 items-center justify-center rounded-full border bg-card px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:h-9"
                             :class="
-                                period.from === report.filters.from &&
-                                period.to === report.filters.to
+                                period.label === pressedPeriod
                                     ? 'border-transparent bg-primary/10 font-semibold text-link dark:bg-primary/20'
                                     : ''
                             "
-                            :aria-pressed="
-                                period.from === report.filters.from &&
-                                period.to === report.filters.to
-                            "
+                            :aria-pressed="period.label === pressedPeriod"
                             :disabled="busy"
                             @click="applyShortcut(period)"
                         >
@@ -556,6 +564,7 @@ const lossHelp: Record<string, string> = {
                             >
                             <Button
                                 type="submit"
+                                variant="outline"
                                 class="h-11 w-full px-5 sm:w-auto lg:h-9"
                                 :disabled="!ready || busy"
                             >
@@ -622,6 +631,7 @@ const lossHelp: Record<string, string> = {
                             v-model="tab"
                             :tabs="tabs"
                             label="Report sections"
+                            wrap
                         />
 
                         <div
@@ -629,20 +639,6 @@ const lossHelp: Record<string, string> = {
                             :aria-label="tabLabel"
                             class="flex min-w-0 flex-col gap-3"
                         >
-                            <button
-                                v-if="tab !== 'counted'"
-                                type="button"
-                                class="inline-flex min-h-11 items-center gap-1 self-start rounded-md px-1 text-sm font-medium text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                                data-testid="valuation-how-counted"
-                                @click="tab = 'counted'"
-                            >
-                                How this is counted
-                                <ChevronRight
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                            </button>
-
                             <!-- Stock value -->
                             <template v-if="tab === 'value'">
                                 <p
