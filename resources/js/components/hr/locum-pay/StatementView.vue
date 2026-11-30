@@ -88,7 +88,7 @@ const pending = 'Rate missing';
                         data-test="locum-not-worked"
                         @click="emit('notWorked', line)"
                     >
-                        Not worked
+                        Mark not worked
                     </button>
                 </div>
             </li>
@@ -173,7 +173,7 @@ const pending = 'Rate missing';
                                 :aria-label="`Mark the shift on ${line.dateLabel} not worked`"
                                 @click="emit('notWorked', line)"
                             >
-                                Not worked
+                                Mark not worked
                             </button>
                         </td>
                     </tr>
