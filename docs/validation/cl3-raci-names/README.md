@@ -22,3 +22,9 @@ No label is cut off and there is no sideways scroll at 390. Tabs: no tab label w
 ## Things to look at
 - In the Business Analysis panel the same words appear three times (area title, section title, and the Insights link). The Sales targets section in Settings is also headed "Business Analysis". Faithful to the instruction, but it reads repetitive.
 - The Procurement & Inventory panel has a link also named "Procurement & Inventory".
+
+## Update (Daniel's sub-link names, same day)
+Re-shot: billing, inventory, reports, settings at 1440 (pointer moved off the rail so the tooltip no longer covers a link) and Business Analysis / Procurement & Inventory at 390.
+- Business Analysis panel: the section heading is now "Reports" and the last link "Insights".
+- Procurement & Inventory panel: the last link is now "Inventory".
+- Settings: the section that held Sales targets is now "Sales targets".
