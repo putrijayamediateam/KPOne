@@ -53,7 +53,13 @@ const current = computed(
         null,
 );
 // The demo's "Where each thing is changed": only the pages this person may open (the shared navigation flags).
-const nav = computed(() => usePage().props.workspace?.navigation ?? {});
+const nav = computed(
+    () =>
+        (usePage().props.workspace?.navigation ?? {}) as Record<
+            string,
+            boolean | undefined
+        >,
+);
 const changeLinks = computed(() =>
     [
         {
