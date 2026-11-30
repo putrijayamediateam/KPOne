@@ -7,8 +7,6 @@ import ReportNav from '@/components/reports/ReportNav.vue';
 import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
-import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalTable } from '@/components/ui/table';
 import { formatDateTime } from '@/lib/presentation';
 import {
@@ -312,11 +310,18 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
 </script>
 <template>
     <Head :title="title" />
-    <PageFrame width="wide">
-        <PageHeader
-            :title="title"
-            :description="`${branch.name} · ${branch.timezone}`"
-        />
+    <header
+        class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 text-[14px] leading-[1.45] backdrop-blur max-sm:px-4"
+        data-test="report-header"
+    >
+        <div class="text-[13px] text-muted-foreground">Reports</div>
+        <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+        <h1 class="text-[13px] font-semibold">{{ title }}</h1>
+        <span class="ml-auto text-[12.5px] text-[#86868b]"
+            >{{ branch.name }} · {{ branch.timezone }}</span
+        >
+    </header>
+    <div class="px-5 pt-4 pb-5 max-sm:px-4">
         <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
             <ReportNav />
             <div class="flex min-w-0 flex-1 flex-col gap-4">
@@ -762,5 +767,5 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 </details>
             </div>
         </div>
-    </PageFrame>
+    </div>
 </template>
