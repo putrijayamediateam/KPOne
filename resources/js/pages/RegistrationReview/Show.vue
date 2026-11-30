@@ -90,7 +90,7 @@ const props = defineProps<{
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Registration', href: '/registration' },
+            { title: 'Patient Registration', href: '/registration' },
             { title: 'QR Intake', href: '/registration?tab=qr-intake' },
         ],
     },

@@ -36,7 +36,7 @@ import type { RegistrationRequirements } from '@/types/registration-settings';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Registration', href: '/registration' },
+            { title: 'Patient Registration', href: '/registration' },
             { title: 'Register visit', href: '/registration/create' },
         ],
     },

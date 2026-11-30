@@ -228,11 +228,11 @@ onBeforeUnmount(() => timer && clearInterval(timer));
 </script>
 
 <template>
-    <Head title="Dispensary" />
+    <Head title="Dispensing" />
     <main
         class="mx-auto flex w-full max-w-[1500px] min-w-0 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8"
     >
-        <PageHeader title="Dispensary" :description="list.branchName" />
+        <PageHeader title="Dispensing" :description="list.branchName" />
 
         <OperationalTabs
             :model-value="list.tab"

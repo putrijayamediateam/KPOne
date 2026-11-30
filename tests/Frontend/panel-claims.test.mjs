@@ -17,7 +17,7 @@ test('Panel Claims is a separate branch-scoped manual-submission workspace', () 
         index,
         /clinical\s+notes,\s+diagnoses,\s+identity\s+documents\s+or\s+attachments/,
     );
-    assert.match(navigation, /label: 'Panel Claims'/);
+    assert.match(navigation, /label: 'Claim Management'/);
     assert.match(navigation, /href: '\/panel-claims'/);
     assert.match(navigation, /href: '\/panel-responsibility'/);
     assert.match(service, /'panel\.claims\.manage\.branch'/);

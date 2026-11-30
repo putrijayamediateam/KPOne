@@ -14,7 +14,7 @@ import { formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Access Control', href: '/access-control' }],
+        breadcrumbs: [{ title: 'User Access Management', href: '/access-control' }],
     },
 });
 const props = defineProps<{
@@ -129,7 +129,7 @@ const groups = computed(() => {
 </script>
 
 <template>
-    <Head title="Access Control" />
+    <Head title="User Access Management" />
     <PageFrame>
         <header class="min-w-0 space-y-1">
             <h1

@@ -52,7 +52,7 @@ test('Main Menu exposes only permission-backed implemented destinations', () => 
 
     assert.deepEqual(
         [...labels(clinic)],
-        ['Registration', 'Consultation', 'Inventory', 'Patient Records'],
+        ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Patient Records'],
     );
     assert.deepEqual(
         [...clinic.map((group) => group.label)],
@@ -69,8 +69,8 @@ test('Insights is exposed only as the implemented, permission-backed Today desti
     );
     const sidebar = read('resources/js/components/AppSidebar.vue');
 
-    assert.deepEqual([...labels(groups)], ['Insights']);
-    assert.deepEqual([...destinations.map((item) => item.label)], ['Insights']);
+    assert.deepEqual([...labels(groups)], ['Business Analysis']);
+    assert.deepEqual([...destinations.map((item) => item.label)], ['Business Analysis']);
     assert.match(source, /href: '\/insights\/today'/);
     assert.match(sidebar, /can\('insights\.view\.organisation'\)/);
 });
@@ -97,12 +97,12 @@ test('Panel Finance and technical-administration visibility remains least privil
     assert.deepEqual([...finance], ['Finance / Billing']);
     assert.deepEqual(
         [...technical],
-        ['Staff', 'Branches', 'Access Control', 'Audit Logs'],
+        ['Staff', 'Branches', 'User Access Management', 'Audit Logs'],
     );
-    assert.ok(!technical.includes('Registration'));
+    assert.ok(!technical.includes('Patient Registration'));
     assert.ok(!technical.includes('Patient Records'));
     assert.ok(!technical.includes('Panel Responsibility'));
-    assert.ok(!technical.includes('Panel Claims'));
+    assert.ok(!technical.includes('Claim Management'));
     assert.ok(!technical.includes('Finance / Billing'));
     assert.ok(!technical.includes('Payment Methods'));
 });
@@ -114,7 +114,7 @@ test('Panel Claims is distinct from Panel Responsibility in navigation', () => {
         ),
     );
 
-    assert.deepEqual([...panelOfficer], ['Panel Claims', 'Panel Responsibility']);
+    assert.deepEqual([...panelOfficer], ['Claim Management', 'Panel Responsibility']);
     assert.match(source, /href: '\/panel-claims'/);
     assert.match(source, /href: '\/panel-responsibility'/);
     assert.match(
@@ -174,7 +174,7 @@ test('desktop and mobile header share the daily destination list across page con
                 .headerDestinations(allowed, 'clinic')
                 .map((item) => item.label),
         ],
-        ['Registration', 'Consultation', 'Inventory', 'Patient Records'],
+        ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Patient Records'],
     );
     assert.deepEqual(
         [
@@ -182,7 +182,7 @@ test('desktop and mobile header share the daily destination list across page con
                 .headerDestinations(allowed, 'admin')
                 .map((item) => item.label),
         ],
-        ['Registration', 'Consultation', 'Inventory', 'Patient Records'],
+        ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Patient Records'],
     );
 });
 

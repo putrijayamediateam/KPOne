@@ -36,13 +36,13 @@ test('Inventory is an executable permission-backed navigation destination', () =
     );
     assert.deepEqual(
         [...groups[0].destinations.map((item) => item.label)],
-        ['Inventory'],
+        ['Procurement & Inventory'],
     );
     assert.equal(groups[0].destinations[0].href, '/inventory');
     assert.ok(
         navigation
             .headerDestinations(capabilities, 'clinic')
-            .some((item) => item.label === 'Inventory'),
+            .some((item) => item.label === 'Procurement & Inventory'),
     );
 });
 

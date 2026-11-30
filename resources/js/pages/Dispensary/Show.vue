@@ -63,7 +63,7 @@ import OtcAllergyRecordForm from '@/pages/Dispensary/Partials/OtcAllergyRecordFo
 import type { DispensarySupervisorCheck } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Dispensary', href: '/registration' }] },
+    layout: { breadcrumbs: [{ title: 'Dispensing', href: '/registration' }] },
 });
 
 type AllergyMatch = { publicId: string; allergen: string };
@@ -1512,7 +1512,7 @@ const exceptionStatusLabels: Record<string, string> = {
 </script>
 
 <template>
-    <Head title="Dispensary" />
+    <Head title="Dispensing" />
     <main
         class="mx-auto w-full max-w-[1500px] px-4 py-5 text-sm lg:px-6 lg:py-6 max-lg:[&_[data-slot=button]]:min-h-11 lg:[&_[data-slot=button]]:min-h-9 max-lg:[&_[data-slot=select-trigger]]:min-h-11 lg:[&_[data-slot=select-trigger]]:min-h-9 max-lg:[&_input:not([type=radio]):not([type=checkbox])]:min-h-11 max-lg:[&_select]:min-h-11 max-lg:[&_textarea]:min-h-11"
     >
@@ -1534,7 +1534,7 @@ const exceptionStatusLabels: Record<string, string> = {
         <PageHeader
             v-if="dispensary.viewOnly"
             class="mb-4 border-b pb-3"
-            title="Dispensary"
+            title="Dispensing"
             description="The medicine the CA prepared for this visit."
         >
             <template
@@ -1557,7 +1557,7 @@ const exceptionStatusLabels: Record<string, string> = {
         <PageHeader
             v-else
             class="mb-4 border-b pb-3"
-            title="Dispensary"
+            title="Dispensing"
             description="Check each line, save it, then complete."
         >
             <template #title-extra>

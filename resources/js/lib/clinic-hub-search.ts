@@ -13,7 +13,7 @@ export type HubSearchLink = { title: string; description: string };
  * list, so its words are never searched. Owner-approved list, 2026-11-16. A test fails if a key is not a real hub title.
  */
 export const HUB_EXTRA_WORDS: Record<string, string[]> = {
-    Inventory: [
+    'Procurement & Inventory': [
         'stock count',
         'count',
         'cycle count',
@@ -68,7 +68,7 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'approval limit',
         'pay later limit',
     ],
-    Registration: [
+    'Patient Registration': [
         'register',
         'walk-in',
         'front desk',
@@ -100,22 +100,22 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
         'unit',
     ],
     Suppliers: ['vendor', 'supplier'],
-    'Panel Claims': ['insurance', 'TPA', 'claim', 'submit'],
+    'Claim Management': ['insurance', 'TPA', 'claim', 'submit'],
     'Panel payments': ['remittance', 'payment advice', 'statement'],
     'Correct a Panel payment': ['reverse payment', 'wrong payment'],
     'Panel Responsibility': ['guarantee letter', 'coverage', 'approval'],
     'Transaction Detail': ['receipts', 'transactions', 'payments report'],
     'Daily summary': ['sales', 'takings', 'cash', 'non-cash'],
-    Insights: ['dashboard', 'analytics', 'sales', 'patients report'],
+    'Business Analysis': ['dashboard', 'analytics', 'sales', 'patients report'],
     Staff: ['employee', 'account', 'role', 'branch assignment', 'deactivate'],
-    'Access Control': ['permission', 'roles'],
+    'User Access Management': ['permission', 'roles'],
     'Audit logs': ['history', 'who changed', 'activity'],
     Attendance: ['clock in', 'clock out', 'timesheet', 'overtime'],
     Leave: ['annual leave', 'sick leave', 'time off'],
     Roster: ['shift', 'schedule', 'rota'],
     Payroll: ['payslip', 'salary', 'EPF', 'SOCSO'],
     'Staff claims': ['expenses', 'reimbursement'],
-    'Clinic compliance': ['fridge', 'temperature', 'licence'],
+    'Compliance & Quality': ['fridge', 'temperature', 'licence'],
     'TV Screen': ['television', 'waiting room', 'display'],
     'Queue Display settings': [
         'television',

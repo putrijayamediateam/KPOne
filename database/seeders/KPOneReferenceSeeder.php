@@ -8,7 +8,6 @@ use App\Domain\Organisation\Models\Department;
 use App\Domain\Organisation\Models\Organisation;
 use App\Domain\Organisation\Website\WebsiteDraftSeeds;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Str;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
@@ -61,19 +60,25 @@ class KPOneReferenceSeeder extends Seeder
             ])->save();
         }
 
+        // RACI names (owner, 30 Nov 2026). The code is the stable key and never changes; only the name does.
         foreach ([
-            'Clinical',
-            'Clinic Operations',
-            'Leadership',
-            'Panel',
-            'Finance',
-            'Business Development',
-            'Technology',
-            'HR / Management',
-            'Marketing',
-        ] as $name) {
+            'CLINICAL' => 'Clinical Service Delivery',
+            'CLINIC_OPERATIONS' => 'Clinic Operations',
+            'LEADERSHIP' => 'Leadership',
+            'PANEL' => 'Panel Management',
+            'FINANCE' => 'Finance & Accounts',
+            'BUSINESS_DEVELOPMENT' => 'Business Development',
+            'TECHNOLOGY' => 'IT & Digital',
+            'HR_MANAGEMENT' => 'Human Capital',
+            'MARKETING' => 'Media',
+            'PATIENT_ACCESS_FRONT_OFFICE' => 'Patient Access & Front Office',
+            'PATIENT_EXPERIENCE' => 'Patient Experience',
+            'PROCUREMENT_INVENTORY' => 'Procurement & Inventory',
+            'COMPLIANCE_QUALITY' => 'Compliance & Quality',
+            'FACILITIES_ASSET_MANAGEMENT' => 'Facilities & Asset Management',
+        ] as $code => $name) {
             $department = Department::query()->firstOrNew(
-                ['organisation_id' => $organisation->id, 'code' => Str::of($name)->upper()->replaceMatches('/[^A-Z0-9]+/', '_')->trim('_')->toString()],
+                ['organisation_id' => $organisation->id, 'code' => $code],
             );
             $department->forceFill(['name' => $name, 'is_active' => true])->save();
         }

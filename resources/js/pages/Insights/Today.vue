@@ -22,7 +22,7 @@ import type { InsightRankingItem, TodayInsightsReport } from '@/types/insights';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Insights', href: '/insights/today' },
+            { title: 'Business Analysis', href: '/insights/today' },
             { title: 'Today', href: '/insights/today' },
         ],
     },
@@ -176,7 +176,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <Head title="Insights · Today" />
+    <Head title="Business Analysis · Today" />
     <main
         class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 md:gap-6 md:p-6"
     >

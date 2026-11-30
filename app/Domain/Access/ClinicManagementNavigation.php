@@ -64,7 +64,7 @@ final class ClinicManagementNavigation
         $add('In-clinic', 'clinic', [
             [$actor->hasAnyPermission($this->approvals->approvalPermissions()), 'Approvals & tasks', 'Everything waiting for your decision, with how long it has waited.', 'approvals.index'],
             [$settings, 'Business details', 'Manage organisation identity, branch contact details and the shared logo.', 'business-details.index'],
-            [$actor->can('compliance.licences.manage.organisation') || $actor->can('compliance.fridge.manage.organisation') || $actor->can('compliance.fridge.record.branch') || $actor->can('compliance.fridge.review.branch'), 'Clinic compliance', 'Clinic licences and the vaccine fridge log.', 'clinic-compliance.index'],
+            [$actor->can('compliance.licences.manage.organisation') || $actor->can('compliance.fridge.manage.organisation') || $actor->can('compliance.fridge.record.branch') || $actor->can('compliance.fridge.review.branch'), 'Compliance & Quality', 'Clinic licences and the vaccine fridge log.', 'clinic-compliance.index'],
             [$settings, 'Registration settings', 'Set required details in registration.', 'registration-settings.index'],
             [$actor->can('public_checkin_links.manage.organisation') || $actor->can('public_checkin_links.manage.branch'), 'QR check-in links', 'Manage the public check-in QR links for your authorized branches.', 'public-checkin-links.index'],
             [$settings, 'Consultation settings', 'Manage preset diagnoses for consultations.', 'diagnosis-presets.index'],
@@ -74,7 +74,7 @@ final class ClinicManagementNavigation
             [$panels, 'Checkout settings', 'Manage Panels, verification details and claim due rules.', 'panel-settings.index'],
             [$actor->can('payment_methods.manage.organisation'), 'Payment Methods', 'Configure the payment methods available at checkout.', 'payment-methods.index'],
             [$actor->can('billing.approval_limits.manage.organisation'), 'Billing Approval Limits', 'Manage the existing Panel and pay-later approval limits.', 'billing-approval-limits.index'],
-            [$branch && $actor->can('visits.view.branch'), 'Registration', 'Open the existing branch registration board.', 'registration.index'],
+            [$branch && $actor->can('visits.view.branch'), 'Patient Registration', 'Open the existing branch registration board.', 'registration.index'],
             [$branch && ($actor->can('queue.view.own') || $actor->can('queue.view.branch')), 'Consultation', 'Open your authorized consultation queue.', 'queue.index'],
             [$branch && $actor->can('public_intakes.review.branch'), 'QR Intake', 'Review patients who checked in by QR before they join the queue.', 'registration-review.index'],
         ]);
@@ -88,7 +88,7 @@ final class ClinicManagementNavigation
             [$branch && $actor->can('pricing.references.manage.organisation'), 'Check price list', 'See the price billing uses for every active item, with gaps flagged.', 'pricing.price-check'],
             [$settings, 'Medicine details', 'Configure shared prescribing options.', 'medicine-details.index'],
             [$settings, 'Suppliers', 'Manage supplier names and contact details.', 'supplier-settings.index'],
-            [$branch && $actor->can('inventory.view.branch'), 'Inventory', 'Review stock, batches and movements for this branch.', 'inventory.index'],
+            [$branch && $actor->can('inventory.view.branch'), 'Procurement & Inventory', 'Review stock, batches and movements for this branch.', 'inventory.index'],
             // Returns to check and Waiting for doctor's check are in no menu (owner, 29 Nov 2026); their pages, routes and permissions stay.
             [$branch && $actor->can('dispensary.settings.manage.branch'), 'Dispensary settings', 'Turn on the doctor\'s check of prepared medicine for this branch.', 'dispensary-settings.show'],
         ]);
@@ -103,7 +103,7 @@ final class ClinicManagementNavigation
             [$branch && $display, 'Queue Display settings', 'Manage rooms and waiting-room TV content.', 'queue-display.settings'],
             [$branch && ($display || $actor->can('queue.display.branch')), 'TV Screen', 'Open the queue display for this branch.', 'queue-display.screen'],
         ]);
-        $add('Reports', 'reports', [
+        $add('Business Analysis', 'reports', [
             [$branch && $actor->can('reports.transactions.view.branch'), 'Transaction Detail', 'Reconcile branch receipt-date transactions with invoice-linked patient identities.', 'reports.transactions.index'],
             [$branch && $actor->can('reports.stock_movement.view.branch'), 'Stock movement summary', 'Review branch quantities and reconciled movements without valuation.', 'reports.stock-movement.index'],
             [$branch && $actor->can('reports.panel_summary.view.branch'), 'Panel summary', 'Review aggregate responsibility, claims and ageing for this branch.', 'reports.panel-summary.index'],
@@ -111,11 +111,11 @@ final class ClinicManagementNavigation
             [$branch && $actor->can('insights.overview.view.organisation'), 'Director and Finance overview', 'Targets, Panel money owed, items waiting for a decision and the month so far, for every branch.', 'insights.overview'],
             [$branch && $actor->can('sales_targets.manage.organisation'), 'Sales targets', 'Set each month\'s sales target for every branch and doctor, and see how far each has reached.', 'sales-targets.index'],
             [$branch && $actor->can('reports.patient_billing.view.branch'), 'Billing Detail', 'Reconcile patient invoices and current settlement for this branch.', 'patient-billing-report.index'],
-            [$actor->can('insights.view.organisation'), 'Insights', 'Review existing aggregate clinic reports.', 'insights.today'],
+            [$actor->can('insights.view.organisation'), 'Business Analysis', 'Review existing aggregate clinic reports.', 'insights.today'],
         ]);
         $add('Panel', 'panel', [
             [$branch && $this->billing->panel($actor), 'Panel Responsibility', 'Review Panel responsibility and approvals for this branch.', 'clinic.panel-responsibility'],
-            [$branch && $actor->can('panel.claims.manage.branch'), 'Panel Claims', 'Manage manual claims and their progress.', 'panel-claims.index'],
+            [$branch && $actor->can('panel.claims.manage.branch'), 'Claim Management', 'Manage manual claims and their progress.', 'panel-claims.index'],
             // PNL-10 (B.E.R.N.I.S.S for the owner; Staff Experience agreed): each Panel page under its own permission.
             [$branch && $actor->can('panel.claims.manage.branch'), 'Claims follow-up', "Open claims with no action for their Panel's follow-up days.", 'panel-claims.follow-up'],
             [$branch && $actor->can('panel.remittances.record.branch'), 'Panel payments', "Record a Panel's payment and split it across its accepted claims.", 'panel-remittances.index'],
@@ -175,7 +175,7 @@ final class ClinicManagementNavigation
             [$actor->can('hr.messages.receive.own') || $actor->can('hr.messages.manage.organisation'), 'Messages', 'Choose how KPOne tells you about your leave, roster, payslip and claims; channel settings for HR.', 'hr.messages.index'],
             [$actor->can('staff.view.own') || $actor->can('staff.view.branch') || $actor->can('staff.view.organisation'), 'Staff', 'Review staff within your existing access.', 'staff.index'],
             [$actor->can('branches.view.branch') || $actor->can('branches.view.organisation'), 'Branches', 'Review the clinic locations you may access.', 'branches.index'],
-            [$actor->can('access.view.organisation'), 'Access Control', 'Review existing roles and permissions.', 'access-control.index'],
+            [$actor->can('access.view.organisation'), 'User Access Management', 'Review existing roles and permissions.', 'access-control.index'],
             [$actor->can('audit.view.organisation'), 'Audit logs', 'Review authorized administrative and security activity.', 'audit-logs.index'],
         ]);
 

@@ -18,7 +18,7 @@ import type {
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Insights', href: '/insights/today' },
+            { title: 'Business Analysis', href: '/insights/today' },
             { title: 'Report', href: '/insights/today' },
         ],
     },
