@@ -234,7 +234,7 @@ const anyOpen = () =>
                         <p class="text-sm text-muted-foreground">
                             {{ row.shifts }}
                             {{ row.shifts === 1 ? 'shift' : 'shifts' }} ·
-                            <span class="tabular-nums">{{
+                            <span class="whitespace-nowrap tabular-nums">{{
                                 row.totalLabel
                             }}</span>
                         </p>
