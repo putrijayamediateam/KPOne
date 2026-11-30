@@ -173,7 +173,7 @@ const record = () => {
             :description="`${props.import.branchName} · Record this branch's opening stock from one CSV. Check it first: every row is recorded, or none.`"
         />
         <p
-            class="rounded-xl bg-card-quiet p-4 text-sm"
+            class="rounded-xl bg-warning-wash p-4 text-sm text-foreground"
             data-testid="opening-import-notice"
         >
             Synthetic data only. Not a Yezza data migration. Each opening still
@@ -229,6 +229,30 @@ const record = () => {
             >
         </section>
         <section
+            class="space-y-2 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-2!"
+            aria-labelledby="opening-signoff-heading"
+        >
+            <h2 id="opening-signoff-heading" class="text-[15px] font-semibold">
+                Independent sign-off
+            </h2>
+            <p class="text-[12.5px] text-muted-foreground">
+                You record. Sign-off is by someone other than you, on Pilot
+                readiness.
+            </p>
+            <ActionLink
+                href="/inventory/readiness"
+                variant="outline"
+                class="min-h-11 w-full rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                >Pilot readiness</ActionLink
+            >
+            <ActionLink
+                href="/inventory/skus"
+                variant="outline"
+                class="min-h-11 w-full rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                >SKUs</ActionLink
+            >
+        </section>
+        <section
             class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-1!"
         >
             <form
@@ -252,7 +276,7 @@ const record = () => {
                 <Button
                     type="submit"
                     variant="outline"
-                    class="min-h-11 w-full sm:w-auto lg:min-h-9"
+                    class="min-h-11 w-full rounded-full border-0 bg-muted hover:bg-muted/70 sm:w-auto lg:min-h-9"
                     :disabled="checking || !file"
                     >Check file</Button
                 >

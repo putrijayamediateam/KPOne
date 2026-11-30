@@ -463,20 +463,20 @@ const selectedRecall = computed(
                             v-if="recalls.can.writeOff"
                             href="/inventory/writeoffs"
                             variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                             >Write off stock</ActionLink
                         >
                         <ActionLink
                             v-if="recalls.can.returnToSupplier"
                             href="/inventory/supplier-returns"
                             variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                             >Return to supplier</ActionLink
                         >
                         <ActionLink
                             href="/inventory/batch-holds"
                             variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                             >Batch safety holds</ActionLink
                         >
                     </div>
@@ -535,7 +535,7 @@ const selectedRecall = computed(
                         <li
                             v-for="batch in recall.batches"
                             :key="batch.key"
-                            class="rounded-[10px] border border-input bg-field-fill px-2 py-1 text-sm"
+                            class="rounded-full bg-muted px-3 py-1 text-sm"
                         >
                             {{ batch.batchNumber
                             }}<span
@@ -601,31 +601,47 @@ const selectedRecall = computed(
                                     : ` at ${recalls.branchName}`
                             }}.
                         </p>
-                        <ul v-else class="space-y-1 text-sm">
-                            <li
-                                v-for="(where, index) in recall.whereIs"
-                                :key="index"
-                                class="flex flex-wrap justify-between gap-2 border-b py-1 last:border-0"
+                        <div v-else class="overflow-x-auto">
+                            <div
+                                class="hidden min-w-[520px] grid-cols-[1fr_1.2fr_1fr_1fr] gap-3 px-1 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
+                                aria-hidden="true"
                             >
-                                <span class="min-w-0 break-words"
-                                    ><span v-if="recalls.allBranches"
-                                        >{{ where.branch }} · </span
-                                    >{{ where.location }} ·
-                                    {{ where.skuCode }} · batch
-                                    {{ where.batchNumber
-                                    }}<span
-                                        v-if="where.returns"
-                                        class="text-muted-foreground"
+                                <span>Branch</span><span>Location</span
+                                ><span>Batch</span
+                                ><span class="text-right">On hand</span>
+                            </div>
+                            <ul class="min-w-[520px] divide-y text-sm">
+                                <li
+                                    v-for="(where, index) in recall.whereIs"
+                                    :key="index"
+                                    class="grid min-h-11 grid-cols-[1fr_1.2fr_1fr_1fr] items-center gap-3 px-1 py-2"
+                                >
+                                    <span class="min-w-0 break-words">{{
+                                        recalls.allBranches
+                                            ? where.branch
+                                            : recalls.branchName
+                                    }}</span>
+                                    <span class="min-w-0 break-words"
+                                        >{{ where.location
+                                        }}<span
+                                            v-if="where.returns"
+                                            class="text-muted-foreground"
+                                        >
+                                            (patient returns)</span
+                                        ></span
                                     >
-                                        (patient returns)</span
-                                    ></span
-                                >
-                                <span class="font-medium tabular-nums"
-                                    >{{ where.quantity }}
-                                    {{ where.stockUnit }}</span
-                                >
-                            </li>
-                        </ul>
+                                    <span class="text-muted-foreground"
+                                        >{{ where.skuCode }} ·
+                                        {{ where.batchNumber }}</span
+                                    >
+                                    <span
+                                        class="text-right font-semibold tabular-nums"
+                                        >{{ where.quantity }}
+                                        {{ where.stockUnit }}</span
+                                    >
+                                </li>
+                            </ul>
+                        </div>
                         <div class="flex flex-wrap gap-2">
                             <p
                                 v-if="
@@ -643,14 +659,14 @@ const selectedRecall = computed(
                                 v-if="recalls.can.writeOff"
                                 href="/inventory/writeoffs"
                                 variant="outline"
-                                class="min-h-11 lg:min-h-9"
+                                class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                                 >Write off stock</ActionLink
                             >
                             <ActionLink
                                 v-if="recalls.can.returnToSupplier"
                                 href="/inventory/supplier-returns"
                                 variant="outline"
-                                class="min-h-11 lg:min-h-9"
+                                class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
                                 >Return to supplier</ActionLink
                             >
                             <template v-if="recalls.can.lift">

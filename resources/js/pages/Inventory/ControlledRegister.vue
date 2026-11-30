@@ -83,6 +83,9 @@ const statusTone = (row: Row) =>
                                 <p class="font-medium break-words">
                                     {{ row.medicine }}
                                 </p>
+                                <p class="text-xs font-medium text-info">
+                                    Ubat Terkawal/Controlled Medicine
+                                </p>
                                 <p class="text-sm text-muted-foreground">
                                     {{ row.skuCode }}
                                 </p>
@@ -110,7 +113,7 @@ const statusTone = (row: Row) =>
                             <ActionLink
                                 :href="`/inventory/controlled-register/${row.skuPublicId}`"
                                 variant="outline"
-                                class="min-h-11 w-full"
+                                class="min-h-11 w-full rounded-full border-0 bg-muted"
                                 :aria-label="`Open register for ${row.medicine}`"
                                 >Open register</ActionLink
                             >
@@ -155,6 +158,11 @@ const statusTone = (row: Row) =>
                                 >
                                     <td class="p-3 font-medium">
                                         {{ row.medicine }}
+                                        <span
+                                            class="block text-xs font-medium text-info"
+                                            >Ubat Terkawal/Controlled
+                                            Medicine</span
+                                        >
                                     </td>
                                     <td class="p-3 whitespace-nowrap">
                                         {{ row.skuCode }}
@@ -187,7 +195,7 @@ const statusTone = (row: Row) =>
                                         <ActionLink
                                             :href="`/inventory/controlled-register/${row.skuPublicId}`"
                                             variant="outline"
-                                            class="min-h-9"
+                                            class="min-h-9 rounded-full border-0 bg-muted hover:bg-muted/70"
                                             :aria-label="`Open register for ${row.medicine}`"
                                             >Open register</ActionLink
                                         >
@@ -207,6 +215,16 @@ const statusTone = (row: Row) =>
                         and not whoever did the last check. A check never
                         changes stock.
                     </p>
+                    <p class="mt-3 text-[12.5px] text-muted-foreground">
+                        Quantities stay hidden until you record your count, so
+                        your check does not depend on the register.
+                    </p>
+                    <ActionLink
+                        href="/inventory/counts"
+                        variant="outline"
+                        class="mt-3 min-h-11 w-full rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                        >Correct stock with a governed count</ActionLink
+                    >
                 </div>
             </aside>
         </div>
