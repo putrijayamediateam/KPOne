@@ -791,7 +791,7 @@ const lineWord = (n: number) => (n === 1 ? '1 line' : `${n} lines`);
                                 <InventorySearchSelect
                                     id="request-supplier"
                                     v-model="send.supplier"
-                                    label="Preferred supplier"
+                                    label="Supplier"
                                     :options="[]"
                                     kind="suppliers"
                                     context="operations"
