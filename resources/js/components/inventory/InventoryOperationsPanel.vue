@@ -19,6 +19,13 @@ import TransferReceiptForm from '@/components/inventory/TransferReceiptForm.vue'
 import VerifiedReceivingForm from '@/components/inventory/VerifiedReceivingForm.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { StatusBadge } from '@/components/ui/status';
@@ -626,6 +633,7 @@ const confirmSupplierStatus = (publicId: string, isActive: boolean) =>
         destructive: !isActive,
         action: () => setSupplierActive(publicId, isActive),
     });
+const poDialogOpen = ref(false);
 const createPurchaseOrder = () =>
     send(
         'post',
@@ -641,6 +649,7 @@ const createPurchaseOrder = () =>
             })),
         },
         () => {
+            poDialogOpen.value = false;
             purchaseOrder.supplier = '';
             purchaseOrder.destination = '';
             purchaseOrder.lines.splice(
@@ -1006,11 +1015,21 @@ const saveReorder = () =>
                 class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
                 data-testid="po-layout"
             >
-                <h3
-                    class="col-span-full text-[17px] font-semibold tracking-tight"
+                <div
+                    class="col-span-full flex flex-wrap items-center justify-between gap-2"
                 >
-                    Purchase Orders & Receiving
-                </h3>
+                    <h3 class="text-[17px] font-semibold tracking-tight">
+                        Purchase Orders & Receiving
+                    </h3>
+                    <Button
+                        v-if="operations.permissions.createPurchaseOrders"
+                        type="button"
+                        class="min-h-11 rounded-full lg:min-h-9"
+                        data-testid="po-new"
+                        @click="poDialogOpen = true"
+                        >New purchase order</Button
+                    >
+                </div>
                 <dl
                     v-if="purchaseOrderStrip.length"
                     class="col-span-full grid grid-cols-2 gap-2.5 sm:grid-cols-4"
@@ -1509,87 +1528,151 @@ const saveReorder = () =>
                         >
                     </section>
                 </aside>
-                <form
-                    v-if="operations.permissions.createPurchaseOrders"
-                    class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
-                    @submit.prevent="createPurchaseOrder"
-                >
-                    <InventorySearchSelect
-                        v-model="purchaseOrder.supplier"
-                        label="Supplier"
-                        :options="supplierOptions"
-                        kind="suppliers"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <InventorySearchSelect
-                        v-model="purchaseOrder.destination"
-                        label="Destination"
-                        :options="locationOptions"
-                        kind="locations"
-                        context="operations"
-                        :expected-branch-id="operations.expectedBranchId"
-                    />
-                    <p
-                        id="po-estimate-help"
-                        class="text-[12.5px] text-muted-foreground sm:col-span-2"
+                <Dialog v-model:open="poDialogOpen">
+                    <DialogContent
+                        class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-3xl"
                     >
-                        Estimated cost is for one stock unit (for example one
-                        tablet), not one box.
-                    </p>
-                    <fieldset
-                        v-for="(line, index) in purchaseOrder.lines"
-                        :key="line.key"
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:col-span-2 sm:grid-cols-[1fr_1fr_1fr_auto]"
-                    >
-                        <legend class="px-1 text-[13px] font-semibold">
-                            Order line {{ index + 1 }}
-                        </legend>
-                        <InventorySearchSelect
-                            v-model="line.sku"
-                            :label="`SKU ${index + 1}`"
-                            :options="skuOptions"
-                            kind="skus"
-                            context="operations"
-                            :expected-branch-id="operations.expectedBranchId"
-                        />
-                        <Input
-                            v-model="line.quantity"
-                            :aria-label="`Ordered quantity ${index + 1}`"
-                            placeholder="Quantity"
-                            inputmode="decimal"
-                            required
-                        />
-                        <Input
-                            v-model="line.estimatedUnitCostRm"
-                            :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
-                            aria-describedby="po-estimate-help"
-                            placeholder="Estimated cost per stock unit (RM)"
-                            type="number"
-                            inputmode="decimal"
-                            min="0"
-                            step="0.01"
-                        />
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            :disabled="purchaseOrder.lines.length === 1"
-                            @click="removePurchaseOrderLine(index)"
-                            >Remove</Button
+                        <DialogHeader>
+                            <DialogTitle
+                                class="flex flex-wrap items-center gap-2"
+                                >New purchase order<span
+                                    class="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
+                                    >Draft</span
+                                ></DialogTitle
+                            >
+                            <DialogDescription
+                                >Someone else approves it before it goes to the
+                                supplier.</DialogDescription
+                            >
+                        </DialogHeader>
+                        <form
+                            v-if="operations.permissions.createPurchaseOrders"
+                            class="min-w-0 space-y-3"
+                            @submit.prevent="createPurchaseOrder"
                         >
-                    </fieldset>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        :disabled="busy"
-                        @click="addPurchaseOrderLine"
-                        >Add PO line</Button
-                    >
-                    <Button type="submit" :disabled="busy" class="sm:col-span-2"
-                        >Create PO draft</Button
-                    >
-                </form>
+                            <section
+                                class="grid gap-3 rounded-[14px] border bg-card p-4 sm:grid-cols-2"
+                                aria-labelledby="po-order"
+                            >
+                                <h3
+                                    id="po-order"
+                                    class="text-[15px] font-semibold sm:col-span-2"
+                                >
+                                    Order
+                                </h3>
+                                <InventorySearchSelect
+                                    v-model="purchaseOrder.supplier"
+                                    label="Supplier"
+                                    :options="supplierOptions"
+                                    kind="suppliers"
+                                    context="operations"
+                                    :expected-branch-id="
+                                        operations.expectedBranchId
+                                    "
+                                />
+                                <InventorySearchSelect
+                                    v-model="purchaseOrder.destination"
+                                    label="Deliver to"
+                                    :options="locationOptions"
+                                    kind="locations"
+                                    context="operations"
+                                    :expected-branch-id="
+                                        operations.expectedBranchId
+                                    "
+                                />
+                            </section>
+                            <fieldset
+                                class="min-w-0 space-y-3 rounded-[14px] border bg-card p-4 [&>legend]:float-left [&>legend]:mb-3 [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
+                            >
+                                <legend class="px-1 text-[15px] font-semibold">
+                                    Lines
+                                </legend>
+                                <p
+                                    id="po-estimate-help"
+                                    class="text-[12.5px] text-muted-foreground"
+                                >
+                                    Estimated cost is for one stock unit (for
+                                    example one tablet), not one box.
+                                </p>
+                                <div
+                                    v-for="(line, index) in purchaseOrder.lines"
+                                    :key="line.key"
+                                    class="grid min-w-0 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-[1fr_1fr_1fr_auto]"
+                                >
+                                    <p
+                                        class="text-[13px] font-semibold sm:col-span-4"
+                                    >
+                                        Order line {{ index + 1 }}
+                                    </p>
+                                    <InventorySearchSelect
+                                        v-model="line.sku"
+                                        :label="`SKU ${index + 1}`"
+                                        :options="skuOptions"
+                                        kind="skus"
+                                        context="operations"
+                                        :expected-branch-id="
+                                            operations.expectedBranchId
+                                        "
+                                    />
+                                    <Input
+                                        v-model="line.quantity"
+                                        :aria-label="`Ordered quantity ${index + 1}`"
+                                        placeholder="Quantity"
+                                        inputmode="decimal"
+                                        class="min-h-11 lg:min-h-9"
+                                        required
+                                    />
+                                    <Input
+                                        v-model="line.estimatedUnitCostRm"
+                                        :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
+                                        aria-describedby="po-estimate-help"
+                                        placeholder="Estimated cost per stock unit (RM)"
+                                        type="number"
+                                        inputmode="decimal"
+                                        class="min-h-11 lg:min-h-9"
+                                        min="0"
+                                        step="0.01"
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        class="min-h-11 lg:min-h-9"
+                                        :disabled="
+                                            purchaseOrder.lines.length === 1
+                                        "
+                                        @click="removePurchaseOrderLine(index)"
+                                        >Remove</Button
+                                    >
+                                </div>
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                                    :disabled="busy"
+                                    @click="addPurchaseOrderLine"
+                                    >Add PO line</Button
+                                >
+                            </fieldset>
+                            <div
+                                class="sticky bottom-0 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-popover px-6 py-3 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
+                            >
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                                    @click="poDialogOpen = false"
+                                    >Cancel</Button
+                                >
+                                <Button
+                                    type="submit"
+                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    :disabled="busy"
+                                    >Create PO draft</Button
+                                >
+                            </div>
+                        </form>
+                    </DialogContent>
+                </Dialog>
                 <ReceivingReviews
                     class="col-span-full"
                     :branch-id="operations.expectedBranchId"
