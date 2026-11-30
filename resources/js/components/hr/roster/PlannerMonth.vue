@@ -28,6 +28,8 @@ const asking = ref<PlannerMonthWeek | null>(null);
 const inSentence = (label: string) => label.replace(/^Week/, 'week');
 const lastLabel = (week: PlannerMonthWeek) =>
     props.month.weeks[props.month.weeks.length - 1]?.label ?? week.label;
+// Keep "8:00 am" together so a narrow day column breaks after "to", not inside a time.
+const tight = (time: string) => time.replace(/ (am|pm)\b/gi, '\u00a0$1');
 const confirmOpen = ref(false);
 const ask = (week: PlannerMonthWeek) => {
     asking.value = week;
@@ -47,7 +49,7 @@ const confirm = () => {
         <section
             v-for="week in month.weeks"
             :key="week.start"
-            class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4"
+            class="flex min-w-0 flex-col gap-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
             :aria-labelledby="`week-${week.start}`"
             data-test="planner-month-week"
         >
@@ -100,16 +102,8 @@ const confirm = () => {
             >
                 No shifts.
             </p>
-            <p
-                v-if="week.rows.length > 0"
-                class="text-xs text-muted-foreground lg:hidden"
-            >
-                Scroll sideways for the rest of the week.
-            </p>
-            <div v-if="week.rows.length > 0" class="relative overflow-x-auto">
-                <table
-                    class="w-full min-w-[60rem] table-fixed border-collapse text-sm"
-                >
+            <div v-if="week.rows.length > 0" class="hidden lg:block">
+                <table class="w-full table-fixed border-collapse text-sm">
                     <caption class="sr-only">
                         Shifts in the
                         {{
@@ -118,10 +112,7 @@ const confirm = () => {
                     </caption>
                     <thead>
                         <tr class="border-b text-left text-xs">
-                            <th
-                                scope="col"
-                                class="sticky left-0 z-10 w-32 bg-card py-2 pr-3 font-medium lg:w-44"
-                            >
+                            <th scope="col" class="w-44 py-2 pr-3 font-medium">
                                 Staff
                             </th>
                             <th
@@ -143,10 +134,7 @@ const confirm = () => {
                             :key="row.staffUserId"
                             class="border-b align-top last:border-b-0"
                         >
-                            <th
-                                scope="row"
-                                class="sticky left-0 z-10 bg-card py-2 pr-3 text-left"
-                            >
+                            <th scope="row" class="py-2 pr-3 text-left">
                                 <span class="block font-medium">{{
                                     row.name
                                 }}</span>
@@ -168,9 +156,7 @@ const confirm = () => {
                                     v-for="(cell, j) in cells"
                                     :key="j"
                                     class="flex flex-wrap items-center gap-x-1 tabular-nums"
-                                    ><span class="whitespace-nowrap">{{
-                                        cell.time
-                                    }}</span
+                                    ><span>{{ tight(cell.time) }}</span
                                     ><template v-if="cell.station">
                                         <span
                                             class="rounded border px-1 text-xs text-muted-foreground"
@@ -191,6 +177,59 @@ const confirm = () => {
                     </tbody>
                 </table>
             </div>
+            <!-- Below 1024 px: one card per person, only the days with a shift, so nothing scrolls sideways (TABLE-RULE). -->
+            <ul
+                v-if="week.rows.length > 0"
+                class="flex flex-col gap-2 lg:hidden"
+                data-test="planner-month-cards"
+            >
+                <li
+                    v-for="row in week.rows"
+                    :key="row.staffUserId"
+                    class="rounded-[18px] bg-background p-3 text-sm"
+                >
+                    <p class="font-medium">
+                        {{ row.name
+                        }}<span
+                            v-if="row.role"
+                            class="ml-2 text-xs font-normal text-muted-foreground"
+                            >{{ row.role }}</span
+                        >
+                    </p>
+                    <dl class="mt-1 flex flex-col gap-1">
+                        <template v-for="(cells, i) in row.days" :key="i">
+                            <div
+                                v-if="cells.length > 0"
+                                class="flex flex-wrap items-baseline gap-x-3"
+                            >
+                                <dt class="w-24 text-xs text-muted-foreground">
+                                    {{ week.days[i]?.label }}
+                                </dt>
+                                <dd class="min-w-0 tabular-nums">
+                                    <span
+                                        v-for="(cell, j) in cells"
+                                        :key="j"
+                                        class="mr-2 inline-flex flex-wrap items-center gap-x-1"
+                                        ><span>{{ tight(cell.time) }}</span
+                                        ><span
+                                            v-if="cell.station"
+                                            class="rounded border px-1 text-xs text-muted-foreground"
+                                            >{{
+                                                cell.stationLabel ??
+                                                cell.station
+                                            }}</span
+                                        ><span
+                                            v-if="cell.onCall"
+                                            class="text-xs text-muted-foreground"
+                                            >On call</span
+                                        ></span
+                                    >
+                                </dd>
+                            </div>
+                        </template>
+                    </dl>
+                </li>
+            </ul>
         </section>
 
         <OperationalConfirmDialog
