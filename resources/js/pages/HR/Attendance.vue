@@ -27,7 +27,6 @@ import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -39,7 +38,6 @@ import {
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useAttendancePage } from '@/composables/hr/useAttendancePage';
 import type {
@@ -145,7 +143,6 @@ const {
     tabs,
     reviewQuery,
     visit,
-    tabFade,
     selectTab,
     aboutPhotos,
     reviewHasOthersPhotos,
@@ -182,24 +179,44 @@ const {
 
 <template>
     <Head title="Attendance" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
-        <PageHeader
-            eyebrow="KPOne HR"
-            title="Attendance"
-            description="Clock in and out on your own account. Someone else approves each correction."
-        />
-
+    <header
+        class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 text-[14px] leading-[1.45] backdrop-blur max-sm:px-4"
+        data-test="hr-attendance"
+    >
+        <div class="text-[13px] text-muted-foreground">HR</div>
+        <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+        <h1 class="text-[13px] font-semibold">Attendance</h1>
+        <!-- The pills wrap, so nothing scrolls sideways; the strip is found by its tablist role. -->
         <div v-if="tabs.length > 1" ref="tabStrip" class="min-w-0">
-            <OperationalTabs
-                :model-value="attendance.tab"
-                :tabs="tabs"
-                label="Attendance sections"
-                class="min-w-0 max-sm:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-                :style="tabFade"
-                @update:model-value="selectTab"
-            />
+            <div
+                role="tablist"
+                aria-label="Attendance sections"
+                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px]"
+            >
+                <button
+                    v-for="t in tabs"
+                    :key="t.value"
+                    type="button"
+                    role="tab"
+                    :aria-selected="attendance.tab === t.value"
+                    :class="[
+                        'inline-flex min-h-8 items-center rounded-full px-3 text-[12.5px] max-lg:min-h-11',
+                        attendance.tab === t.value
+                            ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1)]'
+                            : 'font-medium text-muted-foreground',
+                    ]"
+                    @click="selectTab(t.value)"
+                >
+                    {{ t.label }}
+                </button>
+            </div>
         </div>
-
+        <span class="ml-auto text-[12.5px] text-[#86868b]"
+            >Clock in and out on your own account. Someone else approves each
+            correction.</span
+        >
+    </header>
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <p aria-live="polite" class="sr-only" data-test="clock-announcer">
             {{ announcement }}
         </p>
