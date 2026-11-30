@@ -307,6 +307,47 @@ const GROUPS: Record<string, Group[]> = {
             cols: [['Refunded after completion (MYR)']],
         },
     ],
+    '/reports/stock-movement': [
+        { head: 'Item', kind: 'id', cols: [['Item'], ['SKU']] },
+        { head: 'Stock unit', kind: 'one', cols: [['Stock unit']] },
+        {
+            head: 'Opening quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Opening quantity']],
+        },
+        {
+            head: 'Received quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Received quantity']],
+        },
+        {
+            head: 'Dispensed quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Dispensed quantity']],
+        },
+        {
+            head: 'Adjusted quantity (net)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Adjusted quantity (net)']],
+        },
+        {
+            head: 'Transferred quantity (net)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Transferred quantity (net)']],
+        },
+        {
+            head: 'Closing quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Closing quantity']],
+        },
+        { head: 'Reconciles', kind: 'one', cols: [['Reconciles']] },
+    ],
     '/reports/daily-summary': [
         { head: 'Date', kind: 'one', cols: [['Local date']] },
         {
