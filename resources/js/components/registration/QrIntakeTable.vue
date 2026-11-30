@@ -157,10 +157,10 @@ const tiles = computed(() => [
                             <th class="w-[19%] px-3 py-2">Patient</th>
                             <th class="w-[15%] px-3 py-2">Submitted</th>
                             <th class="w-[16%] px-3 py-2">Purpose</th>
-                            <th class="w-[24%] px-3 py-2">Visit Reason</th>
+                            <th class="w-[21%] px-3 py-2">Visit Reason</th>
                             <th class="w-[10%] px-3 py-2">Duration</th>
                             <th class="w-[9%] px-3 py-2">Status</th>
-                            <th class="w-[7%] px-3 py-2 text-right">Action</th>
+                            <th class="w-[10%] px-3 py-2 text-right">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -223,7 +223,7 @@ const tiles = computed(() => [
                                         v-if="item.canVerify"
                                         as-child
                                         size="sm"
-                                        class="h-[30px] min-w-[96px] rounded-full"
+                                        class="h-[30px] min-w-[84px] rounded-full"
                                     >
                                         <Link
                                             :href="`/registration-review/${item.publicId}`"

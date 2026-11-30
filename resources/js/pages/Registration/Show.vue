@@ -113,7 +113,9 @@ const dispensaryStatusLabel: Record<string, string> = {
             <span class="text-[13px] text-muted-foreground"
                 >Front desk · Registration · {{ visit.visitNumber }}</span
             >
-            <div class="ml-auto flex flex-wrap items-center gap-2">
+            <div
+                class="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto"
+            >
                 <Button
                     v-if="visit.can.triage"
                     variant="outline"
@@ -163,7 +165,11 @@ const dispensaryStatusLabel: Record<string, string> = {
                     </p>
                     <StatusBadge :status="visit.status" /><span
                         v-if="visit.priority === 'urgent'"
-                        class="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-destructive"
+                        class="inline-flex min-h-5 items-center rounded-lg bg-white px-2 py-0.5 text-[12.5px] font-semibold whitespace-nowrap text-destructive"
+                        ><span
+                            class="mr-1.5 size-1.5 rounded-full bg-current"
+                            aria-hidden="true"
+                        ></span
                         >Urgent</span
                     >
                 </div>
