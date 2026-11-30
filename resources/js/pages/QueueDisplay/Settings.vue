@@ -5,6 +5,7 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { StatusBadge } from '@/components/ui/status';
+import { formatDateTime } from '@/lib/presentation';
 import type { DisplaySettings } from '@/lib/queue-display';
 
 type RoomKind = 'consultation' | 'dispensary' | 'treatment';
@@ -209,7 +210,7 @@ const removePoster = (posterId: string) => {
                 data-testid="tv-version-line"
                 >Version {{ settings.lockVersion
                 }}<template v-if="settingsSaved?.savedAt">
-                    · saved {{ settingsSaved.savedAt
+                    · saved {{ formatDateTime(settingsSaved.savedAt)
                     }}<template v-if="settingsSaved.savedBy">
                         by {{ settingsSaved.savedBy }}</template
                     ></template
@@ -653,7 +654,7 @@ const removePoster = (posterId: string) => {
                         data-testid="settings-saved"
                     >
                         <template v-if="settingsSaved?.savedAt"
-                            >{{ settingsSaved.savedAt
+                            >{{ formatDateTime(settingsSaved.savedAt)
                             }}<span
                                 v-if="settingsSaved.savedBy"
                                 class="block text-[12.5px] font-normal text-muted-foreground"
