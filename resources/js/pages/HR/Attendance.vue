@@ -183,7 +183,7 @@ const {
         class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 text-[14px] leading-[1.45] backdrop-blur max-sm:px-4"
         data-test="hr-attendance"
     >
-        <div class="text-[13px] text-muted-foreground">HR</div>
+        <div class="text-[13px] text-muted-foreground">Human Capital</div>
         <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
         <h1 class="text-[13px] font-semibold">Attendance</h1>
         <!-- The pills wrap, so nothing scrolls sideways; the strip is found by its tablist role. -->
