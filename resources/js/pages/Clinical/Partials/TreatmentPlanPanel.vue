@@ -1312,6 +1312,7 @@ defineExpose({
                 <Button
                     v-if="plan.canCompleteConsultation"
                     type="button"
+                    variant="outline"
                     @click="emit('request-complete')"
                     >Complete Consultation</Button
                 >

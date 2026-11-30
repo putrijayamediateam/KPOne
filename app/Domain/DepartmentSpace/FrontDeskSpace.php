@@ -76,10 +76,12 @@ final class FrontDeskSpace
             'queueNumber' => $r['queueNumber'],
             'patient' => SpaceDisplay::shortName((string) $r['patientName']),
             'minutes' => (int) $r['durationMinutes'],
+            // CL3 CA home: the doctor the Registration board already prints on the row (null = any doctor).
+            'doctor' => isset($r['doctorName']) ? (string) $r['doctorName'] : null,
             'href' => route('visits.show', ['visit' => $r['visitNumber']], absolute: false),
             'notReady' => is_array($r['callHold'] ?? null) && ($r['callHold']['active'] ?? false) ? (string) ($r['callHold']['reason'] ?? 'Not ready') : null,
         ], $data);
-        $rows = array_map(fn (array $r): array => array_diff_key($r, ['notReady' => 1]), array_slice($all, 0, self::LIST_LIMIT));
+        $rows = array_map(fn (array $r): array => array_diff_key($r, ['notReady' => 1, 'doctor' => 1]), array_slice($all, 0, self::LIST_LIMIT));
         /** @var array<string, int> $counts */
         $counts = $first['tabCounts'];
 
