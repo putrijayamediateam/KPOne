@@ -263,6 +263,9 @@ const waitTone = computed(() =>
           ? '#ff9f0a'
           : '#34c759',
 );
+// A part the server sends as null is a board this person may not open: the tile stays (same layout) but shows a dash, never a 0 or a link.
+const NA = '–';
+const NA_TEXT = 'not open to you';
 const tiles = computed(() => {
     const w = n.value?.waiting;
     const d = n.value?.withDoctor;
@@ -273,55 +276,59 @@ const tiles = computed(() => {
     return [
         {
             k: 'Waiting',
-            v: w?.count ?? 0,
-            sub:
-                w && w.count > 0
-                    ? `average ${w.averageMinutes ?? 0} min · longest ${w.longestMinutes ?? 0} min`
-                    : 'nobody waiting',
+            v: w ? w.count : NA,
+            sub: !w
+                ? NA_TEXT
+                : w.count > 0
+                  ? `average ${w.averageMinutes ?? 0} min · longest ${w.longestMinutes ?? 0} min`
+                  : 'nobody waiting',
             dot: waitTone.value,
             pulse: true,
             warn: longest.value >= 30,
-            href: n.value?.boardHref ?? null,
+            href: w ? (n.value?.boardHref ?? null) : null,
         },
         {
             k: 'With a doctor',
-            v: d?.count ?? 0,
-            sub: d?.doctors.length
-                ? d.doctors.join(' · ')
-                : 'no doctor serving',
+            v: d ? d.count : NA,
+            sub: !d
+                ? NA_TEXT
+                : d.doctors.length
+                  ? d.doctors.join(' · ')
+                  : 'no doctor serving',
             dot: '#007aff',
             pulse: false,
             warn: false,
-            href: '/queue',
+            href: d ? '/queue' : null,
         },
         {
             k: 'In treatment',
-            v: t?.count ?? 0,
-            sub: t?.first ?? 'no treatment running',
+            v: t ? t.count : NA,
+            sub: !t ? NA_TEXT : (t.first ?? 'no treatment running'),
             dot: '#5ac8fa',
             pulse: true,
             warn: false,
-            href: '/queue',
+            href: t ? '/queue' : null,
         },
         {
             k: 'Dispensary',
-            v: ds?.count ?? 0,
-            sub: `${ds?.inProgress ?? 0} being prepared`,
+            v: ds ? ds.count : NA,
+            sub: ds ? `${ds.inProgress} being prepared` : NA_TEXT,
             dot: '#af52de',
             pulse: false,
             warn: false,
-            href: '/dispensary',
+            href: ds ? '/dispensary' : null,
         },
         {
             k: 'To pay',
-            v: p?.count ?? 0,
-            sub: 'on the Billing tab',
+            v: p ? p.count : NA,
+            sub: p ? 'on the Billing tab' : NA_TEXT,
             dot: '#34c759',
             pulse: false,
             warn: false,
-            href: n.value?.boardHref
-                ? `${n.value.boardHref}?tab=billing`
-                : null,
+            href:
+                p && n.value?.boardHref
+                    ? `${n.value.boardHref}?tab=billing`
+                    : null,
         },
     ];
 });
@@ -729,18 +736,6 @@ const leaveRows = computed(() =>
                             <span class="kpca-row-sub">{{ r.sub }}</span>
                         </span>
                         <Link :href="r.href" class="kpca-act">{{ r.btn }}</Link>
-                        <span class="kpca-chk" aria-hidden="true">
-                            <svg viewBox="0 0 16 16" width="13" height="13">
-                                <path
-                                    d="M3.5 8.5l3 3 6-7"
-                                    fill="none"
-                                    stroke="#86868b"
-                                    stroke-width="2"
-                                    stroke-linecap="round"
-                                    stroke-linejoin="round"
-                                />
-                            </svg>
-                        </span>
                     </div>
                 </div>
                 <p v-if="!nextRows.length" class="kpca-empty">
@@ -1453,17 +1448,6 @@ const leaveRows = computed(() =>
     white-space: nowrap;
     background: var(--accent);
     color: #ffffff;
-}
-.kpca-chk {
-    flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: var(--card);
-    box-shadow: inset 0 0 0 1.5px #d2d2d7;
 }
 .kpca-side {
     display: flex;

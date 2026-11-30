@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { ChevronRight } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
@@ -151,14 +150,126 @@ const label = ref('');
 const endpoint = ref('');
 const operation = ref<'request' | SupplierReturnAction>('request');
 const history = ref<ReturnRow | null>(null);
-// CL3 (demo layout): each return is one list row; its next step (Approve, Dispatch or Record credit note, each by its own
-// server flag) sits on the row, and the chevron opens Reject, Cancel, History and the details.
-const openRows = ref<Record<number, boolean>>({});
-const toggleRow = (id: number) => {
-    openRows.value = { ...openRows.value, [id]: !openRows.value[id] };
+// Port (demo SupplierReturns): the list picks the return shown in the middle card (open, done or all on this page).
+const selectedReturnId = ref<number | null>(null);
+const returnTab = ref<'open' | 'done' | 'all'>('open');
+const returnTabs = [
+    { value: 'open', label: 'Open' },
+    { value: 'done', label: 'Done' },
+    { value: 'all', label: 'All' },
+] as const;
+const doneStates = ['rejected', 'cancelled', 'credited'];
+const isOpenReturn = (row: ReturnRow) => !doneStates.includes(row.state);
+const openCount = computed(
+    () => props.returns.returns.rows.filter(isOpenReturn).length,
+);
+const listedReturns = computed(() =>
+    props.returns.returns.rows.filter((row) =>
+        returnTab.value === 'all'
+            ? true
+            : returnTab.value === 'open'
+              ? isOpenReturn(row)
+              : !isOpenReturn(row),
+    ),
+);
+const currentReturn = computed(
+    () =>
+        listedReturns.value.find((row) => row.id === selectedReturnId.value) ??
+        listedReturns.value[0] ??
+        null,
+);
+// Counts over the returns on this page.
+const returnsStrip = computed(() => {
+    const rows = props.returns.returns.rows;
+
+    return [
+        {
+            value: rows.filter((row) => row.canDispatch).length,
+            label: 'ready to dispatch',
+        },
+        {
+            value: rows.filter((row) => row.state === 'awaiting_approval')
+                .length,
+            label: 'waiting for approval',
+        },
+        {
+            value: rows.filter((row) => row.canCredit).length,
+            label: 'credit note to record',
+        },
+        { value: props.returns.returns.total, label: 'returns in total' },
+    ];
+});
+// Steps: Requested, Approved, Dispatch, Credit note reference, each Done, Now or Later from the return's state.
+const returnSteps = (row: ReturnRow) => {
+    const order = ['awaiting_approval', 'approved', 'dispatched', 'credited'];
+    const at = order.indexOf(row.state);
+    const entry = (action: string) =>
+        row.history.find((step) => step.action === action);
+    const detail = (action: string, fallback: string) => {
+        const step = entry(action);
+
+        return step
+            ? [
+                  step.actor_name ?? 'Staff member',
+                  step.at_local ?? step.created_at,
+                  step.reference ? `ref ${step.reference}` : null,
+                  step.credit_amount_sen !== null
+                      ? `credit RM ${(step.credit_amount_sen / 100).toFixed(2)}`
+                      : null,
+              ]
+                  .filter(Boolean)
+                  .join(' · ')
+            : fallback;
+    };
+    const closed = row.state === 'rejected' || row.state === 'cancelled';
+    const status = (index: number): 'Done' | 'Now' | 'Later' =>
+        closed
+            ? index === 0
+                ? 'Done'
+                : 'Later'
+            : index < at + 1 && index <= at
+              ? 'Done'
+              : index === at + 1
+                ? 'Now'
+                : 'Later';
+
+    return [
+        {
+            label: 'Requested',
+            detail: detail('requested', '—'),
+            status: status(0),
+        },
+        {
+            label: closed
+                ? (supplierReturnStateLabels[row.state] ?? 'Closed')
+                : 'Approved',
+            detail: detail(
+                closed ? row.state : 'approved',
+                'Finance Officer or Director',
+            ),
+            status: status(1),
+        },
+        {
+            label: 'Dispatch',
+            detail: detail('dispatched', 'CA Supervisor'),
+            status: status(2),
+        },
+        {
+            label: 'Credit note reference',
+            detail: detail('credit_recorded', 'Finance Officer or Director'),
+            status: status(3),
+        },
+    ];
 };
-const rowGrid =
-    'grid grid-cols-[32px_minmax(0,1fr)] items-center gap-x-3.5 sm:grid-cols-[32px_minmax(170px,1.5fr)_minmax(150px,1.2fr)_minmax(130px,1fr)_minmax(120px,1fr)_180px]';
+const returnFacts = (row: ReturnRow): [string, string][] => [
+    ['Supplier', row.supplier],
+    ['Delivery', row.delivery_reference],
+    ['Lot', `${row.batch_number} · exp ${formatDate(row.expiry_date)}`],
+    ['Location', row.location],
+    ['Quantity', `${row.quantity} ${row.base_unit}`],
+    ['Reason', supplierReturnReasonLabels[row.reason] ?? row.reason],
+    ['Supplier reference', row.supplier_reference ?? '—'],
+];
 const isGroup = ref(false);
 const activeGroup = ref<GroupRow | null>(null);
 const groupTitle = (action: SupplierReturnAction, lots: number): string =>
@@ -432,37 +543,337 @@ watch(
             title="Supplier returns"
             :description="returns.branchName"
         />
-        <p class="text-sm text-muted-foreground">
+        <form
+            class="flex flex-wrap gap-2"
+            role="search"
+            @submit.prevent="search()"
+        >
+            <label class="sr-only" for="returns-search"
+                >Search SKU, batch, supplier, return or delivery
+                reference</label
+            >
+            <input
+                id="returns-search"
+                v-model="q"
+                maxlength="100"
+                type="search"
+                placeholder="Search SKU, batch, supplier or reference"
+                class="min-h-11 min-w-0 flex-1 rounded-[14px] border-0 bg-muted px-3.5 text-foreground placeholder:text-muted-foreground sm:w-80 sm:flex-none lg:min-h-9"
+            />
+            <button
+                type="submit"
+                class="inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-4 text-sm font-medium hover:bg-muted/70 focus-visible:outline-2 focus-visible:outline-offset-2 lg:min-h-9"
+            >
+                Search
+            </button>
+        </form>
+
+        <!-- Port (demo SupplierReturns): count strip, then list | selected return | Steps and Credit note. -->
+        <div class="flex flex-wrap gap-2.5" data-testid="returns-strip">
+            <div
+                v-for="chip in returnsStrip"
+                :key="chip.label"
+                class="flex flex-1 basis-[150px] items-baseline gap-2 rounded-[14px] border bg-card px-4 py-2.5 shadow-card"
+            >
+                <span class="text-lg font-semibold tabular-nums">{{
+                    chip.value
+                }}</span>
+                <span class="text-[12.5px] text-muted-foreground">{{
+                    chip.label
+                }}</span>
+            </div>
+        </div>
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <aside
+                class="flex w-full min-w-0 flex-col gap-1 rounded-[14px] border bg-card p-3 shadow-card lg:w-[290px] lg:shrink-0"
+                aria-labelledby="returns-heading"
+            >
+                <div class="mx-2 mt-1 mb-1.5 flex items-baseline gap-2">
+                    <h2 id="returns-heading" class="text-[17px] font-semibold">
+                        Supplier returns
+                    </h2>
+                    <span class="ml-auto text-xs text-muted-foreground">{{
+                        returns.branchName
+                    }}</span>
+                </div>
+                <div
+                    role="tablist"
+                    aria-label="Return status"
+                    class="mb-2 flex gap-1 rounded-full bg-muted p-1"
+                >
+                    <button
+                        v-for="tab in returnTabs"
+                        :key="tab.value"
+                        type="button"
+                        role="tab"
+                        class="min-h-11 flex-1 cursor-pointer rounded-full px-2 text-[13px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                        :class="
+                            returnTab === tab.value
+                                ? 'bg-card font-semibold text-foreground shadow-card'
+                                : 'text-foreground'
+                        "
+                        :aria-selected="returnTab === tab.value"
+                        @click="returnTab = tab.value"
+                    >
+                        {{ tab.label }}
+                        <template v-if="tab.value === 'open'">
+                            · {{ openCount }}</template
+                        >
+                    </button>
+                </div>
+                <p
+                    v-if="returns.returns.rows.length === 0"
+                    class="mx-2 my-1.5 text-muted-foreground"
+                >
+                    No supplier returns yet.
+                </p>
+                <p
+                    v-else-if="listedReturns.length === 0"
+                    class="mx-2 my-1.5 text-muted-foreground"
+                >
+                    Nothing in this view.
+                </p>
+                <button
+                    v-for="row in listedReturns"
+                    :key="row.id"
+                    type="button"
+                    class="flex min-h-11 w-full cursor-pointer flex-col items-start gap-1 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    :class="
+                        currentReturn?.id === row.id
+                            ? 'bg-muted shadow-[inset_3px_0_0_var(--accent-blue)]'
+                            : ''
+                    "
+                    :aria-pressed="currentReturn?.id === row.id"
+                    :data-testid="`return-${row.id}`"
+                    @click="selectedReturnId = row.id"
+                >
+                    <span class="w-full min-w-0">
+                        <span class="block font-medium break-words"
+                            >{{ row.return_number }} · {{ row.sku_code }}</span
+                        >
+                        <span class="text-xs text-muted-foreground"
+                            >{{ row.quantity }} {{ row.base_unit }} ·
+                            {{
+                                supplierReturnReasonLabels[row.reason] ??
+                                row.reason
+                            }}
+                            · {{ row.supplier }}</span
+                        >
+                    </span>
+                    <span
+                        class="w-fit rounded-full bg-muted px-2 py-0.5 text-xs font-medium"
+                        >{{
+                            supplierReturnStateLabels[row.state] ?? row.state
+                        }}</span
+                    >
+                </button>
+                <div
+                    v-if="returns.returns.lastPage > 1"
+                    class="mt-1 flex flex-wrap items-center gap-2 px-1"
+                >
+                    <button
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        :disabled="returns.returns.page <= 1"
+                        @click="
+                            search(returns.returns.page - 1, returns.lots.page)
+                        "
+                    >
+                        Previous
+                    </button>
+                    <span class="self-center text-xs"
+                        >Page {{ returns.returns.page }} of
+                        {{ returns.returns.lastPage }}</span
+                    >
+                    <button
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+                        :disabled="
+                            returns.returns.page >= returns.returns.lastPage
+                        "
+                        @click="
+                            search(returns.returns.page + 1, returns.lots.page)
+                        "
+                    >
+                        Next
+                    </button>
+                </div>
+            </aside>
+
+            <section
+                class="flex min-w-0 flex-1 flex-col gap-3 rounded-[14px] border bg-card p-4 shadow-card"
+                aria-label="Selected return"
+            >
+                <template v-if="currentReturn">
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h2 class="text-[17px] font-semibold">
+                            {{ currentReturn.return_number }} ·
+                            {{ currentReturn.sku_code }}
+                        </h2>
+                        <span
+                            class="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold"
+                            >{{
+                                supplierReturnStateLabels[
+                                    currentReturn.state
+                                ] ?? currentReturn.state
+                            }}</span
+                        >
+                    </div>
+                    <dl
+                        class="grid gap-x-6 sm:grid-cols-2"
+                        data-testid="return-facts"
+                    >
+                        <div
+                            v-for="fact in returnFacts(currentReturn)"
+                            :key="fact[0]"
+                            class="flex items-baseline justify-between gap-3 border-b py-2.5 text-[14px]"
+                        >
+                            <dt class="text-muted-foreground">{{ fact[0] }}</dt>
+                            <dd class="text-right font-medium">
+                                {{ fact[1] }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p
+                        v-if="
+                            currentReturn.state === 'awaiting_approval' &&
+                            currentReturn.requestedByYou
+                        "
+                        class="text-[12.5px] text-muted-foreground"
+                    >
+                        You requested this return, so a Finance Officer or
+                        Director must approve it.
+                    </p>
+                    <div class="flex flex-wrap gap-2">
+                        <Button
+                            v-if="currentReturn.canDecide"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            @click="showAction(currentReturn, 'approved')"
+                            >Approve</Button
+                        >
+                        <Button
+                            v-if="currentReturn.canDispatch"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            @click="showAction(currentReturn, 'dispatched')"
+                            >Dispatch to supplier</Button
+                        >
+                        <Button
+                            v-if="currentReturn.canCredit"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            @click="
+                                showAction(currentReturn, 'credit_recorded')
+                            "
+                            >Record credit note</Button
+                        >
+                        <button
+                            v-if="currentReturn.canDecide"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+                            @click="showAction(currentReturn, 'rejected')"
+                        >
+                            Reject
+                        </button>
+                        <button
+                            v-if="currentReturn.canCancel"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2"
+                            @click="showAction(currentReturn, 'cancelled')"
+                        >
+                            Cancel
+                        </button>
+                    </div>
+                </template>
+                <p v-else class="text-muted-foreground">
+                    No return is selected.
+                </p>
+            </section>
+
+            <aside
+                class="flex w-full min-w-0 flex-col gap-4 lg:w-[300px] lg:shrink-0"
+            >
+                <section
+                    class="flex flex-col gap-2.5 rounded-[14px] border bg-card p-4 shadow-card"
+                >
+                    <h2 class="text-base font-semibold">Steps</h2>
+                    <ol
+                        v-if="currentReturn"
+                        class="space-y-3"
+                        aria-label="Steps"
+                        data-testid="return-steps"
+                    >
+                        <li
+                            v-for="(step, index) in returnSteps(currentReturn)"
+                            :key="step.label"
+                            class="flex items-start gap-2.5"
+                        >
+                            <span
+                                class="flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
+                                aria-hidden="true"
+                                >{{ index + 1 }}</span
+                            >
+                            <span class="min-w-0 flex-1 text-[12.5px]">
+                                <span class="block text-[14px] font-medium">{{
+                                    step.label
+                                }}</span>
+                                <span class="text-muted-foreground">{{
+                                    step.detail
+                                }}</span>
+                            </span>
+                            <span
+                                class="shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold"
+                                :class="
+                                    step.status === 'Done'
+                                        ? 'bg-success-wash text-success'
+                                        : step.status === 'Now'
+                                          ? 'bg-warning-wash text-warning'
+                                          : 'bg-muted text-muted-foreground'
+                                "
+                                >{{ step.status }}</span
+                            >
+                        </li>
+                    </ol>
+                    <p v-else class="text-[12.5px] text-muted-foreground">
+                        No steps yet.
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        The approver is never the person who asked. You may
+                        cancel your own request until it is dispatched.
+                    </p>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                >
+                    <h2 class="text-base font-semibold">Credit note</h2>
+                    <p class="rounded-xl bg-card-quiet p-3 text-[12.5px]">
+                        After dispatch, a Finance Officer or Director records
+                        the supplier's credit-note reference and, if wanted, its
+                        RM amount. It is a reference only: no payment or refund
+                        happens in KPOne.
+                    </p>
+                </section>
+            </aside>
+        </div>
+
+        <p class="text-[12.5px] text-muted-foreground">
             A CA Supervisor requests a return from a verified delivery. A
             Finance Officer or Director who did not request it approves or
             rejects it. Stock leaves this branch only when the approved return
             is dispatched, and a credit note is recorded as a reference only:
             KPOne moves no money and restocks nothing automatically.
         </p>
-        <ScanInput
-            context="search"
-            refocus-key="supplier-returns"
-            @found="scanned"
-        />
-        <form
-            class="flex flex-wrap items-end gap-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
-            @submit.prevent="search()"
+        <details
+            class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
+            data-testid="scan-bar"
         >
-            <label
-                class="min-w-[min(100%,18rem)] flex-1 basis-72 text-[13px] font-medium"
-                >Search SKU, batch, supplier, return or delivery reference<input
-                    v-model="q"
-                    maxlength="100"
-                    type="search"
-                    class="mt-1 min-h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
-            /></label>
-            <button
-                type="submit"
-                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+            <summary
+                class="min-h-11 cursor-pointer text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
-                Search
-            </button>
-        </form>
+                Scan a barcode to search
+            </summary>
+            <div class="pt-2 pb-2">
+                <ScanInput
+                    context="search"
+                    refocus-key="supplier-returns"
+                    @found="scanned"
+                />
+            </div>
+        </details>
 
         <section
             v-if="returns.groups.total > 0"
@@ -638,227 +1049,6 @@ watch(
                             returns.groups.page + 1,
                         )
                     "
-                >
-                    Next
-                </button>
-            </div>
-        </section>
-
-        <section
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
-            aria-labelledby="returns-heading"
-        >
-            <h2 id="returns-heading" class="text-[15px] font-semibold">
-                Returns ({{ returns.returns.total }})
-            </h2>
-            <p
-                v-if="returns.returns.rows.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                No supplier returns yet.
-            </p>
-            <ul
-                v-if="returns.returns.rows.length > 0"
-                class="divide-y overflow-hidden rounded-[14px] border bg-card"
-                aria-label="Supplier returns"
-            >
-                <li
-                    class="hidden border-b px-4 py-2.5 text-[11.5px] font-medium text-muted-foreground sm:grid"
-                    :class="rowGrid"
-                    aria-hidden="true"
-                >
-                    <span></span><span>Return</span
-                    ><span>Quantity · reason</span><span>Supplier</span
-                    ><span>Status</span><span></span>
-                </li>
-                <li
-                    v-for="row in returns.returns.rows"
-                    :key="row.id"
-                    class="min-h-[50px] gap-y-1.5 px-3 py-1.5 sm:px-4"
-                    :class="rowGrid"
-                    :data-testid="`return-${row.id}`"
-                >
-                    <button
-                        type="button"
-                        class="flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:size-11"
-                        :aria-expanded="openRows[row.id] === true"
-                        :aria-label="`${openRows[row.id] ? 'Hide' : 'Show'} details for ${row.return_number}`"
-                        @click="toggleRow(row.id)"
-                    >
-                        <ChevronRight
-                            class="size-4 transition-transform"
-                            :class="openRows[row.id] ? 'rotate-90' : ''"
-                            aria-hidden="true"
-                        />
-                    </button>
-                    <div class="min-w-0">
-                        <p class="font-mono text-sm">{{ row.return_number }}</p>
-                        <p
-                            class="text-[12.5px] break-words text-muted-foreground"
-                        >
-                            {{ row.sku_code }} · batch
-                            {{ unbroken(row.batch_number) }}
-                        </p>
-                    </div>
-                    <p class="hidden min-w-0 text-[13px] sm:block">
-                        {{ row.quantity }} {{ row.base_unit }}
-                        <span
-                            class="block text-[12.5px] text-muted-foreground"
-                            >{{
-                                supplierReturnReasonLabels[row.reason] ??
-                                row.reason
-                            }}</span
-                        >
-                    </p>
-                    <p class="hidden min-w-0 text-[13px] break-words sm:block">
-                        {{ row.supplier }}
-                    </p>
-                    <span
-                        class="w-fit rounded-full bg-muted px-2 py-0.5 text-xs font-medium max-sm:col-start-2"
-                        >{{
-                            supplierReturnStateLabels[row.state] ?? row.state
-                        }}</span
-                    >
-                    <div
-                        class="flex justify-end max-sm:col-start-2 max-sm:justify-start"
-                    >
-                        <Button
-                            v-if="row.canDecide"
-                            class="min-h-11 lg:min-h-9"
-                            @click="showAction(row, 'approved')"
-                            >Approve</Button
-                        >
-                        <Button
-                            v-if="row.canDispatch"
-                            class="min-h-11 lg:min-h-9"
-                            @click="showAction(row, 'dispatched')"
-                            >Dispatch to supplier</Button
-                        >
-                        <Button
-                            v-if="row.canCredit"
-                            class="min-h-11 lg:min-h-9"
-                            @click="showAction(row, 'credit_recorded')"
-                            >Record credit note</Button
-                        >
-                    </div>
-                    <p
-                        v-show="openRows[row.id]"
-                        class="col-span-full text-sm sm:pl-[46px]"
-                    >
-                        {{ row.quantity }} {{ row.base_unit }} ·
-                        {{ row.sku_code }} · batch
-                        {{ row.batch_number }} (expires
-                        <span class="whitespace-nowrap">{{
-                            formatDate(row.expiry_date)
-                        }}</span
-                        >) · {{ row.location }}
-                    </p>
-                    <p
-                        v-show="openRows[row.id]"
-                        class="col-span-full text-sm text-muted-foreground sm:pl-[46px]"
-                    >
-                        {{ row.supplier }} · delivery
-                        {{ row.delivery_reference }} ·
-                        {{
-                            supplierReturnReasonLabels[row.reason] ?? row.reason
-                        }}
-                        <span v-if="row.supplier_reference">
-                            · supplier ref {{ row.supplier_reference }}</span
-                        >
-                    </p>
-                    <p
-                        v-show="openRows[row.id]"
-                        v-if="
-                            row.state === 'awaiting_approval' &&
-                            row.requestedByYou
-                        "
-                        class="col-span-full text-[12.5px] text-muted-foreground sm:pl-[46px]"
-                    >
-                        You requested this return, so a Finance Officer or
-                        Director must approve it.
-                    </p>
-                    <div
-                        v-show="openRows[row.id]"
-                        class="col-span-full flex flex-wrap gap-2 sm:pl-[46px]"
-                    >
-                        <button
-                            v-if="row.canDecide"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                            @click="showAction(row, 'rejected')"
-                        >
-                            Reject
-                        </button>
-                        <button
-                            v-if="row.canCancel"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                            @click="showAction(row, 'cancelled')"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                            @click="
-                                history = history?.id === row.id ? null : row
-                            "
-                        >
-                            {{
-                                history?.id === row.id
-                                    ? 'Hide history'
-                                    : 'History'
-                            }}
-                        </button>
-                    </div>
-                    <ol
-                        v-if="openRows[row.id] && history?.id === row.id"
-                        class="col-span-full space-y-1 border-l-2 pl-3 text-xs sm:ml-[46px]"
-                    >
-                        <li v-for="step in row.history" :key="step.id">
-                            {{
-                                supplierReturnHistoryLabels[step.action] ??
-                                step.action
-                            }}
-                            by {{ step.actor_name ?? 'Staff member' }} ·
-                            {{ step.at_local ?? step.created_at }}
-                            <span v-if="step.reason_code">
-                                ·
-                                {{
-                                    supplierReturnRejectLabels[
-                                        step.reason_code
-                                    ] ?? step.reason_code
-                                }}</span
-                            >
-                            <span v-if="step.reference">
-                                · ref {{ step.reference }}</span
-                            >
-                            <span v-if="step.credit_amount_sen !== null">
-                                · credit RM
-                                {{
-                                    (step.credit_amount_sen / 100).toFixed(2)
-                                }}</span
-                            >
-                        </li>
-                    </ol>
-                </li>
-            </ul>
-            <div
-                v-if="returns.returns.lastPage > 1"
-                class="flex flex-wrap gap-2"
-            >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                    :disabled="returns.returns.page <= 1"
-                    @click="search(returns.returns.page - 1, returns.lots.page)"
-                >
-                    Previous
-                </button>
-                <span class="self-center text-sm"
-                    >Page {{ returns.returns.page }} of
-                    {{ returns.returns.lastPage }}</span
-                >
-                <button
-                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                    :disabled="returns.returns.page >= returns.returns.lastPage"
-                    @click="search(returns.returns.page + 1, returns.lots.page)"
                 >
                     Next
                 </button>

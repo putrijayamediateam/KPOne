@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\DepartmentSpace;
 
+use App\Domain\DepartmentSpace\RoleHomeFrontDesk;
 use App\Domain\MyDay\MyRoutineService;
 use App\Domain\Queue\Services\QueueEntryService;
 use Illuminate\Support\Str;
@@ -68,5 +69,16 @@ final class RoleHomeFrontDeskTest extends VisitTestCase
         $ticked = $service->page($ca)['items'][0];
         $this->assertTrue($ticked['done']);
         $this->assertMatchesRegularExpression('/^\d{2}:\d{2}$/', (string) $ticked['doneAt']);
+    }
+
+    public function test_each_part_is_null_for_someone_without_that_boards_permission(): void
+    {
+        $marketing = $this->actor('marketing');
+        $this->selectBranch($marketing);
+        $block = app(RoleHomeFrontDesk::class)->for($marketing);
+        $this->assertNotNull($block);
+        foreach (['waiting', 'withDoctor', 'inTreatment', 'dispensary', 'toPay', 'toTriage', 'qr', 'boardHref'] as $part) {
+            $this->assertNull($block[$part], $part.' must be left out without its page permission');
+        }
     }
 }

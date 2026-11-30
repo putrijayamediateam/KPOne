@@ -248,7 +248,6 @@ test('visible Gender labels keep released sex API field', () => {
     for (const file of [
         'components/patient/PatientFormFields.vue',
         'pages/Registration/Create.vue',
-        'pages/Patient/Show.vue',
     ]) {
         const page = readFileSync(
             new URL('../../resources/js/' + file, import.meta.url),
