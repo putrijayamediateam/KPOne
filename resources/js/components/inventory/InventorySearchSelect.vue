@@ -324,9 +324,18 @@ onBeforeUnmount(() => clearTimeout(timer));
             <li
                 v-if="error"
                 role="alert"
-                class="px-3 py-2 text-xs text-destructive"
+                class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-destructive"
             >
-                {{ error }}
+                <span>{{ error }}</span>
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center rounded-full border border-input bg-card px-4 text-xs font-medium text-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                    data-test="picker-retry"
+                    :disabled="loading"
+                    @click="search"
+                >
+                    Try again
+                </button>
             </li>
             <li
                 v-if="loading"
