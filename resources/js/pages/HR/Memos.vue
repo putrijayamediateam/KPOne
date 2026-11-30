@@ -817,15 +817,19 @@ const tick =
                                 </button>
                             </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-2 [&>*]:min-w-0">
+                        <div class="grid gap-2 sm:grid-cols-2 [&>*]:min-w-0">
                             <div class="grid gap-1.5">
                                 <Label for="memo-until">Open until</Label>
-                                <DateField
-                                    id="memo-until"
-                                    v-model="form.openUntil"
-                                    :min="memos.options.today"
-                                    :aria-invalid="!!errors.open_until"
-                                />
+                                <div
+                                    class="max-lg:[&_button]:min-h-11 max-lg:[&_input]:min-h-11"
+                                >
+                                    <DateField
+                                        id="memo-until"
+                                        v-model="form.openUntil"
+                                        :min="memos.options.today"
+                                        :aria-invalid="!!errors.open_until"
+                                    />
+                                </div>
                                 <InputError :message="errors.open_until" />
                             </div>
                             <div class="grid gap-1.5">
