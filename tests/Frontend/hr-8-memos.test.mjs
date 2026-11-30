@@ -117,7 +117,8 @@ test('The publish form: title hint, plain text with a count, audience with a liv
     );
     assert.match(
         page,
-        /Who will see this:\s*<span[^>]*>\{\{ audienceWords \}\} \(about/,
+        // The count part is empty until the server has answered (no "checking…" text on the page).
+        /Who will see this:\s*<span[^>]*>\{\{ audienceWords \}\}\{\{ aboutWords \}\}/,
     );
     assert.match(page, /title="Publish this memo\?"/);
     assert.match(page, /A published memo cannot be edited; to correct it/);

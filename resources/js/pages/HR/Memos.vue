@@ -43,6 +43,7 @@ const {
     replaceOptions,
     audienceWords,
     peopleWords,
+    peopleKnown,
     confirmPublish,
     sendForm,
     withdrawing,
@@ -78,6 +79,10 @@ onMounted(() => {
         startPublish();
     }
 });
+// While the server count loads, nothing is said about the number of people (no "checking…" text on the page).
+const aboutWords = computed(() =>
+    peopleKnown.value ? ` (about ${peopleWords.value})` : '',
+);
 const toggleIn = (list: string[], value: string) => {
     const at = list.indexOf(value);
 
@@ -212,7 +217,7 @@ const tick =
                             @click="selectedMyId = m.id"
                         >
                             <span class="min-w-0 flex-1 text-left"
-                                ><span class="block truncate font-medium">{{
+                                ><span class="block font-medium">{{
                                     m.title
                                 }}</span
                                 ><span class="text-xs text-[#86868b]"
@@ -486,7 +491,7 @@ const tick =
                             @click="selectedPublishedId = m.id"
                         >
                             <span class="min-w-0 flex-1 text-left"
-                                ><span class="block truncate font-medium">{{
+                                ><span class="block font-medium">{{
                                     m.title
                                 }}</span
                                 ><span class="text-xs text-[#86868b]"
@@ -817,7 +822,7 @@ const tick =
                                 </button>
                             </div>
                         </div>
-                        <div class="grid gap-2 sm:grid-cols-2 [&>*]:min-w-0">
+                        <div class="grid gap-2.5 [&>*]:min-w-0">
                             <div class="grid gap-1.5">
                                 <Label for="memo-until">Open until</Label>
                                 <div
@@ -876,8 +881,7 @@ const tick =
                         >
                             Who will see this:
                             <span class="font-semibold"
-                                >{{ audienceWords }} (about
-                                {{ peopleWords }})</span
+                                >{{ audienceWords }}{{ aboutWords }}</span
                             ><span class="block text-xs text-[#86868b]"
                                 >Branch and role ticked together means both must
                                 match.</span
@@ -900,7 +904,7 @@ const tick =
         <OperationalConfirmDialog
             :open="confirmPublish"
             title="Publish this memo?"
-            :description="`${form.title}. It goes to ${audienceWords} (about ${peopleWords}). A published memo cannot be edited; to correct it you publish a new memo that replaces it.`"
+            :description="`${form.title}. It goes to ${audienceWords}${aboutWords}. A published memo cannot be edited; to correct it you publish a new memo that replaces it.`"
             confirm-label="Publish memo"
             processing-label="Publishing…"
             :processing="form.processing"
