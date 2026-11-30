@@ -295,8 +295,8 @@ const money = computed(() => {
                 </li>
             </ul>
             <p class="space-muted scards-note">
-                No sales, targets or claims: the CA Supervisor holds no report
-                or Panel summary permission.
+                No sales, targets or claims: this home holds no report or Panel
+                summary permission.
             </p>
         </section>
     </div>
