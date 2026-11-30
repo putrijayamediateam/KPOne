@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, TriangleAlert } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CashClosingStartDate from '@/components/billing/CashClosingStartDate.vue';
+import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/state';
@@ -207,6 +208,8 @@ const goTo = (month: string | null) => {
                 </ActionLink>
             </template>
         </PageHeader>
+
+        <CollectCloseTabs current="month" />
 
         <CashClosingStartDate
             :start-date="view.startDate"

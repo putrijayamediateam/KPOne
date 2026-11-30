@@ -7,13 +7,11 @@ const read = (path) =>
 
 test('Reorder suggestions explains its method and writes nothing', () => {
     const page = read('resources/js/pages/Inventory/ReorderSuggestions.vue');
+    // Port (demo ReorderSuggestions): the note moved into the side column, so line breaks differ; compare flattened text.
+    const flat = page.replace(/\s+/g, ' ');
     assert.match(
-        page,
-        /Suggested = reorder level − on hand − on order − incoming \+/,
-    );
-    assert.match(
-        page,
-        /rounded\s+up to whole packs and at least the supplier's minimum order\./,
+        flat,
+        /Suggested = reorder level − on hand − on order − incoming \+ \{\{ suggestions\.lookBackDays \}\}-day average use × lead time, rounded up to whole packs and at least the supplier's minimum order\./,
     );
     assert.match(page, /Nothing is ordered from this page\./);
     assert.match(page, /At reorder level, no order needed/);
@@ -31,12 +29,11 @@ test('Reorder suggestions keeps cost and tap targets in line with the design rul
         /suggestions\.canSeeCost &&\s+row\.supplier &&\s+row\.suggestedPacks !== null/,
     );
     assert.match(
-        page,
+        page.replace(/\s+/g, ' '),
         /Estimated costs are shown only to a Director or Finance Officer\./,
     );
-    assert.match(
-        page,
-        /class="h-11 rounded-md border bg-background px-3 lg:h-9"/,
-    );
+    // Port (demo ReorderSuggestions): the Show select became two pills; each is 44 px below 1024 px.
+    assert.match(page, /min-h-11 cursor-pointer rounded-full px-3\.5/);
+    assert.match(page, /Only rows that need ordering/);
     assert.match(page, /href="\/inventory\/supplier-terms"/);
 });

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
 import InputError from '@/components/InputError.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
@@ -262,6 +263,8 @@ const recordClose = () => {
                 </ActionLink>
             </template>
         </PageHeader>
+
+        <CollectCloseTabs current="terminal" />
 
         <!-- CL3 (demo TerminalCheck): the day and the rules on the left, the history in the middle, the record form on the right. -->
         <div

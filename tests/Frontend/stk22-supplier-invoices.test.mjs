@@ -5,6 +5,7 @@ import test from 'node:test';
 const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/Inventory/SupplierInvoices.vue');
+const flat = page.replace(/\s+/g, ' ');
 
 test('the Inventory task row links to Supplier invoices', () => {
     assert.match(
@@ -16,7 +17,7 @@ test('the Inventory task row links to Supplier invoices', () => {
 test('amounts appear only when the server sends them to a cost holder', () => {
     assert.match(page, /v-if="invoices\.showAmounts"/);
     assert.match(
-        page,
+        flat,
         /Invoice amounts are shown only to a Director or Finance Officer\./,
     );
     assert.match(page, /KPOne pays nothing/);
@@ -26,10 +27,10 @@ test('amounts appear only when the server sends them to a cost holder', () => {
 });
 
 test('the recorder is never offered Accept or Reject', () => {
-    assert.match(page, /<template v-if="!invoice\.recordedByYou">/);
+    assert.match(page, /<template v-if="!current\.recordedByYou">/);
     assert.match(
-        page,
-        /You recorded this invoice, so a different Finance\s+Officer or Director must decide it\./,
+        flat,
+        /You recorded this invoice, so a different Finance Officer or Director must decide it\./,
     );
 });
 
@@ -50,7 +51,7 @@ test('the decision dialog asks for a fixed reason and a note for Other', () => {
 });
 
 test('each line is entered, with 0 for a line not on the invoice', () => {
-    assert.match(page, /Use 0 for a line that\s+is not on it\./);
+    assert.match(flat, /Use 0 for a line that is not on it\./);
     assert.match(page, /idempotency_key: form\.key/);
     // The recorder copies the quantity from the paper invoice; nothing is pre-filled.
     assert.match(page, /\{ quantity: '', total: '' \}/);
@@ -74,8 +75,8 @@ test('design round 2: our error pattern, no browser bubbles, money that never wr
     assert.doesNotMatch(page, /RM \{\{/);
     assert.match(page, /'higher' : 'lower'/);
     assert.match(
-        page,
-        /Amounts you enter are visible to a Director or Finance\s+Officer only\./,
+        flat,
+        /Amounts you enter are visible to a Director or Finance Officer only\./,
     );
     assert.match(page, /Pick a reason to continue\./);
     assert.match(page, /This cannot be undone\./);
