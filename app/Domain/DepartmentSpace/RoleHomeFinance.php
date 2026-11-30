@@ -10,7 +10,7 @@ use Carbon\CarbonImmutable;
 
 /**
  * Clean Look role home for Finance (and the Director): "Money today" across every active branch, the clinic target bar, the Panel money
- * owed with its age, and the pages to go to. Read only, never cached. The figures are the Director and Finance overview's own
+ * owed with its age, and the pages to go to. Read only, never cached. The figures are the Management Overview's own
  * (`DirectorOverviewService`), so they stand behind `insights.overview.view.organisation`; each link stands behind the permission its
  * page needs and is left out otherwise. Integer sen formatted by `SpaceDisplay::rm`; no patient, no staff pay and no Panel name.
  */
@@ -85,7 +85,7 @@ final class RoleHomeFinance
     private function links(User $actor): array
     {
         $links = [
-            [$actor->can('insights.overview.view.organisation'), 'Director and Finance overview', route('insights.overview', absolute: false)],
+            [$actor->can('insights.overview.view.organisation'), 'Management Overview', route('insights.overview', absolute: false)],
             [$actor->can('outstanding.view.branch'), 'Pay later to collect', route('billing.pay-later-collections', absolute: false)],
             [$actor->can('panel.remittances.record.branch'), 'Panel payments', route('panel-remittances.index', absolute: false)],
             [$actor->canAny(['payments.reconcile.branch', 'payments.cash_closing.view.branch']), 'Daily cash closing', route('cash-closings.index', absolute: false)],

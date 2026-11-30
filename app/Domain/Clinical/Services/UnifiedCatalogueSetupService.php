@@ -311,7 +311,7 @@ final class UnifiedCatalogueSetupService
     }
 
     /**
-     * The Medicine Catalogue form shows SKU errors under `sku.*`; the Inventory reference service raises them under
+     * The Medicine catalogue form shows SKU errors under `sku.*`; the Inventory reference service raises them under
      * the bare field name; relabel the STK-9 one-barcode-one-SKU refusal so the form shows it under the barcode field.
      *
      * @template T

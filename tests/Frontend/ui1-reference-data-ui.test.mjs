@@ -50,7 +50,7 @@ test('Reference Data shows catalogue destinations without a separate Pricing men
     assert.ok(group, 'Reference Data group must be present.');
     assert.deepEqual(
         [...group.destinations.map((item) => item.label)],
-        ['Medicine Catalogue', 'Clinical Service Catalogue'],
+        ['Medicine catalogue', 'Clinical service catalogue'],
     );
     assert.deepEqual(
         [...group.destinations.map((item) => item.href)],
@@ -60,7 +60,7 @@ test('Reference Data shows catalogue destinations without a separate Pricing men
     const medicineOnly = labels(
         navigation.mainMenuGroups(capabilities({ medicineCatalogue: true })),
     );
-    assert.deepEqual([...medicineOnly], ['Medicine Catalogue']);
+    assert.deepEqual([...medicineOnly], ['Medicine catalogue']);
 });
 
 test('Reference Data destinations are not promoted into the header navigation', () => {
@@ -77,14 +77,14 @@ test('Reference Data destinations are not promoted into the header navigation', 
         .headerDestinations(allowed, 'admin')
         .map((item) => item.label);
 
-    assert.ok(!clinicHeader.includes('Medicine Catalogue'));
-    assert.ok(!clinicHeader.includes('Clinical Service Catalogue'));
+    assert.ok(!clinicHeader.includes('Medicine catalogue'));
+    assert.ok(!clinicHeader.includes('Clinical service catalogue'));
     assert.ok(!clinicHeader.includes('Pricing'));
-    assert.ok(!adminHeader.includes('Medicine Catalogue'));
+    assert.ok(!adminHeader.includes('Medicine catalogue'));
     assert.ok(!adminHeader.includes('Pricing'));
 });
 
-test('Medicine Catalogue page exposes search, create, edit and activate/deactivate but no delete', () => {
+test('Medicine catalogue page exposes search, create, edit and activate/deactivate but no delete', () => {
     const source = read('resources/js/pages/Medicine/Index.vue');
 
     assert.match(source, /router\.get\(\s*'\/medicines'/);
@@ -100,7 +100,7 @@ test('Medicine Catalogue page exposes search, create, edit and activate/deactiva
     assert.doesNotMatch(source, /router\.delete/);
 });
 
-test('Clinical Service Catalogue page mirrors the Medicine Catalogue page shape', () => {
+test('Clinical service catalogue page mirrors the Medicine catalogue page shape', () => {
     const source = read('resources/js/pages/ClinicalService/Index.vue');
     const tariffPanel = read(
         'resources/js/components/catalogue/ConsultationTariffPanel.vue',

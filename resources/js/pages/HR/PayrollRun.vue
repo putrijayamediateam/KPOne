@@ -105,7 +105,7 @@ const strip = computed(() => [
                 >← Payroll runs</Link
             >
             <PageHeader
-                eyebrow="KPOne HR"
+                eyebrow="Human Capital"
                 :title="`${run.group} · ${run.month}${run.kind === 'adjustment' ? ' · adjustment' : ''}`"
                 description="A payroll run works out each person's pay from approved records. Someone other than the preparer approves it. KPOne makes no payment and files nothing."
             />

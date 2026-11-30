@@ -15,7 +15,7 @@ defineOptions({
     },
 });
 
-// BIL-31: the Director and Finance overview (owner item 32, P8, answers all A). The server works out every figure;
+// BIL-31: the Management Overview (owner item 32, P8, answers all A). The server works out every figure;
 // counts and amounts only, for every active branch. No red or green anywhere.
 
 type Progress = {
@@ -265,7 +265,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                     {{ eyebrow }}
                 </p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight">
-                    Director and Finance overview
+                    Management Overview
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
                     Every branch, as it stands now. Each figure links to the

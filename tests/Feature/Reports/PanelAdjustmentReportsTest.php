@@ -91,7 +91,7 @@ class PanelAdjustmentReportsTest extends BillingTestCase
         [$officer, $visit, $invoice, $allocation] = $this->panelVisitWithAdjustments();
         $sale = $this->saleDay->toDateString();
 
-        // Billing Detail: the current Panel share (30 + 50 - 20 = 60) and the adjustment column (30).
+        // Invoice Detail Report: the current Panel share (30 + 50 - 20 = 60) and the adjustment column (30).
         $finance = $this->actor('finance_officer');
         $this->selectBranch($finance);
         $filters = ['expected_branch_id' => $this->branch->id, 'from' => $sale, 'to' => $sale];

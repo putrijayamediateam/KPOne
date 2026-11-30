@@ -20,7 +20,7 @@ test('HR-1 roster page compiles with one page header and the three tabs', () => 
         [],
     );
     assert.equal((template.match(/<PageHeader/g) ?? []).length, 1);
-    assert.match(template, /eyebrow="KPOne HR"/);
+    assert.match(template, /eyebrow="Human Capital"/);
     assert.match(template, /title="Roster"/);
     assert.match(source, /my: 'My roster'/);
     assert.match(source, /planner: 'Planner'/);

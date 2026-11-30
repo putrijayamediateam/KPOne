@@ -175,7 +175,7 @@ const {
     <Head title="Leave" />
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <PageHeader
-            eyebrow="KPOne HR"
+            eyebrow="Human Capital"
             title="Leave"
             description="Apply for leave and see your balance. Someone else approves each request."
         />

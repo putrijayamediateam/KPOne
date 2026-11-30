@@ -16,7 +16,10 @@ const props = defineProps<{ littleShield: LittlePage }>();
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Little Shield', href: '/website/little-shield' },
+            {
+                title: 'Little Shield Programme',
+                href: '/website/little-shield',
+            },
         ],
     },
 });
@@ -126,16 +129,19 @@ const inputClass =
     'mt-1 min-h-11 w-full min-w-0 rounded-[10px] border border-input bg-field-fill px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9';
 </script>
 <template>
-    <Head title="Little Shield" />
+    <Head title="Little Shield Programme" />
     <main
         class="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 [overflow-wrap:anywhere] lg:px-8"
     >
         <Link
             href="/clinic-management"
             class="text-sm text-link underline-offset-4 hover:underline"
-            >Clinic management</Link
+            >Clinic Management</Link
         >
-        <PageHeader title="Little Shield" description="Private website drafts">
+        <PageHeader
+            title="Little Shield Programme"
+            description="Private website drafts"
+        >
             <template v-if="!blocked" #actions>
                 <Button
                     v-if="page.canManage"

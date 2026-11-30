@@ -258,7 +258,7 @@ const labelError = (index: number) =>
 </script>
 
 <template>
-    <Head title="Medicine details — Inventory and services settings" />
+    <Head title="Prescribing Options — Inventory and services settings" />
     <PageFrame>
         <nav
             aria-label="Inventory and services settings"
@@ -267,7 +267,7 @@ const labelError = (index: number) =>
             <span
                 aria-current="page"
                 class="flex min-h-11 items-center rounded-full bg-card px-4 text-[13px] font-semibold text-foreground shadow-card lg:min-h-8"
-                >Medicine details</span
+                >Prescribing Options</span
             >
             <Link
                 href="/inventory-services-settings/suppliers"
@@ -277,12 +277,12 @@ const labelError = (index: number) =>
         </nav>
         <section class="min-w-0">
             <p class="mb-3 text-[13px] text-muted-foreground">
-                Clinic management <span class="mx-2">/</span> Inventory and
+                Clinic Management <span class="mx-2">/</span> Inventory and
                 services settings
             </p>
             <PageHeader title="Inventory and services settings" />
             <div class="mt-5">
-                <h2 class="text-lg font-medium">Medicine details</h2>
+                <h2 class="text-lg font-medium">Prescribing Options</h2>
                 <p class="text-sm text-muted-foreground">
                     Set up your drug groups, dosage units and instructions.
                 </p>
@@ -299,7 +299,7 @@ const labelError = (index: number) =>
             >
                 <nav
                     ref="tabStrip"
-                    aria-label="Medicine details tabs"
+                    aria-label="Prescribing Options tabs"
                     class="flex max-w-full overflow-x-auto border-b xl:flex-col xl:overflow-visible xl:rounded-xl xl:border xl:bg-card xl:p-3 xl:shadow-card"
                     :class="
                         moreTabsRight
@@ -405,7 +405,7 @@ const labelError = (index: number) =>
 
                     <section
                         class="mt-4 grid grid-cols-1 gap-3 md:hidden"
-                        aria-label="Medicine details options"
+                        aria-label="Prescribing Options options"
                         data-testid="settings-cards"
                     >
                         <EmptyState
@@ -464,7 +464,7 @@ const labelError = (index: number) =>
                     </section>
                     <div class="mt-4 hidden min-w-0 md:block">
                         <OperationalTable
-                            label="Medicine details options"
+                            label="Prescribing Options options"
                             class="[&_table]:table-fixed"
                             :columns="3"
                             :empty="options.length === 0"

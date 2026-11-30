@@ -93,7 +93,12 @@ test('Every write is permission-filtered and branch switch clears all loaded sta
 test('All four destinations use existing view authority and forbidden families stay absent', () => {
     const nav = read('app/Domain/Access/ClinicManagementNavigation.php');
 
-    for (const label of ['Promotions', 'Activities', 'FAQs', 'Little Shield']) {
+    for (const label of [
+        'Promotions',
+        'Activities',
+        'FAQs',
+        'Little Shield Programme',
+    ]) {
         assert.match(
             nav,
             new RegExp(`website.content.view.organisation'\\), '${label}'`),

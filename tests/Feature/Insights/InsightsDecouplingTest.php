@@ -7,7 +7,7 @@ use Spatie\Permission\PermissionRegistrar;
 use Tests\Feature\Billing\BillingTestCase;
 
 /**
- * INS-1 (owner, 24 Nov 2026, "Lulus semua"): the sales and payments downloads and the Director and Finance overview stand on their own
+ * INS-1 (owner, 24 Nov 2026, "Lulus semua"): the sales and payments downloads and the Management Overview stand on their own
  * permissions. Holding or not holding `insights.view.organisation` (the old Insights pages) changes none of them.
  */
 final class InsightsDecouplingTest extends BillingTestCase

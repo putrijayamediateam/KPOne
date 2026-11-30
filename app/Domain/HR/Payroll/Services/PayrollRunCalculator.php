@@ -55,7 +55,7 @@ final class PayrollRunCalculator
         'mtd_earlier_months' => 'Employed earlier this year in months with no locked KPOne run: that pay is not counted, so the worked-out MTD may be too low',
     ];
 
-    public const SCHEME_LABELS = ['epf' => 'EPF', 'socso' => 'SOCSO', 'eis' => 'EIS', 'hrd' => 'HRD levy'];
+    public const SCHEME_LABELS = ['epf' => 'EPF', 'socso' => 'SOCSO', 'eis' => 'EIS', 'hrd' => 'HRD Corp levy'];
 
     /** Set when a saved amount for the person being worked out could not be read, so it is never silently RM 0. */
     private bool $unreadable = false;

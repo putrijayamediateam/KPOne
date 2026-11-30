@@ -224,7 +224,7 @@ test('registration navigation and visit controls remain operationally compact', 
     );
 
     assert.ok(!sidebar.includes("href: '/registration-review'"));
-    assert.ok(registration.includes("label: 'QR Intake'"));
+    assert.ok(registration.includes("label: 'Online Check-in Requests'"));
     assert.ok(registration.includes('props.qrIntakes.pendingCount'));
     assert.ok(qrTable.includes('>Verify</Link'));
     assert.ok(!qrTable.includes('Ellipsis'));

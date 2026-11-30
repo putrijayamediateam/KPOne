@@ -185,7 +185,7 @@ const emptyTitle = computed(() =>
         </nav>
         <section class="min-w-0">
             <p class="mb-3 text-sm text-muted-foreground">
-                Clinic management <span class="mx-2">/</span> Consultation
+                Clinic Management <span class="mx-2">/</span> Consultation
                 settings <span class="mx-2">/</span> Prescribing phrases
             </p>
             <h1 class="border-b pb-3 text-2xl font-semibold">

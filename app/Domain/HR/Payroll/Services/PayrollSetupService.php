@@ -23,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 final class PayrollSetupService
 {
-    public const SCHEMES = ['epf' => 'EPF', 'socso' => 'SOCSO', 'eis' => 'EIS', 'hrd' => 'HRD levy'];
+    public const SCHEMES = ['epf' => 'EPF', 'socso' => 'SOCSO', 'eis' => 'EIS', 'hrd' => 'HRD Corp levy'];
 
     public const ROUNDING = ['none' => 'Drop part sen (round down to the sen)', 'nearest_sen' => 'To the nearest sen', 'up_ringgit' => 'Up to the next ringgit'];
 
@@ -560,7 +560,7 @@ final class PayrollSetupService
         $errors = [];
         $scheme = $input['scheme'] ?? null;
         if (! is_string($scheme) || ! array_key_exists($scheme, self::SCHEMES)) {
-            $errors['scheme'] = 'Choose EPF, SOCSO, EIS or HRD levy.';
+            $errors['scheme'] = 'Choose EPF, SOCSO, EIS or HRD Corp levy.';
         }
         $category = self::name($input['category'] ?? null);
         if ($category === null) {

@@ -51,7 +51,9 @@ const {
         >
         <PageHeader
             :eyebrow="
-                r.manager ? 'KPOne HR · Incident' : 'KPOne HR · My report'
+                r.manager
+                    ? 'Human Capital · Incident'
+                    : 'Human Capital · My report'
             "
             :title="r.categoryLabel"
         >

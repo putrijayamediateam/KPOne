@@ -15,7 +15,7 @@ const controller = readFileSync(
     'utf8',
 );
 
-test('Medicine details retains the seven screenshot tabs and approved archive-only menus', () => {
+test('Prescribing Options retains the seven screenshot tabs and approved archive-only menus', () => {
     for (const label of [
         'Drug group',
         'Instruction',
@@ -29,7 +29,7 @@ test('Medicine details retains the seven screenshot tabs and approved archive-on
     }
 
     for (const label of [
-        'Medicine details',
+        'Prescribing Options',
         'Add new',
         'Rename',
         'Archive',
@@ -53,7 +53,7 @@ test('Medicine details retains the seven screenshot tabs and approved archive-on
     assert.doesNotMatch(page, /Delete|localStorage|sessionStorage/);
 });
 
-test('Medicine details sends branch versions and stable retry keys and renders validation errors', () => {
+test('Prescribing Options sends branch versions and stable retry keys and renders validation errors', () => {
     for (const field of [
         'expected_branch_id',
         'lock_version',

@@ -19,7 +19,7 @@ test('Consultation settings replicates diagnosis list, batch add and disabled la
     for (const label of [
         'Consultation settings',
         'Registration settings',
-        'Checkout settings',
+        'Panel Setup',
         'Clinical modules',
         'Antenatal record (Buku Pink)',
         'Dental chart',

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// Daniel's note (2026-11-16): Billing Approval Limits had a filled Save on every
+// Daniel's note (2026-11-16): Approval Limits had a filled Save on every
 // approver row. The row Saves are outline; "Save threshold" stays the page's one
 // filled action.
 const read = (path) =>

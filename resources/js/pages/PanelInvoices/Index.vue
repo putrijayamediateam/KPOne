@@ -150,7 +150,7 @@ const canDownload = computed(() => props.ready && props.total > 0);
                     size="sm"
                 >
                     <Link href="/panel-payment-corrections"
-                        >Correct a Panel payment</Link
+                        >Reverse a Panel Payment</Link
                     >
                 </Button>
             </template>

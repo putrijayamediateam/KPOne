@@ -18,12 +18,12 @@ const links = computed(() => {
             'reports.daily_summary.view.branch',
         ],
         [
-            'Transaction Detail',
+            'Receipt Detail Report',
             '/reports/transactions',
             'reports.transactions.view.branch',
         ],
         [
-            'Billing Detail',
+            'Invoice Detail Report',
             '/reports/billing-detail',
             'reports.patient_billing.view.branch',
         ],

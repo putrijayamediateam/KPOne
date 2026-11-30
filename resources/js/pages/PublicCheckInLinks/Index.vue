@@ -268,10 +268,10 @@ const printQr = (link: LinkRow) => {
 </script>
 
 <template>
-    <Head title="QR check-in links" />
+    <Head title="Check-in QR Links" />
     <PageFrame width="wide">
         <PageHeader
-            title="QR check-in links"
+            title="Check-in QR Links"
             description="Issue and revoke branch-bound public landing links. No Patient information is staged until staff review and confirmation."
         />
 

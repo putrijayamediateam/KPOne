@@ -328,7 +328,7 @@ const reload = () =>
 <template>
     <Head title="Business details" />
     <PageFrame width="default">
-        <BackLink href="/clinic-management" label="Clinic management" />
+        <BackLink href="/clinic-management" label="Clinic Management" />
         <PageHeader
             title="Business details"
             :description="`Clinic name, address, contact and logo used on invoices, receipts and letters · ${letterhead.branchName}`"

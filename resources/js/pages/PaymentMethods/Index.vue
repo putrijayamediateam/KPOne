@@ -245,7 +245,7 @@ const confirmDeactivate = () => {
 <template>
     <PageFrame>
         <PageHeader
-            title="Payment Methods"
+            title="Payment methods"
             description="Configure the organisation payment methods available at checkout."
         />
 
@@ -277,7 +277,7 @@ const confirmDeactivate = () => {
             >
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-[17px] font-semibold">
-                        Organisation Payment Methods
+                        Organisation Payment methods
                     </h2>
                     <Button
                         type="button"
@@ -293,13 +293,13 @@ const confirmDeactivate = () => {
                     v-if="methods.length === 0"
                     class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
                 >
-                    No Payment Methods are configured. Add and publish one
+                    No Payment methods are configured. Add and publish one
                     before recording payments.
                 </div>
                 <template v-else>
                     <ul
                         class="mt-3 grid gap-3 md:hidden"
-                        aria-label="Organisation Payment Methods"
+                        aria-label="Organisation Payment methods"
                         data-testid="payment-method-cards"
                     >
                         <li

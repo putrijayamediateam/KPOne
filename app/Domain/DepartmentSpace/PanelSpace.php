@@ -36,7 +36,7 @@ final class PanelSpace
             $links[] = ['title' => 'Panel payments', 'href' => route('panel-remittances.index', absolute: false)];
         }
         if ($branch !== null && $actor->can('panel.claim_payments.reverse.branch')) {
-            $links[] = ['title' => 'Correct a Panel payment', 'href' => route('panel-payment-corrections.index', absolute: false)];
+            $links[] = ['title' => 'Reverse a Panel Payment', 'href' => route('panel-payment-corrections.index', absolute: false)];
         }
         $summary = $branch !== null && $actor->can('reports.panel_summary.view.branch');
         $handler = $branch !== null && $actor->can('panel.claims.manage.branch');

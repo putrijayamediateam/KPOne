@@ -28,7 +28,7 @@ class TransactionReportService extends BranchReportService
 
     public function title(): string
     {
-        return 'Transaction Detail';
+        return 'Receipt Detail Report';
     }
 
     public function basisLines(): array
@@ -53,7 +53,7 @@ class TransactionReportService extends BranchReportService
         return 'More than 5,000 receipts match. Narrow the filters.';
     }
 
-    /** Kept as Transaction Detail always sent its filters: the method and visit-type lists before the page. */
+    /** Kept as Receipt Detail Report always sent its filters: the method and visit-type lists before the page. */
     protected function filterRules(array $rules): array
     {
         $page = ['page' => $rules['page']];
@@ -89,7 +89,7 @@ class TransactionReportService extends BranchReportService
     /** Never used: reading every receipt's patient without the count, cap and page checks is not allowed here. */
     protected function project(User $actor, Branch $branch, array $filters): array
     {
-        throw new LogicException('Transaction Detail always goes through window().');
+        throw new LogicException('Receipt Detail Report always goes through window().');
     }
 
     /**

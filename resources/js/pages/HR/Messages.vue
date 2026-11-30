@@ -39,7 +39,7 @@ const {
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <div class="flex flex-col gap-1">
             <PageHeader
-                eyebrow="KPOne HR"
+                eyebrow="Human Capital"
                 title="Messages"
                 description="Choose how KPOne tells you about your own leave, roster, payslip and claims. Messages never carry an amount, a reason or anything about patients."
             />

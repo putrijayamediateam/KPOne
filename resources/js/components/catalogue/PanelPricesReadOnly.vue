@@ -37,7 +37,7 @@ const others = computed(() => props.lines.filter((line) => !line.isDefault));
         <p v-else class="text-muted-foreground">No Panel-specific prices.</p>
         <p class="text-xs text-muted-foreground">
             Panel prices are changed by proposal. A Panel Officer proposes them
-            in Clinic management, Panel price changes.
+            in Clinic Management, Panel price changes.
         </p>
     </div>
 </template>

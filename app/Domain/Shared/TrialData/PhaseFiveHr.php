@@ -41,7 +41,7 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * TRIAL-DATA phase 5: KPOne HR, through the HR services. With one Director and one HR Manager the HR Manager enters,
+ * TRIAL-DATA phase 5: Human Capital, through the HR services. With one Director and one HR Manager the HR Manager enters,
  * prepares and sends, and the Director approves, checks, confirms and locks; nobody acts on the Director's own file,
  * and the Director's and HR Manager's own pay stays outside KPOne. Payroll uses FICTIONAL statutory tables with
  * obviously round numbers (owner decision, 21 Nov 2026). Each step runs in one transaction and is skipped when its

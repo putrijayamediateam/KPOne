@@ -11,7 +11,7 @@ class ClinicPlaceholderController extends Controller
     /** @var array<string, string> */
     private const MODULES = [
         'clinic.reviews' => 'Reviews',
-        'clinic.panel-responsibility' => 'Panel Responsibility',
+        'clinic.panel-responsibility' => 'Panel responsibility',
         'clinic.insight' => 'Insight',
         'clinic.purchase' => 'Purchase',
     ];

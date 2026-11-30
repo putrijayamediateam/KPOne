@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Patient-row exception: Billing Detail only. No Insights or clinical-content authority is implied. */
+/** Patient-row exception: Invoice Detail Report only. No Insights or clinical-content authority is implied. */
 class PatientBillingReportService
 {
     public const VIEW = 'reports.patient_billing.view.branch';
@@ -172,7 +172,7 @@ class PatientBillingReportService
      */
     private function csv(Branch $branch, array $filters, array $result): array
     {
-        $metadata = [['Report', 'Billing Detail'], ['Branch', $branch->name], ['Branch timezone', $branch->timezone], ['Period from', $filters['from']], ['Period to', $filters['to']], ['Local time from', $filters['time_from']], ['Local time to', $filters['time_to']], ['Doctor IDs', implode('; ', $filters['doctors']) ?: 'all'], ['Payment method IDs', implode('; ', $filters['methods']) ?: 'all'], ['Visit types', implode('; ', $filters['visit_types']) ?: 'all'], ['Generated at UTC', $result['generatedAt']], ['Currency', 'MYR'], ['Basis', self::BASIS], ['Rows', (string) $result['count']]];
+        $metadata = [['Report', 'Invoice Detail Report'], ['Branch', $branch->name], ['Branch timezone', $branch->timezone], ['Period from', $filters['from']], ['Period to', $filters['to']], ['Local time from', $filters['time_from']], ['Local time to', $filters['time_to']], ['Doctor IDs', implode('; ', $filters['doctors']) ?: 'all'], ['Payment method IDs', implode('; ', $filters['methods']) ?: 'all'], ['Visit types', implode('; ', $filters['visit_types']) ?: 'all'], ['Generated at UTC', $result['generatedAt']], ['Currency', 'MYR'], ['Basis', self::BASIS], ['Rows', (string) $result['count']]];
         foreach (['netSen' => 'net invoice', 'receivedSen' => 'net patient receipts', 'panelSen' => 'approved Panel responsibility', 'panelAdjustmentSen' => 'Panel adjustment, included in approved Panel responsibility', 'deferredSen' => 'approved pay-later outstanding', 'dueSen' => 'due now'] as $key => $label) {
             $metadata[] = ['Total '.$label.' (MYR)', ReportCsv::money($result['totals'][$key])];
         }

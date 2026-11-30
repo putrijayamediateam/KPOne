@@ -23,7 +23,7 @@ test('Classic Job applications takes its requests from useApplicationsPage', () 
 test('Classic Job applications renders its own markup and no V2 part', () => {
     assert.match(
         classic,
-        /<PageHeader\s+eyebrow="KPOne HR"\s+title="Job applications"/,
+        /<PageHeader\s+eyebrow="Human Capital"\s+title="Job applications"/,
     );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });

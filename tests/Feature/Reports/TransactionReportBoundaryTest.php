@@ -19,8 +19,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Billing\BillingTestCase;
 
 /**
- * BIL-8: Transaction Detail runs on the shared BranchReportService boundary. Patient identity is prepared only for the
- * rows shown (or the capped download), never for the whole period. BIL-10 changed Transaction Detail on purpose, so the
+ * BIL-8: Receipt Detail Report runs on the shared BranchReportService boundary. Patient identity is prepared only for the
+ * rows shown (or the capped download), never for the whole period. BIL-10 changed Receipt Detail Report on purpose, so the
  * frozen pre-BIL-8 copy and its byte-for-byte comparison were retired, as agreed when BIL-8 merged.
  */
 class TransactionReportBoundaryTest extends BillingTestCase

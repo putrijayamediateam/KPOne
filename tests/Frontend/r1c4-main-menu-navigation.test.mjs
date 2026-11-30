@@ -52,7 +52,12 @@ test('Main Menu exposes only permission-backed implemented destinations', () => 
 
     assert.deepEqual(
         [...labels(clinic)],
-        ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Patient Records'],
+        [
+            'Patient Registration',
+            'Consultation',
+            'Procurement & Inventory',
+            'Patient records',
+        ],
     );
     assert.deepEqual(
         [...clinic.map((group) => group.label)],
@@ -70,7 +75,10 @@ test('Insights is exposed only as the implemented, permission-backed Today desti
     const sidebar = read('resources/js/components/AppSidebar.vue');
 
     assert.deepEqual([...labels(groups)], ['Business Analysis']);
-    assert.deepEqual([...destinations.map((item) => item.label)], ['Business Analysis']);
+    assert.deepEqual(
+        [...destinations.map((item) => item.label)],
+        ['Business Analysis'],
+    );
     assert.match(source, /href: '\/insights\/today'/);
     assert.match(sidebar, /can\('insights\.view\.organisation'\)/);
 });
@@ -93,28 +101,31 @@ test('Panel Finance and technical-administration visibility remains least privil
         ),
     );
 
-    assert.deepEqual([...panel], ['Panel Responsibility']);
-    assert.deepEqual([...finance], ['Finance / Billing']);
+    assert.deepEqual([...panel], ['Panel responsibility']);
+    assert.deepEqual([...finance], ['Billing Desk']);
     assert.deepEqual(
         [...technical],
-        ['Staff', 'Branches', 'User Access Management', 'Audit Logs'],
+        ['Staff', 'Branches', 'User Access Management', 'Audit logs'],
     );
     assert.ok(!technical.includes('Patient Registration'));
-    assert.ok(!technical.includes('Patient Records'));
-    assert.ok(!technical.includes('Panel Responsibility'));
+    assert.ok(!technical.includes('Patient records'));
+    assert.ok(!technical.includes('Panel responsibility'));
     assert.ok(!technical.includes('Claim Management'));
-    assert.ok(!technical.includes('Finance / Billing'));
-    assert.ok(!technical.includes('Payment Methods'));
+    assert.ok(!technical.includes('Billing Desk'));
+    assert.ok(!technical.includes('Payment methods'));
 });
 
-test('Panel Claims is distinct from Panel Responsibility in navigation', () => {
+test('Panel Claims is distinct from Panel responsibility in navigation', () => {
     const panelOfficer = labels(
         navigation.mainMenuGroups(
             capabilities({ panelClaims: true, panelWork: true }),
         ),
     );
 
-    assert.deepEqual([...panelOfficer], ['Claim Management', 'Panel Responsibility']);
+    assert.deepEqual(
+        [...panelOfficer],
+        ['Claim Management', 'Panel responsibility'],
+    );
     assert.match(source, /href: '\/panel-claims'/);
     assert.match(source, /href: '\/panel-responsibility'/);
     assert.match(
@@ -133,11 +144,8 @@ test('Payment Method setup is permission-backed and grouped with Finance', () =>
     );
     const middleware = read('app/Http/Middleware/HandleInertiaRequests.php');
 
-    assert.deepEqual([...labels(finance)], ['Payment Methods']);
-    assert.deepEqual(
-        [...destinations.map((item) => item.label)],
-        [],
-    );
+    assert.deepEqual([...labels(finance)], ['Payment methods']);
+    assert.deepEqual([...destinations.map((item) => item.label)], []);
     assert.match(source, /href: '\/payment-methods'/);
     assert.match(
         middleware,
@@ -145,13 +153,13 @@ test('Payment Method setup is permission-backed and grouped with Finance', () =>
     );
 });
 
-test('Terminal Reconciliation is permission-backed and kept in the Finance menu', () => {
+test('Card Terminal Reconciliation is permission-backed and kept in the Finance menu', () => {
     const finance = navigation.mainMenuGroups(
         capabilities({ paymentReconciliations: true }),
     );
     const middleware = read('app/Http/Middleware/HandleInertiaRequests.php');
 
-    assert.deepEqual([...labels(finance)], ['Terminal Reconciliation']);
+    assert.deepEqual([...labels(finance)], ['Card Terminal Reconciliation']);
     assert.match(source, /href: '\/payment-reconciliations'/);
     assert.match(
         middleware,
@@ -174,7 +182,12 @@ test('desktop and mobile header share the daily destination list across page con
                 .headerDestinations(allowed, 'clinic')
                 .map((item) => item.label),
         ],
-        ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Patient Records'],
+        [
+            'Patient Registration',
+            'Consultation',
+            'Procurement & Inventory',
+            'Patient records',
+        ],
     );
     assert.deepEqual(
         [
@@ -182,7 +195,12 @@ test('desktop and mobile header share the daily destination list across page con
                 .headerDestinations(allowed, 'admin')
                 .map((item) => item.label),
         ],
-        ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Patient Records'],
+        [
+            'Patient Registration',
+            'Consultation',
+            'Procurement & Inventory',
+            'Patient records',
+        ],
     );
 });
 
@@ -235,10 +253,17 @@ test('the header never repeats Main Menu and never clips its first item', () => 
             .map((item) => item.label);
 
         assert.ok(!labelsInHeader.includes('Main Menu'));
-        assert.ok(!labelsInHeader.includes('TV Screen'));
+        assert.ok(!labelsInHeader.includes('Waiting-room Display'));
         assert.deepEqual(
-            [...navigation.headerDestinations(capabilities({ queueDisplayScreen: true }), context).map((item) => item.label)],
-            ['TV Screen'],
+            [
+                ...navigation
+                    .headerDestinations(
+                        capabilities({ queueDisplayScreen: true }),
+                        context,
+                    )
+                    .map((item) => item.label),
+            ],
+            ['Waiting-room Display'],
         );
     }
 
@@ -252,7 +277,7 @@ test('the TV account can reach its screen from the menu', () => {
 
     assert.deepEqual(
         [...labels(navigation.mainMenuGroups(tvOnly))],
-        ['TV Screen'],
+        ['Waiting-room Display'],
     );
     assert.match(source, /href: '\/queue-display'/);
     assert.match(

@@ -124,7 +124,7 @@ test('DD-13: Medicine rows show one Edit button and a named row menu', () => {
 test('DD-13: Medicine shows cards with prices, status and actions on a phone', () => {
     assert.match(
         medicine,
-        /<section\s+class="grid gap-3 lg:hidden"\s+aria-label="Medicine Catalogue"\s*>/,
+        /<section\s+class="grid gap-3 lg:hidden"\s+aria-label="Medicine catalogue"\s*>/,
     );
     assert.match(medicine, /data-testid="medicine-card"/);
     assert.match(

@@ -21,7 +21,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 /**
- * BIL-31: the Director and Finance overview (owner item 32, P8, answers all A). Every figure must equal the code behind
+ * BIL-31: the Management Overview (owner item 32, P8, answers all A). Every figure must equal the code behind
  * the page it links to; waiting counts follow the rules of design note 2.3; only Director and Finance Officer see it.
  * All data is synthetic.
  */

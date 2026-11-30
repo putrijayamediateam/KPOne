@@ -97,7 +97,7 @@ class MedicineAdministrationServiceTest extends ClinicalTestCase
         foreach (['resident_doctor', 'ca', 'panel_officer', 'finance_officer', 'technical_admin'] as $role) {
             try {
                 $this->service()->create($this->actor($role), $this->attributes(['code' => 'DENY-'.$role]));
-                $this->fail("{$role} managed the Medicine Catalogue.");
+                $this->fail("{$role} managed the Medicine catalogue.");
             } catch (AuthorizationException) {
                 $this->assertDatabaseMissing('medicine_catalogue_items', ['code' => Str::upper('DENY-'.$role)]);
             }
@@ -254,7 +254,7 @@ class MedicineAdministrationServiceTest extends ClinicalTestCase
 
         try {
             $medicine->delete();
-            $this->fail('Medicine Catalogue hard delete was allowed.');
+            $this->fail('Medicine catalogue hard delete was allowed.');
         } catch (LogicException) {
             $this->assertDatabaseHas('medicine_catalogue_items', ['id' => $medicine->id]);
         }

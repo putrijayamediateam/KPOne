@@ -13,11 +13,11 @@ final class ShellMenu
 {
     /** area key => [title, icon, href prefixes] in rail order; anything not matched falls into "settings". */
     private const AREAS = [
-        'front_desk' => ['Front desk', 'clipboard', ['/registration', '/patients', '/patient-merges', '/check-in']],
+        'front_desk' => ['Patient Access & Front Office', 'clipboard', ['/registration', '/patients', '/patient-merges', '/check-in']],
         'consultation' => ['Consultation', 'stethoscope', ['/queue', '/consultation', '/encounters', '/triage', '/treatment', '/queue-display']],
         'dispensary' => ['Dispensing', 'pill', ['/dispensary']],
         'billing' => ['Revenue & Collection', 'receipt', ['/payments', '/payment-', '/pay-later', '/cash-closings', '/billing', '/outstanding', '/invoices', '/terminal']],
-        'panel' => ['Panel', 'building', ['/panel', '/checkout-settings']],
+        'panel' => ['Panel Management', 'building', ['/panel', '/checkout-settings']],
         'inventory' => ['Procurement & Inventory', 'package', ['/inventory', '/stock', '/pricing', '/medicines', '/clinical-services', '/suppliers']],
         'hr' => ['Human Capital', 'users', ['/hr']],
         'reports' => ['Business Analysis', 'chart', ['/reports', '/insights', '/agents']],
@@ -50,7 +50,7 @@ final class ShellMenu
             }
         }
 
-        // The Dispensary and Awaiting billing boards are tabs of the Registration board, so no Clinic management row names them:
+        // The Dispensary and Awaiting billing boards are tabs of the Registration board, so no Clinic Management row names them:
         // they get their own rail entries, behind the permission of the tab itself.
         if ($actor->can('visits.view.branch') && $actor->can('dispensary.view.branch')) {
             $bySection['dispensary']['Dispensing'][] = ['title' => 'Dispensary board', 'href' => route('registration.index', ['tab' => 'dispensary'], absolute: false)];

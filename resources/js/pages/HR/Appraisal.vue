@@ -43,7 +43,7 @@ const {
                 >Back to appraisals</Link
             >
             <PageHeader
-                eyebrow="KPOne HR · appraisal"
+                eyebrow="Human Capital · appraisal"
                 :title="appraisal.person"
                 :description="`${appraisal.cycle.name} · ${appraisal.cycle.period}`"
             >
@@ -92,7 +92,7 @@ const {
             <p class="text-sm text-muted-foreground">
                 {{
                     appraisal.summaryLive
-                        ? 'Worked out now from KPOne HR; it is frozen when the appraisal is sent.'
+                        ? 'Worked out now from Human Capital; it is frozen when the appraisal is sent.'
                         : 'As it was when the appraisal was sent.'
                 }}
             </p>

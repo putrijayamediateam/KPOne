@@ -52,7 +52,7 @@ defineProps<{
             class="mx-auto block text-sm"
             @start="handleLogout"
         >
-            Log out
+            Sign out
         </TextLink>
     </Form>
 </template>

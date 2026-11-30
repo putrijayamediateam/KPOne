@@ -46,7 +46,7 @@ test('approve and return are offered only where the server allows the decision',
     );
 });
 
-test('Terminal Reconciliation links to the daily cash closing', () => {
+test('Card Terminal Reconciliation links to the daily cash closing', () => {
     assert.ok(terminal.includes('href="/cash-closings"'));
     assert.ok(terminal.includes('Daily cash closing'));
 });

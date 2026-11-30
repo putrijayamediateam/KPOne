@@ -27,7 +27,7 @@ test('The settings page takes an optional ICD-10 code and says a change goes bac
 });
 
 test('The review page approves with a retry key, the branch and the lock version, and never lets a person approve their own entry', () => {
-    assert.match(review, /Review suggestions/);
+    assert.match(review, /Review Clinical Suggestions/);
     assert.match(review, /decision: 'approve'/);
     assert.match(review, /expected_branch_id: props\.branchId/);
     assert.match(review, /lock_version: draft\.lockVersion/);

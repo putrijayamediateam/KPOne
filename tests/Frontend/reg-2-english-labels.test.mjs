@@ -53,7 +53,7 @@ test('REG-2: staff phone and identity messages are English', () => {
     );
 });
 
-test('REG-2: QR Intake tab on the Registration board shows English visit purposes', () => {
+test('REG-2: Online Check-in Requests tab on the Registration board shows English visit purposes', () => {
     const table = read(
         'resources/js/components/registration/QrIntakeTable.vue',
     );

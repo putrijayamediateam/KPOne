@@ -77,7 +77,7 @@ const anyOpen = () =>
     <Head title="Locum pay" />
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <PageHeader
-            eyebrow="KPOne HR"
+            eyebrow="Human Capital"
             title="Locum pay"
             :description="
                 locumPay.tab === 'mine'

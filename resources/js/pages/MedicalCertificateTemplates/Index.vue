@@ -32,9 +32,9 @@ const selected = computed(() =>
 </script>
 
 <template>
-    <Head title="MC template previews" />
+    <Head title="Medical Certificate Template Previews" />
     <PageFrame width="wide">
-        <PageHeader title="MC template previews" />
+        <PageHeader title="Medical Certificate Template Previews" />
         <p
             class="rounded-[12px] bg-warning-wash p-3 text-sm text-warning"
             role="status"

@@ -14,7 +14,7 @@ test('Panel prices are read-only on the catalogue screens and say who proposes t
     );
     const pricing = read('resources/js/pages/Pricing/Index.vue');
     const sentence =
-        'A Panel Officer proposes them in Clinic management, Panel price changes.';
+        'A Panel Officer proposes them in Clinic Management, Panel price changes.';
 
     assert.ok(block.includes(sentence));
     assert.ok(pricing.includes(sentence));

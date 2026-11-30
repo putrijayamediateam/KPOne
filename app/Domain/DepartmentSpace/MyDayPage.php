@@ -49,7 +49,7 @@ final class MyDayPage
         $shortcuts = [];
         // Owner, 29 Nov 2026: no shortcut into a department space (My day replaces them); the pages themselves stay.
         if ($this->management->hasDestinations($actor)) {
-            $shortcuts[] = ['title' => 'Clinic management', 'href' => route('clinic-management.index', absolute: false)];
+            $shortcuts[] = ['title' => 'Clinic Management', 'href' => route('clinic-management.index', absolute: false)];
         }
         if ($actor->can('dashboard.view.own')) {
             $shortcuts[] = ['title' => 'Main menu', 'href' => route('dashboard', absolute: false)];

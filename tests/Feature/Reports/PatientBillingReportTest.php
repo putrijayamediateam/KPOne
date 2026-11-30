@@ -99,7 +99,7 @@ class PatientBillingReportTest extends BillingTestCase
                 $this->get(route('patient-billing-report.index'))->assertOk()->assertInertia(fn ($p) => $p->where('result', null));
                 $this->reportRequest()->assertOk()->assertJsonPath('result.count', 0);
                 $this->download()->assertOk();
-                $this->assertStringContainsString('Billing Detail', $this->get(route('clinic-management.index'))->getContent());
+                $this->assertStringContainsString('Invoice Detail Report', $this->get(route('clinic-management.index'))->getContent());
             } else {
                 $this->get(route('patient-billing-report.index'))->assertForbidden();
                 $this->reportRequest()->assertForbidden();

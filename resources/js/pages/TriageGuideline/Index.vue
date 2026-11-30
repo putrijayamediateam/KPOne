@@ -12,7 +12,7 @@ import { StatusBadge } from '@/components/ui/status';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Clinic management', href: '/clinic-management' },
+            { title: 'Clinic Management', href: '/clinic-management' },
             { title: 'Triage guideline', href: '/triage-guideline' },
         ],
     },
@@ -325,7 +325,7 @@ const firstError = (prefix: string) =>
                     class="max-lg:h-11"
                 >
                     <Link href="/clinic-management"
-                        >Back to Clinic management</Link
+                        >Back to Clinic Management</Link
                     >
                 </Button>
             </template>

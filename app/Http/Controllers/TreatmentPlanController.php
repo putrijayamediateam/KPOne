@@ -15,7 +15,7 @@ class TreatmentPlanController extends Controller
     public function send(SendTreatmentPlanToDispensaryRequest $request, Visit $visit, CompleteConsultationService $checkout): RedirectResponse
     {
         $result = $checkout->complete($request->user(), $visit, $request->validated());
-        Inertia::flash('toast', ['type' => 'success', 'message' => $result->route === 'billing' ? __('Consultation completed. Awaiting Billing.') : __('Consultation completed. Sent to Dispensary.')]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => $result->route === 'billing' ? __('Consultation completed. Awaiting billing.') : __('Consultation completed. Sent to Dispensary.')]);
 
         return to_route('queue.index');
     }

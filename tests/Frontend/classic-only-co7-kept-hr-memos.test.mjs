@@ -18,7 +18,10 @@ test('Classic Memos takes its requests from useMemosPage', () => {
 });
 
 test('Classic Memos renders its own markup and no V2 part', () => {
-    assert.match(classic, /<PageHeader\s+eyebrow="KPOne HR"\s+title="Memos"/);
+    assert.match(
+        classic,
+        /<PageHeader\s+eyebrow="Human Capital"\s+title="Memos"/,
+    );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });
 

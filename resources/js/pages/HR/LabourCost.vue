@@ -70,7 +70,7 @@ const muted = (value: string | null | undefined) =>
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <div class="flex flex-col gap-1">
             <PageHeader
-                eyebrow="KPOne HR"
+                eyebrow="Human Capital"
                 title="Labour cost"
                 description="Pay, employer contributions and locum pay by branch for one month. Read only; it changes nothing."
             />

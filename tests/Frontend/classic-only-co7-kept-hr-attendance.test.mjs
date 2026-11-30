@@ -18,7 +18,7 @@ test('Classic Attendance takes its requests from useAttendancePage', () => {
 test('Classic Attendance renders its own markup and no V2 part', () => {
     assert.match(
         classic,
-        /<PageHeader\s+eyebrow="KPOne HR"\s+title="Attendance"/,
+        /<PageHeader\s+eyebrow="Human Capital"\s+title="Attendance"/,
     );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });

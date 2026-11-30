@@ -93,7 +93,7 @@ test('Little Shield writes are permission filtered and branch switch clears all 
 test('Little Shield destination and route use existing permissions with no public or new authority', () => {
     assert.match(
         read('app/Domain/Access/ClinicManagementNavigation.php'),
-        /website.content.view.organisation'\), 'Little Shield'/,
+        /website.content.view.organisation'\), 'Little Shield Programme'/,
     );
     const routes = read('routes/web.php');
     assert.match(

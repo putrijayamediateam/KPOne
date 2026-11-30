@@ -19,7 +19,10 @@ test('Classic SOPs takes its requests from useSopsPage', () => {
 });
 
 test('Classic SOPs renders its own markup and no V2 part', () => {
-    assert.match(classic, /<PageHeader\s+eyebrow="KPOne HR"\s+title="SOPs"/);
+    assert.match(
+        classic,
+        /<PageHeader\s+eyebrow="Human Capital"\s+title="Standard Operating Procedures"/,
+    );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });
 

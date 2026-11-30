@@ -111,7 +111,7 @@ const {
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <div class="flex flex-col gap-1">
             <PageHeader
-                eyebrow="KPOne HR"
+                eyebrow="Human Capital"
                 title="Job applications"
                 description="Applications sent from the public form, the positions shown on it, and how long applications are kept. Turning an applicant into staff stays with the account administrator."
             />

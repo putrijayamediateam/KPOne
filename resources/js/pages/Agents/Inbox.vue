@@ -191,12 +191,12 @@ const pageLink = (page: number) =>
 </script>
 
 <template>
-    <Head title="Approval inbox" />
+    <Head title="AI Approval Inbox" />
     <main
         class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:px-8"
     >
         <PageHeader
-            title="Approval inbox"
+            title="AI Approval Inbox"
             :description="`Suggestions from AI agents for ${branch.label}.`"
         />
         <p

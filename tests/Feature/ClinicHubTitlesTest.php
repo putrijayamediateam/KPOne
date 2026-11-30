@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Visit\VisitTestCase;
 
-/** UX-21: the Clinic management hub sends each link's own title and refuses a person with no hub links. */
+/** UX-21: the Clinic Management hub sends each link's own title and refuses a person with no hub links. */
 class ClinicHubTitlesTest extends VisitTestCase
 {
     private function turnOn(User $user): void
@@ -52,7 +52,7 @@ class ClinicHubTitlesTest extends VisitTestCase
             $this->assertSame($this->rows($hub), $this->rows($this->groupsOf($page)));
         });
         // A Classic title the V2 labels would change is still sent unchanged.
-        $this->assertContains('QR Intake', array_column(array_merge(...array_column($hub, 'links')), 'title'));
+        $this->assertContains('Online Check-in Requests', array_column(array_merge(...array_column($hub, 'links')), 'title'));
     }
 
     public function test_version_2_grants_nothing_a_person_without_hub_links_still_gets_403(): void

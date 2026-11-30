@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Checkout settings for Panels: contact, verification and claim due rule.
+ * Panel Setup for Panels: contact, verification and claim due rule.
  * The Panel code is the stable identity and never changes after creation.
  */
 final class PanelSettingsService

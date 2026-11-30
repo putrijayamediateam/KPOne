@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 
 /**
  * DS-10: the Management space home. Every widget calls the page's own service under that page's own permission: the staff
- * directory (counts only), Document readiness (a summary line) and the Clinic management hub's own links. A staff row
+ * directory (counts only), Document readiness (a summary line) and the Clinic Management hub's own links. A staff row
  * shows a short name, role and branch only; no email, phone or staff number is read from it. No patient data.
  */
 final class ManagementSpace

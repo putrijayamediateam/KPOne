@@ -60,7 +60,7 @@ test('the controller passes the counts from the directory service and nothing el
     );
 });
 
-test('choosing Today or QR Intake leaves the all-branch counts', () => {
+test('choosing Today or Online Check-in Requests leaves the all-branch counts', () => {
     assert.match(
         index,
         /const selectView = \(value: string\) => \{[^]*?branchScope\.value = 'mine';/,

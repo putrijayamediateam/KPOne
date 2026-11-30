@@ -184,7 +184,7 @@ const {
     <Head title="Attendance" />
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <PageHeader
-            eyebrow="KPOne HR"
+            eyebrow="Human Capital"
             title="Attendance"
             description="Clock in and out on your own account. Someone else approves each correction."
         />

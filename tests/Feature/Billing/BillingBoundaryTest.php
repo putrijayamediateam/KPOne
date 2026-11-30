@@ -33,7 +33,7 @@ class BillingBoundaryTest extends BillingTestCase
         $this->assertFalse($panel->can('visits.view.branch'));
         $this->selectBranch($panel, $visit->branch);
         $this->get(route('billing.show', $visit))->assertOk()->assertInertia(fn (Assert $page) => $page
-            ->where('billing.backLink', ['label' => 'Panel Responsibility', 'href' => '/panel-responsibility']));
+            ->where('billing.backLink', ['label' => 'Panel responsibility', 'href' => '/panel-responsibility']));
     }
 
     public function test_panel_summary_does_not_disclose_deferment_details_without_outstanding_authority(): void

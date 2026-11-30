@@ -137,7 +137,7 @@ final class PayrollPageService
         $refusal = $waiting ? ($this->setup->deciderRefusal($actor, (int) $p->entered_by_user_id, $w->user_id, 'confirms')
             ?? ($w->user !== null ? $this->support->refusalFor($actor, $w->user) : null)) : null;
         $schemes = [];
-        foreach (['epf' => 'EPF', 'socso' => 'SOCSO', 'eis' => 'EIS', 'mtd' => 'MTD', 'hrd' => 'HRD levy'] as $key => $label) {
+        foreach (['epf' => 'EPF', 'socso' => 'SOCSO', 'eis' => 'EIS', 'mtd' => 'MTD', 'hrd' => 'HRD Corp levy'] as $key => $label) {
             if ($p->{$key}) {
                 $category = in_array($key, ['epf', 'socso'], true) ? $p->{"{$key}_category"} : null;
                 if ($key === 'mtd' && ($d = PayProfileMtd::read($p)) !== null) {

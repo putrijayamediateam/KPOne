@@ -62,7 +62,7 @@ test('the page polls the office feed every 10 seconds and pauses when hidden', (
 });
 
 test('the Director desk shows the pending count and opens the inbox', () => {
-    assert.match(scene, /Approval inbox/);
+    assert.match(scene, /AI Approval Inbox/);
     assert.match(
         scene,
         /inboxCount = computed\(\(\) => props\.feed\.pendingProposals\)/,

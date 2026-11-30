@@ -225,18 +225,18 @@ const presetEmptyDescription = computed(() =>
                 v-if="canCheckoutSettings"
                 href="/checkout-settings"
                 class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
-                >Checkout settings</Link
+                >Panel Setup</Link
             >
             <span
                 v-else
                 aria-disabled="true"
                 class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-muted-foreground lg:min-h-8"
-                >Checkout settings</span
+                >Panel Setup</span
             >
         </nav>
         <div class="min-w-0 space-y-4">
             <p class="text-[13px] text-muted-foreground">
-                Clinic management <span class="mx-2">/</span> Consultation
+                Clinic Management <span class="mx-2">/</span> Consultation
                 settings
             </p>
             <PageHeader title="Consultation settings" />

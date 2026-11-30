@@ -15,7 +15,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 
 /**
- * BIL-31: the Director and Finance overview (owner item 32 and P8; design note revision 2 and the owner's answers,
+ * BIL-31: the Management Overview (owner item 32 and P8; design note revision 2 and the owner's answers,
  * all A). Read only, counts and amounts only, for every active branch of the organisation.
  *
  * Every figure comes from the code behind the page it links to: net sales (InvoiceSalesProjection, as Insights and

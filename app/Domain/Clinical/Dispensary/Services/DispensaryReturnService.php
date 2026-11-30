@@ -240,7 +240,7 @@ final class DispensaryReturnService
         return (int) $this->waitingList($actor, 1, withCounts: false)['total'];
     }
 
-    /** DSP-7b: the v1 checker rule, shared with the Clinic management link. */
+    /** DSP-7b: the v1 checker rule, shared with the Clinic Management link. */
     public function canCheckReturns(User $actor): bool
     {
         return $this->mayCheck($actor);

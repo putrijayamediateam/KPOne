@@ -39,7 +39,7 @@ class ClinicInsightsController extends Controller
         ]);
     }
 
-    /** BIL-31: the Director and Finance overview (owner item 32, P8). Rules live in DirectorOverviewService. */
+    /** BIL-31: the Management Overview (owner item 32, P8). Rules live in DirectorOverviewService. */
     public function overview(Request $request, DirectorOverviewService $overview): Response
     {
         $actor = $request->user();

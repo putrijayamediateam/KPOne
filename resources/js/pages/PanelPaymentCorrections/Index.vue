@@ -131,12 +131,12 @@ const turnPage = (value: number) =>
 </script>
 
 <template>
-    <Head title="Correct a Panel payment" />
+    <Head title="Reverse a Panel Payment" />
     <main
         class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <PageHeader
-            title="Correct a Panel payment"
+            title="Reverse a Panel Payment"
             :description="`${branch.name} · Reverse a Panel payment recorded by mistake. Nothing is deleted.`"
         />
         <div class="flex flex-wrap gap-2">

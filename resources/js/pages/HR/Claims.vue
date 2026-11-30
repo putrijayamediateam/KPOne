@@ -112,7 +112,7 @@ const {
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <div class="flex flex-col gap-1">
             <PageHeader
-                eyebrow="KPOne HR"
+                eyebrow="Human Capital"
                 title="Staff claims"
                 description="Claim a refund of what you paid for the clinic. Someone else approves it, and HR or Finance records that it was paid. KPOne pays nothing."
             />

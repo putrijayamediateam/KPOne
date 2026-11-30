@@ -21,7 +21,7 @@ test('HR-2a leave page compiles with one page header and the four tabs', () => {
         [],
     );
     assert.equal((template.match(/<PageHeader/g) ?? []).length, 1);
-    assert.match(template, /eyebrow="KPOne HR"/);
+    assert.match(template, /eyebrow="Human Capital"/);
     assert.match(template, /title="Leave"/);
     assert.match(
         template,

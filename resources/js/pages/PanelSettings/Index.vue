@@ -91,12 +91,12 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
 </script>
 
 <template>
-    <Head title="Checkout settings" />
+    <Head title="Panel Setup" />
     <main
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <PageHeader
-            title="Checkout settings"
+            title="Panel Setup"
             description="Panels and the payment methods used at checkout."
         />
 

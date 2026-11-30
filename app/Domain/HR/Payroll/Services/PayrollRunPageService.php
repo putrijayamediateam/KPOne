@@ -193,7 +193,7 @@ final class PayrollRunPageService
     }
 
     /**
-     * What the employer pays on top of earnings, by scheme (EPF, SOCSO, EIS, HRD levy), summed over the run's people.
+     * What the employer pays on top of earnings, by scheme (EPF, SOCSO, EIS, HRD Corp levy), summed over the run's people.
      * Integer sen, read only; the figures are the run's own employer lines.
      *
      * @param  Collection<int|string, Collection<int, \stdClass>>  $lines  the run's lines by person

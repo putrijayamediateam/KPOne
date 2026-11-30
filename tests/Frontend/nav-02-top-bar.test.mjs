@@ -74,62 +74,79 @@ const capabilities = (permissions) => {
 const labels = (caps, context) =>
     Array.from(headerDestinations(caps, context)).map((item) => item.label);
 const expected = {
-    director: ['Business Analysis', 'Finance / Billing', 'Clinic management'],
+    director: ['Business Analysis', 'Billing Desk', 'Clinic Management'],
     ca: [
         'Patient Registration',
         'Consultation',
         'Procurement & Inventory',
-        'Patient Records',
-        'Clinic management',
+        'Patient records',
+        'Clinic Management',
     ],
     ca_supervisor: [
         'Patient Registration',
         'Consultation',
         'Procurement & Inventory',
-        'Patient Records',
-        'Clinic management',
+        'Patient records',
+        'Clinic Management',
     ],
     finance_officer: [
         'Business Analysis',
-        'Finance / Billing',
+        'Billing Desk',
         'Procurement & Inventory',
-        'Terminal Reconciliation',
+        'Card Terminal Reconciliation',
         // PCA-1 (owner decision 2026-11-13): Finance Officers handle Panel claims too.
         'Claim Management',
-        'Clinic management',
+        'Clinic Management',
     ],
     panel_officer: [
         'Claim Management',
-        'Panel Responsibility',
-        'Panel Invoices',
+        'Panel responsibility',
+        'Panel invoices',
         'Business Analysis',
-        'Clinic management',
+        'Clinic Management',
     ],
     resident_doctor: [
         'Consultation',
         'Patient Registration',
-        'Patient Records',
+        'Patient records',
         'Business Analysis',
-        'Clinic management',
+        'Clinic Management',
     ],
-    administrator: ['Business Analysis', 'Procurement & Inventory', 'Clinic management'],
-    technical_admin: ['Business Analysis', 'Staff', 'Clinic management'],
-    hr_manager: ['Business Analysis', 'Staff', 'Clinic management'],
-    marketing: ['Business Analysis', 'Clinic management'],
-    business_development: ['Business Analysis', 'Clinic management'],
+    administrator: [
+        'Business Analysis',
+        'Procurement & Inventory',
+        'Clinic Management',
+    ],
+    technical_admin: ['Business Analysis', 'Staff', 'Clinic Management'],
+    hr_manager: ['Business Analysis', 'Staff', 'Clinic Management'],
+    marketing: ['Business Analysis', 'Clinic Management'],
+    business_development: ['Business Analysis', 'Clinic Management'],
     // ROLE-1 (owner 21 Nov 2026; Daniel's lists): no Staff item without staff or access administration.
-    branch_manager: ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Clinic management'],
-    account_assistant: ['Business Analysis', 'Procurement & Inventory', 'Clinic management'],
-    store_admin: ['Business Analysis', 'Procurement & Inventory', 'Clinic management'],
+    branch_manager: [
+        'Patient Registration',
+        'Consultation',
+        'Procurement & Inventory',
+        'Clinic Management',
+    ],
+    account_assistant: [
+        'Business Analysis',
+        'Procurement & Inventory',
+        'Clinic Management',
+    ],
+    store_admin: [
+        'Business Analysis',
+        'Procurement & Inventory',
+        'Clinic Management',
+    ],
     // HR-15a: a locum lands on My roster; the hub holds their one HR link.
-    locum: ['Clinic management'],
+    locum: ['Clinic Management'],
     // MA-1a (owner, 23 Nov 2026): the Medical Assistant has the CA's functions, so the CA's list.
     medical_assistant: [
         'Patient Registration',
         'Consultation',
         'Procurement & Inventory',
-        'Patient Records',
-        'Clinic management',
+        'Patient records',
+        'Clinic Management',
     ],
 };
 
@@ -150,10 +167,14 @@ test('every standard role gets exactly its approved daily list in both page cont
     }
 });
 
-test('the real TV role retains both original menus with TV Screen and no added header item', () => {
+test('the real TV role retains both original menus with Waiting-room Display and no added header item', () => {
     const caps = capabilities(roles.queue_display);
-    assert.deepEqual(labels(caps, 'clinic'), ['TV Screen']);
-    assert.deepEqual(labels(caps, 'admin'), ['Staff', 'Branches', 'TV Screen']);
+    assert.deepEqual(labels(caps, 'clinic'), ['Waiting-room Display']);
+    assert.deepEqual(labels(caps, 'admin'), [
+        'Staff',
+        'Branches',
+        'Waiting-room Display',
+    ]);
 });
 
 test('mixed capabilities retain approved priority, deduplicate, reserve the last place for the hub and cap six items', () => {
@@ -168,11 +189,11 @@ test('mixed capabilities retain approved priority, deduplicate, reserve the last
     const result = headerDestinations(caps, 'clinic');
     assert.deepEqual(labels(caps, 'clinic'), [
         'Business Analysis',
-        'Finance / Billing',
+        'Billing Desk',
         'Procurement & Inventory',
-        'Terminal Reconciliation',
+        'Card Terminal Reconciliation',
         'Claim Management',
-        'Clinic management',
+        'Clinic Management',
     ]);
     assert.deepEqual(labels(caps, 'admin'), labels(caps, 'clinic'));
     assert.equal(new Set(Array.from(result).map((item) => item.href)).size, 6);
@@ -183,14 +204,14 @@ test('mixed capabilities retain approved priority, deduplicate, reserve the last
 
     assert.deepEqual(labels({ ...caps, clinicManagement: false }, 'clinic'), [
         'Business Analysis',
-        'Finance / Billing',
+        'Billing Desk',
         'Procurement & Inventory',
-        'Terminal Reconciliation',
+        'Card Terminal Reconciliation',
         'Claim Management',
-        'Panel Responsibility',
+        'Panel responsibility',
     ]);
     assert.deepEqual(labels({ clinicManagement: true }, 'clinic'), [
-        'Clinic management',
+        'Clinic Management',
     ]);
     assert.deepEqual(labels({}, 'clinic'), []);
 });
@@ -201,7 +222,7 @@ test('direct grants only affect permitted daily items and management links stay 
     assert.deepEqual(labels(caps, 'admin'), [
         'Business Analysis',
         'Staff',
-        'Clinic management',
+        'Clinic Management',
     ]);
     const denied = {
         ...capabilities(roles.director),
@@ -223,17 +244,17 @@ test('direct grants only affect permitted daily items and management links stay 
             const header = labels(caps, context);
 
             for (const omitted of [
-                'Payment Methods',
-                'Billing Approval Limits',
+                'Payment methods',
+                'Approval Limits',
                 'Branches',
                 'User Access Management',
-                'Audit Logs',
-                'QR check-in links',
-                'Queue Display (TV)',
+                'Audit logs',
+                'Check-in QR Links',
+                'Waiting-room Display Settings',
             ]) {
                 if (
                     context === 'admin' &&
-                    header.includes('TV Screen') &&
+                    header.includes('Waiting-room Display') &&
                     !caps.insights &&
                     omitted === 'Branches'
                 ) {

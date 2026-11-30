@@ -9,7 +9,7 @@ const classic = read('resources/js/pages/PublicCheckInLinks/Index.vue');
 const tight = (s) => s.replace(/\s+/g, '');
 const between = (s, from, to) => s.slice(s.indexOf(from), s.indexOf(to));
 
-test('Classic QR check-in links keeps its request, create, confirm, copy, download and print functions', () => {
+test('Classic Check-in QR Links keeps its request, create, confirm, copy, download and print functions', () => {
     for (const [from, to] of [
         ['const request = async (', 'const create = async'],
         ['const create = async', 'const confirmAction = async'],
@@ -31,7 +31,7 @@ test('Classic QR check-in links keeps its request, create, confirm, copy, downlo
     }
 });
 
-test('Classic QR check-in links sends its requests: URLs, methods, body, partial reload and CSRF header', () => {
+test('Classic Check-in QR Links sends its requests: URLs, methods, body, partial reload and CSRF header', () => {
     for (const piece of [
         "'/public-checkin-links','POST',form.data()",
         '`/public-checkin-links/${pending.value.link.publicId}`',
@@ -44,9 +44,9 @@ test('Classic QR check-in links sends its requests: URLs, methods, body, partial
     }
 });
 
-test('Classic QR check-in links keeps every wording string', () => {
+test('Classic Check-in QR Links keeps every wording string', () => {
     for (const text of [
-        'QR check-in links',
+        'Check-in QR Links',
         'Issue and revoke branch-bound public landing links. No Patient information is staged until staff review and confirmation.',
         'Active QR ready',
         'The link is encrypted at rest and remains available to authorised staff after refresh.',

@@ -42,7 +42,7 @@ test('reject needs a reason before it can be confirmed, and no request carries t
     assert.doesNotMatch(page, /localStorage|sessionStorage/);
 });
 
-test('routes and the Clinic management row use the two Panel price permissions', () => {
+test('routes and the Clinic Management row use the two Panel price permissions', () => {
     assert.match(
         routes,
         /permission:panel\.prices\.propose\.organisation,panel\.prices\.approve\.organisation/,

@@ -143,7 +143,7 @@ const isPlannerMonth = computed(
         class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-4 md:px-5"
     >
         <PageHeader
-            eyebrow="KPOne HR"
+            eyebrow="Human Capital"
             title="Roster"
             description="Weekly shifts for each branch. The Director approves each week before staff see it."
         />

@@ -55,7 +55,7 @@ const sections = computed(() =>
         },
         {
             key: 'services',
-            label: 'Services',
+            label: 'Website Services',
             href: '/website/services',
             permission: view,
         },
@@ -74,7 +74,7 @@ const sections = computed(() =>
         { key: 'faqs', label: 'FAQs', href: '/website/faqs', permission: view },
         {
             key: 'shield',
-            label: 'Little Shield',
+            label: 'Little Shield Programme',
             href: '/website/little-shield',
             permission: view,
         },

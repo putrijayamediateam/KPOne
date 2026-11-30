@@ -174,7 +174,7 @@ const removePoster = (posterId: string) => {
         class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:[&>*:not(aside)]:col-start-1"
     >
         <PageHeader
-            title="Queue Display (TV)"
+            title="Waiting-room Display"
             description="Set up the waiting-room TV for each branch: rooms, posters, a YouTube video and scrolling text."
         />
 
@@ -206,9 +206,9 @@ const removePoster = (posterId: string) => {
                 </div>
             </div>
             <div class="text-[12.5px] text-muted-foreground">
-                The TV signs in with a <strong>Queue Display (TV)</strong> staff
-                account assigned to this branch and opens the screen
-                automatically.
+                The TV signs in with a
+                <strong>Waiting-room Display</strong> staff account assigned to
+                this branch and opens the screen automatically.
                 <a
                     :href="screenUrl"
                     target="_blank"

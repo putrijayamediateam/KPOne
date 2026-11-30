@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// R1-07: the shared long-text disclosure reused by the QR Intake table and
+// R1-07: the shared long-text disclosure reused by the Online Check-in Requests table and
 // the Registration/Queue boards' Visit Notes column — a tooltip on desktop
 // hover/focus, and a tap-to-expand panel on mobile, for text too long to show
 // in full inline.

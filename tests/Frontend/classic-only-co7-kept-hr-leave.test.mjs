@@ -15,7 +15,10 @@ test('Classic Leave takes its requests from useLeavePage', () => {
 });
 
 test('Classic Leave renders its own markup and no V2 part', () => {
-    assert.match(classic, /<PageHeader\s+eyebrow="KPOne HR"\s+title="Leave"/);
+    assert.match(
+        classic,
+        /<PageHeader\s+eyebrow="Human Capital"\s+title="Leave"/,
+    );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
     assert.doesNotMatch(classic, /preview\.counting/);
 });

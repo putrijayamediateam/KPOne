@@ -9,7 +9,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * CL3 (demo TerminalCheck): the days of a month beside Terminal Reconciliation, read only. For each day up to today,
+ * CL3 (demo TerminalCheck): the days of a month beside Card Terminal Reconciliation, read only. For each day up to today,
  * whether every non-cash method that took receipts has a terminal close, and whether the latest close of a method
  * differs from KPOne. Cash is counted on Daily cash closing, so a cash method counts here only when a close was
  * recorded for it. The caller has already checked the page permission and the active branch.

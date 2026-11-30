@@ -80,7 +80,7 @@ const {
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <div class="flex flex-col gap-1">
             <PageHeader
-                eyebrow="KPOne HR"
+                eyebrow="Human Capital"
                 title="Payroll"
                 description="Payroll runs, pay profiles, statutory tables and pay settings. A second person checks each one before it counts. KPOne makes no payment and files nothing."
             />
@@ -402,9 +402,9 @@ const {
                         Statutory tables
                     </h2>
                     <p class="text-sm text-muted-foreground">
-                        EPF, SOCSO, EIS and the HRD levy, entered by the clinic
-                        from the official tables. KPOne ships no statutory
-                        number.
+                        EPF, SOCSO, EIS and the HRD Corp levy, entered by the
+                        clinic from the official tables. KPOne ships no
+                        statutory number.
                     </p>
                 </div>
                 <Button

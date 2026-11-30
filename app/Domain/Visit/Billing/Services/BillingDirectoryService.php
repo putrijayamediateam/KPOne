@@ -141,8 +141,8 @@ class BillingDirectoryService
     {
         return match (true) {
             $actor->can('visits.view.branch') => ['label' => 'Registration', 'href' => '/registration'],
-            $actor->can('panel.work.view.branch') => ['label' => 'Panel Responsibility', 'href' => '/panel-responsibility'],
-            $actor->can('finance.work.view.branch') => ['label' => 'Finance / Billing', 'href' => '/financial-work'],
+            $actor->can('panel.work.view.branch') => ['label' => 'Panel responsibility', 'href' => '/panel-responsibility'],
+            $actor->can('finance.work.view.branch') => ['label' => 'Billing Desk', 'href' => '/financial-work'],
             default => null,
         };
     }

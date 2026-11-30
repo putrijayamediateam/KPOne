@@ -44,7 +44,7 @@ final class AccountMenuLinks
             ['hr.attendance.clock.own', 'My attendance', 'hr.attendance.index'],
             ['hr.claims.submit.own', 'My claims', 'hr.claims.index'],
             ['hr.credentials.view.own', 'My credentials', 'hr.credentials.index'],
-            ['hr.sops.acknowledge.own', 'My SOPs', 'hr.sops.index'],
+            ['hr.sops.acknowledge.own', 'My Procedures', 'hr.sops.index'],
         ] as [$permission, $title, $route]) {
             if ($actor->can($permission)) {
                 $links[] = ['title' => $title, 'href' => route($route, absolute: false)];
