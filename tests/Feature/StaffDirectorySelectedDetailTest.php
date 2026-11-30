@@ -36,7 +36,7 @@ class StaffDirectorySelectedDetailTest extends TestCase
         $this->organisation = Organisation::query()->where('code', 'KLINIK_PUTRIJAYA')->firstOrFail();
         $this->cheras = Branch::query()->where('code', 'CHERAS')->firstOrFail();
         $this->puchong = Branch::query()->where('code', 'PUCHONG')->firstOrFail();
-        $this->clinical = Department::query()->where('name', 'Clinical')->firstOrFail();
+        $this->clinical = Department::query()->where('code', 'CLINICAL')->firstOrFail();
     }
 
     public function test_the_selected_person_carries_sign_in_method_creation_date_and_recent_audit_without_secrets(): void

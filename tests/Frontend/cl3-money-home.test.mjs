@@ -28,7 +28,7 @@ test('the money cards carry the demo blocks and decide nothing', () => {
 test('My day mounts the money cards for the money roles and hides the generic duplicates', () => {
     assert.match(day, /<MoneyCards\s+v-if="moneyHome"/);
     assert.ok(
-        (day.match(/<template v-if="!moneyHome(?: && [^"]+)?">/g) ?? [])
+        (day.match(/<template\s+v-if="[^"]*!moneyHome[^"]*"\s*>/g) ?? [])
             .length >= 10,
     );
     assert.match(day, /'moneyHome'/);

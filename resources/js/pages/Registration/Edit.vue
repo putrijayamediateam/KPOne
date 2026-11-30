@@ -10,7 +10,9 @@ import type { VisitReasonOption } from '@/components/visit/VisitReasonPicker.vue
 import type { BranchContext, VisitDetail, VisitOptions } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Registration', href: '/registration' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }],
+    },
 });
 const props = defineProps<{ visit: VisitDetail; options: VisitOptions }>();
 const showInfo = ref(true);
