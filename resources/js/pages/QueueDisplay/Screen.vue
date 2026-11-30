@@ -145,7 +145,7 @@ const displayMode = computed(() => feed.value.settings.callDisplayMode);
 const callColumns = computed(() =>
     displayMode.value === 'name'
         ? 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]'
-        : 'grid-cols-[8.5rem_minmax(0,1fr)_auto] lg:grid-cols-[minmax(11rem,auto)_minmax(0,1fr)_auto]',
+        : 'grid-cols-[5.5rem_minmax(0,1fr)_auto] lg:grid-cols-[minmax(11rem,auto)_minmax(0,1fr)_auto]',
 );
 const poster = computed(
     () => posters.value[posterIndex.value % Math.max(posters.value.length, 1)],
@@ -573,7 +573,7 @@ onBeforeUnmount(() => {
         </header>
 
         <main
-            class="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:gap-6 lg:p-6"
+            class="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 max-lg:pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:gap-6 lg:p-6"
         >
             <h1 class="sr-only">Queue display</h1>
             <section
@@ -776,22 +776,22 @@ onBeforeUnmount(() => {
                             >
                             <span
                                 v-else
-                                class="truncate text-3xl font-bold lg:text-[clamp(1.75rem,5vh,3rem)]"
+                                class="truncate text-2xl font-bold sm:text-3xl lg:text-[clamp(1.75rem,5vh,3rem)]"
                                 :class="
                                     call.name ? '' : 'font-mono tabular-nums'
                                 "
                                 >{{ callLabel(call) }}</span
                             >
                             <span
-                                class="min-w-0 text-xl leading-tight font-semibold break-words lg:text-[clamp(1.125rem,3.2vh,1.875rem)]"
+                                class="min-w-0 text-lg leading-tight font-semibold break-words lg:text-xl lg:text-[clamp(1.125rem,3.2vh,1.875rem)]"
                                 >{{ roomLabel(call.room, call.service) }}</span
                             >
                             <span
                                 class="text-base tabular-nums lg:text-xl"
                                 :class="
                                     theme === 'dark'
-                                        ? 'text-zinc-400'
-                                        : 'text-zinc-500'
+                                        ? 'text-zinc-300'
+                                        : 'text-zinc-700'
                                 "
                                 >{{
                                     formatCallTime(call.calledAt, timeZone)
