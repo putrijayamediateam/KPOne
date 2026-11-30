@@ -784,29 +784,50 @@ const RIZAL_SHOWN = 5;
                             class="rounded-[14px] bg-card p-4 shadow-card"
                             data-test="summary-hana"
                         >
-                            <h3
-                                class="flex items-start gap-2 text-base font-semibold"
-                            >
-                                <span
-                                    aria-hidden="true"
-                                    class="inline-flex size-6 flex-none items-center justify-center rounded-md bg-muted text-[12.5px] font-semibold"
-                                    >B</span
-                                ><span
-                                    >Stock suggestions · Hana (AI agent)</span
+                            <div class="flex items-start justify-between gap-2">
+                                <h3
+                                    class="flex items-start gap-2 text-base font-semibold"
                                 >
-                            </h3>
+                                    <span
+                                        aria-hidden="true"
+                                        class="inline-flex size-6 flex-none items-center justify-center rounded-md bg-muted text-[12.5px] font-semibold"
+                                        >B</span
+                                    ><span
+                                        >Stock suggestions · Hana (AI
+                                        agent)</span
+                                    >
+                                </h3>
+                                <span
+                                    class="rounded-full bg-success-wash px-2 py-0.5 text-[12.5px] font-semibold text-success"
+                                    >Shown</span
+                                >
+                            </div>
                             <p class="text-[12.5px] text-muted-foreground">
                                 {{ builtLine(branch.hana) }}.
                             </p>
-                            <ul class="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+                            <ul class="mt-2 grid gap-2 text-sm sm:grid-cols-2">
                                 <li
                                     v-for="(label, key) in hanaLabels"
                                     :key="key"
+                                    class="rounded-[12px] bg-muted/50 px-3 py-2"
                                 >
-                                    {{ label }}:
-                                    {{ branch.hana.counts[key].total }} made,
-                                    {{ branch.hana.counts[key].pending }}
-                                    waiting for a decision
+                                    <span
+                                        class="block text-[12.5px] text-muted-foreground"
+                                        >{{ label }}:</span
+                                    >
+                                    <span class="block"
+                                        ><span
+                                            class="text-base font-semibold tabular-nums"
+                                            >{{
+                                                branch.hana.counts[key].total
+                                            }}</span
+                                        >
+                                        made,
+                                        {{
+                                            branch.hana.counts[key].pending
+                                        }}
+                                        waiting for a decision</span
+                                    >
                                 </li>
                             </ul>
                             <p
@@ -851,24 +872,70 @@ const RIZAL_SHOWN = 5;
                             class="rounded-[14px] bg-card p-4 shadow-card"
                             data-test="summary-rizal"
                         >
-                            <h3
-                                class="flex items-start gap-2 text-base font-semibold"
-                            >
+                            <div class="flex items-start justify-between gap-2">
+                                <h3
+                                    class="flex items-start gap-2 text-base font-semibold"
+                                >
+                                    <span
+                                        aria-hidden="true"
+                                        class="inline-flex size-6 flex-none items-center justify-center rounded-md bg-muted text-[12.5px] font-semibold"
+                                        >C</span
+                                    ><span
+                                        >Stock counts · Rizal (AI agent)</span
+                                    >
+                                </h3>
                                 <span
-                                    aria-hidden="true"
-                                    class="inline-flex size-6 flex-none items-center justify-center rounded-md bg-muted text-[12.5px] font-semibold"
-                                    >C</span
-                                ><span>Stock counts · Rizal (AI agent)</span>
-                            </h3>
+                                    class="rounded-full bg-success-wash px-2 py-0.5 text-[12.5px] font-semibold text-success"
+                                    >Shown</span
+                                >
+                            </div>
                             <p class="text-[12.5px] text-muted-foreground">
                                 {{ builtLine(branch.rizal) }}.
                             </p>
-                            <p class="mt-1 text-sm">
-                                {{ branch.rizal.countsDue }} counts due,
-                                {{ branch.rizal.openCases }} open count cases,
-                                {{ branch.rizal.unresolvedVariances }}
-                                differences not yet resolved.
-                            </p>
+                            <dl class="mt-2 grid gap-2 sm:grid-cols-3">
+                                <div
+                                    class="rounded-[12px] bg-muted/50 px-3 py-2"
+                                >
+                                    <dd
+                                        class="text-base font-semibold tabular-nums"
+                                    >
+                                        {{ branch.rizal.countsDue }}
+                                    </dd>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        counts due
+                                    </dt>
+                                </div>
+                                <div
+                                    class="rounded-[12px] bg-muted/50 px-3 py-2"
+                                >
+                                    <dd
+                                        class="text-base font-semibold tabular-nums"
+                                    >
+                                        {{ branch.rizal.openCases }}
+                                    </dd>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        open count cases
+                                    </dt>
+                                </div>
+                                <div
+                                    class="rounded-[12px] bg-muted/50 px-3 py-2"
+                                >
+                                    <dd
+                                        class="text-base font-semibold tabular-nums"
+                                    >
+                                        {{ branch.rizal.unresolvedVariances }}
+                                    </dd>
+                                    <dt
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        differences not yet resolved
+                                    </dt>
+                                </div>
+                            </dl>
                             <ul
                                 v-if="branch.rizal.due.length > 0"
                                 class="mt-1 grid gap-1 text-sm"
