@@ -524,7 +524,7 @@ const reverse = (receipt: Receipt) =>
                     >
                 </div>
             </section>
-            <aside v-if="!manage" class="grid min-w-0 gap-3 max-lg:order-2">
+            <aside v-if="!manage" class="grid min-w-0 gap-3 max-lg:order-3">
                 <section
                     class="overflow-hidden rounded-[14px] border bg-card max-lg:[&>div:first-child+div]:border-t-0"
                 >
@@ -687,7 +687,7 @@ const reverse = (receipt: Receipt) =>
             </aside>
             <section
                 v-if="!manage"
-                class="min-w-0 overflow-hidden rounded-[14px] border bg-card max-lg:order-3"
+                class="min-w-0 overflow-hidden rounded-[14px] border bg-card max-lg:order-1"
             >
                 <div
                     class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-1"
@@ -825,7 +825,7 @@ const reverse = (receipt: Receipt) =>
                 </div>
             </section>
             <aside
-                class="min-w-0 rounded-[14px] border bg-card p-4 max-lg:order-1 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0"
+                class="min-w-0 rounded-[14px] border bg-card p-4 max-lg:order-2 max-lg:flex max-lg:flex-col max-lg:gap-3 max-lg:space-y-0"
                 :class="
                     manage
                         ? 'space-y-3 xl:flow-root xl:[&>*:not([data-testid=billing-financial-summary])]:ml-[324px]'
