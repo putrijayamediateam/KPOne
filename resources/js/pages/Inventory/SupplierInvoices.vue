@@ -183,7 +183,7 @@ const pick = (invoice: Invoice) => {
     recordOpen.value = false;
 };
 const lineGrid =
-    'grid grid-cols-[minmax(110px,1.1fr)_52px_56px_56px_84px_84px_minmax(170px,1fr)] gap-x-2';
+    'grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.3fr)] gap-x-3';
 
 const visit = (tab: Tab, pageNumber = 1) =>
     router.get(
@@ -820,28 +820,24 @@ const decisionError = computed(() =>
                             </div>
                         </li>
                     </ul>
-                    <div class="hidden overflow-x-auto sm:block">
+                    <!-- Owner rule (30 Nov): no table scrolls sideways at 1366 px. Related figures share one cell. -->
+                    <div class="hidden sm:block">
                         <div
-                            class="hidden min-w-[640px] px-2.5 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
+                            class="hidden px-2.5 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
                             :class="lineGrid"
                             aria-hidden="true"
                         >
-                            <span>Line</span
-                            ><span class="text-right">Ordered</span
-                            ><span class="text-right">Received</span
-                            ><span class="text-right">Invoiced</span
-                            ><span class="text-right">Invoiced RM</span
-                            ><span class="text-right">Expected RM</span
-                            ><span>Result</span>
+                            <span>Line</span><span>Quantity</span
+                            ><span>Amount</span><span>Result</span>
                         </div>
                         <ul
-                            class="min-w-[640px] divide-y"
+                            class="divide-y"
                             :aria-label="`Lines of invoice ${current.number}`"
                         >
                             <li
                                 v-for="(line, index) in current.lines"
                                 :key="index"
-                                class="min-h-[52px] items-center px-2.5 py-1.5 tabular-nums"
+                                class="min-h-[52px] items-start px-2.5 py-2 tabular-nums"
                                 :class="lineGrid"
                             >
                                 <span class="min-w-0">
@@ -860,29 +856,55 @@ const decisionError = computed(() =>
                                         ></span
                                     >
                                 </span>
-                                <span class="text-right">{{
-                                    trimQuantity(line.orderedQuantity)
-                                }}</span>
-                                <span class="text-right">{{
-                                    trimQuantity(line.receivedQuantity)
-                                }}</span>
-                                <span class="text-right">{{
-                                    trimQuantity(line.invoicedQuantity)
-                                }}</span>
-                                <span class="text-right">{{
-                                    invoices.showAmounts
-                                        ? money(line.invoicedSen)
-                                        : '—'
-                                }}</span>
-                                <span
-                                    class="text-right text-muted-foreground"
-                                    >{{
-                                        invoices.showAmounts
-                                            ? money(line.expectedSen)
-                                            : '—'
-                                    }}</span
-                                >
-                                <span>
+                                <span class="min-w-0 text-[13px]">
+                                    <span class="block"
+                                        ><span class="text-muted-foreground"
+                                            >Ordered</span
+                                        >
+                                        {{
+                                            trimQuantity(line.orderedQuantity)
+                                        }}</span
+                                    >
+                                    <span class="block"
+                                        ><span class="text-muted-foreground"
+                                            >Received</span
+                                        >
+                                        {{
+                                            trimQuantity(line.receivedQuantity)
+                                        }}</span
+                                    >
+                                    <span class="block"
+                                        ><span class="text-muted-foreground"
+                                            >Invoiced</span
+                                        >
+                                        {{
+                                            trimQuantity(line.invoicedQuantity)
+                                        }}</span
+                                    >
+                                </span>
+                                <span class="min-w-0 text-[13px]">
+                                    <span class="block"
+                                        ><span class="text-muted-foreground"
+                                            >Invoiced</span
+                                        >
+                                        {{
+                                            invoices.showAmounts
+                                                ? money(line.invoicedSen)
+                                                : '—'
+                                        }}</span
+                                    >
+                                    <span class="block"
+                                        ><span class="text-muted-foreground"
+                                            >Expected</span
+                                        >
+                                        {{
+                                            invoices.showAmounts
+                                                ? money(line.expectedSen)
+                                                : '—'
+                                        }}</span
+                                    >
+                                </span>
+                                <span class="min-w-0">
                                     <StatusBadge
                                         v-if="line.result"
                                         :status="line.result"
