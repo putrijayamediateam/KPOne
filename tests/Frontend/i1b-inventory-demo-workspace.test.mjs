@@ -77,7 +77,8 @@ test('Inventory workspace exposes three read-only operational views and filters'
     assert.match(page, /All branch locations/);
     assert.match(page, /No inventory records/);
     assert.match(page, /<CompactPagination/);
-    assert.match(page, /min-width="1040px"/);
+    // Owner rule 30 Nov: no table scrolls sideways at 1366 px, so the table fits its column (no fixed minimum width).
+    assert.match(page, /min-width="0px"/);
     assert.match(page, /Movement records\s+are read-only/);
 });
 
