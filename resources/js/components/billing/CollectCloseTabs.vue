@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
         class="flex min-w-0 flex-nowrap gap-x-5 overflow-x-auto border-b"
         :class="
             moreRight &&
-            '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
+            '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
         "
         data-testid="collect-close-tabs"
     >
