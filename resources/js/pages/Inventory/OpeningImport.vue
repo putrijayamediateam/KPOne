@@ -109,6 +109,15 @@ const check = async () => {
     }
 };
 
+const stepLabel = computed(() =>
+    props.import.recorded > 0 && !checked.value
+        ? 'Step 3 of 3 · recorded'
+        : checked.value
+          ? 'Step 2 of 3 · check the rows'
+          : file.value
+            ? 'Step 1 of 3 · check the file'
+            : 'Step 1 of 3 · choose a file',
+);
 const ready = computed(
     () => checked.value !== null && checked.value.errors === 0,
 );
@@ -222,11 +231,6 @@ const record = () => {
                     clinic's accountant.
                 </li>
             </ul>
-            <a
-                href="/inventory/opening-import/template"
-                class="inline-flex min-h-11 items-center text-sm text-link underline underline-offset-4 lg:min-h-0"
-                >Download the template</a
-            >
         </section>
         <section
             class="space-y-2 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-2!"
@@ -252,13 +256,64 @@ const record = () => {
                 >SKUs</ActionLink
             >
         </section>
+        <details
+            class="rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-2!"
+            open
+        >
+            <summary class="cursor-pointer text-[15px] font-semibold">
+                About this page
+            </summary>
+            <p class="pt-2 text-[12.5px] text-muted-foreground">
+                Check a CSV of opening stock and record the openings. Synthetic
+                data only. Not a Yezza data migration.
+            </p>
+        </details>
+        <details
+            class="rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-2!"
+        >
+            <summary class="cursor-pointer text-[15px] font-semibold">
+                Related pages
+            </summary>
+            <div class="flex flex-col gap-2 pt-2">
+                <ActionLink
+                    href="/inventory/readiness"
+                    variant="outline"
+                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                    >Pilot readiness</ActionLink
+                >
+                <ActionLink
+                    href="/inventory/skus"
+                    variant="outline"
+                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                    >SKUs</ActionLink
+                >
+            </div>
+        </details>
         <section
             class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-1!"
         >
+            <div class="flex flex-wrap items-center gap-2.5">
+                <h2 class="text-[17px] font-semibold">
+                    Import opening stock · {{ props.import.branchName }}
+                </h2>
+                <span
+                    class="rounded-full bg-info-wash px-2.5 py-0.5 text-xs font-semibold text-info"
+                    data-testid="opening-import-step"
+                    >{{ stepLabel }}</span
+                >
+            </div>
             <form
                 class="flex flex-wrap items-end gap-3"
                 @submit.prevent="check"
             >
+                <Button
+                    as-child
+                    variant="outline"
+                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                    ><a href="/inventory/opening-import/template"
+                        >Download the template</a
+                    ></Button
+                >
                 <div class="grid min-w-0 flex-1 gap-2 text-[13px] font-medium">
                     <span id="opening-import-file-label">CSV file</span>
                     <FileChooseButton
@@ -282,6 +337,22 @@ const record = () => {
                 >
             </form>
             <InputError id="opening-import-error" :message="fileError" />
+        </section>
+        <section
+            v-if="!checked"
+            class="space-y-2 rounded-xl border bg-card p-4 shadow-card sm:p-5 lg:col-span-1! lg:col-start-1!"
+            aria-labelledby="opening-import-placeholder"
+        >
+            <h2
+                id="opening-import-placeholder"
+                class="text-[15px] font-semibold"
+            >
+                Checked rows
+            </h2>
+            <p class="text-muted-foreground">
+                Choose a CSV file and press Check file. Nothing is recorded by
+                checking.
+            </p>
         </section>
 
         <section

@@ -241,7 +241,7 @@ watch(
                             </button>
                             <button
                                 v-if="row.canRelease"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-4 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-muted/70 lg:min-h-9"
                                 @click="show(row, 'release')"
                             >
                                 Release hold
