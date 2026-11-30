@@ -281,10 +281,10 @@ const triageTextClass = (zone: TriageZone | null) =>
                 class="border-y bg-card-quiet text-[13px] font-semibold text-muted-foreground"
             >
                 <tr>
-                    <th class="w-[14%] px-3 py-2 md:@max-[1100px]:w-[21%]">
+                    <th class="w-[14%] px-3 py-2 md:@max-[1100px]:w-[20%]">
                         Patient
                     </th>
-                    <th class="w-[7%] px-3 py-2 md:@max-[1100px]:w-[9%]">
+                    <th class="w-[7%] px-3 py-2 md:@max-[1100px]:w-[10%]">
                         Queue
                     </th>
                     <th class="w-[9%] px-3 py-2 md:@max-[1100px]:w-[15%]">
@@ -345,13 +345,13 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 </div>
                                 <!-- Table rule: between 768 px and a 1100 px board the Visit notes and Doctor columns fold into the patient cell. -->
                                 <div
-                                    class="mt-0.5 line-clamp-2 hidden text-xs font-normal text-muted-foreground md:@max-[1100px]:block"
-                                    :title="foldedLine(row)"
+                                    class="mt-0.5 hidden text-xs font-normal text-muted-foreground md:@max-[1100px]:block"
                                     data-testid="board-folded-line"
                                 >
-                                    <span class="line-clamp-2">{{
-                                        foldedLine(row)
-                                    }}</span>
+                                    <DisclosureText
+                                        :text="foldedLine(row)"
+                                        variant="clamp-2"
+                                    />
                                 </div>
                             </div>
                         </div>
