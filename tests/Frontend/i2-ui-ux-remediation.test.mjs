@@ -50,8 +50,8 @@ test('Inventory directory keeps readable, separate semantic Quantity and Status 
     assert.ok(labels.includes('Status'));
     assert.equal(labels.includes('QuantityStatus'), false);
     assert.match(inventory, /\[&_thead_th\]:px-4/);
-    assert.match(inventory, /\[&_thead_th\]:text-sm/);
-    assert.match(inventory, /\[&_thead_th\]:font-semibold/);
+    assert.match(inventory, /\[&_thead_th\]:text-xs/);
+    assert.match(inventory, /\[&_thead_th\]:font-medium/);
     assert.match(inventory, /min-w-28 text-right/);
     assert.match(
         inventory,

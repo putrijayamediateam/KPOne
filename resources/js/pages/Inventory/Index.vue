@@ -23,7 +23,6 @@ import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
-import { OperationalTabs } from '@/components/ui/tabs';
 import {
     formatInventoryHoldLabel,
     formatInventoryReason,
@@ -348,12 +347,28 @@ const clearFilters = () => {
                     </button>
                 </div>
                 <div id="inventory-tasks-views" v-show="taskGroup === 'views'">
-                    <OperationalTabs
-                        :model-value="inventory.tab"
-                        :tabs="tabs"
-                        label="Inventory views"
-                        @update:model-value="changeTab"
-                    />
+                    <div
+                        role="tablist"
+                        aria-label="Inventory views"
+                        class="flex flex-wrap gap-x-5 border-b border-border"
+                    >
+                        <button
+                            v-for="tab in tabs"
+                            :key="tab.value"
+                            type="button"
+                            role="tab"
+                            :aria-selected="inventory.tab === tab.value"
+                            class="-mb-px min-h-11 border-b-2 px-0.5 text-[13.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                            :class="
+                                inventory.tab === tab.value
+                                    ? 'border-foreground font-semibold text-foreground'
+                                    : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
+                            "
+                            @click="changeTab(tab.value)"
+                        >
+                            {{ tab.label }}
+                        </button>
+                    </div>
                 </div>
                 <div
                     id="inventory-tasks-count"
@@ -529,9 +544,9 @@ const clearFilters = () => {
             </div>
         </section>
 
-        <section class="rounded-xl border bg-card p-4">
+        <section>
             <form
-                class="grid gap-3 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 [&_label]:text-[13px]"
+                class="flex flex-wrap items-start gap-x-3 gap-y-2 [&_label]:text-[12px] [&_label]:text-muted-foreground [&>div]:min-w-[11rem] [&>div]:flex-1 [&>div]:basis-44"
                 aria-label="Inventory filters"
                 @submit.prevent="applyFilters"
             >
@@ -615,11 +630,17 @@ const clearFilters = () => {
                         placeholder="Batch number"
                     />
                 </div>
-                <div class="flex items-end gap-2">
-                    <Button type="submit" :disabled="loading">Apply</Button>
+                <div class="flex flex-[0_0_auto]! items-end gap-2 self-end">
+                    <Button
+                        type="submit"
+                        class="rounded-full"
+                        :disabled="loading"
+                        >Apply</Button
+                    >
                     <Button
                         type="button"
                         variant="outline"
+                        class="rounded-full"
                         :disabled="loading"
                         @click="clearFilters"
                     >
@@ -669,7 +690,7 @@ const clearFilters = () => {
             :columns="canReport ? 9 : 8"
             min-width="1040px"
             :loading="loading"
-            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-sm [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground"
+            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground"
         >
             <template #head
                 ><tr>
@@ -767,7 +788,7 @@ const clearFilters = () => {
             :columns="9"
             min-width="1120px"
             :loading="loading"
-            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-sm [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground"
+            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground"
         >
             <template #head
                 ><tr>
@@ -855,7 +876,7 @@ const clearFilters = () => {
             :columns="8"
             min-width="1120px"
             :loading="loading"
-            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-sm [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground"
+            class="[&_tbody_td]:px-4 [&_tbody_td]:py-3 [&_thead_th]:px-4 [&_thead_th]:py-3 [&_thead_th]:text-xs [&_thead_th]:font-medium [&_thead_th]:text-muted-foreground"
         >
             <template #head
                 ><tr>
@@ -948,6 +969,72 @@ const clearFilters = () => {
                     Dates and times use {{ inventory.branchTimezone }}.
                     <span class="block">Movement records are read-only.</span>
                 </p>
+            </details>
+            <!-- Port to the demo: Today at a glance (the three counts this page already has) and Related pages (existing routes). -->
+            <section
+                class="rounded-[14px] bg-card px-4 py-3 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] dark:border"
+                aria-labelledby="inventory-glance-heading"
+                data-testid="inventory-glance"
+            >
+                <h2 id="inventory-glance-heading" class="text-sm font-semibold">
+                    Today at a glance
+                </h2>
+                <dl class="mt-2 divide-y divide-border text-[13px]">
+                    <div class="flex min-h-9 items-center justify-between">
+                        <dt>SKUs with stock</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ inventory.summary.skusWithStock }}
+                        </dd>
+                    </div>
+                    <div class="flex min-h-9 items-center justify-between">
+                        <dt>Total batches</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ inventory.summary.totalBatches }}
+                        </dd>
+                    </div>
+                    <div class="flex min-h-9 items-center justify-between">
+                        <dt>Expired batches</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ inventory.summary.expiredBatches }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+            <details
+                class="group rounded-[14px] bg-card shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)] dark:border"
+            >
+                <summary
+                    class="flex min-h-11 cursor-pointer list-none items-center gap-2 px-4 text-sm font-semibold focus-visible:rounded-[14px] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                >
+                    Related pages
+                    <ChevronDown
+                        class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180"
+                        aria-hidden="true"
+                    />
+                </summary>
+                <nav
+                    class="flex flex-col gap-1 px-4 pb-3"
+                    aria-label="Related pages"
+                >
+                    <ActionLink
+                        href="/inventory/stock-health"
+                        variant="secondary"
+                        class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
+                        >Stock health</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/stock-review"
+                        variant="secondary"
+                        class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
+                        >Stock review</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/reorder-suggestions"
+                        variant="secondary"
+                        class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
+                        >Reorder suggestions</ActionLink
+                    >
+                </nav>
             </details>
         </aside>
 
