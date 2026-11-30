@@ -330,7 +330,7 @@ const submit = () => {
                         Provide a link for users to review panel information.
                     </p>
                 </div>
-                <fieldset class="flex gap-4 text-sm">
+                <fieldset class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
                     <label class="flex items-center gap-2">
                         <input
                             v-model="form.verification_mode"
@@ -384,7 +384,7 @@ const submit = () => {
                     <legend class="mb-1 font-medium">
                         Claim submission due date
                     </legend>
-                    <div class="flex gap-4 text-sm">
+                    <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
                         <label class="flex items-center gap-2">
                             <input
                                 type="radio"
@@ -393,7 +393,9 @@ const submit = () => {
                             />
                             Days after the visit
                         </label>
-                        <label class="flex items-center gap-2">
+                        <label
+                            class="flex items-center gap-2 whitespace-nowrap"
+                        >
                             <input
                                 type="radio"
                                 :checked="scheduled"

@@ -266,12 +266,7 @@ const turnPage = (value: number) =>
                             {{ claim.invoiceNumber }} ·
                             {{ claim.patientName }}
                         </span>
-                        <Link
-                            :href="claim.showUrl"
-                            class="inline-flex min-h-11 items-center rounded-full bg-muted px-3 text-xs font-semibold hover:bg-accent"
-                            :aria-label="`Open claim ${claim.claimNo}`"
-                            >Open claim</Link
-                        >
+
                         <span
                             class="ml-auto text-right tabular-nums"
                             :class="{
@@ -279,6 +274,12 @@ const turnPage = (value: number) =>
                                     payment.reversal,
                             }"
                             >{{ myr(claim.amountSen) }}</span
+                        >
+                        <Link
+                            :href="claim.showUrl"
+                            class="-my-2 inline-flex min-h-11 items-center rounded-full border bg-background px-3 text-xs font-semibold hover:bg-accent"
+                            :aria-label="`Open claim ${claim.claimNo}`"
+                            >Open claim</Link
                         >
                     </li>
                 </ul>
