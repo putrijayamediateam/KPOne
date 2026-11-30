@@ -515,7 +515,7 @@ const identifierLabel = (result: Result) =>
                                         patient.patientName
                                     }}</span>
                                     <span
-                                        class="ml-2 font-mono text-xs text-muted-foreground"
+                                        class="ml-2 inline-block font-mono text-xs whitespace-nowrap text-muted-foreground"
                                         >{{ patient.patientNumber }}</span
                                     ></span
                                 >
