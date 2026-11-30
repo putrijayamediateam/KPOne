@@ -531,37 +531,39 @@ const firstError = (prefix: string) =>
                                         <h3 class="text-[15px] font-semibold">
                                             Red flags
                                         </h3>
-                                        <ol
-                                            class="mt-2 list-decimal space-y-1 pl-5 text-sm"
+                                        <ul
+                                            class="mt-2 flex flex-wrap gap-2 text-[13px]"
                                         >
                                             <li
                                                 v-for="flag in section.detail
                                                     .redFlags"
                                                 :key="flag"
+                                                class="rounded-full bg-destructive/10 px-3 py-1 font-medium text-destructive"
                                             >
                                                 {{ flag }}
                                             </li>
-                                        </ol>
+                                        </ul>
                                     </div>
                                     <div>
                                         <h3 class="text-[15px] font-semibold">
                                             Yellow signs
                                         </h3>
-                                        <ol
+                                        <ul
                                             v-if="
                                                 section.detail.yellowSigns
                                                     .length
                                             "
-                                            class="mt-2 list-decimal space-y-1 pl-5 text-sm"
+                                            class="mt-2 flex flex-wrap gap-2 text-[13px]"
                                         >
                                             <li
                                                 v-for="sign in section.detail
                                                     .yellowSigns"
                                                 :key="sign"
+                                                class="rounded-full bg-warning/10 px-3 py-1 font-medium text-warning-strong"
                                             >
                                                 {{ sign }}
                                             </li>
-                                        </ol>
+                                        </ul>
                                         <p
                                             v-else
                                             class="mt-1 text-sm text-muted-foreground"
@@ -705,16 +707,36 @@ const firstError = (prefix: string) =>
                                                             : ''
                                                     "
                                                 >
-                                                    {{
-                                                        limitText(
-                                                            section.detail
-                                                                .limits,
-                                                            band.value,
-                                                            r,
-                                                            c.direction,
-                                                            c.zone,
-                                                        ) || '—'
-                                                    }}
+                                                    <span
+                                                        v-if="
+                                                            limitText(
+                                                                section.detail
+                                                                    .limits,
+                                                                band.value,
+                                                                r,
+                                                                c.direction,
+                                                                c.zone,
+                                                            )
+                                                        "
+                                                        class="inline-block rounded-full px-2.5 py-0.5 text-[13px] font-medium"
+                                                        :class="
+                                                            c.zone === 'red'
+                                                                ? 'bg-destructive/10 text-destructive'
+                                                                : 'bg-warning/10 text-warning-strong'
+                                                        "
+                                                        >{{
+                                                            limitText(
+                                                                section.detail
+                                                                    .limits,
+                                                                band.value,
+                                                                r,
+                                                                c.direction,
+                                                                c.zone,
+                                                            )
+                                                        }}</span
+                                                    ><template v-else
+                                                        >—</template
+                                                    >
                                                     <span
                                                         v-if="
                                                             isChanged(
