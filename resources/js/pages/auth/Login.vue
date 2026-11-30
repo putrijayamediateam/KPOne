@@ -68,7 +68,16 @@ const googleError = computed(
             </div>
 
             <div class="grid gap-2">
-                <Label for="password">Password</Label>
+                <div class="flex items-center justify-between gap-3">
+                    <Label for="password">Password</Label>
+                    <TextLink
+                        v-if="canResetPassword"
+                        :href="request()"
+                        class="text-sm"
+                    >
+                        Forgot password?
+                    </TextLink>
+                </div>
                 <PasswordInput
                     id="password"
                     name="password"
@@ -85,13 +94,6 @@ const googleError = computed(
                     <Checkbox id="remember" name="remember" />
                     <span>Remember me</span>
                 </Label>
-                <TextLink
-                    v-if="canResetPassword"
-                    :href="request()"
-                    class="text-sm"
-                >
-                    Forgot password?
-                </TextLink>
             </div>
 
             <Button
@@ -120,7 +122,7 @@ const googleError = computed(
         href="/auth/google/redirect"
         :aria-disabled="!googleEnabled"
         :class="[
-            'flex h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full border border-input bg-transparent text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+            'flex h-11 w-full cursor-pointer items-center justify-center gap-3 rounded-full bg-muted text-sm font-medium text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
             !googleEnabled &&
                 'pointer-events-none cursor-not-allowed opacity-50',
         ]"
@@ -137,6 +139,16 @@ const googleError = computed(
     >
         Google sign-in is ready for configuration.
     </p>
+    <div
+        class="rounded-[14px] bg-muted/60 px-3.5 py-3 text-[12.5px] leading-5"
+        data-test="no-account-note"
+    >
+        <p class="font-semibold">No account? Ask your administrator.</p>
+        <p class="text-muted-foreground">
+            There is no self-registration. Google only signs in an existing,
+            active staff account; an unknown Google account never creates one.
+        </p>
+    </div>
     <p class="text-center text-[12.5px] leading-5 text-muted-foreground">
         KPOne access is limited to authorised Klinik Putrijaya staff.
     </p>
