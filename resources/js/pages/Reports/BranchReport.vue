@@ -155,6 +155,98 @@ const breakdownTotal = computed(() => {
         amount: result.totals[kind === 'panel' ? PANEL_LABEL : DUE_LABEL] ?? '',
     };
 });
+// Panel summary only (demo layout): a mode toggle picks which age columns the table and the bar card show. Every figure
+// is read from the server's own columns and totals; nothing is computed here except bar widths and a row of "N/A" fallbacks.
+const panelSummary = computed(
+    () => props.endpoint === '/reports/panel-summary' && !!data.value,
+);
+const ageMode = ref<'out' | 'unc' | 'wait'>('out');
+const AGE_MODES: {
+    key: 'out' | 'unc' | 'wait';
+    label: string;
+    title: string;
+    prefix: string;
+}[] = [
+    {
+        key: 'out',
+        label: 'Claim outstanding',
+        title: 'Claim outstanding',
+        prefix: 'Claim outstanding',
+    },
+    {
+        key: 'unc',
+        label: 'Unclaimed',
+        title: 'Unclaimed share',
+        prefix: 'Unclaimed',
+    },
+    {
+        key: 'wait',
+        label: 'Awaiting decision',
+        title: 'Awaiting decision',
+        prefix: 'Awaiting decision',
+    },
+];
+const AGE_SUFFIX = [
+    ['0-30 days (MYR)', '0 to 30 days', '0-30'],
+    ['31-60 days (MYR)', '31 to 60 days', '31-60'],
+    ['61-90 days (MYR)', '61 to 90 days', '61-90'],
+    ['over 90 days (MYR)', 'Over 90 days', 'Over 90'],
+] as const;
+const AGE_SHADES = ['#f2a9c4', '#e0457f', '#c2185b', '#7a1040'];
+const activeMode = computed(
+    () => AGE_MODES.find((mode) => mode.key === ageMode.value) ?? AGE_MODES[0],
+);
+const colIndex = (name: string) => data.value?.columns.indexOf(name) ?? -1;
+const cell = (row: string[], name: string) => {
+    const at = colIndex(name);
+
+    return at < 0 ? '' : (row[at] ?? '');
+};
+const total = (name: string) => data.value?.totals[name] ?? '';
+const money = (value: string) => (value === '' ? '—' : value);
+const ageColumns = computed(() =>
+    AGE_SUFFIX.map(([suffix, long, short]) => ({
+        name: `${activeMode.value.prefix} ${suffix}`,
+        long,
+        short,
+    })),
+);
+const ageBars = computed(() => {
+    const values = ageColumns.value.map(
+        (column) =>
+            Number.parseFloat(total(column.name).replace(/,/g, '')) || 0,
+    );
+    const max = Math.max(...values, 0) || 1;
+
+    return ageColumns.value.map((column, i) => ({
+        label: column.long,
+        value: total(column.name) || '0.00',
+        width: Math.round((values[i] / max) * 100),
+        shade: AGE_SHADES[i],
+    }));
+});
+const panelTiles = computed(() => [
+    {
+        value: total('Accepted outstanding (MYR)'),
+        label: 'accepted, not yet paid',
+        hot: true,
+    },
+    {
+        value: total('Approved responsibility (MYR)'),
+        label: 'approved Panel share',
+        hot: false,
+    },
+    {
+        value: total('Unclaimed responsibility (MYR)'),
+        label: 'not claimed yet',
+        hot: false,
+    },
+    {
+        value: total('Claim outstanding over 90 days (MYR)'),
+        label: 'outstanding over 90 days',
+        hot: false,
+    },
+]);
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -383,7 +475,37 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     {{ error }}
                 </p>
                 <template v-if="data">
-                    <dl class="flex flex-wrap gap-2.5">
+                    <div
+                        v-if="panelSummary"
+                        class="flex flex-wrap gap-2.5"
+                        data-testid="panel-summary-strip"
+                    >
+                        <div
+                            v-for="tile in panelTiles"
+                            :key="tile.label"
+                            class="flex min-w-0 flex-[1_1_140px] flex-wrap items-baseline gap-x-2 rounded-[18px] px-4 py-2.5"
+                            :class="
+                                tile.hot
+                                    ? 'bg-[linear-gradient(120deg,#e0457f,#c2185b_45%,#7a2bd1)] text-white'
+                                    : 'bg-card shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]'
+                            "
+                        >
+                            <span
+                                class="flex-none text-[18px] font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                                >RM {{ money(tile.value) }}</span
+                            >
+                            <span
+                                class="text-[12.5px]"
+                                :class="
+                                    tile.hot
+                                        ? 'opacity-85'
+                                        : 'text-muted-foreground'
+                                "
+                                >{{ tile.label }}</span
+                            >
+                        </div>
+                    </div>
+                    <dl v-if="!panelSummary" class="flex flex-wrap gap-2.5">
                         <div
                             v-for="(value, label) in data.totals"
                             :key="label"
@@ -561,7 +683,262 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </p>
                         </div>
                         <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
+                        <template v-if="panelSummary">
+                            <div
+                                role="radiogroup"
+                                aria-label="Age groups show"
+                                class="inline-flex gap-0.5 self-start rounded-full bg-muted p-[3px]"
+                            >
+                                <button
+                                    v-for="mode in AGE_MODES"
+                                    :key="mode.key"
+                                    type="button"
+                                    role="radio"
+                                    :aria-checked="ageMode === mode.key"
+                                    class="min-h-[34px] rounded-full px-3.5 text-[12.5px]"
+                                    :class="
+                                        ageMode === mode.key
+                                            ? 'bg-card font-semibold shadow-[0_1px_2px_rgba(17,17,26,0.1)]'
+                                            : 'text-muted-foreground'
+                                    "
+                                    @click="ageMode = mode.key"
+                                >
+                                    {{ mode.label }}
+                                </button>
+                            </div>
+                            <div class="max-w-full overflow-x-auto">
+                                <table
+                                    class="w-full min-w-[760px] border-collapse text-[13px] tabular-nums"
+                                    data-testid="panel-summary-table"
+                                >
+                                    <thead>
+                                        <tr>
+                                            <th colspan="7"></th>
+                                            <th
+                                                colspan="4"
+                                                scope="colgroup"
+                                                class="border-b px-2 pb-1 text-center text-[11.5px] font-semibold whitespace-nowrap text-muted-foreground"
+                                            >
+                                                {{ activeMode.title }} by age
+                                                (RM)
+                                            </th>
+                                        </tr>
+                                        <tr
+                                            class="text-[11.5px] font-semibold tracking-[0.03em] text-muted-foreground"
+                                        >
+                                            <th
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-left whitespace-nowrap"
+                                            >
+                                                Panel
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                            >
+                                                Invoices
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                            >
+                                                Approved (RM)
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                            >
+                                                Claimed (RM)
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                            >
+                                                Unclaimed (RM)
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                            >
+                                                Accepted (RM)
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                            >
+                                                Outstanding (RM)
+                                            </th>
+                                            <th
+                                                v-for="column in ageColumns"
+                                                :key="column.name"
+                                                scope="col"
+                                                class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                            >
+                                                {{ column.short }}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            v-for="(row, i) in data!.rows"
+                                            :key="i"
+                                            class="border-b"
+                                        >
+                                            <th
+                                                scope="row"
+                                                class="h-[42px] px-2 text-left font-medium whitespace-nowrap"
+                                            >
+                                                {{ row[0] }}
+                                            </th>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    cell(
+                                                        row,
+                                                        'Approved invoices',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    cell(
+                                                        row,
+                                                        'Approved responsibility (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    cell(
+                                                        row,
+                                                        'Claimed current (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    cell(
+                                                        row,
+                                                        'Unclaimed responsibility (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    cell(row, 'Accepted (MYR)')
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right font-semibold whitespace-nowrap"
+                                            >
+                                                {{
+                                                    cell(
+                                                        row,
+                                                        'Accepted outstanding (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                v-for="(
+                                                    column, j
+                                                ) in ageColumns"
+                                                :key="column.name"
+                                                class="px-2 text-right whitespace-nowrap"
+                                                :class="
+                                                    j === 3
+                                                        ? 'font-semibold text-[#c2185b]'
+                                                        : j === 2
+                                                          ? 'text-[#8a5a00]'
+                                                          : ''
+                                                "
+                                            >
+                                                {{
+                                                    cell(row, column.name) ===
+                                                    '0.00'
+                                                        ? '—'
+                                                        : cell(row, column.name)
+                                                }}
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                    <tfoot>
+                                        <tr
+                                            class="border-t-2 border-foreground font-semibold"
+                                            data-testid="report-total-row"
+                                        >
+                                            <th
+                                                scope="row"
+                                                class="h-11 px-2 text-left"
+                                            >
+                                                Total
+                                            </th>
+                                            <td class="px-2 text-right">
+                                                {{ total('Approved invoices') }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    total(
+                                                        'Approved responsibility (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    total(
+                                                        'Claimed current (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    total(
+                                                        'Unclaimed responsibility (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{ total('Accepted (MYR)') }}
+                                            </td>
+                                            <td
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{
+                                                    total(
+                                                        'Accepted outstanding (MYR)',
+                                                    )
+                                                }}
+                                            </td>
+                                            <td
+                                                v-for="column in ageColumns"
+                                                :key="column.name"
+                                                class="px-2 text-right whitespace-nowrap"
+                                            >
+                                                {{ money(total(column.name)) }}
+                                            </td>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                        </template>
                         <ul
+                            v-if="!panelSummary"
                             class="grid gap-3 md:grid-cols-2 lg:hidden"
                             data-testid="report-cards"
                         >
@@ -605,7 +982,10 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                 No matching rows.
                             </li>
                         </ul>
-                        <ScrollFade class="hidden lg:block">
+                        <ScrollFade
+                            v-if="!panelSummary"
+                            class="hidden lg:block"
+                        >
                             <OperationalTable
                                 :label="`${title} table; scroll horizontally`"
                                 :columns="data.columns.length"
@@ -773,6 +1153,40 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         {{ basis }}
                     </p>
                 </details>
+                <section
+                    v-if="panelSummary"
+                    class="flex flex-col gap-2.5 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-labelledby="h-age"
+                >
+                    <h2 id="h-age" class="text-[15px] font-semibold">
+                        {{ activeMode.title }} by age
+                    </h2>
+                    <div
+                        v-for="bar in ageBars"
+                        :key="bar.label"
+                        class="flex flex-col gap-1"
+                    >
+                        <div class="flex justify-between text-[12.5px]">
+                            <span>{{ bar.label }}</span
+                            ><span class="font-semibold tabular-nums"
+                                >RM {{ bar.value }}</span
+                            >
+                        </div>
+                        <div class="h-2 overflow-hidden rounded-full bg-muted">
+                            <div
+                                class="h-full rounded-full"
+                                :style="{
+                                    width: bar.width + '%',
+                                    background: bar.shade,
+                                }"
+                            ></div>
+                        </div>
+                    </div>
+                    <span class="text-[11.5px] text-muted-foreground"
+                        >Darker means older. Each group also says its days in
+                        words.</span
+                    >
+                </section>
                 <section
                     class="flex flex-col rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     aria-label="Your downloads"
