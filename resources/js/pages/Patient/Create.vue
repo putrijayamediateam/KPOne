@@ -31,9 +31,9 @@ const requiredRows = computed(() => {
     return [
         { label: 'Name', required: true, note: 'Required' },
         {
-            label: 'Phone number',
+            label: "Phone (guardian's for a child)",
             required: true,
-            note: 'Required (or guardian for a child)',
+            note: 'Required',
         },
         { label: 'NRIC / Passport', required: true, note: 'Required' },
         { label: 'Date of birth', ...opt(r.requireDateOfBirth) },
