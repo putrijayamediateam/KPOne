@@ -823,9 +823,7 @@ const RIZAL_SHOWN = 5;
                                             }}</span
                                         >
                                         made,
-                                        {{
-                                            branch.hana.counts[key].pending
-                                        }}
+                                        {{ branch.hana.counts[key].pending }}
                                         waiting for a decision</span
                                     >
                                 </li>
