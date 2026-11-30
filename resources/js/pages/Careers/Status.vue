@@ -215,9 +215,9 @@ const closedWell = computed(() => props.application?.stage === 'passed');
     <Head title="Your application"
         ><meta name="referrer" content="no-referrer"
     /></Head>
-    <main class="mx-auto min-h-svh max-w-xl px-4 py-5 sm:px-6 sm:py-8">
+    <main class="mx-auto min-h-svh max-w-[560px] px-4 py-5 sm:px-6 sm:py-8">
         <section
-            class="overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]"
+            class="overflow-hidden rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
         >
             <div class="h-1.5 bg-brand" aria-hidden="true"></div>
             <div class="space-y-5 p-5 sm:p-8" data-test="status-page">

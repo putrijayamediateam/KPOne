@@ -7,11 +7,9 @@ import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { useMessagesPage } from '@/composables/hr/useMessagesPage';
 import type { MessagesPageProps } from '@/composables/hr/useMessagesPage';
 
@@ -36,24 +34,47 @@ const {
 
 <template>
     <Head title="Messages" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
+    <div
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        data-test="hr-messages"
+    >
+        <header
+            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        >
+            <div class="text-[13px] text-muted-foreground">KPOne HR</div>
+            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+            <h1 class="text-[13px] font-semibold">Messages</h1>
+        </header>
         <div class="flex flex-col gap-1">
-            <PageHeader
-                eyebrow="KPOne HR"
-                title="Messages"
-                description="Choose how KPOne tells you about your own leave, roster, payslip and claims. Messages never carry an amount, a reason or anything about patients."
-            />
+            <p class="text-[12.5px] text-muted-foreground">
+                Choose how KPOne tells you about your own leave, roster, payslip
+                and claims. Messages never carry an amount, a reason or anything
+                about patients.
+            </p>
             <SyntheticNote />
         </div>
 
-        <OperationalTabs
+        <nav
             v-if="tabs.length > 1"
-            :model-value="messages.tab"
-            :tabs="tabs"
-            label="Message sections"
-            class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-            @update:model-value="selectTab"
-        />
+            aria-label="Message sections"
+            class="flex flex-wrap gap-1.5"
+        >
+            <button
+                v-for="t in tabs"
+                :key="t.value"
+                type="button"
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                :class="
+                    messages.tab === t.value
+                        ? 'bg-card font-semibold ring-2 ring-foreground/25'
+                        : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
+                "
+                :aria-current="messages.tab === t.value ? 'page' : undefined"
+                @click="selectTab(t.value)"
+            >
+                {{ t.label }}
+            </button>
+        </nav>
 
         <ErrorState v-if="failure" :message="failure" />
 
@@ -76,7 +97,7 @@ const {
                     <article
                         v-for="c in messages.my"
                         :key="c.channel"
-                        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-wrap items-center justify-between gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         :data-test="`my-channel-${c.channel}`"
                     >
                         <div class="min-w-0">
@@ -134,7 +155,7 @@ const {
                     </article>
                 </div>
                 <section
-                    class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     aria-labelledby="what-sent-title"
                 >
                     <h3 id="what-sent-title" class="font-semibold">
@@ -168,7 +189,7 @@ const {
             <article
                 v-for="s in messages.settings"
                 :key="s.channel"
-                class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                 :data-test="`settings-${s.channel}`"
             >
                 <div class="flex flex-wrap items-start justify-between gap-2">
@@ -352,7 +373,7 @@ const {
                 <li
                     v-for="r in messages.sent.rows"
                     :key="r.id"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04]"
                     data-test="sent-row"
                 >
                     <div class="min-w-0">
@@ -397,7 +418,7 @@ const {
         <!-- What staff can be told: the fixed templates, for the people who manage the channels -->
         <section
             v-if="messages.tab !== 'my'"
-            class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm"
+            class="flex flex-col gap-2 rounded-[26px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
             aria-labelledby="what-told-title"
             data-test="what-staff-can-be-told"
         >
