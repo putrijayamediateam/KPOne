@@ -129,14 +129,16 @@ test('UX-1 S1-004: the report ranking cards fit a phone; Panel claim outcomes ke
     const article = elements(rankings).find((node) => node.tag === 'article');
     const table = elements(rankings).find((node) => node.tag === 'table');
     const tableClass = directive(table, 'bind', 'class')?.exp?.content ?? '';
+    // The name sits in a two-line clamp span inside the cell, so the cell is found by the name anywhere beneath it.
+    const holdsName = (node) =>
+        node.children?.some(
+            (child) =>
+                (child.type === 5 &&
+                    child.content?.content?.trim() === 'row.name') ||
+                (child.type === 1 && holdsName(child)),
+        );
     const nameCell = elements(rankings).find(
-        (node) =>
-            node.tag === 'td' &&
-            node.children.some(
-                (child) =>
-                    child.type === 5 &&
-                    child.content?.content?.trim() === 'row.name',
-            ),
+        (node) => node.tag === 'td' && holdsName(node),
     );
 
     assert.ok(classes(article).includes('min-w-0'));

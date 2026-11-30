@@ -14,7 +14,7 @@ test('summary-only action compiles, is permission-filtered and wraps at mobile w
     assert.match(page.replace(/\s+/g, ' '), /Tables are not included/);
     assert.match(page, /:href="summaryDownloadUrl"/);
     assert.match(page, /w-full sm:w-auto/);
-    assert.match(page, /v-else disabled/);
+    assert.match(page, /v-else\s+disabled/);
     assert.doesNotMatch(page, /localStorage|sessionStorage|v-html/);
 });
 
