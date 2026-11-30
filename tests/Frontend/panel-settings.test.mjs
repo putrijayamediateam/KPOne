@@ -10,7 +10,7 @@ const form = read('resources/js/pages/PanelSettings/Form.vue');
 const navigation = read('resources/js/lib/workspace-navigation.ts');
 const service = read('app/Domain/Visit/Services/PanelSettingsService.php');
 
-test('Checkout settings lists Panels with tabs, search, status switch and Edit/Archive', () => {
+test('Panel Setup lists Panels with tabs, search, status switch and Edit/Archive', () => {
     assert.match(index, /Panel payment method/);
     assert.match(index, /label: 'All'/);
     assert.match(index, /label: 'Active'/);

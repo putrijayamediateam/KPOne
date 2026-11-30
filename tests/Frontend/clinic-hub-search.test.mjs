@@ -32,7 +32,7 @@ const groups = [
                 description: 'Manage manual claims and their progress.',
             },
             {
-                title: 'Correct a Panel payment',
+                title: 'Reverse a Panel Payment',
                 description: 'Reverse a wrongly recorded Panel payment.',
             },
         ],
@@ -78,7 +78,7 @@ test('typing "refund", "stock count" or "panel" narrows the cards; an empty box 
     assert.deepEqual(await find('stock count'), ['Stock count and write-off']);
     assert.deepEqual(await find('panel'), [
         'Panel Claims',
-        'Correct a Panel payment',
+        'Reverse a Panel Payment',
     ]);
     assert.equal((await find('')).length, 5);
     assert.equal((await find('   ')).length, 5);
@@ -119,12 +119,12 @@ test('the search only filters the cards the server sent: it adds no link and sen
     assert.match(page, /\[&::-webkit-search-cancel-button\]:hidden/);
 });
 
-test('hidden search words: "refund" finds Finance / Billing and "stock count" finds Inventory; a page the server did not send is never found', async () => {
+test('hidden search words: "refund" finds Billing Desk and "stock count" finds Inventory; a page the server did not send is never found', async () => {
     const { searchWords, hubLinkMatches, extraWordsFor } = await load();
     const links = [
         {
             group: 'Patients',
-            title: 'Finance / Billing',
+            title: 'Billing Desk',
             description:
                 'Review invoices and outstanding balances for this branch.',
         },
@@ -144,14 +144,14 @@ test('hidden search words: "refund" finds Finance / Billing and "stock count" fi
             .filter((l) => hubLinkMatches(searchWords(query), l.group, l))
             .map((l) => l.title);
 
-    assert.deepEqual(find('refund'), ['Finance / Billing']);
+    assert.deepEqual(find('refund'), ['Billing Desk']);
     assert.deepEqual(find('stock count'), ['Inventory']);
     assert.deepEqual(find('vendor'), ['Suppliers']);
     // the extra words are hidden: they are not in the title or the description
     assert.ok(extraWordsFor('Inventory').includes('stock count'));
     assert.equal(extraWordsFor('A page that is not in the map'), '');
-    // a person whose list has no Finance / Billing link cannot find it, whatever they type
-    const without = links.filter((l) => l.title !== 'Finance / Billing');
+    // a person whose list has no Billing Desk link cannot find it, whatever they type
+    const without = links.filter((l) => l.title !== 'Billing Desk');
     assert.deepEqual(
         without
             .filter((l) => hubLinkMatches(searchWords('refund'), l.group, l))

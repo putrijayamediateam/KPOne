@@ -708,6 +708,7 @@ const selectedRecall = computed(
                     <p class="text-sm font-medium">SKU</p>
                     <InventorySearchSelect
                         id="recall-sku"
+                        :show-label="false"
                         v-model="start.sku"
                         label="SKU"
                         :options="[]"

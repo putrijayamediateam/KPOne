@@ -31,7 +31,7 @@ class TabCountsTest extends ClinicalTestCase
         $cancelled = $this->consultationVisit($ca, $doctor);
         $cancelled->forceFill(['status' => 'cancelled', 'cancelled_at' => now(), 'cancelled_by_user_id' => $ca->id, 'cancellation_reason' => 'Synthetic cancellation'])->save();
 
-        // Use the real checkout service to establish Awaiting Billing membership.
+        // Use the real checkout service to establish Awaiting billing membership.
         [$billingDoctor, , $billingVisit, $billingQueue] = $this->servingFixture($this->doctor(), $ca);
         $encounter = $this->startEncounter($billingDoctor, $billingVisit, $billingQueue);
         app(CompleteConsultationService::class)->complete($billingDoctor, $billingVisit, [

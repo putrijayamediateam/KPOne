@@ -43,7 +43,7 @@ const props = defineProps<{
 
 const panel = computed(() => props.work.mode === 'panel');
 const title = computed(() =>
-    panel.value ? 'Panel Responsibility' : 'Finance / Billing',
+    panel.value ? 'Panel responsibility' : 'Billing Desk',
 );
 const description = computed(() =>
     panel.value

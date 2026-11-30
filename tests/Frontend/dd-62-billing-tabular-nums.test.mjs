@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-// DD-62 (Billing part): the money on Billing Approval Limits (the sen inputs
+// DD-62 (Billing part): the money on Approval Limits (the sen inputs
 // and their "= RM x.xx" echo) uses tabular figures so amounts line up.
 const page = readFileSync(
     new URL(

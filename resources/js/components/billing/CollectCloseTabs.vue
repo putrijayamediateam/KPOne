@@ -51,7 +51,7 @@ const tabs = computed(() =>
         },
         {
             key: 'terminal' as const,
-            label: 'Terminal Reconciliation',
+            label: 'Card Terminal Reconciliation',
             href: '/payment-reconciliations',
             show: has('payments.reconcile.branch'),
         },

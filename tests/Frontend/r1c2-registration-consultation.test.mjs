@@ -211,7 +211,7 @@ test('Queue labels preserve backend values while presenting operational language
     );
     assert.equal(
         label({ status: 'removed', removalReason: 'sent_to_billing' }),
-        'Awaiting Billing',
+        'Awaiting billing',
     );
     assert.equal(
         label({ status: 'removed', removalReason: null }),
@@ -277,10 +277,7 @@ test('financial workspace navigation uses only dedicated shared capability flags
     assert.match(navigation, /panelWork/);
     assert.match(navigation, /financeWork/);
     assert.match(header, /headerDestinations\(workspace\.value\.navigation/);
-    assert.doesNotMatch(
-        header,
-        /navigation\.placeholders[\s\S]*Panel Claims/,
-    );
+    assert.doesNotMatch(header, /navigation\.placeholders[\s\S]*Panel Claims/);
 });
 
 test('Visit Reason combobox prevents Enter submission and exposes complete semantics', () => {

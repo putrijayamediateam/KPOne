@@ -91,7 +91,10 @@ defineOptions({
     layout: {
         breadcrumbs: [
             { title: 'Patient Registration', href: '/registration' },
-            { title: 'QR Intake', href: '/registration?tab=qr-intake' },
+            {
+                title: 'Online Check-in Requests',
+                href: '/registration?tab=qr-intake',
+            },
         ],
     },
 });
@@ -353,7 +356,7 @@ watch(
             <div>
                 <BackLink
                     href="/registration?tab=qr-intake"
-                    label="Registration · QR Intake"
+                    label="Registration · Online Check-in Requests"
                     class="mb-2"
                 />
                 <p class="text-sm text-muted-foreground">

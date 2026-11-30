@@ -186,12 +186,12 @@ const scopeText = computed(() => {
 </script>
 
 <template>
-    <Head title="Quick answers" />
+    <Head title="Ask KPJaya" />
     <main
         class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:px-8"
     >
         <PageHeader
-            title="Quick answers"
+            title="Ask KPJaya"
             description="Preset questions answered from KPOne's own figures. Nothing is changed."
         />
         <p

@@ -371,7 +371,7 @@ const toggleDescription = computed(() => {
 
                 <section
                     class="grid gap-3 lg:hidden"
-                    aria-label="Clinical Service Catalogue"
+                    aria-label="Clinical service catalogue"
                 >
                     <EmptyState
                         v-if="services.data.length === 0"
@@ -455,7 +455,7 @@ const toggleDescription = computed(() => {
 
                 <div class="hidden min-w-0 lg:block">
                     <OperationalTable
-                        label="Clinical Service Catalogue"
+                        label="Clinical service catalogue"
                         variant="catalogue"
                         :columns="setup.canManagePrices ? 6 : 5"
                         min-width="560px"
@@ -671,7 +671,7 @@ const toggleDescription = computed(() => {
                     <DialogDescription>
                         {{
                             editing
-                                ? 'Update this Clinical Service Catalogue entry.'
+                                ? 'Update this Clinical service catalogue entry.'
                                 : 'Complete the sections below on this page. The service details and its default and Panel tariffs are saved together.'
                         }}
                     </DialogDescription>

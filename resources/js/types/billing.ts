@@ -147,7 +147,7 @@ export type BillingPage = {
     /** BIL-3: the branch pay-later collection list, for outstanding viewers only. */
     payLaterCollectionsUrl?: string | null;
     familyBillUrl?: string | null;
-    /** The branch's Awaiting Billing list (read only); null when the viewer may not see that board. */
+    /** The branch's Awaiting billing list (read only); null when the viewer may not see that board. */
     waitingToPay?: {
         total: number;
         rows: Array<{

@@ -55,10 +55,11 @@ final class MyDayPage
         $shortcuts = [];
         // Owner, 29 Nov 2026: no shortcut into a department space (My day replaces them); the pages themselves stay.
         if ($this->management->hasDestinations($actor)) {
-            $shortcuts[] = ['title' => 'Clinic management', 'href' => route('clinic-management.index', absolute: false)];
+            $shortcuts[] = ['title' => 'Clinic Management', 'href' => route('clinic-management.index', absolute: false)];
         }
-        if ($actor->can('dashboard.view.own')) {
-            $shortcuts[] = ['title' => 'Main menu', 'href' => route('dashboard', absolute: false)];
+        // One name (owner, 30 Nov 2026): the old page is a shortcut only for someone with no hub page.
+        elseif ($actor->can('dashboard.view.own')) {
+            $shortcuts[] = ['title' => 'Clinic Management', 'href' => route('dashboard', absolute: false)];
         }
 
         // CL3 (owner, 29 Nov 2026): the Clinic Assistant's My day follows the demo's CA home exactly. Layout choice only; every block

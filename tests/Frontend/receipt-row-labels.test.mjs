@@ -34,6 +34,6 @@ test('every Post receipt field has a visible label and its accessible name conta
     assert.doesNotMatch(panel, /placeholder="Quantity this receipt"/);
     assert.match(
         panel,
-        /class="grid items-start gap-2 rounded-lg border p-2 sm:grid-cols-2"/,
+        /class="grid items-start gap-2 rounded-\[18px\] bg-card-quiet p-3\.5 sm:grid-cols-2 xl:grid-cols-4"/,
     );
 });

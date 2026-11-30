@@ -383,7 +383,7 @@ const financeGo = computed(() => {
 
     const seen = new Set(f.links.map((l) => l.href));
 
-    const keep = new Set(['Stock', 'Clinic management']);
+    const keep = new Set(['Stock', 'Clinic Management']);
 
     return [
         ...f.links,

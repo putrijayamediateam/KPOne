@@ -70,7 +70,7 @@ test('the header has one h1 and the back link in its actions, never above the ti
     );
     assert.match(
         pricingHeader,
-        /<template #actions>[\s\S]*variant="outline"[\s\S]*href="\/pricing\/price-check"[\s\S]*Check price list/,
+        /<template #actions>[\s\S]*variant="outline"[\s\S]*href="\/pricing\/price-check"[\s\S]*Price Check/,
     );
 });
 

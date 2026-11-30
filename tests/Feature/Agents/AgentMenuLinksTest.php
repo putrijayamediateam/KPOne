@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Visit\VisitTestCase;
 
-/** AG-11: the AI agent pages appear in Clinic management only for people who may open them, and each link opens. */
+/** AG-11: the AI agent pages appear in Clinic Management only for people who may open them, and each link opens. */
 class AgentMenuLinksTest extends VisitTestCase
 {
     /** @return list<array{title: string, description: string, href: string}> */
@@ -61,7 +61,7 @@ class AgentMenuLinksTest extends VisitTestCase
     {
         $links = collect($this->agentLinks('director'))->keyBy('href');
 
-        $this->assertSame(['All agents', 'Agent office', 'Quick answers', 'AI daily summary', 'Approval inbox'], $links->pluck('title')->values()->all());
+        $this->assertSame(['All agents', 'AI Agent Office', 'Ask KPJaya', 'AI daily summary', 'AI Approval Inbox'], $links->pluck('title')->values()->all());
         $this->assertStringContainsString('Approving changes nothing in stock.', $links['/agents/inbox']['description']);
     }
 
@@ -69,7 +69,7 @@ class AgentMenuLinksTest extends VisitTestCase
     {
         $other = Branch::query()->where('organisation_id', $this->organisation->id)->whereKeyNot($this->branch->id)->where('is_active', true)->firstOrFail();
 
-        // Quick answers and the AI daily summary are not tied to one branch (they read the branches the Director
+        // Ask KPJaya and the AI daily summary are not tied to one branch (they read the branches the Director
         // works at), so they stay.
         $this->assertSame(['/agents', '/agents/office', '/agents/assistant', '/agents/daily-summary'], array_column($this->agentLinks('director', $other), 'href'));
         $this->get('/agents/inbox')->assertForbidden();

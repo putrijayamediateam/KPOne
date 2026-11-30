@@ -4,6 +4,7 @@ import { Boxes } from '@lucide/vue';
 import {
     computed,
     nextTick,
+    onBeforeUnmount,
     reactive,
     ref,
     shallowRef,
@@ -634,6 +635,32 @@ const confirmSupplierStatus = (publicId: string, isActive: boolean) =>
         action: () => setSupplierActive(publicId, isActive),
     });
 const poDialogOpen = ref(false);
+// Esc closes an open picker list first; only a second Esc closes the dialog.
+// The picker closes its list before the dialog hears the key, so the list
+// state is noted in an earlier capture-phase listener.
+let listOpenAtEscape = false;
+const noteListOpen = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') {
+        listOpenAtEscape = !!document.querySelector(
+            '[role="combobox"][aria-expanded="true"]',
+        );
+    }
+};
+const keepDialogWhileListOpen = (event: Event) => {
+    if (listOpenAtEscape) {
+        event.preventDefault();
+    }
+};
+watch(poDialogOpen, (open) => {
+    if (open) {
+        window.addEventListener('keydown', noteListOpen, true);
+    } else {
+        window.removeEventListener('keydown', noteListOpen, true);
+    }
+});
+onBeforeUnmount(() =>
+    window.removeEventListener('keydown', noteListOpen, true),
+);
 const createPurchaseOrder = () =>
     send(
         'post',
@@ -1012,7 +1039,7 @@ const saveReorder = () =>
 
         <div class="flex min-w-0 flex-col gap-4">
             <section
-                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-xl bg-card p-4 shadow-card lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
+                class="grid min-w-0 items-start gap-x-4 gap-y-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] lg:grid-cols-[260px_minmax(0,1fr)] xl:grid-cols-[260px_minmax(0,1fr)_300px]"
                 data-testid="po-layout"
             >
                 <div
@@ -1036,9 +1063,14 @@ const saveReorder = () =>
                     data-testid="po-strip"
                 >
                     <div
-                        v-for="tile in purchaseOrderStrip"
+                        v-for="(tile, tileIndex) in purchaseOrderStrip"
                         :key="tile.status"
-                        class="flex flex-col-reverse justify-end rounded-[10px] bg-card-quiet px-3.5 py-2.5"
+                        class="flex flex-col-reverse justify-end rounded-[18px] px-3.5 py-2.5"
+                        :class="
+                            tileIndex === 0
+                                ? 'bg-gradient-to-br from-[#2f8cff] to-[#0a56d1] text-white [&_dt]:text-white/85'
+                                : 'bg-card-quiet'
+                        "
                     >
                         <dt class="text-[12.5px] text-muted-foreground">
                             {{ tile.label }}
@@ -1052,7 +1084,7 @@ const saveReorder = () =>
                 </dl>
                 <ul
                     v-if="operations.purchaseOrders.length"
-                    class="flex min-w-0 flex-col gap-0.5 rounded-[10px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
+                    class="flex min-w-0 flex-col gap-0.5 rounded-[22px] bg-card-quiet p-1.5 lg:row-span-2 xl:row-span-1"
                     aria-label="Purchase Orders"
                 >
                     <li
@@ -1094,7 +1126,7 @@ const saveReorder = () =>
                     v-for="row in operations.purchaseOrders"
                     v-show="selectedPurchaseOrderId === row.publicId"
                     :key="row.publicId"
-                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
+                    class="min-w-0 space-y-2 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <div class="flex flex-wrap items-center gap-2.5">
                         <span
@@ -1115,36 +1147,50 @@ const saveReorder = () =>
                     >
                         From purchase request {{ row.fromRequest }}
                     </p>
-                    <p
+                    <div
                         v-for="line in row.lines"
                         :key="line.publicId"
-                        class="flex min-h-11 flex-wrap items-center gap-x-1 border-b border-border px-1 py-2 text-[12.5px] text-muted-foreground last-of-type:border-0"
+                        class="grid min-h-11 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 border-b border-border px-1 py-2.5 last-of-type:border-0"
                         data-testid="po-line-progress"
                     >
-                        <span class="text-foreground">{{
-                            line.item ?? line.sku
-                        }}</span>
-                        <template v-if="line.item"> · {{ line.sku }}</template>
-                        · {{ lineProgress(row, line) }}
-                        <span
+                        <div class="min-w-0">
+                            <p class="text-sm font-medium wrap-anywhere">
+                                {{ line.item ?? line.sku }}
+                            </p>
+                            <p
+                                class="text-[12.5px] wrap-anywhere text-muted-foreground"
+                            >
+                                <template v-if="line.item"
+                                    >{{ line.sku }} · </template
+                                >{{ lineProgress(row, line) }}
+                            </p>
+                        </div>
+                        <div
                             v-if="line.estimatedUnitSen !== undefined"
-                            class="ms-auto text-right tabular-nums"
+                            class="text-right whitespace-nowrap tabular-nums"
                             data-testid="po-line-estimate"
-                            ><template v-if="line.estimatedUnitSen === null"
-                                >No price yet</template
-                            ><template v-else
-                                >Est. RM&nbsp;{{
-                                    formatRinggit(line.estimatedUnitSen)
-                                }}
-                                per {{ line.stockUnit }} ·
-                                <span class="font-semibold text-foreground"
-                                    >RM&nbsp;{{
-                                        formatRinggit(line.estimatedLineSen)
-                                    }}</span
-                                ></template
-                            ></span
                         >
-                    </p>
+                            <p
+                                v-if="line.estimatedUnitSen === null"
+                                class="text-[12.5px] text-muted-foreground"
+                            >
+                                No price yet
+                            </p>
+                            <template v-else>
+                                <p class="text-sm font-semibold">
+                                    RM&nbsp;{{
+                                        formatRinggit(line.estimatedLineSen)
+                                    }}
+                                </p>
+                                <p class="text-[12.5px] text-muted-foreground">
+                                    Est. RM&nbsp;{{
+                                        formatRinggit(line.estimatedUnitSen)
+                                    }}
+                                    per {{ line.stockUnit }}
+                                </p>
+                            </template>
+                        </div>
+                    </div>
                     <div
                         v-if="row.closeKind === 'short'"
                         class="text-sm"
@@ -1167,7 +1213,7 @@ const saveReorder = () =>
                             row.status === 'draft' &&
                             operations.permissions.createPurchaseOrders
                         "
-                        class="grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
+                        class="grid gap-2 rounded-[18px] bg-card-quiet p-3 sm:grid-cols-2"
                         @submit.prevent="updatePurchaseOrder(row)"
                     >
                         <InventorySearchSelect
@@ -1239,7 +1285,7 @@ const saveReorder = () =>
                         <fieldset
                             v-for="line in row.lines"
                             :key="line.publicId"
-                            class="grid items-start gap-2 rounded-lg border p-2 sm:grid-cols-2"
+                            class="grid items-start gap-2 rounded-[18px] bg-card-quiet p-3.5 sm:grid-cols-2 xl:grid-cols-4"
                         >
                             <legend class="px-1 text-[13px] font-semibold">
                                 {{ line.sku }} · {{ line.receivedQuantity }}/{{
@@ -1312,7 +1358,7 @@ const saveReorder = () =>
                 >
                     <section
                         v-if="row.people"
-                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        class="flex flex-col gap-1 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                         data-testid="po-people"
                     >
                         <h4 class="text-[15px] font-semibold">Approval</h4>
@@ -1343,10 +1389,19 @@ const saveReorder = () =>
                                 </dd>
                             </div>
                         </dl>
+                        <p
+                            class="text-[12.5px] text-muted-foreground"
+                            data-testid="po-approval-rule"
+                        >
+                            The person who prepared an order never approves
+                            it.<template v-if="row.raisedByYou === false">
+                                You did not prepare this one.</template
+                            >
+                        </p>
                     </section>
                     <section
                         v-if="row.estimate"
-                        class="flex flex-col gap-1 rounded-[10px] border border-border p-3.5"
+                        class="flex flex-col gap-1 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                         data-testid="po-estimate"
                     >
                         <p class="flex items-baseline justify-between gap-3">
@@ -1376,7 +1431,7 @@ const saveReorder = () =>
                         </p>
                     </section>
                     <div
-                        class="flex flex-wrap gap-2.5 rounded-[10px] border border-border p-3.5 empty:hidden"
+                        class="flex flex-wrap gap-2.5 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04] empty:hidden"
                     >
                         <Button
                             v-if="canPurchase(row, 'submit')"
@@ -1467,7 +1522,7 @@ const saveReorder = () =>
                             operations.permissions.createPurchaseOrders ||
                             operations.permissions.approvePurchaseOrders
                         "
-                        class="flex flex-col gap-2 rounded-[10px] border border-border p-3.5"
+                        class="flex flex-col gap-2 rounded-[22px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                         aria-label="Printable order preview"
                         data-testid="po-preview"
                     >
@@ -1530,7 +1585,8 @@ const saveReorder = () =>
                 </aside>
                 <Dialog v-model:open="poDialogOpen">
                     <DialogContent
-                        class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-3xl"
+                        class="flex max-h-[90vh] flex-col gap-3 overflow-hidden sm:max-w-3xl"
+                        @escape-key-down="keepDialogWhileListOpen"
                     >
                         <DialogHeader>
                             <DialogTitle
@@ -1547,125 +1603,153 @@ const saveReorder = () =>
                         </DialogHeader>
                         <form
                             v-if="operations.permissions.createPurchaseOrders"
-                            class="min-w-0 space-y-3"
+                            class="flex min-h-0 min-w-0 flex-1 flex-col gap-3"
                             @submit.prevent="createPurchaseOrder"
                         >
-                            <section
-                                class="grid gap-3 rounded-[14px] border bg-card p-4 sm:grid-cols-2"
-                                aria-labelledby="po-order"
+                            <div
+                                class="min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto"
                             >
-                                <h3
-                                    id="po-order"
-                                    class="text-[15px] font-semibold sm:col-span-2"
+                                <section
+                                    class="grid gap-3 rounded-[14px] border bg-card p-4 sm:grid-cols-2"
+                                    aria-labelledby="po-order"
                                 >
-                                    Order
-                                </h3>
-                                <InventorySearchSelect
-                                    v-model="purchaseOrder.supplier"
-                                    label="Supplier"
-                                    :options="supplierOptions"
-                                    kind="suppliers"
-                                    context="operations"
-                                    :expected-branch-id="
-                                        operations.expectedBranchId
-                                    "
-                                />
-                                <InventorySearchSelect
-                                    v-model="purchaseOrder.destination"
-                                    label="Deliver to"
-                                    :options="locationOptions"
-                                    kind="locations"
-                                    context="operations"
-                                    :expected-branch-id="
-                                        operations.expectedBranchId
-                                    "
-                                />
-                            </section>
-                            <fieldset
-                                class="min-w-0 space-y-3 rounded-[14px] border bg-card p-4 [&>legend]:float-left [&>legend]:mb-3 [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
-                            >
-                                <legend class="px-1 text-[15px] font-semibold">
-                                    Lines
-                                </legend>
-                                <p
-                                    id="po-estimate-help"
-                                    class="text-[12.5px] text-muted-foreground"
-                                >
-                                    Estimated cost is for one stock unit (for
-                                    example one tablet), not one box.
-                                </p>
-                                <div
-                                    v-for="(line, index) in purchaseOrder.lines"
-                                    :key="line.key"
-                                    class="grid min-w-0 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-[1fr_1fr_1fr_auto]"
-                                >
-                                    <p
-                                        class="text-[13px] font-semibold sm:col-span-4"
+                                    <h3
+                                        id="po-order"
+                                        class="text-[15px] font-semibold sm:col-span-2"
                                     >
-                                        Order line {{ index + 1 }}
-                                    </p>
+                                        Order
+                                    </h3>
                                     <InventorySearchSelect
-                                        v-model="line.sku"
-                                        :label="`SKU ${index + 1}`"
-                                        :options="skuOptions"
-                                        kind="skus"
+                                        v-model="purchaseOrder.supplier"
+                                        label="Supplier"
+                                        :options="supplierOptions"
+                                        kind="suppliers"
                                         context="operations"
                                         :expected-branch-id="
                                             operations.expectedBranchId
                                         "
                                     />
-                                    <Input
-                                        v-model="line.quantity"
-                                        :aria-label="`Ordered quantity ${index + 1}`"
-                                        placeholder="Quantity"
-                                        inputmode="decimal"
-                                        class="min-h-11 lg:min-h-9"
-                                        required
+                                    <InventorySearchSelect
+                                        v-model="purchaseOrder.destination"
+                                        label="Deliver to"
+                                        :options="locationOptions"
+                                        kind="locations"
+                                        context="operations"
+                                        :expected-branch-id="
+                                            operations.expectedBranchId
+                                        "
                                     />
-                                    <Input
-                                        v-model="line.estimatedUnitCostRm"
-                                        :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
-                                        aria-describedby="po-estimate-help"
-                                        placeholder="Estimated cost per stock unit (RM)"
-                                        type="number"
-                                        inputmode="decimal"
-                                        class="min-h-11 lg:min-h-9"
-                                        min="0"
-                                        step="0.01"
-                                    />
+                                </section>
+                                <fieldset
+                                    class="min-w-0 space-y-3 rounded-[14px] border bg-card p-4 [&>legend]:float-left [&>legend]:mb-3 [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
+                                >
+                                    <legend
+                                        class="px-1 text-[15px] font-semibold"
+                                    >
+                                        Lines
+                                    </legend>
+                                    <p
+                                        id="po-estimate-help"
+                                        class="text-[12.5px] text-muted-foreground"
+                                    >
+                                        Estimated cost is for one stock unit
+                                        (for example one tablet), not one box.
+                                    </p>
+                                    <div
+                                        v-for="(
+                                            line, index
+                                        ) in purchaseOrder.lines"
+                                        :key="line.key"
+                                        class="grid min-w-0 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] sm:items-start"
+                                    >
+                                        <p
+                                            class="text-[13px] font-semibold sm:col-span-4"
+                                        >
+                                            Order line {{ index + 1 }}
+                                        </p>
+                                        <InventorySearchSelect
+                                            v-model="line.sku"
+                                            label="SKU"
+                                            :options="skuOptions"
+                                            kind="skus"
+                                            context="operations"
+                                            :expected-branch-id="
+                                                operations.expectedBranchId
+                                            "
+                                        />
+                                        <div class="space-y-1">
+                                            <label
+                                                :for="`po-qty-${index}`"
+                                                class="block text-[13px] font-medium text-muted-foreground"
+                                                >Quantity</label
+                                            >
+                                            <Input
+                                                :id="`po-qty-${index}`"
+                                                v-model="line.quantity"
+                                                :aria-label="`Ordered quantity ${index + 1}`"
+                                                placeholder="0"
+                                                inputmode="decimal"
+                                                class="min-h-11 lg:min-h-9"
+                                                required
+                                            />
+                                        </div>
+                                        <div class="space-y-1">
+                                            <label
+                                                :for="`po-cost-${index}`"
+                                                class="block text-[13px] font-medium text-muted-foreground"
+                                                >Cost per stock unit (RM)</label
+                                            >
+                                            <Input
+                                                :id="`po-cost-${index}`"
+                                                v-model="
+                                                    line.estimatedUnitCostRm
+                                                "
+                                                :aria-label="`Estimated cost per stock unit RM ${index + 1}`"
+                                                aria-describedby="po-estimate-help"
+                                                placeholder="0.00"
+                                                type="number"
+                                                inputmode="decimal"
+                                                class="min-h-11 lg:min-h-9"
+                                                min="0"
+                                                step="0.01"
+                                            />
+                                        </div>
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 sm:self-end lg:min-h-9"
+                                            :disabled="
+                                                purchaseOrder.lines.length === 1
+                                            "
+                                            @click="
+                                                removePurchaseOrderLine(index)
+                                            "
+                                            >Remove</Button
+                                        >
+                                    </div>
                                     <Button
                                         type="button"
-                                        variant="ghost"
-                                        class="min-h-11 lg:min-h-9"
-                                        :disabled="
-                                            purchaseOrder.lines.length === 1
-                                        "
-                                        @click="removePurchaseOrderLine(index)"
-                                        >Remove</Button
+                                        variant="secondary"
+                                        class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                                        :disabled="busy"
+                                        @click="addPurchaseOrderLine"
+                                        >Add PO line</Button
                                     >
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
-                                    :disabled="busy"
-                                    @click="addPurchaseOrderLine"
-                                    >Add PO line</Button
-                                >
-                            </fieldset>
+                                </fieldset>
+                            </div>
                             <div
-                                class="sticky bottom-0 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-popover px-6 py-3 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full"
+                                class="flex flex-col-reverse gap-2 border-t bg-popover pt-3 sm:flex-row sm:justify-end [&>button]:min-h-11 max-sm:[&>button]:w-full lg:[&>button]:min-h-9"
                             >
                                 <Button
                                     type="button"
                                     variant="secondary"
-                                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                                    class="rounded-full border-0 bg-muted hover:bg-muted/70"
                                     @click="poDialogOpen = false"
                                     >Cancel</Button
                                 >
                                 <Button
                                     type="submit"
-                                    class="min-h-11 rounded-full lg:min-h-9"
+                                    class="rounded-full"
                                     :disabled="busy"
                                     >Create PO draft</Button
                                 >

@@ -138,7 +138,7 @@ class ClinicalServiceCatalogueAdministrationService
     {
         Gate::forUser($actor)->authorize(self::PERMISSION);
         if (! $actor->is_active || ! $actor->organisation_id) {
-            throw new AuthorizationException('You may not manage the Clinical Service Catalogue.');
+            throw new AuthorizationException('You may not manage the Clinical service catalogue.');
         }
     }
 

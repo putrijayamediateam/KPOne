@@ -157,13 +157,13 @@ const submit = () => {
                 v-if="canCheckoutSettings"
                 href="/checkout-settings"
                 class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-foreground hover:bg-card/60 lg:min-h-8"
-                >Checkout settings</Link
+                >Panel Setup</Link
             >
             <span
                 v-else
                 aria-disabled="true"
                 class="flex min-h-11 items-center rounded-full px-4 text-[13px] font-medium text-muted-foreground lg:min-h-8"
-                >Checkout settings</span
+                >Panel Setup</span
             >
         </nav>
         <nav
@@ -173,7 +173,7 @@ const submit = () => {
             <Link
                 href="/clinic-management"
                 class="min-h-11 rounded py-3 text-link hover:underline focus-visible:outline-2 lg:min-h-0 lg:py-0"
-                >Clinic management</Link
+                >Clinic Management</Link
             ><span aria-hidden="true">/</span
             ><span class="font-semibold text-foreground"
                 >Registration settings</span

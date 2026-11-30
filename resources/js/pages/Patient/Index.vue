@@ -44,7 +44,7 @@ const canRegisterVisit = computed(
 const frameTabs = [
     { label: 'Today', href: '/registration', active: false },
     {
-        label: 'QR Intake',
+        label: 'Online Check-in Requests',
         href: '/registration?tab=qr-intake',
         active: false,
     },

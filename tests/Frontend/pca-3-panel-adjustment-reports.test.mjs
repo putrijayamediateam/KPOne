@@ -26,7 +26,7 @@ test('PCA-3: Insights shows Panel claim adjustments as their own signed row, dat
     );
 });
 
-test('PCA-3: Billing Detail and Panel invoices say the Panel adjustment is already inside the Panel figure', () => {
+test('PCA-3: Invoice Detail Report and Panel invoices say the Panel adjustment is already inside the Panel figure', () => {
     const detail = flat(read('resources/js/pages/Reports/BillingDetail.vue'));
     assert.ok(
         detail.includes(
