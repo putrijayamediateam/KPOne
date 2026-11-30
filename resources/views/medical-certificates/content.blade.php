@@ -34,6 +34,6 @@
     <div class="mc-reference">MC No: {{ $snapshot['fields']['mc_number'] }}<br>Date / Tarikh: {{ $snapshot['fields']['issue_date'] }}</div>
     <p>{{ $snapshot['wording'] }}</p>
     @if($snapshot['reason'])<p>Reason / Sebab (with consent / dengan persetujuan): {{ $snapshot['reason'] }}</p>@endif
-    <div class="mc-signature">________________________________<br>{{ $snapshot['fields']['doctor_name'] }}<br>MMC: {{ $snapshot['fields']['mmc_number'] }}<br>Wet signature / Tandatangan basah</div>
+    <div class="mc-signature">________________________________<br>{{ $snapshot['fields']['doctor_name'] }}<br>MMC: {{ \App\Domain\Shared\PrintedMmc::bare($snapshot['fields']['mmc_number']) }}<br>Wet signature / Tandatangan basah</div>
     <p class="mc-evidence">Pre-signature content snapshot only. Not an archived signed original. Wet-sign the paper and retain a signed duplicate.<br>Rekod kandungan sebelum tandatangan sahaja. Bukan salinan asal bertandatangan.<br>Issued at (UTC): {{ $snapshot['issuedAtUtc'] }} · {{ strtoupper($snapshot['language']) }} revision {{ $snapshot['templateRevision'] }} · {{ $snapshot['rendererVersion'] }}</p>
 </article>
