@@ -397,11 +397,11 @@ const recordClose = () => {
             </aside>
 
             <section
-                class="order-3 min-w-0 rounded-xl border bg-card p-4 xl:order-none"
+                class="@container order-3 min-w-0 rounded-xl border bg-card p-4 xl:order-none"
                 data-testid="terminal-history"
             >
                 <div
-                    class="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4"
+                    class="mb-4 grid grid-cols-2 gap-2 @[560px]:grid-cols-4"
                     data-testid="terminal-strip"
                 >
                     <div class="rounded-[10px] bg-card-quiet p-3">
@@ -453,7 +453,7 @@ const recordClose = () => {
                 </div>
                 <div
                     v-if="methodRows.length"
-                    class="mb-4 overflow-x-auto"
+                    class="method-table mb-4"
                     data-testid="terminal-methods"
                 >
                     <table class="w-full text-left text-sm">
@@ -492,6 +492,7 @@ const recordClose = () => {
                                 </td>
                                 <td
                                     class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
+                                    data-label="KPOne receipts"
                                 >
                                     {{ formatMoney(row.postedSen) }}
                                     <span
@@ -501,6 +502,7 @@ const recordClose = () => {
                                 </td>
                                 <td
                                     class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Terminal"
                                 >
                                     <template v-if="row.close"
                                         >{{
@@ -519,6 +521,7 @@ const recordClose = () => {
                                 </td>
                                 <td
                                     class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
+                                    data-label="Difference"
                                 >
                                     {{
                                         row.close
@@ -529,7 +532,7 @@ const recordClose = () => {
                                             : '—'
                                     }}
                                 </td>
-                                <td class="py-2">
+                                <td class="py-2" data-label="Status">
                                     <StatusBadge
                                         :status="row.status"
                                         :label="dayStatus[row.status].label"
@@ -898,3 +901,47 @@ const recordClose = () => {
         </div>
     </main>
 </template>
+
+<style scoped>
+/* Table rule: in a panel narrower than 560 px the method table becomes one card of label/value lines per method.
+   Money, status and the difference all stay; nothing scrolls sideways. */
+.method-table {
+    container-type: inline-size;
+}
+@container (max-width: 560px) {
+    .method-table table,
+    .method-table tbody,
+    .method-table tr,
+    .method-table td {
+        display: block;
+    }
+    .method-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .method-table tbody > tr {
+        padding: 0.5rem 0;
+    }
+    .method-table td {
+        padding: 0.125rem 0;
+    }
+    .method-table td[data-label] {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 0.125rem 0.75rem;
+        text-align: right;
+    }
+    .method-table td[data-label]::before {
+        content: attr(data-label);
+        flex: none;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: var(--muted-foreground);
+    }
+}
+</style>
