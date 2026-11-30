@@ -256,7 +256,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 maxlength="100"
                 autocomplete="off"
                 class="min-w-0"
-                :class="hasValue ? 'pe-9' : ''"
+                :class="hasValue ? 'pe-11 lg:pe-9' : ''"
                 :disabled="disabled"
                 @update:model-value="onInput"
                 @focus="openList"
@@ -270,7 +270,7 @@ onBeforeUnmount(() => clearTimeout(timer));
             <button
                 v-if="hasValue && !disabled && !editing"
                 type="button"
-                class="absolute inset-y-0 end-0 inline-flex w-9 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="absolute inset-y-0 end-0 inline-flex w-11 items-center justify-center text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:w-9"
                 :aria-label="`Clear ${label}`"
                 @pointerdown.prevent
                 @click="clear"
