@@ -11,6 +11,7 @@ import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
 import type { SupervisorHome } from '@/components/spaces/SupervisorCards.vue';
 import SupervisorCards from '@/components/spaces/SupervisorCards.vue';
+import SupervisorDesk from '@/components/spaces/SupervisorDesk.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
@@ -624,6 +625,8 @@ const greetingText = computed(() =>
                         /></Link>
                     </nav>
                 </section>
+
+                <SupervisorDesk v-if="supervisorHome && desk" :desk="desk" />
 
                 <MyRoutine :routine="routine" class="day-routine" />
 

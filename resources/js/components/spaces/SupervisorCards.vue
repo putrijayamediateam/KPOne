@@ -52,9 +52,6 @@ const props = defineProps<{
     branchMoney: Money;
 }>();
 
-const RC = 2 * Math.PI * 34;
-const total = computed(() => props.desk?.total ?? 0);
-
 const tiles = computed(() => {
     const t: Array<{
         key: string;
@@ -216,84 +213,6 @@ const money = computed(() => {
 <template>
     <div class="scards" data-test="supervisor-cards">
         <section
-            v-if="desk"
-            class="space-card scards-desk shadow-card"
-            aria-labelledby="sup-desk"
-            data-test="supervisor-desk"
-        >
-            <div class="scards-ringrow">
-                <svg
-                    role="img"
-                    :aria-label="`${total} approvals waiting for you`"
-                    viewBox="0 0 84 84"
-                    class="scards-ring"
-                >
-                    <circle
-                        cx="42"
-                        cy="42"
-                        r="34"
-                        fill="none"
-                        class="scards-track"
-                        stroke-width="9"
-                    />
-                    <circle
-                        v-if="total > 0"
-                        cx="42"
-                        cy="42"
-                        r="34"
-                        fill="none"
-                        stroke="#e08a00"
-                        stroke-width="9"
-                        stroke-linecap="round"
-                        :stroke-dasharray="`${RC} ${RC}`"
-                        transform="rotate(-90 42 42)"
-                    />
-                    <text
-                        x="42"
-                        y="47"
-                        text-anchor="middle"
-                        font-size="16"
-                        font-weight="700"
-                        class="scards-svgtext"
-                    >
-                        {{ total }}
-                    </text>
-                </svg>
-                <div class="scards-col">
-                    <h2 id="sup-desk">Approvals on your desk</h2>
-                    <p class="space-muted">
-                        {{
-                            total
-                                ? `${total} waiting for your decision`
-                                : 'Nothing waiting for your decision'
-                        }}
-                    </p>
-                </div>
-            </div>
-            <ul v-if="desk.sources.length" class="scards-list">
-                <li v-for="s in desk.sources" :key="s.label + s.area">
-                    <div class="scards-row">
-                        <span class="scards-col2">
-                            <strong>{{ s.label }}</strong>
-                            <span class="space-muted"
-                                >{{ s.area
-                                }}<template v-if="s.oldest">
-                                    · oldest {{ s.oldest }}</template
-                                ></span
-                            >
-                        </span>
-                        <span class="scards-count">{{ s.count }}</span>
-                        <Link :href="s.href" class="scards-btn">Open</Link>
-                    </div>
-                </li>
-            </ul>
-            <p class="space-muted scards-note">
-                You never decide something you recorded yourself; KPOne sends it
-                to another supervisor.
-            </p>
-        </section>
-
-        <section
             v-if="tiles.length"
             class="space-card scards-today shadow-card"
             aria-labelledby="sup-today"
@@ -399,17 +318,11 @@ const money = computed(() => {
     }
     .space-shell[data-classic-frame] .space-main.is-day .scards .scards-today {
         grid-column: 1 / -1;
-        order: 1;
-    }
-    .space-shell[data-classic-frame] .space-main.is-day .scards .scards-desk {
-        order: 0;
     }
     .space-shell[data-classic-frame] .space-main.is-day .scards .scards-watch {
         grid-column: span 2;
-        order: 2;
     }
     .space-shell[data-classic-frame] .space-main.is-day .scards .scards-money {
-        order: 3;
     }
 }
 .scards h2 {
