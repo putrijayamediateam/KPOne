@@ -181,6 +181,10 @@ const plural = (count: number, one: string, many: string) =>
                         >
                             Stock health
                         </h2>
+                        <span class="text-[12.5px] text-muted-foreground"
+                            >{{ health.branchName }} · quantities only · last
+                            {{ days }} days</span
+                        >
                         <form
                             class="flex min-w-0 flex-1 flex-wrap items-center gap-2 sm:justify-end"
                             role="search"
@@ -240,7 +244,7 @@ const plural = (count: number, one: string, many: string) =>
                     </p>
                     <template v-else>
                         <div
-                            class="hidden items-center gap-x-3 gap-y-1 px-2.5 pb-1.5 text-[11.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase lg:grid lg:grid-cols-[minmax(200px,2fr)_90px_160px_110px_minmax(140px,1fr)]"
+                            class="hidden items-center gap-x-3 gap-y-1 px-2.5 pb-1.5 text-[11.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase lg:grid lg:grid-cols-[minmax(200px,2fr)_90px_130px_90px_minmax(140px,1fr)]"
                             aria-hidden="true"
                         >
                             <span>SKU and location</span>
@@ -249,11 +253,11 @@ const plural = (count: number, one: string, many: string) =>
                             <span class="text-right">Turnover</span>
                             <span>Expiry loss</span>
                         </div>
-                        <ul aria-label="Stock health by SKU">
+                        <ul aria-label="Stock health by SKU" class="text-sm">
                             <li
                                 v-for="row in health.rows"
                                 :key="row.key"
-                                class="grid grid-cols-2 items-center gap-x-3 gap-y-1 border-b border-border/60 px-2.5 py-2.5 last:border-0 lg:min-h-12 lg:grid-cols-[minmax(200px,2fr)_90px_160px_110px_minmax(140px,1fr)] lg:py-1.5"
+                                class="grid grid-cols-2 items-center gap-x-3 gap-y-1 border-b border-border/60 px-2.5 py-2.5 last:border-0 lg:min-h-12 lg:grid-cols-[minmax(200px,2fr)_90px_130px_90px_minmax(140px,1fr)] lg:py-1.5"
                             >
                                 <div class="col-span-2 min-w-0 lg:col-span-1">
                                     <p class="font-medium break-words">
@@ -268,28 +272,29 @@ const plural = (count: number, one: string, many: string) =>
                                                         : row.key
                                             "
                                         >
-                                            {{ row.skuCode }} ·
                                             {{ row.itemName }}
                                         </button>
                                     </p>
                                     <p class="text-xs text-muted-foreground">
-                                        {{ row.location }} ·
-                                        {{ row.locationCode }} ·
+                                        {{ row.skuCode }} · {{ row.location }} ·
                                         <span class="tabular-nums"
-                                            >On hand
+                                            >on hand
                                             {{
                                                 quantity(
                                                     row.onHand,
                                                     row.stockUnit,
                                                 )
                                             }}
-                                            · Usable
-                                            {{
-                                                quantity(
-                                                    row.usable,
-                                                    row.stockUnit,
-                                                )
-                                            }}</span
+                                            <template
+                                                v-if="row.usable !== row.onHand"
+                                                >· usable
+                                                {{
+                                                    quantity(
+                                                        row.usable,
+                                                        row.stockUnit,
+                                                    )
+                                                }}</template
+                                            ></span
                                         >
                                     </p>
                                 </div>
@@ -302,10 +307,9 @@ const plural = (count: number, one: string, many: string) =>
                                         </dt>
                                         <dd class="tabular-nums">
                                             {{
-                                                quantity(
-                                                    row.used,
-                                                    row.stockUnit,
-                                                )
+                                                Number(row.used) === 0
+                                                    ? 'No use'
+                                                    : trimQuantity(row.used)
                                             }}
                                         </dd>
                                     </div>
@@ -317,13 +321,9 @@ const plural = (count: number, one: string, many: string) =>
                                         </dt>
                                         <dd
                                             v-if="row.noUse"
-                                            class="inline-flex items-center gap-1.5 rounded-lg bg-warning-wash px-2 py-0.5 text-sm font-semibold whitespace-nowrap text-warning"
+                                            class="font-semibold text-warning"
                                             data-testid="no-use"
                                         >
-                                            <span
-                                                class="size-1.5 rounded-full bg-current"
-                                                aria-hidden="true"
-                                            ></span>
                                             <span class="sm:hidden">No use</span
                                             ><span class="hidden sm:inline"
                                                 >No use in this period</span
@@ -383,7 +383,13 @@ const plural = (count: number, one: string, many: string) =>
                                             Turnover
                                         </dt>
                                         <dd
-                                            v-if="row.turnover !== null"
+                                            v-if="row.noUse"
+                                            class="text-muted-foreground"
+                                        >
+                                            —
+                                        </dd>
+                                        <dd
+                                            v-else-if="row.turnover !== null"
                                             class="tabular-nums"
                                         >
                                             {{ row.turnover }} times
@@ -460,6 +466,11 @@ const plural = (count: number, one: string, many: string) =>
                                 </div>
                             </li>
                         </ul>
+                        <p class="mx-2.5 mt-2 text-xs text-muted-foreground">
+                            Showing {{ health.rows.length }} of
+                            {{ health.total }} · longest on hand first; stock
+                            with no use in the period comes first of all.
+                        </p>
                     </template>
                 </section>
                 <CompactPagination
@@ -478,22 +489,30 @@ const plural = (count: number, one: string, many: string) =>
                     class="space-y-2 rounded-xl bg-card px-4 py-[18px] text-[12.5px] shadow-card"
                     data-testid="stock-health-method"
                 >
+                    <h2 class="text-base font-semibold">
+                        What the columns mean
+                    </h2>
                     <p>
                         <strong>Used</strong> is what was dispensed or used in a
                         treatment room in the period.
+                    </p>
+                    <p>
                         <strong>Days on hand</strong> is the usable stock now ÷
-                        the average use a day. <strong>Turnover</strong> is used
-                        ÷ the average stock held.
+                        the average use a day.
+                    </p>
+                    <p>
+                        <strong>Turnover</strong> is used ÷ the average stock
+                        held.
+                    </p>
+                    <p>
                         <strong>Expiry loss</strong> is the stock written off as
-                        expired ÷ (used + all write-offs). Longest on hand
-                        first; stock with no use in the period comes first of
-                        all.
+                        expired ÷ (used + all write-offs).
                     </p>
                     <p
                         class="rounded-xl bg-warning-wash px-2.5 py-2 text-warning"
                     >
                         No money figures: stock value waits for the clinic's
-                        cost policy.
+                        cost policy. Quantities only.
                     </p>
                 </section>
                 <section
@@ -509,15 +528,15 @@ const plural = (count: number, one: string, many: string) =>
                     <div class="flex flex-col gap-2">
                         <ActionLink
                             href="/inventory/reorder-suggestions"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
+                            variant="secondary"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
                             >Reorder suggestions</ActionLink
                         >
                         <ActionLink
                             v-if="canSeeMovementReport"
                             href="/reports/stock-movement"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
+                            variant="secondary"
+                            class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
                             >Stock movement report</ActionLink
                         >
                     </div>
