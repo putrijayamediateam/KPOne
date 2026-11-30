@@ -147,6 +147,18 @@ const splitTotalSen = computed(() =>
     splitRows.value.reduce((sum, row) => sum + row.sen, 0),
 );
 const leftSen = computed(() => (amountSen.value ?? 0) - splitTotalSen.value);
+// The same running message as the Check card, shown beside the split table while the person types.
+const splitMessage = computed(() =>
+    amountSen.value === null
+        ? 'Enter RM with up to two decimals'
+        : !amountSen.value
+          ? 'Enter the amount received'
+          : leftSen.value === 0
+            ? 'Fully split'
+            : leftSen.value > 0
+              ? `${myr(leftSen.value)} still to split`
+              : `${myr(-leftSen.value)} over the payment`,
+);
 const canRecord = computed(
     () =>
         !form.busy &&
@@ -389,6 +401,18 @@ const record = () => {
                         >
                             Clear split
                         </Button>
+                        <span
+                            class="ml-auto rounded-full px-3 py-1.5 text-sm font-semibold tabular-nums"
+                            :class="
+                                !amountSen
+                                    ? 'bg-muted text-muted-foreground'
+                                    : leftSen === 0
+                                      ? 'bg-success-wash text-success'
+                                      : 'bg-warning-wash text-warning-strong'
+                            "
+                            data-testid="split-left-strip"
+                            >{{ splitMessage }}</span
+                        >
                     </div>
                     <!-- Phones and tablets: one card per claim so the amount box is always on screen (PNL-14: at 768 px the table cut the amount box off). -->
                     <ul
@@ -501,10 +525,14 @@ const record = () => {
                                     <td class="whitespace-nowrap">
                                         {{ claim.visitDate }}
                                     </td>
-                                    <td class="text-right tabular-nums">
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
                                         {{ myr(claim.acceptedSen) }}
                                     </td>
-                                    <td class="text-right tabular-nums">
+                                    <td
+                                        class="text-right whitespace-nowrap tabular-nums"
+                                    >
                                         {{ myr(claim.receivedSen) }}
                                     </td>
                                     <td

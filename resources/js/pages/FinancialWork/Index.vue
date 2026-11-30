@@ -30,8 +30,11 @@ const props = defineProps<{
             reviewUrl: string;
             amountSen?: number;
             requestedAt?: string;
+            overLimit?: boolean;
             state?: FinancialState;
         }>;
+        /** Panel mode only: the actor's own Panel approval limit at this branch (BP-01), read-only; null when none is set. */
+        approvalLimitSen?: number | null;
         total: number;
         currentPage: number;
         lastPage: number;
@@ -73,6 +76,18 @@ const turnPage = (page: number) =>
         >
             Coverage responsibility review only. Claims submission is not
             available in this workspace.
+        </p>
+
+        <p
+            v-if="panel && work.approvalLimitSen != null"
+            class="text-sm text-muted-foreground"
+            data-testid="approval-limit-line"
+        >
+            Your approval limit at {{ work.branch }}:
+            <span class="font-medium text-foreground tabular-nums">{{
+                myr(work.approvalLimitSen)
+            }}</span>
+            per invoice
         </p>
 
         <EmptyState
@@ -128,6 +143,13 @@ const turnPage = (page: number) =>
                         myr(row.amountSen!)
                     }}</span>
                     <StatusBadge :status="row.status" />
+                    <StatusBadge
+                        v-if="row.overLimit"
+                        status="over_limit"
+                        label="Over your limit"
+                        tone="warning"
+                        dot
+                    />
                     <span
                         class="text-xs whitespace-nowrap text-muted-foreground"
                         >{{ row.requestedAt }}</span
