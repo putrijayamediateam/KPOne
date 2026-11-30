@@ -15,7 +15,8 @@ test('Classic Leave takes its requests from useLeavePage', () => {
 });
 
 test('Classic Leave renders its own markup and no V2 part', () => {
-    assert.match(classic, /<PageHeader\s+eyebrow="KPOne HR"\s+title="Leave"/);
+    // Demo port: the page header is the breadcrumb bar (HR / Leave) of the HR demo, not PageHeader.
+    assert.match(classic, /<h1[^>]*>\s*Leave\s*<\/h1>/);
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
     assert.doesNotMatch(classic, /preview\.counting/);
 });

@@ -526,6 +526,58 @@ const reverse = (receipt: Receipt) =>
             </section>
             <aside v-if="!manage" class="grid min-w-0 gap-3 max-lg:order-3">
                 <section
+                    v-if="billing.waitingToPay"
+                    class="overflow-hidden rounded-[14px] border bg-card"
+                    aria-labelledby="billing-waiting-heading"
+                    data-testid="billing-waiting-to-pay"
+                >
+                    <h2
+                        id="billing-waiting-heading"
+                        class="px-4 pt-4 pb-2 text-[15px] font-semibold"
+                    >
+                        Waiting to pay · {{ billing.waitingToPay.total }}
+                    </h2>
+                    <p
+                        v-if="!billing.waitingToPay.rows.length"
+                        class="px-4 pb-4 text-[13px] text-muted-foreground"
+                    >
+                        No one is waiting to pay.
+                    </p>
+                    <ul v-else class="px-2 pb-2">
+                        <li
+                            v-for="row in billing.waitingToPay.rows"
+                            :key="row.visitNumber"
+                        >
+                            <component
+                                :is="
+                                    row.billingUrl && !row.current ? 'a' : 'div'
+                                "
+                                :href="
+                                    row.billingUrl && !row.current
+                                        ? row.billingUrl
+                                        : undefined
+                                "
+                                :aria-current="row.current ? 'page' : undefined"
+                                class="flex min-h-11 items-center gap-3 rounded-[10px] px-2 py-1.5 text-[13.5px]"
+                                :class="
+                                    row.current
+                                        ? 'bg-primary/10 font-semibold'
+                                        : 'hover:bg-muted'
+                                "
+                                data-testid="billing-waiting-row"
+                            >
+                                <span
+                                    class="w-14 shrink-0 font-semibold tabular-nums"
+                                    >{{ row.queueNumber ?? '—' }}</span
+                                >
+                                <span class="min-w-0 truncate">{{
+                                    row.patient
+                                }}</span>
+                            </component>
+                        </li>
+                    </ul>
+                </section>
+                <section
                     class="overflow-hidden rounded-[14px] border bg-card max-lg:[&>div:first-child+div]:border-t-0"
                 >
                     <div class="flex items-start gap-3 p-4 max-lg:hidden">
@@ -689,6 +741,27 @@ const reverse = (receipt: Receipt) =>
                 v-if="!manage"
                 class="min-w-0 overflow-hidden rounded-[14px] border bg-card max-lg:order-1"
             >
+                <div
+                    v-if="billing.familyBillUrl"
+                    class="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-[14px] border border-dashed bg-card-quiet p-3"
+                    data-testid="billing-family-card"
+                >
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[13.5px] font-semibold">
+                            Family bill available
+                        </p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Family members have open bills. Each keeps a
+                            separate invoice and receipt.
+                        </p>
+                    </div>
+                    <ActionLink
+                        :href="billing.familyBillUrl"
+                        variant="outline"
+                        class="rounded-full"
+                        >Open family bill</ActionLink
+                    >
+                </div>
                 <div
                     class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pt-4 pb-1"
                     data-testid="billing-invoice-heading"
@@ -1074,6 +1147,19 @@ const reverse = (receipt: Receipt) =>
                             />{{ method.name }}
                         </button>
                     </div>
+                    <Button
+                        v-if="billing.can.pay && form.method && dueNowText"
+                        type="button"
+                        class="h-12 w-full rounded-full text-[15px] font-semibold"
+                        :disabled="busy"
+                        data-testid="billing-take-payment"
+                        @click="startPayment"
+                        >Take RM {{ dueNowText }}
+                        {{
+                            billing.methods.find((m) => m.code === form.method)
+                                ?.name
+                        }}</Button
+                    >
                     <Button
                         v-if="billing.can.pay"
                         type="button"
@@ -1611,6 +1697,11 @@ const reverse = (receipt: Receipt) =>
                 <Button
                     v-if="!manage && billing.can.complete"
                     class="w-full"
+                    :variant="
+                        billing.invoice && billing.invoice.state.due_now > 0
+                            ? 'outline'
+                            : 'default'
+                    "
                     :disabled="busy"
                     @click="completionOpen = true"
                     >Complete Visitation</Button

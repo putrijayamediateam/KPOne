@@ -35,12 +35,18 @@ const can = (permission: string) =>
 const mainNavItems = computed<NavItem[]>(() => [
     { title: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
     ...(can('insights.view.organisation')
-        ? [{ title: 'Insights', href: '/insights/today', icon: Activity }]
+        ? [
+              {
+                  title: 'Business Analysis',
+                  href: '/insights/today',
+                  icon: Activity,
+              },
+          ]
         : []),
     ...(can('visits.view.branch')
         ? [
               {
-                  title: 'Registration',
+                  title: 'Patient Registration',
                   href: '/registration',
                   icon: ClipboardPlus,
               },
@@ -73,7 +79,7 @@ const mainNavItems = computed<NavItem[]>(() => [
     ...(can('access.view.organisation')
         ? [
               {
-                  title: 'Access Control',
+                  title: 'User Access Management',
                   href: '/access-control',
                   icon: ShieldCheck,
               },

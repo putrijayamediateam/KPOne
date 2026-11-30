@@ -9,7 +9,7 @@ import { myr, myrNoBreak } from '@/types/billing';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Insights', href: '/insights/today' },
+            { title: 'Business Analysis', href: '/insights/today' },
             { title: 'Overview', href: '/insights/overview' },
         ],
     },
@@ -253,7 +253,7 @@ const firstRow = computed(() => props.overview.branches[0]);
 </script>
 
 <template>
-    <Head title="Insights · Overview" />
+    <Head title="Business Analysis · Overview" />
     <main
         class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 md:gap-6 md:p-6"
     >

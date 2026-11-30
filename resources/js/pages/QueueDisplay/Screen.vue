@@ -145,7 +145,7 @@ const displayMode = computed(() => feed.value.settings.callDisplayMode);
 const callColumns = computed(() =>
     displayMode.value === 'name'
         ? 'grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto]'
-        : 'grid-cols-[8.5rem_minmax(0,1fr)_auto] lg:grid-cols-[minmax(11rem,auto)_minmax(0,1fr)_auto]',
+        : 'grid-cols-[5.5rem_minmax(0,1fr)_auto] lg:grid-cols-[minmax(11rem,auto)_minmax(0,1fr)_auto]',
 );
 const poster = computed(
     () => posters.value[posterIndex.value % Math.max(posters.value.length, 1)],
@@ -409,14 +409,14 @@ onBeforeUnmount(() => {
             :class="
                 theme === 'dark'
                     ? 'border-zinc-800 bg-zinc-950'
-                    : 'border-zinc-200 bg-[#f5f5f7]'
+                    : 'border-zinc-200 bg-white'
             "
         >
             <div class="flex min-w-0 items-center gap-3">
                 <img
                     src="/kp-mark.png"
                     alt="Klinik Putrijaya logo"
-                    class="size-11 shrink-0 object-contain lg:size-14"
+                    class="size-11 shrink-0 rounded-xl bg-white object-contain p-1 ring-1 ring-black/5 lg:size-14"
                 />
                 <div class="min-w-0">
                     <p
@@ -441,67 +441,31 @@ onBeforeUnmount(() => {
                 class="flex shrink-0 items-center gap-3 sm:gap-5"
                 :class="theme === 'dark' ? 'text-white' : 'text-zinc-950'"
             >
+                <div class="text-right">
+                    <p
+                        class="font-mono text-2xl font-bold tabular-nums lg:text-5xl"
+                        role="timer"
+                        aria-live="off"
+                    >
+                        {{ formatDisplayTime(now, timeZone) }}
+                    </p>
+                    <p
+                        class="text-xs lg:text-xl"
+                        :class="
+                            theme === 'dark' ? 'text-zinc-300' : 'text-zinc-600'
+                        "
+                    >
+                        {{ formatDisplayDate(now, timeZone) }}
+                    </p>
+                </div>
                 <div class="flex items-center gap-2">
                     <button
                         type="button"
-                        class="inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
+                        class="inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
                         :class="
                             theme === 'dark'
-                                ? 'border-zinc-700 hover:bg-zinc-800'
-                                : 'border-zinc-300 hover:bg-zinc-100'
-                        "
-                        :aria-label="
-                            isFullscreen
-                                ? 'Exit full screen'
-                                : 'Enter full screen'
-                        "
-                        :aria-pressed="isFullscreen"
-                        :title="
-                            isFullscreen
-                                ? 'Exit full screen'
-                                : 'Enter full screen'
-                        "
-                        @click="toggleFullscreen"
-                    >
-                        <svg
-                            v-if="!isFullscreen"
-                            aria-hidden="true"
-                            viewBox="0 0 24 24"
-                            class="size-4"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        >
-                            <path
-                                d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"
-                            />
-                        </svg>
-                        <svg
-                            v-else
-                            aria-hidden="true"
-                            viewBox="0 0 24 24"
-                            class="size-4"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="2"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                        >
-                            <path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5" />
-                        </svg>
-                        <span class="hidden xl:inline">{{
-                            isFullscreen ? 'Exit full screen' : 'Full screen'
-                        }}</span>
-                    </button>
-                    <button
-                        type="button"
-                        class="inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
-                        :class="
-                            theme === 'dark'
-                                ? 'border-zinc-700 hover:bg-zinc-800'
-                                : 'border-zinc-300 hover:bg-zinc-100'
+                                ? 'bg-zinc-800 hover:bg-zinc-700'
+                                : 'bg-zinc-100 hover:bg-zinc-200'
                         "
                         :aria-label="
                             theme === 'light'
@@ -551,34 +515,70 @@ onBeforeUnmount(() => {
                             theme === 'light' ? 'Dark mode' : 'Light mode'
                         }}</span>
                     </button>
-                </div>
-                <div class="text-right">
-                    <p
-                        class="font-mono text-2xl font-bold tabular-nums lg:text-5xl"
-                        role="timer"
-                        aria-live="off"
-                    >
-                        {{ formatDisplayTime(now, timeZone) }}
-                    </p>
-                    <p
-                        class="text-xs lg:text-xl"
+                    <button
+                        type="button"
+                        class="inline-flex min-h-10 items-center gap-2 rounded-xl px-3.5 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-[#007aff] focus-visible:outline-none"
                         :class="
-                            theme === 'dark' ? 'text-zinc-300' : 'text-zinc-600'
+                            theme === 'dark'
+                                ? 'bg-white text-zinc-950 hover:bg-zinc-200'
+                                : 'bg-zinc-900 text-white hover:bg-zinc-700'
                         "
+                        :aria-label="
+                            isFullscreen
+                                ? 'Exit full screen'
+                                : 'Enter full screen'
+                        "
+                        :aria-pressed="isFullscreen"
+                        :title="
+                            isFullscreen
+                                ? 'Exit full screen'
+                                : 'Enter full screen'
+                        "
+                        @click="toggleFullscreen"
                     >
-                        {{ formatDisplayDate(now, timeZone) }}
-                    </p>
+                        <svg
+                            v-if="!isFullscreen"
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            class="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path
+                                d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"
+                            />
+                        </svg>
+                        <svg
+                            v-else
+                            aria-hidden="true"
+                            viewBox="0 0 24 24"
+                            class="size-4"
+                            fill="none"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        >
+                            <path d="M8 3v5H3m13-5v5h5M3 16h5v5m13-5h-5v5" />
+                        </svg>
+                        <span class="hidden xl:inline">{{
+                            isFullscreen ? 'Exit full screen' : 'Full screen'
+                        }}</span>
+                    </button>
                 </div>
             </div>
         </header>
 
         <main
-            class="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-6 lg:p-6"
+            class="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 max-lg:pb-20 lg:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] lg:gap-6 lg:p-6"
         >
             <h1 class="sr-only">Queue display</h1>
             <section
                 class="flex min-h-0 min-w-0 flex-col gap-4"
-                aria-label="Queue calls"
+                aria-label="Current call and clinic information"
             >
                 <div
                     class="rounded-[28px] bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc] p-5 text-center text-white transition-colors lg:p-8"
@@ -651,6 +651,66 @@ onBeforeUnmount(() => {
                     </p>
                 </div>
 
+                <section
+                    class="hidden min-h-0 min-w-0 flex-1 gap-4 lg:flex lg:flex-row"
+                    aria-label="Clinic information"
+                >
+                    <div
+                        v-if="videoUrl"
+                        class="order-2 min-h-0 overflow-hidden rounded-[28px] bg-black"
+                        :class="
+                            posters.length === 0
+                                ? 'flex-1'
+                                : 'aspect-video w-1/2 shrink-0 self-start'
+                        "
+                    >
+                        <iframe
+                            :src="videoUrl"
+                            class="h-full w-full"
+                            title="Clinic video"
+                            allow="
+                                autoplay;
+                                encrypted-media;
+                                picture-in-picture;
+                            "
+                            referrerpolicy="strict-origin-when-cross-origin"
+                            sandbox="allow-scripts allow-same-origin allow-presentation"
+                        />
+                    </div>
+                    <div
+                        v-if="poster"
+                        class="order-1 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[28px]"
+                        :class="
+                            theme === 'dark'
+                                ? 'bg-zinc-900'
+                                : 'bg-white shadow-card'
+                        "
+                    >
+                        <img
+                            :key="poster.id"
+                            :src="poster.url"
+                            alt="Clinic poster"
+                            class="h-full w-full object-contain"
+                        />
+                    </div>
+                    <div
+                        v-if="!videoUrl && !poster"
+                        class="flex flex-1 items-center justify-center rounded-[28px] p-10 text-center text-3xl"
+                        :class="
+                            theme === 'dark'
+                                ? 'bg-zinc-900 text-zinc-300'
+                                : 'bg-white text-zinc-600 shadow-card'
+                        "
+                    >
+                        Thank you for choosing Klinik Putrijaya.
+                    </div>
+                </section>
+            </section>
+
+            <section
+                class="flex min-h-0 min-w-0 flex-col gap-4"
+                aria-label="Queue calls"
+            >
                 <div
                     class="min-h-0 flex-1 overflow-hidden rounded-[28px]"
                     :class="[
@@ -660,6 +720,12 @@ onBeforeUnmount(() => {
                         displayMode === 'short_name' ? 'flex flex-col' : '',
                     ]"
                 >
+                    <h2
+                        class="hidden px-5 pt-4 pb-1 font-bold lg:block lg:text-2xl"
+                        data-testid="previous-calls-heading"
+                    >
+                        Previous calls
+                    </h2>
                     <div
                         class="grid gap-3 border-b px-5 py-3 text-sm font-semibold lg:text-lg"
                         :class="[
@@ -716,22 +782,22 @@ onBeforeUnmount(() => {
                             >
                             <span
                                 v-else
-                                class="truncate text-3xl font-bold lg:text-[clamp(1.75rem,5vh,3rem)]"
+                                class="truncate text-2xl font-bold sm:text-3xl lg:text-[clamp(1.75rem,5vh,3rem)]"
                                 :class="
                                     call.name ? '' : 'font-mono tabular-nums'
                                 "
                                 >{{ callLabel(call) }}</span
                             >
                             <span
-                                class="min-w-0 text-xl leading-tight font-semibold break-words lg:text-[clamp(1.125rem,3.2vh,1.875rem)]"
+                                class="min-w-0 text-lg leading-tight font-semibold break-words lg:text-xl lg:text-[clamp(1.125rem,3.2vh,1.875rem)]"
                                 >{{ roomLabel(call.room, call.service) }}</span
                             >
                             <span
                                 class="text-base tabular-nums lg:text-xl"
                                 :class="
                                     theme === 'dark'
-                                        ? 'text-zinc-400'
-                                        : 'text-zinc-500'
+                                        ? 'text-zinc-300'
+                                        : 'text-zinc-700'
                                 "
                                 >{{
                                     formatCallTime(call.calledAt, timeZone)
@@ -739,57 +805,6 @@ onBeforeUnmount(() => {
                             >
                         </li>
                     </ol>
-                </div>
-            </section>
-
-            <section
-                class="hidden min-h-0 min-w-0 gap-4 lg:flex lg:flex-row"
-                aria-label="Clinic information"
-            >
-                <div
-                    v-if="videoUrl"
-                    class="order-2 min-h-0 overflow-hidden rounded-[28px] bg-black"
-                    :class="
-                        posters.length === 0
-                            ? 'flex-1'
-                            : 'aspect-video w-1/2 shrink-0 self-start'
-                    "
-                >
-                    <iframe
-                        :src="videoUrl"
-                        class="h-full w-full"
-                        title="Clinic video"
-                        allow="autoplay; encrypted-media; picture-in-picture"
-                        referrerpolicy="strict-origin-when-cross-origin"
-                        sandbox="allow-scripts allow-same-origin allow-presentation"
-                    />
-                </div>
-                <div
-                    v-if="poster"
-                    class="order-1 flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden rounded-[28px]"
-                    :class="
-                        theme === 'dark'
-                            ? 'bg-zinc-900'
-                            : 'bg-white shadow-card'
-                    "
-                >
-                    <img
-                        :key="poster.id"
-                        :src="poster.url"
-                        alt="Clinic poster"
-                        class="h-full w-full object-contain"
-                    />
-                </div>
-                <div
-                    v-if="!videoUrl && !poster"
-                    class="flex flex-1 items-center justify-center rounded-[28px] p-10 text-center text-3xl"
-                    :class="
-                        theme === 'dark'
-                            ? 'bg-zinc-900 text-zinc-300'
-                            : 'bg-white text-zinc-600 shadow-card'
-                    "
-                >
-                    Thank you for choosing Klinik Putrijaya.
                 </div>
             </section>
         </main>

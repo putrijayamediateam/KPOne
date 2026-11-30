@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -31,6 +31,19 @@ type Answer = {
     };
     runId: number;
 };
+
+const page = usePage();
+// "Want to ask anything else?" links to the AI daily summary only when the server's menu already offers that page to this person.
+const dailySummaryHref = computed(() => {
+    const areas = page.props.workspace?.shellMenu ?? [];
+
+    return (
+        areas
+            .flatMap((area) => area.sections.flatMap((s) => s.links))
+            .find((l) => l.href.split('?')[0] === '/agents/daily-summary')
+            ?.href ?? null
+    );
+});
 
 const props = defineProps<{
     groups: Group[];
@@ -286,7 +299,7 @@ const scopeText = computed(() => {
                         :disabled="!selected || processing"
                         data-test="assistant-ask"
                     >
-                        Answer
+                        Show answer
                     </Button>
                 </form>
 
@@ -459,9 +472,26 @@ const scopeText = computed(() => {
                         v-else-if="!error"
                         class="rounded-[14px] border border-dashed p-6 text-sm text-muted-foreground"
                     >
-                        Choose a question, then press Answer.
+                        Choose a question, then press Show answer.
                     </p>
                 </div>
+                <aside
+                    class="grid gap-1 rounded-[14px] border bg-card p-4 text-sm"
+                    data-test="assistant-more"
+                >
+                    <h3 class="font-semibold">Want to ask anything else?</h3>
+                    <p class="text-muted-foreground">
+                        Only the preset questions above are answered here. The
+                        AI agents' own reports are in the daily summary.
+                    </p>
+                    <Link
+                        v-if="dailySummaryHref"
+                        :href="dailySummaryHref"
+                        class="mt-1 inline-flex min-h-11 items-center text-brand-strong underline-offset-4 hover:underline"
+                        data-test="assistant-more-link"
+                        >Open the AI daily summary ›</Link
+                    >
+                </aside>
             </section>
         </div>
     </main>
