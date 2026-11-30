@@ -14,7 +14,9 @@ import { formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'Access Control', href: '/access-control' }],
+        breadcrumbs: [
+            { title: 'User Access Management', href: '/access-control' },
+        ],
     },
 });
 const props = defineProps<{
@@ -129,7 +131,7 @@ const groups = computed(() => {
 </script>
 
 <template>
-    <Head title="Access Control" />
+    <Head title="User Access Management" />
     <PageFrame>
         <header class="min-w-0 space-y-1">
             <h1
@@ -149,8 +151,8 @@ const groups = computed(() => {
             </p>
         </header>
 
-        <div class="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]">
-            <Card class="min-w-0 gap-1 px-3 py-4" data-test="access-roles">
+        <div class="flex flex-col gap-4">
+            <Card class="min-w-0 gap-1 px-5 py-4" data-test="access-roles">
                 <div
                     class="flex items-center justify-between px-2 pb-2.5"
                     data-test="access-roles-heading"
@@ -163,98 +165,99 @@ const groups = computed(() => {
                         >{{ roles.length }}</span
                     >
                 </div>
-                <button
-                    v-for="role in roles"
-                    :key="role.id"
-                    type="button"
-                    :aria-pressed="role.id === activeId"
-                    class="flex min-h-11 w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="role.id === activeId ? 'bg-primary/8' : ''"
-                    @click="selectedId = role.id"
-                >
-                    <span
-                        class="flex size-7 flex-none items-center justify-center rounded-[9px] bg-info-wash text-[12px] font-bold text-info"
-                        aria-hidden="true"
-                        >{{ initials(role.name) }}</span
+                <div class="grid gap-x-3 gap-y-1 sm:grid-cols-2 lg:grid-cols-4">
+                    <button
+                        v-for="role in roles"
+                        :key="role.id"
+                        type="button"
+                        :aria-pressed="role.id === activeId"
+                        class="flex min-h-11 w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="role.id === activeId ? 'bg-primary/8' : ''"
+                        @click="selectedId = role.id"
                     >
-                    <span class="min-w-0 flex-1">
                         <span
-                            class="flex items-center gap-1.5 text-[14px] font-medium"
+                            class="flex size-7 flex-none items-center justify-center rounded-[9px] bg-info-wash text-[12px] font-bold text-info"
+                            aria-hidden="true"
+                            >{{ initials(role.name) }}</span
                         >
-                            <KeyRound
-                                class="size-3.5 flex-none text-accent-blue"
-                                aria-hidden="true"
-                            />{{ formatRoleLabel(role.name) }}
-                        </span>
-                        <span
-                            class="block text-[12.5px] text-muted-foreground tabular-nums"
-                        >
-                            {{ role.permissions.length }}
-                            {{
-                                role.permissions.length === 1
-                                    ? 'permission'
-                                    : 'permissions'
-                            }}<template v-if="peopleOf(role.id) !== undefined">
-                                · {{ peopleOf(role.id) }}
-                                {{
-                                    peopleOf(role.id) === 1
-                                        ? 'person'
-                                        : 'people'
-                                }}</template
+                        <span class="min-w-0 flex-1">
+                            <span
+                                class="flex items-center gap-1.5 text-[14px] font-medium"
                             >
+                                <KeyRound
+                                    class="size-3.5 flex-none text-accent-blue"
+                                    aria-hidden="true"
+                                />{{ formatRoleLabel(role.name) }}
+                            </span>
+                            <span
+                                class="block text-[12.5px] text-muted-foreground tabular-nums"
+                            >
+                                {{ role.permissions.length }}
+                                {{
+                                    role.permissions.length === 1
+                                        ? 'permission'
+                                        : 'permissions'
+                                }}<template
+                                    v-if="peopleOf(role.id) !== undefined"
+                                >
+                                    · {{ peopleOf(role.id) }}
+                                    {{
+                                        peopleOf(role.id) === 1
+                                            ? 'person'
+                                            : 'people'
+                                    }}</template
+                                >
+                            </span>
                         </span>
-                    </span>
-                </button>
+                    </button>
+                </div>
             </Card>
 
             <div class="flex min-w-0 flex-col gap-4">
-                <div class="grid gap-4 sm:grid-cols-2">
-                    <Card class="gap-1 px-5 py-4"
-                        ><CardHeader class="gap-1 px-0"
-                            ><CardDescription>Configured roles</CardDescription
-                            ><CardTitle
-                                class="text-[28px] font-bold tabular-nums"
-                                >{{ roles.length }}</CardTitle
-                            ></CardHeader
-                        ></Card
-                    ><Card class="gap-1 px-5 py-4"
-                        ><CardHeader class="gap-1 px-0"
-                            ><CardDescription
-                                >Explicit permissions</CardDescription
-                            ><CardTitle
-                                class="text-[28px] font-bold tabular-nums"
-                                >{{ permissions.length }}</CardTitle
-                            ></CardHeader
-                        ></Card
+                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div
+                        class="flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-5 py-4 text-white"
                     >
-                </div>
-
-                <Card
-                    v-if="authority.length"
-                    class="min-w-0 gap-0 p-0"
-                    data-test="access-authority"
-                >
+                        <span class="text-[13px] opacity-90"
+                            >Configured roles</span
+                        >
+                        <span
+                            class="order-first text-xl font-semibold tabular-nums"
+                            >{{ roles.length }}</span
+                        >
+                    </div>
+                    <div
+                        class="flex items-baseline gap-2 rounded-[14px] bg-card px-5 py-4 shadow-card"
+                    >
+                        <span class="text-[13px] text-muted-foreground"
+                            >Explicit permissions</span
+                        >
+                        <span
+                            class="order-first text-xl font-semibold tabular-nums"
+                            >{{ permissions.length }}</span
+                        >
+                    </div>
+                    <div
+                        class="flex items-baseline gap-2 rounded-[14px] bg-card px-5 py-4 shadow-card"
+                    >
+                        <span class="text-xl font-semibold">Director</span>
+                        <span class="text-[13px] text-muted-foreground"
+                            >only one who assigns every role</span
+                        >
+                    </div>
                     <button
+                        v-if="authority.length"
                         type="button"
-                        class="flex min-h-14 w-full items-center gap-3 rounded-[14px] px-5 py-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        class="flex items-center gap-2 rounded-[14px] bg-card px-5 py-4 text-left shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         :aria-expanded="showAuthority"
                         aria-controls="access-authority-panel"
                         @click="showAuthority = !showAuthority"
                     >
-                        <span class="flex-1">
-                            <span class="block text-[15px] font-semibold"
-                                >Permissions that grant authority over
-                                people</span
-                            >
-                            <span
-                                class="block text-[12.5px] text-muted-foreground"
-                                >The declared set used to decide who may manage
-                                whom</span
-                            >
-                        </span>
-                        <span
-                            class="text-[17px] font-bold text-foreground tabular-nums"
-                            >{{ authority.length }}</span
+                        <span class="text-xl font-semibold tabular-nums">{{
+                            authority.length
+                        }}</span>
+                        <span class="flex-1 text-[13px] text-muted-foreground"
+                            >grant authority over people</span
                         >
                         <ChevronDown
                             class="size-4 flex-none text-muted-foreground transition-transform"
@@ -262,11 +265,23 @@ const groups = computed(() => {
                             aria-hidden="true"
                         />
                     </button>
-                    <ul
-                        v-if="showAuthority"
-                        id="access-authority-panel"
-                        class="border-t"
-                    >
+                </div>
+
+                <Card
+                    v-if="authority.length && showAuthority"
+                    class="min-w-0 gap-0 p-0"
+                    data-test="access-authority"
+                >
+                    <div class="px-5 py-3">
+                        <span class="block text-[15px] font-semibold"
+                            >Permissions that grant authority over people</span
+                        >
+                        <span class="block text-[12.5px] text-muted-foreground"
+                            >The declared set used to decide who may manage
+                            whom</span
+                        >
+                    </div>
+                    <ul id="access-authority-panel" class="border-t">
                         <li
                             v-for="permission in authority"
                             :key="permission"
@@ -357,6 +372,14 @@ const groups = computed(() => {
                                     class="h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/20 sm:max-w-xs lg:h-9"
                                 />
                             </label>
+                            <p
+                                v-if="activeRole"
+                                class="mt-2 text-right text-[12.5px] text-muted-foreground"
+                            >
+                                Highlighted column:
+                                {{ formatRoleLabel(activeRole.name) }} ·
+                                {{ activeRole.permissions.length }} permissions
+                            </p>
                         </div>
                         <div class="relative border-t">
                             <div
@@ -365,9 +388,7 @@ const groups = computed(() => {
                                 role="region"
                                 aria-label="Role permission matrix"
                             >
-                                <table
-                                    class="w-full min-w-max border-collapse text-left"
-                                >
+                                <table class="w-full border-collapse text-left">
                                     <thead class="sticky top-0 z-10 bg-card">
                                         <tr>
                                             <th
@@ -403,7 +424,7 @@ const groups = computed(() => {
                                                 <th
                                                     :colspan="roles.length + 1"
                                                     scope="colgroup"
-                                                    class="bg-card-quiet px-4 pt-3 pb-1.5 text-left text-[12.5px] font-semibold text-muted-foreground sm:px-5"
+                                                    class="bg-card px-4 pt-3 pb-1.5 text-left text-[11.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase sm:px-5"
                                                 >
                                                     {{ group.title }}
                                                 </th>
@@ -420,7 +441,7 @@ const groups = computed(() => {
                                                     class="px-4 py-2 font-mono text-[13px] font-normal text-foreground sm:px-5"
                                                 >
                                                     <span
-                                                        class="block w-36 [overflow-wrap:anywhere] sm:w-auto sm:min-w-60"
+                                                        class="block w-28 [overflow-wrap:anywhere] sm:w-auto sm:min-w-60"
                                                         >{{ name }}</span
                                                     >
                                                 </th>
@@ -442,17 +463,21 @@ const groups = computed(() => {
                                                                 name,
                                                             )
                                                         "
-                                                        class="inline-block size-3 rounded-full bg-primary"
+                                                        class="inline-block size-2.5 rounded-full"
+                                                        :class="
+                                                            role.id === activeId
+                                                                ? 'bg-primary'
+                                                                : 'bg-foreground'
+                                                        "
                                                         role="img"
                                                         aria-label="Holds this permission"
                                                     ></span>
                                                     <span
                                                         v-else
-                                                        class="text-muted-foreground"
+                                                        class="inline-block size-2.5 rounded-full border border-input"
                                                         role="img"
                                                         aria-label="Does not hold this permission"
-                                                        >–</span
-                                                    >
+                                                    ></span>
                                                 </td>
                                             </tr>
                                         </template>

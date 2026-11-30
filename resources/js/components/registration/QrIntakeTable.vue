@@ -77,48 +77,205 @@ const pendingItems = computed(() =>
 const historyItems = computed(() =>
     props.items.filter((item) => item.displayStatus !== 'pending'),
 );
+// Demo tiles: only what this page already holds is counted; the rest render as "—".
+const oldestLabel = computed(() => {
+    const times = pendingItems.value
+        .map((item) => new Date(item.submittedAt).getTime())
+        .filter((time) => !Number.isNaN(time));
+
+    if (times.length === 0) {
+        return '—';
+    }
+
+    const minutes = Math.max(
+        0,
+        Math.round((Date.now() - Math.min(...times)) / 60000),
+    );
+
+    return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h`;
+});
+const tiles = computed(() => [
+    { value: String(pendingItems.value.length), note: 'waiting for review' },
+    { value: oldestLabel.value, note: 'oldest' },
+    { value: '—', note: 'new patients' },
+    {
+        value: String(
+            historyItems.value.filter(
+                (item) => item.displayStatus === 'reviewed',
+            ).length,
+        ),
+        note: 'accepted',
+    },
+]);
 </script>
 
 <template>
-    <section class="min-w-0 overflow-hidden border-y bg-background">
-        <div
-            class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-muted-foreground"
-        >
-            <span>{{ items.length }} QR intake records</span>
-            <span
-                >{{ branch.name }} · Pending first, earliest arrival first</span
+    <!-- Clean Look port (demo QrCheckins): a note, four tiles, the section title, then the list in a white card. -->
+    <div class="flex min-w-0 flex-col gap-4">
+        <p class="text-[13px] text-muted-foreground">
+            Nothing is created until you accept · forms are deleted after 30
+            days
+        </p>
+        <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <div
+                v-for="tile in tiles"
+                :key="tile.note"
+                class="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[14px] border bg-card px-4 py-3 shadow-card"
             >
-        </div>
-
-        <!-- Desktop: table -->
-        <div class="hidden overflow-x-auto md:block">
-            <table
-                class="w-full min-w-[820px] table-fixed text-left text-[13px] leading-5"
-            >
-                <thead
-                    class="border-y bg-muted/25 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                <span
+                    class="text-[20px] font-semibold whitespace-nowrap tabular-nums"
+                    >{{ tile.value }}</span
                 >
-                    <tr>
-                        <th class="w-[19%] px-3 py-2">Patient</th>
-                        <th class="w-[15%] px-3 py-2">Submitted</th>
-                        <th class="w-[16%] px-3 py-2">Purpose</th>
-                        <th class="w-[24%] px-3 py-2">Visit Reason</th>
-                        <th class="w-[10%] px-3 py-2">Duration</th>
-                        <th class="w-[9%] px-3 py-2">Status</th>
-                        <th class="w-[7%] px-3 py-2 text-right">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template v-for="item in pendingItems" :key="item.publicId">
-                        <tr class="border-b border-border/60 hover:bg-muted/20">
+                <span class="text-[13px] text-muted-foreground">{{
+                    tile.note
+                }}</span>
+            </div>
+        </div>
+        <h2 class="text-[17px] font-semibold">Waiting for review</h2>
+        <section
+            class="min-w-0 overflow-hidden rounded-[14px] bg-card shadow-card"
+        >
+            <div
+                class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs text-muted-foreground"
+            >
+                <span>{{ items.length }} QR intake records</span>
+                <span
+                    >{{ branch.name }} · Pending first, earliest arrival
+                    first</span
+                >
+            </div>
+
+            <!-- Desktop: table -->
+            <div class="hidden md:block">
+                <table
+                    class="w-full table-fixed text-left text-[13px] leading-5"
+                >
+                    <thead
+                        class="border-b text-[12px] font-medium text-muted-foreground"
+                    >
+                        <tr>
+                            <th class="w-[22%] px-3 py-2">Patient</th>
+                            <th class="w-[16%] px-3 py-2">Submitted</th>
+                            <th class="w-[20%] px-3 py-2">
+                                Purpose · Duration
+                            </th>
+                            <th class="w-[20%] px-3 py-2">Visit Reason</th>
+                            <th class="w-[9%] px-3 py-2">Status</th>
+                            <th class="w-[13%] px-3 py-2 text-right">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template
+                            v-for="item in pendingItems"
+                            :key="item.publicId"
+                        >
+                            <tr
+                                class="border-b border-border/60 hover:bg-muted/20"
+                            >
+                                <td class="px-3 py-2.5 align-middle">
+                                    <div v-if="item.summary" class="min-w-0">
+                                        <div class="truncate font-medium">
+                                            {{ item.summary.name }}
+                                        </div>
+                                        <div
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ item.summary.age ?? '—' }} years
+                                            ·
+                                            {{
+                                                item.submissionType ===
+                                                'guardian'
+                                                    ? 'Guardian'
+                                                    : 'Patient'
+                                            }}
+                                        </div>
+                                    </div>
+                                    <span v-else class="text-muted-foreground"
+                                        >Redacted after retention period</span
+                                    >
+                                </td>
+                                <td
+                                    class="px-3 py-2.5 align-middle tabular-nums"
+                                >
+                                    {{ formatDateTime(item.submittedAt) }}
+                                </td>
+                                <td class="px-3 py-2.5 align-middle">
+                                    <span class="block">{{
+                                        purpose(item) ?? '—'
+                                    }}</span>
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{
+                                            item.summary?.duration ?? '—'
+                                        }}</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2.5 align-middle">
+                                    <DisclosureText
+                                        :text="item.summary?.complaint"
+                                    />
+                                </td>
+                                <td class="px-3 py-2.5 align-middle">
+                                    <span
+                                        class="inline-flex rounded-md border px-2 py-0.5 text-xs font-medium"
+                                        :class="statusClass[item.displayStatus]"
+                                        >{{
+                                            statusLabel[item.displayStatus]
+                                        }}</span
+                                    >
+                                </td>
+                                <td class="px-3 py-2.5 text-right align-middle">
+                                    <Button
+                                        v-if="item.canVerify"
+                                        as-child
+                                        size="sm"
+                                        class="h-[30px] min-w-[84px] rounded-full"
+                                    >
+                                        <Link
+                                            :href="`/registration-review/${item.publicId}`"
+                                            :aria-label="verifyLabel(item)"
+                                            >Verify</Link
+                                        >
+                                    </Button>
+                                    <Button
+                                        v-else-if="item.visitUrl"
+                                        as-child
+                                        size="sm"
+                                        variant="outline"
+                                        class="h-8"
+                                    >
+                                        <Link :href="item.visitUrl"
+                                            >View Visit</Link
+                                        >
+                                    </Button>
+                                    <span v-else class="text-muted-foreground"
+                                        >—</span
+                                    >
+                                </td>
+                            </tr>
+                        </template>
+                        <tr
+                            v-if="historyItems.length"
+                            class="border-b bg-muted/10"
+                        >
+                            <td
+                                colspan="6"
+                                class="px-3 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                            >
+                                History · reviewed, rejected and expired
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="item in historyItems"
+                            :key="item.publicId"
+                            class="border-b border-border/60 last:border-0 hover:bg-muted/20"
+                        >
                             <td class="px-3 py-2.5 align-middle">
                                 <div v-if="item.summary" class="min-w-0">
                                     <div class="truncate font-medium">
                                         {{ item.summary.name }}
                                     </div>
-                                    <div
-                                        class="text-[11px] text-muted-foreground"
-                                    >
+                                    <div class="text-xs text-muted-foreground">
                                         {{ item.summary.age ?? '—' }} years ·
                                         {{
                                             item.submissionType === 'guardian'
@@ -135,7 +292,13 @@ const historyItems = computed(() =>
                                 {{ formatDateTime(item.submittedAt) }}
                             </td>
                             <td class="px-3 py-2.5 align-middle">
-                                {{ purpose(item) ?? '—' }}
+                                <span class="block">{{
+                                    purpose(item) ?? '—'
+                                }}</span>
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ item.summary?.duration ?? '—' }}</span
+                                >
                             </td>
                             <td class="px-3 py-2.5 align-middle">
                                 <DisclosureText
@@ -143,11 +306,8 @@ const historyItems = computed(() =>
                                 />
                             </td>
                             <td class="px-3 py-2.5 align-middle">
-                                {{ item.summary?.duration ?? '—' }}
-                            </td>
-                            <td class="px-3 py-2.5 align-middle">
                                 <span
-                                    class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                                    class="inline-flex rounded-md border px-2 py-0.5 text-xs font-medium"
                                     :class="statusClass[item.displayStatus]"
                                     >{{ statusLabel[item.displayStatus] }}</span
                                 >
@@ -181,247 +341,179 @@ const historyItems = computed(() =>
                                 >
                             </td>
                         </tr>
-                    </template>
-                    <tr v-if="historyItems.length" class="border-b bg-muted/10">
-                        <td
-                            colspan="7"
-                            class="px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-                        >
-                            History · reviewed, rejected and expired
-                        </td>
-                    </tr>
-                    <tr
-                        v-for="item in historyItems"
-                        :key="item.publicId"
-                        class="border-b border-border/60 last:border-0 hover:bg-muted/20"
-                    >
-                        <td class="px-3 py-2.5 align-middle">
-                            <div v-if="item.summary" class="min-w-0">
-                                <div class="truncate font-medium">
-                                    {{ item.summary.name }}
-                                </div>
-                                <div class="text-[11px] text-muted-foreground">
-                                    {{ item.summary.age ?? '—' }} years ·
+                        <tr v-if="items.length === 0">
+                            <td
+                                colspan="6"
+                                class="px-4 py-12 text-center text-sm text-muted-foreground"
+                            >
+                                No QR intake records are available for this
+                                branch.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile: stacked cards, no horizontal scroll -->
+            <div class="divide-y md:hidden">
+                <article
+                    v-for="item in pendingItems"
+                    :key="item.publicId"
+                    class="flex flex-col gap-1.5 px-3 py-3 text-sm"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p v-if="item.summary" class="truncate font-medium">
+                                {{ item.summary.name }}
+                            </p>
+                            <p v-else class="text-muted-foreground">
+                                Redacted after retention period
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ formatDateTime(item.submittedAt) }}
+                                <template v-if="item.summary">
+                                    · {{ item.summary.age ?? '—' }} years ·
                                     {{
                                         item.submissionType === 'guardian'
                                             ? 'Guardian'
                                             : 'Patient'
                                     }}
-                                </div>
-                            </div>
-                            <span v-else class="text-muted-foreground"
-                                >Redacted after retention period</span
-                            >
-                        </td>
-                        <td class="px-3 py-2.5 align-middle tabular-nums">
-                            {{ formatDateTime(item.submittedAt) }}
-                        </td>
-                        <td class="px-3 py-2.5 align-middle">
-                            {{ purpose(item) ?? '—' }}
-                        </td>
-                        <td class="px-3 py-2.5 align-middle">
-                            <DisclosureText :text="item.summary?.complaint" />
-                        </td>
-                        <td class="px-3 py-2.5 align-middle">
-                            {{ item.summary?.duration ?? '—' }}
-                        </td>
-                        <td class="px-3 py-2.5 align-middle">
-                            <span
-                                class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium"
-                                :class="statusClass[item.displayStatus]"
-                                >{{ statusLabel[item.displayStatus] }}</span
-                            >
-                        </td>
-                        <td class="px-3 py-2.5 text-right align-middle">
-                            <Button
-                                v-if="item.canVerify"
-                                as-child
-                                size="sm"
-                                class="h-8"
-                            >
-                                <Link
-                                    :href="`/registration-review/${item.publicId}`"
-                                    :aria-label="verifyLabel(item)"
-                                    >Verify</Link
-                                >
-                            </Button>
-                            <Button
-                                v-else-if="item.visitUrl"
-                                as-child
-                                size="sm"
-                                variant="outline"
-                                class="h-8"
-                            >
-                                <Link :href="item.visitUrl">View Visit</Link>
-                            </Button>
-                            <span v-else class="text-muted-foreground">—</span>
-                        </td>
-                    </tr>
-                    <tr v-if="items.length === 0">
-                        <td
-                            colspan="7"
-                            class="px-4 py-12 text-center text-sm text-muted-foreground"
+                                </template>
+                            </p>
+                        </div>
+                        <span
+                            class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium"
+                            :class="statusClass[item.displayStatus]"
+                            >{{ statusLabel[item.displayStatus] }}</span
                         >
-                            No QR intake records are available for this branch.
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-
-        <!-- Mobile: stacked cards, no horizontal scroll -->
-        <div class="divide-y md:hidden">
-            <article
-                v-for="item in pendingItems"
-                :key="item.publicId"
-                class="flex flex-col gap-1.5 px-3 py-3 text-sm"
-            >
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <p v-if="item.summary" class="truncate font-medium">
-                            {{ item.summary.name }}
-                        </p>
-                        <p v-else class="text-muted-foreground">
-                            Redacted after retention period
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {{ formatDateTime(item.submittedAt) }}
-                            <template v-if="item.summary">
-                                · {{ item.summary.age ?? '—' }} years ·
-                                {{
-                                    item.submissionType === 'guardian'
-                                        ? 'Guardian'
-                                        : 'Patient'
-                                }}
-                            </template>
-                        </p>
                     </div>
-                    <span
-                        class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium"
-                        :class="statusClass[item.displayStatus]"
-                        >{{ statusLabel[item.displayStatus] }}</span
+                    <p
+                        v-if="purpose(item)"
+                        class="text-xs text-muted-foreground"
                     >
-                </div>
-                <p v-if="purpose(item)" class="text-xs text-muted-foreground">
-                    {{ purpose(item) }}
-                    <template v-if="item.summary?.duration">
-                        · {{ item.summary.duration }}</template
-                    >
-                </p>
-                <DisclosureText
-                    :text="item.summary?.complaint"
-                    variant="clamp-2"
-                />
-                <div class="pt-1">
-                    <Button
-                        v-if="item.canVerify"
-                        as-child
-                        size="sm"
-                        class="h-8 w-full"
-                    >
-                        <Link
-                            :href="`/registration-review/${item.publicId}`"
-                            :aria-label="verifyLabel(item)"
-                            >Verify</Link
+                        {{ purpose(item) }}
+                        <template v-if="item.summary?.duration">
+                            · {{ item.summary.duration }}</template
                         >
-                    </Button>
-                    <Button
-                        v-else-if="item.visitUrl"
-                        as-child
-                        size="sm"
-                        variant="outline"
-                        class="h-8 w-full"
-                    >
-                        <Link :href="item.visitUrl">View Visit</Link>
-                    </Button>
-                </div>
-            </article>
-            <p
-                v-if="historyItems.length"
-                class="border-t bg-muted/10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-            >
-                History · reviewed, rejected and expired
-            </p>
-            <article
-                v-for="item in historyItems"
-                :key="item.publicId"
-                class="flex flex-col gap-1.5 px-3 py-3 text-sm"
-            >
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <p v-if="item.summary" class="truncate font-medium">
-                            {{ item.summary.name }}
-                        </p>
-                        <p v-else class="text-muted-foreground">
-                            Redacted after retention period
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {{ formatDateTime(item.submittedAt) }}
-                            <template v-if="item.summary">
-                                · {{ item.summary.age ?? '—' }} years ·
-                                {{
-                                    item.submissionType === 'guardian'
-                                        ? 'Guardian'
-                                        : 'Patient'
-                                }}
-                            </template>
-                        </p>
+                    </p>
+                    <DisclosureText
+                        :text="item.summary?.complaint"
+                        variant="clamp-2"
+                    />
+                    <div class="pt-1">
+                        <Button
+                            v-if="item.canVerify"
+                            as-child
+                            size="sm"
+                            class="h-8 w-full"
+                        >
+                            <Link
+                                :href="`/registration-review/${item.publicId}`"
+                                :aria-label="verifyLabel(item)"
+                                >Verify</Link
+                            >
+                        </Button>
+                        <Button
+                            v-else-if="item.visitUrl"
+                            as-child
+                            size="sm"
+                            variant="outline"
+                            class="h-8 w-full"
+                        >
+                            <Link :href="item.visitUrl">View Visit</Link>
+                        </Button>
                     </div>
-                    <span
-                        class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium"
-                        :class="statusClass[item.displayStatus]"
-                        >{{ statusLabel[item.displayStatus] }}</span
-                    >
-                </div>
-                <p v-if="purpose(item)" class="text-xs text-muted-foreground">
-                    {{ purpose(item) }}
-                    <template v-if="item.summary?.duration">
-                        · {{ item.summary.duration }}</template
-                    >
+                </article>
+                <p
+                    v-if="historyItems.length"
+                    class="border-t bg-muted/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
+                >
+                    History · reviewed, rejected and expired
                 </p>
-                <DisclosureText
-                    :text="item.summary?.complaint"
-                    variant="clamp-2"
-                />
-                <div v-if="item.canVerify || item.visitUrl" class="pt-1">
-                    <Button
-                        v-if="item.canVerify"
-                        as-child
-                        size="sm"
-                        class="h-8 w-full"
-                    >
-                        <Link
-                            :href="`/registration-review/${item.publicId}`"
-                            :aria-label="verifyLabel(item)"
-                            >Verify</Link
+                <article
+                    v-for="item in historyItems"
+                    :key="item.publicId"
+                    class="flex flex-col gap-1.5 px-3 py-3 text-sm"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <p v-if="item.summary" class="truncate font-medium">
+                                {{ item.summary.name }}
+                            </p>
+                            <p v-else class="text-muted-foreground">
+                                Redacted after retention period
+                            </p>
+                            <p class="text-xs text-muted-foreground">
+                                {{ formatDateTime(item.submittedAt) }}
+                                <template v-if="item.summary">
+                                    · {{ item.summary.age ?? '—' }} years ·
+                                    {{
+                                        item.submissionType === 'guardian'
+                                            ? 'Guardian'
+                                            : 'Patient'
+                                    }}
+                                </template>
+                            </p>
+                        </div>
+                        <span
+                            class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium"
+                            :class="statusClass[item.displayStatus]"
+                            >{{ statusLabel[item.displayStatus] }}</span
                         >
-                    </Button>
-                    <Button
-                        v-else-if="item.visitUrl"
-                        as-child
-                        size="sm"
-                        variant="outline"
-                        class="h-8 w-full"
+                    </div>
+                    <p
+                        v-if="purpose(item)"
+                        class="text-xs text-muted-foreground"
                     >
-                        <Link :href="item.visitUrl">View Visit</Link>
-                    </Button>
-                </div>
-            </article>
-            <p
-                v-if="items.length === 0"
-                class="px-4 py-12 text-center text-sm text-muted-foreground"
-            >
-                No QR intake records are available for this branch.
-            </p>
-        </div>
+                        {{ purpose(item) }}
+                        <template v-if="item.summary?.duration">
+                            · {{ item.summary.duration }}</template
+                        >
+                    </p>
+                    <DisclosureText
+                        :text="item.summary?.complaint"
+                        variant="clamp-2"
+                    />
+                    <div v-if="item.canVerify || item.visitUrl" class="pt-1">
+                        <Button
+                            v-if="item.canVerify"
+                            as-child
+                            size="sm"
+                            class="h-8 w-full"
+                        >
+                            <Link
+                                :href="`/registration-review/${item.publicId}`"
+                                :aria-label="verifyLabel(item)"
+                                >Verify</Link
+                            >
+                        </Button>
+                        <Button
+                            v-else-if="item.visitUrl"
+                            as-child
+                            size="sm"
+                            variant="outline"
+                            class="h-8 w-full"
+                        >
+                            <Link :href="item.visitUrl">View Visit</Link>
+                        </Button>
+                    </div>
+                </article>
+                <p
+                    v-if="items.length === 0"
+                    class="px-4 py-12 text-center text-sm text-muted-foreground"
+                >
+                    No QR intake records are available for this branch.
+                </p>
+            </div>
 
-        <div v-if="history.lastPage > 1" class="border-t px-3 py-2">
-            <CompactPagination
-                :current-page="history.currentPage"
-                :last-page="history.lastPage"
-                :total="history.total"
-                @change="(page) => $emit('history-page-change', page)"
-            />
-        </div>
-    </section>
+            <div v-if="history.lastPage > 1" class="border-t px-3 py-2">
+                <CompactPagination
+                    :current-page="history.currentPage"
+                    :last-page="history.lastPage"
+                    :total="history.total"
+                    @change="(page) => $emit('history-page-change', page)"
+                />
+            </div>
+        </section>
+    </div>
 </template>

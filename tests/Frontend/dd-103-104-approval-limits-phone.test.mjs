@@ -29,7 +29,7 @@ test('DD-103 (Clean Look): a selectable approver list and a side panel with the 
         assert.ok(flat.includes(label), label);
     }
 
-    assert.equal([...page.matchAll(/class="max-lg:min-h-11"/g)].length, 4);
+    assert.equal([...page.matchAll(/class="(?:px-1 )?max-lg:min-h-11"/g)].length, 4);
 });
 
 test('DD-104: Save is off with a hint until a limit is typed', () => {

@@ -378,11 +378,11 @@ const unusedSuggestions = computed(() => {
 </script>
 
 <template>
-    <Head title="Clinic compliance" />
+    <Head title="Compliance & Quality" />
     <PageFrame>
         <PageHeader
             eyebrow="Clinic compliance"
-            title="Clinic compliance"
+            title="Compliance & Quality"
             description="Clinic licences and the vaccine fridge log. Warnings only: nothing here stops clinical work. Dates and temperatures are what someone typed; KPOne does not check them."
         >
             <template
@@ -406,7 +406,7 @@ const unusedSuggestions = computed(() => {
             <nav
                 v-if="tabs.length > 1"
                 aria-label="Clinic compliance sections"
-                class="flex min-w-0 gap-1 overflow-x-auto rounded-[14px] border bg-card p-2 shadow-card lg:flex-col lg:overflow-visible lg:p-3"
+                class="flex min-w-0 gap-1 overflow-x-auto rounded-[14px] bg-card p-2 shadow-card lg:flex-col lg:overflow-visible lg:p-3"
                 data-test="compliance-nav"
             >
                 <button
@@ -455,7 +455,7 @@ const unusedSuggestions = computed(() => {
                     v-else-if="
                         compliance.tab === 'overview' && compliance.overview
                     "
-                    class="flex flex-col gap-4"
+                    class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:items-start"
                     aria-label="Overview"
                 >
                     <EmptyState
@@ -464,7 +464,20 @@ const unusedSuggestions = computed(() => {
                         description="Add the licences your clinic holds under Settings, then record each one."
                     />
                     <template v-else>
-                        <ul class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                        <ul
+                            class="grid grid-cols-2 gap-3 lg:grid-cols-5 xl:col-start-1 xl:row-start-1"
+                        >
+                            <li
+                                class="rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] p-4 text-white"
+                                data-test="count-attention"
+                            >
+                                <p class="text-2xl font-semibold tabular-nums">
+                                    {{ compliance.overview.attention.length }}
+                                </p>
+                                <p class="text-sm opacity-90">
+                                    Need attention now
+                                </p>
+                            </li>
                             <li
                                 v-for="[code, label] in [
                                     ['expired', 'Expired'],
@@ -474,11 +487,11 @@ const unusedSuggestions = computed(() => {
                                 ]"
                                 :key="code"
                                 :class="[
-                                    'rounded-lg border p-4',
+                                    'rounded-[14px] p-4 shadow-card',
                                     code === 'expired' &&
                                     (compliance.overview.counts.expired ?? 0) >
                                         0
-                                        ? 'border-warning bg-warning/10'
+                                        ? 'bg-warning/10 ring-1 ring-warning'
                                         : 'bg-card',
                                 ]"
                                 :data-test="`count-${code}`"
@@ -509,10 +522,50 @@ const unusedSuggestions = computed(() => {
                                 </p>
                             </li>
                         </ul>
-                        <div
-                            class="rounded-[14px] border bg-card p-4 shadow-card"
+                        <section
+                            class="rounded-[14px] bg-card p-4 shadow-card xl:col-start-1 xl:row-start-2"
+                            aria-label="Licences"
+                            data-test="overview-licences"
                         >
-                            <h2 class="text-sm font-semibold">
+                            <h2 class="text-[17px] font-semibold">Licences</h2>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                {{ compliance.navCounts?.licences ?? 0 }}
+                                held, soonest expiry first. The full list, with
+                                every record and file, is on the Licences tab.
+                            </p>
+                            <Button
+                                v-if="tabs.some((t) => t.value === 'licences')"
+                                type="button"
+                                variant="outline"
+                                class="mt-3 min-h-11 lg:min-h-9"
+                                @click="selectTab('licences')"
+                                >Open Licences</Button
+                            >
+                        </section>
+                        <section
+                            v-if="tabs.some((t) => t.value === 'fridge')"
+                            class="rounded-[14px] bg-card p-4 shadow-card xl:col-start-2 xl:row-start-1"
+                            aria-label="Add a reading"
+                            data-test="overview-add-reading"
+                        >
+                            <h2 class="text-[17px] font-semibold">
+                                Add a reading
+                            </h2>
+                            <p class="mt-1 text-sm text-muted-foreground">
+                                Fridge temperatures are recorded on the Fridge
+                                log tab.
+                            </p>
+                            <Button
+                                type="button"
+                                class="mt-3 min-h-11 lg:min-h-9"
+                                @click="selectTab('fridge')"
+                                >Open Fridge log</Button
+                            >
+                        </section>
+                        <div
+                            class="rounded-[14px] bg-card p-4 shadow-card xl:col-start-2 xl:row-start-2"
+                        >
+                            <h2 class="text-[17px] font-semibold">
                                 Needs attention
                             </h2>
                             <p
@@ -567,7 +620,7 @@ const unusedSuggestions = computed(() => {
                         </div>
                         <div
                             v-if="compliance.overview.typesWithoutRecord.length"
-                            class="rounded-[14px] border bg-card p-4 shadow-card"
+                            class="rounded-[14px] bg-card p-4 shadow-card"
                         >
                             <h2 class="text-sm font-semibold">
                                 Not recorded yet
@@ -595,7 +648,7 @@ const unusedSuggestions = computed(() => {
                         <li
                             v-for="item in licenceStrip"
                             :key="item.code"
-                            class="flex items-baseline gap-2 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                            class="flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 shadow-card"
                         >
                             <span class="text-lg font-semibold tabular-nums">{{
                                 item.value
@@ -617,7 +670,7 @@ const unusedSuggestions = computed(() => {
                     />
                     <div
                         v-else
-                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+                        class="overflow-hidden rounded-[14px] bg-card shadow-card"
                     >
                         <div
                             class="hidden gap-3.5 border-b bg-card-quiet px-4 py-2.5 text-[12.5px] font-semibold text-muted-foreground lg:grid lg:grid-cols-[minmax(0,1fr)_120px_130px_240px]"
@@ -923,7 +976,7 @@ const unusedSuggestions = computed(() => {
                             <li
                                 v-for="t in compliance.settings.types ?? []"
                                 :key="t.id"
-                                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card"
+                                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-card p-4 shadow-card"
                             >
                                 <div class="min-w-0">
                                     <p

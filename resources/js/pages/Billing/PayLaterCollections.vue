@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
+import { ref } from 'vue';
+import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
 import MergedFromNote from '@/components/patient/MergedFromNote.vue';
 import { ActionLink } from '@/components/ui/action-link';
+import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
@@ -55,6 +58,8 @@ const props = defineProps<{
         }>;
     };
 }>();
+// Clean Look (demo Billing): the helpful-information panel beside the list; the choice lives only in the browser.
+const showPanel = ref(true);
 
 // BIL-23: money due now on a completed visit (after a receipt correction) and what the bill still owes in all.
 const detailOf = (row: { visitNumber: string }) =>
@@ -93,11 +98,31 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             </template>
         </PageHeader>
 
+        <CollectCloseTabs
+            current="bills"
+            :bills-count="collections.all.count"
+        />
+
+        <div class="flex justify-end">
+            <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                class="rounded-full bg-muted px-3 text-[12.5px] max-lg:min-h-11"
+                :aria-expanded="showPanel ? 'true' : 'false'"
+                aria-controls="bills-helpful-info"
+                @click="showPanel = !showPanel"
+                >{{
+                    showPanel ? 'Hide helpful info' : 'Show helpful info'
+                }}</Button
+            >
+        </div>
+
         <section
             class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
             data-testid="pay-later-totals"
         >
-            <div class="rounded-xl border bg-card p-4">
+            <div class="rounded-[14px] bg-card px-5 py-[18px] shadow-card">
                 <p class="text-xs text-muted-foreground">Still owed</p>
                 <p
                     class="mt-1 text-2xl font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
@@ -109,7 +134,7 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                     {{ collections.all.count === 1 ? 'bill' : 'bills' }}
                 </p>
             </div>
-            <div class="rounded-xl border bg-card p-4">
+            <div class="rounded-[14px] bg-card px-5 py-[18px] shadow-card">
                 <p class="text-xs text-muted-foreground">
                     Owed on bills past due (today is {{ collections.today }})
                 </p>
@@ -126,7 +151,7 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             <!-- CL3 (owner decision 29 Nov 2026): pay-later money received since Monday, less reversals. -->
             <div
                 v-if="collections.paidThisWeekSen !== undefined"
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[14px] bg-card px-5 py-[18px] shadow-card"
                 data-testid="pay-later-paid-this-week"
             >
                 <p class="text-xs text-muted-foreground">
@@ -352,12 +377,13 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                 label="Bills to collect"
                 :columns="9"
                 min-width="1120px"
+                fit
             >
                 <template #head>
                     <tr>
                         <th scope="col">Patient</th>
-                        <th scope="col">Visit / Invoice</th>
-                        <th scope="col">Visit date</th>
+                        <th scope="col" data-priority="low">Visit / Invoice</th>
+                        <th scope="col" data-priority="low">Visit date</th>
                         <th scope="col">Due date</th>
                         <th scope="col" class="text-right">
                             Approved pay later
@@ -497,5 +523,43 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
             :total="collections.shown.count"
             @change="(page: number) => visit(page)"
         />
+
+        <aside
+            v-if="showPanel"
+            id="bills-helpful-info"
+            aria-label="Helpful information"
+            class="grid w-full min-w-0 gap-2.5 md:grid-cols-2"
+        >
+            <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
+                <h2 class="text-[13.5px] font-semibold">About this tab</h2>
+                <p class="mt-2 text-[12.5px] text-foreground/80">
+                    Open the patient's billing page to record the payment. This
+                    list does not record anything. Due now is money that should
+                    have been paid at the visit; it counts from the visit day. A
+                    payment pays due now before pay later.
+                </p>
+            </section>
+            <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
+                <h2 class="text-[13.5px] font-semibold">Today at a glance</h2>
+                <dl class="mt-2 text-[13px]">
+                    <div
+                        class="flex min-h-9 items-center justify-between border-t"
+                    >
+                        <dt>Bills to collect</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ collections.all.count }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex min-h-9 items-center justify-between border-t"
+                    >
+                        <dt>Past due</dt>
+                        <dd class="text-muted-foreground tabular-nums">
+                            {{ collections.all.overdueCount }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+        </aside>
     </main>
 </template>

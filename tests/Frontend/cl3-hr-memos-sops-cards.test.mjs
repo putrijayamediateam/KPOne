@@ -43,6 +43,6 @@ test('the memo line "Nothing is sent by email or message" stays true: memos and 
 
     assert.match(
         memos,
-        /Nothing is sent by email or message: people see it\s+here\./,
+        /Nothing is sent by email or message: people see\s+it\s+here\./,
     );
 });

@@ -36,7 +36,7 @@ test('Status is 15% and Payment 18% wide; the other columns are unchanged', () =
     );
     assert.match(
         board,
-        /<th class="w-\[300px\] px-3 py-2 text-right">Actions<\/th>/,
+        /<th\s+class="sticky right-0 z-10 w-\[300px\] bg-card-quiet px-3 py-2 text-right md:@max-\[1100px\]:w-\[270px\]"[^>]*>\s*Actions\s*<\/th>/,
     );
 });
 

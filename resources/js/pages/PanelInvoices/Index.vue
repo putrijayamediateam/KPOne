@@ -149,7 +149,7 @@ const canDownload = computed(() => props.ready && props.total > 0);
                     class="h-auto min-h-11 rounded-full border-0 bg-card px-3.5 text-[12.5px] font-semibold shadow-[0_0_0_1px_rgba(17,17,26,0.06)]"
                 >
                     <Link href="/panel-payment-corrections"
-                        >Correct a Panel payment</Link
+                        >Reverse a Panel Payment</Link
                     >
                 </Button>
             </span>

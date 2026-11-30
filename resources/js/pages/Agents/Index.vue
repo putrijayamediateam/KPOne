@@ -187,7 +187,7 @@ const toggle = () => {
             class="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[300px_minmax(0,1fr)_320px]"
         >
             <section
-                class="min-w-0 rounded-[14px] border bg-card p-3 shadow-card"
+                class="min-w-0 rounded-[14px] bg-card p-3 shadow-card"
                 aria-labelledby="agents"
             >
                 <div class="flex items-center justify-between px-2 pb-2">
@@ -303,20 +303,31 @@ const toggle = () => {
                             { v: countLight('red'), k: lightLabels.red },
                         ]"
                         :key="item.k"
-                        class="flex min-w-0 items-baseline gap-2 rounded-[14px] border bg-card px-4 py-2.5 shadow-card"
+                        class="flex min-w-0 items-baseline gap-2 rounded-[14px] px-4 py-2.5"
+                        :class="
+                            item.k === 'Registered'
+                                ? 'bg-gradient-to-r from-[#007aff] to-[#0a84ff] text-white'
+                                : 'bg-card shadow-card'
+                        "
                     >
                         <span
                             class="text-lg font-semibold tracking-[-0.02em] tabular-nums"
                             >{{ item.v }}</span
                         >
-                        <span class="text-[12.5px] text-muted-foreground">{{
-                            item.k
-                        }}</span>
+                        <span
+                            class="text-[12.5px]"
+                            :class="
+                                item.k === 'Registered'
+                                    ? 'text-white/90'
+                                    : 'text-muted-foreground'
+                            "
+                            >{{ item.k }}</span
+                        >
                     </div>
                 </div>
 
                 <section
-                    class="min-w-0 rounded-[14px] border bg-card p-4 shadow-card"
+                    class="min-w-0 rounded-[14px] bg-card p-4 shadow-card"
                     aria-labelledby="activity"
                 >
                     <h2 id="activity" class="text-[17px] font-semibold">
@@ -389,7 +400,7 @@ const toggle = () => {
                 data-test="agent-detail"
             >
                 <section
-                    class="flex flex-col gap-2.5 rounded-[14px] border bg-card p-4 shadow-card"
+                    class="flex flex-col gap-2.5 rounded-[14px] bg-card p-4 shadow-card"
                 >
                     <div class="flex items-center gap-3">
                         <span

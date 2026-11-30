@@ -55,7 +55,8 @@ for (const [label, value, expected] of [
         const props = propsFor(value);
         const before = structuredClone(props);
         const html = await render(props);
-        assert.equal(html.split(expected).length - 1, 2);
+        // Demo port: the table also shows the ringgit line under each saved sen value (2 inputs + 2 table cells).
+        assert.equal(html.split(expected).length - 1, 4);
         assert.deepEqual(props, before);
         assert.equal(posts.length, 0);
 

@@ -14,6 +14,8 @@ const props = defineProps<{
     modelValue: string;
     tabs: OperationalTab[];
     label: string;
+    /** Clean Look demo looks: 'pill' (white active pill, solid blue count) and 'segmented' (grey track, white active segment). Default is unchanged. */
+    variant?: 'default' | 'pill' | 'segmented';
 }>();
 
 const emit = defineEmits<{
@@ -157,11 +159,15 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
     <nav
         ref="nav"
         class="flex min-w-0 gap-1 overflow-x-auto pb-1"
-        :class="
+        :class="[
+            variant === 'segmented'
+                ? 'w-fit gap-0.5 rounded-full bg-muted p-0.5 pb-0.5'
+                : '',
+            variant === 'pill' ? 'gap-1.5' : '',
             moreTabsRight
                 ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
-                : ''
-        "
+                : '',
+        ]"
         :aria-label="label"
         role="tablist"
     >
@@ -172,11 +178,21 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
             type="button"
             role="tab"
             class="relative flex h-9 shrink-0 max-lg:h-11 max-sm:px-3 cursor-pointer items-center gap-1.5 rounded-full px-4 text-sm outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50"
-            :class="
-                modelValue === tab.value
-                    ? 'bg-primary/10 font-semibold text-foreground hover:bg-primary/10 hover:text-foreground dark:bg-primary/20'
-                    : 'text-muted-foreground'
-            "
+            :class="[
+                variant === 'segmented'
+                    ? 'h-[26px]! gap-1! px-3! text-[12.5px]! font-medium hover:bg-transparent'
+                    : '',
+                variant === 'pill'
+                    ? 'h-[34px]! px-3.5! text-[13.5px]! font-medium hover:bg-transparent'
+                    : '',
+                variant !== 'default' && variant !== undefined
+                    ? modelValue === tab.value
+                        ? 'bg-card! text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)]'
+                        : 'text-muted-foreground hover:text-foreground'
+                    : modelValue === tab.value
+                      ? 'bg-primary/10 font-semibold text-foreground hover:bg-primary/10 hover:text-foreground dark:bg-primary/20'
+                      : 'text-muted-foreground',
+            ]"
             :aria-selected="modelValue === tab.value"
             :tabindex="selectedIndex === index ? 0 : -1"
             :disabled="tab.disabled"
@@ -188,6 +204,13 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
             <span
                 v-if="tab.count !== undefined"
                 class="rounded-full bg-info-wash px-1.5 py-0.5 text-xs tabular-nums text-info"
+                :class="
+                    variant === 'segmented'
+                        ? 'bg-transparent! px-0! text-[11px]! text-muted-foreground!'
+                        : variant === 'pill'
+                          ? 'bg-primary! py-px! text-[11px]! font-semibold text-primary-foreground!'
+                          : ''
+                "
             >
                 {{ tab.count }}
             </span>

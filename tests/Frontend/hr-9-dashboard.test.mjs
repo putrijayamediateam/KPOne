@@ -73,10 +73,25 @@ test('leave shows only "On leave" or "half day" and nothing about type or reason
         /\bscore\b/i,
         /ranking/i,
     ]) {
-        const pageWithoutNote = code(page).replace(
-            /<details[\s\S]*?<\/details>/g,
-            '',
-        );
+        // Port of the HR demo: the rules footnote and the Director's staff-cost card (a separate, owner-authorised
+        // payroll read) are outside this check, as the closed rules disclosure was before.
+        const pageWithoutNote = code(page)
+            .replace(
+                /Pay for overtime is worked out in Payroll, not here\./g,
+                '',
+            )
+            .replace(
+                /<span[^>]*data-test="(rules|month)-note"[\s\S]*?<\/span>/g,
+                '',
+            )
+            .replace(
+                /<section[^>]*data-test="staff-cost"[\s\S]*?<\/section>/g,
+                '',
+            )
+            .replace(
+                /<section[^>]*data-test="staff-cost-hidden"[\s\S]*?<\/section>/g,
+                '',
+            );
         assert.doesNotMatch(pageWithoutNote, forbidden);
         assert.doesNotMatch(code(service), forbidden);
     }
@@ -113,15 +128,17 @@ test('dates use the branch time zone and leave slots are compared in branch-loca
     );
 });
 
-test('Daniel: the rules sit behind a closed disclosure, the month figures take two columns on a phone, the as-of line and month select share a row and a missing minimum links to the roster tab', () => {
-    assert.match(page, /<details[^>]*data-test="rules-note"/);
-    assert.doesNotMatch(page, /<details[^>]*\sopen/);
-    assert.match(page, /How this page counts/);
-    assert.match(
-        page,
-        /grid grid-cols-2 gap-x-6 gap-y-2 text-sm lg:grid-cols-4/,
-    );
-    assert.match(page, /sm:flex-row sm:items-center sm:justify-between/);
+test('HR demo port: the rules are a footnote under the branch column, the month figures never scroll sideways (a full table when it fits, label/value cards when narrow), and a missing minimum links to the roster tab', () => {
+    assert.match(page, /data-test="rules-note"/);
+    assert.match(page, /Minimums apply to every day/);
+    // Owner rule 30 Nov: no table scrolls sideways at 1366 px. The section is a container; below 760 px of its own width
+    // the figures are label/value cards.
+    assert.doesNotMatch(page, /overflow-x-auto|min-w-\[640px\]|scroll-hint/);
+    assert.match(page, /@container/);
+    assert.match(page, /@min-\[760px\]:hidden/);
+    assert.match(page, /@min-\[760px\]:block/);
+    assert.match(page, /data-test="month-cards"/);
+    assert.match(page, /xl:grid-cols-\[300px_minmax\(0,1fr\)_320px\]/);
     assert.match(page, /\/hr\/roster\?tab=minimums&branch=\$\{branch\.id\}/);
     assert.match(page, /v-if="dashboard\.can\.roster"/);
     assert.match(page, /max-lg:min-h-11/);

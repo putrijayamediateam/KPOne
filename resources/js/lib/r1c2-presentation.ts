@@ -29,7 +29,7 @@ export const queuePresentationLabel = (row: QueuePresentationInput): string => {
     }
 
     if (row.removalReason === 'sent_to_billing') {
-        return 'Awaiting Billing';
+        return 'Awaiting billing';
     }
 
     return 'Consultation Closed';

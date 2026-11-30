@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
@@ -20,10 +21,17 @@ type Row = {
     reasonNeeded: boolean;
 };
 
-defineProps<{
+const props = defineProps<{
     register: { expectedBranchId: number; branchName: string; rows: Row[] };
 }>();
 
+// Port (demo Controlled register): a pressed row is the selected medicine; the tabs open its register and print page.
+const selectedSku = ref<string | null>(null);
+const selected = computed(
+    () =>
+        props.register.rows.find((r) => r.skuPublicId === selectedSku.value) ??
+        null,
+);
 const statusLabel = (row: Row) =>
     row.status === 'no_longer_controlled'
         ? 'No longer marked controlled'
@@ -50,6 +58,41 @@ const statusTone = (row: Row) =>
             title="Controlled register"
             :description="`Controlled medicines at ${register.branchName}, from the stock records.`"
         />
+        <nav
+            aria-label="Register views"
+            class="flex flex-wrap items-center gap-2"
+            data-testid="cd-tabs"
+        >
+            <span
+                class="inline-flex min-h-11 items-center rounded-full bg-card px-4 text-[13px] font-semibold shadow-[inset_0_0_0_1.5px_var(--foreground)] lg:min-h-9"
+                aria-current="page"
+                >All controlled medicines</span
+            >
+            <ActionLink
+                v-if="selected"
+                :href="`/inventory/controlled-register/${selected.skuPublicId}`"
+                variant="ghost"
+                class="min-h-11 rounded-full lg:min-h-9"
+                >One medicine's register</ActionLink
+            >
+            <span
+                v-else
+                class="inline-flex min-h-11 items-center px-4 text-[13px] text-muted-foreground lg:min-h-9"
+                >One medicine's register (pick a medicine)</span
+            >
+            <ActionLink
+                v-if="selected"
+                :href="`/inventory/controlled-register/${selected.skuPublicId}/print`"
+                variant="ghost"
+                class="min-h-11 rounded-full lg:min-h-9"
+                >Register print</ActionLink
+            >
+            <span
+                v-else
+                class="inline-flex min-h-11 items-center px-4 text-[13px] text-muted-foreground lg:min-h-9"
+                >Register print</span
+            >
+        </nav>
         <p
             class="rounded-xl border border-warning/25 bg-warning-wash p-3 text-sm font-medium text-warning-strong"
             data-testid="cd-draft-banner"
@@ -83,6 +126,9 @@ const statusTone = (row: Row) =>
                                 <p class="font-medium break-words">
                                     {{ row.medicine }}
                                 </p>
+                                <p class="text-xs font-medium text-info">
+                                    Ubat Terkawal/Controlled Medicine
+                                </p>
                                 <p class="text-sm text-muted-foreground">
                                     {{ row.skuCode }}
                                 </p>
@@ -110,7 +156,7 @@ const statusTone = (row: Row) =>
                             <ActionLink
                                 :href="`/inventory/controlled-register/${row.skuPublicId}`"
                                 variant="outline"
-                                class="min-h-11 w-full"
+                                class="min-h-11 w-full rounded-full border-0 bg-muted"
                                 :aria-label="`Open register for ${row.medicine}`"
                                 >Open register</ActionLink
                             >
@@ -152,9 +198,30 @@ const statusTone = (row: Row) =>
                                     v-for="row in register.rows"
                                     :key="row.skuPublicId"
                                     class="border-t"
+                                    :class="
+                                        selectedSku === row.skuPublicId
+                                            ? 'bg-muted shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                            : ''
+                                    "
                                 >
                                     <td class="p-3 font-medium">
-                                        {{ row.medicine }}
+                                        <button
+                                            type="button"
+                                            class="text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                            :aria-pressed="
+                                                selectedSku === row.skuPublicId
+                                            "
+                                            @click="
+                                                selectedSku = row.skuPublicId
+                                            "
+                                        >
+                                            {{ row.medicine }}
+                                        </button>
+                                        <span
+                                            class="block text-xs font-medium text-info"
+                                            >Ubat Terkawal/Controlled
+                                            Medicine</span
+                                        >
                                     </td>
                                     <td class="p-3 whitespace-nowrap">
                                         {{ row.skuCode }}
@@ -187,7 +254,7 @@ const statusTone = (row: Row) =>
                                         <ActionLink
                                             :href="`/inventory/controlled-register/${row.skuPublicId}`"
                                             variant="outline"
-                                            class="min-h-9"
+                                            class="min-h-9 rounded-full border-0 bg-muted hover:bg-muted/70"
                                             :aria-label="`Open register for ${row.medicine}`"
                                             >Open register</ActionLink
                                         >
@@ -206,6 +273,35 @@ const statusTone = (row: Row) =>
                         not anyone who recorded a movement since the last check,
                         and not whoever did the last check. A check never
                         changes stock.
+                    </p>
+                    <p class="mt-3 text-[12.5px] text-muted-foreground">
+                        Quantities stay hidden until you record your count, so
+                        your check does not depend on the register.
+                    </p>
+                    <ActionLink
+                        href="/inventory/counts"
+                        variant="outline"
+                        class="mt-3 min-h-11 w-full rounded-full border-0 bg-muted hover:bg-muted/70 lg:min-h-9"
+                        >Correct stock with a governed count</ActionLink
+                    >
+                </div>
+                <div
+                    class="mt-4 space-y-1 rounded-xl bg-card px-4 py-[18px] shadow-card"
+                    data-testid="cd-selected"
+                >
+                    <h2 class="text-[15px] font-semibold">Selected</h2>
+                    <template v-if="selected">
+                        <p class="font-medium">{{ selected.medicine }}</p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            {{ selected.skuCode }}
+                        </p>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Press Open register on the row, or use the tabs
+                            above.
+                        </p>
+                    </template>
+                    <p v-else class="text-[12.5px] text-muted-foreground">
+                        Press a medicine to select it.
                     </p>
                 </div>
             </aside>

@@ -56,8 +56,9 @@ test('STK-33 (Daniel): more than a year, labelled values, sort note and the peri
     );
     // CL3 (owner-approved layout change, 28 Nov): as in the demo, on hand and usable sit, labelled, in the row's
     // second line; the four measures are labelled on a phone and named by the column header from lg.
-    assert.match(page, />On hand\s+\{\{/);
-    assert.match(page, /· Usable\s+\{\{/);
+    // Port to the demo: the second line reads "SKU · location · on hand N", with usable only when it differs.
+    assert.match(page, />on hand\s+\{\{/);
+    assert.match(page, /· usable\s+\{\{/);
 
     for (const label of ['Used', 'Turnover']) {
         assert.match(
@@ -68,7 +69,7 @@ test('STK-33 (Daniel): more than a year, labelled values, sort note and the peri
     }
 
     assert.doesNotMatch(page, /On hand \(usable\)/);
-    assert.match(page, /Longest\s+on\s+hand\s+first;/);
+    assert.match(page, /longest\s+on\s+hand\s+first;/);
     // CL3: the period is a row of buttons, as in the demo; each one applies at once.
     assert.match(page, /@click="choosePeriod\(period\)"/);
     assert.match(
@@ -84,7 +85,7 @@ test('STK-33 (Daniel): on phones the four measures sit two by two', () => {
     // measures fill a two-column grid on a phone and the demo's five columns from lg.
     assert.match(
         page,
-        /grid grid-cols-2[^"]*lg:grid-cols-\[minmax\(200px,2fr\)_90px_160px_110px_minmax\(140px,1fr\)\]/,
+        /grid grid-cols-2[^"]*lg:grid-cols-\[minmax\(200px,2fr\)_90px_130px_90px_minmax\(140px,1fr\)\]/,
     );
     assert.match(page, /lg:sr-only"\s*>\s*Expiry loss\s*<\/dt>/);
 });

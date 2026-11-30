@@ -3,7 +3,6 @@ import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     ChevronDown,
     LoaderCircle,
-    Plus,
     Search,
     SlidersHorizontal,
     X,
@@ -36,7 +35,9 @@ import {
 import type { PatientBoardRow, VisitOptions, VisitRow } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Registration', href: '/registration' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }],
+    },
 });
 
 const props = defineProps<{
@@ -109,12 +110,12 @@ const tabs = computed<
     { value: 'serving', label: 'Serving Now', count: tabCounts.value?.serving },
     {
         value: 'dispensary',
-        label: 'Dispensary',
+        label: 'Dispensing',
         count: tabCounts.value?.dispensary,
     },
     {
         value: 'billing',
-        label: 'Awaiting Billing',
+        label: 'Awaiting billing',
         count: tabCounts.value?.billing,
     },
     {
@@ -131,7 +132,7 @@ const tabs = computed<
         ? [
               {
                   value: 'qr-intake' as const,
-                  label: 'QR Intake',
+                  label: 'Online Check-in Requests',
                   count: props.qrIntakes.pendingCount,
               },
           ]
@@ -242,6 +243,15 @@ const registrationDateLabel = computed(() =>
         ? formatDate(form.date_from)
         : `${formatDate(form.date_from)}–${formatDate(form.date_to)}`,
 );
+const headerDateLabel = computed(() =>
+    form.date_from === form.date_to
+        ? new Date(`${form.date_from}T00:00:00`).toLocaleDateString('en-GB', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'short',
+          })
+        : registrationDateLabel.value,
+);
 const isCustomDateFilter = computed(
     () => form.date_from !== today || form.date_to !== today,
 );
@@ -251,7 +261,7 @@ const boardRows = computed<PatientBoardRow[]>(() =>
             visit.status === 'completed'
                 ? { label: 'Completed', tone: 'neutral' as const }
                 : visit.awaitingBilling
-                  ? { label: 'Awaiting Billing', tone: 'neutral' as const }
+                  ? { label: 'Awaiting billing', tone: 'neutral' as const }
                   : visit.dispensaryStatus
                     ? {
                           label:
@@ -704,7 +714,7 @@ onBeforeUnmount(() => {
 });
 // CL3 (Clean Look stage 3, owner 28 Nov 2026): the demo layout. Everything below is computed in the browser from what
 // the page already receives; no request, permission or payload changes.
-// "Today" is the board (value 'all', so it also answers to the board's first tab); QR Intake keeps its own tab.
+// "Today" is the board (value 'all', so it also answers to the board's first tab); Online Check-in Requests keeps its own tab.
 // REG-STAGE4: "My branch" (the board) or "All branches" (counts only). Offered only when the server sent the counts.
 const branchScope = ref<'mine' | 'all'>('mine');
 const showAllBranches = computed(
@@ -738,7 +748,7 @@ const statusTabs = computed(() =>
     tabs.value.filter((tab) => tab.value !== 'qr-intake'),
 );
 const selectView = (value: string) => {
-    // Choosing Today or QR Intake leaves the all-branch counts, so the tab the person pressed is the one they see.
+    // Choosing Today or Online Check-in Requests leaves the all-branch counts, so the tab the person pressed is the one they see.
     branchScope.value = 'mine';
 
     return selectTab(
@@ -757,6 +767,14 @@ const permissions = computed<string[]>(
 const can = (...names: string[]) =>
     names.some((name) => permissions.value.includes(name));
 const showPanel = ref(true);
+// Demo right panel: each card folds with its chevron; "Good to know" starts folded.
+const foldedCards = ref<string[]>(['know']);
+const isCardOpen = (key: string) => !foldedCards.value.includes(key);
+const toggleCard = (key: string) => {
+    foldedCards.value = isCardOpen(key)
+        ? [...foldedCards.value, key]
+        : foldedCards.value.filter((item) => item !== key);
+};
 const chooseDoctor = (id: number | '') => {
     form.doctor_id = id === '' ? '' : String(id);
     void search(1);
@@ -832,7 +850,7 @@ const relatedPages = computed(() =>
 </script>
 
 <template>
-    <Head title="Registration" />
+    <Head title="Patient Registration" />
     <main
         class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
@@ -844,28 +862,11 @@ const relatedPages = computed(() =>
                 >
                     Registration
                 </h1>
-                <span class="text-[13px] text-muted-foreground">
-                    {{ options.branch.name }} · {{ registrationDateLabel }}
-                </span>
-                <Button v-if="canCreate" as-child class="ml-auto shrink-0"
-                    ><Link href="/registration/create"
-                        ><Plus class="size-4" /> Register visit</Link
-                    ></Button
-                >
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <OperationalTabs
-                    class="min-w-0"
-                    :model-value="isQrIntake ? 'qr-intake' : 'all'"
-                    label="Registration"
-                    :tabs="viewTabs"
-                    @update:model-value="selectView"
-                />
                 <div
                     v-if="branchesToday"
                     role="group"
                     aria-label="Branch view"
-                    class="ml-auto flex gap-0.5 rounded-full bg-muted p-0.5"
+                    class="inline-flex gap-0.5 rounded-full bg-muted p-[3px]"
                 >
                     <button
                         v-for="option in [
@@ -886,6 +887,24 @@ const relatedPages = computed(() =>
                         {{ option.label }}
                     </button>
                 </div>
+                <span class="text-[13px] text-muted-foreground">
+                    {{ options.branch.name }} · {{ headerDateLabel }}
+                </span>
+                <Button v-if="canCreate" as-child class="ml-auto shrink-0"
+                    ><Link href="/registration/create"
+                        >Register visit</Link
+                    ></Button
+                >
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <OperationalTabs
+                    class="min-w-0"
+                    variant="pill"
+                    :model-value="isQrIntake ? 'qr-intake' : 'all'"
+                    label="Registration"
+                    :tabs="viewTabs"
+                    @update:model-value="selectView"
+                />
                 <Link
                     v-if="can('patients.search.organisation')"
                     href="/patients"
@@ -1101,6 +1120,7 @@ const relatedPages = computed(() =>
                 >
                     <OperationalTabs
                         class="min-w-0"
+                        variant="segmented"
                         :model-value="activeTab"
                         label="Patient board status"
                         :tabs="statusTabs"
@@ -1329,15 +1349,32 @@ const relatedPages = computed(() =>
             >
                 <section
                     v-if="unfiltered && glance.length"
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
                     <h2 class="text-[13.5px] font-semibold">
-                        Today at a glance
-                        <span class="font-normal text-muted-foreground"
-                            >· {{ options.branch.name }}</span
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('glance') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('glance')"
                         >
+                            <span
+                                >Today at a glance
+                                <span class="font-normal text-muted-foreground"
+                                    >· {{ options.branch.name }}</span
+                                ></span
+                            >
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="
+                                    isCardOpen('glance') ? 'rotate-180' : ''
+                                "
+                            />
+                        </button>
                     </h2>
-                    <dl class="mt-2 text-[13px]">
+                    <dl v-if="isCardOpen('glance')" class="mt-1 text-[13px]">
                         <div
                             v-for="item in glance"
                             :key="item.label"
@@ -1352,10 +1389,27 @@ const relatedPages = computed(() =>
                 </section>
                 <section
                     v-if="waitingLongest.length"
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
-                    <h2 class="text-[13.5px] font-semibold">Waiting longest</h2>
-                    <ul class="mt-2 text-[13px]">
+                    <h2 class="text-[13.5px] font-semibold">
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('longest') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('longest')"
+                        >
+                            <span>Waiting longest</span>
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="
+                                    isCardOpen('longest') ? 'rotate-180' : ''
+                                "
+                            />
+                        </button>
+                    </h2>
+                    <ul v-if="isCardOpen('longest')" class="mt-1 text-[13px]">
                         <li
                             v-for="row in waitingLongest"
                             :key="row.key"
@@ -1373,10 +1427,27 @@ const relatedPages = computed(() =>
                 </section>
                 <section
                     v-if="relatedPages.length"
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
-                    <h2 class="text-[13.5px] font-semibold">Related pages</h2>
-                    <ul class="mt-2 text-[13px]">
+                    <h2 class="text-[13.5px] font-semibold">
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('related') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('related')"
+                        >
+                            <span>Related pages</span>
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="
+                                    isCardOpen('related') ? 'rotate-180' : ''
+                                "
+                            />
+                        </button>
+                    </h2>
+                    <ul v-if="isCardOpen('related')" class="mt-1 text-[13px]">
                         <li
                             v-for="item in relatedPages"
                             :key="item.href"
@@ -1391,10 +1462,28 @@ const relatedPages = computed(() =>
                     </ul>
                 </section>
                 <section
-                    class="rounded-xl border bg-card px-4 py-3 shadow-card"
+                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                 >
-                    <h2 class="text-[13.5px] font-semibold">Good to know</h2>
-                    <p class="mt-2 text-[13px] text-muted-foreground">
+                    <h2 class="text-[13.5px] font-semibold">
+                        <button
+                            type="button"
+                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                            :aria-expanded="
+                                isCardOpen('know') ? 'true' : 'false'
+                            "
+                            @click="toggleCard('know')"
+                        >
+                            <span>Good to know</span>
+                            <ChevronDown
+                                class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                :class="isCardOpen('know') ? 'rotate-180' : ''"
+                            />
+                        </button>
+                    </h2>
+                    <p
+                        v-if="isCardOpen('know')"
+                        class="mt-1 text-[13px] text-muted-foreground"
+                    >
                         Search before creating a patient. A Panel patient can
                         wait as "not ready to call" until the Panel confirms.
                     </p>

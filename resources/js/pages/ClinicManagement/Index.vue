@@ -23,7 +23,7 @@ import { hubLinkMatches, searchWords } from '@/lib/clinic-hub-search';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Clinic management', href: '/clinic-management' },
+            { title: 'Clinic Management', href: '/clinic-management' },
         ],
     },
 });
@@ -86,9 +86,9 @@ const clear = () => {
 </script>
 
 <template>
-    <Head title="Clinic management" />
+    <Head title="Clinic Management" />
     <PageFrame>
-        <PageHeader title="Clinic management" />
+        <PageHeader title="Clinic Management" />
         <div class="max-w-md">
             <label for="hub-find" class="mb-2 block text-[13px] font-medium"
                 >Find a page</label

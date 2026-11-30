@@ -16,17 +16,17 @@ final class DepartmentSpaceNavigation
 {
     /** Space key => [title, permissions of which at least one is needed]. Order is the sidebar order. */
     public const SPACES = [
-        'front_desk' => ['Front desk', ['visits.create.branch']],
-        'pharmacy' => ['Pharmacy', ['dispensary.view.branch']],
-        'billing' => ['Billing', ['billing.view.branch', 'outstanding.view.branch', 'payments.reconcile.branch', 'finance.work.view.branch']],
+        'front_desk' => ['Patient Access & Front Office', ['visits.create.branch']],
+        'pharmacy' => ['Dispensing', ['dispensary.view.branch']],
+        'billing' => ['Revenue & Collection', ['billing.view.branch', 'outstanding.view.branch', 'payments.reconcile.branch', 'finance.work.view.branch']],
         'consultation' => ['Consultation', ['queue.view.own']],
-        'panel' => ['Panel', ['panel.work.view.branch', 'panel.claims.manage.branch', 'reports.panel_summary.view.branch']],
-        'stock' => ['Stock', ['inventory.stock_reviews.manage.branch', 'inventory.references.manage.organisation']],
-        'hr' => ['HR', ['hr.roster.manage.organisation', 'hr.leave.manage.organisation', 'hr.attendance.review.organisation']],
+        'panel' => ['Panel Management', ['panel.work.view.branch', 'panel.claims.manage.branch', 'reports.panel_summary.view.branch']],
+        'stock' => ['Procurement & Inventory', ['inventory.stock_reviews.manage.branch', 'inventory.references.manage.organisation']],
+        'hr' => ['Human Capital', ['hr.roster.manage.organisation', 'hr.leave.manage.organisation', 'hr.attendance.review.organisation']],
         'management' => ['Management', ['business_details.manage.organisation', 'access.manage.organisation']],
     ];
 
-    public const ME = ['me', 'Me'];
+    public const ME = ['me', 'My Space'];
 
     public function __construct(private BranchAccessService $branches) {}
 
@@ -90,7 +90,7 @@ final class DepartmentSpaceNavigation
      */
     public function existingHome(User $actor, string $space): ?array
     {
-        $title = $space === 'me' ? 'Me' : (self::SPACES[$space][0] ?? $space);
+        $title = $space === 'me' ? 'My Space' : (self::SPACES[$space][0] ?? $space);
         $candidates = match ($space) {
             'front_desk', 'pharmacy' => [['visits.view.branch', 'registration.index']],
             'billing' => [['finance.work.view.branch', 'billing.work'], ['visits.view.branch', 'registration.index']],

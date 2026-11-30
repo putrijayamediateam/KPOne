@@ -54,10 +54,13 @@ final class MyRoutineService
         $this->assertHuman($actor);
         $date = $this->today($actor);
         $items = MyRoutineItem::query()->where('user_id', $actor->id)->whereNull('hidden_at')->orderBy('position')->orderBy('id')->get();
-        $ticked = DB::table('my_routine_ticks')->where('user_id', $actor->id)->where('done_on', $date)->pluck('item_id')->all();
+        $tickedAt = DB::table('my_routine_ticks')->where('user_id', $actor->id)->where('done_on', $date)->pluck('created_at', 'item_id')->all();
+        $zone = $this->branches->activeBranch($actor)->timezone ?? 'Asia/Kuala_Lumpur';
         $rows = [];
         foreach ($items as $item) {
-            $rows[] = ['id' => $item->public_id, 'title' => $item->title, 'done' => in_array($item->id, $ticked, true)];
+            $at = $tickedAt[$item->id] ?? null;
+            // CL3 CA home: the time of the person's own tick, in the branch time zone ("done 07:52").
+            $rows[] = ['id' => $item->public_id, 'title' => $item->title, 'done' => $at !== null, 'doneAt' => $at === null ? null : CarbonImmutable::parse((string) $at)->setTimezone($zone)->format('H:i')];
         }
         $removed = [];
         foreach (MyRoutineItem::query()->where('user_id', $actor->id)->whereNotNull('hidden_at')->where('hidden_at', '>=', now()->subDays(self::RESTORE_DAYS))->orderByDesc('hidden_at')->get() as $item) {

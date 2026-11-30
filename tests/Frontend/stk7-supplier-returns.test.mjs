@@ -73,7 +73,7 @@ test('every server state, reason and history action has a readable label', () =>
 
 test('action buttons follow server flags and each submission carries a retry key and version', () => {
     for (const flag of ['canDecide', 'canDispatch', 'canCredit', 'canCancel']) {
-        assert.match(page, new RegExp(`v-if="row\\.${flag}"`));
+        assert.match(page, new RegExp(`v-if="(?:row|currentReturn)\\.${flag}"`));
     }
 
     assert.match(page, /form\.retry_key = crypto\.randomUUID\(\)/);

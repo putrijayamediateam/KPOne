@@ -180,14 +180,13 @@ const {
             <div class="hidden lg:block">
                 <OperationalTable
                     label="Decided overtime"
-                    :columns="6"
-                    min-width="960px"
+                    :columns="5"
+                    min-width="720px"
                 >
                     <template #head>
                         <tr>
                             <th scope="col">Person</th>
-                            <th scope="col">Day</th>
-                            <th scope="col">Day type</th>
+                            <th scope="col">Day and type</th>
                             <th scope="col">Minutes</th>
                             <th scope="col">Status</th>
                             <th scope="col">
@@ -202,8 +201,12 @@ const {
                             data-test="overtime-decided-row"
                         >
                             <td class="font-medium">{{ r.person }}</td>
-                            <td>{{ r.dayLabel }} · {{ r.branch }}</td>
-                            <td>{{ r.dayTypeLabel }}</td>
+                            <td>
+                                {{ r.dayLabel }} · {{ r.branch }}
+                                <p class="text-xs text-muted-foreground">
+                                    {{ r.dayTypeLabel }}
+                                </p>
+                            </td>
                             <td class="tabular-nums">
                                 {{ r.approvedLabel ?? r.requestedLabel }}
                             </td>

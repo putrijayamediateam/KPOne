@@ -52,6 +52,42 @@ const current = computed(
         props.branches[0] ??
         null,
 );
+// The demo's "Where each thing is changed": only the pages this person may open (the shared navigation flags).
+const nav = computed(
+    () =>
+        (usePage().props.workspace?.navigation ?? {}) as Record<
+            string,
+            boolean | undefined
+        >,
+);
+const changeLinks = computed(() =>
+    [
+        {
+            show: nav.value.businessDetails,
+            title: 'Name, address, phones, footer',
+            note: 'Business details',
+            href: '/business-details',
+        },
+        {
+            show: nav.value.queueDisplay,
+            title: 'Rooms, posters, call mode',
+            note: 'Waiting-room TV',
+            href: '/queue-display-settings',
+        },
+        {
+            show: nav.value.staff,
+            title: 'Who works here',
+            note: 'Staff page · branch assignments',
+            href: '/staff',
+        },
+        {
+            show: nav.value.publicCheckInLinks,
+            title: 'QR check-in link',
+            note: 'QR check-in · rotate or revoke',
+            href: '/public-checkin-links',
+        },
+    ].filter((row) => row.show),
+);
 const initial = (name: string) => name.trim().charAt(0).toUpperCase();
 const detail = computed(() =>
     current.value ? (props.details?.[current.value.id] ?? null) : null,
@@ -111,7 +147,7 @@ const branchName = computed(
             data-test="branches-workspace"
         >
             <aside
-                class="flex min-w-0 flex-col gap-0.5 rounded-[14px] border bg-card p-3 shadow-card"
+                class="flex min-w-0 flex-col gap-0.5 rounded-[14px] bg-card p-3 shadow-card"
                 aria-label="Branches"
             >
                 <h2
@@ -147,11 +183,16 @@ const branchName = computed(
                         :label="branch.isActive ? 'Active' : 'Inactive'"
                     />
                 </button>
+                <p class="px-2 pt-2 text-[12.5px] text-muted-foreground">
+                    One organisation, {{ branches.length }}
+                    {{ branches.length === 1 ? 'branch' : 'branches' }}. A
+                    branch is never deleted.
+                </p>
             </aside>
 
             <main v-if="current" class="flex min-w-0 flex-col gap-3.5">
                 <section
-                    class="flex flex-col gap-4 rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
+                    class="flex flex-col gap-4 rounded-[14px] bg-card p-4 shadow-card sm:p-5"
                     :aria-label="current.name"
                 >
                     <div class="flex flex-wrap items-center gap-2.5">
@@ -235,8 +276,12 @@ const branchName = computed(
                                 >Email</span
                             >
                             <span
-                                class="font-medium [overflow-wrap:anywhere]"
-                                >{{ detail.contact.email }}</span
+                                class="font-medium [overflow-wrap:break-word]"
+                                :title="detail.contact.email"
+                                >{{ detail.contact.email.split('@')[0]
+                                }}<wbr />@{{
+                                    detail.contact.email.split('@')[1] ?? ''
+                                }}</span
                             >
                         </div>
                     </div>
@@ -248,7 +293,7 @@ const branchName = computed(
                 </section>
                 <section
                     v-if="detail?.rooms"
-                    class="flex flex-col gap-0.5 rounded-[14px] border bg-card p-4 shadow-card"
+                    class="flex flex-col gap-0.5 rounded-[14px] bg-card p-4 shadow-card"
                     aria-label="Rooms"
                     data-test="branch-rooms"
                 >
@@ -283,7 +328,7 @@ const branchName = computed(
                 </section>
                 <section
                     v-if="detail?.staffCounts"
-                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    class="flex flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
                     aria-label="Staff assigned today"
                     data-test="branch-staff-counts"
                 >
@@ -317,11 +362,39 @@ const branchName = computed(
                 </section>
             </main>
             <aside
-                v-if="current && (detail?.readiness || links?.report)"
+                v-if="current"
                 class="flex min-w-0 flex-col gap-3.5 lg:col-span-2 xl:col-span-1"
             >
                 <section
-                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    v-if="changeLinks.length"
+                    class="flex flex-col gap-1 rounded-[14px] bg-card p-4 shadow-card"
+                    aria-label="Where each thing is changed"
+                    data-test="branch-where-changed"
+                >
+                    <h2 class="mb-1 text-[17px] font-semibold">
+                        Where each thing is changed
+                    </h2>
+                    <Link
+                        v-for="row in changeLinks"
+                        :key="row.href"
+                        :href="row.href"
+                        class="flex min-h-12 items-center gap-2 border-b py-2 last:border-b-0 focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                        <span class="min-w-0 flex-1">
+                            <span class="block text-sm font-medium">{{
+                                row.title
+                            }}</span>
+                            <span class="text-[12.5px] text-muted-foreground">{{
+                                row.note
+                            }}</span>
+                        </span>
+                        <span class="text-muted-foreground" aria-hidden="true"
+                            >›</span
+                        >
+                    </Link>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
                     aria-label="Document readiness"
                     data-test="branch-readiness"
                 >

@@ -742,8 +742,8 @@ class InventoryOperationsTest extends ClinicalTestCase
             StockMovement::TYPE_PURCHASE_RECEIPT => ['Purchase Receipt', '+2.5', 'To '.$destination->name, null, $destination->id],
             StockMovement::TYPE_TRANSFER_DISPATCH => ['Transfer Dispatch', '-2.5', 'From '.$fixture['location']->name, $fixture['location']->id, null],
             StockMovement::TYPE_TRANSFER_RECEIPT => ['Transfer Receipt', '+2.5', 'To '.$destination->name, null, $destination->id],
-            StockMovement::TYPE_STOCKTAKE_GAIN => ['Stocktake Gain', '+2.5', 'To '.$destination->name, null, $destination->id],
-            StockMovement::TYPE_STOCKTAKE_LOSS => ['Stocktake Loss', '-2.5', 'From '.$fixture['location']->name, $fixture['location']->id, null],
+            StockMovement::TYPE_STOCKTAKE_GAIN => ['Stock Count Gain', '+2.5', 'To '.$destination->name, null, $destination->id],
+            StockMovement::TYPE_STOCKTAKE_LOSS => ['Stock Count Loss', '-2.5', 'From '.$fixture['location']->name, $fixture['location']->id, null],
             StockMovement::TYPE_ADJUSTMENT_IN => ['Adjustment In', '+2.5', 'To '.$destination->name, null, $destination->id],
             StockMovement::TYPE_ADJUSTMENT_OUT => ['Adjustment Out', '-2.5', 'From '.$fixture['location']->name, $fixture['location']->id, null],
         ];

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ChevronRight, Plus, Search, X } from '@lucide/vue';
+import { Check, ChevronRight, Plus, Search, X } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -232,12 +231,17 @@ watch(selectedId, (id) => {
         });
     }
 });
-const signInLabel = (configuration: StaffDetail['signInConfiguration']) =>
-    ({
-        password: 'Password',
-        google_awaiting_first_sign_in: 'Google · Awaiting first sign-in',
-        google_linked: 'Google · Linked',
-    })[configuration];
+// The demo's Rules card: the staff-authority rules the server already enforces (AGENTS.md).
+const rules = [
+    'Nobody can change their own roles, branches or status.',
+    'You can only give a role whose rights you hold yourself.',
+    'Every active staff member keeps exactly one primary branch.',
+    'Only a Director can change a Director.',
+];
+// All roles the filter lists, plus any role this person holds that the list omits.
+const allRoles = (member: StaffSummary) => [
+    ...new Set([...props.filterOptions.roles, ...member.roles]),
+];
 const profileHref = (member: StaffSummary) => `/staff/${member.id}`;
 const initials = (name: string) =>
     name
@@ -429,7 +433,7 @@ const pageLabel = (label: string) =>
             data-test="staff-master-detail"
         >
             <section
-                class="flex min-w-0 flex-col gap-3 rounded-[14px] border bg-card p-3 shadow-card"
+                class="flex min-w-0 flex-col gap-3 rounded-[14px] bg-card p-3 shadow-card"
                 aria-labelledby="staff-list-title"
             >
                 <div class="flex items-center justify-between px-2 pt-1">
@@ -437,13 +441,12 @@ const pageLabel = (label: string) =>
                         id="staff-list-title"
                         class="text-[17px] font-semibold tracking-[-0.01em]"
                     >
-                        Find staff
+                        Staff
                     </h2>
                     <span
                         class="text-[12.5px] text-muted-foreground tabular-nums"
-                        >{{ staff.total }} staff account{{
-                            staff.total === 1 ? '' : 's'
-                        }}</span
+                        >{{ staff.data.length }} shown of
+                        {{ staff.total }}</span
                     >
                 </div>
                 <form
@@ -483,32 +486,41 @@ const pageLabel = (label: string) =>
                             {{ chip.label }}
                         </button>
                     </div>
-                    <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                        <OperationalSelect
-                            id="staff-filter-branch"
-                            v-model="form.branch"
-                            label="Branch"
-                            :options="branchOptions"
-                        />
-                        <OperationalSelect
-                            id="staff-filter-department"
-                            v-model="form.department"
-                            label="Department"
-                            :options="departmentOptions"
-                        />
-                        <OperationalSelect
-                            id="staff-filter-role"
-                            v-model="form.role"
-                            label="Role"
-                            :options="roleOptions"
-                        />
-                        <OperationalSelect
-                            id="staff-filter-status"
-                            v-model="form.status"
-                            label="Status"
-                            :options="statusOptions"
-                        />
-                    </div>
+                    <details class="group/more" data-test="staff-more-filters">
+                        <summary
+                            class="flex min-h-11 cursor-pointer items-center text-[12.5px] font-medium text-muted-foreground lg:min-h-8"
+                        >
+                            More filters
+                        </summary>
+                        <div
+                            class="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-1"
+                        >
+                            <OperationalSelect
+                                id="staff-filter-branch"
+                                v-model="form.branch"
+                                label="Branch"
+                                :options="branchOptions"
+                            />
+                            <OperationalSelect
+                                id="staff-filter-department"
+                                v-model="form.department"
+                                label="Department"
+                                :options="departmentOptions"
+                            />
+                            <OperationalSelect
+                                id="staff-filter-role"
+                                v-model="form.role"
+                                label="Role"
+                                :options="roleOptions"
+                            />
+                            <OperationalSelect
+                                id="staff-filter-status"
+                                v-model="form.status"
+                                label="Status"
+                                :options="statusOptions"
+                            />
+                        </div>
+                    </details>
                     <div class="flex gap-2">
                         <Button size="sm" type="submit" variant="outline"
                             >Apply</Button
@@ -599,6 +611,13 @@ const pageLabel = (label: string) =>
                         </template>
                     </div>
                 </div>
+                <Button
+                    v-if="canCreate"
+                    variant="secondary"
+                    class="mt-1 min-h-11 w-full rounded-[12px] text-sm lg:min-h-10"
+                    as-child
+                    ><Link href="/staff/create">+ Add staff</Link></Button
+                >
             </section>
 
             <div
@@ -608,7 +627,7 @@ const pageLabel = (label: string) =>
                 aria-live="polite"
             >
                 <section
-                    class="flex flex-wrap items-center gap-4 rounded-[14px] border bg-card p-5 shadow-card"
+                    class="flex flex-wrap items-center gap-4 rounded-[14px] bg-card p-5 shadow-card"
                 >
                     <span
                         class="flex size-14 flex-none items-center justify-center rounded-full bg-primary text-lg font-semibold text-primary-foreground"
@@ -657,29 +676,65 @@ const pageLabel = (label: string) =>
                 </section>
 
                 <section
-                    class="flex flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card"
+                    class="flex flex-col gap-3 rounded-[14px] bg-card p-5 shadow-card"
                 >
                     <h3 class="text-[17px] font-semibold">Roles</h3>
-                    <div class="flex flex-wrap gap-2">
-                        <Badge
-                            v-for="role in selected.roles"
+                    <ul
+                        class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+                        aria-label="Roles held"
+                    >
+                        <li
+                            v-for="role in allRoles(selected)"
                             :key="role"
-                            variant="secondary"
-                            class="rounded-full bg-muted px-3 py-1.5 text-[12.5px] font-normal text-foreground"
-                            >{{ formatRoleLabel(role) }}</Badge
+                            class="flex min-h-11 items-center gap-2.5 rounded-[12px] border px-3 text-sm"
+                            :class="
+                                selected.roles.includes(role)
+                                    ? 'bg-muted font-medium'
+                                    : 'text-foreground'
+                            "
                         >
-                        <span
-                            v-if="selected.roles.length === 0"
-                            class="text-[13px] text-muted-foreground"
-                            >No roles</span
-                        >
-                    </div>
+                            <span
+                                class="flex size-[18px] flex-none items-center justify-center rounded-[5px] border"
+                                :class="
+                                    selected.roles.includes(role)
+                                        ? 'border-primary bg-primary text-primary-foreground'
+                                        : 'border-input'
+                                "
+                                aria-hidden="true"
+                                ><Check
+                                    v-if="selected.roles.includes(role)"
+                                    class="size-3"
+                            /></span>
+                            <span class="min-w-0 truncate">{{
+                                formatRoleLabel(role)
+                            }}</span>
+                            <span class="sr-only">{{
+                                selected.roles.includes(role)
+                                    ? 'held'
+                                    : 'not held'
+                            }}</span>
+                        </li>
+                    </ul>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        View only: these boxes show the roles held and cannot be
+                        ticked. Roles are changed on the person's page, where
+                        the existing checks apply (no self-escalation, and a
+                        role you do not hold yourself cannot be given).
+                    </p>
                 </section>
 
                 <section
-                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-5 shadow-card"
+                    class="flex flex-col gap-1 rounded-[14px] bg-card p-5 shadow-card"
                 >
-                    <h3 class="text-[17px] font-semibold">Current access</h3>
+                    <div class="flex items-center justify-between gap-3">
+                        <h3 class="text-[17px] font-semibold">Branches</h3>
+                        <Link
+                            v-if="canCreate"
+                            :href="profileHref(selected)"
+                            class="inline-flex min-h-11 items-center text-[13px] font-medium lg:min-h-8"
+                            >+ Add assignment</Link
+                        >
+                    </div>
                     <p class="text-[12.5px] text-muted-foreground">
                         Current effective assignments shown
                     </p>
@@ -695,7 +750,12 @@ const pageLabel = (label: string) =>
                                 }}</span>
                                 <span
                                     class="text-[12.5px] text-muted-foreground"
-                                    >{{ assignment.branch.code }}</span
+                                    >From {{ formatDate(assignment.validFrom)
+                                    }}{{
+                                        assignment.validUntil
+                                            ? ` to ${formatDate(assignment.validUntil)}`
+                                            : ', no end date'
+                                    }}</span
                                 >
                             </span>
                             <StatusBadge
@@ -703,6 +763,12 @@ const pageLabel = (label: string) =>
                                 status="primary"
                                 tone="success"
                                 label="Primary"
+                            />
+                            <StatusBadge
+                                v-else
+                                status="extra"
+                                tone="neutral"
+                                label="Extra"
                             />
                         </li>
                     </ul>
@@ -712,7 +778,7 @@ const pageLabel = (label: string) =>
                 </section>
 
                 <section
-                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-5 shadow-card"
+                    class="flex flex-col gap-1 rounded-[14px] bg-card p-5 shadow-card"
                 >
                     <h3 class="text-[17px] font-semibold">Employment</h3>
                     <div
@@ -735,64 +801,106 @@ const pageLabel = (label: string) =>
 
                 <section
                     v-if="detail"
-                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-5 shadow-card"
+                    class="flex flex-col gap-1 rounded-[14px] bg-card p-5 shadow-card"
                     data-test="staff-signin"
                 >
                     <h3 class="text-[17px] font-semibold">Sign-in</h3>
                     <div
+                        class="flex min-h-12 items-center justify-between gap-3 border-b text-sm"
+                    >
+                        <span
+                            ><span class="block">Google</span
+                            ><span class="text-[12.5px] text-muted-foreground"
+                                >Only an existing active account can sign
+                                in</span
+                            ></span
+                        >
+                        <span class="text-right text-muted-foreground">{{
+                            detail.signInConfiguration === 'google_linked'
+                                ? 'Linked'
+                                : detail.signInConfiguration ===
+                                    'google_awaiting_first_sign_in'
+                                  ? 'Awaiting first sign-in'
+                                  : 'Not linked'
+                        }}</span>
+                    </div>
+                    <div
                         class="flex min-h-12 items-center justify-between gap-3 text-sm"
                     >
-                        <span class="text-muted-foreground"
-                            >Sign-in configuration</span
+                        <span
+                            ><span class="block">Password</span
+                            ><span class="text-[12.5px] text-muted-foreground"
+                                >Set by the person; never shown</span
+                            ></span
                         >
-                        <span class="text-right font-medium">{{
-                            signInLabel(detail.signInConfiguration)
+                        <span class="text-right text-muted-foreground">{{
+                            detail.signInConfiguration === 'password'
+                                ? 'Set'
+                                : '—'
                         }}</span>
                     </div>
                 </section>
             </div>
 
-            <aside
-                v-if="detail && detail.recentAudit !== null"
-                class="flex min-w-0 flex-col gap-1 rounded-[14px] border bg-card p-4 shadow-card"
-                aria-labelledby="staff-recent-access"
-                data-test="staff-recent-access"
-            >
-                <h3
-                    id="staff-recent-access"
-                    class="mb-1.5 text-[15px] font-semibold"
+            <div class="flex min-w-0 flex-col gap-4">
+                <aside
+                    v-if="detail && detail.recentAudit !== null"
+                    class="flex min-w-0 flex-col gap-1 rounded-[14px] bg-card p-4 shadow-card"
+                    aria-labelledby="staff-recent-access"
+                    data-test="staff-recent-access"
                 >
-                    Recent access changes
-                </h3>
-                <ul v-if="detail.recentAudit.length">
-                    <li
-                        v-for="entry in detail.recentAudit"
-                        :key="entry.id"
-                        class="flex gap-2.5 border-b py-2 last:border-b-0"
+                    <h3
+                        id="staff-recent-access"
+                        class="mb-1.5 text-[15px] font-semibold"
                     >
-                        <span
-                            class="mt-1.5 size-2 flex-none rounded-full bg-muted-foreground"
-                            aria-hidden="true"
-                        ></span>
-                        <span class="min-w-0 flex-1">
-                            <span class="block text-[13px] font-medium">{{
-                                formatAuditEventLabel(
-                                    entry.event,
-                                    entry.roleNames,
-                                )
-                            }}</span>
+                        Recent access changes
+                    </h3>
+                    <ul v-if="detail.recentAudit.length">
+                        <li
+                            v-for="entry in detail.recentAudit"
+                            :key="entry.id"
+                            class="flex gap-2.5 border-b py-2 last:border-b-0"
+                        >
                             <span
-                                class="text-[12.5px] text-muted-foreground tabular-nums"
-                                >{{ entry.actor ?? 'System' }} ·
-                                {{ formatDateTime(entry.occurredAt) }}</span
-                            >
-                        </span>
-                    </li>
-                </ul>
-                <p v-else class="text-[13px] text-muted-foreground">
-                    No access changes recorded yet.
-                </p>
-            </aside>
+                                class="mt-1.5 size-2 flex-none rounded-full bg-muted-foreground"
+                                aria-hidden="true"
+                            ></span>
+                            <span class="min-w-0 flex-1">
+                                <span class="block text-[13px] font-medium">{{
+                                    formatAuditEventLabel(
+                                        entry.event,
+                                        entry.roleNames,
+                                    )
+                                }}</span>
+                                <span
+                                    class="text-[12.5px] text-muted-foreground tabular-nums"
+                                    >{{ entry.actor ?? 'System' }} ·
+                                    {{ formatDateTime(entry.occurredAt) }}</span
+                                >
+                            </span>
+                        </li>
+                    </ul>
+                    <p v-else class="text-[13px] text-muted-foreground">
+                        No access changes recorded yet.
+                    </p>
+                </aside>
+                <aside
+                    class="flex min-w-0 flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
+                    aria-labelledby="staff-rules"
+                    data-test="staff-rules"
+                >
+                    <h3 id="staff-rules" class="mb-1 text-[15px] font-semibold">
+                        Rules
+                    </h3>
+                    <p
+                        v-for="rule in rules"
+                        :key="rule"
+                        class="rounded-[12px] bg-muted/60 px-3 py-2 text-[13px]"
+                    >
+                        {{ rule }}
+                    </p>
+                </aside>
+            </div>
         </div>
     </PageFrame>
 </template>

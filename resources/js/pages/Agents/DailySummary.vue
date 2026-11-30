@@ -406,7 +406,7 @@ const RIZAL_SHOWN = 5;
             <aside class="flex min-w-0 flex-col gap-3.5 lg:row-span-2">
                 <nav
                     aria-label="Summary days"
-                    class="rounded-[14px] border bg-card p-3 shadow-card"
+                    class="rounded-[14px] bg-card p-3 shadow-card"
                     data-test="summary-days"
                 >
                     <h2
@@ -435,7 +435,7 @@ const RIZAL_SHOWN = 5;
                     </ul>
                 </nav>
                 <form
-                    class="flex flex-wrap items-end gap-3 rounded-[14px] border bg-card p-3 shadow-card"
+                    class="flex flex-wrap items-end gap-3 rounded-[14px] bg-card p-3 shadow-card"
                     data-test="summary-date"
                     @submit.prevent="show"
                 >
@@ -466,7 +466,7 @@ const RIZAL_SHOWN = 5;
                 <section
                     v-if="summary.faris"
                     aria-labelledby="faris-heading"
-                    class="rounded-[14px] border bg-card p-4"
+                    class="rounded-[14px] bg-card p-4 shadow-card"
                     data-test="summary-faris"
                 >
                     <h2 id="faris-heading" class="text-base font-semibold">
@@ -500,7 +500,7 @@ const RIZAL_SHOWN = 5;
                     :default-open="openFirst(branch.code, index)"
                     as="section"
                     :aria-labelledby="`branch-${branch.code}`"
-                    class="rounded-[14px] border bg-card"
+                    class="rounded-[14px] bg-card shadow-card"
                     data-test="summary-branch"
                 >
                     <h2
@@ -566,153 +566,198 @@ const RIZAL_SHOWN = 5;
                                     </p>
                                 </div>
 
-                                <dl
-                                    v-if="lina.clinic"
-                                    class="grid gap-2 sm:grid-cols-2"
-                                    data-test="lina-clinic"
-                                >
-                                    <div
-                                        v-for="row in clinicRows(lina)"
-                                        :key="row.label"
-                                        class="rounded-lg border px-3 py-2"
-                                    >
-                                        <dt
-                                            class="text-[12.5px] text-muted-foreground"
-                                        >
-                                            {{ row.label }}
-                                        </dt>
-                                        <dd
-                                            class="flex items-baseline gap-2 text-base font-semibold"
-                                        >
-                                            {{ row.value }}
-                                            <span
-                                                v-if="row.trend"
-                                                class="text-[12.5px] font-medium"
-                                                :class="row.trend.tone"
-                                            >
-                                                <span aria-hidden="true">{{
-                                                    row.trend.symbol
-                                                }}</span>
-                                                {{ row.trend.words }}
-                                            </span>
-                                        </dd>
-                                    </div>
-                                </dl>
-
-                                <div
+                                <section
                                     v-if="
-                                        lina.doctors && lina.doctors.length > 0
+                                        lina.clinic ||
+                                        (lina.doctors &&
+                                            lina.doctors.length > 0)
                                     "
-                                    data-test="lina-doctors"
-                                >
-                                    <h4 class="text-sm font-semibold">
-                                        Seen by each doctor
-                                    </h4>
-                                    <ul class="mt-1 grid gap-1 text-sm">
-                                        <li
-                                            v-for="doctor in lina.doctors"
-                                            :key="doctor.doctorId"
-                                            class="flex flex-wrap gap-x-2"
-                                        >
-                                            <span class="font-medium">{{
-                                                doctor.doctor
-                                            }}</span>
-                                            <span v-if="doctor.seen > 0"
-                                                >{{ doctor.seen }} seen, about
-                                                {{
-                                                    doctor.averageConsultationMinutes
-                                                }}
-                                                min each</span
-                                            >
-                                            <span
-                                                v-else
-                                                data-test="lina-doctor-none"
-                                                >None seen</span
-                                            >
-                                            <span
-                                                v-if="
-                                                    trend(
-                                                        doctor.seen,
-                                                        doctor.seenBefore,
-                                                    )
-                                                "
-                                                class="text-[12.5px]"
-                                                :class="
-                                                    trend(
-                                                        doctor.seen,
-                                                        doctor.seenBefore,
-                                                    )!.tone
-                                                "
-                                            >
-                                                <span aria-hidden="true">{{
-                                                    trend(
-                                                        doctor.seen,
-                                                        doctor.seenBefore,
-                                                    )!.symbol
-                                                }}</span>
-                                                {{
-                                                    trend(
-                                                        doctor.seen,
-                                                        doctor.seenBefore,
-                                                    )!.words
-                                                }}
-                                            </span>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <dl
-                                    v-if="lina.money"
-                                    class="grid gap-2 sm:grid-cols-2"
-                                    data-test="lina-money"
+                                    class="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-card"
+                                    aria-label="Clinic day"
+                                    data-test="summary-clinic-day"
                                 >
                                     <div
-                                        v-for="row in moneyRows(lina)"
-                                        :key="row.label"
-                                        class="rounded-lg border px-3 py-2"
+                                        class="flex items-center justify-between gap-2"
                                     >
-                                        <dt
-                                            class="text-[12.5px] text-muted-foreground"
+                                        <h4 class="text-[15px] font-semibold">
+                                            Clinic day
+                                        </h4>
+                                        <span
+                                            class="rounded-full bg-success-wash px-2 py-0.5 text-[12.5px] font-semibold text-success"
+                                            >Shown</span
                                         >
-                                            {{ row.label }}
-                                        </dt>
-                                        <dd
-                                            class="flex flex-wrap items-baseline gap-x-2 text-base font-semibold"
-                                        >
-                                            {{ row.value }}
-                                            <span
-                                                v-if="row.trend"
-                                                class="text-[12.5px] font-medium"
-                                                :class="row.trend.tone"
-                                            >
-                                                <span aria-hidden="true">{{
-                                                    row.trend.symbol
-                                                }}</span>
-                                                {{ row.trend.words }}
-                                            </span>
-                                        </dd>
                                     </div>
-                                </dl>
+                                    <dl
+                                        v-if="lina.clinic"
+                                        class="grid gap-2 sm:grid-cols-2"
+                                        data-test="lina-clinic"
+                                    >
+                                        <div
+                                            v-for="row in clinicRows(lina)"
+                                            :key="row.label"
+                                            class="rounded-[12px] bg-muted/50 px-3 py-2"
+                                        >
+                                            <dt
+                                                class="text-[12.5px] text-muted-foreground"
+                                            >
+                                                {{ row.label }}
+                                            </dt>
+                                            <dd
+                                                class="flex items-baseline gap-2 text-base font-semibold"
+                                            >
+                                                {{ row.value }}
+                                                <span
+                                                    v-if="row.trend"
+                                                    class="text-[12.5px] font-medium"
+                                                    :class="row.trend.tone"
+                                                >
+                                                    <span aria-hidden="true">{{
+                                                        row.trend.symbol
+                                                    }}</span>
+                                                    {{ row.trend.words }}
+                                                </span>
+                                            </dd>
+                                        </div>
+                                    </dl>
 
-                                <p
-                                    v-if="lina.panel"
-                                    class="text-sm"
-                                    data-test="lina-panel"
+                                    <div
+                                        v-if="
+                                            lina.doctors &&
+                                            lina.doctors.length > 0
+                                        "
+                                        data-test="lina-doctors"
+                                    >
+                                        <h4 class="text-sm font-semibold">
+                                            Seen by each doctor
+                                        </h4>
+                                        <ul class="mt-1 grid gap-1 text-sm">
+                                            <li
+                                                v-for="doctor in lina.doctors"
+                                                :key="doctor.doctorId"
+                                                class="flex flex-wrap gap-x-2"
+                                            >
+                                                <span class="font-medium">{{
+                                                    doctor.doctor
+                                                }}</span>
+                                                <span v-if="doctor.seen > 0"
+                                                    >{{ doctor.seen }} seen,
+                                                    about
+                                                    {{
+                                                        doctor.averageConsultationMinutes
+                                                    }}
+                                                    min each</span
+                                                >
+                                                <span
+                                                    v-else
+                                                    data-test="lina-doctor-none"
+                                                    >None seen</span
+                                                >
+                                                <span
+                                                    v-if="
+                                                        trend(
+                                                            doctor.seen,
+                                                            doctor.seenBefore,
+                                                        )
+                                                    "
+                                                    class="text-[12.5px]"
+                                                    :class="
+                                                        trend(
+                                                            doctor.seen,
+                                                            doctor.seenBefore,
+                                                        )!.tone
+                                                    "
+                                                >
+                                                    <span aria-hidden="true">{{
+                                                        trend(
+                                                            doctor.seen,
+                                                            doctor.seenBefore,
+                                                        )!.symbol
+                                                    }}</span>
+                                                    {{
+                                                        trend(
+                                                            doctor.seen,
+                                                            doctor.seenBefore,
+                                                        )!.words
+                                                    }}
+                                                </span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </section>
+
+                                <section
+                                    v-if="lina.money || lina.panel"
+                                    class="flex flex-col gap-3 rounded-[14px] bg-card p-4 shadow-card"
+                                    aria-label="Money day"
+                                    data-test="summary-money-day"
                                 >
-                                    Panel, as of this run:
-                                    {{ lina.panel.unclaimedInvoices }} invoices
-                                    not claimed yet ({{
-                                        ringgit(lina.panel.unclaimedSen)
-                                    }}),
-                                    {{ lina.panel.overdueUnclaimedInvoices }} of
-                                    them overdue;
-                                    {{ lina.panel.acceptedUnpaidClaims }}
-                                    accepted claims waiting for payment ({{
-                                        ringgit(
-                                            lina.panel.acceptedOutstandingSen,
-                                        )
-                                    }}).
-                                </p>
+                                    <div
+                                        class="flex items-center justify-between gap-2"
+                                    >
+                                        <h4 class="text-[15px] font-semibold">
+                                            Money day
+                                        </h4>
+                                        <span
+                                            class="rounded-full bg-success-wash px-2 py-0.5 text-[12.5px] font-semibold text-success"
+                                            >Shown</span
+                                        >
+                                    </div>
+                                    <dl
+                                        v-if="lina.money"
+                                        class="grid gap-2 sm:grid-cols-2"
+                                        data-test="lina-money"
+                                    >
+                                        <div
+                                            v-for="row in moneyRows(lina)"
+                                            :key="row.label"
+                                            class="rounded-[12px] bg-muted/50 px-3 py-2"
+                                        >
+                                            <dt
+                                                class="text-[12.5px] text-muted-foreground"
+                                            >
+                                                {{ row.label }}
+                                            </dt>
+                                            <dd
+                                                class="flex flex-wrap items-baseline gap-x-2 text-base font-semibold"
+                                            >
+                                                {{ row.value }}
+                                                <span
+                                                    v-if="row.trend"
+                                                    class="text-[12.5px] font-medium"
+                                                    :class="row.trend.tone"
+                                                >
+                                                    <span aria-hidden="true">{{
+                                                        row.trend.symbol
+                                                    }}</span>
+                                                    {{ row.trend.words }}
+                                                </span>
+                                            </dd>
+                                        </div>
+                                    </dl>
+
+                                    <p
+                                        v-if="lina.panel"
+                                        class="text-sm"
+                                        data-test="lina-panel"
+                                    >
+                                        Panel, as of this run:
+                                        {{ lina.panel.unclaimedInvoices }}
+                                        invoices not claimed yet ({{
+                                            ringgit(lina.panel.unclaimedSen)
+                                        }}),
+                                        {{
+                                            lina.panel.overdueUnclaimedInvoices
+                                        }}
+                                        of them overdue;
+                                        {{ lina.panel.acceptedUnpaidClaims }}
+                                        accepted claims waiting for payment ({{
+                                            ringgit(
+                                                lina.panel
+                                                    .acceptedOutstandingSen,
+                                            )
+                                        }}).
+                                    </p>
+                                </section>
                                 <p
                                     v-if="lina.stock"
                                     class="text-sm"
@@ -734,7 +779,11 @@ const RIZAL_SHOWN = 5;
                             No report from Lina for this date yet.
                         </p>
 
-                        <div v-if="branch.hana" data-test="summary-hana">
+                        <div
+                            v-if="branch.hana"
+                            class="rounded-[14px] bg-card p-4 shadow-card"
+                            data-test="summary-hana"
+                        >
                             <h3
                                 class="flex items-start gap-2 text-base font-semibold"
                             >
@@ -797,7 +846,11 @@ const RIZAL_SHOWN = 5;
                             </div>
                         </div>
 
-                        <div v-if="branch.rizal" data-test="summary-rizal">
+                        <div
+                            v-if="branch.rizal"
+                            class="rounded-[14px] bg-card p-4 shadow-card"
+                            data-test="summary-rizal"
+                        >
                             <h3
                                 class="flex items-start gap-2 text-base font-semibold"
                             >
@@ -881,7 +934,7 @@ const RIZAL_SHOWN = 5;
 
             <aside class="flex min-w-0 flex-col gap-3.5">
                 <section
-                    class="rounded-[14px] border bg-card p-4 shadow-card"
+                    class="rounded-[14px] bg-card p-4 shadow-card"
                     aria-labelledby="summary-runs-heading"
                     data-test="summary-runs"
                 >

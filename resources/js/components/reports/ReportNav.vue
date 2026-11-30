@@ -23,14 +23,14 @@ const groups = computed(() => {
                     'bg-foreground text-background',
                 ],
                 [
-                    'Transaction Detail',
+                    'Receipt Detail Report',
                     '/reports/transactions',
                     'reports.transactions.view.branch',
                     'TX',
                     'bg-[#e3f6f5] text-[#0b6f69]',
                 ],
                 [
-                    'Billing Detail',
+                    'Invoice Detail Report',
                     '/reports/billing-detail',
                     'reports.patient_billing.view.branch',
                     'BD',

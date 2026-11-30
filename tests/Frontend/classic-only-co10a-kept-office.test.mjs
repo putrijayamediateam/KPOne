@@ -9,9 +9,9 @@ const scene = read('resources/js/components/agents/office/OfficeScene.vue');
 const figure = read('resources/js/components/agents/office/AgentFigure.vue');
 const layout = read('resources/js/components/agents/office/office-layout.ts');
 
-test('the office scene has one look: no version switch, no control room, and its name is "Agent office"', () => {
+test('the office scene has one look: no version switch, no control room, and its name is "AI Agent Office"', () => {
     assert.doesNotMatch(scene, /useUiVersion|isV2|control-room|desk-led/);
-    assert.match(scene, /aria-label="Agent office"/);
+    assert.match(scene, /aria-label="AI Agent Office"/);
     assert.match(scene, /:viewBox="`0 0 \$\{VIEW_W\} \$\{VIEW_H\}`"/);
 });
 

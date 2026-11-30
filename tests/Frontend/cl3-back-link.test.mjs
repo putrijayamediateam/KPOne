@@ -26,12 +26,9 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Clinical/Review',
         'Clinical/HistoryShow',
         'Registration/Show',
-        'Registration/Edit',
-        'Registration/Create',
         'RegistrationReview/Show',
         'Billing/Invoice',
         'Billing/Review',
-        'Billing/Family',
         'Visits/History',
         'Pricing/PriceCheck',
         'Pricing/PriceHistory',
@@ -72,7 +69,6 @@ test("the back button is never placed in a page header's actions", () => {
         'Staff/Show',
         'Pricing/PriceCheck',
         'Pricing/PriceHistory',
-        'Billing/Family',
     ]) {
         const source = read(`resources/js/pages/${page}.vue`);
         const header = source.slice(

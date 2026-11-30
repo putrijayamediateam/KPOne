@@ -125,7 +125,7 @@ const submit = () => {
             v-if="!canManagePrices"
             class="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
         >
-            You can view the Clinical Service Catalogue but do not have
+            You can view the Clinical service catalogue but do not have
             permission to manage consultation tariffs.
         </div>
         <form v-else class="grid gap-4" @submit.prevent="submit">

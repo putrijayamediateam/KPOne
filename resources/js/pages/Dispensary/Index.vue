@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import {
     ChevronDown,
+    ChevronRight,
     Eye,
     Info,
     Printer,
@@ -17,7 +18,6 @@ import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
-import { OperationalTable } from '@/components/ui/table';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
 import { waitingTone, waitingToneDescription } from '@/lib/waiting-time';
 import type { WaitingTone } from '@/lib/waiting-time';
@@ -140,8 +140,32 @@ const itemText = (item: {
         ? `${item.name} × ${item.quantity}${item.unit ? ` ${item.unit}` : ''}`
         : item.name;
 const selectTab = (value: string) => visit({ tab: value as Tab });
+// Clean Look (demo Pharmacy): the helpful-information panel beside the list; the choice lives only in the browser.
+const showPanel = ref(true);
+const aboutText = computed(
+    () =>
+        ({
+            prepare:
+                'Allergy matches show on the case before anything is saved. Labels print from the saved lines only.',
+            check: 'The doctor checks these on the consultation page. Do not hand over the medicine until the doctor has checked it.',
+            done: 'Completed today. Reprint labels from here; a reprint is marked REPRINT.',
+        })[props.list.tab],
+);
 const submitSearch = () => visit({ search: search.value.trim() });
 
+const patientSub = (row: Row) => {
+    const d = row.details;
+
+    if (d?.allergyStatus === 'has_allergies') {
+        return allergyText(row);
+    }
+
+    if (d?.allergyStatus === 'no_known_allergies') {
+        return 'no known allergy';
+    }
+
+    return row.caseType === 'otc' ? 'medicine only' : row.patientNumber;
+};
 const medicines = (n: number) => (n === 1 ? '1 medicine' : `${n} medicines`);
 const from = (row: Row) =>
     row.caseType === 'otc' ? 'Medicine only' : (row.doctorName ?? 'Doctor');
@@ -204,11 +228,11 @@ onBeforeUnmount(() => timer && clearInterval(timer));
 </script>
 
 <template>
-    <Head title="Dispensary" />
+    <Head title="Dispensing" />
     <main
-        class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 md:px-6"
+        class="mx-auto flex w-full max-w-[1500px] min-w-0 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8"
     >
-        <PageHeader title="Dispensary" :description="list.branchName" />
+        <PageHeader title="Dispensing" :description="list.branchName" />
 
         <OperationalTabs
             :model-value="list.tab"
@@ -217,149 +241,209 @@ onBeforeUnmount(() => timer && clearInterval(timer));
             @update:model-value="selectTab"
         />
 
-        <div
-            role="group"
-            aria-label="Case counts"
-            class="grid grid-cols-3 gap-3"
-            data-testid="dispensary-tiles"
-        >
-            <button
-                v-for="tile in tabs"
-                :key="tile.value"
-                type="button"
-                class="flex min-h-11 flex-col items-start gap-1 rounded-xl border bg-card px-3 py-3 text-left shadow-card transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring sm:px-5 sm:py-4"
-                :class="
-                    list.tab === tile.value &&
-                    'border-primary ring-1 ring-primary'
-                "
-                :aria-pressed="list.tab === tile.value ? 'true' : 'false'"
-                @click="selectTab(tile.value)"
-            >
-                <span
-                    class="text-2xl font-semibold tabular-nums sm:text-[28px]"
-                    >{{ tile.count }}</span
+        <div class="flex flex-wrap items-start gap-5">
+            <div class="flex min-w-0 flex-[999_1_640px] flex-col gap-4">
+                <div
+                    role="group"
+                    aria-label="Case counts"
+                    class="grid [grid-template-columns:repeat(auto-fill,minmax(150px,1fr))] gap-3.5"
+                    data-testid="dispensary-tiles"
                 >
-                <span class="text-xs text-muted-foreground sm:text-[13px]">{{
-                    tile.label
-                }}</span>
-            </button>
-        </div>
+                    <button
+                        v-for="tile in tabs"
+                        :key="tile.value"
+                        type="button"
+                        class="flex min-h-11 flex-col items-start gap-1 rounded-[14px] bg-card px-5 py-[18px] text-left shadow-card transition-colors outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+                        :class="
+                            list.tab === tile.value && 'ring-2 ring-accent-blue'
+                        "
+                        :aria-pressed="
+                            list.tab === tile.value ? 'true' : 'false'
+                        "
+                        @click="selectTab(tile.value)"
+                    >
+                        <span
+                            class="text-2xl font-semibold tracking-[-0.02em] tabular-nums"
+                            >{{ tile.count }}</span
+                        >
+                        <span class="text-xs text-muted-foreground">{{
+                            tile.label
+                        }}</span>
+                    </button>
+                </div>
 
-        <Alert
-            v-if="list.tab === 'check'"
-            class="text-sm"
-            data-testid="dispensary-check-note"
-        >
-            <Info aria-hidden="true" />
-            <AlertDescription class="text-sm text-foreground">
-                The doctor checks these on the consultation page. Do not hand
-                over the medicine until the doctor has checked it.
-            </AlertDescription>
-        </Alert>
-
-        <div
-            class="rounded-xl border bg-card p-3 shadow-card"
-            data-testid="dispensary-toolbar"
-        >
-            <form
-                class="flex max-w-md gap-2"
-                role="search"
-                @submit.prevent="submitSearch"
-            >
-                <label for="dispensary-search" class="sr-only"
-                    >Search patient name, KP number or visit number</label
+                <Alert
+                    v-if="list.tab === 'check'"
+                    class="text-sm"
+                    data-testid="dispensary-check-note"
                 >
-                <Input
-                    id="dispensary-search"
-                    v-model="search"
-                    type="search"
-                    placeholder="Name, KP or visit no."
-                    class="max-lg:min-h-11"
-                />
-                <Button type="submit" variant="outline" class="max-lg:min-h-11">
-                    <Search class="size-4" aria-hidden="true" />Search
-                </Button>
-            </form>
-            <div
-                class="mt-2 grid grid-cols-2 gap-2 sm:flex sm:max-w-xl"
-                data-testid="dispensary-filters"
-            >
-                <OperationalSelect
-                    :model-value="list.type ?? ''"
-                    label="Type"
-                    :options="typeOptions"
-                    trigger-class="min-h-9 sm:w-52 max-lg:min-h-11"
-                    @update:model-value="selectType"
-                />
-                <OperationalSelect
-                    :model-value="list.doctor ?? ''"
-                    label="Doctor"
-                    :options="doctorOptions"
-                    trigger-class="min-h-9 sm:w-52 max-lg:min-h-11"
-                    @update:model-value="selectDoctor"
-                />
-            </div>
-        </div>
+                    <Info aria-hidden="true" />
+                    <AlertDescription class="text-sm text-foreground">
+                        The doctor checks these on the consultation page. Do not
+                        hand over the medicine until the doctor has checked it.
+                    </AlertDescription>
+                </Alert>
 
-        <EmptyState
-            v-if="list.rows.length === 0"
-            :title="list.search || filtered ? 'No match' : 'Nothing here'"
-            :description="
-                list.search
-                    ? `No case matches “${list.search}” in this tab.`
-                    : filtered
-                      ? 'No case in this tab matches the filters.'
-                      : emptyText
-            "
-        />
-
-        <template v-else>
-            <div class="hidden md:block">
-                <OperationalTable
-                    label="Dispensary cases"
-                    :columns="6"
-                    min-width="820px"
+                <div
+                    class="flex flex-wrap items-center gap-2.5"
+                    data-testid="dispensary-toolbar"
                 >
-                    <template #head>
-                        <tr>
-                            <th scope="col">No.</th>
-                            <th scope="col">Patient</th>
-                            <th scope="col">Items</th>
-                            <th scope="col">From</th>
-                            <th scope="col" class="text-right">
-                                {{
-                                    list.tab === 'done'
-                                        ? 'Completed'
-                                        : 'Received'
-                                }}
-                            </th>
-                            <th scope="col" class="text-right">
-                                <span class="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <template v-for="row in list.rows" :key="row.publicId">
-                            <tr data-testid="dispensary-list-row">
-                                <td class="font-mono whitespace-nowrap">
-                                    {{ row.queueNumber ?? '—' }}
-                                </td>
-                                <td>
+                    <form
+                        class="flex min-w-0 flex-[1_1_280px] sm:max-w-[360px]"
+                        role="search"
+                        @submit.prevent="submitSearch"
+                    >
+                        <label for="dispensary-search" class="sr-only"
+                            >Search patient name, KP number or visit
+                            number</label
+                        >
+                        <Input
+                            id="dispensary-search"
+                            v-model="search"
+                            type="search"
+                            placeholder="Search name, queue number or medicine"
+                            class="h-9 rounded-[9px] bg-card text-[13.5px] max-lg:min-h-11"
+                        />
+                        <Button type="submit" variant="outline" class="sr-only">
+                            <Search class="size-4" aria-hidden="true" />Search
+                        </Button>
+                    </form>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        class="ml-auto rounded-full bg-muted px-3 text-[12.5px] max-lg:min-h-11"
+                        :aria-expanded="showPanel ? 'true' : 'false'"
+                        aria-controls="dispensary-helpful-info"
+                        @click="showPanel = !showPanel"
+                        >{{
+                            showPanel
+                                ? 'Hide helpful info'
+                                : 'Show helpful info'
+                        }}</Button
+                    >
+                </div>
+                <div
+                    class="flex flex-wrap items-center gap-2"
+                    data-testid="dispensary-filters"
+                >
+                    <OperationalSelect
+                        :model-value="list.type ?? ''"
+                        label="Type"
+                        :options="typeOptions"
+                        trigger-class="h-[30px] min-h-[30px] w-auto rounded-full px-3 text-[12.5px] max-lg:min-h-11"
+                        @update:model-value="selectType"
+                    />
+                    <OperationalSelect
+                        :model-value="list.doctor ?? ''"
+                        label="Doctor"
+                        :options="doctorOptions"
+                        trigger-class="h-[30px] min-h-[30px] w-auto rounded-full px-3 text-[12.5px] max-lg:min-h-11"
+                        @update:model-value="selectDoctor"
+                    />
+                </div>
+
+                <EmptyState
+                    v-if="list.rows.length === 0"
+                    :title="
+                        list.search || filtered ? 'No match' : 'Nothing here'
+                    "
+                    :description="
+                        list.search
+                            ? `No case matches “${list.search}” in this tab.`
+                            : filtered
+                              ? 'No case in this tab matches the filters.'
+                              : emptyText
+                    "
+                />
+
+                <template v-else>
+                    <section
+                        class="hidden overflow-hidden rounded-[14px] bg-card shadow-card md:block"
+                        aria-label="Dispensary cases"
+                    >
+                        <div
+                            class="grid [grid-template-columns:36px_56px_minmax(200px,2fr)_minmax(110px,1fr)_minmax(130px,1fr)_minmax(120px,1fr)_150px] items-center gap-x-4 px-5 py-2.5 text-[12.5px] font-medium text-muted-foreground"
+                        >
+                            <span></span>
+                            <span>No.</span>
+                            <span>Patient</span>
+                            <span>Items</span>
+                            <span>From</span>
+                            <span>{{
+                                list.tab === 'done' ? 'Completed' : 'Received'
+                            }}</span>
+                            <span class="sr-only">Actions</span>
+                        </div>
+                        <div
+                            v-for="row in list.rows"
+                            :key="row.publicId"
+                            class="border-t"
+                        >
+                            <div
+                                data-testid="dispensary-list-row"
+                                class="grid min-h-[50px] [grid-template-columns:36px_56px_minmax(200px,2fr)_minmax(110px,1fr)_minmax(130px,1fr)_minmax(120px,1fr)_150px] items-center gap-x-4 px-5 py-1.5 text-sm"
+                            >
+                                <span class="flex items-center">
+                                    <Button
+                                        v-if="row.details"
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="size-8 p-0 max-lg:min-h-11 max-lg:min-w-11"
+                                        :aria-expanded="
+                                            openRow === row.publicId
+                                        "
+                                        :aria-controls="
+                                            openRow === row.publicId
+                                                ? `details-${row.publicId}`
+                                                : undefined
+                                        "
+                                        :aria-label="`Details for ${row.patientName}, ${row.visitNumber}`"
+                                        data-testid="dispensary-row-toggle"
+                                        @click="toggleRow(row.publicId)"
+                                        ><ChevronRight
+                                            class="size-4 transition-transform"
+                                            :class="
+                                                openRow === row.publicId &&
+                                                'rotate-90'
+                                            "
+                                            aria-hidden="true"
+                                    /></Button>
+                                </span>
+                                <span
+                                    class="font-mono font-semibold whitespace-nowrap"
+                                    >{{ row.queueNumber ?? '—' }}</span
+                                >
+                                <span>
                                     <span
-                                        class="block font-medium text-foreground"
+                                        class="block font-medium"
+                                        :class="
+                                            hasAllergy(row)
+                                                ? 'text-destructive'
+                                                : 'text-foreground'
+                                        "
                                         >{{ row.patientName }}</span
                                     >
                                     <span
-                                        class="block font-mono text-xs text-muted-foreground"
-                                        >{{ row.patientNumber }} ·
-                                        {{ row.visitNumber }}</span
+                                        class="flex items-center gap-1 text-[12.5px]"
+                                        :class="
+                                            hasAllergy(row)
+                                                ? 'font-medium text-destructive'
+                                                : 'text-muted-foreground'
+                                        "
+                                        ><TriangleAlert
+                                            v-if="hasAllergy(row)"
+                                            class="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                        />{{ patientSub(row) }}</span
                                     >
-                                </td>
-                                <td class="whitespace-nowrap">
-                                    {{ medicines(row.medicineCount) }}
-                                </td>
-                                <td>{{ from(row) }}</td>
-                                <td class="text-right whitespace-nowrap">
+                                </span>
+                                <span class="whitespace-nowrap">{{
+                                    medicines(row.medicineCount)
+                                }}</span>
+                                <span>{{ from(row) }}</span>
+                                <span class="whitespace-nowrap">
                                     <span class="block tabular-nums">{{
                                         row.completedAt ?? row.receivedAt
                                     }}</span>
@@ -389,87 +473,62 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                             }})</span
                                         ></span
                                     >
-                                </td>
-                                <td class="text-right">
-                                    <div class="flex justify-end gap-2">
-                                        <Button
-                                            v-if="row.labelUrl"
-                                            as-child
-                                            variant="outline"
-                                            size="sm"
-                                            class="max-lg:min-h-11"
-                                            ><a
-                                                :href="row.labelUrl"
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                                data-testid="dispensary-list-labels"
-                                                :aria-label="`${row.labelAction === 'reprint' ? 'Reprint labels' : 'View labels'} for ${row.patientName}, ${row.visitNumber} (opens in a new tab)`"
-                                            >
-                                                <Printer
-                                                    v-if="
-                                                        row.labelAction ===
-                                                        'reprint'
-                                                    "
-                                                    class="size-4"
-                                                    aria-hidden="true"
-                                                /><Eye
-                                                    v-else
-                                                    class="size-4"
-                                                    aria-hidden="true"
-                                                />{{
+                                </span>
+                                <span class="flex justify-end gap-2">
+                                    <Button
+                                        v-if="row.labelUrl"
+                                        as-child
+                                        variant="outline"
+                                        size="sm"
+                                        class="max-lg:min-h-11"
+                                        ><a
+                                            :href="row.labelUrl"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            data-testid="dispensary-list-labels"
+                                            :aria-label="`${row.labelAction === 'reprint' ? 'Reprint labels' : 'View labels'} for ${row.patientName}, ${row.visitNumber} (opens in a new tab)`"
+                                        >
+                                            <Printer
+                                                v-if="
                                                     row.labelAction ===
                                                     'reprint'
-                                                        ? 'Reprint labels'
-                                                        : 'View labels'
-                                                }}</a
-                                            ></Button
-                                        >
-                                        <ActionLink
-                                            :href="row.caseUrl"
-                                            variant="outline"
-                                            size="sm"
-                                            class="max-lg:min-h-11"
-                                            :aria-label="`Open case for ${row.patientName}, ${row.visitNumber}`"
-                                            >Open case</ActionLink
-                                        >
-                                        <Button
-                                            v-if="row.details"
-                                            type="button"
-                                            variant="ghost"
-                                            size="sm"
-                                            class="max-lg:min-h-11 max-lg:min-w-11"
-                                            :aria-expanded="
-                                                openRow === row.publicId
-                                            "
-                                            :aria-controls="
-                                                openRow === row.publicId
-                                                    ? `details-${row.publicId}`
-                                                    : undefined
-                                            "
-                                            :aria-label="`Details for ${row.patientName}, ${row.visitNumber}`"
-                                            data-testid="dispensary-row-toggle"
-                                            @click="toggleRow(row.publicId)"
-                                            ><ChevronDown
-                                                class="size-4 transition-transform"
-                                                :class="
-                                                    openRow === row.publicId &&
-                                                    'rotate-180'
                                                 "
+                                                class="size-4"
                                                 aria-hidden="true"
-                                        /></Button>
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr
+                                            /><Eye
+                                                v-else
+                                                class="size-4"
+                                                aria-hidden="true"
+                                            />{{
+                                                row.labelAction === 'reprint'
+                                                    ? 'Reprint labels'
+                                                    : 'View labels'
+                                            }}</a
+                                        ></Button
+                                    >
+                                    <ActionLink
+                                        :href="row.caseUrl"
+                                        variant="default"
+                                        size="sm"
+                                        class="max-lg:min-h-11"
+                                        :aria-label="`Open case for ${row.patientName}, ${row.visitNumber}`"
+                                        >Open case</ActionLink
+                                    >
+                                </span>
+                            </div>
+                            <div
                                 v-if="row.details && openRow === row.publicId"
                                 :id="`details-${row.publicId}`"
                                 data-testid="dispensary-row-details"
+                                class="mx-5 mb-3.5 ml-14 rounded-[10px] bg-muted/60 px-3.5 py-3"
                             >
-                                <td colspan="6" class="bg-muted/40">
-                                    <dl
-                                        class="grid gap-x-6 gap-y-1 text-[13px] sm:grid-cols-[auto_minmax(0,1fr)]"
-                                    >
-                                        <dt class="text-muted-foreground">
+                                <dl
+                                    class="grid [grid-template-columns:repeat(auto-fit,minmax(190px,1fr))] gap-x-[18px] gap-y-2 text-[13px]"
+                                >
+                                    <div>
+                                        <dt
+                                            class="text-[12px] text-muted-foreground"
+                                        >
                                             Visit
                                         </dt>
                                         <dd>
@@ -479,7 +538,11 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                                     : 'Consultation'
                                             }}
                                         </dd>
-                                        <dt class="text-muted-foreground">
+                                    </div>
+                                    <div>
+                                        <dt
+                                            class="text-[12px] text-muted-foreground"
+                                        >
                                             Allergies
                                         </dt>
                                         <dd
@@ -494,7 +557,11 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                                 aria-hidden="true"
                                             />{{ allergyText(row) }}
                                         </dd>
-                                        <dt class="text-muted-foreground">
+                                    </div>
+                                    <div>
+                                        <dt
+                                            class="text-[12px] text-muted-foreground"
+                                        >
                                             Items
                                         </dt>
                                         <dd>
@@ -504,158 +571,215 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                                                     .join(' · ') || '—'
                                             }}
                                         </dd>
-                                    </dl>
-                                </td>
-                            </tr>
-                        </template>
-                    </template>
-                </OperationalTable>
+                                    </div>
+                                </dl>
+                            </div>
+                        </div>
+                    </section>
+
+                    <ul
+                        class="flex flex-col gap-3 md:hidden"
+                        aria-label="Dispensary cases"
+                    >
+                        <li
+                            v-for="row in list.rows"
+                            :key="row.publicId"
+                            class="rounded-xl border bg-card p-4 text-sm"
+                            data-testid="dispensary-list-card"
+                        >
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="font-medium text-foreground">
+                                        <span class="mr-2 font-mono">{{
+                                            row.queueNumber ?? '—'
+                                        }}</span
+                                        >{{ row.patientName }}
+                                    </p>
+                                    <p
+                                        class="font-mono text-xs text-muted-foreground"
+                                    >
+                                        {{ row.patientNumber }} ·
+                                        {{ row.visitNumber }}
+                                    </p>
+                                </div>
+                                <span
+                                    class="inline-flex shrink-0 items-center gap-1.5 text-xs"
+                                    :class="
+                                        row.completedAt
+                                            ? 'text-muted-foreground'
+                                            : toneClass(tone(row))
+                                    "
+                                    ><span
+                                        v-if="
+                                            !row.completedAt &&
+                                            tone(row) !== 'normal'
+                                        "
+                                        class="size-1.5 rounded-full bg-current"
+                                        aria-hidden="true"
+                                    ></span
+                                    >{{ row.completedAt ?? waiting(row)
+                                    }}<span
+                                        v-if="
+                                            !row.completedAt &&
+                                            waitingToneDescription(tone(row))
+                                        "
+                                        class="sr-only"
+                                    >
+                                        ({{
+                                            waitingToneDescription(tone(row))
+                                        }})</span
+                                    ></span
+                                >
+                            </div>
+                            <p class="mt-2 text-muted-foreground">
+                                {{ medicines(row.medicineCount) }} ·
+                                {{ from(row) }}
+                            </p>
+                            <details
+                                v-if="row.details"
+                                class="group mt-2"
+                                data-testid="dispensary-card-details"
+                            >
+                                <summary
+                                    class="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                                >
+                                    Details<ChevronDown
+                                        class="size-4 transition-transform group-open:rotate-180"
+                                        aria-hidden="true"
+                                    />
+                                </summary>
+                                <dl
+                                    class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px]"
+                                >
+                                    <dt class="text-muted-foreground">Visit</dt>
+                                    <dd>
+                                        {{
+                                            row.caseType === 'otc'
+                                                ? 'Medicine only (OTC)'
+                                                : 'Consultation'
+                                        }}
+                                    </dd>
+                                    <dt class="text-muted-foreground">
+                                        Allergies
+                                    </dt>
+                                    <dd
+                                        :class="
+                                            hasAllergy(row) &&
+                                            'inline-flex items-center gap-1.5 font-medium text-warning-strong'
+                                        "
+                                    >
+                                        <TriangleAlert
+                                            v-if="hasAllergy(row)"
+                                            class="size-4 shrink-0"
+                                            aria-hidden="true"
+                                        />{{ allergyText(row) }}
+                                    </dd>
+                                    <dt class="text-muted-foreground">Items</dt>
+                                    <dd>
+                                        {{
+                                            row.details.items
+                                                .map(itemText)
+                                                .join(' · ') || '—'
+                                        }}
+                                    </dd>
+                                </dl>
+                            </details>
+                            <div class="mt-3 flex flex-wrap gap-2">
+                                <ActionLink
+                                    :href="row.caseUrl"
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-11"
+                                    :aria-label="`Open case for ${row.patientName}, ${row.visitNumber}`"
+                                    >Open case</ActionLink
+                                >
+                                <Button
+                                    v-if="row.labelUrl"
+                                    as-child
+                                    variant="outline"
+                                    size="sm"
+                                    class="min-h-11"
+                                    ><a
+                                        :href="row.labelUrl"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        ><Printer
+                                            v-if="row.labelAction === 'reprint'"
+                                            class="size-4"
+                                            aria-hidden="true"
+                                        /><Eye
+                                            v-else
+                                            class="size-4"
+                                            aria-hidden="true"
+                                        />{{
+                                            row.labelAction === 'reprint'
+                                                ? 'Reprint labels'
+                                                : 'View labels'
+                                        }}<span class="sr-only">
+                                            (opens in a new tab)</span
+                                        ></a
+                                    ></Button
+                                >
+                            </div>
+                        </li>
+                    </ul>
+
+                    <CompactPagination
+                        :current-page="list.page"
+                        :last-page="list.lastPage"
+                        :total="list.total"
+                        @change="(page: number) => visit({ page })"
+                    />
+                </template>
             </div>
 
-            <ul
-                class="flex flex-col gap-3 md:hidden"
-                aria-label="Dispensary cases"
+            <aside
+                v-if="showPanel"
+                id="dispensary-helpful-info"
+                aria-label="Helpful information"
+                class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-2.5 lg:max-w-[320px]"
             >
-                <li
-                    v-for="row in list.rows"
-                    :key="row.publicId"
-                    class="rounded-xl border bg-card p-4 text-sm"
-                    data-testid="dispensary-list-card"
-                >
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <p class="font-medium text-foreground">
-                                <span class="mr-2 font-mono">{{
-                                    row.queueNumber ?? '—'
-                                }}</span
-                                >{{ row.patientName }}
-                            </p>
-                            <p class="font-mono text-xs text-muted-foreground">
-                                {{ row.patientNumber }} · {{ row.visitNumber }}
-                            </p>
-                        </div>
-                        <span
-                            class="inline-flex shrink-0 items-center gap-1.5 text-xs"
-                            :class="
-                                row.completedAt
-                                    ? 'text-muted-foreground'
-                                    : toneClass(tone(row))
-                            "
-                            ><span
-                                v-if="
-                                    !row.completedAt && tone(row) !== 'normal'
-                                "
-                                class="size-1.5 rounded-full bg-current"
-                                aria-hidden="true"
-                            ></span
-                            >{{ row.completedAt ?? waiting(row)
-                            }}<span
-                                v-if="
-                                    !row.completedAt &&
-                                    waitingToneDescription(tone(row))
-                                "
-                                class="sr-only"
-                            >
-                                ({{ waitingToneDescription(tone(row)) }})</span
-                            ></span
-                        >
-                    </div>
-                    <p class="mt-2 text-muted-foreground">
-                        {{ medicines(row.medicineCount) }} · {{ from(row) }}
-                    </p>
-                    <details
-                        v-if="row.details"
-                        class="group mt-2"
-                        data-testid="dispensary-card-details"
+                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
+                    <h2
+                        class="flex items-center justify-between text-[13.5px] font-semibold"
                     >
-                        <summary
-                            class="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                        About this tab
+                        <span
+                            class="text-xs font-medium text-muted-foreground"
+                            >{{
+                                tabs.find((t) => t.value === list.tab)?.label
+                            }}</span
                         >
-                            Details<ChevronDown
-                                class="size-4 transition-transform group-open:rotate-180"
-                                aria-hidden="true"
-                            />
-                        </summary>
-                        <dl
-                            class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-[13px]"
+                    </h2>
+                    <p class="mt-2 text-[12.5px] text-foreground/80">
+                        {{ aboutText }}
+                    </p>
+                </section>
+                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
+                    <h2 class="text-[13.5px] font-semibold">
+                        Today at a glance
+                    </h2>
+                    <dl class="mt-2 text-[13px]">
+                        <div
+                            v-for="item in tabs"
+                            :key="item.value"
+                            class="flex min-h-9 items-center justify-between border-t"
                         >
-                            <dt class="text-muted-foreground">Visit</dt>
-                            <dd>
-                                {{
-                                    row.caseType === 'otc'
-                                        ? 'Medicine only (OTC)'
-                                        : 'Consultation'
-                                }}
+                            <dt>{{ item.label }}</dt>
+                            <dd class="text-muted-foreground tabular-nums">
+                                {{ item.count }}
                             </dd>
-                            <dt class="text-muted-foreground">Allergies</dt>
-                            <dd
-                                :class="
-                                    hasAllergy(row) &&
-                                    'inline-flex items-center gap-1.5 font-medium text-warning-strong'
-                                "
-                            >
-                                <TriangleAlert
-                                    v-if="hasAllergy(row)"
-                                    class="size-4 shrink-0"
-                                    aria-hidden="true"
-                                />{{ allergyText(row) }}
-                            </dd>
-                            <dt class="text-muted-foreground">Items</dt>
-                            <dd>
-                                {{
-                                    row.details.items
-                                        .map(itemText)
-                                        .join(' · ') || '—'
-                                }}
-                            </dd>
-                        </dl>
-                    </details>
-                    <div class="mt-3 flex flex-wrap gap-2">
-                        <ActionLink
-                            :href="row.caseUrl"
-                            variant="outline"
-                            size="sm"
-                            class="min-h-11"
-                            :aria-label="`Open case for ${row.patientName}, ${row.visitNumber}`"
-                            >Open case</ActionLink
-                        >
-                        <Button
-                            v-if="row.labelUrl"
-                            as-child
-                            variant="outline"
-                            size="sm"
-                            class="min-h-11"
-                            ><a
-                                :href="row.labelUrl"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                ><Printer
-                                    v-if="row.labelAction === 'reprint'"
-                                    class="size-4"
-                                    aria-hidden="true"
-                                /><Eye
-                                    v-else
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />{{
-                                    row.labelAction === 'reprint'
-                                        ? 'Reprint labels'
-                                        : 'View labels'
-                                }}<span class="sr-only">
-                                    (opens in a new tab)</span
-                                ></a
-                            ></Button
-                        >
-                    </div>
-                </li>
-            </ul>
-
-            <CompactPagination
-                :current-page="list.page"
-                :last-page="list.lastPage"
-                :total="list.total"
-                @change="(page: number) => visit({ page })"
-            />
-        </template>
+                        </div>
+                    </dl>
+                </section>
+                <section class="rounded-[14px] bg-card px-4 py-3 shadow-card">
+                    <h2 class="text-[13.5px] font-semibold">Good to know</h2>
+                    <p class="mt-2 text-[12.5px] text-muted-foreground">
+                        Open a case to prepare the lines, check allergies and
+                        print labels. Labels print from the saved lines only.
+                    </p>
+                </section>
+            </aside>
+        </div>
     </main>
 </template>

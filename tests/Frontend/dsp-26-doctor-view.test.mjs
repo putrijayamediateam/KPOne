@@ -63,11 +63,11 @@ test('DSP-26: the case page removes the actions card and CA instructions for a v
 test('DSP-26: the CA\u2019s header is unchanged and the viewer gets its own', () => {
     assert.match(
         show,
-        /<PageHeader v-if="dispensary\.viewOnly" class="mb-4 border-b pb-3" title="Dispensary" description="The medicine the CA prepared for this visit\."/,
+        /<PageHeader v-if="dispensary\.viewOnly" class="mb-4 border-b pb-3" title="Dispensing" description="The medicine the CA prepared for this visit\."/,
     );
     assert.match(
         show,
-        /<PageHeader v-else class="mb-4 border-b pb-3" title="Dispensary" description="Check each line, save it, then complete\."/,
+        /<PageHeader v-else class="mb-4 border-b pb-3" title="Dispensing" description="Check each line, save it, then complete\."/,
     );
 });
 

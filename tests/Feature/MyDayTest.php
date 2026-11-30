@@ -38,7 +38,7 @@ final class MyDayTest extends VisitTestCase
     {
         $director = $this->actor('director');
         $links = array_column(app(AccountMenuLinks::class)->for($director)['links'], 'href');
-        $this->assertSame(['/my-day', '/dashboard'], array_slice($links, 0, 2));
+        $this->assertSame(['/my-day', '/approvals'], array_slice($links, 0, 2)); // RACI pass 2: Clinic Management replaces the Main menu link when the account has its destinations
         $tv = $this->actor('queue_display');
         $this->assertNotContains('/my-day', array_column(app(AccountMenuLinks::class)->for($tv)['links'], 'href'));
     }

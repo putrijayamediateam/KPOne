@@ -53,7 +53,11 @@ const warning =
                         >
                             <svg
                                 viewBox="0 0 32 32"
-                                class="size-8"
+                                :class="
+                                    compact
+                                        ? 'size-6 opacity-75 transition-opacity hover:opacity-100'
+                                        : 'size-8'
+                                "
                                 aria-hidden="true"
                                 focusable="false"
                             >

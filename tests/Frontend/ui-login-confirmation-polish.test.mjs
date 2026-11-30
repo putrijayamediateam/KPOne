@@ -213,7 +213,11 @@ test('Login split layout mounts one responsive form region with restrained KPOne
     assert.match(root.props.class, /min-h-svh/);
     assert.match(root.props.class, /lg:grid-cols/);
     assert.equal(descendants(mounted.root, 'main').length, 1);
-    assert.match(output, /Clear, connected clinic operations/);
+    // Demo port: the brand panel headline follows the demo.
+    assert.match(
+        output,
+        /Klinik Putrijaya&#39;s workspace|Klinik Putrijaya's workspace/,
+    );
     assert.match(output, /Welcome to KPOne/);
 });
 

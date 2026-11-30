@@ -556,7 +556,7 @@ const toggleDescription = computed(() => {
     <PageFrame width="wide">
         <PageHeader
             title="Catalogue"
-            description="Create and manage the organisation Medicine Catalogue."
+            description="Create and manage the organisation Medicine catalogue."
         >
             <template #actions>
                 <CatalogueAddMenu current="medicine" @add="openCreate" />
@@ -570,28 +570,28 @@ const toggleDescription = computed(() => {
             data-testid="medicine-strip"
         >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-3 text-sm text-white"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.all
                 }}</span
                 >medicines</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.active
                 }}</span
                 >active</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.inactive
                 }}</span
                 >inactive</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.controlled
                 }}</span
@@ -639,7 +639,7 @@ const toggleDescription = computed(() => {
 
                 <section
                     class="grid gap-3 lg:hidden"
-                    aria-label="Medicine Catalogue"
+                    aria-label="Medicine catalogue"
                 >
                     <EmptyState
                         v-if="medicines.data.length === 0"
@@ -649,7 +649,7 @@ const toggleDescription = computed(() => {
                     <article
                         v-for="row in medicines.data"
                         :key="row.publicId"
-                        class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
+                        class="grid min-w-0 gap-3 rounded-[14px] bg-card p-4 shadow-card"
                         data-testid="medicine-card"
                     >
                         <div
@@ -819,7 +819,7 @@ const toggleDescription = computed(() => {
 
                 <div class="hidden min-w-0 lg:block">
                     <OperationalTable
-                        label="Medicine Catalogue"
+                        label="Medicine catalogue"
                         variant="catalogue"
                         :columns="setup.canManagePrices ? 8 : 7"
                         min-width="640px"
@@ -828,8 +828,8 @@ const toggleDescription = computed(() => {
                     >
                         <template #head>
                             <tr>
-                                <th class="min-w-32">Code</th>
-                                <th class="min-w-56">Name</th>
+                                <th class="min-w-28">Code</th>
+                                <th class="min-w-40">Name</th>
                                 <th class="max-2xl:hidden">Strength</th>
                                 <th class="max-2xl:hidden">Dosage form</th>
                                 <th class="max-2xl:hidden">Order unit</th>
@@ -1045,9 +1045,11 @@ const toggleDescription = computed(() => {
                 data-testid="medicine-panel"
             >
                 <section
-                    class="grid gap-4 rounded-xl border bg-card p-4 shadow-card"
+                    class="grid gap-4 rounded-[14px] bg-card p-4 shadow-card"
                 >
-                    <div>
+                    <div
+                        class="-mx-4 -mt-4 rounded-t-[14px] bg-gradient-to-br from-[#007aff] to-[#0a84ff] p-4 text-white [&_p]:text-white/90"
+                    >
                         <p class="text-xs text-muted-foreground">Selected</p>
                         <h2 class="text-lg font-semibold break-words">
                             {{ selected.displayName }}
@@ -1171,7 +1173,7 @@ const toggleDescription = computed(() => {
                     <DialogDescription>
                         {{
                             editing
-                                ? 'Update this Medicine Catalogue entry.'
+                                ? 'Update this Medicine catalogue entry.'
                                 : 'Complete the sections below on this page. Inventory, prices and opening stock are linked to this medicine when you save.'
                         }}
                     </DialogDescription>

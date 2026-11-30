@@ -268,6 +268,29 @@ const publish = (charge: ChargeRow) => {
     );
 };
 
+// Demo layout (wide screens): a selected charge drives the side panel; the price books list on the left sets its book.
+const selectedChargeId = ref<string | null>(props.charges[0]?.publicId ?? null);
+const selectedCharge = computed(
+    () =>
+        props.charges.find((c) => c.publicId === selectedChargeId.value) ??
+        props.charges[0] ??
+        null,
+);
+const bookScope = (book: PriceBookRow) =>
+    book.isPanel
+        ? book.branchId === null
+            ? 'All Panels'
+            : 'One Panel'
+        : book.branchId === null
+          ? 'All branches'
+          : 'Branch book';
+const pickBook = (book: PriceBookRow) => {
+    if (book.isPanel || !book.isActive || !selectedCharge.value) {
+        return;
+    }
+
+    publishForm(selectedCharge.value).priceBook = book.publicId;
+};
 const typeLabel = (type: ChargeRow['type']) =>
     chargeTypeOptions.find((option) => option.value === type)?.label ?? type;
 const priceText = (charge: ChargeRow) =>
@@ -302,12 +325,12 @@ const toggleCharge = (charge: ChargeRow) => {
             <template #description>
                 Manage charge definitions, price books and published prices.
                 Current price is the Self-pay price. Panel prices are changed by
-                proposal. A Panel Officer proposes them in Clinic management,
+                proposal. A Panel Officer proposes them in Clinic Management,
                 Panel price changes.
             </template>
             <template #actions>
                 <Button variant="outline" size="sm" as-child>
-                    <Link href="/pricing/price-check">Check price list</Link>
+                    <Link href="/pricing/price-check">Price Check</Link>
                 </Button>
             </template>
         </PageHeader>
@@ -318,21 +341,21 @@ const toggleCharge = (charge: ChargeRow) => {
             data-testid="pricing-strip"
         >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-3 text-sm text-white"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     charges.length
                 }}</span
                 >charges</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     charges.filter((charge) => charge.isActive).length
                 }}</span
                 >active</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     charges.filter((charge) => charge.currentPrice === null)
                         .length
@@ -340,7 +363,7 @@ const toggleCharge = (charge: ChargeRow) => {
                 >without a current price</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     priceBooks.length
                 }}</span
@@ -349,8 +372,57 @@ const toggleCharge = (charge: ChargeRow) => {
         </section>
 
         <div
-            class="grid min-w-0 gap-4 min-[1800px]:grid-cols-[minmax(0,1fr)_340px] min-[1800px]:items-start"
+            class="grid min-w-0 gap-4 xl:grid-cols-[260px_minmax(0,1fr)_340px] xl:items-start"
         >
+            <aside
+                class="hidden min-w-0 flex-col gap-2 rounded-[14px] bg-card p-3 shadow-card xl:flex"
+                aria-label="Price books"
+                data-testid="price-books"
+            >
+                <div class="flex items-center justify-between px-2 pt-1">
+                    <h2 class="text-[17px] font-semibold">Price books</h2>
+                    <span
+                        class="text-[12.5px] text-muted-foreground tabular-nums"
+                        >{{ priceBooks.length }}</span
+                    >
+                </div>
+                <p class="px-2 text-[12.5px] text-muted-foreground">
+                    Billing uses the branch book first, then the organisation
+                    book.
+                </p>
+                <ul class="flex flex-col gap-1">
+                    <li v-for="book in priceBooks" :key="book.publicId">
+                        <button
+                            type="button"
+                            class="flex min-h-12 w-full items-center gap-2 rounded-[12px] px-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-ring"
+                            :class="
+                                selectedCharge &&
+                                publishForm(selectedCharge).priceBook ===
+                                    book.publicId
+                                    ? 'bg-info-wash'
+                                    : 'hover:bg-accent'
+                            "
+                            :disabled="book.isPanel || !book.isActive"
+                            @click="pickBook(book)"
+                        >
+                            <span class="min-w-0 flex-1">
+                                <span
+                                    class="block text-sm font-medium break-words"
+                                    >{{ book.name }}</span
+                                >
+                                <span
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >{{ bookScope(book) }}</span
+                                >
+                            </span>
+                            <StatusBadge
+                                :status="book.isActive ? 'active' : 'inactive'"
+                                :tone="book.isActive ? 'success' : 'neutral'"
+                            />
+                        </button>
+                    </li>
+                </ul>
+            </aside>
             <div class="grid min-w-0 gap-4">
                 <section
                     class="grid gap-3 md:hidden"
@@ -365,7 +437,7 @@ const toggleCharge = (charge: ChargeRow) => {
                     <article
                         v-for="charge in charges"
                         :key="charge.publicId"
-                        class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
+                        class="grid min-w-0 gap-3 rounded-[14px] bg-card p-4 shadow-card"
                         data-testid="charge-card"
                     >
                         <div
@@ -527,7 +599,7 @@ const toggleCharge = (charge: ChargeRow) => {
                 <div class="hidden min-w-0 md:block">
                     <OperationalTable
                         label="Charge definitions"
-                        class="[&_td]:align-top"
+                        class="xl:[&_table]:min-w-0! [&_td]:align-top"
                         :columns="canPublish ? 5 : 4"
                         :empty="charges.length === 0"
                         empty-message="No charge definitions yet. Create one with the New charge definition form to start pricing."
@@ -535,9 +607,11 @@ const toggleCharge = (charge: ChargeRow) => {
                         <template #head>
                             <tr>
                                 <th>Charge</th>
-                                <th>Type</th>
+                                <th class="xl:hidden">Type</th>
                                 <th class="text-right">Current price</th>
-                                <th v-if="canPublish">Publish price</th>
+                                <th v-if="canPublish" class="xl:hidden">
+                                    Publish price
+                                </th>
                                 <th class="text-right">Status</th>
                             </tr>
                         </template>
@@ -545,16 +619,27 @@ const toggleCharge = (charge: ChargeRow) => {
                             <tr
                                 v-for="charge in charges"
                                 :key="charge.publicId"
+                                :class="
+                                    selectedCharge?.publicId === charge.publicId
+                                        ? 'xl:bg-info-wash'
+                                        : ''
+                                "
+                                @click="selectedChargeId = charge.publicId"
                             >
                                 <td>
                                     <div class="font-medium">
                                         {{ charge.displayName }}
                                     </div>
                                     <div class="text-xs text-muted-foreground">
-                                        {{ charge.code }}
+                                        {{ charge.code
+                                        }}<span class="hidden xl:inline">
+                                            · {{ typeLabel(charge.type) }}</span
+                                        >
                                     </div>
                                 </td>
-                                <td>{{ typeLabel(charge.type) }}</td>
+                                <td class="xl:hidden">
+                                    {{ typeLabel(charge.type) }}
+                                </td>
                                 <td class="text-right tabular-nums">
                                     <span class="whitespace-nowrap">{{
                                         priceText(charge)
@@ -573,7 +658,7 @@ const toggleCharge = (charge: ChargeRow) => {
                                         >{{ scheduledText(charge) }}</span
                                     >
                                 </td>
-                                <td v-if="canPublish">
+                                <td v-if="canPublish" class="xl:hidden">
                                     <div class="flex flex-wrap items-end gap-2">
                                         <div class="grid min-w-48 flex-1 gap-1">
                                             <Label
@@ -671,6 +756,7 @@ const toggleCharge = (charge: ChargeRow) => {
                                             size="sm"
                                             variant="ghost"
                                             as-child
+                                            class="xl:hidden!"
                                             data-action="price-history"
                                         >
                                             <Link
@@ -699,6 +785,15 @@ const toggleCharge = (charge: ChargeRow) => {
                                                 class="w-48"
                                             >
                                                 <DropdownMenuItem
+                                                    as-child
+                                                    class="hidden xl:flex"
+                                                >
+                                                    <Link
+                                                        :href="`/pricing/charges/${charge.publicId}/history`"
+                                                        >Price history</Link
+                                                    >
+                                                </DropdownMenuItem>
+                                                <DropdownMenuItem
                                                     @select="
                                                         toggleCharge(charge)
                                                     "
@@ -718,10 +813,100 @@ const toggleCharge = (charge: ChargeRow) => {
                 </div>
             </div>
             <aside
-                class="order-first grid min-w-0 gap-4 min-[1800px]:sticky min-[1800px]:top-4 min-[1800px]:order-none min-[1800px]:grid-cols-1 md:grid-cols-2"
+                v-if="selectedCharge && canPublish"
+                class="hidden min-w-0 overflow-hidden rounded-[14px] bg-card shadow-card xl:block"
+                aria-label="Publish a price"
+                data-testid="publish-panel"
+            >
+                <div
+                    class="bg-gradient-to-br from-[#007aff] to-[#0a84ff] p-4 text-white"
+                >
+                    <p class="text-[12.5px] opacity-90">Publish a price</p>
+                    <h2 class="text-[19px] font-semibold break-words">
+                        {{ selectedCharge.displayName }}
+                    </h2>
+                    <p class="text-[12.5px] opacity-90">
+                        Now {{ priceText(selectedCharge)
+                        }}<template v-if="selectedCharge.currentPrice">
+                            · version
+                            {{ selectedCharge.currentPrice.version }}</template
+                        >
+                    </p>
+                </div>
+                <div class="grid gap-3 p-4">
+                    <div class="grid gap-1">
+                        <Label :for="`p-book-${selectedCharge.publicId}`"
+                            >Price book *</Label
+                        >
+                        <OperationalSelect
+                            :id="`p-book-${selectedCharge.publicId}`"
+                            v-model="publishForm(selectedCharge).priceBook"
+                            :label="`Price book for ${selectedCharge.displayName}`"
+                            :options="bookOptions()"
+                            trigger-class="h-auto min-h-9 py-1.5 data-[size=default]:h-auto text-left whitespace-normal"
+                            :content-avoid-collisions="false"
+                        />
+                    </div>
+                    <div class="grid gap-1">
+                        <Label :for="`p-amount-${selectedCharge.publicId}`"
+                            >Amount (RM) *</Label
+                        >
+                        <Input
+                            :id="`p-amount-${selectedCharge.publicId}`"
+                            v-model="publishForm(selectedCharge).amount"
+                            :aria-label="`Amount (RM) for ${selectedCharge.displayName}`"
+                            aria-required="true"
+                            :aria-invalid="
+                                !!publishForm(selectedCharge).error || undefined
+                            "
+                            inputmode="decimal"
+                            placeholder="e.g. 25.00"
+                        />
+                    </div>
+                    <p
+                        v-if="publishForm(selectedCharge).error"
+                        :id="`p-amount-error-${selectedCharge.publicId}`"
+                        class="text-xs text-destructive"
+                        role="alert"
+                    >
+                        {{ publishForm(selectedCharge).error }}
+                    </p>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Published prices are never changed. A new version starts
+                        from now; the old one stays in the history. Visits
+                        already billed keep their price.
+                    </p>
+                    <Button
+                        class="w-full"
+                        :disabled="
+                            publishForm(selectedCharge).busy ||
+                            unchanged(selectedCharge)
+                        "
+                        :title="
+                            unchanged(selectedCharge)
+                                ? 'Same as the current price'
+                                : undefined
+                        "
+                        @click="askPublish(selectedCharge)"
+                    >
+                        {{
+                            publishForm(selectedCharge).busy
+                                ? 'Publishing…'
+                                : 'Publish price'
+                        }}
+                    </Button>
+                    <Link
+                        :href="`/pricing/charges/${selectedCharge.publicId}/history`"
+                        class="text-[13px] font-medium text-primary"
+                        >Open full price history ›</Link
+                    >
+                </div>
+            </aside>
+            <aside
+                class="order-first grid min-w-0 gap-4 md:grid-cols-2 xl:order-none xl:col-span-3"
                 aria-label="New price book and charge definition"
             >
-                <div class="min-w-0 rounded-xl border bg-card p-4">
+                <div class="min-w-0 rounded-[14px] bg-card p-4 shadow-card">
                     <h2 class="text-sm font-semibold">New price book</h2>
                     <form class="mt-3 grid gap-3" @submit.prevent="submitBook">
                         <div class="grid gap-2">
@@ -769,7 +954,7 @@ const toggleCharge = (charge: ChargeRow) => {
                     </form>
                 </div>
 
-                <div class="min-w-0 rounded-xl border bg-card p-4">
+                <div class="min-w-0 rounded-[14px] bg-card p-4 shadow-card">
                     <h2 class="text-sm font-semibold">New charge definition</h2>
                     <form
                         class="mt-3 grid gap-3"
@@ -869,6 +1054,7 @@ const toggleCharge = (charge: ChargeRow) => {
                         <Button
                             type="submit"
                             size="sm"
+                            variant="outline"
                             class="justify-self-start"
                             :disabled="chargeForm.processing"
                             >Create charge definition</Button

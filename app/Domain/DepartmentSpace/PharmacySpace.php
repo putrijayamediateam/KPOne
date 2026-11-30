@@ -95,6 +95,8 @@ final class PharmacySpace
             'total' => (int) $board['total'],
             'limit' => self::LIST_LIMIT,
             'seeAllHref' => route('dispensary.index', absolute: false),
+            // CL3 CA home: cases already being prepared, among the rows read above (the Dispensary list's own status).
+            'inProgress' => count(array_filter($data, fn (array $r): bool => ($r['dispensaryStatus'] ?? null) === 'dispensing')),
             'rows' => array_map(fn (array $r): array => [
                 'visitNumber' => $r['visitNumber'],
                 'queueNumber' => $numbers[$r['visitNumber']] ?? null,

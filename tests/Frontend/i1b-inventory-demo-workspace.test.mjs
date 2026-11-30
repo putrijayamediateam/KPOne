@@ -36,13 +36,13 @@ test('Inventory is an executable permission-backed navigation destination', () =
     );
     assert.deepEqual(
         [...groups[0].destinations.map((item) => item.label)],
-        ['Inventory'],
+        ['Procurement & Inventory'],
     );
     assert.equal(groups[0].destinations[0].href, '/inventory');
     assert.ok(
         navigation
             .headerDestinations(capabilities, 'clinic')
-            .some((item) => item.label === 'Inventory'),
+            .some((item) => item.label === 'Procurement & Inventory'),
     );
 });
 
@@ -65,8 +65,8 @@ test('Inventory workspace exposes three read-only operational views and filters'
         'Purchase Receipt',
         'Transfer Dispatch',
         'Transfer Receipt',
-        'Stocktake Gain',
-        'Stocktake Loss',
+        'Stock Count Gain',
+        'Stock Count Loss',
         'Adjustment In',
         'Adjustment Out',
     ]) {
@@ -77,7 +77,8 @@ test('Inventory workspace exposes three read-only operational views and filters'
     assert.match(page, /All branch locations/);
     assert.match(page, /No inventory records/);
     assert.match(page, /<CompactPagination/);
-    assert.match(page, /min-width="1040px"/);
+    // Owner rule 30 Nov: no table scrolls sideways at 1366 px, so the table fits its column (no fixed minimum width).
+    assert.match(page, /min-width="0px"/);
     assert.match(page, /Movement records\s+are read-only/);
 });
 

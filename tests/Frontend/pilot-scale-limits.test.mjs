@@ -133,7 +133,7 @@ test('picker components invalidate stale requests on branch/SKU changes and exis
     }
 });
 
-test('picker search stays above a downward list so mobile results cannot cover the Search button', () => {
+test('the picker is one search-as-you-type combobox: ARIA roles, keyboard, debounce, the 25 limit and its note', () => {
     const component = readFileSync(
         new URL(
             '../../resources/js/components/inventory/InventorySearchSelect.vue',
@@ -142,24 +142,33 @@ test('picker search stays above a downward list so mobile results cannot cover t
         'utf8',
     );
     const template = component.slice(component.indexOf('<template>'));
-    assert.ok(
-        template.indexOf('<Button') < template.indexOf('<OperationalSelect'),
-    );
-    assert.ok(
-        template.indexOf('Up to 25 matches. Search to find more.') <
-            template.indexOf('<OperationalSelect'),
-    );
-    assert.match(template, /:content-avoid-collisions="false"/);
-    const select = readFileSync(
-        new URL(
-            '../../resources/js/components/ui/select/OperationalSelect.vue',
-            import.meta.url,
-        ),
-        'utf8',
-    );
-    assert.match(select, /contentAvoidCollisions: true/);
+    // No Search button and no second select: one box, a list under it.
+    assert.doesNotMatch(template, /<Button|<OperationalSelect/);
+    assert.match(template, /role="combobox"/);
+    assert.match(template, /:aria-expanded="open"/);
+    assert.match(template, /:aria-controls="listId"/);
+    assert.match(template, /:aria-activedescendant=/);
+    assert.match(template, /role="listbox"/);
+    assert.match(template, /role="option"/);
+    assert.match(template, /@keydown\.down\.prevent="move\(1\)"/);
+    assert.match(template, /@keydown\.up\.prevent="move\(-1\)"/);
+    assert.match(template, /@keydown\.enter\.prevent="onEnter"/);
+    assert.match(template, /@keydown\.esc="close\(\)"/);
+    assert.ok(template.indexOf('<Input') < template.indexOf('role="listbox"'));
+    assert.match(template, /Showing 25 of many: keep typing to narrow/);
+    // Requests wait for a pause in typing, use the one picker URL, and stale answers are dropped.
+    assert.match(component, /const DEBOUNCE_MS = 300/);
     assert.match(
-        select,
-        /<SelectContent[\s\S]*?:avoid-collisions="contentAvoidCollisions"/,
+        component,
+        /setTimeout\(\(\) => void search\(\), DEBOUNCE_MS\)/,
     );
+    assert.match(component, /const PICKER_LIMIT = 25/);
+    assert.match(component, /inventoryPickerUrl\(/);
+    assert.match(component, /request !== sequence/);
+    // A persistent visible label names the box (a page that prints its own turns showLabel off); a row that cannot be picked
+    // says why in a word, and the chosen row carries a tick.
+    assert.match(template, /<label\s+v-if="showLabel"\s+:for="inputId"/);
+    assert.match(component, /'Inactive'/);
+    assert.match(component, /'Not available'/);
+    assert.match(template, />✓</);
 });

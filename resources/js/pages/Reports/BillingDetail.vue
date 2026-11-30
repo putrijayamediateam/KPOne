@@ -67,8 +67,8 @@ defineOptions({
     layout: {
         wide: true,
         breadcrumbs: [
-            { title: 'Clinic management', href: '/clinic-management' },
-            { title: 'Billing Detail', href: '/reports/billing-detail' },
+            { title: 'Clinic Management', href: '/clinic-management' },
+            { title: 'Invoice Detail Report', href: '/reports/billing-detail' },
         ],
     },
 });
@@ -256,14 +256,14 @@ function applyTime() {
 }
 </script>
 <template>
-    <Head title="Billing Detail" />
+    <Head title="Invoice Detail Report" />
     <div class="kp-page-report flex min-w-0 flex-1 flex-col">
         <header
             class="flex items-center gap-3 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
         >
             <div class="text-[13px] text-muted-foreground">Reports</div>
             <span aria-hidden="true" class="text-muted-foreground/60">/</span>
-            <div class="text-[13px] font-semibold">Billing Detail</div>
+            <div class="text-[13px] font-semibold">Invoice Detail Report</div>
             <span class="ml-auto text-[12.5px] text-muted-foreground">{{
                 `${branch.name} · ${branch.timezone} · MYR`
             }}</span>
@@ -443,7 +443,7 @@ function applyTime() {
                             <h2
                                 class="text-lg font-semibold tracking-[-0.015em]"
                             >
-                                Billing Detail
+                                Invoice Detail Report
                             </h2>
                             <Button
                                 v-if="canExport"
@@ -547,7 +547,7 @@ function applyTime() {
                             <div
                                 class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
                                 tabindex="0"
-                                aria-label="Billing Detail table"
+                                aria-label="Invoice Detail Report table"
                             >
                                 <table
                                     class="w-full min-w-[1000px] text-left text-sm"

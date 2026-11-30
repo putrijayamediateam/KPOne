@@ -7,7 +7,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Visit\VisitTestCase;
 
 /**
- * Clean Look shell: the rail's areas and panels come from the permission-filtered Clinic management rows, so a link shows only for
+ * Clean Look shell: the rail's areas and panels come from the permission-filtered Clinic Management rows, so a link shows only for
  * someone who may open its page, and an area with no visible link is left out. Today is always first.
  */
 class ShellMenuTest extends VisitTestCase

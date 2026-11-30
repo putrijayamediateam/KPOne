@@ -49,7 +49,10 @@ const {
             class="text-sm underline underline-offset-4 max-lg:py-2"
             >Back to discipline</Link
         >
-        <PageHeader eyebrow="KPOne HR · Discipline" :title="props.case.person">
+        <PageHeader
+            eyebrow="Human Capital · Discipline"
+            :title="props.case.person"
+        >
             <template #title-extra>
                 <StatusBadge
                     :status="props.case.status"

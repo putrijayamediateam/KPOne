@@ -63,7 +63,7 @@ import OtcAllergyRecordForm from '@/pages/Dispensary/Partials/OtcAllergyRecordFo
 import type { DispensarySupervisorCheck } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Dispensary', href: '/registration' }] },
+    layout: { breadcrumbs: [{ title: 'Dispensing', href: '/registration' }] },
 });
 
 type AllergyMatch = { publicId: string; allergen: string };
@@ -1512,7 +1512,7 @@ const exceptionStatusLabels: Record<string, string> = {
 </script>
 
 <template>
-    <Head title="Dispensary" />
+    <Head title="Dispensing" />
     <main
         class="mx-auto w-full max-w-[1500px] px-4 py-5 text-sm lg:px-6 lg:py-6 max-lg:[&_[data-slot=button]]:min-h-11 lg:[&_[data-slot=button]]:min-h-9 max-lg:[&_[data-slot=select-trigger]]:min-h-11 lg:[&_[data-slot=select-trigger]]:min-h-9 max-lg:[&_input:not([type=radio]):not([type=checkbox])]:min-h-11 max-lg:[&_select]:min-h-11 max-lg:[&_textarea]:min-h-11"
     >
@@ -1534,7 +1534,7 @@ const exceptionStatusLabels: Record<string, string> = {
         <PageHeader
             v-if="dispensary.viewOnly"
             class="mb-4 border-b pb-3"
-            title="Dispensary"
+            title="Dispensing"
             description="The medicine the CA prepared for this visit."
         >
             <template
@@ -1557,7 +1557,7 @@ const exceptionStatusLabels: Record<string, string> = {
         <PageHeader
             v-else
             class="mb-4 border-b pb-3"
-            title="Dispensary"
+            title="Dispensing"
             description="Check each line, save it, then complete."
         >
             <template #title-extra>
@@ -1895,15 +1895,46 @@ const exceptionStatusLabels: Record<string, string> = {
                 </div>
                 <div
                     v-else
-                    class="rounded-xl border p-4 text-sm"
+                    class="flex flex-col gap-2 rounded-[14px] p-4 text-sm"
                     :class="
-                        dispensary.allergySafety.isCurrent &&
-                        !dispensary.allergySafety.allergies.length
-                            ? 'border-success/25 bg-success-wash'
-                            : 'border-warning/25 bg-warning-wash'
+                        dispensary.allergySafety.allergies.length
+                            ? 'bg-muted text-destructive ring-1 ring-card ring-inset'
+                            : dispensary.allergySafety.isCurrent
+                              ? 'border border-success/25 bg-success-wash'
+                              : 'border border-warning/25 bg-warning-wash'
                     "
                     data-testid="dispensary-allergies"
                 >
+                    <!-- CL3 (demo PharmacyCase): the red card is only for a patient with an actual allergy. -->
+                    <h2
+                        class="text-[17px] font-semibold tracking-[-0.01em]"
+                        :class="
+                            dispensary.allergySafety.allergies.length
+                                ? 'text-destructive'
+                                : 'text-foreground'
+                        "
+                    >
+                        Allergies
+                    </h2>
+                    <ul
+                        v-if="dispensary.allergySafety.allergies.length"
+                        class="flex flex-col gap-2"
+                    >
+                        <li
+                            v-for="(allergy, index) in dispensary.allergySafety
+                                .allergies"
+                            :key="index"
+                            class="flex flex-col rounded-xl bg-card/70 px-2.5 py-2"
+                        >
+                            <strong>{{ allergy.allergen }}</strong>
+                            <span v-if="allergy.reaction" class="text-[12.5px]">
+                                {{ allergy.reaction }}</span
+                            >
+                            <span v-if="allergy.severity" class="text-[12.5px]">
+                                ({{ allergy.severity }})</span
+                            >
+                        </li>
+                    </ul>
                     <div class="flex items-center justify-between gap-3">
                         <span class="flex items-center gap-2"
                             ><TriangleAlert
@@ -1911,7 +1942,12 @@ const exceptionStatusLabels: Record<string, string> = {
                                     !dispensary.allergySafety.isCurrent ||
                                     dispensary.allergySafety.allergies.length
                                 "
-                                class="size-4 shrink-0 text-warning-strong"
+                                class="size-4 shrink-0"
+                                :class="
+                                    dispensary.allergySafety.allergies.length
+                                        ? 'text-destructive'
+                                        : 'text-warning-strong'
+                                "
                                 aria-hidden="true"
                             /><CheckCircle2
                                 v-else
@@ -1931,24 +1967,6 @@ const exceptionStatusLabels: Record<string, string> = {
                                 : 'Return to doctor required'
                         }}</span>
                     </div>
-                    <ul
-                        v-if="dispensary.allergySafety.allergies.length"
-                        class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs"
-                    >
-                        <li
-                            v-for="(allergy, index) in dispensary.allergySafety
-                                .allergies"
-                            :key="index"
-                        >
-                            <strong>{{ allergy.allergen }}</strong>
-                            <span v-if="allergy.reaction">
-                                — {{ allergy.reaction }}</span
-                            >
-                            <span v-if="allergy.severity">
-                                ({{ allergy.severity }})</span
-                            >
-                        </li>
-                    </ul>
                 </div>
             </aside>
             <div
@@ -3262,10 +3280,10 @@ const exceptionStatusLabels: Record<string, string> = {
                     class="rounded-xl border bg-card p-4 text-sm"
                     data-testid="dispensary-summary"
                 >
-                    <h2 class="mb-3 text-[15px] font-semibold">
-                        This dispensary
-                    </h2>
-                    <dl class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+                    <h2 class="mb-3 text-[15px] font-semibold">Summary</h2>
+                    <dl
+                        class="grid grid-cols-[1fr_auto] [&>dd]:flex [&>dd]:min-h-9 [&>dd]:items-center [&>dd]:justify-end [&>dd]:border-t [&>dd]:font-medium [&>dd]:tabular-nums [&>dt]:flex [&>dt]:min-h-9 [&>dt]:items-center [&>dt]:border-t [&>dt]:pr-3"
+                    >
                         <dt class="text-muted-foreground">Medicines</dt>
                         <dd>{{ visibleItems.length }}</dd>
                         <template v-if="!isOtc">
@@ -3299,7 +3317,9 @@ const exceptionStatusLabels: Record<string, string> = {
                     "
                 >
                     <!-- CL3 (Hakim): with Start and Complete below it, the card hides when it has nothing to offer. -->
-                    <h2 class="text-[15px] font-semibold">Actions</h2>
+                    <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
+                        Patient
+                    </h2>
                     <!-- CL3 (demo PharmacyCase): the latest call of this patient to the dispensary on the TV. -->
                     <p
                         v-if="dispensary.facts?.lastCall"
@@ -3350,6 +3370,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         v-else-if="dispensary.tvCall?.canCall"
                         variant="outline"
                         size="sm"
+                        class="rounded-full border-0 bg-muted hover:bg-muted/70"
                         :disabled="
                             busy ||
                             (dispensary.tvCall.rooms.length > 1 &&
@@ -3370,6 +3391,7 @@ const exceptionStatusLabels: Record<string, string> = {
                     <Button
                         v-if="dispensary.can.return"
                         variant="outline"
+                        class="rounded-full border-0 bg-muted hover:bg-muted/70"
                         :disabled="busy"
                         @click="caseAction('return-to-doctor')"
                         ><RotateCcw class="size-4" />Return to Doctor</Button
@@ -3392,7 +3414,7 @@ const exceptionStatusLabels: Record<string, string> = {
                     >
                     <Button
                         v-if="dispensary.can.complete"
-                        class="w-full"
+                        class="min-h-[52px] w-full rounded-full text-[15px] font-semibold"
                         :variant="confirming ? 'outline' : 'default'"
                         :disabled="
                             busy ||

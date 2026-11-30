@@ -23,7 +23,9 @@ html,body{margin:0;background:#eee;color:#18181b;font:11pt/1.35 Arial,sans-serif
         {{ \App\Domain\Clinical\Documents\LetterheadContactLine::format($snapshot['letterhead']['details']) }}</div>
     </header>
     <h1>{{ $snapshot['title'] }}</h1>
+    @unless($snapshot['productionApproved'] ?? false)
     <div class="ref-draft">DRAFT WORDING — awaiting doctor approval / DRAF — menunggu kelulusan doktor</div>
+    @endunless
     <div class="ref-identity"><strong>{{ $snapshot['patient']['name'] }}</strong> · {{ $snapshot['patient']['number'] }}
 <br>
         {{ $snapshot['number'] }} · Visit / Lawatan: {{ $snapshot['visit'] }}<br>
@@ -32,7 +34,7 @@ html,body{margin:0;background:#eee;color:#18181b;font:11pt/1.35 Arial,sans-serif
     </div>
     <div class="ref-lines">@foreach($lines as $line)<div class="ref-line {{ $line['heading'] ? 'heading' : '' }}">{{ $line['text'] }}</div>@endforeach</div>
     @if($loop->last)
-    <div class="ref-sign">________________________________<br>{{ $snapshot['doctor']['name'] }} · MMC {{ $snapshot['doctor']['mmc'] }}<br>Wet signature / Tandatangan basah</div>
+    <div class="ref-sign">________________________________<br>{{ $snapshot['doctor']['name'] }} · MMC {{ \App\Domain\Shared\PrintedMmc::bare($snapshot['doctor']['mmc']) }}<br>Wet signature / Tandatangan basah</div>
     @endif
     <div class="ref-foot">Pre-signature content only; not an archived signed original. Wet-sign paper and retain a signed duplicate.<br>{{ $snapshot['timezone'] }} · {{ strtoupper($snapshot['language']) }} revision {{ $snapshot['templateRevision'] }} · {{ $snapshot['rendererVersion'] }}</div>
 </article>

@@ -53,9 +53,12 @@ test('editing stays in the week view and the copy asks first, with an idempotenc
     assert.doesNotMatch(month, /\/shifts/);
 });
 
-test('Daniel: a scroll hint and a sticky Staff column, one button row on phones, a word beside each result', () => {
-    assert.match(month, /Scroll sideways for the rest of the week\./);
-    assert.match(month, /class="sticky left-0 z-10/);
+test('Table rule: no scroller, a card per person below 1024 px, one button row on phones, a word beside each result', () => {
+    assert.doesNotMatch(
+        month,
+        /overflow-x-auto|min-w-\[60rem\]|Scroll sideways/,
+    );
+    assert.match(month, /data-test="planner-month-cards"/);
     assert.match(month, /<span class="sm:hidden">Copy to rest of month<\/span/);
     assert.match(page, /created: 'Draft created'/);
     assert.match(page, /skipped: 'Skipped'/);

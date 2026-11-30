@@ -7,7 +7,7 @@ const read = (p) =>
     readFileSync(new URL(`../../${p}`, import.meta.url), 'utf8');
 const classic = read('resources/js/pages/PaymentMethods/Index.vue');
 
-test('Classic Payment Methods calls its list, classification, update and publish routes', () => {
+test('Classic Payment methods calls its list, classification, update and publish routes', () => {
     for (const route of [
         "'/payment-methods'",
         '`/payment-methods/${classifying.value.id}/classification`',
@@ -18,7 +18,7 @@ test('Classic Payment Methods calls its list, classification, update and publish
     }
 });
 
-test('Classic Payment Methods sends its fields with the lock version, the empty-description rule and the limits', () => {
+test('Classic Payment methods sends its fields with the lock version, the empty-description rule and the limits', () => {
     for (const key of [
         'requires_reference',
         'sort_order',
@@ -36,7 +36,7 @@ test('Classic Payment Methods sends its fields with the lock version, the empty-
     assert.doesNotMatch(classic, /lock_version: method/);
 });
 
-test('Classic Payment Methods keeps its classification and status wording', () => {
+test('Classic Payment methods keeps its classification and status wording', () => {
     for (const text of [
         'Not classified',
         'Non-cash',

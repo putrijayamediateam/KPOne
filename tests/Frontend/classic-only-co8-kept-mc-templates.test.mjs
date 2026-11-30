@@ -12,7 +12,7 @@ const tight = (s) => s.replace(/\s+/g, '');
 const script = (s) =>
     s.split('<script setup lang="ts">')[1].split('</script>')[0];
 
-test('Classic MC template previews keep the props and the language choice', () => {
+test('Classic Medical Certificate Template Previews keep the props and the language choice', () => {
     for (const piece of [
         'language: string;',
         'revision: number;',
@@ -31,9 +31,9 @@ test('Classic MC template previews keep the props and the language choice', () =
     }
 });
 
-test('Classic MC template previews keep every wording string and the paper layout words', () => {
+test('Classic Medical Certificate Template Previews keep every wording string and the paper layout words', () => {
     for (const text of [
-        'MC template previews',
+        'Medical Certificate Template Previews',
         'Draft wording for review. Not production-approved. No patient data, numbering, issuance or printing is available here.',
         'English',
         'Bahasa Melayu',

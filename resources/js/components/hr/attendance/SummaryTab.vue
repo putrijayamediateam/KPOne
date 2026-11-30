@@ -12,7 +12,7 @@ import type { SummaryTabData } from './types';
 
 const props = defineProps<{ data: SummaryTabData }>();
 
-const { visit, branchOptions, figureKeys, periods } = useSummaryTab(props);
+const { visit, branchOptions, periods } = useSummaryTab(props);
 </script>
 
 <template>
@@ -116,30 +116,27 @@ const { visit, branchOptions, figureKeys, periods } = useSummaryTab(props);
                 <div class="hidden lg:block">
                     <OperationalTable
                         label="Attendance summary"
-                        :columns="8"
-                        min-width="1040px"
+                        :columns="5"
+                        min-width="720px"
+                        fit
                     >
                         <template #head>
                             <tr>
+                                <th scope="col">Person</th>
+                                <th scope="col" class="text-right">
+                                    Rostered and worked
+                                </th>
+                                <th scope="col" class="text-right">
+                                    Late and left early
+                                </th>
+                                <th scope="col" class="text-right">
+                                    No clock-in and no clock-out
+                                </th>
                                 <th
                                     scope="col"
-                                    class="sticky left-0 z-10 bg-card shadow-[inset_0_0_0_999px_color-mix(in_oklab,var(--muted)_60%,transparent)]"
+                                    class="text-right"
+                                    data-priority="low"
                                 >
-                                    Person
-                                </th>
-                                <th scope="col" class="text-right">Rostered</th>
-                                <th scope="col" class="text-right">Worked</th>
-                                <th scope="col" class="text-right">Late</th>
-                                <th scope="col" class="text-right">
-                                    Left early
-                                </th>
-                                <th scope="col" class="text-right">
-                                    No clock-in
-                                </th>
-                                <th scope="col" class="text-right">
-                                    No clock-out
-                                </th>
-                                <th scope="col" class="text-right">
                                     Overtime approved
                                 </th>
                             </tr>
@@ -150,10 +147,7 @@ const { visit, branchOptions, figureKeys, periods } = useSummaryTab(props);
                                 :key="r.userId"
                                 data-test="summary-row"
                             >
-                                <th
-                                    scope="row"
-                                    class="sticky left-0 z-10 bg-card text-left font-medium"
-                                >
+                                <th scope="row" class="text-left font-medium">
                                     {{ r.person }}
                                     <span
                                         v-if="r.otherBranch"
@@ -161,12 +155,22 @@ const { visit, branchOptions, figureKeys, periods } = useSummaryTab(props);
                                         >Includes time at another branch</span
                                     >
                                 </th>
-                                <td
-                                    v-for="key in figureKeys"
-                                    :key="key"
-                                    class="text-right tabular-nums"
-                                >
-                                    {{ r[key] }}
+                                <td class="text-right tabular-nums">
+                                    {{ r.rostered }}
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ r.worked }} worked
+                                    </p>
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ r.late }} late
+                                    <p>{{ r.leftEarly }} left early</p>
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ r.noClockIn }} no clock-in
+                                    <p>{{ r.noClockOut }} no clock-out</p>
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ r.overtime }}
                                 </td>
                             </tr>
                             <tr
@@ -174,18 +178,25 @@ const { visit, branchOptions, figureKeys, periods } = useSummaryTab(props);
                                 class="font-semibold"
                                 data-test="summary-total"
                             >
-                                <th
-                                    scope="row"
-                                    class="sticky left-0 z-10 bg-card text-left"
-                                >
-                                    Total
-                                </th>
-                                <td
-                                    v-for="key in figureKeys"
-                                    :key="key"
-                                    class="text-right tabular-nums"
-                                >
-                                    {{ data.total[key] }}
+                                <th scope="row" class="text-left">Total</th>
+                                <td class="text-right tabular-nums">
+                                    {{ data.total.rostered }}
+                                    <p class="text-xs text-muted-foreground">
+                                        {{ data.total.worked }} worked
+                                    </p>
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ data.total.late }} late
+                                    <p>{{ data.total.leftEarly }} left early</p>
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ data.total.noClockIn }} no clock-in
+                                    <p>
+                                        {{ data.total.noClockOut }} no clock-out
+                                    </p>
+                                </td>
+                                <td class="text-right tabular-nums">
+                                    {{ data.total.overtime }}
                                 </td>
                             </tr>
                         </template>

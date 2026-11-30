@@ -245,7 +245,7 @@ const confirmDeactivate = () => {
 <template>
     <PageFrame>
         <PageHeader
-            title="Payment Methods"
+            title="Payment methods"
             description="Configure the organisation payment methods available at checkout."
         />
 
@@ -261,7 +261,7 @@ const confirmDeactivate = () => {
             <li
                 v-for="item in strip"
                 :key="item.key"
-                class="flex items-baseline gap-2 rounded-[14px] border bg-card px-4 py-3"
+                class="flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 shadow-card"
             >
                 <span class="text-xl font-semibold tabular-nums">{{
                     item.value
@@ -273,11 +273,11 @@ const confirmDeactivate = () => {
         </ul>
         <div class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
             <section
-                class="min-w-0 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-1 xl:row-start-1"
+                class="min-w-0 rounded-[14px] bg-card p-4 shadow-card md:p-5 xl:col-start-1 xl:row-start-1"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <h2 class="text-[17px] font-semibold">
-                        Organisation Payment Methods
+                        Organisation Payment methods
                     </h2>
                     <Button
                         type="button"
@@ -293,13 +293,13 @@ const confirmDeactivate = () => {
                     v-if="methods.length === 0"
                     class="mt-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground"
                 >
-                    No Payment Methods are configured. Add and publish one
+                    No Payment methods are configured. Add and publish one
                     before recording payments.
                 </div>
                 <template v-else>
                     <ul
                         class="mt-3 grid gap-3 md:hidden"
-                        aria-label="Organisation Payment Methods"
+                        aria-label="Organisation Payment methods"
                         data-testid="payment-method-cards"
                     >
                         <li
@@ -418,7 +418,7 @@ const confirmDeactivate = () => {
                                     :key="method.id"
                                     :class="
                                         selected?.id === method.id
-                                            ? 'bg-accent [&>td:first-child]:shadow-[inset_3px_0_0_0_var(--accent-blue)]'
+                                            ? 'bg-info-wash'
                                             : ''
                                     "
                                     class="border-b last:border-0"
@@ -447,16 +447,25 @@ const confirmDeactivate = () => {
                                         </div>
                                     </td>
                                     <td class="py-3 pr-3">
-                                        <p>
-                                            {{
+                                        <span
+                                            class="inline-flex rounded-full px-2.5 py-0.5 text-[12.5px] font-semibold"
+                                            :class="
+                                                method.classification === 'cash'
+                                                    ? 'bg-success-wash text-success'
+                                                    : method.classification ===
+                                                        'non_cash'
+                                                      ? 'bg-info-wash text-info'
+                                                      : 'bg-warning-wash text-warning'
+                                            "
+                                            >{{
                                                 method.classification === 'cash'
                                                     ? 'Cash'
                                                     : method.classification ===
                                                         'non_cash'
                                                       ? 'Non-cash'
                                                       : 'Not classified'
-                                            }}
-                                        </p>
+                                            }}</span
+                                        >
                                     </td>
                                     <td class="py-3 pr-3">
                                         {{
@@ -499,7 +508,7 @@ const confirmDeactivate = () => {
             <section
                 v-if="showAdd"
                 id="add-payment-method"
-                class="rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
+                class="rounded-[14px] bg-card p-4 shadow-card md:p-5 xl:col-start-2 xl:row-start-1"
             >
                 <h2 class="text-[15px] font-semibold">Add Payment Method</h2>
                 <p class="mt-1 text-xs text-muted-foreground">
@@ -569,7 +578,7 @@ const confirmDeactivate = () => {
                 v-else-if="selected"
                 :class="chosen ? '' : 'hidden xl:block'"
                 aria-labelledby="selected-method-title"
-                class="space-y-4 rounded-[14px] border bg-card p-4 md:p-5 xl:col-start-2 xl:row-start-1"
+                class="space-y-4 rounded-[14px] bg-card p-4 shadow-card md:p-5 xl:col-start-2 xl:row-start-1"
             >
                 <div>
                     <p class="text-[12.5px] text-muted-foreground">

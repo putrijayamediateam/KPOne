@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { Ban, ListOrdered, Pencil } from '@lucide/vue';
+import { Ban, ListOrdered } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
@@ -11,7 +11,9 @@ import { queuePresentationLabel } from '@/lib/r1c2-presentation';
 import type { BranchContext, VisitDetail } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Registration', href: '/registration' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }],
+    },
 });
 const props = defineProps<{
     visit: VisitDetail;
@@ -103,34 +105,24 @@ const dispensaryStatusLabel: Record<string, string> = {
         class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6"
     >
         <BackLink href="/registration" label="Registration" />
-        <div
-            class="flex flex-col justify-between gap-3 md:flex-row md:items-start"
-        >
-            <div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <h1
-                        class="font-mono text-2xl font-semibold whitespace-nowrap"
-                    >
-                        {{ visit.visitNumber }}
-                    </h1>
-                    <StatusBadge :status="visit.status" /><span
-                        v-if="visit.priority === 'urgent'"
-                        class="rounded-full border border-destructive/25 bg-destructive/10 px-2.5 py-1 text-xs font-medium text-destructive"
-                        >Urgent</span
-                    >
-                </div>
-                <p class="text-sm text-muted-foreground">
-                    {{ visit.branch.name }} ·
-                    {{
-                        formatDateTime(
-                            visit.registeredAt,
-                            visit.branch.timezone,
-                        )
-                    }}
-                </p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <Button v-if="visit.can.triage" variant="outline" as-child
+        <!-- Clean Look port (demo VisitDetails): title row, a blue visit banner, then the cards. -->
+        <div class="flex flex-wrap items-center gap-3">
+            <h1
+                class="text-[26px] font-semibold tracking-[-0.02em] text-foreground"
+            >
+                Visit details
+            </h1>
+            <span class="text-[13px] text-muted-foreground"
+                >Front desk · Registration · {{ visit.visitNumber }}</span
+            >
+            <div
+                class="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto"
+            >
+                <Button
+                    v-if="visit.can.triage"
+                    variant="outline"
+                    as-child
+                    class="rounded-full"
                     ><Link :href="`/visits/${visit.visitNumber}/triage`"
                         >Triage</Link
                     ></Button
@@ -138,16 +130,22 @@ const dispensaryStatusLabel: Record<string, string> = {
                     v-if="visit.can.update"
                     :variant="visit.can.sendToWaiting ? 'outline' : 'default'"
                     as-child
+                    class="rounded-full"
                     ><Link :href="`/visits/${visit.visitNumber}/edit`"
-                        ><Pencil class="size-4" /> Edit</Link
+                        >Edit</Link
                     ></Button
-                ><Button v-if="canCreate" variant="outline" as-child
+                ><Button
+                    v-if="canCreate"
+                    variant="outline"
+                    as-child
+                    class="rounded-full"
                     ><Link href="/registration/create"
                         >Register another Patient</Link
                     ></Button
                 >
                 <Button
                     v-if="visit.can.sendToWaiting"
+                    class="rounded-full"
                     :disabled="queueForm.processing"
                     @click="sendToWaiting"
                 >
@@ -156,11 +154,51 @@ const dispensaryStatusLabel: Record<string, string> = {
                 </Button>
             </div>
         </div>
+        <section
+            class="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-gradient-to-br from-[#0a84ff] to-[#0050c8] px-6 py-5 text-white"
+            data-testid="visit-banner"
+        >
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <p
+                        class="font-mono text-[26px] font-bold tracking-tight whitespace-nowrap"
+                    >
+                        {{ visit.visitNumber }}
+                    </p>
+                    <StatusBadge :status="visit.status" /><span
+                        v-if="visit.priority === 'urgent'"
+                        class="inline-flex min-h-5 items-center rounded-lg bg-white px-2 py-0.5 text-[12.5px] font-semibold whitespace-nowrap text-destructive"
+                        ><span
+                            class="mr-1.5 size-1.5 rounded-full bg-current"
+                            aria-hidden="true"
+                        ></span
+                        >Urgent</span
+                    >
+                </div>
+                <p class="mt-1 text-[13px] text-white/90">
+                    {{ visit.branch.name }} · registered
+                    {{
+                        formatDateTime(
+                            visit.registeredAt,
+                            visit.branch.timezone,
+                        )
+                    }}
+                </p>
+            </div>
+            <div v-if="visit.queue" class="text-right">
+                <p class="text-[12.5px] text-white/90">Consultation queue</p>
+                <p class="font-mono text-[32px] leading-none font-bold">
+                    {{ visit.queue.queueNumber }}
+                </p>
+            </div>
+        </section>
         <!-- CL3 (demo Visit details): the visit in the main column; documents and Cancel Visit beside it. -->
         <div class="flex flex-wrap items-start gap-4">
             <div class="flex min-w-0 flex-[999_1_560px] flex-col gap-4">
                 <section class="grid gap-4 md:grid-cols-3">
-                    <div class="rounded-lg border bg-card p-4 md:col-span-2">
+                    <div
+                        class="rounded-[14px] border bg-card p-4 shadow-card md:col-span-2"
+                    >
                         <div
                             class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
                         >
@@ -182,7 +220,7 @@ const dispensaryStatusLabel: Record<string, string> = {
                             {{ sexLabel(visit.patient.sex) }}
                         </div>
                     </div>
-                    <div class="rounded-lg border bg-card p-4">
+                    <div class="rounded-[14px] border bg-card p-4 shadow-card">
                         <div
                             class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
                         >
@@ -218,10 +256,13 @@ const dispensaryStatusLabel: Record<string, string> = {
                 </section>
                 <section
                     v-if="visit.queue"
-                    class="flex items-center justify-between rounded-lg border border-success/25 bg-success-wash p-4"
+                    class="flex items-center justify-between rounded-[14px] border bg-card p-4 shadow-card"
                 >
                     <div class="flex items-center gap-3">
-                        <ListOrdered class="size-5 text-success" />
+                        <span
+                            class="flex size-10 items-center justify-center rounded-[10px] bg-muted"
+                            ><ListOrdered class="size-5 text-muted-foreground"
+                        /></span>
                         <div>
                             <div
                                 class="text-xs font-medium tracking-wide text-muted-foreground uppercase"
@@ -245,7 +286,7 @@ const dispensaryStatusLabel: Record<string, string> = {
                             </div>
                         </div>
                     </div>
-                    <Button variant="outline" as-child
+                    <Button variant="outline" as-child class="rounded-full"
                         ><Link href="/queue">Open Queue</Link></Button
                     >
                 </section>

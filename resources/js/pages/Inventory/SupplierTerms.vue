@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { ChevronDown } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import InventorySearchSelect from '@/components/inventory/InventorySearchSelect.vue';
@@ -111,16 +110,36 @@ const submitCreate = () => {
 };
 
 const editing = ref<string | null>(null);
-// CL3 (demo layout): Add a price list row opens on demand; the rows are one list with the demo's four columns.
-const addOpen = ref(false);
+const statusOptions: { value: 'active' | 'inactive'; label: string }[] = [
+    { value: 'active', label: 'Active rows' },
+    { value: 'inactive', label: 'Inactive rows' },
+];
+const pickStatus = (value: 'active' | 'inactive') => {
+    status.value = value;
+    visit();
+};
+// Demo columns: SKU, supplier, pack, price, lead time, minimum order, Edit.
 const rowGrid =
-    'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3.5 sm:grid-cols-[minmax(170px,1.5fr)_minmax(140px,1.1fr)_minmax(150px,1.2fr)_minmax(130px,1fr)_96px]';
+    'grid grid-cols-2 items-center gap-x-3 sm:grid-cols-[minmax(130px,1.5fr)_minmax(100px,1.1fr)_minmax(100px,1fr)_96px_62px_82px_72px]';
 const edit = useForm({
     ...blank(),
     lock_version: 1,
     is_active: true,
 });
 const editPriceError = ref('');
+const editingRow = computed(
+    () =>
+        props.terms.rows.find((row) => row.publicId === editing.value) ?? null,
+);
+// One form card serves both: Add a price list row, or Edit when a row's Edit was pressed.
+const f = computed(() => (editingRow.value ? edit : create));
+const submitForm = () => {
+    if (editingRow.value) {
+        submitEdit(editingRow.value);
+    } else {
+        submitCreate();
+    }
+};
 const startEdit = (row: Row) => {
     editing.value = row.publicId;
     editPriceError.value = '';
@@ -170,381 +189,397 @@ const submitEdit = (row: Row) => {
 <template>
     <Head title="Supplier price list" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
+        class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 text-sm lg:px-8"
     >
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader
             title="Supplier price list"
             :description="`${terms.branchName} · Pack sizes, prices and lead times for each supplier and SKU.`"
-        />
-        <p
-            v-if="!terms.canSeeCost"
-            class="text-sm text-muted-foreground"
-            data-testid="price-hidden-note"
         >
-            Prices are shown only to a Director or Finance Officer.
-        </p>
+            <template v-if="terms.canManage" #actions>
+                <Button
+                    type="submit"
+                    form="terms-form"
+                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                    :disabled="f.processing"
+                    data-testid="terms-save"
+                    >{{ editingRow ? 'Save changes' : 'Add row' }}</Button
+                >
+            </template>
+        </PageHeader>
 
-        <section
-            v-if="terms.canManage"
-            aria-labelledby="add-terms-heading"
-            class="space-y-3 rounded-xl border bg-card p-4 shadow-card sm:p-5"
-        >
-            <h2 id="add-terms-heading" class="text-[15px] font-semibold">
-                <button
-                    type="button"
-                    class="flex min-h-11 w-full cursor-pointer items-center gap-2 text-left focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                    :aria-expanded="addOpen"
-                    aria-controls="add-terms-form"
-                    @click="addOpen = !addOpen"
-                >
-                    Add a price list row
-                    <ChevronDown
-                        class="ml-auto size-4 shrink-0 text-muted-foreground transition-transform"
-                        :class="addOpen ? 'rotate-180' : ''"
-                        aria-hidden="true"
-                    />
-                </button>
-            </h2>
-            <form
-                v-show="addOpen"
-                id="add-terms-form"
-                class="grid gap-3 sm:grid-cols-2"
-                @submit.prevent="submitCreate"
+        <!-- Port (demo SupplierPriceList): the list card beside a 320 px form column. -->
+        <div class="flex flex-col gap-4 lg:flex-row lg:items-start">
+            <section
+                class="flex min-w-0 flex-1 flex-col gap-3 rounded-[14px] border bg-card p-4 shadow-card"
+                aria-label="Price list"
             >
-                <div
-                    class="grid min-w-0 gap-1 [&_button]:h-11! lg:[&_button]:h-9!"
-                >
-                    <p class="text-sm">Supplier (required)</p>
-                    <InventorySearchSelect
-                        v-model="create.supplier_public_id"
-                        :options="[]"
-                        label="Supplier"
-                        kind="suppliers"
-                        :expected-branch-id="terms.expectedBranchId"
-                    />
-                    <InputError :message="create.errors.supplier_public_id" />
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h2 class="text-[17px] font-semibold">
+                        Supplier price list
+                    </h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Pack sizes, prices and lead times per supplier and
+                        SKU</span
+                    >
+                    <div
+                        class="flex flex-wrap gap-1.5 sm:ml-auto"
+                        role="group"
+                        aria-label="Show"
+                    >
+                        <button
+                            v-for="option in statusOptions"
+                            :key="option.value"
+                            type="button"
+                            class="min-h-11 cursor-pointer rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            :class="
+                                status === option.value
+                                    ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]'
+                                    : 'bg-muted text-foreground'
+                            "
+                            :aria-pressed="status === option.value"
+                            @click="pickStatus(option.value)"
+                        >
+                            {{ option.label }}
+                        </button>
+                    </div>
                 </div>
-                <div
-                    class="grid min-w-0 gap-1 [&_button]:h-11! lg:[&_button]:h-9!"
+                <p
+                    v-if="!terms.canSeeCost"
+                    class="text-[12.5px] text-muted-foreground"
+                    data-testid="price-hidden-note"
                 >
-                    <p class="text-sm">SKU (required)</p>
-                    <InventorySearchSelect
-                        v-model="create.sku_public_id"
-                        :options="[]"
-                        label="SKU"
-                        kind="skus"
-                        context="operations"
-                        :expected-branch-id="terms.expectedBranchId"
-                    />
-                    <InputError :message="create.errors.sku_public_id" />
-                </div>
-                <label class="grid min-w-0 gap-1 text-sm"
-                    >Pack (required)
-                    <Input
-                        v-model="create.pack_description"
-                        maxlength="60"
-                        placeholder="Box of 100"
-                        required
-                    />
-                    <InputError :message="create.errors.pack_description" />
-                </label>
-                <label class="grid min-w-0 gap-1 text-sm"
-                    >Stock units in one pack (required)
-                    <Input
-                        v-model="create.pack_quantity"
-                        inputmode="decimal"
-                        required
-                    />
-                    <InputError :message="create.errors.pack_quantity" />
-                </label>
-                <label
-                    v-if="terms.canSeeCost"
-                    class="grid min-w-0 gap-1 text-sm"
-                    >Price for one pack (RM, optional)
-                    <Input
-                        v-model="create.pack_price_rm"
-                        inputmode="decimal"
-                        placeholder="0.00"
-                    />
-                    <InputError
-                        :message="
-                            priceError ||
-                            (create.errors as Record<string, string>)
-                                .pack_price_sen
-                        "
-                    />
-                </label>
-                <label class="grid min-w-0 gap-1 text-sm"
-                    >Lead time in days (required)
-                    <Input
-                        v-model="create.lead_time_days"
-                        inputmode="numeric"
-                        required
-                    />
-                    <InputError :message="create.errors.lead_time_days" />
-                </label>
-                <label class="grid min-w-0 gap-1 text-sm"
-                    >Minimum order in packs (optional)
-                    <Input
-                        v-model="create.minimum_order_packs"
-                        inputmode="numeric"
-                    />
-                    <InputError :message="create.errors.minimum_order_packs" />
-                </label>
-                <label
-                    class="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"
-                    ><input
-                        v-model="create.is_preferred"
-                        type="checkbox"
-                        class="size-5"
-                    />Preferred supplier for this SKU</label
+                    Prices are shown only to a Director or Finance Officer.
+                    Reorder suggestions use the preferred supplier's pack, lead
+                    time and minimum order.
+                </p>
+                <p v-else class="text-[12.5px] text-muted-foreground">
+                    Reorder suggestions use the preferred supplier's pack, lead
+                    time and minimum order.
+                </p>
+                <form
+                    class="flex flex-wrap gap-2"
+                    role="search"
+                    @submit.prevent="visit()"
                 >
-                <div class="sm:col-span-2">
+                    <label class="sr-only" for="terms-search"
+                        >Search SKU, item or supplier</label
+                    >
+                    <Input
+                        id="terms-search"
+                        v-model="q"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Search SKU, item or supplier"
+                        class="h-11 min-w-0 flex-1 basis-60 rounded-[14px] border-0 bg-muted lg:h-9"
+                    />
                     <Button
                         type="submit"
-                        class="h-11 lg:h-9"
-                        :disabled="create.processing"
-                        >Add row</Button
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
+                        >Search</Button
                     >
-                </div>
-            </form>
-        </section>
+                </form>
 
-        <form
-            class="flex flex-wrap items-end gap-2"
-            role="search"
-            @submit.prevent="visit()"
-        >
-            <label
-                class="grid min-w-0 basis-full gap-1 text-sm sm:flex-1 sm:basis-auto"
-                >Search SKU, item or supplier
-                <Input v-model="q" maxlength="100" />
-            </label>
-            <label class="grid gap-1 text-sm"
-                >Show
-                <select
-                    v-model="status"
-                    class="h-11 rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                <p
+                    v-if="terms.rows.length === 0"
+                    class="rounded-xl bg-card-quiet p-6 text-center text-sm text-muted-foreground"
                 >
-                    <option value="active">Active rows</option>
-                    <option value="inactive">Inactive rows</option>
-                </select>
-            </label>
-            <Button type="submit" variant="outline" class="h-11 lg:h-9"
-                >Search</Button
-            >
-        </form>
-
-        <p v-if="terms.rows.length === 0" class="text-sm text-muted-foreground">
-            No price list rows yet.
-        </p>
-        <ul
-            v-else
-            class="divide-y overflow-hidden rounded-[14px] border bg-card shadow-card"
-            aria-label="Price list rows"
-        >
-            <li
-                class="hidden border-b px-5 py-2.5 text-[11.5px] font-medium text-muted-foreground sm:grid"
-                :class="rowGrid"
-                aria-hidden="true"
-            >
-                <span>Item · SKU</span><span>Supplier</span
-                ><span>{{
-                    terms.canSeeCost ? 'Pack · price for one pack' : 'Pack'
-                }}</span
-                ><span>Lead time · minimum order</span><span></span>
-            </li>
-            <li
-                v-for="row in terms.rows"
-                :key="row.publicId"
-                class="min-h-[50px] gap-y-1.5 px-4 py-2 sm:px-5"
-                :class="rowGrid"
-            >
-                <template v-if="editing !== row.publicId">
-                    <div class="min-w-0">
-                        <p class="font-medium break-words">
-                            {{ row.itemName }}
-                        </p>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            {{ row.skuCode }}
-                            <span
-                                v-if="row.preferred"
-                                class="ml-1 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium text-foreground"
-                                >Preferred</span
+                    No price list rows yet.
+                </p>
+                <ul v-else class="divide-y" aria-label="Price list rows">
+                    <li
+                        class="hidden px-2.5 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
+                        :class="rowGrid"
+                        aria-hidden="true"
+                    >
+                        <span>SKU</span><span>Supplier</span><span>Pack</span
+                        ><span class="text-right">Price for one pack</span
+                        ><span class="text-right">Lead time</span
+                        ><span class="text-right">Minimum order</span
+                        ><span></span>
+                    </li>
+                    <li
+                        v-for="row in terms.rows"
+                        :key="row.publicId"
+                        class="min-h-[52px] gap-y-1 px-2.5 py-2"
+                        :class="[
+                            rowGrid,
+                            editing === row.publicId ? 'bg-card-quiet' : '',
+                        ]"
+                    >
+                        <div class="min-w-0">
+                            <p class="font-medium break-words">
+                                {{ row.itemName }}
+                            </p>
+                            <p
+                                class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
                             >
-                            <span
-                                v-if="!row.active"
-                                class="ml-1 rounded-lg bg-muted px-2 py-0.5 text-xs font-medium text-foreground"
-                                >Inactive</span
-                            >
-                        </p>
-                        <p
-                            class="text-[12.5px] text-muted-foreground sm:hidden"
-                        >
+                                {{ row.skuCode }}
+                                <span
+                                    v-if="row.preferred"
+                                    class="rounded-full bg-success-wash px-2 py-0.5 text-xs font-semibold text-success"
+                                    >Preferred</span
+                                >
+                                <span
+                                    v-if="!row.active"
+                                    class="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-muted-foreground"
+                                    >Inactive</span
+                                >
+                            </p>
+                        </div>
+                        <p class="min-w-0 text-[13px] break-words">
                             {{ row.supplier }}
                         </p>
-                    </div>
-                    <p class="hidden min-w-0 text-[13px] break-words sm:block">
-                        {{ row.supplier }}
-                    </p>
-                    <p
-                        class="min-w-0 text-[13px] max-sm:col-start-1 max-sm:row-start-2"
-                    >
-                        {{
-                            packLabel(
-                                row.packDescription,
-                                row.packQuantity,
-                                row.stockUnit,
-                            )
-                        }}
-                        <span
-                            v-if="terms.canSeeCost"
-                            class="block text-[12.5px] text-muted-foreground tabular-nums"
-                            >{{
-                                row.packPriceSen === null ||
-                                row.packPriceSen === undefined
-                                    ? 'Not recorded'
-                                    : `RM ${formatRinggit(row.packPriceSen)}`
-                            }}</span
+                        <p class="min-w-0 text-[13px] break-words">
+                            {{
+                                packLabel(
+                                    row.packDescription,
+                                    row.packQuantity,
+                                    row.stockUnit,
+                                )
+                            }}
+                        </p>
+                        <p
+                            class="text-[13px] font-semibold tabular-nums sm:text-right"
                         >
-                    </p>
-                    <p class="min-w-0 text-[13px] max-sm:col-start-1">
-                        {{ row.leadTimeDays }}
-                        {{ row.leadTimeDays === 1 ? 'day' : 'days' }}
-                        <span
-                            class="block text-[12.5px] text-muted-foreground"
-                            >{{
+                            <template v-if="!terms.canSeeCost">—</template>
+                            <template
+                                v-else-if="
+                                    row.packPriceSen === null ||
+                                    row.packPriceSen === undefined
+                                "
+                                >Not recorded</template
+                            >
+                            <template v-else
+                                >RM
+                                {{ formatRinggit(row.packPriceSen) }}</template
+                            >
+                        </p>
+                        <p class="text-[13px] tabular-nums sm:text-right">
+                            {{ row.leadTimeDays }}
+                            {{ row.leadTimeDays === 1 ? 'day' : 'days' }}
+                        </p>
+                        <p class="text-[13px] tabular-nums sm:text-right">
+                            {{
                                 row.minimumOrderPacks === null
                                     ? 'None'
                                     : `${row.minimumOrderPacks} ${row.minimumOrderPacks === 1 ? 'pack' : 'packs'}`
-                            }}</span
-                        >
-                    </p>
-                    <div
-                        class="flex justify-end max-sm:col-start-2 max-sm:row-start-1"
-                    >
-                        <Button
-                            v-if="terms.canManage"
-                            variant="outline"
-                            class="h-11 lg:h-9"
-                            :aria-label="`Edit ${row.skuCode} from ${row.supplier}`"
-                            @click="startEdit(row)"
-                            >Edit</Button
-                        >
-                    </div>
-                </template>
-                <form
-                    v-else
-                    class="col-span-full grid gap-3 py-2 sm:grid-cols-2"
-                    @submit.prevent="submitEdit(row)"
+                            }}
+                        </p>
+                        <div class="flex justify-end">
+                            <Button
+                                v-if="terms.canManage"
+                                variant="secondary"
+                                class="h-11 rounded-full border-0 bg-muted px-4 hover:bg-muted/70 lg:h-9"
+                                :aria-label="`Edit ${row.skuCode} from ${row.supplier}`"
+                                @click="startEdit(row)"
+                                >Edit</Button
+                            >
+                        </div>
+                    </li>
+                </ul>
+                <CompactPagination
+                    v-if="terms.total > 0"
+                    :current-page="terms.page"
+                    :last-page="terms.lastPage"
+                    :total="terms.total"
+                    @change="(page) => visit(page)"
+                />
+            </section>
+
+            <aside
+                class="flex w-full min-w-0 flex-col gap-4 lg:w-[320px] lg:shrink-0"
+            >
+                <section
+                    v-if="terms.canManage"
+                    aria-labelledby="add-terms-heading"
+                    class="rounded-[14px] border bg-card p-4 shadow-card"
                 >
-                    <label class="grid min-w-0 gap-1 text-sm"
-                        >Pack (required)
-                        <Input
-                            v-model="edit.pack_description"
-                            maxlength="60"
-                            required
-                        />
-                        <InputError :message="edit.errors.pack_description" />
-                    </label>
-                    <label class="grid min-w-0 gap-1 text-sm"
-                        >Stock units in one pack (required)
-                        <Input
-                            v-model="edit.pack_quantity"
-                            inputmode="decimal"
-                            required
-                        />
-                        <InputError :message="edit.errors.pack_quantity" />
-                    </label>
-                    <label
-                        v-if="terms.canSeeCost"
-                        class="grid min-w-0 gap-1 text-sm"
-                        >Price for one pack (RM, optional)
-                        <Input
-                            v-model="edit.pack_price_rm"
-                            inputmode="decimal"
-                            placeholder="0.00"
-                        />
-                        <InputError
-                            :message="
-                                editPriceError ||
-                                (edit.errors as Record<string, string>)
-                                    .pack_price_sen
-                            "
-                        />
-                    </label>
-                    <label class="grid min-w-0 gap-1 text-sm"
-                        >Lead time in days (required)
-                        <Input
-                            v-model="edit.lead_time_days"
-                            inputmode="numeric"
-                            required
-                        />
-                        <InputError :message="edit.errors.lead_time_days" />
-                    </label>
-                    <label class="grid min-w-0 gap-1 text-sm"
-                        >Minimum order in packs (optional)
-                        <Input
-                            v-model="edit.minimum_order_packs"
-                            inputmode="numeric"
-                        />
-                        <InputError
-                            :message="edit.errors.minimum_order_packs"
-                        />
-                    </label>
-                    <div
-                        class="flex flex-wrap items-center gap-x-6 sm:col-span-2"
+                    <form
+                        id="terms-form"
+                        class="flex flex-col gap-2.5"
+                        @submit.prevent="submitForm"
                     >
+                        <h2
+                            id="add-terms-heading"
+                            class="text-base font-semibold"
+                        >
+                            {{
+                                editingRow
+                                    ? 'Edit price list row'
+                                    : 'Add a price list row'
+                            }}
+                        </h2>
+                        <p
+                            v-if="editingRow"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            {{ editingRow.itemName }} ({{ editingRow.skuCode }})
+                            · {{ editingRow.supplier }}
+                        </p>
+                        <template v-else>
+                            <div
+                                class="grid min-w-0 gap-1 text-[12.5px] font-semibold [&_button]:h-11! lg:[&_button]:h-9!"
+                            >
+                                <p>Supplier (required)</p>
+                                <InventorySearchSelect
+                                    v-model="create.supplier_public_id"
+                                    :show-label="false"
+                                    :options="[]"
+                                    label="Supplier"
+                                    kind="suppliers"
+                                    :expected-branch-id="terms.expectedBranchId"
+                                />
+                                <InputError
+                                    :message="create.errors.supplier_public_id"
+                                />
+                            </div>
+                            <div
+                                class="grid min-w-0 gap-1 text-[12.5px] font-semibold [&_button]:h-11! lg:[&_button]:h-9!"
+                            >
+                                <p>SKU (required)</p>
+                                <InventorySearchSelect
+                                    v-model="create.sku_public_id"
+                                    :show-label="false"
+                                    :options="[]"
+                                    label="SKU"
+                                    kind="skus"
+                                    context="operations"
+                                    :expected-branch-id="terms.expectedBranchId"
+                                />
+                                <InputError
+                                    :message="create.errors.sku_public_id"
+                                />
+                            </div>
+                        </template>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            >Pack (required)
+                            <Input
+                                v-model="f.pack_description"
+                                maxlength="60"
+                                placeholder="Box of 100"
+                                required
+                            />
+                            <InputError :message="f.errors.pack_description" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            >Stock units in one pack (required)
+                            <Input
+                                v-model="f.pack_quantity"
+                                inputmode="decimal"
+                                required
+                            />
+                            <InputError :message="f.errors.pack_quantity" />
+                        </label>
+                        <label
+                            v-if="terms.canSeeCost"
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            >Price for one pack (RM, optional)
+                            <Input
+                                v-model="f.pack_price_rm"
+                                inputmode="decimal"
+                                placeholder="0.00"
+                            />
+                            <InputError
+                                :message="
+                                    (editingRow
+                                        ? editPriceError
+                                        : priceError) ||
+                                    (f.errors as Record<string, string>)
+                                        .pack_price_sen
+                                "
+                            />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            >Lead time in days (required)
+                            <Input
+                                v-model="f.lead_time_days"
+                                inputmode="numeric"
+                                required
+                            />
+                            <InputError :message="f.errors.lead_time_days" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[12.5px] font-semibold"
+                            >Minimum order in packs (optional)
+                            <Input
+                                v-model="f.minimum_order_packs"
+                                inputmode="numeric"
+                            />
+                            <InputError
+                                :message="f.errors.minimum_order_packs"
+                            />
+                        </label>
                         <label class="flex min-h-11 items-center gap-2 text-sm"
                             ><input
-                                v-model="edit.is_preferred"
+                                v-model="f.is_preferred"
                                 type="checkbox"
                                 class="size-5"
                             />Preferred supplier for this SKU</label
                         >
-                        <label class="flex min-h-11 items-center gap-2 text-sm"
+                        <label
+                            v-if="editingRow"
+                            class="flex min-h-11 items-center gap-2 text-sm"
                             ><input
                                 v-model="edit.is_active"
                                 type="checkbox"
+                                class="size-5"
                                 @change="
                                     edit.is_preferred =
                                         edit.is_active && edit.is_preferred
                                 "
-                                class="size-5"
                             />Active</label
                         >
                         <InputError
+                            v-if="editingRow"
                             :message="
                                 edit.errors.is_preferred ||
                                 edit.errors.lock_version
                             "
                         />
-                    </div>
-                    <div class="flex flex-wrap gap-2 sm:col-span-2">
-                        <Button
-                            type="submit"
-                            class="h-11 lg:h-9"
-                            :disabled="edit.processing"
-                            >Save changes</Button
-                        >
-                        <Button
-                            type="button"
-                            variant="outline"
-                            class="h-11 lg:h-9"
-                            @click="editing = null"
-                            >Cancel</Button
-                        >
-                    </div>
-                </form>
-            </li>
-        </ul>
-        <CompactPagination
-            v-if="terms.total > 0"
-            :current-page="terms.page"
-            :last-page="terms.lastPage"
-            :total="terms.total"
-            @change="(page) => visit(page)"
-        />
+                        <div class="flex flex-wrap gap-2">
+                            <Button
+                                v-if="editingRow"
+                                type="button"
+                                variant="secondary"
+                                class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
+                                @click="editing = null"
+                                >Cancel</Button
+                            >
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Press
+                            <strong>{{
+                                editingRow ? 'Save changes' : 'Add row'
+                            }}</strong>
+                            at the top to save.
+                        </p>
+                    </form>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                >
+                    <h2 class="text-[15px] font-semibold">Related</h2>
+                    <Button
+                        as-child
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
+                        ><a href="/inventory/reorder-suggestions"
+                            >Reorder suggestions</a
+                        ></Button
+                    >
+                    <Button
+                        as-child
+                        variant="secondary"
+                        class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
+                        ><a href="/inventory/skus">SKUs</a></Button
+                    >
+                </section>
+            </aside>
+        </div>
     </main>
 </template>
