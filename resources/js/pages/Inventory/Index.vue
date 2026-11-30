@@ -203,6 +203,15 @@ async function showReportHint(): Promise<void> {
     await nextTick();
     scrollToId('inventory-report-hint');
 }
+// Pinned right-hand cells (Count and the row menu): opaque so scrolled text never shows through, a soft left edge, and
+// the row's hover colour kept so the pinned cells match their row.
+const pinHeadMenu = 'sticky right-0 z-10 w-14 bg-card-quiet';
+const pinHeadCount =
+    'sticky z-10 w-24 bg-card-quiet shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.18)]';
+const pinCellMenu =
+    'sticky right-0 z-10 w-14 bg-card text-right group-hover/row:bg-muted';
+const pinCellCount =
+    'sticky z-10 w-24 bg-card text-right shadow-[-8px_0_8px_-8px_rgba(0,0,0,0.18)] group-hover/row:bg-muted';
 const filterError = computed(() => inventoryFilterError(props.errors ?? {}));
 
 watch(
@@ -765,10 +774,16 @@ const clearFilters = () => {
                     <th scope="col">Expiry</th>
                     <th scope="col" class="min-w-28 text-right">Quantity</th>
                     <th scope="col" class="min-w-32">Status</th>
-                    <th scope="col" class="w-24">
+                    <th
+                        scope="col"
+                        :class="[
+                            pinHeadCount,
+                            canReport ? 'right-14' : 'right-0',
+                        ]"
+                    >
                         <span class="sr-only">Count</span>
                     </th>
-                    <th v-if="canReport" scope="col" class="relative w-14">
+                    <th v-if="canReport" scope="col" :class="pinHeadMenu">
                         <span class="sr-only">Actions</span>
                     </th>
                 </tr></template
@@ -776,6 +791,7 @@ const clearFilters = () => {
             <template #body>
                 <tr
                     v-for="(row, index) in inventory.data"
+                    class="group/row"
                     :key="`${row.skuCode}-${row.location}-${row.batchNumber}-${index}`"
                 >
                     <td class="max-w-56 min-w-44 break-words whitespace-normal">
@@ -836,16 +852,21 @@ const clearFilters = () => {
                             dot
                         />
                     </td>
-                    <td class="w-24 text-right">
+                    <td
+                        :class="[
+                            pinCellCount,
+                            canReport ? 'right-14' : 'right-0',
+                        ]"
+                    >
                         <ActionLink
                             :href="`/inventory/counts?q=${encodeURIComponent(String(row.skuCode))}`"
                             variant="secondary"
-                            class="min-h-9 rounded-full border-0 bg-muted px-3 hover:bg-accent"
+                            class="min-h-9 rounded-full border-0 bg-muted px-3 hover:bg-accent max-lg:min-h-11"
                             :aria-label="`Count ${row.itemName}`"
                             >Count</ActionLink
                         >
                     </td>
-                    <td v-if="canReport" class="w-14 text-right">
+                    <td v-if="canReport" :class="pinCellMenu">
                         <DifferenceRowMenu
                             v-if="row.difference"
                             :difference="row.difference"
