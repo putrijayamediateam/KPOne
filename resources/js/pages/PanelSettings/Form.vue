@@ -146,19 +146,34 @@ const submit = () => {
     >
         <PageHeader :title="editing ? 'Edit panel' : 'Add panel'">
             <template #actions>
-                <Button variant="outline" size="sm" as-child>
+                <Button
+                    variant="secondary"
+                    as-child
+                    class="min-h-11 min-w-11 rounded-full"
+                >
                     <Link href="/checkout-settings" aria-label="Back">←</Link>
                 </Button>
-                <Button variant="outline" as-child>
+                <Button
+                    variant="outline"
+                    as-child
+                    class="min-h-11 rounded-full"
+                >
                     <Link href="/checkout-settings">Cancel</Link>
                 </Button>
-                <Button type="submit" :disabled="form.processing">Save</Button>
+                <Button
+                    type="submit"
+                    class="min-h-11 rounded-full"
+                    :disabled="form.processing"
+                    >Save</Button
+                >
             </template>
         </PageHeader>
         <InputError :message="(form.errors as Record<string, string>).panel" />
 
         <div class="grid gap-6 lg:grid-cols-[1fr_1fr_1fr]">
-            <section class="grid content-start gap-4 lg:col-span-1">
+            <section
+                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:col-span-1"
+            >
                 <div>
                     <h2 class="text-sm font-semibold">Panel information</h2>
                     <p class="text-xs text-muted-foreground">
@@ -228,7 +243,15 @@ const submit = () => {
                 </label>
             </section>
 
-            <section class="grid content-start gap-4">
+            <section
+                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
+                <div>
+                    <h2 class="text-sm font-semibold">Contact and address</h2>
+                    <p class="text-xs text-muted-foreground">
+                        How to reach the Panel.
+                    </p>
+                </div>
                 <label class="grid gap-1 text-xs">
                     Phone number
                     <Input v-model="form.phone" maxlength="32" />
@@ -298,7 +321,9 @@ const submit = () => {
                 </fieldset>
             </section>
 
-            <section class="grid content-start gap-4">
+            <section
+                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
                 <div>
                     <h2 class="text-sm font-semibold">Panel verification</h2>
                     <p class="text-xs text-muted-foreground">

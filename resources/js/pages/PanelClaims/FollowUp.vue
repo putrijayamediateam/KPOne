@@ -126,7 +126,7 @@ const go = (panel: string, page = 1) =>
                 <li
                     v-for="claim in claims.data"
                     :key="claim.publicId"
-                    class="grid gap-2 rounded-[14px] px-3 py-2.5 text-sm hover:bg-muted/50 md:min-h-14 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto] md:items-center"
+                    class="grid gap-2 rounded-[14px] px-3 py-2.5 text-sm hover:bg-muted/50 md:min-h-14 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto] md:items-center"
                 >
                     <div class="min-w-0">
                         <Link
@@ -172,6 +172,17 @@ const go = (panel: string, page = 1) =>
                             {{ claim.followUpDays === 1 ? 'day' : 'days' }}
                         </span>
                     </p>
+                    <Button
+                        as-child
+                        variant="secondary"
+                        class="min-h-11 rounded-full px-4"
+                    >
+                        <Link
+                            :href="claim.showUrl"
+                            :aria-label="`Open claim ${claim.claimNo}`"
+                            >Open claim</Link
+                        >
+                    </Button>
                 </li>
             </ul>
         </section>

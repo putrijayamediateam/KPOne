@@ -96,7 +96,9 @@ class PanelPaymentCorrectionTest extends BillingTestCase
         $finance = $this->actor('finance_officer');
         $this->selectBranch($finance, $this->branch);
         $this->get(route('panel-payment-corrections.index'))->assertInertia(fn (Assert $page) => $page
-            ->has('payments.data', 2)->where('payments.data.0.kind', 'remittance')->has('payments.data.0.claims', 2));
+            ->has('payments.data', 2)->where('payments.data.0.kind', 'remittance')->has('payments.data.0.claims', 2)
+            // Each claim line links to its own claim page (navigation only; the claim page keeps its own permission check).
+            ->has('payments.data.0.claims', fn (Assert $claims) => $claims->each(fn (Assert $line) => $line->where('showUrl', fn (string $url) => in_array($url, [route('panel-claims.show', $full->public_id), route('panel-claims.show', $partial->public_id)], true))->etc())));
 
         // One split on its own cannot be reversed: the Panel payment would no longer add up.
         $this->post(route('panel-payment-corrections.store'), $this->reversal('payment', (string) $split->public_id))

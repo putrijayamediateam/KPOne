@@ -143,7 +143,10 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                             class="h-11 w-56 rounded-full"
                         />
                     </form>
-                    <Button as-child>
+                    <Button
+                        as-child
+                        :variant="messageForm.isDirty ? 'secondary' : 'default'"
+                    >
                         <Link href="/checkout-settings/panels/create">
                             Add panel
                         </Link>
@@ -206,6 +209,15 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                             {{ tier }}
                         </span>
                     </div>
+                    <span
+                        class="text-xs font-semibold"
+                        :class="
+                            panel.isActive
+                                ? 'text-success'
+                                : 'text-muted-foreground'
+                        "
+                        >{{ panel.isActive ? 'Active' : 'Archived' }}</span
+                    >
                     <button
                         type="button"
                         role="switch"
@@ -341,7 +353,11 @@ const tabs: { key: 'all' | 'active' | 'archived'; label: string }[] = [
                 <InputError :message="messageForm.errors.body" />
                 <InputError :message="messageForm.errors.lock_version" />
                 <div>
-                    <Button type="submit" :disabled="messageForm.processing">
+                    <Button
+                        type="submit"
+                        :variant="messageForm.isDirty ? 'default' : 'outline'"
+                        :disabled="messageForm.processing"
+                    >
                         Save message
                     </Button>
                 </div>

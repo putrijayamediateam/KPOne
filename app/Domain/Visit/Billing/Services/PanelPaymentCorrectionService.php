@@ -111,6 +111,7 @@ final class PanelPaymentCorrectionService
                             'recordedByMe' => $recordedBy === $actor->id,
                             'claims' => $parts->map(static fn (object $part): array => [
                                 'claimNo' => (string) $part->claim_id,
+                                'showUrl' => route('panel-claims.show', (string) $part->claim_public_id),
                                 'invoiceNumber' => (string) $part->invoice_number,
                                 'patientName' => (string) $part->patient_name_snapshot,
                                 'amountSen' => (int) $part->amount_sen,
