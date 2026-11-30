@@ -48,7 +48,7 @@ test('Classic Medical certificates keeps every wording string on this clinical d
     for (const text of [
         'Medical certificates',
         'Issue MC',
-        'Draft wording — awaiting doctor approval.',
+        'Doctor-approved wording.',
         'Fixed English revision 3.',
         'Issuance retains pre-signature content only.',
         'Wet-sign the paper and retain a signed duplicate.',

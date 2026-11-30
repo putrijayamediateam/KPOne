@@ -238,7 +238,7 @@ async function voidAttendance() {
             </template>
         </PageHeader>
         <p class="rounded-md border p-3 text-sm">
-            DRAFT EN/BM wording awaits doctor approval. Pre-signature evidence
+            Doctor-approved EN/BM wording. Pre-signature evidence
             only; wet-sign paper and retain a signed duplicate. No charge. Each
             attendance has its own chain; voiding closes that chain.
         </p>
@@ -373,7 +373,10 @@ async function voidAttendance() {
                             alt="Captured clinic logo"
                             class="max-h-14 max-w-20 object-contain"
                         />
-                        <p class="font-bold">DRAFT · {{ preview.title }}</p>
+                        <p class="font-bold">
+                            {{ preview.productionApproved ? '' : 'DRAFT · '
+                            }}{{ preview.title }}
+                        </p>
                         <p class="text-xs">
                             {{ preview.letterhead.details.clinic_name }}<br />{{
                                 Object.values(preview.letterhead.details)

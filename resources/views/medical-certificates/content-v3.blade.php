@@ -1,6 +1,6 @@
 @php
     // Renderer mc-a4-v3 (owner decision 2026-11-30): the clinic's current certificate template, English only.
-    // Rendered once at issuance into the encrypted snapshot; every value is escaped. Still DRAFT wording.
+    // Rendered once at issuance into the encrypted snapshot; every value is escaped. DRAFT banner only when the revision is not approved.
     $details = $snapshot['letterhead']['details'];
     $place = implode(', ', array_filter(array_intersect_key($details, array_flip(['postcode', 'city', 'state', 'country']))));
     // One phone style on every print (owner decision 2026-11-06): "Tel: 03-2123 4567", or "Tel: A / B" with a second phone.
@@ -49,7 +49,9 @@
             @if($tel !== '')Tel: {{ $tel }}@endif
         </div>
     </header>
+    @unless($snapshot['productionApproved'] ?? false)
     <div class="mc-draft">DRAFT WORDING — awaiting doctor approval</div>
+    @endunless
     <h1>{{ $snapshot['title'] }}</h1>
     <div class="mc-reference"><strong>MC No:</strong> {{ $snapshot['fields']['mc_number'] }}<br><strong>Date:</strong> {{ $snapshot['fields']['issue_date'] }}</div>
     {{-- Each piece is escaped with e(); only the fixed <strong> and class wrappers are markup. --}}

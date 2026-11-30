@@ -195,7 +195,8 @@ class ClinicianCredentialsTest extends VisitTestCase
         // The newest revision per language: English is revision 3 (owner decision 2026-11-30), Bahasa Melayu stays at the older draft revision 2.
         foreach ($revisions as $r) {
             $this->assertSame($r['language'] === 'en' ? 3 : 2, $r['revision']);
-            $this->assertFalse($r['productionApproved']);
+            // Released 2026-11-30: English revision 3 is approved; Bahasa Melayu revision 2 stays DRAFT.
+            $this->assertSame($r['language'] === 'en', $r['productionApproved']);
             $this->assertSame($r['language'] === 'en' ? 'mc-a4-v3' : 'mc-a4-v2', $r['rendererVersion']);
             preg_match_all('/{{([a-z_]+)}}/', $r['wording'], $matches);
             $this->assertSame([], array_diff($matches[1], $r['mergeFields']));

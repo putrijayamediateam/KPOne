@@ -173,7 +173,7 @@ const days = computed(() => {
             >
         </header>
         <p class="rounded-xl border bg-card p-4 text-sm shadow-card">
-            <strong>Draft wording — awaiting doctor approval.</strong> Fixed
+            <strong>Doctor-approved wording.</strong> Fixed
             English revision 3. Issuance retains pre-signature content only.
             Wet-sign the paper and retain a signed duplicate. No signed original
             or final PDF is archived.
