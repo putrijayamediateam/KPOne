@@ -2,7 +2,6 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import { formatDateTime } from '@/lib/presentation';
 
 type Document = {
@@ -224,20 +223,29 @@ async function voidAttendance() {
 <template>
     <Head title="Attendance confirmation" />
     <main class="mx-auto w-full max-w-7xl space-y-6 px-4 py-4 md:px-5">
-        <PageHeader
-            title="Attendance confirmation"
-            :description="`${attendance.visitNumber} · Own attendance documents only`"
-        >
-            <template #actions>
-                <Button
-                    v-if="attendance.canIssue && attendance.canFirstIssue"
-                    :disabled="busy || branchChanged"
-                    @click="compose()"
-                    >New attendance confirmation</Button
-                >
-            </template>
-        </PageHeader>
-        <p class="rounded-md border p-3 text-sm">
+        <!-- Port of the demo letter dialog header: 19px title, visit under it, amber DRAFT pill. -->
+        <header class="flex flex-wrap items-center gap-2.5">
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
+                    Attendance confirmation
+                </h1>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ attendance.visitNumber }} · Own attendance documents only
+                </p>
+            </div>
+            <span
+                class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
+                >Wording is a DRAFT until a doctor approves it</span
+            >
+            <Button
+                v-if="attendance.canIssue && attendance.canFirstIssue"
+                class="ml-auto"
+                :disabled="busy || branchChanged"
+                @click="compose()"
+                >New attendance confirmation</Button
+            >
+        </header>
+        <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
             DRAFT EN/BM wording awaits doctor approval. Pre-signature evidence
             only; wet-sign paper and retain a signed duplicate. No charge. Each
             attendance has its own chain; voiding closes that chain.
@@ -264,7 +272,7 @@ async function voidAttendance() {
             class="grid min-w-0 gap-6 lg:grid-cols-2"
         >
             <form
-                class="min-w-0 space-y-4 rounded-xl border bg-card p-4 shadow-card"
+                class="min-w-0 space-y-4 rounded-[14px] border bg-card p-4 shadow-card"
                 @submit.prevent="prepare"
             >
                 <h2 class="text-lg font-semibold">
@@ -355,7 +363,7 @@ async function voidAttendance() {
             </form>
             <section
                 aria-label="Attendance preview"
-                class="min-w-0 space-y-3 rounded-xl border bg-card-quiet p-4"
+                class="min-w-0 space-y-3 rounded-[14px] border bg-card-quiet p-4"
             >
                 <h2 class="text-lg font-semibold">Preview</h2>
                 <p v-if="!preview" class="text-sm">
@@ -430,7 +438,7 @@ async function voidAttendance() {
             <article
                 v-for="doc in attendance.documents"
                 :key="doc.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card"
             >
                 <div>
                     <h3 class="font-semibold">{{ doc.number }}</h3>
@@ -480,7 +488,7 @@ async function voidAttendance() {
             v-if="voiding && !branchChanged"
             role="dialog"
             aria-labelledby="void-title"
-            class="rounded-xl border bg-card p-4 shadow-card"
+            class="rounded-[14px] border bg-card p-4 shadow-card"
         >
             <h2 id="void-title" class="font-semibold">
                 Void {{ voiding.number }}?

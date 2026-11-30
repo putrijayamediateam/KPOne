@@ -312,6 +312,7 @@ export function useMemosPage(props: MemosPageProps) {
             ? 'checking…'
             : `${preview.count} ${preview.count === 1 ? 'person' : 'people'}`,
     );
+    const peopleKnown = computed(() => preview.count !== null);
     const confirmPublish = ref(false);
     const sendForm = () => {
         confirmPublish.value = false;
@@ -331,7 +332,7 @@ export function useMemosPage(props: MemosPageProps) {
             {
                 forceFormData: true,
                 preserveScroll: true,
-                onSuccess: () => (form.open = false),
+                onSuccess: () => startPublish(),
                 onFinish: () => (form.processing = false),
             },
         );
@@ -409,6 +410,7 @@ export function useMemosPage(props: MemosPageProps) {
         replaceOptions,
         audienceWords,
         peopleWords,
+        peopleKnown,
         confirmPublish,
         sendForm,
         withdrawing,

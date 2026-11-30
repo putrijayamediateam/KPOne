@@ -332,6 +332,11 @@
     .kp-tabular {
         @apply text-right tabular-nums;
     }
+
+    /* Demo PublicQrForm: each step is its own white card on the grey page. */
+    .kp-step-card {
+        @apply space-y-5 rounded-[14px] border bg-card p-[18px] shadow-card;
+    }
 }
 
 /*

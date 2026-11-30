@@ -66,7 +66,7 @@ test('the amount box does not look as if it already holds 0.00', () => {
     assert.doesNotMatch(pricing, /placeholder="0\.00"/);
     assert.equal(
         (pricing.match(/placeholder="e\.g\. 25\.00"/g) ?? []).length,
-        2,
+        3, // demo port: the wide-screen publish panel adds a third amount box
     );
     // Each error is linked to its own field.
     assert.equal(

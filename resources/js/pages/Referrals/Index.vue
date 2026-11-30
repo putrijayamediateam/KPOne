@@ -239,25 +239,29 @@ async function voidReferral() {
 <template>
     <Head title="Referral letters" />
     <main class="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
-        <header class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h1
-                    class="text-[26px] font-semibold tracking-tight lg:text-3xl"
-                >
+        <!-- Port of the demo letter dialog header: 19px title, visit under it, amber DRAFT pill. -->
+        <header class="flex flex-wrap items-center gap-2.5">
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
                     Referral letters
                 </h1>
-                <p class="text-sm text-muted-foreground">
+                <p class="text-[13px] text-muted-foreground">
                     {{ referrals.visitNumber }} · Own referrals only
                 </p>
             </div>
+            <span
+                class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
+                >Wording is a DRAFT until a doctor approves it</span
+            >
             <Button
                 v-if="referrals.canIssue && referrals.canFirstIssue"
+                class="ml-auto"
                 :disabled="busy || branchChanged"
                 @click="compose()"
                 >New referral</Button
             >
         </header>
-        <p class="rounded-md border p-3 text-sm">
+        <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
             DRAFT EN/BM wording awaits doctor approval. Pre-signature evidence
             only; wet-sign paper and retain a signed duplicate. No charge. Each
             referral has its own chain; voiding closes that chain.
@@ -284,7 +288,7 @@ async function voidReferral() {
             class="grid min-w-0 gap-6 lg:grid-cols-2"
         >
             <form
-                class="min-w-0 space-y-4 rounded-xl border bg-card p-4 shadow-card"
+                class="min-w-0 space-y-4 rounded-[14px] border bg-card p-4 shadow-card"
                 @submit.prevent="prepare"
             >
                 <h2 class="text-lg font-semibold">
@@ -466,7 +470,7 @@ async function voidReferral() {
             </form>
             <section
                 aria-label="Referral preview"
-                class="min-w-0 space-y-3 rounded-xl border bg-card-quiet p-4"
+                class="min-w-0 space-y-3 rounded-[14px] border bg-card-quiet p-4"
             >
                 <h2 class="text-lg font-semibold">Preview</h2>
                 <p v-if="!preview" class="text-sm">
@@ -542,7 +546,7 @@ async function voidReferral() {
             <article
                 v-for="doc in referrals.documents"
                 :key="doc.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card"
             >
                 <div>
                     <h3 class="font-semibold">{{ doc.number }}</h3>
@@ -592,7 +596,7 @@ async function voidReferral() {
             v-if="voiding && !branchChanged"
             role="dialog"
             aria-labelledby="void-title"
-            class="rounded-xl border bg-card p-4 shadow-card"
+            class="rounded-[14px] border bg-card p-4 shadow-card"
         >
             <h2 id="void-title" class="font-semibold">
                 Void {{ voiding.number }}?
