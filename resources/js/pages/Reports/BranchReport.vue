@@ -618,14 +618,15 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
     <Head :title="title" />
     <div class="kp-page-report flex min-w-0 flex-1 flex-col">
         <header
-            class="flex items-center gap-3 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
         >
             <div class="text-[13px] text-muted-foreground">Reports</div>
             <span aria-hidden="true" class="text-muted-foreground/60">/</span>
             <div class="text-[13px] font-semibold">{{ title }}</div>
-            <span class="ml-auto text-[12.5px] text-muted-foreground">{{
-                `${branch.name} · ${branch.timezone}`
-            }}</span>
+            <span
+                class="w-full text-[12.5px] text-muted-foreground sm:ml-auto sm:w-auto"
+                >{{ `${branch.name} · ${branch.timezone}` }}</span
+            >
         </header>
         <div
             class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 min-[1760px]:flex-row min-[1760px]:items-start lg:px-5"
