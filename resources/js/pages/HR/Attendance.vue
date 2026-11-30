@@ -253,7 +253,7 @@ const {
             >
                 <div class="flex min-w-0 flex-col gap-4">
                     <div
-                        class="grid gap-4 rounded-xl border bg-card p-4 sm:p-5"
+                        class="grid gap-4 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] sm:p-5"
                         data-test="clock-card"
                     >
                         <div class="flex flex-col gap-3">
@@ -447,7 +447,7 @@ const {
                     <!-- Earlier days that need a clock-out time -->
                     <div
                         v-if="attendance.my.attention.length > 0"
-                        class="rounded-xl border bg-card p-4"
+                        class="rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         data-test="attention"
                     >
                         <h3 class="text-sm font-semibold">
@@ -481,7 +481,9 @@ const {
                         class="flex flex-wrap items-center justify-between gap-2"
                     >
                         <div class="flex flex-col gap-1">
-                            <h3 class="text-base font-semibold">
+                            <h3
+                                class="text-[17px] font-semibold tracking-[-0.01em]"
+                            >
                                 This week
                                 <span
                                     class="text-sm font-normal text-muted-foreground"
@@ -535,7 +537,7 @@ const {
                         <li
                             v-for="r in attendance.my.week"
                             :key="r.key"
-                            class="grid gap-2 rounded-xl border bg-card p-4 md:grid-cols-[8rem_1fr_auto] md:items-center"
+                            class="grid gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04] md:grid-cols-[8rem_1fr_auto] md:items-center"
                         >
                             <h4 class="text-sm font-semibold">
                                 {{ r.dateLabel }}
@@ -635,7 +637,11 @@ const {
                         v-if="attendance.my.corrections.length > 0"
                         class="flex flex-col gap-2"
                     >
-                        <h3 class="text-base font-semibold">My corrections</h3>
+                        <h3
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            My corrections
+                        </h3>
                         <ul
                             class="flex flex-col gap-2"
                             data-test="my-corrections"
@@ -643,7 +649,7 @@ const {
                             <li
                                 v-for="c in attendance.my.corrections"
                                 :key="c.publicId"
-                                class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 text-sm"
+                                class="flex flex-wrap items-center justify-between gap-2 rounded-[22px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                             >
                                 <div class="flex min-w-0 flex-col gap-1">
                                     <span class="font-medium"
@@ -683,7 +689,7 @@ const {
                             attendance.my.overtime.eligible &&
                             attendance.my.overtime.choices.length > 0
                         "
-                        class="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-4 text-sm"
+                        class="flex flex-wrap items-center justify-between gap-2 rounded-[22px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                         data-test="overtime-days"
                     >
                         <span
@@ -800,7 +806,7 @@ const {
                 <div
                     class="flex flex-wrap items-baseline justify-between gap-2"
                 >
-                    <h3 class="text-base font-semibold">
+                    <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                         {{ attendance.review.dateLabel }}
                     </h3>
                     <p
@@ -822,7 +828,9 @@ const {
                     description="Approved shifts and clock times for this branch appear here."
                 />
                 <template v-else>
-                    <div class="hidden lg:block">
+                    <div
+                        class="hidden rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04] lg:block"
+                    >
                         <OperationalTable
                             label="Roster against attendance"
                             :columns="7"
@@ -970,7 +978,7 @@ const {
                         <li
                             v-for="r in attendance.review.rows"
                             :key="r.key"
-                            class="rounded-xl border bg-card p-4 text-sm"
+                            class="rounded-[22px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <p class="font-semibold">{{ r.person }}</p>
                             <StatusBadge
@@ -1093,10 +1101,12 @@ const {
                 </template>
 
                 <div
-                    class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                    class="flex flex-col gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     data-test="pending-corrections"
                 >
-                    <h3 class="text-base font-semibold">Corrections waiting</h3>
+                    <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
+                        Corrections waiting
+                    </h3>
                     <p
                         v-if="attendance.review.pending.length === 0"
                         class="text-sm text-muted-foreground"
@@ -1204,7 +1214,7 @@ const {
                 In force since {{ attendance.settings.current.effectiveFrom }}.
             </p>
             <form
-                class="grid max-w-xl gap-4 rounded-xl border bg-card p-4"
+                class="grid max-w-xl gap-4 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="settings-form"
                 @submit.prevent="saveSettings"
             >
