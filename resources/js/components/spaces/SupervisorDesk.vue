@@ -97,3 +97,14 @@ const RC = 2 * Math.PI * 34;
         </p>
     </section>
 </template>
+
+<style>
+/* On a phone the approvals are the supervisor's job: they come directly under the hero, ahead of the shared "order: 2" cards. */
+@media (max-width: 899px) {
+    .space-shell[data-classic-frame]
+        .space-main.is-day
+        > .space-card.sdesk.sdesk.sdesk {
+        order: 0;
+    }
+}
+</style>
