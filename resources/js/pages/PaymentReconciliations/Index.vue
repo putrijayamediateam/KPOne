@@ -494,29 +494,40 @@ const recordClose = () => {
                                     class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
                                     data-label="KPOne receipts"
                                 >
-                                    {{ formatMoney(row.postedSen) }}
-                                    <span
-                                        class="block text-xs text-muted-foreground"
-                                        >{{ row.postedCount }}</span
-                                    >
+                                    <span class="cell-value">
+                                        {{ formatMoney(row.postedSen) }}
+                                        <span
+                                            class="block text-xs text-muted-foreground"
+                                            >{{ row.postedCount }}
+                                            {{
+                                                row.postedCount === 1
+                                                    ? 'transaction'
+                                                    : 'transactions'
+                                            }}</span
+                                        >
+                                    </span>
                                 </td>
                                 <td
                                     class="py-2 pr-3 text-right whitespace-nowrap tabular-nums"
                                     data-label="Terminal"
                                 >
-                                    <template v-if="row.close"
-                                        >{{
+                                    <span v-if="row.close" class="cell-value">
+                                        {{
                                             formatMoney(
                                                 row.close.terminalSalesSen,
                                             )
                                         }}
                                         <span
                                             class="block text-xs text-muted-foreground"
-                                            >{{
-                                                row.close.terminalSalesCount
+                                            >{{ row.close.terminalSalesCount }}
+                                            {{
+                                                row.close.terminalSalesCount ===
+                                                1
+                                                    ? 'transaction'
+                                                    : 'transactions'
                                             }}</span
-                                        ></template
-                                    >
+                                        >
+                                    </span>
                                     <span v-else>—</span>
                                 </td>
                                 <td
@@ -934,6 +945,10 @@ const recordClose = () => {
         align-items: baseline;
         justify-content: space-between;
         gap: 0.125rem 0.75rem;
+        text-align: right;
+    }
+    .method-table .cell-value {
+        display: block;
         text-align: right;
     }
     .method-table td[data-label]::before {
