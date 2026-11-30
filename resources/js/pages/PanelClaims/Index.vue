@@ -686,11 +686,11 @@ const visitTypeLabel = (value: string) =>
         <header class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h1
-                    class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
+                    class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
                 >
                     Panel Claims
                 </h1>
-                <p class="mt-1 text-sm text-muted-foreground">
+                <p class="mt-0.5 text-[13px] text-muted-foreground">
                     {{ work.branch.name }} · Create claims for manual submission
                     and track Panel decisions and remittances.
                 </p>
@@ -758,20 +758,22 @@ const visitTypeLabel = (value: string) =>
                             type="search"
                             maxlength="100"
                             placeholder="Search claim, invoice or patient"
-                            class="h-11 w-80 max-w-full rounded-full border border-input bg-field-fill pr-4 pl-9 text-sm lg:h-9"
+                            class="h-11 w-80 max-w-full rounded-full border-0 bg-card pr-4 pl-9 text-sm shadow-[0_0_0_1px_rgba(17,17,26,0.06)]"
                         />
                     </div>
                 </form>
-                <OperationalSelect
-                    :model-value="work.filters.range"
-                    :options="rangeOptions"
-                    label="Date range"
-                    trigger-class="min-w-40"
-                    @update:model-value="
-                        (value) =>
-                            go({ range: String(value), claims_page: null })
-                    "
-                />
+                <div class="w-44 max-w-full">
+                    <OperationalSelect
+                        :model-value="work.filters.range"
+                        :options="rangeOptions"
+                        label="Date range"
+                        trigger-class="w-full"
+                        @update:model-value="
+                            (value) =>
+                                go({ range: String(value), claims_page: null })
+                        "
+                    />
+                </div>
             </div>
         </header>
 
@@ -783,15 +785,15 @@ const visitTypeLabel = (value: string) =>
             {{ error }}
         </p>
 
-        <!-- Clean Look: the figures sit in one strip of tiles (the demo's figures strip); same data and labels. -->
-        <div class="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,4fr)]">
-            <section class="grid grid-cols-2 gap-3" aria-label="Submissions">
+        <!-- Port 1:1: the figures sit in one wrapping strip of tiles (the demo's figures strip); same data and labels. -->
+        <div class="flex flex-wrap gap-2.5">
+            <section class="contents" aria-label="Submissions">
                 <dl class="contents">
-                    <div class="rounded-xl border bg-card px-4 py-3">
-                        <dt class="text-[13px] text-muted-foreground">
-                            Pending
-                        </dt>
-                        <dd class="text-lg font-semibold tabular-nums">
+                    <div
+                        class="flex min-h-11 flex-[1_1_140px] flex-row-reverse items-baseline justify-end gap-2 rounded-[18px] bg-[linear-gradient(120deg,#e0457f,#c2185b_45%,#7a2bd1)] px-4 py-2.5 text-white"
+                    >
+                        <dt class="text-[12.5px] opacity-85">Pending</dt>
+                        <dd class="text-lg font-semibold tracking-[-0.02em]">
                             {{
                                 countLabel(
                                     work.summary.pending.count,
@@ -800,12 +802,14 @@ const visitTypeLabel = (value: string) =>
                             }}
                         </dd>
                     </div>
-                    <div class="rounded-xl border bg-card px-4 py-3">
-                        <dt class="text-[13px] text-muted-foreground">
+                    <div
+                        class="flex min-h-11 flex-[1_1_140px] flex-row-reverse items-baseline justify-end gap-2 rounded-[18px] bg-card px-4 py-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    >
+                        <dt class="text-[12.5px] text-muted-foreground">
                             Overdue
                         </dt>
                         <dd
-                            class="text-lg font-semibold text-destructive tabular-nums"
+                            class="text-lg font-semibold tracking-[-0.02em] text-destructive"
                         >
                             {{
                                 countLabel(work.summary.overdue.count, 'claim')
@@ -814,10 +818,7 @@ const visitTypeLabel = (value: string) =>
                     </div>
                 </dl>
             </section>
-            <section
-                class="grid grid-cols-2 gap-3 sm:grid-cols-4"
-                aria-label="Payouts"
-            >
+            <section class="contents" aria-label="Payouts">
                 <dl class="contents">
                     <div
                         v-for="[key, label] in [
@@ -827,18 +828,18 @@ const visitTypeLabel = (value: string) =>
                             ['outstanding', 'Outstanding'],
                         ] as const"
                         :key="key"
-                        class="rounded-xl border bg-card px-4 py-3"
+                        class="flex min-h-11 flex-[1_1_140px] flex-wrap items-baseline gap-x-2 rounded-[18px] bg-card px-4 py-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     >
-                        <dt class="text-[13px] text-muted-foreground">
-                            {{ label }}
-                        </dt>
                         <dd
-                            class="text-lg font-semibold whitespace-nowrap tabular-nums"
+                            class="order-1 text-lg font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
                         >
                             {{ myr(work.summary[key].amountSen) }}
                         </dd>
+                        <dt class="order-2 text-[12.5px] text-muted-foreground">
+                            {{ label }}
+                        </dt>
                         <dd
-                            class="text-[12.5px] text-muted-foreground tabular-nums"
+                            class="order-3 basis-full text-[12.5px] text-muted-foreground tabular-nums"
                         >
                             {{ countLabel(work.summary[key].count, 'claim') }}
                         </dd>
@@ -853,7 +854,7 @@ const visitTypeLabel = (value: string) =>
         >
             <nav
                 aria-label="Claim status"
-                class="flex flex-col gap-0.5 rounded-xl border bg-card p-3"
+                class="flex flex-col gap-0.5 rounded-[26px] bg-card px-3 py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
             >
                 <span
                     class="px-2 pb-1 text-[12.5px] font-semibold text-muted-foreground"
@@ -864,7 +865,7 @@ const visitTypeLabel = (value: string) =>
                     :key="tab.value"
                     type="button"
                     :aria-pressed="work.filters.tab === tab.value"
-                    class="flex min-h-9 items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
+                    class="flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
                     @click="
                         go({
                             tab: tab.value,
@@ -888,7 +889,7 @@ const visitTypeLabel = (value: string) =>
                     :key="option.value"
                     type="button"
                     :aria-pressed="work.filters.panel === option.value"
-                    class="flex min-h-9 items-center rounded-lg px-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
+                    class="flex min-h-11 items-center rounded-xl px-2 text-left text-sm hover:bg-accent aria-pressed:bg-accent aria-pressed:font-semibold"
                     @click="
                         draft.panel = option.value;
                         go({
@@ -908,7 +909,7 @@ const visitTypeLabel = (value: string) =>
             </nav>
         </aside>
         <section
-            class="space-y-4 rounded-xl border bg-card p-4 xl:col-span-1! xl:col-start-2!"
+            class="space-y-4 rounded-[26px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] xl:col-span-1! xl:col-start-2!"
         >
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <OperationalTabs
@@ -1745,7 +1746,7 @@ const visitTypeLabel = (value: string) =>
                             class="grid min-w-0 gap-1.5 p-3 text-sm"
                             :class="
                                 work.selected?.publicId === row.publicId
-                                    ? 'bg-accent shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                    ? 'bg-accent shadow-[inset_3px_0_0_#c2185b]'
                                     : ''
                             "
                         >
@@ -1949,7 +1950,7 @@ const visitTypeLabel = (value: string) =>
                             :key="row.publicId"
                             :class="
                                 work.selected?.publicId === row.publicId
-                                    ? 'bg-accent shadow-[inset_3px_0_0_var(--accent-blue)]'
+                                    ? 'bg-accent shadow-[inset_3px_0_0_#c2185b]'
                                     : ''
                             "
                         >
@@ -2108,108 +2109,125 @@ const visitTypeLabel = (value: string) =>
             v-if="work.selected"
             ref="detailPanel"
             aria-label="Claim details"
-            class="space-y-3 rounded-xl border bg-card p-4 xl:col-span-1! xl:col-start-3!"
+            class="flex flex-col gap-3.5 xl:col-span-1! xl:col-start-3!"
         >
-            <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Claim {{ work.selected.claimNo }} ·
-                        {{ work.selected.invoiceNumber }}
-                    </p>
-                    <h2 class="text-lg font-semibold">
-                        {{ work.selected.panelName }}
-                    </h2>
-                    <p
-                        v-if="work.selected.memberReference"
-                        class="text-[12.5px] text-muted-foreground"
+            <section
+                class="space-y-3 rounded-[26px] bg-card p-[18px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Claim {{ work.selected.claimNo }} ·
+                            {{ work.selected.invoiceNumber }}
+                        </p>
+                        <h2 class="text-lg font-semibold">
+                            {{ work.selected.panelName }}
+                        </h2>
+                        <p
+                            v-if="work.selected.memberReference"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            Member reference:
+                            {{ work.selected.memberReference }}
+                        </p>
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="min-h-11 lg:min-h-9"
+                        @click="selectClaim(null)"
+                        >Close</Button
                     >
-                        Member reference: {{ work.selected.memberReference }}
-                    </p>
                 </div>
+                <StatusBadge :status="work.selected.status" />
+                <h3 class="text-[13px] font-semibold text-muted-foreground">
+                    Invoice items
+                </h3>
+                <ul class="divide-y text-sm">
+                    <li
+                        v-for="line in work.selected.lines"
+                        :key="line.number"
+                        class="flex justify-between gap-3 py-2"
+                    >
+                        <span class="min-w-0"
+                            >{{ line.name }} × {{ Number(line.quantity) }}</span
+                        >
+                        <span class="whitespace-nowrap tabular-nums">{{
+                            myr(line.totalSen)
+                        }}</span>
+                    </li>
+                </ul>
+                <dl class="space-y-1 text-sm">
+                    <div class="flex justify-between gap-3 font-semibold">
+                        <dt>Panel share</dt>
+                        <dd class="whitespace-nowrap tabular-nums">
+                            {{ myr(work.selected.claimAmountSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex justify-between gap-3 text-[12.5px] text-muted-foreground"
+                    >
+                        <dt>Not claimed from the Panel</dt>
+                        <dd class="whitespace-nowrap tabular-nums">
+                            {{ myr(work.selected.notClaimedSen) }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+            <section
+                class="space-y-2 rounded-[26px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
+                <h3 class="text-[15px] font-semibold">Photos</h3>
+                <p
+                    v-if="work.selected.documents.length === 0"
+                    class="text-sm text-muted-foreground"
+                >
+                    No photos added.
+                </p>
+                <ul v-else class="space-y-1 text-sm">
+                    <li
+                        v-for="doc in work.selected.documents"
+                        :key="doc.publicId"
+                    >
+                        <a
+                            :href="doc.url"
+                            class="underline underline-offset-2"
+                            >{{ doc.name }}</a
+                        >
+                    </li>
+                </ul>
+            </section>
+            <section
+                class="space-y-2 rounded-[26px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            >
+                <h3 class="text-[15px] font-semibold">Logs</h3>
+                <ul class="space-y-2 text-sm">
+                    <li
+                        v-for="(event, index) in work.selected.events"
+                        :key="index"
+                    >
+                        <span class="font-medium">{{
+                            eventLabel(event.type)
+                        }}</span>
+                        <span class="block text-[12.5px] text-muted-foreground"
+                            >{{ event.occurredAt }} · {{ event.actor }}</span
+                        >
+                        <span
+                            v-if="event.note"
+                            class="block text-[12.5px] text-muted-foreground"
+                            >{{ event.note }}</span
+                        >
+                    </li>
+                </ul>
                 <Button
-                    type="button"
+                    as-child
                     variant="outline"
-                    size="sm"
-                    class="min-h-11 lg:min-h-9"
-                    @click="selectClaim(null)"
-                    >Close</Button
+                    class="min-h-11 w-full lg:min-h-9"
                 >
-            </div>
-            <StatusBadge :status="work.selected.status" />
-            <h3 class="text-[13px] font-semibold text-muted-foreground">
-                Invoice items
-            </h3>
-            <ul class="divide-y text-sm">
-                <li
-                    v-for="line in work.selected.lines"
-                    :key="line.number"
-                    class="flex justify-between gap-3 py-2"
-                >
-                    <span class="min-w-0"
-                        >{{ line.name }} × {{ Number(line.quantity) }}</span
-                    >
-                    <span class="whitespace-nowrap tabular-nums">{{
-                        myr(line.totalSen)
-                    }}</span>
-                </li>
-            </ul>
-            <dl class="space-y-1 text-sm">
-                <div class="flex justify-between gap-3 font-semibold">
-                    <dt>Panel share</dt>
-                    <dd class="whitespace-nowrap tabular-nums">
-                        {{ myr(work.selected.claimAmountSen) }}
-                    </dd>
-                </div>
-                <div
-                    class="flex justify-between gap-3 text-[12.5px] text-muted-foreground"
-                >
-                    <dt>Not claimed from the Panel</dt>
-                    <dd class="whitespace-nowrap tabular-nums">
-                        {{ myr(work.selected.notClaimedSen) }}
-                    </dd>
-                </div>
-            </dl>
-            <h3 class="text-[13px] font-semibold text-muted-foreground">
-                Photos
-            </h3>
-            <p
-                v-if="work.selected.documents.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                No photos added.
-            </p>
-            <ul v-else class="space-y-1 text-sm">
-                <li v-for="doc in work.selected.documents" :key="doc.publicId">
-                    <a :href="doc.url" class="underline underline-offset-2">{{
-                        doc.name
-                    }}</a>
-                </li>
-            </ul>
-            <h3 class="text-[13px] font-semibold text-muted-foreground">
-                Logs
-            </h3>
-            <ul class="space-y-2 text-sm">
-                <li v-for="(event, index) in work.selected.events" :key="index">
-                    <span class="font-medium">{{
-                        eventLabel(event.type)
-                    }}</span>
-                    <span class="block text-[12.5px] text-muted-foreground"
-                        >{{ event.occurredAt }} · {{ event.actor }}</span
-                    >
-                    <span
-                        v-if="event.note"
-                        class="block text-[12.5px] text-muted-foreground"
-                        >{{ event.note }}</span
-                    >
-                </li>
-            </ul>
-            <Button
-                as-child
-                variant="outline"
-                class="min-h-11 w-full lg:min-h-9"
-            >
-                <Link :href="work.selected.showUrl">Open claim</Link>
-            </Button>
+                    <Link :href="work.selected.showUrl">Open claim</Link>
+                </Button>
+            </section>
         </aside>
     </main>
     <OperationalConfirmDialog

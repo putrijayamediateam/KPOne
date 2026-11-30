@@ -117,39 +117,50 @@ const print = () => window.print();
 <template>
     <Head title="Panel claim pack" />
     <div
-        class="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 px-4 py-6 print:max-w-none print:p-0"
+        class="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 px-4 py-6 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] print:block print:max-w-none print:p-0"
     >
         <section
-            class="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground print:hidden"
+            class="flex flex-col gap-3 rounded-[20px] bg-card p-4 text-card-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:col-span-2 print:hidden"
             aria-labelledby="pack-toolbar-heading"
             data-testid="pack-toolbar"
         >
-            <h2 id="pack-toolbar-heading" class="sr-only">Claim pack</h2>
             <div
                 class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
             >
+                <div class="min-w-0">
+                    <h1
+                        id="pack-toolbar-heading"
+                        class="text-[19px] font-semibold tracking-[-0.01em]"
+                    >
+                        Claim pack
+                    </h1>
+                    <p class="text-[13px] text-muted-foreground">
+                        {{ pack.panelName }} · {{ countLabel }} · A4<template
+                            v-if="!single"
+                        >
+                            · cover plus one page per claim</template
+                        >
+                    </p>
+                </div>
                 <div
-                    class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4"
+                    class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2"
                 >
                     <Button
                         as-child
-                        variant="ghost"
-                        class="min-h-11 justify-start"
+                        variant="secondary"
+                        class="min-h-11 justify-start rounded-full"
                     >
                         <Link :href="backUrl">← {{ backLabel }}</Link>
                     </Button>
-                    <p class="text-sm font-medium">
-                        {{ countLabel }} · {{ pack.panelName }}
-                    </p>
+                    <Button
+                        type="button"
+                        class="min-h-11 w-full rounded-full sm:w-auto"
+                        data-testid="pack-print"
+                        @click="print"
+                    >
+                        Print or save as PDF
+                    </Button>
                 </div>
-                <Button
-                    type="button"
-                    class="min-h-11 w-full sm:w-auto"
-                    data-testid="pack-print"
-                    @click="print"
-                >
-                    Print or save as PDF
-                </Button>
             </div>
             <p
                 v-if="issued"
@@ -177,9 +188,41 @@ const print = () => window.print();
             </p>
         </section>
 
-        <main class="flex min-w-0 flex-col gap-4">
+        <nav
+            aria-label="Pages in this pack"
+            class="hidden h-fit flex-col gap-1 rounded-[20px] bg-card p-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:flex print:hidden"
+        >
+            <span
+                class="px-2 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground"
+                >PAGES</span
+            >
+            <a
+                v-if="!single"
+                href="#pack-cover"
+                class="flex min-h-11 flex-col justify-center rounded-xl px-2 text-sm hover:bg-accent"
+                ><span class="font-semibold">Cover</span
+                ><span class="text-xs text-muted-foreground"
+                    >always printed</span
+                ></a
+            >
+            <a
+                v-for="(claim, index) in pack.claims"
+                :key="claim.publicId"
+                :href="`#pack-claim-${claim.publicId}`"
+                class="flex min-h-11 flex-col justify-center rounded-xl px-2 text-sm hover:bg-accent"
+                ><span class="font-semibold"
+                    >Page {{ index + (single ? 1 : 2) }}</span
+                ><span class="text-xs text-muted-foreground"
+                    >{{ claim.claimNo }} · {{ claim.patientName }}</span
+                ></a
+            >
+        </nav>
+        <main
+            class="flex min-w-0 flex-col gap-4 rounded-[20px] bg-muted/60 p-3 sm:p-5 print:bg-transparent print:p-0"
+        >
             <article
                 v-if="!single"
+                id="pack-cover"
                 class="pack-sheet document-print"
                 aria-label="Cover page"
                 data-testid="pack-cover"
@@ -310,6 +353,7 @@ const print = () => window.print();
             <article
                 v-for="claim in pack.claims"
                 :key="claim.publicId"
+                :id="`pack-claim-${claim.publicId}`"
                 class="pack-sheet pack-claim document-print"
                 :aria-label="`Panel claim ${claim.claimNo}`"
                 data-testid="pack-claim"
@@ -520,7 +564,9 @@ const print = () => window.print();
                             "
                         >
                             <dt>Invoice adjustment</dt>
-                            <dd>{{ signed(claim.invoiceAdjustmentSen) }}</dd>
+                            <dd>
+                                {{ signed(claim.invoiceAdjustmentSen) }}
+                            </dd>
                         </div>
                         <div
                             v-if="
@@ -530,7 +576,9 @@ const print = () => window.print();
                             data-testid="pack-panel-adjustment"
                         >
                             <dt>Panel claim adjustment (confirmed)</dt>
-                            <dd>{{ signed(claim.panelAdjustmentSen ?? 0) }}</dd>
+                            <dd>
+                                {{ signed(claim.panelAdjustmentSen ?? 0) }}
+                            </dd>
                         </div>
                         <div v-if="!claim.supplementary">
                             <dt>Invoice total</dt>
@@ -538,7 +586,9 @@ const print = () => window.print();
                         </div>
                         <div v-if="claim.claimOnlyAdjustmentSen !== 0">
                             <dt>Claim adjustment</dt>
-                            <dd>{{ signed(claim.claimOnlyAdjustmentSen) }}</dd>
+                            <dd>
+                                {{ signed(claim.claimOnlyAdjustmentSen) }}
+                            </dd>
                         </div>
                         <div class="pack-totals-final">
                             <dt>Amount claimed (Panel share)</dt>
@@ -588,6 +638,9 @@ const print = () => window.print();
 }
 /* The sheets stay white with black text on screen and on paper, in every theme (PRINT-1). */
 .pack-sheet {
+    width: 100%;
+    max-width: 794px;
+    margin-inline: auto;
     min-width: 0;
     border-radius: 0.5rem;
     background: #fff;
