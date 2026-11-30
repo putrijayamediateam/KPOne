@@ -720,6 +720,12 @@ onBeforeUnmount(() => {
                         displayMode === 'short_name' ? 'flex flex-col' : '',
                     ]"
                 >
+                    <h2
+                        class="hidden px-5 pt-4 pb-1 font-bold lg:block lg:text-2xl"
+                        data-testid="previous-calls-heading"
+                    >
+                        Previous calls
+                    </h2>
                     <div
                         class="grid gap-3 border-b px-5 py-3 text-sm font-semibold lg:text-lg"
                         :class="[
