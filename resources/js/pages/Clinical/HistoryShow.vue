@@ -83,7 +83,7 @@ const vitalTiles = computed(() => {
                             >Historical clinical record</span
                         >
                     </div>
-                    <div class="text-right">
+                    <div class="text-left sm:text-right">
                         <div class="font-semibold">
                             {{ historical.branch.name }}
                         </div>
@@ -251,11 +251,10 @@ const vitalTiles = computed(() => {
                     historical.navigation.backLabel
                 }}</a>
             </Button>
-            <Button
-                type="button"
-                class="min-h-11"
-                disabled
-                title="No invoice link is available on this page"
+            <span class="text-xs text-muted-foreground"
+                >No invoice link is available on this page.</span
+            >
+            <Button type="button" variant="outline" class="min-h-11" disabled
                 >Open invoice for this visit</Button
             >
         </div>
