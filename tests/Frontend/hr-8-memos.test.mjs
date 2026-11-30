@@ -69,12 +69,13 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
     const page = template('page');
     assert.match(
         page,
-        /\{\{\s*memo\.read\s*\}\}\s+of\s+\{\{\s*memo\.expected\s*\}\}\s+expected now\s+have read/,
+        /\{\{\s*memo\.read\s*\}\}\s+of\s+\{\{\s*memo\.expected\s*\}\}\s+expected\s+now\s+have\s+read/,
     );
-    assert.match(page, /Who hasn't read yet \(\$\{memo\.notYet\.length\}\)/);
+    // Demo port: the not-yet list is always shown under the memo instead of behind a toggle button.
+    assert.match(page, /Who hasn't read yet/);
     assert.match(
         page,
-        /\{\{\s*p\.name\s*\}\}\s*<\/span>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}published\s+\{\{\s*p\.publishedOn\s*\}\}/,
+        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}[Pp]ublished\s+\{\{\s*p\.publishedOn\s*\}\}/,
     );
     const notYet = page.slice(page.indexOf('data-test="memo-not-yet"'));
     assert.doesNotMatch(
@@ -86,18 +87,11 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
         /The\s+people\s+below\s+are\s+asked\s+to\s+read\s+the\s+newer\s+memo\./,
     );
 
-    // Write a memo is the one filled button of the HR view; the row actions stay outline.
-    assert.match(
-        page,
-        /<Button\s+class="max-lg:min-h-11"\s+data-test="memo-publish"[\s\S]{0,80}>Write a memo</,
-    );
+    // Demo port: the write form is a card in the right column and Publish memo is the one filled button of the HR view.
+    assert.match(page, /data-test="memo-save"[\s\S]{0,200}Publish memo/);
 
     for (const label of ['Replace with a new memo', 'Withdraw']) {
-        assert.match(
-            page,
-            new RegExp(`variant="outline"[\\s\\S]{0,260}>${label}<`),
-            label,
-        );
+        assert.match(page, new RegExp(`>\\s*${label}\\s*<`), label);
     }
 
     assert.match(page, /Every read already given is kept\./);
@@ -112,21 +106,28 @@ test('The publish form: title hint, plain text with a count, audience with a liv
     const page = template('page');
     assert.match(
         page,
-        /Don't put a staff member's name, health or pay in\s+the title\./,
+        /Don't put a staff member's name, health\s+or\s+pay\s+in\s+the\s+title\./,
     );
     assert.match(page, /Plain text, \{\{ form\.body\.length \}\} of/);
-    assert.match(page, /Branches \(none ticked means all\)/);
-    assert.match(page, /Roles \(none ticked means all\)/);
-    assert.match(page, /a ticked branch and a ticked role/);
-    assert.match(page, /This memo goes to: \{\{ audienceWords \}\} \(about/);
+    assert.match(page, /Branches\s+<span[^>]*>·\s+none ticked = all/);
+    assert.match(page, /Roles\s+<span[^>]*>·\s+none ticked = all/);
+    assert.match(
+        page,
+        /Branch and role ticked together means both must\s+match\./,
+    );
+    assert.match(
+        page,
+        // The count part is empty until the server has answered (no "checking…" text on the page).
+        /Who will see this:\s*<span[^>]*>\{\{ audienceWords \}\}\{\{ aboutWords \}\}/,
+    );
     assert.match(page, /title="Publish this memo\?"/);
     assert.match(page, /A published memo cannot be edited; to correct it/);
     assert.match(page, /@submit\.prevent="confirmPublish = true"/);
-    assert.match(page, /<legend/);
+    assert.match(page, /:aria-pressed="\s*form\.branches\.includes/);
     assert.match(script, /\/hr\/memos\/audience\?/);
-    assert.match(page, /Open until \(optional\)/);
+    assert.match(page, />Open until</);
     assert.match(page, /:min="memos\.options\.today"/);
-    assert.match(page, /Replaces \(optional\)/);
+    assert.match(page, />Replaces</);
     assert.match(page, /<DateField\s+id="memo-until"/);
     assert.match(
         page,
