@@ -674,7 +674,7 @@ const visitTypeLabel = (value: string) =>
 </script>
 
 <template>
-    <Head title="Panel Claims" />
+    <Head title="Claim Management" />
     <main
         class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:grid xl:gap-4 xl:space-y-0 xl:[&>*]:col-span-full"
         :class="

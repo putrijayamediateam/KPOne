@@ -377,12 +377,13 @@ const visit = (page: number, overdueOnly = props.collections.overdueOnly) =>
                 label="Bills to collect"
                 :columns="9"
                 min-width="1120px"
+                fit
             >
                 <template #head>
                     <tr>
                         <th scope="col">Patient</th>
-                        <th scope="col">Visit / Invoice</th>
-                        <th scope="col">Visit date</th>
+                        <th scope="col" data-priority="low">Visit / Invoice</th>
+                        <th scope="col" data-priority="low">Visit date</th>
                         <th scope="col">Due date</th>
                         <th scope="col" class="text-right">
                             Approved pay later

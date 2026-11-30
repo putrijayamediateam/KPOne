@@ -131,7 +131,9 @@ test('held inventory with no reason reads Held without changing known reason lab
     }
 
     assert.equal(
-        (index.match(/formatInventoryReason\(row\.holdReason\)/g) ?? []).length,
+        // Prettier may wrap the call over lines inside the narrower cells; count it whatever the whitespace.
+        (index.match(/formatInventoryReason\(\s*row\.holdReason,?\s*\)/g) ?? [])
+            .length,
         2,
     );
     assert.doesNotMatch(index, /String\(row\.holdReason\)/);
