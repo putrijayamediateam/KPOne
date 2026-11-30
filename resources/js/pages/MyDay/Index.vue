@@ -17,7 +17,11 @@ import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
 import type { SupervisorHome } from '@/components/spaces/SupervisorCards.vue';
 import SupervisorCards from '@/components/spaces/SupervisorCards.vue';
+import type { StaffHome } from '@/components/spaces/StaffCards.vue';
+import StaffCards from '@/components/spaces/StaffCards.vue';
 import SupervisorDesk from '@/components/spaces/SupervisorDesk.vue';
+import type { WorkHome } from '@/components/spaces/WorkCards.vue';
+import WorkCards from '@/components/spaces/WorkCards.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
@@ -79,7 +83,9 @@ const props = defineProps<{
     } | null;
     directorHome: DirectorHome | null;
     moneyHome: MoneyHome | null;
+    staffHome: StaffHome | null;
     supervisorHome: SupervisorHome | null;
+    workHome: WorkHome | null;
     doctorHome: DoctorHome | null;
     hrHome: {
         branchName: string;
@@ -533,7 +539,9 @@ const { notice: liveNotice } = useLiveRefresh([
     'hrHome',
     'directorHome',
     'moneyHome',
+    'staffHome',
     'supervisorHome',
+    'workHome',
     'doctorHome',
     'totalsHome',
     'billsHome',
@@ -681,7 +689,14 @@ const greetingText = computed(() =>
                     </nav>
                 </section>
 
-                <SupervisorDesk v-if="supervisorHome && desk" :desk="desk" />
+                <SupervisorDesk
+                    v-if="
+                        supervisorHome &&
+                        supervisorHome.approvals !== false &&
+                        desk
+                    "
+                    :desk="desk"
+                />
 
                 <MyRoutine :routine="routine" class="day-routine" />
 
@@ -701,9 +716,27 @@ const greetingText = computed(() =>
                 <SupervisorCards
                     v-if="supervisorHome"
                     :home="supervisorHome"
-                    :desk="desk"
+                    :desk="supervisorHome.approvals === false ? null : desk"
                     :branch-today="branchToday"
                     :branch-watch="branchWatch"
+                    :branch-money="branchMoney"
+                />
+
+                <WorkCards
+                    v-if="workHome"
+                    :home="workHome"
+                    :panel-home="panelHome"
+                    :store-home="storeHome"
+                    :branch-money="branchMoney"
+                />
+
+                <StaffCards
+                    v-if="staffHome"
+                    :home="staffHome"
+                    :hr-home="hrHome"
+                    :branch-watch="branchWatch"
+                    :for-you="forYou"
+                    :totals-home="totalsHome"
                     :branch-money="branchMoney"
                 />
 
@@ -715,7 +748,7 @@ const greetingText = computed(() =>
 
                 <NextThings :next="next" />
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !workHome">
                     <section
                         v-if="storeHome"
                         class="space-card shadow-card"
@@ -897,7 +930,7 @@ const greetingText = computed(() =>
                     </ul>
                 </section>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !workHome">
                     <section
                         v-if="panelTiles.length"
                         class="space-card shadow-card"
@@ -949,7 +982,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !workHome">
                     <section
                         v-if="
                             !financeHome &&
@@ -1079,80 +1112,86 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <section
-                    v-if="hrHome"
-                    class="space-card shadow-card"
-                    aria-labelledby="day-hr"
-                    data-test="day-hr-week"
-                >
-                    <h2 id="day-hr">HR this week</h2>
-                    <ul class="space-list">
-                        <li v-if="hrHome.roster">
-                            <Link :href="hrHome.roster.href" class="space-row">
-                                <span class="space-row-text"
-                                    ><span class="space-row-main"
-                                        >Roster, {{ hrHome.roster.label }}</span
-                                    ><span class="space-row-sub">{{
-                                        hrHome.roster.status
-                                    }}</span></span
+                <template v-if="!staffHome">
+                    <section
+                        v-if="hrHome"
+                        class="space-card shadow-card"
+                        aria-labelledby="day-hr"
+                        data-test="day-hr-week"
+                    >
+                        <h2 id="day-hr">HR this week</h2>
+                        <ul class="space-list">
+                            <li v-if="hrHome.roster">
+                                <Link
+                                    :href="hrHome.roster.href"
+                                    class="space-row"
                                 >
-                                <span class="font-medium tabular-nums"
-                                    >{{ hrHome.roster.shortDays }}
-                                    {{
-                                        hrHome.roster.shortDays === 1
-                                            ? 'day'
-                                            : 'days'
-                                    }}
-                                    short</span
+                                    <span class="space-row-text"
+                                        ><span class="space-row-main"
+                                            >Roster,
+                                            {{ hrHome.roster.label }}</span
+                                        ><span class="space-row-sub">{{
+                                            hrHome.roster.status
+                                        }}</span></span
+                                    >
+                                    <span class="font-medium tabular-nums"
+                                        >{{ hrHome.roster.shortDays }}
+                                        {{
+                                            hrHome.roster.shortDays === 1
+                                                ? 'day'
+                                                : 'days'
+                                        }}
+                                        short</span
+                                    >
+                                    <ChevronRight
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </li>
+                            <li v-if="hrHome.credentialsDue">
+                                <Link
+                                    :href="hrHome.credentialsDue.href"
+                                    class="space-row"
                                 >
-                                <ChevronRight
-                                    class="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                            </Link>
-                        </li>
-                        <li v-if="hrHome.credentialsDue">
-                            <Link
-                                :href="hrHome.credentialsDue.href"
-                                class="space-row"
-                            >
-                                <span class="space-row-text"
-                                    ><span class="space-row-main"
-                                        >Credentials due soon</span
-                                    ></span
+                                    <span class="space-row-text"
+                                        ><span class="space-row-main"
+                                            >Credentials due soon</span
+                                        ></span
+                                    >
+                                    <span class="font-medium tabular-nums">{{
+                                        hrHome.credentialsDue.count
+                                    }}</span>
+                                    <ChevronRight
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </li>
+                            <li v-if="hrHome.awayToday">
+                                <Link
+                                    :href="hrHome.awayToday.href"
+                                    class="space-row"
                                 >
-                                <span class="font-medium tabular-nums">{{
-                                    hrHome.credentialsDue.count
-                                }}</span>
-                                <ChevronRight
-                                    class="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                            </Link>
-                        </li>
-                        <li v-if="hrHome.awayToday">
-                            <Link
-                                :href="hrHome.awayToday.href"
-                                class="space-row"
-                            >
-                                <span class="space-row-text"
-                                    ><span class="space-row-main"
-                                        >Away today</span
-                                    ></span
-                                >
-                                <span class="font-medium tabular-nums">{{
-                                    hrHome.awayToday.count
-                                }}</span>
-                                <ChevronRight
-                                    class="size-4 shrink-0 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                            </Link>
-                        </li>
-                    </ul>
-                </section>
+                                    <span class="space-row-text"
+                                        ><span class="space-row-main"
+                                            >Away today</span
+                                        ></span
+                                    >
+                                    <span class="font-medium tabular-nums">{{
+                                        hrHome.awayToday.count
+                                    }}</span>
+                                    <ChevronRight
+                                        class="size-4 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                </Link>
+                            </li>
+                        </ul>
+                    </section>
+                </template>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && staffHome?.layout !== 'admin'">
                     <section
                         v-if="totalsHome && !financeHome"
                         class="space-card shadow-card"
@@ -1352,7 +1391,14 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome && !supervisorHome">
+                <template
+                    v-if="
+                        !moneyHome &&
+                        !supervisorHome &&
+                        !workHome &&
+                        staffHome?.layout !== 'admin'
+                    "
+                >
                     <section
                         v-if="moneyRows.length"
                         class="space-card shadow-card"
@@ -1395,7 +1441,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome && !supervisorHome">
+                <template v-if="!moneyHome && !supervisorHome && !staffHome">
                     <section
                         v-if="watchRows.length"
                         class="space-card shadow-card"
