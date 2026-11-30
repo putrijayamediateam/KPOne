@@ -47,7 +47,13 @@ const description = computed(() =>
         ? `${props.work.branch} · Current Panel responsibility reviews`
         : `${props.work.branch} · Current finalized invoices`,
 );
-const columnCount = computed(() => (panel.value ? 7 : 11));
+// One branch on every row: the page subtitle already names it, so the Branch column is left out.
+const singleBranch = computed(
+    () => new Set(props.work.data.map((row) => row.branch)).size <= 1,
+);
+const columnCount = computed(
+    () => (panel.value ? 7 : 11) - (singleBranch.value ? 1 : 0),
+);
 const turnPage = (page: number) =>
     router.get(panel.value ? '/panel-responsibility' : '/financial-work', {
         page,
@@ -92,7 +98,9 @@ const turnPage = (page: number) =>
                 <tr>
                     <th scope="col">Patient / Visit</th>
                     <th scope="col" data-priority="low">Invoice</th>
-                    <th scope="col" data-priority="low">Branch</th>
+                    <th v-if="!singleBranch" scope="col" data-priority="low">
+                        Branch
+                    </th>
                     <template v-if="panel">
                         <th scope="col" class="text-right">Responsibility</th>
                         <th scope="col">Requested</th>
@@ -121,7 +129,7 @@ const turnPage = (page: number) =>
                         </span>
                     </td>
                     <td class="font-mono text-xs">{{ row.invoiceNumber }}</td>
-                    <td>{{ row.branch }}</td>
+                    <td v-if="!singleBranch">{{ row.branch }}</td>
                     <template v-if="panel">
                         <td class="text-right font-medium tabular-nums">
                             {{ myr(row.amountSen!) }}
