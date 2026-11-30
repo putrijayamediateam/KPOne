@@ -15,12 +15,12 @@ final class ShellMenu
     private const AREAS = [
         'front_desk' => ['Front desk', 'clipboard', ['/registration', '/patients', '/patient-merges', '/check-in']],
         'consultation' => ['Consultation', 'stethoscope', ['/queue', '/consultation', '/encounters', '/triage', '/treatment', '/queue-display']],
-        'dispensary' => ['Dispensary', 'pill', ['/dispensary']],
-        'billing' => ['Billing', 'receipt', ['/payments', '/payment-', '/pay-later', '/cash-closings', '/billing', '/outstanding', '/invoices', '/terminal']],
+        'dispensary' => ['Dispensing', 'pill', ['/dispensary']],
+        'billing' => ['Revenue & Collection', 'receipt', ['/payments', '/payment-', '/pay-later', '/cash-closings', '/billing', '/outstanding', '/invoices', '/terminal']],
         'panel' => ['Panel', 'building', ['/panel', '/checkout-settings']],
-        'inventory' => ['Inventory', 'package', ['/inventory', '/stock', '/pricing', '/medicines', '/clinical-services', '/suppliers']],
-        'hr' => ['HR', 'users', ['/hr']],
-        'reports' => ['Reports', 'chart', ['/reports', '/insights', '/agents']],
+        'inventory' => ['Procurement & Inventory', 'package', ['/inventory', '/stock', '/pricing', '/medicines', '/clinical-services', '/suppliers']],
+        'hr' => ['Human Capital', 'users', ['/hr']],
+        'reports' => ['Business Analysis', 'chart', ['/reports', '/insights', '/agents']],
         'settings' => ['Settings', 'settings', []],
     ];
 
@@ -46,17 +46,17 @@ final class ShellMenu
 
                     continue;
                 }
-                $bySection[$key][$group['title']][] = ['title' => $link['title'], 'href' => $link['href']];
+                $bySection[$key][$key === 'settings' && $group['title'] === 'Reports' ? 'Targets' : $group['title']][] = ['title' => $link['title'], 'href' => $link['href']];
             }
         }
 
         // The Dispensary and Awaiting billing boards are tabs of the Registration board, so no Clinic management row names them:
         // they get their own rail entries, behind the permission of the tab itself.
         if ($actor->can('visits.view.branch') && $actor->can('dispensary.view.branch')) {
-            $bySection['dispensary']['Dispensary'][] = ['title' => 'Dispensary board', 'href' => route('registration.index', ['tab' => 'dispensary'], absolute: false)];
+            $bySection['dispensary']['Dispensing'][] = ['title' => 'Dispensary board', 'href' => route('registration.index', ['tab' => 'dispensary'], absolute: false)];
         }
         if ($actor->can('visits.view.branch') && $actor->can('billing.view.branch')) {
-            $bySection['billing']['Billing'][] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
+            $bySection['billing']['Revenue & Collection'][] = ['title' => 'Awaiting billing', 'href' => route('registration.index', ['tab' => 'billing'], absolute: false)];
         }
 
         foreach (self::AREAS as $key => [$title, $icon]) {

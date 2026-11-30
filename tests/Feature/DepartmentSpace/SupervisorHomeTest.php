@@ -18,6 +18,18 @@ class SupervisorHomeTest extends VisitTestCase
         $this->assertNotSame('', $home['branchName']);
     }
 
+    public function test_a_medical_assistant_gets_the_layout_without_the_approvals_desk(): void
+    {
+        $ma = $this->actor('medical_assistant');
+        $this->selectBranch($ma);
+        $home = app(RoleHomeSupervisor::class)->for($ma);
+
+        $this->assertNotNull($home);
+        $this->assertFalse($home['approvals']);
+        $this->assertTrue(app(RoleHomeSupervisor::class)->for($this->actor('ca_supervisor'))['approvals']);
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('supervisorHome.approvals', false));
+    }
+
     public function test_other_roles_get_nothing(): void
     {
         foreach (['ca', 'resident_doctor', 'director', 'finance_officer', 'panel_officer'] as $role) {

@@ -62,7 +62,7 @@ const destinations: Record<
     },
     registration: {
         key: 'registration',
-        label: 'Registration',
+        label: 'Patient Registration',
         description: 'Register visits and manage the active clinic board.',
         href: '/registration',
         icon: 'clipboard',
@@ -84,7 +84,7 @@ const destinations: Record<
     },
     inventory: {
         key: 'inventory',
-        label: 'Inventory',
+        label: 'Procurement & Inventory',
         description: 'Review branch stock, batches, expiry and movements.',
         href: '/inventory',
         icon: 'clipboard',
@@ -166,7 +166,7 @@ const destinations: Record<
     },
     panelClaims: {
         key: 'panelClaims',
-        label: 'Panel Claims',
+        label: 'Claim Management',
         description:
             'Prepare claim packs, record Panel responses and track remittances.',
         href: '/panel-claims',
@@ -203,7 +203,7 @@ const destinations: Record<
     },
     accessControl: {
         key: 'accessControl',
-        label: 'Access Control',
+        label: 'User Access Management',
         description: 'Review roles and permissions.',
         href: '/access-control',
         icon: 'shield',
@@ -239,7 +239,7 @@ const destinations: Record<
     },
     insights: {
         key: 'insights',
-        label: 'Insights',
+        label: 'Business Analysis',
         description: 'Review today’s clinic sales and operations overview.',
         href: '/insights/today',
         icon: 'activity',
@@ -256,7 +256,7 @@ export const mainMenuGroups = (
 ): WorkspaceDestinationGroup[] =>
     [
         {
-            label: 'Insights',
+            label: 'Business Analysis',
             destinations: available(capabilities, ['insights']),
         },
         {

@@ -327,6 +327,58 @@ const caseKindLabel = (kind: string) =>
         kind
     ] ?? kind;
 // CL3: the counts-due column shows on the count page only; the write-off page uses two columns.
+// Port to the demo (count sheet): the count cases on this page as one sheet with a progress strip. Everything is
+// derived from the cases already loaded; counting, recounting and approval use the same actions as before.
+const sheetCases = computed(() =>
+    props.stock.cases.rows.filter((row) => row.kind === 'count'),
+);
+const sheetProgress = computed(() => {
+    const rows = sheetCases.value;
+    const counted = rows.filter((row) => row.state !== 'awaiting_count').length;
+
+    return {
+        total: rows.length,
+        counted,
+        match: rows.filter((row) => row.state === 'closed_zero').length,
+        differ: rows.filter((row) =>
+            ['awaiting_approval', 'posted'].includes(row.state),
+        ).length,
+        recount: rows.filter((row) => row.state === 'awaiting_recount').length,
+    };
+});
+// Only the next action on the sheet is filled; the others are outlined.
+const nextCaseId = computed(
+    () =>
+        sheetCases.value.find((row) => row.canCount || row.canApprove)?.id ??
+        null,
+);
+const tapClass = (row: Case) =>
+    row.id === nextCaseId.value
+        ? 'border-2 border-foreground'
+        : 'border border-input';
+const resultChip = (row: Case): { text: string; tone: string } => {
+    switch (row.state) {
+        case 'closed_zero':
+            return { text: 'Matches', tone: 'bg-success-wash text-success' };
+        case 'awaiting_recount':
+            return {
+                text: 'Recount needed',
+                tone: 'bg-info-wash text-info',
+            };
+        case 'awaiting_approval':
+            return {
+                text: 'Awaiting approval',
+                tone: 'bg-warning-wash text-warning',
+            };
+        case 'posted':
+            return { text: 'Posted', tone: 'bg-success-wash text-success' };
+        default:
+            return {
+                text: 'Not counted',
+                tone: 'bg-muted text-muted-foreground',
+            };
+    }
+};
 const hasDueColumn = computed(
     () => props.stock.mode === 'count' && Boolean(props.stock.cycle),
 );
@@ -386,7 +438,7 @@ const differences = computed(() =>
             "
         >
             <aside
-                class="flex min-w-0 flex-col gap-3.5 xl:col-end-[-1] xl:row-start-1"
+                class="flex min-w-0 flex-col gap-3.5 max-xl:order-3 xl:col-end-[-1] xl:row-start-1"
                 aria-label="Stock controls"
             >
                 <div class="space-y-2 rounded-xl bg-card p-4 shadow-card">
@@ -488,7 +540,7 @@ const differences = computed(() =>
             </aside>
             <div
                 v-if="hasDueColumn"
-                class="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1"
+                class="flex min-w-0 flex-col gap-4 max-xl:order-1 xl:col-start-1 xl:row-start-1"
             >
                 <section
                     v-if="stock.mode === 'count' && stock.cycle"
@@ -642,7 +694,7 @@ const differences = computed(() =>
                 </section>
             </div>
             <div
-                class="flex min-w-0 flex-col gap-4 xl:row-start-1"
+                class="flex min-w-0 flex-col gap-4 max-xl:order-2 xl:row-start-1"
                 :class="hasDueColumn ? 'xl:col-start-2' : 'xl:col-start-1'"
             >
                 <form
@@ -680,134 +732,389 @@ const differences = computed(() =>
                     class="space-y-3 rounded-xl bg-card p-4 shadow-card sm:px-5"
                 >
                     <h2 class="text-[17px] font-semibold">
-                        Cases and next action
+                        {{
+                            stock.mode === 'count'
+                                ? 'Count sheet'
+                                : 'Cases and next action'
+                        }}
                     </h2>
+                    <ul
+                        v-if="stock.mode === 'count'"
+                        class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                        aria-label="Count progress"
+                        data-testid="count-progress"
+                    >
+                        <li
+                            class="rounded-xl bg-primary px-3 py-2 text-primary-foreground"
+                        >
+                            <span class="text-lg font-semibold tabular-nums"
+                                >{{ sheetProgress.counted }} of
+                                {{ sheetProgress.total }}</span
+                            ><span class="block text-xs opacity-90"
+                                >lines counted</span
+                            >
+                        </li>
+                        <li class="rounded-xl bg-muted px-3 py-2">
+                            <span class="text-lg font-semibold tabular-nums">{{
+                                sheetProgress.match
+                            }}</span
+                            ><span class="block text-xs text-muted-foreground"
+                                >match</span
+                            >
+                        </li>
+                        <li class="rounded-xl bg-muted px-3 py-2">
+                            <span class="text-lg font-semibold tabular-nums">{{
+                                sheetProgress.differ
+                            }}</span
+                            ><span class="block text-xs text-muted-foreground"
+                                >differ after recount</span
+                            >
+                        </li>
+                        <li class="rounded-xl bg-muted px-3 py-2">
+                            <span class="text-lg font-semibold tabular-nums">{{
+                                sheetProgress.recount
+                            }}</span
+                            ><span class="block text-xs text-muted-foreground"
+                                >needs recount</span
+                            >
+                        </li>
+                    </ul>
                     <p class="text-[12.5px] text-muted-foreground">
                         {{ stock.cases.total }}
                         {{ stock.cases.total === 1 ? 'case' : 'cases' }} · Page
                         {{ stock.cases.page }} of {{ stock.cases.lastPage }} ·
                         25 per page.
                     </p>
-                    <article
-                        v-for="row in stock.cases.rows"
-                        :key="row.id"
-                        class="min-w-0 space-y-1.5 border-t border-border/60 pt-3"
+                    <div
+                        v-if="stock.mode === 'count' && sheetCases.length"
+                        class="hidden grid-cols-[minmax(0,1fr)_68px_68px_112px] gap-3 px-1 text-[11.5px] font-semibold tracking-[0.04em] text-muted-foreground uppercase lg:grid"
+                        aria-hidden="true"
                     >
-                        <h3 class="font-medium break-words">
-                            {{ caseKindLabel(row.kind) }} · {{ row.sku_code }} ·
-                            {{ row.batch_number }}
-                        </h3>
-                        <p>
-                            {{ row.location }} ·
-                            {{ formatInventoryReason(row.reason) }}
-                        </p>
-                        <ul
-                            v-if="row.reports?.length"
-                            class="space-y-1 text-sm"
-                            data-testid="difference-reports"
-                        >
-                            <li
-                                v-for="(report, index) in row.reports"
-                                :key="index"
-                                class="break-words"
-                            >
-                                Reported by {{ report.reporter }}:
-                                {{
-                                    observedLabels[report.observed] ??
-                                    report.observed
-                                }}<span
-                                    v-if="report.roughQuantity"
-                                    class="text-muted-foreground"
-                                >
-                                    · rough count
-                                    {{ trimQuantity(report.roughQuantity) }}
-                                    {{ row.stock_unit }}</span
-                                ><span
-                                    v-if="report.note"
-                                    class="block text-muted-foreground"
-                                    >Note: {{ report.note }}</span
-                                >
-                            </li>
-                        </ul>
-                        <p v-if="row.blind" data-testid="blind-count">
-                            Blind count: the expected quantity shows to the
-                            approver once the counts are in.
-                        </p>
-                        <p v-else>
-                            Snapshot {{ row.expected_quantity }}
-                            {{ row.stock_unit }}
-                        </p>
-                        <p v-if="row.quantity">
-                            Requested quantity {{ row.quantity }}
-                        </p>
-                        <p v-if="row.disposal_reference" class="break-words">
-                            Disposal reference:
-                            {{ row.disposal_reference }} (referenced, not
-                            proven)
-                        </p>
-                        <dl
-                            v-if="row.people"
-                            class="flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px]"
-                            data-testid="case-people"
+                        <span>Item and batch</span>
+                        <span class="text-right">First count</span>
+                        <span class="text-right">Recount</span>
+                        <span>Result</span>
+                    </div>
+                    <template v-if="stock.mode === 'count'">
+                        <article
+                            v-for="row in stock.cases.rows"
+                            :key="row.id"
+                            class="min-w-0 space-y-1.5 border-t border-border/60 pt-3"
                         >
                             <div
-                                v-for="[label, name] in [
-                                    ['Proposed by', row.people.proposer],
-                                    ['Counted by', row.people.counter],
-                                    ['Recounted by', row.people.recounter],
-                                    ['Approved by', row.people.approver],
-                                ].filter(([, name]) => name)"
-                                :key="label ?? ''"
-                                class="flex gap-1"
+                                class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 lg:grid-cols-[minmax(0,1fr)_68px_68px_112px]"
                             >
-                                <dt class="text-muted-foreground">
-                                    {{ label }}
-                                </dt>
-                                <dd class="font-medium">{{ name }}</dd>
-                            </div>
-                        </dl>
-                        <p class="text-[13px] font-semibold">
-                            {{ states[row.state] }}
-                        </p>
-                        <div class="flex flex-wrap gap-2">
-                            <button
-                                v-if="row.canCount"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
-                                @click="
-                                    showCase(
-                                        row,
+                                <h3 class="min-w-0 font-medium break-words">
+                                    {{ row.sku_code }}
+                                    <span
+                                        class="block text-xs font-normal text-muted-foreground"
+                                        >{{ row.batch_number }} ·
+                                        {{ row.location }}</span
+                                    >
+                                </h3>
+                                <span
+                                    class="inline-flex w-fit items-center rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap lg:order-last"
+                                    :class="resultChip(row).tone"
+                                    >{{ resultChip(row).text }}</span
+                                >
+                                <span
+                                    class="text-right text-sm tabular-nums max-lg:hidden"
+                                >
+                                    <button
+                                        v-if="
+                                            row.canCount &&
+                                            row.state === 'awaiting_count'
+                                        "
+                                        type="button"
+                                        class="inline-flex min-h-9 items-center justify-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap hover:bg-accent"
+                                        :class="tapClass(row)"
+                                        @click="showCase(row, 'counted')"
+                                    >
+                                        Tap to enter
+                                    </button>
+                                    <template v-else-if="row.blind">{{
                                         row.state === 'awaiting_count'
-                                            ? 'counted'
-                                            : 'recounted',
-                                    )
-                                "
+                                            ? '—'
+                                            : 'Counted'
+                                    }}</template
+                                    ><template v-else>{{
+                                        row.last_quantity ?? '—'
+                                    }}</template>
+                                </span>
+                                <span
+                                    class="text-right text-sm text-muted-foreground tabular-nums max-lg:hidden"
+                                >
+                                    <button
+                                        v-if="
+                                            row.canCount &&
+                                            row.state === 'awaiting_recount'
+                                        "
+                                        type="button"
+                                        class="inline-flex min-h-9 items-center justify-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-foreground hover:bg-accent"
+                                        :class="tapClass(row)"
+                                        @click="showCase(row, 'recounted')"
+                                    >
+                                        Tap to enter
+                                    </button>
+                                    <template v-else>{{
+                                        [
+                                            'awaiting_approval',
+                                            'closed_zero',
+                                            'posted',
+                                        ].includes(row.state)
+                                            ? 'Counted'
+                                            : '—'
+                                    }}</template>
+                                </span>
+                            </div>
+                            <ul
+                                v-if="row.reports?.length"
+                                class="space-y-1 text-sm"
+                                data-testid="difference-reports"
                             >
-                                {{
-                                    row.state === 'awaiting_count'
-                                        ? 'Enter count'
-                                        : 'Independent recount'
-                                }}</button
-                            ><button
-                                v-if="row.canApprove"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
-                                @click="showCase(row, 'approved')"
+                                <li
+                                    v-for="(report, index) in row.reports"
+                                    :key="index"
+                                    class="break-words"
+                                >
+                                    Reported by {{ report.reporter }}:
+                                    {{
+                                        observedLabels[report.observed] ??
+                                        report.observed
+                                    }}<span
+                                        v-if="report.roughQuantity"
+                                        class="text-muted-foreground"
+                                    >
+                                        · rough count
+                                        {{ trimQuantity(report.roughQuantity) }}
+                                        {{ row.stock_unit }}</span
+                                    ><span
+                                        v-if="report.note"
+                                        class="block text-muted-foreground"
+                                        >Note: {{ report.note }}</span
+                                    >
+                                </li>
+                            </ul>
+                            <p
+                                v-if="row.blind"
+                                class="text-xs text-muted-foreground"
+                                data-testid="blind-count"
                             >
-                                Approve and post</button
-                            ><button
-                                v-if="row.canReverse"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                                @click="showCase(row, 'reversal')"
+                                Blind count: the expected quantity shows to the
+                                approver once the counts are in.
+                            </p>
+                            <p v-else class="text-xs text-muted-foreground">
+                                Snapshot {{ row.expected_quantity }}
+                                {{ row.stock_unit }}
+                            </p>
+                            <p
+                                v-if="row.disposal_reference"
+                                class="text-xs break-words"
                             >
-                                Propose reversal</button
-                            ><button
-                                type="button"
-                                class="inline-flex min-h-11 items-center px-2 underline lg:min-h-9"
-                                @click="history = row"
+                                Disposal reference:
+                                {{ row.disposal_reference }} (referenced, not
+                                proven)
+                            </p>
+                            <dl
+                                v-if="row.people"
+                                class="flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px]"
+                                data-testid="case-people"
                             >
-                                Evidence history
-                            </button>
-                        </div>
-                    </article>
+                                <div
+                                    v-for="[label, name] in [
+                                        ['Proposed by', row.people.proposer],
+                                        ['Counted by', row.people.counter],
+                                        ['Recounted by', row.people.recounter],
+                                        ['Approved by', row.people.approver],
+                                    ].filter(([, name]) => name)"
+                                    :key="label ?? ''"
+                                    class="flex gap-1"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        {{ label }}
+                                    </dt>
+                                    <dd class="font-medium">{{ name }}</dd>
+                                </div>
+                            </dl>
+                            <p class="text-[13px] font-semibold">
+                                {{ states[row.state] }}
+                            </p>
+                            <div class="flex flex-wrap gap-2">
+                                <button
+                                    v-if="row.canCount"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap lg:hidden"
+                                    :class="
+                                        row.id === nextCaseId
+                                            ? 'bg-primary text-primary-foreground hover:bg-primary/85'
+                                            : 'border border-input hover:bg-accent'
+                                    "
+                                    @click="
+                                        showCase(
+                                            row,
+                                            row.state === 'awaiting_count'
+                                                ? 'counted'
+                                                : 'recounted',
+                                        )
+                                    "
+                                >
+                                    {{
+                                        row.state === 'awaiting_count'
+                                            ? 'Enter count'
+                                            : 'Independent recount'
+                                    }}</button
+                                ><button
+                                    v-if="row.canApprove"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap lg:min-h-9"
+                                    :class="
+                                        row.id === nextCaseId
+                                            ? 'bg-primary text-primary-foreground hover:bg-primary/85'
+                                            : 'border border-input hover:bg-accent'
+                                    "
+                                    @click="showCase(row, 'approved')"
+                                >
+                                    Approve and post</button
+                                ><button
+                                    v-if="row.canReverse"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    @click="showCase(row, 'reversal')"
+                                >
+                                    Propose reversal</button
+                                ><button
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center px-2 underline lg:min-h-9"
+                                    @click="history = row"
+                                >
+                                    Evidence history
+                                </button>
+                            </div>
+                        </article>
+                    </template>
+                    <template v-else>
+                        <article
+                            v-for="row in stock.cases.rows"
+                            :key="row.id"
+                            class="min-w-0 space-y-1.5 border-t border-border/60 pt-3"
+                        >
+                            <h3 class="font-medium break-words">
+                                {{ caseKindLabel(row.kind) }} ·
+                                {{ row.sku_code }} ·
+                                {{ row.batch_number }}
+                            </h3>
+                            <p>
+                                {{ row.location }} ·
+                                {{ formatInventoryReason(row.reason) }}
+                            </p>
+                            <ul
+                                v-if="row.reports?.length"
+                                class="space-y-1 text-sm"
+                                data-testid="difference-reports"
+                            >
+                                <li
+                                    v-for="(report, index) in row.reports"
+                                    :key="index"
+                                    class="break-words"
+                                >
+                                    Reported by {{ report.reporter }}:
+                                    {{
+                                        observedLabels[report.observed] ??
+                                        report.observed
+                                    }}<span
+                                        v-if="report.roughQuantity"
+                                        class="text-muted-foreground"
+                                    >
+                                        · rough count
+                                        {{ trimQuantity(report.roughQuantity) }}
+                                        {{ row.stock_unit }}</span
+                                    ><span
+                                        v-if="report.note"
+                                        class="block text-muted-foreground"
+                                        >Note: {{ report.note }}</span
+                                    >
+                                </li>
+                            </ul>
+                            <p v-if="row.blind" data-testid="blind-count">
+                                Blind count: the expected quantity shows to the
+                                approver once the counts are in.
+                            </p>
+                            <p v-else>
+                                Snapshot {{ row.expected_quantity }}
+                                {{ row.stock_unit }}
+                            </p>
+                            <p v-if="row.quantity">
+                                Requested quantity {{ row.quantity }}
+                            </p>
+                            <p
+                                v-if="row.disposal_reference"
+                                class="break-words"
+                            >
+                                Disposal reference:
+                                {{ row.disposal_reference }} (referenced, not
+                                proven)
+                            </p>
+                            <dl
+                                v-if="row.people"
+                                class="flex flex-wrap gap-x-4 gap-y-0.5 text-[12.5px]"
+                                data-testid="case-people"
+                            >
+                                <div
+                                    v-for="[label, name] in [
+                                        ['Proposed by', row.people.proposer],
+                                        ['Counted by', row.people.counter],
+                                        ['Recounted by', row.people.recounter],
+                                        ['Approved by', row.people.approver],
+                                    ].filter(([, name]) => name)"
+                                    :key="label ?? ''"
+                                    class="flex gap-1"
+                                >
+                                    <dt class="text-muted-foreground">
+                                        {{ label }}
+                                    </dt>
+                                    <dd class="font-medium">{{ name }}</dd>
+                                </div>
+                            </dl>
+                            <p class="text-[13px] font-semibold">
+                                {{ states[row.state] }}
+                            </p>
+                            <div class="flex flex-wrap gap-2">
+                                <button
+                                    v-if="row.canCount"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    @click="
+                                        showCase(
+                                            row,
+                                            row.state === 'awaiting_count'
+                                                ? 'counted'
+                                                : 'recounted',
+                                        )
+                                    "
+                                >
+                                    {{
+                                        row.state === 'awaiting_count'
+                                            ? 'Enter count'
+                                            : 'Independent recount'
+                                    }}</button
+                                ><button
+                                    v-if="row.canApprove"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    @click="showCase(row, 'approved')"
+                                >
+                                    Approve and post</button
+                                ><button
+                                    v-if="row.canReverse"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-3 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                                    @click="showCase(row, 'reversal')"
+                                >
+                                    Propose reversal</button
+                                ><button
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center px-2 underline lg:min-h-9"
+                                    @click="history = row"
+                                >
+                                    Evidence history
+                                </button>
+                            </div>
+                        </article>
+                    </template>
                     <p v-if="!stock.cases.rows.length">No matching cases.</p>
                     <div class="flex justify-between gap-2">
                         <button

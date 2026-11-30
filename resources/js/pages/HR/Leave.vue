@@ -10,7 +10,6 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -22,7 +21,6 @@ import {
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { useLeavePage } from '@/composables/hr/useLeavePage';
 import type {
@@ -93,7 +91,6 @@ const {
     branchOptions,
     yearOptions,
     tabStrip,
-    moreTabsRight,
     selectLeaveTab,
     applyOpen,
     applyForm,
@@ -173,36 +170,422 @@ const {
 
 <template>
     <Head title="Leave" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
-        <PageHeader
-            eyebrow="KPOne HR"
-            title="Leave"
-            description="Apply for leave and see your balance. Someone else approves each request."
-        />
-
-        <!-- DD-30 pattern (#296): on phones the strip scrolls, fades while more tabs are hidden, and has 44 px tabs. -->
+    <header
+        class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 text-[14px] leading-[1.45] backdrop-blur max-sm:px-4"
+        data-test="hr-leave"
+    >
+        <div class="text-[13px] text-muted-foreground">HR</div>
+        <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+        <h1 class="text-[13px] font-semibold">Leave</h1>
+        <!-- DD-30 pattern (#296): the strip is found by its tablist role; the pills wrap, so nothing scrolls sideways. -->
         <div v-if="tabs.length > 1" ref="tabStrip" class="min-w-0">
-            <OperationalTabs
-                :model-value="leave.tab"
-                :tabs="tabs"
-                label="Leave sections"
-                class="min-w-0 max-sm:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-                :class="
-                    moreTabsRight
-                        ? '[mask-image:linear-gradient(to_right,#000_calc(100%-3.5rem),transparent)]'
-                        : ''
-                "
-                @update:model-value="selectLeaveTab"
-            />
+            <div
+                role="tablist"
+                aria-label="Leave sections"
+                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px]"
+            >
+                <button
+                    v-for="t in tabs"
+                    :key="t.value"
+                    type="button"
+                    role="tab"
+                    :aria-selected="leave.tab === t.value"
+                    :class="[
+                        'inline-flex min-h-8 items-center rounded-full px-3 text-[12.5px] max-lg:min-h-11',
+                        leave.tab === t.value
+                            ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1)]'
+                            : 'font-medium text-muted-foreground',
+                    ]"
+                    @click="selectLeaveTab(t.value)"
+                >
+                    {{ t.label }}
+                </button>
+            </div>
         </div>
+        <span class="ml-auto text-[12.5px] text-[#86868b]"
+            >Apply for leave and see your balance. Someone else approves each
+            request.</span
+        >
+    </header>
 
-        <ErrorState v-if="errors.leave" :message="errors.leave" />
+    <ErrorState v-if="errors.leave" class="mx-5 mt-3" :message="errors.leave" />
 
+    <!-- Approvals -->
+    <div
+        v-if="leave.tab === 'approvals' && leave.approvals"
+        class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 px-5 pt-4 pb-5 xl:grid-cols-[290px_minmax(0,1fr)_330px]"
+        data-test="approvals-workspace"
+    >
+        <aside
+            aria-labelledby="approvals-title"
+            class="flex flex-col gap-1 rounded-[26px] bg-card px-3 py-[18px] shadow-card ring-1 ring-foreground/[0.04] max-xl:order-1"
+        >
+            <div class="flex items-center justify-between px-2 pb-1.5">
+                <h2
+                    id="approvals-title"
+                    class="text-[17px] font-semibold tracking-[-0.01em]"
+                >
+                    Waiting for you
+                </h2>
+                <span
+                    class="rounded-full bg-[#fde7ef] px-[9px] py-0.5 text-xs font-semibold text-brand"
+                    >{{ leave.approvals.pending.length }}</span
+                >
+            </div>
+            <EmptyState
+                v-if="leave.approvals.pending.length === 0"
+                title="Nothing waiting for you."
+                description="Requests you can decide appear here. Your own requests go to someone else."
+            />
+            <ul
+                v-else
+                class="flex flex-col gap-0.5"
+                data-test="pending-list"
+                aria-label="Requests waiting for you"
+            >
+                <li v-for="r in leave.approvals.pending" :key="r.publicId">
+                    <button
+                        type="button"
+                        class="flex min-h-14 w-full items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="
+                            selectedPending?.publicId === r.publicId
+                                ? 'bg-background shadow-[inset_3px_0_0_#007aff,inset_0_0_0_1px_rgba(0,0,0,0.12)]'
+                                : 'hover:bg-accent'
+                        "
+                        :aria-pressed="selectedPending?.publicId === r.publicId"
+                        @click="selectedPendingId = r.publicId"
+                    >
+                        <span
+                            aria-hidden="true"
+                            class="flex size-9 flex-none items-center justify-center rounded-full bg-warning-wash text-[12px] font-semibold text-warning"
+                            >{{ initials(r.person) }}</span
+                        >
+                        <span class="flex min-w-0 flex-1 flex-col"
+                            ><span class="font-medium">{{ r.person }}</span
+                            ><span
+                                class="text-xs text-muted-foreground tabular-nums"
+                                >{{ r.dates }} · {{ r.days }}
+                                {{ r.days === '1' ? 'day' : 'days' }}</span
+                            ></span
+                        >
+                        <span
+                            v-if="r.warnings.length > 0"
+                            class="flex-none rounded-full bg-warning-wash px-[9px] py-0.5 text-[11.5px] font-semibold whitespace-nowrap text-warning"
+                            >Check</span
+                        >
+                    </button>
+                </li>
+            </ul>
+            <span
+                class="px-2 pt-3.5 pb-1 text-[11px] font-semibold tracking-[0.05em] text-[#8a8a93] uppercase"
+                >Decided this week</span
+            >
+            <p
+                v-if="leave.approvals.decided.length === 0"
+                class="px-2 text-[13px] text-muted-foreground"
+                data-test="decided-empty"
+            >
+                Nothing was decided in the last 7 days.
+            </p>
+            <ul v-else class="flex flex-col" data-test="decided-list">
+                <li
+                    v-for="r in leave.approvals.decided"
+                    :key="r.publicId"
+                    class="flex flex-col gap-1 border-b border-background px-2 py-2 text-[13px]"
+                >
+                    <span class="min-w-0"
+                        ><span class="font-medium">{{ r.person }}</span> ·
+                        {{ r.type }} · {{ r.dates }} · {{ r.days }}
+                        {{ r.days === '1' ? 'day' : 'days' }}</span
+                    >
+                    <span class="flex flex-wrap items-center gap-2"
+                        ><span
+                            class="flex-none rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold whitespace-nowrap"
+                            :class="
+                                r.status === 'approved'
+                                    ? 'bg-success-wash text-success'
+                                    : 'bg-background text-muted-foreground'
+                            "
+                            >{{ r.statusLabel }}</span
+                        ><span class="text-xs text-muted-foreground"
+                            >Decided {{ r.decidedOn }}</span
+                        ></span
+                    >
+                </li>
+            </ul>
+        </aside>
+
+        <main class="flex min-w-0 flex-col gap-3.5 max-xl:order-3">
+            <div class="flex flex-wrap gap-2.5">
+                <div
+                    class="flex flex-[1_1_140px] items-baseline gap-2 rounded-[18px] bg-gradient-to-br from-[#e0457f] via-brand to-[#7a2bd1] px-4 py-2.5 text-white"
+                >
+                    <span
+                        class="text-[18px] font-semibold tracking-[-0.02em]"
+                        >{{ leave.approvals.pending.length }}</span
+                    ><span class="text-[12.5px] whitespace-nowrap opacity-85"
+                        >waiting for you</span
+                    >
+                </div>
+                <div
+                    class="flex flex-[1_1_140px] items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 shadow-card ring-1 ring-foreground/[0.04]"
+                >
+                    <span
+                        class="text-[18px] font-semibold tracking-[-0.02em]"
+                        >{{ leave.approvals.decided.length }}</span
+                    ><span
+                        class="text-[12.5px] whitespace-nowrap text-muted-foreground"
+                        >decided this week</span
+                    >
+                </div>
+                <div
+                    class="flex flex-[1_1_140px] items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 shadow-card ring-1 ring-foreground/[0.04]"
+                >
+                    <span
+                        class="text-[18px] font-semibold tracking-[-0.02em]"
+                        >{{ leave.approvals.approved.length }}</span
+                    ><span
+                        class="text-[12.5px] whitespace-nowrap text-muted-foreground"
+                        >approved leave</span
+                    >
+                </div>
+            </div>
+            <section
+                aria-labelledby="approved-title"
+                class="flex flex-col gap-0.5 rounded-[26px] bg-card px-3.5 pt-[18px] pb-3 shadow-card ring-1 ring-foreground/[0.04]"
+            >
+                <div class="mx-1 mb-2 flex flex-wrap items-baseline gap-2.5">
+                    <h2
+                        id="approved-title"
+                        class="text-[17px] font-semibold tracking-[-0.01em]"
+                    >
+                        Approved leave
+                    </h2>
+                    <span class="text-[12.5px] text-[#8a8a93]"
+                        >last 30 days and ahead</span
+                    >
+                </div>
+                <p
+                    v-if="leave.approvals.approved.length === 0"
+                    class="px-1.5 py-2 text-sm text-muted-foreground"
+                >
+                    No approved leave in the last 30 days or ahead.
+                </p>
+                <ul v-else class="flex flex-col">
+                    <li
+                        v-for="r in leave.approvals.approved"
+                        :key="r.publicId"
+                        class="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-background px-1.5 py-2 text-sm"
+                    >
+                        <span class="min-w-0"
+                            ><span class="font-medium">{{ r.person }}</span> ·
+                            {{ r.type }} · {{ r.dates }} · {{ r.days }}
+                            {{ r.days === '1' ? 'day' : 'days' }}</span
+                        >
+                        <span class="flex flex-wrap items-center gap-2">
+                            <button
+                                v-if="r.evidence"
+                                type="button"
+                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                                @click="openEvidence(r)"
+                            >
+                                Evidence ({{ r.evidence.files.length }})<span
+                                    class="sr-only"
+                                >
+                                    for {{ r.person }}, {{ r.type }},
+                                    {{ r.dates }}</span
+                                >
+                            </button>
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                                @click="openAction('manager-cancel', r)"
+                            >
+                                Cancel approved leave
+                            </button>
+                        </span>
+                    </li>
+                </ul>
+            </section>
+        </main>
+
+        <aside class="flex min-w-0 flex-col gap-3.5 max-xl:order-2">
+            <section
+                v-if="selectedPending"
+                :key="selectedPending.publicId"
+                class="flex flex-col gap-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                aria-labelledby="h-sel"
+                data-test="pending-detail"
+            >
+                <div class="flex items-center gap-3">
+                    <span
+                        aria-hidden="true"
+                        class="flex size-11 flex-none items-center justify-center rounded-full bg-warning-wash font-semibold text-warning"
+                        >{{ initials(selectedPending.person) }}</span
+                    >
+                    <span class="min-w-0"
+                        ><h2 id="h-sel" class="text-[17px] font-semibold">
+                            {{ selectedPending.person }}
+                        </h2>
+                        <span class="text-[12.5px] text-muted-foreground">{{
+                            selectedPending.role
+                        }}</span></span
+                    >
+                </div>
+                <div
+                    class="flex min-h-10 items-center justify-between gap-3 border-b border-[#f1f1f4]"
+                >
+                    <span class="text-muted-foreground">Type</span
+                    ><span class="text-right font-medium">{{
+                        selectedPending.type
+                    }}</span>
+                </div>
+                <div
+                    class="flex min-h-10 items-center justify-between gap-3 border-b border-[#f1f1f4]"
+                >
+                    <span class="text-muted-foreground">Dates</span
+                    ><span class="text-right font-medium tabular-nums"
+                        >{{ selectedPending.dates }} ·
+                        {{ selectedPending.days }}
+                        {{
+                            selectedPending.days === '1' ? 'day' : 'days'
+                        }}</span
+                    >
+                </div>
+                <div class="flex gap-2">
+                    <div class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5">
+                        <div class="text-[11.5px] text-muted-foreground">
+                            Balance now
+                        </div>
+                        <div class="text-[20px] font-semibold tabular-nums">
+                            {{ selectedPending.balanceNow ?? '—' }}
+                        </div>
+                    </div>
+                    <div class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5">
+                        <div class="text-[11.5px] text-muted-foreground">
+                            Left after this
+                        </div>
+                        <div class="text-[20px] font-semibold tabular-nums">
+                            {{ selectedPending.leftAfter ?? '—' }}
+                        </div>
+                    </div>
+                </div>
+                <p
+                    v-if="selectedPending.reason"
+                    class="text-xs break-words text-muted-foreground"
+                >
+                    Reason: {{ selectedPending.reason }}
+                </p>
+                <p
+                    v-if="selectedPending.evidenceReference"
+                    class="text-xs break-words text-muted-foreground"
+                >
+                    Evidence reference:
+                    {{ selectedPending.evidenceReference }}
+                </p>
+                <p
+                    v-if="selectedPending.evidence"
+                    class="flex flex-wrap items-center gap-2 text-sm"
+                    data-test="evidence-line"
+                >
+                    <span class="text-muted-foreground"
+                        >Evidence:
+                        {{
+                            fileCountText(selectedPending.evidence.files)
+                        }}</span
+                    >
+                    <button
+                        v-if="selectedPending.evidence.files.length > 0"
+                        type="button"
+                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                        @click="openEvidence(selectedPending)"
+                    >
+                        View<span class="sr-only">
+                            files for {{ selectedPending.type }},
+                            {{ selectedPending.dates }}</span
+                        >
+                    </button>
+                    <button
+                        v-if="selectedPending.evidence.canAdd"
+                        type="button"
+                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                        @click="openEvidence(selectedPending)"
+                    >
+                        Add file<span class="sr-only">
+                            to {{ selectedPending.type }},
+                            {{ selectedPending.dates }}</span
+                        >
+                    </button>
+                </p>
+                <ul
+                    v-if="selectedPending.warnings.length > 0"
+                    class="flex flex-col gap-1"
+                >
+                    <li
+                        v-for="w in selectedPending.warnings"
+                        :key="w"
+                        class="border-l-4 border-l-warning pl-2 text-xs"
+                    >
+                        {{ w }}
+                    </li>
+                </ul>
+                <div class="text-xs text-[#8a8a93]">
+                    Nobody decides their own leave. An HR Manager's leave goes
+                    to the Director.
+                </div>
+                <div class="flex gap-2">
+                    <button
+                        type="button"
+                        class="min-h-11 flex-1 cursor-pointer rounded-full bg-[#f4f4f6] font-medium"
+                        @click="openAction('reject', selectedPending)"
+                    >
+                        Reject…
+                    </button>
+                    <button
+                        type="button"
+                        class="min-h-11 flex-[2] cursor-pointer rounded-full bg-foreground font-semibold text-background"
+                        @click="openAction('approve', selectedPending)"
+                    >
+                        Approve
+                    </button>
+                </div>
+            </section>
+            <section
+                v-if="selectedPending"
+                class="flex flex-col gap-1.5 rounded-[26px] bg-card px-[18px] py-4 shadow-card ring-1 ring-foreground/[0.04]"
+                data-test="roster-on"
+            >
+                <h2 class="text-[15px] font-semibold">
+                    Roster on those days<template
+                        v-if="selectedPending.rosterBranch"
+                    >
+                        at {{ selectedPending.rosterBranch }}</template
+                    >
+                </h2>
+                <ul
+                    v-if="selectedPending.rosterOn.length"
+                    class="rounded-xl bg-warning-wash px-2.5 py-2 text-[12.5px] text-warning tabular-nums"
+                >
+                    <li v-for="d in selectedPending.rosterOn" :key="d.date">
+                        {{ d.label }}: {{ d.rostered }}
+                        {{
+                            d.rostered === 1
+                                ? 'other rostered'
+                                : 'others rostered'
+                        }}, {{ d.onLeave }} on leave
+                    </li>
+                </ul>
+                <p v-else class="text-[12.5px] text-muted-foreground">—</p>
+            </section>
+        </aside>
+    </div>
+
+    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
         <!-- My leave -->
         <section
             v-if="leave.tab === 'my' && leave.my"
             aria-labelledby="my-leave-title"
-            class="flex flex-col gap-4"
+            class="flex flex-col gap-3.5"
         >
             <h2 id="my-leave-title" class="sr-only">My leave</h2>
             <EmptyState
@@ -212,7 +595,7 @@ const {
             />
             <template v-else>
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-base font-semibold">
+                    <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                         Balance for {{ leave.today.slice(0, 4) }}
                     </h3>
                     <Button
@@ -223,23 +606,16 @@ const {
                     >
                 </div>
                 <ul
-                    class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                    class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
                     data-test="balances"
                 >
                     <li
-                        v-for="b in leave.my.balances"
+                        v-for="b in leave.my.balances.filter((x) => x.counted)"
                         :key="b.typeId"
-                        class="rounded-xl border bg-card p-4"
+                        class="rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     >
                         <h4 class="text-sm font-semibold">{{ b.name }}</h4>
-                        <p
-                            v-if="!b.counted"
-                            class="mt-2 text-sm text-muted-foreground"
-                        >
-                            Not counted
-                        </p>
                         <dl
-                            v-else
                             class="mt-2 grid grid-cols-4 gap-2 text-sm tabular-nums"
                         >
                             <div>
@@ -269,15 +645,33 @@ const {
                         </dl>
                     </li>
                 </ul>
+                <p
+                    v-if="leave.my.balances.some((x) => !x.counted)"
+                    class="text-[12.5px] text-muted-foreground"
+                    data-test="not-counted"
+                >
+                    <template
+                        v-for="(b, i) in leave.my.balances.filter(
+                            (x) => !x.counted,
+                        )"
+                        :key="b.typeId"
+                        ><template v-if="i > 0"> · </template>{{ b.name }}: Not
+                        counted</template
+                    >
+                </p>
 
-                <h3 class="text-base font-semibold">My requests</h3>
+                <h3 class="mt-1 text-[17px] font-semibold tracking-[-0.01em]">
+                    My requests
+                </h3>
                 <EmptyState
                     v-if="leave.my.requests.length === 0"
                     title="No leave requests yet."
                     description="Apply for leave to see it here."
                 />
                 <template v-else>
-                    <div class="hidden lg:block">
+                    <div
+                        class="hidden rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04] lg:block"
+                    >
                         <OperationalTable
                             label="My leave requests"
                             :columns="6"
@@ -367,7 +761,7 @@ const {
                         <li
                             v-for="r in leave.my.requests"
                             :key="r.publicId"
-                            class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                            class="flex flex-col gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <div
                                 class="flex flex-wrap items-center justify-between gap-2"
@@ -427,284 +821,6 @@ const {
             </template>
         </section>
 
-        <!-- Approvals -->
-        <section
-            v-if="leave.tab === 'approvals' && leave.approvals"
-            aria-labelledby="approvals-title"
-            class="flex flex-col gap-4"
-        >
-            <h2 id="approvals-title" class="text-base font-semibold">
-                Waiting for you
-            </h2>
-            <EmptyState
-                v-if="leave.approvals.pending.length === 0"
-                title="Nothing waiting for you."
-                description="Requests you can decide appear here. Your own requests go to someone else."
-            />
-            <div
-                v-else
-                class="grid gap-4 lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start"
-            >
-                <ul
-                    class="flex flex-col gap-1 rounded-xl border bg-card p-2"
-                    data-test="pending-list"
-                    aria-label="Requests waiting for you"
-                >
-                    <li v-for="r in leave.approvals.pending" :key="r.publicId">
-                        <button
-                            type="button"
-                            class="flex min-h-14 w-full items-center gap-3 rounded-[10px] px-2 py-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :class="
-                                selectedPending?.publicId === r.publicId
-                                    ? 'bg-primary/10'
-                                    : ''
-                            "
-                            :aria-pressed="
-                                selectedPending?.publicId === r.publicId
-                            "
-                            @click="selectedPendingId = r.publicId"
-                        >
-                            <span
-                                aria-hidden="true"
-                                class="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
-                                >{{ initials(r.person) }}</span
-                            >
-                            <span class="flex min-w-0 flex-col">
-                                <span class="truncate text-sm font-medium">{{
-                                    r.person
-                                }}</span>
-                                <span
-                                    class="truncate text-[12.5px] text-muted-foreground tabular-nums"
-                                    >{{ r.dates }} · {{ r.days }}
-                                    {{ r.days === '1' ? 'day' : 'days' }}</span
-                                >
-                            </span>
-                        </button>
-                    </li>
-                </ul>
-                <article
-                    v-if="selectedPending"
-                    :key="selectedPending.publicId"
-                    class="grid gap-3 rounded-xl border bg-card p-4"
-                    data-test="pending-detail"
-                >
-                    <div class="min-w-0">
-                        <p class="truncate font-medium">
-                            {{ selectedPending.person }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {{ selectedPending.role }}
-                        </p>
-                    </div>
-                    <div class="flex min-w-0 flex-col gap-1 text-sm">
-                        <p>
-                            <span class="font-medium">{{
-                                selectedPending.type
-                            }}</span>
-                            · {{ selectedPending.dates }} ·
-                            <span class="tabular-nums"
-                                >{{ selectedPending.days }}
-                                {{
-                                    selectedPending.days === '1'
-                                        ? 'day'
-                                        : 'days'
-                                }}</span
-                            >
-                        </p>
-                        <p
-                            v-if="selectedPending.leftAfter !== null"
-                            class="text-[13px] text-muted-foreground tabular-nums sm:text-sm"
-                        >
-                            <template v-if="selectedPending.balanceNow !== null"
-                                >Balance now: {{ selectedPending.balanceNow }} ·
-                            </template>
-                            Left after this: {{ selectedPending.leftAfter }}
-                        </p>
-                        <div
-                            v-if="selectedPending.rosterOn.length"
-                            class="text-[13px] text-muted-foreground sm:text-sm"
-                            data-test="roster-on"
-                        >
-                            <p class="font-medium text-foreground">
-                                Roster on those days<template
-                                    v-if="selectedPending.rosterBranch"
-                                >
-                                    at
-                                    {{ selectedPending.rosterBranch }}</template
-                                >
-                            </p>
-                            <ul class="tabular-nums">
-                                <li
-                                    v-for="d in selectedPending.rosterOn"
-                                    :key="d.date"
-                                >
-                                    {{ d.label }}: {{ d.rostered }}
-                                    {{
-                                        d.rostered === 1
-                                            ? 'other rostered'
-                                            : 'others rostered'
-                                    }}, {{ d.onLeave }} on leave
-                                </li>
-                            </ul>
-                        </div>
-                        <p
-                            v-if="selectedPending.reason"
-                            class="text-xs break-words text-muted-foreground"
-                        >
-                            Reason: {{ selectedPending.reason }}
-                        </p>
-                        <p
-                            v-if="selectedPending.evidenceReference"
-                            class="text-xs break-words text-muted-foreground"
-                        >
-                            Evidence reference:
-                            {{ selectedPending.evidenceReference }}
-                        </p>
-                        <p
-                            v-if="selectedPending.evidence"
-                            class="flex flex-wrap items-center gap-2 text-sm"
-                            data-test="evidence-line"
-                        >
-                            <span class="text-muted-foreground"
-                                >Evidence:
-                                {{
-                                    fileCountText(
-                                        selectedPending.evidence.files,
-                                    )
-                                }}</span
-                            >
-                            <Button
-                                v-if="selectedPending.evidence.files.length > 0"
-                                size="sm"
-                                variant="outline"
-                                class="min-h-11 sm:min-h-8"
-                                @click="openEvidence(selectedPending)"
-                                >View<span class="sr-only">
-                                    files for {{ selectedPending.type }},
-                                    {{ selectedPending.dates }}</span
-                                ></Button
-                            >
-                            <Button
-                                v-if="selectedPending.evidence.canAdd"
-                                size="sm"
-                                variant="outline"
-                                class="min-h-11 sm:min-h-8"
-                                @click="openEvidence(selectedPending)"
-                                >Add file<span class="sr-only">
-                                    to {{ selectedPending.type }},
-                                    {{ selectedPending.dates }}</span
-                                ></Button
-                            >
-                        </p>
-                        <ul
-                            v-if="selectedPending.warnings.length > 0"
-                            class="mt-1 flex flex-col gap-1"
-                        >
-                            <li
-                                v-for="w in selectedPending.warnings"
-                                :key="w"
-                                class="border-l-4 border-l-warning pl-2 text-xs"
-                            >
-                                {{ w }}
-                            </li>
-                        </ul>
-                    </div>
-                    <div class="flex flex-col gap-2 sm:flex-row">
-                        <Button
-                            class="min-h-11 sm:min-h-9"
-                            @click="openAction('approve', selectedPending)"
-                            >Approve</Button
-                        >
-                        <Button
-                            variant="outline"
-                            class="min-h-11 sm:min-h-9"
-                            @click="openAction('reject', selectedPending)"
-                            >Reject</Button
-                        >
-                    </div>
-                </article>
-            </div>
-
-            <h2 class="text-base font-semibold">Decided this week</h2>
-            <p
-                v-if="leave.approvals.decided.length === 0"
-                class="text-sm text-muted-foreground"
-                data-test="decided-empty"
-            >
-                Nothing was decided in the last 7 days.
-            </p>
-            <ul
-                v-else
-                class="flex flex-col divide-y rounded-xl border bg-card"
-                data-test="decided-list"
-            >
-                <li
-                    v-for="r in leave.approvals.decided"
-                    :key="r.publicId"
-                    class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
-                >
-                    <span class="min-w-0"
-                        ><span class="font-medium">{{ r.person }}</span> ·
-                        {{ r.type }} · {{ r.dates }} · {{ r.days }}
-                        {{ r.days === '1' ? 'day' : 'days' }}</span
-                    >
-                    <span class="flex items-center gap-2">
-                        <StatusBadge
-                            :status="r.status"
-                            :label="r.statusLabel"
-                            :tone="statusTone[r.status]"
-                        />
-                        <span class="text-xs text-muted-foreground"
-                            >Decided {{ r.decidedOn }}</span
-                        >
-                    </span>
-                </li>
-            </ul>
-
-            <h2 class="text-base font-semibold">Approved leave</h2>
-            <p
-                v-if="leave.approvals.approved.length === 0"
-                class="text-sm text-muted-foreground"
-            >
-                No approved leave in the last 30 days or ahead.
-            </p>
-            <ul v-else class="flex flex-col divide-y rounded-xl border bg-card">
-                <li
-                    v-for="r in leave.approvals.approved"
-                    :key="r.publicId"
-                    class="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
-                >
-                    <span class="min-w-0"
-                        ><span class="font-medium">{{ r.person }}</span> ·
-                        {{ r.type }} · {{ r.dates }} · {{ r.days }}
-                        {{ r.days === '1' ? 'day' : 'days' }}</span
-                    >
-                    <span class="flex flex-wrap items-center gap-2">
-                        <Button
-                            v-if="r.evidence"
-                            variant="outline"
-                            size="sm"
-                            class="min-h-11 sm:min-h-8"
-                            @click="openEvidence(r)"
-                            >Evidence ({{ r.evidence.files.length }})<span
-                                class="sr-only"
-                            >
-                                for {{ r.person }}, {{ r.type }},
-                                {{ r.dates }}</span
-                            ></Button
-                        >
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            class="min-h-11 sm:min-h-8"
-                            @click="openAction('manager-cancel', r)"
-                            >Cancel approved leave</Button
-                        >
-                    </span>
-                </li>
-            </ul>
-        </section>
-
         <!-- Team calendar -->
         <section
             v-if="leave.tab === 'calendar' && calendar"
@@ -752,19 +868,19 @@ const {
             >
                 Working days are not set up for this branch yet.
             </p>
-            <div class="hidden lg:block">
-                <OperationalTable
-                    :label="`Leave for ${branchName}, ${calendar.monthLabel}`"
-                    :columns="calendar.days.length + 1"
-                    :empty="calendar.rows.length === 0"
-                    empty-message="Nobody is on approved leave this month."
-                    min-width="1200px"
+            <div
+                class="hidden rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04] lg:block"
+            >
+                <!-- Fixed layout: 28-31 narrow day columns share the width, so the month fits at 1366 with no sideways scroll (TABLE-RULE). -->
+                <table
+                    class="w-full table-fixed text-sm"
+                    :aria-label="`Leave for ${branchName}, ${calendar.monthLabel}`"
                 >
-                    <template #head>
+                    <thead>
                         <tr>
                             <th
                                 scope="col"
-                                class="sticky left-0 z-10 w-40 bg-card"
+                                class="w-36 py-1 pr-2 text-left text-[13px] font-semibold text-muted-foreground"
                             >
                                 Staff
                             </th>
@@ -772,7 +888,7 @@ const {
                                 v-for="day in calendar.days"
                                 :key="day.date"
                                 scope="col"
-                                class="px-1 text-center text-xs"
+                                class="px-0 py-1 text-center text-xs font-medium"
                                 :class="[
                                     day.holiday ? 'bg-muted' : '',
                                     !day.working ? 'text-muted-foreground' : '',
@@ -788,24 +904,37 @@ const {
                                 }}</span>
                             </th>
                         </tr>
-                    </template>
-                    <template #body>
-                        <tr v-for="row in calendar.rows" :key="row.name">
+                    </thead>
+                    <tbody>
+                        <tr v-if="calendar.rows.length === 0">
+                            <td
+                                :colspan="calendar.days.length + 1"
+                                class="py-6 text-center text-sm text-muted-foreground"
+                            >
+                                Nobody is on approved leave this month.
+                            </td>
+                        </tr>
+                        <tr
+                            v-for="row in calendar.rows"
+                            :key="row.name"
+                            class="border-t border-background"
+                        >
                             <th
                                 scope="row"
-                                class="sticky left-0 z-10 bg-card font-medium"
+                                class="truncate py-1.5 pr-2 text-left text-sm font-medium"
+                                :title="row.name"
                             >
                                 {{ row.name }}
                             </th>
                             <td
                                 v-for="day in calendar.days"
                                 :key="day.date"
-                                class="px-1 text-center text-xs"
+                                class="px-0 py-1.5 text-center text-xs"
                                 :class="day.holiday ? 'bg-muted' : ''"
                             >
                                 <span
                                     v-if="row.cells[day.date]"
-                                    class="inline-block rounded border px-1"
+                                    class="inline-block rounded-full bg-[#fde7ef] px-1 font-semibold text-brand"
                                     :title="
                                         cellName(
                                             row.name,
@@ -828,8 +957,8 @@ const {
                                 >
                             </td>
                         </tr>
-                    </template>
-                </OperationalTable>
+                    </tbody>
+                </table>
                 <p class="mt-2 text-xs text-muted-foreground">
                     • On leave · ½ Half day · shaded columns are public
                     holidays.
@@ -845,7 +974,7 @@ const {
                 <li
                     v-for="day in calendarDays"
                     :key="day.date"
-                    class="rounded-xl border bg-card p-3 text-sm"
+                    class="rounded-[18px] bg-card p-3 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <p class="flex flex-wrap items-center gap-2">
                         <span class="font-medium">{{ day.label }}</span>
@@ -898,10 +1027,17 @@ const {
             </div>
 
             <!-- 1. Leave types -->
-            <div class="rounded-xl border bg-card p-4" data-test="types-card">
+            <div
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-test="types-card"
+            >
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-base font-semibold">Leave types</h3>
+                        <h3
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >
+                            Leave types
+                        </h3>
                         <p class="text-xs text-muted-foreground">
                             Add the types the clinic uses, or start from the
                             KPOne defaults.
@@ -981,7 +1117,7 @@ const {
                             >
                             <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
                                 class="min-h-11 sm:min-h-8"
                                 @click="archiveType(t)"
                                 >{{
@@ -995,10 +1131,10 @@ const {
 
             <!-- 2. Entitlements -->
             <div
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="entitlements-card"
             >
-                <h3 class="text-base font-semibold">
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Entitlements for {{ leave.year }}
                 </h3>
                 <p class="text-xs text-muted-foreground">
@@ -1028,66 +1164,15 @@ const {
                     Add a leave type that counts against a balance first.
                 </p>
                 <template v-else>
-                    <div class="mt-3 hidden overflow-x-auto md:block">
-                        <table class="w-full min-w-[560px] text-sm">
-                            <caption class="sr-only">
-                                Days per year by role and leave type
-                            </caption>
-                            <thead>
-                                <tr
-                                    class="text-left text-[13px] text-muted-foreground"
-                                >
-                                    <th scope="col" class="py-1 pr-2">Role</th>
-                                    <th
-                                        v-for="t in balanceTypes"
-                                        :key="t.id"
-                                        scope="col"
-                                        class="py-1 pr-2"
-                                    >
-                                        {{ t.name }}
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="role in leave.settings.roles"
-                                    :key="role.value"
-                                >
-                                    <th
-                                        scope="row"
-                                        class="py-1 pr-2 text-left font-normal"
-                                    >
-                                        {{ role.label }}
-                                    </th>
-                                    <td
-                                        v-for="t in balanceTypes"
-                                        :key="t.id"
-                                        class="py-1 pr-2"
-                                    >
-                                        <Input
-                                            v-model="
-                                                entitlementValues[
-                                                    `${t.id}:${role.value}`
-                                                ]
-                                            "
-                                            inputmode="decimal"
-                                            class="h-11 w-20 tabular-nums sm:h-9"
-                                            :aria-label="`${t.name} days for ${role.label}`"
-                                        />
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                    <!-- Below 768 px: one card per role, one labelled field per leave type (Daniel). -->
+                    <!-- One card per role, one labelled field per leave type, at every width: a table of variable width would scroll sideways at 1366 (TABLE-RULE). -->
                     <ul
-                        class="mt-3 flex flex-col gap-3 md:hidden"
+                        class="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3"
                         data-test="entitlement-cards"
                     >
                         <li
                             v-for="role in leave.settings.roles"
                             :key="role.value"
-                            class="rounded-lg border p-3"
+                            class="rounded-[18px] bg-background p-3"
                         >
                             <h4 class="text-sm font-medium">
                                 {{ role.label }}
@@ -1148,8 +1233,8 @@ const {
                             >Carry forward from {{ leave.year }}</Button
                         >
                         <Button
-                            variant="ghost"
-                            class="min-h-11 sm:min-h-9"
+                            variant="outline"
+                            class="min-h-11 text-destructive sm:ml-4 sm:min-h-9"
                             @click="openYear('expire')"
                             >Expire carried days</Button
                         >
@@ -1222,10 +1307,10 @@ const {
 
             <!-- 3. Working days -->
             <div
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="working-days-card"
             >
-                <h3 class="text-base font-semibold">
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Working days ·
                     {{
                         leave.branches.find((b) => b.id === leave.branchId)
@@ -1259,6 +1344,7 @@ const {
                 </fieldset>
                 <InputError :message="errors.weekdays" />
                 <Button
+                    variant="outline"
                     class="mt-3 min-h-11 sm:min-h-9"
                     @click="saveWorkingDays"
                     >Save working days</Button
@@ -1267,10 +1353,10 @@ const {
 
             <!-- 4. Public holidays -->
             <div
-                class="rounded-xl border bg-card p-4"
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="holidays-card"
             >
-                <h3 class="text-base font-semibold">
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Public holidays {{ leave.year }} ·
                     {{
                         leave.branches.find((b) => b.id === leave.branchId)
@@ -1299,7 +1385,7 @@ const {
                         >
                         <Button
                             size="sm"
-                            variant="ghost"
+                            variant="outline"
                             class="min-h-11 sm:min-h-8"
                             :aria-label="`Remove ${h.name}, ${h.label}`"
                             @click="removeHoliday(h.id)"
@@ -1342,8 +1428,11 @@ const {
             </div>
 
             <!-- 5. Opening balances and adjustments -->
-            <div class="rounded-xl border bg-card p-4" data-test="entries-card">
-                <h3 class="text-base font-semibold">
+            <div
+                class="rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
+                data-test="entries-card"
+            >
+                <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                     Opening balances and adjustments
                 </h3>
                 <p class="text-xs text-muted-foreground">
@@ -1439,6 +1528,7 @@ const {
                     <div class="flex items-end">
                         <Button
                             type="submit"
+                            variant="outline"
                             class="min-h-11 w-full sm:min-h-9 sm:w-fit"
                             :disabled="entryForm.processing"
                             >Send for a check</Button

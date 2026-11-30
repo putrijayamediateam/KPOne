@@ -41,7 +41,8 @@ test('the report form warns against patient details and uses the shared photo bu
     assert.match(page, /<FileChooseButton/);
     assert.doesNotMatch(page, /<input[^>]*type="file"/);
     assert.match(page, /accept="image\/jpeg,image\/png"/);
-    assert.match(page, /label="Needs clinical review"/);
+    // Demo port: the flag is a tinted pill with the words, no longer a StatusBadge label.
+    assert.match(page, />Needs clinical review</);
     assert.match(script('list'), /forceFormData: true/);
 });
 
@@ -74,7 +75,7 @@ test('patient-care reports warn against patient details; staff conduct may go to
     assert.match(page, /data-test="incident-patient-warning"/);
     assert.match(
         page,
-        /do not write the patient's name, IC number\s+or clinical details/,
+        /do\s+not\s+write\s+the\s+patient's\s+name,\s+IC\s+number\s+or\s+clinical\s+details/,
     );
     assert.match(
         page,
