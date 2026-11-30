@@ -359,10 +359,8 @@ onBeforeUnmount(() => {
         class="mx-auto min-h-svh max-w-xl px-4 py-5 sm:px-6 sm:py-8"
         lang="ms"
     >
-        <section
-            class="overflow-hidden rounded-[14px] border bg-card shadow-card"
-        >
-            <div class="space-y-6 p-5 sm:p-8">
+        <section class="overflow-hidden">
+            <div class="space-y-3 py-1">
                 <header class="flex items-center gap-3">
                     <img
                         src="/kp-mark.png"
@@ -520,7 +518,7 @@ onBeforeUnmount(() => {
                         ></div></div
                 ></template>
 
-                <section v-if="step === 1" class="space-y-5">
+                <section v-if="step === 1" class="kp-step-card">
                     <div>
                         <h1 class="text-2xl font-semibold">
                             Siapa yang mengisi borang?
@@ -585,7 +583,7 @@ onBeforeUnmount(() => {
                     </button>
                 </section>
 
-                <section v-if="step === 2" class="space-y-5">
+                <section v-if="step === 2" class="kp-step-card">
                     <div>
                         <h1 class="text-2xl font-semibold">Maklumat pesakit</h1>
                         <p class="mt-1 text-sm text-muted-foreground">
@@ -854,7 +852,7 @@ onBeforeUnmount(() => {
                     </div>
                 </section>
 
-                <section v-if="step === 3" class="space-y-5">
+                <section v-if="step === 3" class="kp-step-card">
                     <div>
                         <h1 class="text-2xl font-semibold">Maklumat penjaga</h1>
                         <p class="mt-1 text-sm text-muted-foreground">
@@ -980,7 +978,7 @@ onBeforeUnmount(() => {
                     </div>
                 </section>
 
-                <section v-if="step === 4" class="space-y-5">
+                <section v-if="step === 4" class="kp-step-card">
                     <div>
                         <h1 class="text-2xl font-semibold">
                             Maklumat perlindungan
@@ -1093,7 +1091,7 @@ onBeforeUnmount(() => {
 
                 <form
                     v-if="step === 5"
-                    class="space-y-5"
+                    class="kp-step-card"
                     @submit.prevent="submit"
                 >
                     <div>

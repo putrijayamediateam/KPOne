@@ -34,9 +34,11 @@ final class MyDayPage
         private RoleHomeHr $hrHome,
         private DirectorHome $directorHome,
         private RoleHomeMoney $moneyHome,
+        private RoleHomeSupervisor $supervisorHome,
         private RoleHomeDoctor $doctorHome,
         private RoleHomeTotals $totalsHome,
         private RoleHomeSupplierBills $billsHome,
+        private RoleHomeFrontDesk $frontDeskHome,
     ) {}
 
     /** @return array<string, mixed> */
@@ -57,7 +59,14 @@ final class MyDayPage
             $shortcuts[] = ['title' => 'Main menu', 'href' => route('dashboard', absolute: false)];
         }
 
+        // CL3 (owner, 29 Nov 2026): the Clinic Assistant's My day follows the demo's CA home exactly. Layout choice only; every block
+        // below keeps its own permission and branch checks.
+        $ca = $actor->hasRole('ca');
+
         return [
+            'layout' => $ca ? 'ca' : 'default',
+            'caNow' => $ca ? $this->frontDeskHome->for($actor) : null,
+            'leave' => $ca ? $this->me->leaveLeft($actor) : null,
             'header' => ['date' => $date, 'branchName' => $branch?->name],
             'today' => [
                 'ring' => $me['ring'], 'station' => $me['station'], 'stationHref' => $me['stationHref'], 'week' => $me['week'], 'tiles' => $me['tiles'], 'time' => $me['time'],
@@ -79,6 +88,7 @@ final class MyDayPage
             'hrHome' => $this->hrHome->for($actor),
             'directorHome' => $money === null ? $this->directorHome->for($actor) : null,
             'moneyHome' => $money,
+            'supervisorHome' => $this->supervisorHome->for($actor),
             'doctorHome' => $this->doctorHome->for($actor),
             'totalsHome' => $this->totalsHome->for($actor),
             'billsHome' => $this->billsHome->for($actor),

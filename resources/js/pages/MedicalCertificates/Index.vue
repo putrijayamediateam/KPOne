@@ -144,23 +144,27 @@ const days = computed(() => {
         <Link href="/queue" class="text-sm text-link underline"
             >Back to Queue</Link
         >
-        <header class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h1
-                    class="text-[26px] font-semibold tracking-tight lg:text-3xl"
-                >
+        <!-- Port of the demo MC dialog header: 19px title, patient and visit under it, amber DRAFT pill. -->
+        <header class="flex flex-wrap items-center gap-2.5">
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
                     Medical certificates
                 </h1>
                 <p
                     v-if="loaded && !branchChanged"
-                    class="text-sm text-muted-foreground"
+                    class="text-[13px] text-muted-foreground"
                 >
                     {{ certificates.patientName }} ·
                     {{ certificates.visitNumber }} · MC only · no charge
                 </p>
             </div>
+            <span
+                class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
+                >Wording is a DRAFT until a doctor approves it</span
+            >
             <Button
                 v-if="certificates.canIssue && loaded"
+                class="ml-auto"
                 :disabled="
                     branchChanged ||
                     !certificates.credentialVerified ||
@@ -172,7 +176,7 @@ const days = computed(() => {
                 >Issue MC</Button
             >
         </header>
-        <p class="rounded-xl border bg-card p-4 text-sm shadow-card">
+        <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
             <strong>Draft wording — awaiting doctor approval.</strong> Fixed
             EN/BM revision 2. Issuance retains pre-signature content only.
             Wet-sign the paper and retain a signed duplicate. No signed original
@@ -199,7 +203,7 @@ const days = computed(() => {
         <section v-else class="space-y-3" aria-label="MC history">
             <p
                 v-if="!certificates.documents.length"
-                class="rounded-xl border bg-card p-6 shadow-card"
+                class="rounded-[14px] border bg-card p-6 shadow-card"
             >
                 No MC has been issued for this visit. First issue requires
                 Serving, not held, before clinical checkout.
@@ -215,7 +219,7 @@ const days = computed(() => {
             <article
                 v-for="document in certificates.documents"
                 :key="document.id"
-                class="flex flex-wrap items-center justify-between gap-4 rounded-xl border bg-card p-4 shadow-card"
+                class="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border bg-card p-4 shadow-card"
             >
                 <div class="min-w-0">
                     <h2 class="font-semibold break-words">

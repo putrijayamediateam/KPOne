@@ -33,7 +33,8 @@ test('SOPs to read: an outline Open, then the one primary "I have read and under
     const page = template('page');
     assert.match(
         page,
-        /<Button\s+as-child\s+variant="outline"[\s\S]{0,300}:href="openUrl\(sop\.versionId\)"[\s\S]{0,400}@click="markOpened\(sop\.versionId\)"/,
+        // Demo port: Open is a pill link (the outline look of the demo), still the recorded download.
+        /<a\s+:href="openUrl\(sop\.versionId\)"[\s\S]{0,400}@click="markOpened\(sop\.versionId\)"/,
     );
     assert.match(page, /:disabled="\s*!isOpened\(sop\)/);
     assert.match(page, /I have read and understood/);
@@ -57,7 +58,7 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
     const page = template('page');
     assert.match(
         page,
-        /\{\{ sop\.acknowledged \}\} of \{\{ sop\.audience \}\}\s*acknowledged/,
+        /\{\{ sop\.acknowledged \}\}\s+of\s+\{\{ sop\.audience \}\}\s*acknowledged/,
     );
     assert.match(
         page,
@@ -65,31 +66,21 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
     );
     assert.match(
         page,
-        /\{\{\s*p\.name\s*\}\}<\/span>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}published\s+\{\{\s*p\.publishedOn\s*\}\}/,
+        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}[Pp]ublished\s+\{\{\s*p\.publishedOn\s*\}\}/,
     );
     assert.doesNotMatch(source.page, /danger|text-red|bg-red|destructive/);
 
-    // Publish an SOP is the one filled button of the HR view; the row actions stay outline.
-    assert.match(
-        page,
-        /<Button\s+class="max-lg:min-h-11"\s+data-test="sop-publish"[\s\S]{0,80}>Publish an SOP</,
-    );
+    // Demo port: the publish form is a card in the right column and Publish SOP is the one filled button of the HR view.
+    assert.match(page, /data-test="sop-save"[\s\S]{0,300}Publish SOP/);
 
     for (const label of ['New version', 'Withdraw']) {
-        assert.match(
-            page,
-            new RegExp(`variant="outline"[\\s\\S]{0,320}>${label}<`),
-            label,
-        );
+        assert.match(page, new RegExp(`>\\s*${label}\\s*<`), label);
     }
 
     assert.match(page, /Its versions and acknowledgements are kept\./);
-    // At 0 there is no empty who-hasn't list, only the versions (Daniel, HR-5c nit).
-    assert.match(
-        page,
-        /sop\.notYet\.length\s*\?\s*`Who hasn't acknowledged \(\$\{sop\.notYet\.length\}\)`\s*:\s*'Show versions'/,
-    );
-    assert.match(page, /<section\s+v-if="sop\.notYet\.length"/);
+    // Demo port: the who-hasn't list is always shown under the SOP, with a short line at 0 instead of an empty list.
+    assert.match(page, /Everyone it is for has acknowledged it\./);
+    assert.match(page, /v-if="!sop\.notYet\.length"/);
     assert.match(page, /title="No SOPs published yet\."/);
     assert.match(page, /accept="application\/pdf"/);
     assert.match(page, /PDF only, up to \{\{ sops\.options\.maxMb \}\} MB\./);

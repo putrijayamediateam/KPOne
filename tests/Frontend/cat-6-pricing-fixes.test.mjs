@@ -45,7 +45,7 @@ test('a price scheduled for later is a muted second line, and the row cells stay
     );
     assert.match(
         pricing.replace(/\s+/g, ' '),
-        /label="Charge definitions" class="\[&_td\]:align-top"/,
+        /label="Charge definitions" class="xl:\[&_table\]:min-w-0! \[&_td\]:align-top"/,
     );
     // The date comes from the server in the branch time zone, never the device clock.
     assert.doesNotMatch(pricing, /toLocaleDateString/);

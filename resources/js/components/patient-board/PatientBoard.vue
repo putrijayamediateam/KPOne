@@ -40,6 +40,9 @@ const props = defineProps<{
     // CL3 (owner 28 Nov 2026): 'rows' is the Registration board's demo layout (RegistrationBoardRows), with the same
     // events and routes. The Queue board keeps this table.
     layout?: 'table' | 'rows';
+    // The doctor's own queue: no Doctor column (it is always the doctor), a narrower Actions column and no forced
+    // minimum width, so the table fits beside the side panel at 1440 px.
+    compact?: boolean;
 }>();
 
 // CL3: loaded only where the Registration layout is used, so the Queue board and its tests load nothing new.
@@ -271,7 +274,8 @@ const triageTextClass = (zone: TriageZone | null) =>
     />
     <div v-else class="patient-board overflow-x-auto">
         <table
-            class="w-full table-fixed text-left text-[13px] leading-5 md:min-w-[1160px]"
+            class="w-full table-fixed text-left text-[13px] leading-5"
+            :class="compact ? '' : 'md:min-w-[1160px]'"
         >
             <thead
                 class="border-y bg-card-quiet text-[13px] font-semibold text-muted-foreground"
@@ -281,11 +285,18 @@ const triageTextClass = (zone: TriageZone | null) =>
                     <th class="w-[7%] px-3 py-2">Queue</th>
                     <th class="w-[9%] px-3 py-2">Arrived</th>
                     <th class="w-[8%] px-3 py-2">Visit notes</th>
-                    <th class="w-[14%] px-3 py-2">Doctor</th>
+                    <template v-if="!compact"
+                        ><th class="w-[14%] px-3 py-2">Doctor</th></template
+                    >
                     <th class="w-[12%] px-3 py-2">Payment</th>
                     <th class="w-[15%] px-3 py-2">Duration</th>
                     <th class="w-[15%] px-3 py-2">Status</th>
-                    <th class="w-[300px] px-3 py-2 text-right">Actions</th>
+                    <th
+                        class="sticky right-0 z-10 w-[300px] bg-card-quiet px-3 py-2 text-right"
+                        :style="compact ? { width: '270px' } : undefined"
+                    >
+                        Actions
+                    </th>
                 </tr>
             </thead>
             <tbody>
@@ -330,10 +341,14 @@ const triageTextClass = (zone: TriageZone | null) =>
                         data-label="Arrived"
                     >
                         <span
+                            v-if="!compact"
                             class="block whitespace-nowrap"
                             :title="row.arrivedDate"
                             >{{ row.arrivedDate }}</span
                         >
+                        <span v-else class="block" :title="row.arrivedDate">{{
+                            row.arrivedDate
+                        }}</span>
                         <span
                             class="block text-xs whitespace-nowrap text-muted-foreground"
                             >{{ row.arrivedTime }}</span
@@ -351,28 +366,33 @@ const triageTextClass = (zone: TriageZone | null) =>
                             />
                         </div>
                     </td>
-                    <td class="px-3 py-2.5 align-middle" data-label="Doctor">
-                        <TooltipProvider :delay-duration="350">
-                            <Tooltip>
-                                <TooltipTrigger as-child>
-                                    <span
-                                        class="flex max-w-full items-start rounded-md bg-muted/70 px-2 py-0.5 font-normal transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
-                                        tabindex="0"
+                    <template v-if="!compact">
+                        <td
+                            class="px-3 py-2.5 align-middle"
+                            data-label="Doctor"
+                        >
+                            <TooltipProvider :delay-duration="350">
+                                <Tooltip>
+                                    <TooltipTrigger as-child>
+                                        <span
+                                            class="flex max-w-full items-start rounded-md bg-muted/70 px-2 py-0.5 font-normal transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/35 focus-visible:outline-none"
+                                            tabindex="0"
+                                        >
+                                            <span class="line-clamp-2">{{
+                                                row.doctorName ?? 'Unassigned'
+                                            }}</span>
+                                        </span>
+                                    </TooltipTrigger>
+                                    <TooltipContent
+                                        side="top"
+                                        class="max-w-56 rounded-lg px-2 py-1 text-[11px] shadow-lg"
                                     >
-                                        <span class="line-clamp-2">{{
-                                            row.doctorName ?? 'Unassigned'
-                                        }}</span>
-                                    </span>
-                                </TooltipTrigger>
-                                <TooltipContent
-                                    side="top"
-                                    class="max-w-56 rounded-lg px-2 py-1 text-[11px] shadow-lg"
-                                >
-                                    {{ row.doctorName ?? 'Unassigned' }}
-                                </TooltipContent>
-                            </Tooltip>
-                        </TooltipProvider>
-                    </td>
+                                        {{ row.doctorName ?? 'Unassigned' }}
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        </td>
+                    </template>
                     <td class="px-3 py-2.5 align-middle" data-label="Payment">
                         <TooltipProvider :delay-duration="350">
                             <Tooltip>
@@ -554,7 +574,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </div>
                     </td>
                     <td
-                        class="py-2 pr-3 pl-5 text-right align-middle"
+                        class="sticky right-0 z-10 bg-card py-2 pr-3 pl-5 text-right align-middle"
                         data-label="Actions"
                     >
                         <div

@@ -4,6 +4,8 @@ import { ArrowRight, Check, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
+import CaHome from '@/components/spaces/CaHome.vue';
+import type { CaNow } from '@/components/spaces/CaHome.vue';
 import DirectorDashboard from '@/components/spaces/DirectorDashboard.vue';
 import type { DirectorHome } from '@/components/spaces/DirectorDashboard.vue';
 import DoctorCards from '@/components/spaces/DoctorCards.vue';
@@ -13,6 +15,9 @@ import MoneyCards from '@/components/spaces/MoneyCards.vue';
 import type { MoneyHome } from '@/components/spaces/MoneyCards.vue';
 import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
+import type { SupervisorHome } from '@/components/spaces/SupervisorCards.vue';
+import SupervisorCards from '@/components/spaces/SupervisorCards.vue';
+import SupervisorDesk from '@/components/spaces/SupervisorDesk.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
@@ -25,6 +30,13 @@ type Station = InstanceType<typeof MeHome>['$props']['station'];
 type Tiles = InstanceType<typeof MeHome>['$props']['tiles'];
 
 const props = defineProps<{
+    // CL3: the Clinic Assistant gets the demo's CA home; everyone else keeps this page.
+    layout?: 'ca' | 'default';
+    caNow?: CaNow | null;
+    leave?:
+        | { rows: Array<{ name: string; left: string }> }
+        | { notSetUp: true }
+        | null;
     header: { date: string; branchName: string | null };
     today: {
         ring: Ring;
@@ -67,6 +79,7 @@ const props = defineProps<{
     } | null;
     directorHome: DirectorHome | null;
     moneyHome: MoneyHome | null;
+    supervisorHome: SupervisorHome | null;
     doctorHome: DoctorHome | null;
     hrHome: {
         branchName: string;
@@ -507,6 +520,8 @@ const quickLinks = computed(() =>
 // Live refresh about every 10 seconds, only the figures; the next-things list keeps its own poll.
 const { notice: liveNotice } = useLiveRefresh([
     'today',
+    'caNow',
+    'next',
     'waiting',
     'branchToday',
     'branchWatch',
@@ -518,6 +533,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'hrHome',
     'directorHome',
     'moneyHome',
+    'supervisorHome',
     'doctorHome',
     'totalsHome',
     'billsHome',
@@ -526,6 +542,22 @@ const { notice: liveNotice } = useLiveRefresh([
     'room',
     'mmc',
 ]);
+
+// "Monday, 23 Nov 2026" for the CA home's date line, from the server's own date.
+const caDate = computed(() => {
+    const d = new Date(props.header.date);
+
+    return Number.isNaN(d.getTime())
+        ? props.header.date
+        : new Intl.DateTimeFormat('en-GB', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          })
+              .format(d)
+              .replace(/^(\w+) /, '$1, ');
+});
 
 const greetingText = computed(() =>
     greetingFor(
@@ -539,7 +571,27 @@ const greetingText = computed(() =>
 <template>
     <Head title="My day" />
     <PageFrame class="space-shell" data-classic-frame>
-        <div class="space-main is-day">
+        <div v-if="layout === 'ca'" class="space-main is-day is-ca">
+            <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
+            <CaHome
+                :greeting="greetingText"
+                :date="caDate"
+                :branch-name="header.branchName"
+                :ring="today.ring"
+                :week="today.week"
+                :station="today.station"
+                :time="today.time"
+                :links="quickLinks"
+                :routine="routine"
+                :now="caNow ?? null"
+                :next="next"
+                :leave="leave ?? null"
+                :leave-href="today.tiles.leave?.href ?? null"
+                :roster-href="today.tiles.roster?.href ?? null"
+                :for-you="forYou"
+            />
+        </div>
+        <div v-else class="space-main is-day">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
             <PageHeader title="My day" data-test="my-day-head" />
             <DirectorDashboard
@@ -629,6 +681,8 @@ const greetingText = computed(() =>
                     </nav>
                 </section>
 
+                <SupervisorDesk v-if="supervisorHome && desk" :desk="desk" />
+
                 <MyRoutine :routine="routine" class="day-routine" />
 
                 <ul
@@ -643,6 +697,15 @@ const greetingText = computed(() =>
                         </div>
                     </li>
                 </ul>
+
+                <SupervisorCards
+                    v-if="supervisorHome"
+                    :home="supervisorHome"
+                    :desk="desk"
+                    :branch-today="branchToday"
+                    :branch-watch="branchWatch"
+                    :branch-money="branchMoney"
+                />
 
                 <DoctorCards
                     v-if="doctorHome"
@@ -704,7 +767,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !supervisorHome">
                     <section
                         v-if="branchTiles.length"
                         class="space-card shadow-card"
@@ -737,48 +800,50 @@ const greetingText = computed(() =>
                 </template>
             </template>
 
-            <section
-                v-if="desk"
-                class="space-card shadow-card"
-                :class="{ 'day-desk-first': moneyHome }"
-                aria-labelledby="day-desk"
-                data-test="day-desk"
-            >
-                <h2 id="day-desk">Approvals on your desk</h2>
-                <p class="space-muted mb-4">
-                    {{ desk.total }} waiting for your decision. You never decide
-                    something you recorded yourself.
-                </p>
-                <ul class="space-list">
-                    <li v-for="s in desk.sources" :key="s.label">
-                        <Link :href="s.href" class="space-row">
-                            <span class="space-row-text">
-                                <span class="space-row-main">{{
-                                    s.label
-                                }}</span>
-                                <span class="space-row-sub"
-                                    >{{ s.area
-                                    }}<template v-if="s.oldest">
-                                        · {{ s.oldest }}</template
-                                    ></span
-                                >
-                            </span>
-                            <span class="font-medium tabular-nums">{{
-                                s.count
-                            }}</span>
-                            <ChevronRight
-                                class="size-4 shrink-0 text-muted-foreground"
-                                aria-hidden="true"
-                            />
-                        </Link>
-                    </li>
-                </ul>
-                <Link
-                    href="/approvals"
-                    class="mt-2 inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:h-9"
-                    >Open Approvals &amp; tasks</Link
+            <template v-if="!supervisorHome">
+                <section
+                    v-if="desk"
+                    class="space-card shadow-card"
+                    :class="{ 'day-desk-first': moneyHome }"
+                    aria-labelledby="day-desk"
+                    data-test="day-desk"
                 >
-            </section>
+                    <h2 id="day-desk">Approvals on your desk</h2>
+                    <p class="space-muted mb-4">
+                        {{ desk.total }} waiting for your decision. You never
+                        decide something you recorded yourself.
+                    </p>
+                    <ul class="space-list">
+                        <li v-for="s in desk.sources" :key="s.label">
+                            <Link :href="s.href" class="space-row">
+                                <span class="space-row-text">
+                                    <span class="space-row-main">{{
+                                        s.label
+                                    }}</span>
+                                    <span class="space-row-sub"
+                                        >{{ s.area
+                                        }}<template v-if="s.oldest">
+                                            · {{ s.oldest }}</template
+                                        ></span
+                                    >
+                                </span>
+                                <span class="font-medium tabular-nums">{{
+                                    s.count
+                                }}</span>
+                                <ChevronRight
+                                    class="size-4 shrink-0 text-muted-foreground"
+                                    aria-hidden="true"
+                                />
+                            </Link>
+                        </li>
+                    </ul>
+                    <Link
+                        href="/approvals"
+                        class="mt-2 inline-flex h-11 items-center justify-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring lg:h-9"
+                        >Open Approvals &amp; tasks</Link
+                    >
+                </section>
+            </template>
 
             <MoneyCards
                 v-if="moneyHome"
@@ -1287,7 +1352,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !supervisorHome">
                     <section
                         v-if="moneyRows.length"
                         class="space-card shadow-card"
@@ -1330,7 +1395,7 @@ const greetingText = computed(() =>
                     </section>
                 </template>
 
-                <template v-if="!moneyHome">
+                <template v-if="!moneyHome && !supervisorHome">
                     <section
                         v-if="watchRows.length"
                         class="space-card shadow-card"
