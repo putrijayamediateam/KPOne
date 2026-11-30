@@ -8,7 +8,7 @@ const read = (p) =>
 const classic = read('resources/js/pages/Medicine/Index.vue');
 const normal = (s) => s.replace(/\s+/g, ' ');
 
-test('Classic Medicine Catalogue uses its list, setup, update, activation, controlled and allergy routes', () => {
+test('Classic Medicine catalogue uses its list, setup, update, activation, controlled and allergy routes', () => {
     for (const route of [
         "'/medicines'",
         '`/medicines/${row.publicId}/setup`',
@@ -22,7 +22,7 @@ test('Classic Medicine Catalogue uses its list, setup, update, activation, contr
     }
 });
 
-test('Classic Medicine Catalogue row actions send the expected values and handle a stale list', () => {
+test('Classic Medicine catalogue row actions send the expected values and handle a stale list', () => {
     for (const text of [
         'is_controlled: !row.isControlled',
         'expected_is_controlled: row.isControlled',
@@ -35,7 +35,7 @@ test('Classic Medicine Catalogue row actions send the expected values and handle
     }
 });
 
-test('Classic Medicine Catalogue keeps the wording of its confirms and allergy dialogs', () => {
+test('Classic Medicine catalogue keeps the wording of its confirms and allergy dialogs', () => {
     for (const text of [
         'will no longer be available to order on a Treatment Plan.',
         'Ubat Terkawal/Controlled Medicine',

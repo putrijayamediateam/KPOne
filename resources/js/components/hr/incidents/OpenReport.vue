@@ -2,78 +2,85 @@
 // The open report beside the list on /hr/incidents (Clean Look). Read only: it shows exactly what the report page shows
 // for the same person (the server sends the SAME read), and every action (acknowledge, note, action, link, close) stays
 // on the report page, one press away.
-import { Link } from '@inertiajs/vue3';
-import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/ui/status';
 import type { OpenReport } from '@/composables/hr/useIncidentsPage';
 
 defineProps<{
     report: OpenReport;
-    tone: 'neutral' | 'success' | 'warning' | 'accent' | 'danger';
 }>();
+
+const chip =
+    'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-xs font-semibold';
+const statusTone = (status: string) =>
+    status === 'reported'
+        ? 'bg-warning-wash text-warning'
+        : status === 'acknowledged'
+          ? 'bg-info-wash text-info'
+          : 'bg-background text-muted-foreground';
 </script>
 
 <template>
     <article
-        class="flex min-w-0 flex-col gap-3 rounded-xl border bg-card p-4"
+        class="flex min-w-0 flex-col gap-4 rounded-[14px] bg-card px-[22px] py-5 shadow-card ring-1 ring-foreground/[0.04]"
         :aria-labelledby="`open-${report.id}`"
         data-test="incident-open"
     >
-        <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="min-w-0">
-                <h2
-                    :id="`open-${report.id}`"
-                    class="flex flex-wrap items-center gap-2 text-base font-semibold"
-                >
-                    <span>{{ report.categoryLabel }}</span>
-                    <StatusBadge
-                        :status="report.status"
-                        :label="report.statusLabel"
-                        :tone="tone"
-                    />
-                    <StatusBadge
-                        v-if="report.needsClinicalReview"
-                        status="clinical"
-                        label="Needs clinical review"
-                        tone="danger"
-                    />
-                    <StatusBadge
-                        v-if="report.directorOnly"
-                        status="director-only"
-                        label="Director only"
-                        tone="neutral"
-                    />
-                </h2>
-                <p class="text-sm text-muted-foreground">
-                    {{ report.branch }} · happened {{ report.occurredAt }} ·
-                    reported {{ report.reportedOn
-                    }}<template v-if="report.manager && report.reporter">
-                        by {{ report.reporter }}</template
-                    >.
-                </p>
+        <div class="flex flex-wrap items-center gap-2.5">
+            <h2
+                :id="`open-${report.id}`"
+                class="text-[22px] font-semibold tracking-[-0.02em]"
+            >
+                {{ report.categoryLabel }} report
+            </h2>
+            <span :class="[chip, statusTone(report.status)]">{{
+                report.statusLabel
+            }}</span>
+            <span
+                v-if="report.needsClinicalReview"
+                :class="[chip, 'bg-[#fde7ef] text-brand']"
+                >Needs clinical review</span
+            >
+            <span
+                v-if="report.directorOnly"
+                :class="[chip, 'bg-background text-muted-foreground']"
+                >Director only</span
+            >
+        </div>
+        <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5">
+                <span class="block text-xs text-[#86868b]">Branch</span
+                ><span class="font-medium">{{ report.branch }}</span>
             </div>
-            <Button as-child variant="outline" class="max-lg:min-h-11">
-                <Link :href="`/hr/incidents/${report.id}`"
-                    >Open the full report</Link
-                >
-            </Button>
+            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5">
+                <span class="block text-xs text-[#86868b]">Happened</span
+                ><span class="font-medium">{{ report.occurredAt ?? '—' }}</span>
+            </div>
+            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5">
+                <span class="block text-xs text-[#86868b]">Reported</span
+                ><span class="font-medium">{{ report.reportedOn ?? '—' }}</span>
+            </div>
+            <div
+                v-if="report.manager && report.reporter"
+                class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5"
+            >
+                <span class="block text-xs text-[#86868b]">Reported by</span
+                ><span class="font-medium">{{ report.reporter }}</span>
+            </div>
         </div>
 
-        <p
-            v-if="report.ownRefusal"
-            class="rounded-lg border bg-muted/40 p-3 text-sm"
-        >
+        <p v-if="report.ownRefusal" class="rounded-xl bg-[#f8f8fa] p-3 text-sm">
             {{ report.ownRefusal }}
         </p>
 
-        <section class="flex flex-col gap-1">
-            <h3 class="text-sm font-semibold">What happened</h3>
-            <p class="text-sm break-words whitespace-pre-wrap">
+        <section class="flex flex-col gap-1.5">
+            <h3 class="text-[13px] font-semibold">What happened</h3>
+            <p
+                class="max-w-[70ch] break-words whitespace-pre-wrap text-[#3a3a3c]"
+            >
                 {{ report.description ?? 'This text cannot be read.' }}
             </p>
             <ul
                 v-if="report.photos.length"
-                class="flex flex-wrap gap-3 text-sm"
+                class="mt-1 flex flex-wrap gap-2.5 text-sm"
             >
                 <li v-for="(p, i) in report.photos" :key="p.id">
                     <a
@@ -87,8 +94,8 @@ defineProps<{
             </ul>
         </section>
 
-        <section v-if="!report.manager" class="flex flex-col gap-1">
-            <h3 class="text-sm font-semibold">Status</h3>
+        <section v-if="!report.manager" class="flex flex-col gap-1.5">
+            <h3 class="text-[13px] font-semibold">Status</h3>
             <p class="text-sm">
                 <template v-if="report.status === 'reported'"
                     >HR has your report and will look at it.</template
@@ -104,23 +111,30 @@ defineProps<{
         </section>
 
         <template v-else>
-            <section v-if="report.outcome" class="flex flex-col gap-1">
-                <h3 class="text-sm font-semibold">Outcome</h3>
+            <section v-if="report.outcome" class="flex flex-col gap-1.5">
+                <h3 class="text-[13px] font-semibold">Outcome</h3>
                 <p class="text-sm break-words whitespace-pre-wrap">
                     {{ report.outcome }}
                 </p>
             </section>
-            <section class="flex flex-col gap-1">
-                <h3 class="text-sm font-semibold">Actions</h3>
-                <ul v-if="report.actions?.length" class="divide-y text-sm">
+            <section class="flex flex-col gap-0.5">
+                <div class="flex items-center justify-between pb-1.5">
+                    <h3 class="text-[13px] font-semibold">Actions</h3>
+                    <span class="text-xs text-[#86868b]"
+                        >Each action has a person and a due date</span
+                    >
+                </div>
+                <ul v-if="report.actions?.length" class="text-sm">
                     <li
                         v-for="a in report.actions"
                         :key="a.id"
-                        class="flex flex-wrap items-center justify-between gap-2 py-2"
+                        class="flex min-h-11 flex-wrap items-center justify-between gap-2 border-b border-background px-1.5 py-1"
                     >
                         <div class="min-w-0">
-                            <p class="break-words">{{ a.description }}</p>
-                            <p class="text-xs text-muted-foreground">
+                            <p class="font-medium break-words">
+                                {{ a.description }}
+                            </p>
+                            <p class="text-xs text-[#86868b]">
                                 {{ a.owner }} · due {{ a.dueOn
                                 }}<template v-if="a.done">
                                     · done {{ a.doneOn }} by
@@ -128,39 +142,46 @@ defineProps<{
                                 >
                             </p>
                         </div>
-                        <StatusBadge
+                        <span
                             v-if="a.done"
-                            status="done"
-                            label="Done"
-                            tone="success"
-                        />
-                        <StatusBadge
+                            :class="[chip, 'bg-success-wash text-success']"
+                            >Done</span
+                        >
+                        <span
                             v-else-if="a.overdue"
-                            status="overdue"
-                            label="Overdue"
-                            tone="warning"
-                        />
+                            :class="[chip, 'bg-warning-wash text-warning']"
+                            >Overdue</span
+                        >
                     </li>
                 </ul>
-                <p v-else class="text-sm text-muted-foreground">
+                <p v-else class="px-1.5 text-sm text-[#86868b]">
                     No actions yet.
                 </p>
             </section>
-            <section class="flex flex-col gap-1">
-                <h3 class="text-sm font-semibold">Notes</h3>
-                <ul v-if="report.notes?.length" class="divide-y text-sm">
-                    <li v-for="(n, i) in report.notes" :key="i" class="py-2">
-                        <p class="break-words whitespace-pre-wrap">
-                            {{ n.body }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {{ n.by }} · {{ n.on }}
-                        </p>
+            <section class="flex flex-col gap-1.5">
+                <h3 class="text-[13px] font-semibold">
+                    HR notes
+                    <span class="font-normal text-[#86868b]"
+                        >(the reporter never sees these)</span
+                    >
+                </h3>
+                <ul
+                    v-if="report.notes?.length"
+                    class="flex flex-col gap-1.5 text-sm"
+                >
+                    <li
+                        v-for="(n, i) in report.notes"
+                        :key="i"
+                        class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5"
+                    >
+                        <span class="block text-xs text-[#86868b]"
+                            >{{ n.by }} · {{ n.on }}</span
+                        ><span class="break-words whitespace-pre-wrap">{{
+                            n.body
+                        }}</span>
                     </li>
                 </ul>
-                <p v-else class="text-sm text-muted-foreground">
-                    No notes yet.
-                </p>
+                <p v-else class="text-sm text-[#86868b]">No notes yet.</p>
             </section>
         </template>
     </article>

@@ -31,7 +31,7 @@ test('STK-31: "Request these" sends one ordinary stock request for one pair of l
     assert.match(page, /:disabled="!ticked\.length \|\| !onePair"/);
     assert.match(page, /Tick suggestions for one branch at a time\./);
     // The dialog shows each line's cap and its own message under the box.
-    assert.match(page, /This branch can spare \{\{ line\.spare \}\}\./);
+    assert.match(page, /This branch can spare\s+\{\{ line\.spare \}\}\./);
     assert.match(page, /'Enter a quantity above 0\.'/);
     assert.match(page, /:message="lineError\(index\)"/);
 });

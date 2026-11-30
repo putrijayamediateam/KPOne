@@ -395,7 +395,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
         :data-motion="motionOff ? 'off' : 'on'"
         :viewBox="`0 0 ${VIEW_W} ${VIEW_H}`"
         role="group"
-        aria-label="Agent office"
+        aria-label="AI Agent Office"
         data-test="office-scene"
     >
         <defs>
@@ -556,7 +556,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
             :key="`rug-${zone.key}`"
             :points="zone.rug"
             class="rug"
-            :class="`rug-${zone.key.replace(/\s+/g, '-').toLowerCase()}`"
+            :class="`rug-${zone.key.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`"
         />
         <polygon
             :points="
@@ -690,7 +690,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
                     :class="{ clickable: canOpenInbox }"
                     :role="canOpenInbox ? 'button' : 'img'"
                     :tabindex="canOpenInbox ? 0 : undefined"
-                    :aria-label="`Approval inbox: ${inboxCount} waiting for a decision`"
+                    :aria-label="`AI Approval Inbox: ${inboxCount} waiting for a decision`"
                     data-test="office-inbox"
                     @click="canOpenInbox && emit('openInbox')"
                     @keydown.enter.prevent="canOpenInbox && emit('openInbox')"
@@ -727,7 +727,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
                             text-anchor="middle"
                             class="inbox-label-text"
                         >
-                            Approval inbox
+                            AI Approval Inbox
                         </text>
                         <circle
                             cx="0"
@@ -1030,7 +1030,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
 .rug-clinic-operations {
     fill: #99f6e4;
 }
-.rug-technology {
+.rug-it-digital {
     fill: #c7d2fe;
 }
 .rug-meeting {

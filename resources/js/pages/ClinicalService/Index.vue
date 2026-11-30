@@ -309,21 +309,21 @@ const toggleDescription = computed(() => {
             data-testid="service-strip"
         >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-3 text-sm text-white"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.all
                 }}</span
                 >services</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.active
                 }}</span
                 >active</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     counts.inactive
                 }}</span
@@ -371,7 +371,7 @@ const toggleDescription = computed(() => {
 
                 <section
                     class="grid gap-3 lg:hidden"
-                    aria-label="Clinical Service Catalogue"
+                    aria-label="Clinical service catalogue"
                 >
                     <EmptyState
                         v-if="services.data.length === 0"
@@ -381,7 +381,7 @@ const toggleDescription = computed(() => {
                     <article
                         v-for="row in services.data"
                         :key="row.publicId"
-                        class="grid min-w-0 gap-3 rounded-xl border bg-card p-4"
+                        class="grid min-w-0 gap-3 rounded-[14px] bg-card p-4 shadow-card"
                         data-testid="service-card"
                     >
                         <div
@@ -455,7 +455,7 @@ const toggleDescription = computed(() => {
 
                 <div class="hidden min-w-0 lg:block">
                     <OperationalTable
-                        label="Clinical Service Catalogue"
+                        label="Clinical service catalogue"
                         variant="catalogue"
                         :columns="setup.canManagePrices ? 6 : 5"
                         min-width="560px"
@@ -594,10 +594,12 @@ const toggleDescription = computed(() => {
             >
                 <section
                     v-if="selected"
-                    class="grid gap-4 rounded-xl border bg-card p-4 shadow-card max-xl:hidden"
+                    class="grid gap-4 rounded-[14px] bg-card p-4 shadow-card max-xl:hidden"
                     data-testid="service-panel"
                 >
-                    <div>
+                    <div
+                        class="-mx-4 -mt-4 rounded-t-[14px] bg-gradient-to-br from-[#007aff] to-[#0a84ff] p-4 text-white [&_p]:text-white/90"
+                    >
                         <p class="text-xs text-muted-foreground">
                             Selected · {{ selected.code }}
                         </p>
@@ -669,7 +671,7 @@ const toggleDescription = computed(() => {
                     <DialogDescription>
                         {{
                             editing
-                                ? 'Update this Clinical Service Catalogue entry.'
+                                ? 'Update this Clinical service catalogue entry.'
                                 : 'Complete the sections below on this page. The service details and its default and Panel tariffs are saved together.'
                         }}
                     </DialogDescription>

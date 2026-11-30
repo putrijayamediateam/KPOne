@@ -13,7 +13,7 @@ const index = readFileSync(
 const block = (testid) => {
     const start = index.indexOf(`data-testid="${testid}"`);
     assert.notEqual(start, -1, `${testid} is missing`);
-    const end = index.indexOf('<OperationalTable', start);
+    const end = index.indexOf('class="hidden lg:block"', start);
     assert.notEqual(end, -1);
 
     return index.slice(start, end);
@@ -25,8 +25,9 @@ test('Both tabs show cards below lg and keep the table from lg', () => {
         assert.match(index.slice(start, start + 200), /lg:hidden/);
     }
 
+    // Port 1:1: from lg the table is a two-line row list (no sideways scroll at 1366 px).
     const hiddenTables = index.match(
-        /<OperationalTable\s+v-if="work\.(eligible|claims)\.data\.length > 0"\s+class="hidden lg:block"/g,
+        /<div\s+v-if="work\.(eligible|claims)\.data\.length > 0"\s+class="hidden lg:block"\s+role="region"/g,
     );
     assert.equal(hiddenTables?.length, 2);
     // The Columns menu only changes the table, so it is hidden with it.

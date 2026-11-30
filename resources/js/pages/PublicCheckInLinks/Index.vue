@@ -268,10 +268,10 @@ const printQr = (link: LinkRow) => {
 </script>
 
 <template>
-    <Head title="QR check-in links" />
+    <Head title="Check-in QR Links" />
     <PageFrame width="wide">
         <PageHeader
-            title="QR check-in links"
+            title="Check-in QR Links"
             description="Issue and revoke branch-bound public landing links. No Patient information is staged until staff review and confirmation."
         />
 
@@ -333,21 +333,21 @@ const printQr = (link: LinkRow) => {
             data-testid="qr-strip"
         >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-3 text-sm text-white"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     strip.active
                 }}</span
                 >active</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     strip.rotate
                 }}</span
                 >to rotate</span
             >
             <span
-                class="inline-flex items-baseline gap-2 rounded-full border bg-card px-4 py-2 text-sm"
+                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
                 ><span class="text-lg font-semibold tabular-nums">{{
                     strip.ended
                 }}</span
@@ -449,31 +449,43 @@ const printQr = (link: LinkRow) => {
 
                 <section
                     v-if="current?.activeQr"
-                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card xl:hidden"
+                    class="grid gap-2 rounded-[14px] bg-card p-4 shadow-card xl:hidden"
                 >
                     <h2 class="text-base font-semibold">Use this QR</h2>
                     <Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 justify-start"
+                        variant="secondary"
+                        class="min-h-11 justify-between rounded-full px-4"
                         @click="copyLink(current.activeQr)"
-                        ><Clipboard class="size-4" />{{
-                            copiedPublicId === current.publicId
-                                ? 'Copied'
-                                : 'Copy link'
-                        }}</Button
+                        ><span class="inline-flex items-center gap-2"
+                            ><Clipboard class="size-4" />{{
+                                copiedPublicId === current.publicId
+                                    ? 'Copied'
+                                    : 'Copy link'
+                            }}</span
+                        ><span class="text-xs font-normal text-muted-foreground"
+                            >for testing</span
+                        ></Button
                     ><Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 justify-start"
+                        variant="secondary"
+                        class="min-h-11 justify-between rounded-full px-4"
                         @click="downloadQr(current)"
-                        ><Download class="size-4" />Download</Button
+                        ><span class="inline-flex items-center gap-2"
+                            ><Download class="size-4" />Download</span
+                        ><span class="text-xs font-normal text-muted-foreground"
+                            >PNG</span
+                        ></Button
                     ><Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 justify-start"
+                        variant="secondary"
+                        class="min-h-11 justify-between rounded-full px-4"
                         @click="printQr(current)"
-                        ><Printer class="size-4" />Print</Button
+                        ><span class="inline-flex items-center gap-2"
+                            ><Printer class="size-4" />Print</span
+                        ><span class="text-xs font-normal text-muted-foreground"
+                            >A4 poster</span
+                        ></Button
                     >
                     <p class="text-xs text-muted-foreground">
                         Print gives a poster titled "Branch check-in QR" with
@@ -482,7 +494,7 @@ const printQr = (link: LinkRow) => {
                 </section>
                 <section
                     v-if="selectedGroup"
-                    class="grid gap-1 rounded-xl border bg-card p-4 shadow-card"
+                    class="grid gap-1 rounded-[14px] bg-card p-4 shadow-card"
                     aria-label="Link history"
                 >
                     <div class="flex flex-wrap items-baseline gap-2 pb-1">
@@ -524,31 +536,43 @@ const printQr = (link: LinkRow) => {
             <aside class="grid min-w-0 gap-4" aria-label="Use and change">
                 <section
                     v-if="current?.activeQr"
-                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card max-xl:hidden"
+                    class="grid gap-2 rounded-[14px] bg-card p-4 shadow-card max-xl:hidden"
                 >
                     <h2 class="text-base font-semibold">Use this QR</h2>
                     <Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 justify-start"
+                        variant="secondary"
+                        class="min-h-11 justify-between rounded-full px-4"
                         @click="copyLink(current.activeQr)"
-                        ><Clipboard class="size-4" />{{
-                            copiedPublicId === current.publicId
-                                ? 'Copied'
-                                : 'Copy link'
-                        }}</Button
+                        ><span class="inline-flex items-center gap-2"
+                            ><Clipboard class="size-4" />{{
+                                copiedPublicId === current.publicId
+                                    ? 'Copied'
+                                    : 'Copy link'
+                            }}</span
+                        ><span class="text-xs font-normal text-muted-foreground"
+                            >for testing</span
+                        ></Button
                     ><Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 justify-start"
+                        variant="secondary"
+                        class="min-h-11 justify-between rounded-full px-4"
                         @click="downloadQr(current)"
-                        ><Download class="size-4" />Download</Button
+                        ><span class="inline-flex items-center gap-2"
+                            ><Download class="size-4" />Download</span
+                        ><span class="text-xs font-normal text-muted-foreground"
+                            >PNG</span
+                        ></Button
                     ><Button
                         type="button"
-                        variant="outline"
-                        class="min-h-11 justify-start"
+                        variant="secondary"
+                        class="min-h-11 justify-between rounded-full px-4"
                         @click="printQr(current)"
-                        ><Printer class="size-4" />Print</Button
+                        ><span class="inline-flex items-center gap-2"
+                            ><Printer class="size-4" />Print</span
+                        ><span class="text-xs font-normal text-muted-foreground"
+                            >A4 poster</span
+                        ></Button
                     >
                     <p class="text-xs text-muted-foreground">
                         Print gives a poster titled "Branch check-in QR" with
@@ -557,7 +581,7 @@ const printQr = (link: LinkRow) => {
                 </section>
                 <section
                     v-if="current?.status === 'active'"
-                    class="grid gap-2 rounded-xl border bg-card p-4 shadow-card"
+                    class="grid gap-2 rounded-[14px] bg-card p-4 shadow-card"
                 >
                     <h2 class="text-[15px] font-semibold">Change the link</h2>
                     <Button

@@ -10,7 +10,10 @@ import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
 
 import { useDashboardPage } from '@/composables/hr/useDashboardPage';
-import type { DashboardPageProps } from '@/composables/hr/useDashboardPage';
+import type {
+    BranchCard,
+    DashboardPageProps,
+} from '@/composables/hr/useDashboardPage';
 
 const props = defineProps<DashboardPageProps>();
 
@@ -51,6 +54,34 @@ const chip =
 const card =
     'rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]';
 
+// Label/value pairs of the month table, for the narrow cards. Same figures and the same "—" rules as the wide table.
+const monthCells = (branch: BranchCard) => {
+    const att = branch.month.attendance;
+    const saved = props.dashboard.attendanceSettingsSaved;
+
+    return [
+        { label: 'Days clocked', text: String(att?.daysClocked ?? '—') },
+        { label: 'Late', text: saved ? String(att?.late ?? '—') : '—' },
+        {
+            label: 'Left early',
+            text: saved ? String(att?.leftEarly ?? '—') : '—',
+        },
+        {
+            label: 'No clock-in / out',
+            text: saved && att ? `${att.noClockIn} / ${att.noClockOut}` : '—',
+        },
+        {
+            label: 'Approved OT',
+            text: branch.month.overtime
+                ? hours(branch.month.overtime.approvedMinutes)
+                : '—',
+        },
+        {
+            label: 'Leave days',
+            text: branch.month.leave ? String(branch.month.leave.days) : '—',
+        },
+    ];
+};
 const staffingChip = (state: string | undefined) =>
     state === 'enough'
         ? { text: 'Enough', tone: CHIP.ok }
@@ -99,7 +130,7 @@ const attention = computed(() => [
 </script>
 
 <template>
-    <Head title="HR dashboard" />
+    <Head title="Human Capital dashboard" />
     <div
         class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
         data-test="hr-dashboard"
@@ -647,7 +678,7 @@ const attention = computed(() => [
                 </section>
 
                 <section
-                    class="flex flex-none flex-col gap-0.5 rounded-[26px] bg-card px-3.5 pt-4 pb-2.5 shadow-card ring-1 ring-foreground/[0.04]"
+                    class="@container flex flex-none flex-col gap-0.5 rounded-[26px] bg-card px-3.5 pt-4 pb-2.5 shadow-card ring-1 ring-foreground/[0.04]"
                     aria-labelledby="h-month"
                     data-test="month"
                 >
@@ -662,21 +693,76 @@ const attention = computed(() => [
                             >per branch, branch-local dates</span
                         >
                     </div>
-                    <div class="relative">
-                        <p
-                            class="px-2.5 pb-1 text-xs text-[#8a8a93] md:hidden"
-                            data-test="scroll-hint"
+                    <!-- Narrow cards (phones and the 1366 px desktop, where the centre column is narrow): label/value pairs, no sideways scroll. -->
+                    <ul
+                        class="flex flex-col @min-[760px]:hidden"
+                        data-test="month-cards"
+                        aria-label="Month figures per branch"
+                    >
+                        <li
+                            v-for="branch in dashboard.branches"
+                            :key="branch.id"
+                            class="border-b border-background px-2.5 py-3 tabular-nums"
                         >
-                            Swipe sideways for more columns
-                        </p>
-                        <div class="overflow-x-auto">
                             <div
-                                class="flex min-w-[640px] gap-2.5 px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.04em] text-[#8a8a93] uppercase"
+                                class="flex items-center justify-between gap-2"
                             >
-                                <span
-                                    class="sticky left-0 z-[1] w-[88px] flex-none bg-card md:w-auto md:flex-[1_1_110px]"
-                                    >Branch</span
+                                <span class="font-medium">{{
+                                    branch.name
+                                }}</span>
+                                <span class="text-xs text-[#8a8a93]"
+                                    >Short days:
+                                    <span
+                                        v-if="
+                                            branch.month.shortfallDays === null
+                                        "
+                                        >—</span
+                                    ><span
+                                        v-else-if="
+                                            branch.month.shortfallDays === 0
+                                        "
+                                        class="font-semibold text-foreground"
+                                        >0</span
+                                    ><span v-else :class="[chip, CHIP.warn]">{{
+                                        branch.month.shortfallDays
+                                    }}</span></span
                                 >
+                            </div>
+                            <dl
+                                class="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13px] @min-[480px]:grid-cols-3"
+                            >
+                                <div
+                                    v-for="cell in monthCells(branch)"
+                                    :key="cell.label"
+                                >
+                                    <dt class="text-xs text-muted-foreground">
+                                        {{ cell.label }}
+                                    </dt>
+                                    <dd class="font-medium">{{ cell.text }}</dd>
+                                </div>
+                            </dl>
+                            <ActionLink
+                                v-if="
+                                    branch.month.shortfallDays === null &&
+                                    dashboard.can.roster
+                                "
+                                :href="`/hr/roster?tab=minimums&branch=${branch.id}`"
+                                variant="outline"
+                                class="mt-2 h-auto max-w-full py-1 text-center text-xs whitespace-normal max-lg:min-h-11"
+                            >
+                                Set minimum staffing
+                            </ActionLink>
+                        </li>
+                    </ul>
+                    <div
+                        class="hidden @min-[760px]:block"
+                        data-test="month-table"
+                    >
+                        <div>
+                            <div
+                                class="flex gap-2.5 px-2.5 pb-1.5 text-[11px] font-semibold tracking-[0.04em] text-[#8a8a93] uppercase"
+                            >
+                                <span class="flex-[1_1_110px]">Branch</span>
                                 <span class="w-[74px] flex-none text-right"
                                     >Days clocked</span
                                 >
@@ -702,12 +788,11 @@ const attention = computed(() => [
                             <div
                                 v-for="branch in dashboard.branches"
                                 :key="branch.id"
-                                class="flex min-h-11 min-w-[640px] items-center gap-2.5 border-b border-background px-2.5 py-1.5 tabular-nums"
+                                class="flex min-h-11 items-center gap-2.5 border-b border-background px-2.5 py-1.5 tabular-nums"
                             >
-                                <span
-                                    class="sticky left-0 z-[1] w-[88px] flex-none bg-card font-medium md:w-auto md:flex-[1_1_110px]"
-                                    >{{ branch.name }}</span
-                                >
+                                <span class="flex-[1_1_110px] font-medium">{{
+                                    branch.name
+                                }}</span>
                                 <span class="w-[74px] flex-none text-right">{{
                                     branch.month.attendance?.daysClocked ?? '—'
                                 }}</span>
@@ -789,11 +874,6 @@ const attention = computed(() => [
                                 </span>
                             </div>
                         </div>
-                        <div
-                            class="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent md:hidden"
-                            aria-hidden="true"
-                            data-test="scroll-fade"
-                        ></div>
                     </div>
                     <span
                         class="px-2.5 pt-2 pb-0.5 text-xs text-[#8a8a93]"

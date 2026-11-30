@@ -4,8 +4,8 @@ import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
+import { formatClinicDayTime } from '@/lib/clinic-time';
 import type { DisplaySettings } from '@/lib/queue-display';
 
 type RoomKind = 'consultation' | 'dispensary' | 'treatment';
@@ -173,16 +173,16 @@ const removePoster = (posterId: string) => {
     <main
         class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:[&>*:not(aside)]:col-start-1"
     >
-        <PageHeader
-            title="Queue Display (TV)"
-            description="Set up the waiting-room TV for each branch: rooms, posters, a YouTube video and scrolling text."
-        />
-
-        <section
-            class="flex flex-wrap items-end justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
+        <!-- Port of the demo top bar: title, branch tabs, version line, Preview screen and Save screen content. -->
+        <header
+            class="flex flex-wrap items-center gap-3 xl:col-span-2"
+            data-testid="tv-settings-bar"
         >
-            <div class="grid gap-2 text-[13px] font-medium">
-                <span id="tv-branch-label">Branch</span>
+            <h1 class="text-[17px] font-semibold tracking-[-0.01em]">
+                Waiting-room Display
+            </h1>
+            <div class="flex items-center gap-2">
+                <span id="tv-branch-label" class="sr-only">Branch</span>
                 <div
                     role="group"
                     aria-labelledby="tv-branch-label"
@@ -205,22 +205,37 @@ const removePoster = (posterId: string) => {
                     </button>
                 </div>
             </div>
-            <div class="text-[12.5px] text-muted-foreground">
-                The TV signs in with a <strong>Queue Display (TV)</strong> staff
-                account assigned to this branch and opens the screen
-                automatically.
-                <a
-                    :href="screenUrl"
-                    target="_blank"
-                    rel="noopener"
-                    class="ml-1 font-medium text-link underline"
-                    >Preview screen</a
+            <span
+                class="text-[12.5px] text-muted-foreground sm:ml-auto"
+                data-testid="tv-version-line"
+                >Version {{ settings.lockVersion
+                }}<template v-if="settingsSaved?.savedAt">
+                    · saved {{ formatClinicDayTime(settingsSaved.savedAt)
+                    }}<template v-if="settingsSaved.savedBy">
+                        by {{ settingsSaved.savedBy }}</template
+                    ></template
+                ><template v-else> · not saved yet</template></span
+            >
+            <Button as-child variant="outline">
+                <a :href="screenUrl" target="_blank" rel="noopener"
+                    >Preview screen<span class="sr-only"
+                        >(opens in a new tab)</span
+                    ></a
                 >
-            </div>
-        </section>
+            </Button>
+            <Button
+                type="submit"
+                form="screen-content-form"
+                :disabled="settingsForm.processing"
+                >Save screen content</Button
+            >
+        </header>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 id="call-mode-title" class="text-[15px] font-semibold">
+            <h2
+                id="call-mode-title"
+                class="text-[17px] font-semibold tracking-[-0.01em]"
+            >
                 Call patients by
             </h2>
             <div
@@ -231,43 +246,81 @@ const removePoster = (posterId: string) => {
                 data-testid="call-display-mode"
             >
                 <label
-                    class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] border bg-card-quiet p-4 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                    class="flex cursor-pointer flex-col gap-1 rounded-[14px] border bg-card p-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                 >
                     <input
                         v-model="settingsForm.call_display_mode"
                         type="radio"
                         name="call_display_mode"
                         form="screen-content-form"
-                        class="size-4 accent-primary"
+                        class="sr-only"
                         value="number"
                     />
-                    Queue number (A-001, B-001)
+                    <span class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >Queue number (A-001, B-001)</span
+                    >
+                    <span class="text-[22px] font-bold tracking-[-0.02em]"
+                        >A-013</span
+                    >
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >No patient data on the TV. Default.</span
+                    >
+                    <span
+                        class="w-fit rounded-full bg-success-wash px-2.5 py-0.5 text-xs font-semibold text-success"
+                        >Most private</span
+                    >
                 </label>
                 <label
-                    class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] border bg-card-quiet p-4 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                    class="flex cursor-pointer flex-col gap-1 rounded-[14px] border bg-card p-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                 >
                     <input
                         v-model="settingsForm.call_display_mode"
                         type="radio"
                         name="call_display_mode"
                         form="screen-content-form"
-                        class="size-4 accent-primary"
+                        class="sr-only"
                         value="short_name"
                     />
-                    Number and short name
+                    <span class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >Number and short name</span
+                    >
+                    <span class="text-[22px] font-bold tracking-[-0.02em]"
+                        >A-013 · Nur Aisyah</span
+                    >
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >First two name words, at most 24 characters; bin,
+                        binti, a/l and similar skipped.</span
+                    >
+                    <span
+                        class="w-fit rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold text-warning-strong"
+                        >Privacy review before go-live</span
+                    >
                 </label>
                 <label
-                    class="flex min-h-14 cursor-pointer items-center gap-3 rounded-[14px] border bg-card-quiet p-4 text-sm font-medium has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                    class="flex cursor-pointer flex-col gap-1 rounded-[14px] border bg-card p-4 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/10 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                 >
                     <input
                         v-model="settingsForm.call_display_mode"
                         type="radio"
                         name="call_display_mode"
                         form="screen-content-form"
-                        class="size-4 accent-primary"
+                        class="sr-only"
                         value="name"
                     />
-                    Patient full name (as registered)
+                    <span class="text-[17px] font-semibold tracking-[-0.01em]"
+                        >Patient full name (as registered)</span
+                    >
+                    <span class="text-[22px] font-bold tracking-[-0.02em]"
+                        >Nur Aisyah binti Razak</span
+                    >
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Shows the full registered name to the whole waiting
+                        room. No queue number.</span
+                    >
+                    <span
+                        class="w-fit rounded-full bg-destructive/10 px-2.5 py-0.5 text-xs font-semibold text-destructive"
+                        >Privacy review before go-live</span
+                    >
                 </label>
             </div>
             <p
@@ -281,7 +334,7 @@ const removePoster = (posterId: string) => {
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[15px] font-semibold">Rooms</h2>
+            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">Rooms</h2>
             <p class="mt-1 text-[12.5px] text-muted-foreground">
                 Doctors choose their consultation room for the day in the
                 Consultation queue; once a branch has a consultation room, Call
@@ -457,7 +510,9 @@ const removePoster = (posterId: string) => {
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[15px] font-semibold">Screen content</h2>
+            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
+                Screen content
+            </h2>
             <form
                 id="screen-content-form"
                 class="mt-4 grid gap-3"
@@ -493,16 +548,11 @@ const removePoster = (posterId: string) => {
                     <InputError :message="settingsForm.errors.poster_seconds" />
                 </label>
                 <InputError :message="settingsForm.errors.lock_version" />
-                <div>
-                    <Button type="submit" :disabled="settingsForm.processing">
-                        Save screen content
-                    </Button>
-                </div>
             </form>
         </section>
 
         <section class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5">
-            <h2 class="text-[15px] font-semibold">
+            <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
                 Posters ({{ settings.posters.length }} of {{ maxPosters }})
             </h2>
             <p class="mt-1 text-[12.5px] text-muted-foreground">
@@ -604,7 +654,7 @@ const removePoster = (posterId: string) => {
                         data-testid="settings-saved"
                     >
                         <template v-if="settingsSaved?.savedAt"
-                            >{{ settingsSaved.savedAt
+                            >{{ formatClinicDayTime(settingsSaved.savedAt)
                             }}<span
                                 v-if="settingsSaved.savedBy"
                                 class="block text-[12.5px] font-normal text-muted-foreground"
@@ -615,6 +665,30 @@ const removePoster = (posterId: string) => {
                     </dd>
                 </div>
             </dl>
+            <p class="text-xs text-muted-foreground">
+                The TV signs in with a Waiting-room Display staff account
+                assigned to this branch and opens the screen automatically. It
+                sees only called numbers, rooms and times for its own branch.
+            </p>
+            <div class="flex flex-col gap-2 border-t pt-3">
+                <h3 class="text-[15px] font-semibold">Who can change this</h3>
+                <div class="rounded-xl bg-card-quiet px-3 py-2.5">
+                    <span class="block font-medium">Director</span>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Every branch</span
+                    >
+                </div>
+                <div class="rounded-xl bg-card-quiet px-3 py-2.5">
+                    <span class="block font-medium">CA Supervisor</span>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Only branches they are assigned to</span
+                    >
+                </div>
+                <span class="text-xs text-muted-foreground"
+                    >Every change is versioned and recorded in the audit
+                    log.</span
+                >
+            </div>
         </aside>
     </main>
 </template>

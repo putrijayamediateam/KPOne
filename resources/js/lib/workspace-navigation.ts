@@ -47,7 +47,7 @@ const destinations: Record<
 > = {
     clinicManagement: {
         key: 'clinicManagement',
-        label: 'Clinic management',
+        label: 'Clinic Management',
         description: 'Open clinic settings and authorized management screens.',
         href: '/clinic-management',
         icon: 'building',
@@ -62,14 +62,14 @@ const destinations: Record<
     },
     registration: {
         key: 'registration',
-        label: 'Registration',
+        label: 'Patient Registration',
         description: 'Register visits and manage the active clinic board.',
         href: '/registration',
         icon: 'clipboard',
     },
     registrationReview: {
         key: 'registrationReview',
-        label: 'QR Intake',
+        label: 'Online Check-in Requests',
         description:
             'Review patients who checked in by QR before they join the queue.',
         href: '/registration-review',
@@ -84,21 +84,21 @@ const destinations: Record<
     },
     inventory: {
         key: 'inventory',
-        label: 'Inventory',
+        label: 'Procurement & Inventory',
         description: 'Review branch stock, batches, expiry and movements.',
         href: '/inventory',
         icon: 'clipboard',
     },
     medicineCatalogue: {
         key: 'medicineCatalogue',
-        label: 'Medicine Catalogue',
-        description: 'Create and manage the organisation Medicine Catalogue.',
+        label: 'Medicine catalogue',
+        description: 'Create and manage the organisation Medicine catalogue.',
         href: '/medicines',
         icon: 'clipboard',
     },
     clinicalServiceCatalogue: {
         key: 'clinicalServiceCatalogue',
-        label: 'Clinical Service Catalogue',
+        label: 'Clinical service catalogue',
         description:
             'Create and manage clinical services available for ordering.',
         href: '/clinical-services',
@@ -106,7 +106,7 @@ const destinations: Record<
     },
     paymentMethods: {
         key: 'paymentMethods',
-        label: 'Payment Methods',
+        label: 'Payment methods',
         description:
             'Configure organisation payment methods available at checkout.',
         href: '/payment-methods',
@@ -114,7 +114,7 @@ const destinations: Record<
     },
     panelSettings: {
         key: 'panelSettings',
-        label: 'Checkout Settings',
+        label: 'Panel Setup',
         description:
             'Manage Panels: contact, verification link and claim due rule.',
         href: '/checkout-settings',
@@ -136,7 +136,7 @@ const destinations: Record<
     },
     billingApprovalLimits: {
         key: 'billingApprovalLimits',
-        label: 'Billing Approval Limits',
+        label: 'Approval Limits',
         description:
             'Set branch-specific approval limits for Panel and Pay later.',
         href: '/billing-approval-limits',
@@ -144,7 +144,7 @@ const destinations: Record<
     },
     paymentReconciliations: {
         key: 'paymentReconciliations',
-        label: 'Terminal Reconciliation',
+        label: 'Card Terminal Reconciliation',
         description:
             'Compare the terminal closing summary with recorded KPOne payments.',
         href: '/payment-reconciliations',
@@ -152,21 +152,21 @@ const destinations: Record<
     },
     patientRecords: {
         key: 'patientRecords',
-        label: 'Patient Records',
+        label: 'Patient records',
         description: 'Find and review authorized Patient records.',
         href: '/patients',
         icon: 'users',
     },
     panelWork: {
         key: 'panelWork',
-        label: 'Panel Responsibility',
+        label: 'Panel responsibility',
         description: 'Review current Panel responsibility requests.',
         href: '/panel-responsibility',
         icon: 'file',
     },
     panelClaims: {
         key: 'panelClaims',
-        label: 'Panel Claims',
+        label: 'Claim Management',
         description:
             'Prepare claim packs, record Panel responses and track remittances.',
         href: '/panel-claims',
@@ -174,7 +174,7 @@ const destinations: Record<
     },
     panelInvoices: {
         key: 'panelInvoices',
-        label: 'Panel Invoices',
+        label: 'Panel invoices',
         description:
             'Filter invoices billed to a Panel and download them as a CSV file.',
         href: '/panel-invoices',
@@ -182,7 +182,7 @@ const destinations: Record<
     },
     financeWork: {
         key: 'financeWork',
-        label: 'Finance / Billing',
+        label: 'Billing Desk',
         description: 'Review invoices and outstanding balances.',
         href: '/financial-work',
         icon: 'file',
@@ -203,28 +203,28 @@ const destinations: Record<
     },
     accessControl: {
         key: 'accessControl',
-        label: 'Access Control',
+        label: 'User Access Management',
         description: 'Review roles and permissions.',
         href: '/access-control',
         icon: 'shield',
     },
     auditLogs: {
         key: 'auditLogs',
-        label: 'Audit Logs',
+        label: 'Audit logs',
         description: 'Review administrative and security activity.',
         href: '/audit-logs',
         icon: 'file',
     },
     publicCheckInLinks: {
         key: 'publicCheckInLinks',
-        label: 'QR check-in links',
-        description: 'Manage branch QR check-in links.',
+        label: 'Check-in QR Links',
+        description: 'Manage branch Check-in QR Links.',
         href: '/public-checkin-links',
         icon: 'building',
     },
     queueDisplay: {
         key: 'queueDisplay',
-        label: 'Queue Display (TV)',
+        label: 'Waiting-room Display Settings',
         description:
             'Rooms, posters, video and scrolling text for the waiting-room TV.',
         href: '/queue-display-settings',
@@ -232,14 +232,14 @@ const destinations: Record<
     },
     queueDisplayScreen: {
         key: 'queueDisplayScreen',
-        label: 'TV Screen',
+        label: 'Waiting-room Display',
         description: 'Open the waiting-room TV screen for this branch.',
         href: '/queue-display',
         icon: 'activity',
     },
     insights: {
         key: 'insights',
-        label: 'Insights',
+        label: 'Business Analysis',
         description: 'Review today’s clinic sales and operations overview.',
         href: '/insights/today',
         icon: 'activity',
@@ -256,7 +256,7 @@ export const mainMenuGroups = (
 ): WorkspaceDestinationGroup[] =>
     [
         {
-            label: 'Insights',
+            label: 'Business Analysis',
             destinations: available(capabilities, ['insights']),
         },
         {

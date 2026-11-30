@@ -2,6 +2,13 @@
 import { Head, router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { formatDateTime } from '@/lib/presentation';
 
 type Document = {
@@ -33,6 +40,7 @@ type Snapshot = {
     patient: Source['patient'];
     visit: string;
     pages: { text: string; heading: boolean }[][];
+    productionApproved?: boolean;
     number: string;
 };
 const props = defineProps<{
@@ -239,28 +247,29 @@ async function voidReferral() {
 <template>
     <Head title="Referral letters" />
     <main class="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
-        <header class="flex flex-wrap items-start justify-between gap-3">
-            <div>
-                <h1
-                    class="text-[26px] font-semibold tracking-tight lg:text-3xl"
-                >
+        <!-- Port of the demo letter dialog header: 19px title, visit under it -->
+        <header class="flex flex-wrap items-center gap-2.5">
+            <div class="flex min-w-0 flex-col gap-0.5">
+                <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
                     Referral letters
                 </h1>
-                <p class="text-sm text-muted-foreground">
+                <p class="text-[13px] text-muted-foreground">
                     {{ referrals.visitNumber }} · Own referrals only
                 </p>
             </div>
             <Button
                 v-if="referrals.canIssue && referrals.canFirstIssue"
+                class="ml-auto"
+                :variant="editing ? 'outline' : 'default'"
                 :disabled="busy || branchChanged"
                 @click="compose()"
                 >New referral</Button
             >
         </header>
-        <p class="rounded-md border p-3 text-sm">
-            DRAFT EN/BM wording awaits doctor approval. Pre-signature evidence
-            only; wet-sign paper and retain a signed duplicate. No charge. Each
-            referral has its own chain; voiding closes that chain.
+        <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
+            Doctor-approved EN/BM wording. Pre-signature evidence only; wet-sign
+            paper and retain a signed duplicate. No charge. Each referral has
+            its own chain; voiding closes that chain.
         </p>
         <p v-if="!referrals.canFirstIssue" class="text-sm">
             First issue requires Serving, not held, before clinical checkout.
@@ -278,260 +287,372 @@ async function voidReferral() {
         >
             {{ error }}
         </p>
-        <section
-            v-if="editing && !branchChanged"
-            aria-label="Compose referral"
-            class="grid min-w-0 gap-6 lg:grid-cols-2"
+        <Dialog
+            :open="editing && !branchChanged"
+            @update:open="(value) => !value && clear()"
         >
-            <form
-                class="min-w-0 space-y-4 rounded-xl border bg-card p-4 shadow-card"
-                @submit.prevent="prepare"
+            <DialogContent
+                class="max-h-[90dvh] overflow-y-auto sm:max-w-xl md:max-w-5xl"
             >
-                <h2 class="text-lg font-semibold">
-                    {{
-                        form.action === 'replace'
-                            ? 'Replace referral'
-                            : 'Issue referral'
-                    }}
-                </h2>
-                <p class="text-sm">
-                    Only SAVED source data is used. Unsaved clinical work is not
-                    copied. No diagnosis, medicine, allergy section or Encounter
-                    note is selected automatically.
-                </p>
-                <Button
-                    type="button"
-                    variant="outline"
-                    :disabled="busy"
-                    @click="compose()"
-                    >Reload saved source (clears draft)</Button
+                <DialogHeader
+                    class="flex flex-row flex-wrap items-center gap-2.5"
                 >
-                <template v-if="source">
-                    <p class="font-semibold">
-                        {{ source.patient.name }} · {{ source.patient.number }}
-                    </p>
-                    <label class="block"
-                        >Language<select
-                            v-model="form.language"
-                            class="mt-1 w-full rounded-md border bg-background p-2"
-                        >
-                            <option value="en">English</option>
-                            <option value="bm">Bahasa Melayu</option>
-                        </select></label
+                    <DialogTitle
+                        class="text-[19px] font-semibold tracking-[-0.01em]"
+                        >Referral letter</DialogTitle
                     >
-                    <label
-                        v-for="field in [
-                            'institution',
-                            'department',
-                            'clinician',
-                        ] as const"
-                        :key="field"
-                        class="block capitalize"
-                        >{{ field }}
-                        {{
-                            field === 'institution'
-                                ? '(required)'
-                                : '(optional)'
-                        }}<input
-                            v-model="form[field]"
-                            :required="field === 'institution'"
-                            maxlength="200"
-                            class="mt-1 w-full rounded-md border bg-background p-2"
-                    /></label>
-                    <label class="block"
-                        >Urgency<select
-                            v-model="form.urgency"
-                            class="mt-1 w-full rounded-md border bg-background p-2"
-                        >
-                            <option value="routine">Routine</option>
-                            <option value="urgent">Urgent</option>
-                        </select></label
+                    <DialogDescription class="sr-only"
+                        >Doctor-approved wording. Only the original issuer may
+                        correct or void.</DialogDescription
                     >
-                    <label
-                        v-for="field in [
-                            'reason',
-                            'history',
-                            'findings',
-                            'management',
-                        ] as const"
-                        :key="field"
-                        class="block capitalize"
-                        >{{ field }} ({{
-                            field === 'reason' ? 1000 : 4000
-                        }}
-                        characters maximum)<textarea
-                            v-model="form[field]"
-                            :required="field === 'reason'"
-                            :maxlength="field === 'reason' ? 1000 : 4000"
-                            rows="3"
-                            class="mt-1 w-full rounded-md border bg-background p-2"
-                        />
-                    </label>
-                    <fieldset
-                        v-for="kind in ['diagnoses', 'medicines'] as const"
-                        :key="kind"
-                        class="space-y-2"
+                </DialogHeader>
+                <section
+                    aria-label="Compose referral"
+                    class="grid min-w-0 gap-6 lg:grid-cols-2 max-lg:[&_button]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:min-h-11 max-lg:[&_label:has(input[type=checkbox])]:items-center"
+                >
+                    <form
+                        class="min-w-0 space-y-4 rounded-[14px] border bg-card p-4 shadow-card"
+                        @submit.prevent="prepare"
                     >
-                        <legend class="font-semibold capitalize">
-                            Select relevant {{ kind }} (maximum 20)
-                        </legend>
-                        <label
-                            v-for="choice in source[kind]"
-                            :key="choice.id"
-                            class="flex items-start gap-2 break-words"
-                            ><input
-                                v-model="form[kind]"
-                                type="checkbox"
-                                :value="choice.id"
-                                class="mt-1 shrink-0"
-                            /><span class="min-w-0">{{
-                                choice.text
-                            }}</span></label
-                        >
-                        <p
-                            v-if="!source[kind].length"
-                            class="text-sm text-muted-foreground"
-                        >
-                            No saved active records.
-                        </p>
-                    </fieldset>
-                    <fieldset class="space-y-2">
-                        <legend class="font-semibold">
-                            Allergy information
-                        </legend>
+                        <h2 class="text-lg font-semibold">
+                            {{
+                                form.action === 'replace'
+                                    ? 'Replace referral'
+                                    : 'Issue referral'
+                            }}
+                        </h2>
                         <p class="text-sm">
-                            Saved status:
-                            {{ source.allergyStatus.replaceAll('_', ' ') }}.
-                            Review before selecting; unknown is never treated as
-                            none.
+                            Only SAVED source data is used. Unsaved clinical
+                            work is not copied. No diagnosis, medicine, allergy
+                            section or Encounter note is selected automatically.
                         </p>
-                        <label class="flex gap-2"
-                            ><input
-                                v-model="form.include_allergies"
-                                type="checkbox"
-                            />Include reviewed allergy status</label
-                        ><template v-if="form.include_allergies"
-                            ><label
-                                v-for="choice in source.allergies"
-                                :key="choice.id"
-                                class="flex items-start gap-2"
-                                ><input
-                                    v-model="form.allergies"
-                                    type="checkbox"
-                                    :value="choice.id"
-                                    class="mt-1"
-                                /><span>{{ choice.text }}</span></label
-                            ></template
+                        <Button
+                            type="button"
+                            variant="outline"
+                            :disabled="busy"
+                            @click="compose()"
+                            >Reload saved source (clears draft)</Button
                         >
-                    </fieldset>
-                    <label class="flex items-start gap-2"
-                        ><input
-                            v-model="form.consent"
-                            type="checkbox"
-                            required
-                            class="mt-1"
-                        /><span
-                            >I explicitly acknowledge the patient's agreement to
-                            disclosure to the stated recipient.</span
-                        ></label
-                    >
-                    <p class="text-sm text-muted-foreground">
-                        A tick does not prove the clinic's written-consent or
-                        guardian procedure was followed.
-                    </p>
-                    <label v-if="form.action === 'replace'" class="block"
-                        >Correction category<select
-                            v-model="form.change_reason"
-                            class="mt-1 w-full rounded-md border bg-background p-2"
-                        >
-                            <option value="details_corrected">
-                                Details corrected
-                            </option>
-                            <option value="entered_in_error">
-                                Entered in error
-                            </option>
-                            <option value="patient_request">
-                                Patient request
-                            </option>
-                        </select></label
-                    >
-                    <div class="flex flex-wrap gap-2">
-                        <Button type="submit" :disabled="busy"
-                            >Preview selected content</Button
-                        ><Button type="button" variant="outline" @click="clear"
-                            >Cancel</Button
-                        >
-                    </div>
-                </template>
-            </form>
-            <section
-                aria-label="Referral preview"
-                class="min-w-0 space-y-3 rounded-xl border bg-card-quiet p-4"
-            >
-                <h2 class="text-lg font-semibold">Preview</h2>
-                <p v-if="!preview" class="text-sm">
-                    Preview the exact saved selections and wording before issue.
-                </p>
-                <template v-if="preview"
-                    ><article
-                        v-for="(lines, index) in preview.pages"
-                        :key="index"
-                        class="space-y-2 bg-white p-4 text-zinc-900"
-                    >
-                        <img
-                            v-if="preview.letterhead.logo"
-                            :src="preview.letterhead.logo.url"
-                            alt="Captured clinic logo"
-                            class="max-h-14 max-w-20 object-contain"
-                        />
-                        <p class="font-bold">DRAFT · {{ preview.title }}</p>
-                        <p class="text-xs">
-                            {{ preview.letterhead.details.clinic_name }}<br />{{
-                                Object.values(preview.letterhead.details)
-                                    .filter(Boolean)
-                                    .join(' · ')
-                            }}
-                        </p>
-                        <p class="text-xs">
-                            Examined: {{ preview.examDate }} · Issue date:
-                            {{ preview.issueDate }}<br />{{
-                                preview.doctor.name
-                            }}
-                            · MMC {{ preview.doctor.mmc }}
-                        </p>
-                        <p>
-                            {{ preview.patient.name }} ·
-                            {{ preview.patient.number }}
-                            <span v-if="preview.patient.dateOfBirth">
-                                · DOB: {{ preview.patient.dateOfBirth }}</span
+                        <template v-if="source">
+                            <p class="font-semibold">
+                                {{ source.patient.name }} ·
+                                {{ source.patient.number }}
+                            </p>
+                            <div class="block">
+                                <span id="language-label">Language</span>
+                                <div
+                                    role="group"
+                                    aria-labelledby="language-label"
+                                    class="mt-1 flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                                >
+                                    <button
+                                        type="button"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                                        :class="
+                                            form.language === 'en'
+                                                ? 'bg-card font-semibold text-foreground shadow-card'
+                                                : 'text-foreground'
+                                        "
+                                        :aria-pressed="form.language === 'en'"
+                                        @click="form.language = 'en'"
+                                    >
+                                        English
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                                        :class="
+                                            form.language === 'bm'
+                                                ? 'bg-card font-semibold text-foreground shadow-card'
+                                                : 'text-foreground'
+                                        "
+                                        :aria-pressed="form.language === 'bm'"
+                                        @click="form.language = 'bm'"
+                                    >
+                                        Bahasa Melayu
+                                    </button>
+                                </div>
+                            </div>
+                            <label
+                                v-for="field in [
+                                    'institution',
+                                    'department',
+                                    'clinician',
+                                ] as const"
+                                :key="field"
+                                class="block capitalize"
+                                >{{ field }}
+                                {{
+                                    field === 'institution'
+                                        ? '(required)'
+                                        : '(optional)'
+                                }}<input
+                                    v-model="form[field]"
+                                    :required="field === 'institution'"
+                                    maxlength="200"
+                                    class="mt-1 w-full rounded-[14px] border-0 bg-background p-3"
+                            /></label>
+                            <div class="block">
+                                <span id="urgency-label">Urgency</span>
+                                <div
+                                    role="group"
+                                    aria-labelledby="urgency-label"
+                                    class="mt-1 flex w-fit flex-wrap gap-0.5 rounded-full bg-muted p-[3px]"
+                                >
+                                    <button
+                                        type="button"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                                        :class="
+                                            form.urgency === 'routine'
+                                                ? 'bg-card font-semibold text-foreground shadow-card'
+                                                : 'text-foreground'
+                                        "
+                                        :aria-pressed="
+                                            form.urgency === 'routine'
+                                        "
+                                        @click="form.urgency = 'routine'"
+                                    >
+                                        Routine
+                                    </button>
+                                    <button
+                                        type="button"
+                                        class="min-h-9 rounded-full px-4 text-sm max-lg:min-h-11"
+                                        :class="
+                                            form.urgency === 'urgent'
+                                                ? 'bg-card font-semibold text-foreground shadow-card'
+                                                : 'text-foreground'
+                                        "
+                                        :aria-pressed="
+                                            form.urgency === 'urgent'
+                                        "
+                                        @click="form.urgency = 'urgent'"
+                                    >
+                                        Urgent
+                                    </button>
+                                </div>
+                            </div>
+                            <label
+                                v-for="field in [
+                                    'reason',
+                                    'history',
+                                    'findings',
+                                    'management',
+                                ] as const"
+                                :key="field"
+                                class="block capitalize"
+                                >{{ field }} ({{
+                                    field === 'reason' ? 1000 : 4000
+                                }}
+                                characters maximum)<textarea
+                                    v-model="form[field]"
+                                    :required="field === 'reason'"
+                                    :maxlength="
+                                        field === 'reason' ? 1000 : 4000
+                                    "
+                                    rows="3"
+                                    class="mt-1 w-full rounded-[14px] border-0 bg-background p-3"
+                                />
+                            </label>
+                            <fieldset
+                                v-for="kind in [
+                                    'diagnoses',
+                                    'medicines',
+                                ] as const"
+                                :key="kind"
+                                class="space-y-2"
                             >
+                                <legend class="font-semibold capitalize">
+                                    Select relevant {{ kind }} (maximum 20)
+                                </legend>
+                                <label
+                                    v-for="choice in source[kind]"
+                                    :key="choice.id"
+                                    class="flex items-start gap-2 break-words"
+                                    ><input
+                                        v-model="form[kind]"
+                                        type="checkbox"
+                                        :value="choice.id"
+                                        class="mt-1 shrink-0"
+                                    /><span class="min-w-0">{{
+                                        choice.text
+                                    }}</span></label
+                                >
+                                <p
+                                    v-if="!source[kind].length"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    No saved active records.
+                                </p>
+                            </fieldset>
+                            <fieldset class="space-y-2">
+                                <legend class="font-semibold">
+                                    Allergy information
+                                </legend>
+                                <p class="text-sm">
+                                    Saved status:
+                                    {{
+                                        source.allergyStatus.replaceAll(
+                                            '_',
+                                            ' ',
+                                        )
+                                    }}. Review before selecting; unknown is
+                                    never treated as none.
+                                </p>
+                                <label class="flex gap-2"
+                                    ><input
+                                        v-model="form.include_allergies"
+                                        type="checkbox"
+                                    />Include reviewed allergy status</label
+                                ><template v-if="form.include_allergies"
+                                    ><label
+                                        v-for="choice in source.allergies"
+                                        :key="choice.id"
+                                        class="flex items-start gap-2"
+                                        ><input
+                                            v-model="form.allergies"
+                                            type="checkbox"
+                                            :value="choice.id"
+                                            class="mt-1"
+                                        /><span>{{ choice.text }}</span></label
+                                    ></template
+                                >
+                            </fieldset>
+                            <label class="flex items-start gap-2"
+                                ><input
+                                    v-model="form.consent"
+                                    type="checkbox"
+                                    required
+                                    class="mt-1"
+                                /><span
+                                    >I explicitly acknowledge the patient's
+                                    agreement to disclosure to the stated
+                                    recipient.</span
+                                ></label
+                            >
+                            <p class="text-sm text-muted-foreground">
+                                A tick does not prove the clinic's
+                                written-consent or guardian procedure was
+                                followed.
+                            </p>
+                            <label
+                                v-if="form.action === 'replace'"
+                                class="block"
+                                >Correction category<select
+                                    v-model="form.change_reason"
+                                    class="mt-1 w-full rounded-[14px] border-0 bg-background p-3"
+                                >
+                                    <option value="details_corrected">
+                                        Details corrected
+                                    </option>
+                                    <option value="entered_in_error">
+                                        Entered in error
+                                    </option>
+                                    <option value="patient_request">
+                                        Patient request
+                                    </option>
+                                </select></label
+                            >
+                            <div class="flex flex-wrap gap-2">
+                                <Button
+                                    type="submit"
+                                    :variant="preview ? 'outline' : 'default'"
+                                    :disabled="busy"
+                                    >Preview selected content</Button
+                                ><Button
+                                    type="button"
+                                    variant="outline"
+                                    @click="clear"
+                                    >Cancel</Button
+                                >
+                            </div>
+                        </template>
+                    </form>
+                    <section
+                        aria-label="Referral preview"
+                        class="min-w-0 space-y-3 rounded-[14px] border bg-card-quiet p-4"
+                    >
+                        <h2 class="text-lg font-semibold">Preview</h2>
+                        <p v-if="!preview" class="text-sm">
+                            Preview the exact saved selections and wording
+                            before issue.
                         </p>
-                        <p class="text-xs">Visit: {{ preview.visit }}</p>
-                        <p>
-                            PREVIEW — not issued · Page {{ index + 1 }} /
-                            {{ preview.pages.length }}
-                        </p>
-                        <div
-                            v-for="(line, n) in lines"
-                            :key="n"
-                            class="min-h-4 text-sm break-all whitespace-pre-wrap"
-                            :class="line.heading ? 'font-semibold' : ''"
+                        <template v-if="preview"
+                            ><article
+                                v-for="(lines, index) in preview.pages"
+                                :key="index"
+                                class="space-y-2 bg-white p-4 text-zinc-900"
+                            >
+                                <img
+                                    v-if="preview.letterhead.logo"
+                                    :src="preview.letterhead.logo.url"
+                                    alt="Captured clinic logo"
+                                    class="max-h-14 max-w-20 object-contain"
+                                />
+                                <p class="font-bold">
+                                    {{
+                                        preview.productionApproved
+                                            ? ''
+                                            : 'DRAFT · '
+                                    }}{{ preview.title }}
+                                </p>
+                                <p class="text-xs">
+                                    {{ preview.letterhead.details.clinic_name
+                                    }}<br />{{
+                                        Object.values(
+                                            preview.letterhead.details,
+                                        )
+                                            .filter(Boolean)
+                                            .join(' · ')
+                                    }}
+                                </p>
+                                <p class="text-xs">
+                                    Examined: {{ preview.examDate }} · Issue
+                                    date: {{ preview.issueDate }}<br />{{
+                                        preview.doctor.name
+                                    }}
+                                    · MMC {{ preview.doctor.mmc }}
+                                </p>
+                                <p>
+                                    {{ preview.patient.name }} ·
+                                    {{ preview.patient.number }}
+                                    <span v-if="preview.patient.dateOfBirth">
+                                        · DOB:
+                                        {{ preview.patient.dateOfBirth }}</span
+                                    >
+                                </p>
+                                <p class="text-xs">
+                                    Visit: {{ preview.visit }}
+                                </p>
+                                <p>
+                                    PREVIEW — not issued · Page
+                                    {{ index + 1 }} /
+                                    {{ preview.pages.length }}
+                                </p>
+                                <div
+                                    v-for="(line, n) in lines"
+                                    :key="n"
+                                    class="min-h-4 text-sm break-words whitespace-pre-wrap"
+                                    :class="line.heading ? 'font-semibold' : ''"
+                                >
+                                    {{ line.text }}
+                                </div>
+                            </article>
+                            <Button
+                                :disabled="busy || !form.review_token"
+                                @click="issue"
+                                >{{
+                                    form.action === 'replace'
+                                        ? 'Issue replacement'
+                                        : 'Issue referral'
+                                }}</Button
+                            ></template
+                        ><Button v-else type="button" disabled
+                            >Issue referral</Button
                         >
-                            {{ line.text }}
-                        </div>
-                    </article>
-                    <Button
-                        :disabled="busy || !form.review_token"
-                        @click="issue"
-                        >{{
-                            form.action === 'replace'
-                                ? 'Issue replacement'
-                                : 'Issue referral'
-                        }}</Button
-                    ></template
-                >
-            </section>
-        </section>
+                    </section>
+                </section>
+            </DialogContent>
+        </Dialog>
         <section
             v-if="!branchChanged"
             aria-label="Referral history"
@@ -542,7 +663,7 @@ async function voidReferral() {
             <article
                 v-for="doc in referrals.documents"
                 :key="doc.id"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4 shadow-card"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border bg-card p-4 shadow-card"
             >
                 <div>
                     <h3 class="font-semibold">{{ doc.number }}</h3>
@@ -592,7 +713,7 @@ async function voidReferral() {
             v-if="voiding && !branchChanged"
             role="dialog"
             aria-labelledby="void-title"
-            class="rounded-xl border bg-card p-4 shadow-card"
+            class="rounded-[14px] border bg-card p-4 shadow-card"
         >
             <h2 id="void-title" class="font-semibold">
                 Void {{ voiding.number }}?
@@ -604,7 +725,7 @@ async function voidReferral() {
             <label class="block"
                 >Category<select
                     v-model="form.change_reason"
-                    class="my-2 block w-full rounded-md border bg-background p-2"
+                    class="my-2 block w-full rounded-[14px] border-0 bg-background p-3"
                 >
                     <option value="details_corrected">Details corrected</option>
                     <option value="entered_in_error">Entered in error</option>

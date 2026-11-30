@@ -9,7 +9,7 @@ import { OperationalSelect } from '@/components/ui/select';
 import { formatAuditEventLabel, formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Audit Logs', href: '/audit-logs' }] },
+    layout: { breadcrumbs: [{ title: 'Audit logs', href: '/audit-logs' }] },
 });
 
 const props = defineProps<{
@@ -122,13 +122,13 @@ const formatTime = (value: string) =>
 </script>
 
 <template>
-    <Head title="Audit Logs" />
+    <Head title="Audit logs" />
     <PageFrame>
         <header class="min-w-0 space-y-1">
             <h1
                 class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
             >
-                Audit Logs
+                Audit logs
             </h1>
             <p class="text-[13px] text-muted-foreground">
                 Append-oriented security and administration history.

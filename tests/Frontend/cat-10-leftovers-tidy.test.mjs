@@ -70,7 +70,7 @@ test('the logo is chosen with a real button and its state sits on its own line (
     assert.ok(business.includes("'#logo'"));
 });
 
-test('the Medicine Catalogue publication branch select is named by its visible label (Ravi)', () => {
+test('the Medicine catalogue publication branch select is named by its visible label (Ravi)', () => {
     const m = flat(medicine);
     assert.match(
         m,

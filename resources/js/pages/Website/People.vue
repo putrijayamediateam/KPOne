@@ -169,7 +169,7 @@ const inputClass =
         <Link
             href="/clinic-management"
             class="text-sm text-link underline-offset-4 hover:underline"
-            >Clinic management</Link
+            >Clinic Management</Link
         >
         <PageHeader
             :title="

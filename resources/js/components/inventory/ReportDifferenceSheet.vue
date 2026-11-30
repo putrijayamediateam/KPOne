@@ -10,12 +10,12 @@ import { computed, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 
 export type DifferenceState = {
@@ -116,27 +116,27 @@ function submit(): void {
 </script>
 
 <template>
-    <Sheet v-model:open="open">
-        <SheetContent
-            class="w-full overflow-y-auto max-sm:pb-[env(safe-area-inset-bottom)] sm:max-w-md [&>button:last-child]:top-1.5 [&>button:last-child]:right-1.5 [&>button:last-child]:flex [&>button:last-child]:size-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center"
+    <Dialog v-model:open="open">
+        <DialogContent
+            class="max-h-[90vh] w-full overflow-y-auto max-sm:pb-[env(safe-area-inset-bottom)] sm:max-w-xl [&>button:last-child]:top-1.5 [&>button:last-child]:right-1.5 [&>button:last-child]:flex [&>button:last-child]:size-11 [&>button:last-child]:items-center [&>button:last-child]:justify-center"
             data-testid="report-difference-sheet"
         >
             <template v-if="target">
-                <SheetHeader>
-                    <SheetTitle>{{
+                <DialogHeader>
+                    <DialogTitle class="flex flex-wrap items-center gap-2">{{
                         target.difference.openCount
                             ? 'Add to the open count'
                             : 'Report a difference'
-                    }}</SheetTitle>
-                    <SheetDescription>
+                    }}</DialogTitle>
+                    <DialogDescription>
                         {{ target.medicine }} · batch {{ target.batch }} · exp
                         {{ target.expiry }} · {{ target.location }}
                         <span v-if="target.quantity !== null" class="block"
                             >KPOne shows {{ target.quantity }}
                             {{ target.unit }}</span
                         >
-                    </SheetDescription>
-                </SheetHeader>
+                    </DialogDescription>
+                </DialogHeader>
 
                 <div
                     v-if="target.difference.blocked"
@@ -162,17 +162,19 @@ function submit(): void {
 
                 <form
                     v-else
-                    class="flex flex-1 flex-col gap-5 px-4 pb-4"
+                    class="flex flex-1 flex-col gap-4 pb-2"
                     @submit.prevent="submit"
                 >
-                    <fieldset class="flex flex-col gap-1">
-                        <legend class="mb-1 text-sm font-medium">
+                    <fieldset
+                        class="flex flex-col gap-1 rounded-[14px] border bg-card p-4 [&>legend]:float-left [&>legend]:w-full [&>legend]:p-0 [&>legend+*]:clear-both"
+                    >
+                        <legend class="mb-2 text-[15px] font-semibold">
                             What did you see?
                         </legend>
                         <label
                             v-for="choice in observedChoices"
                             :key="choice.value"
-                            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-muted"
+                            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-[14px] bg-muted px-3 hover:bg-muted/70"
                         >
                             <input
                                 v-model="form.observed"
@@ -186,7 +188,9 @@ function submit(): void {
                         <InputError :message="errorFor('observed')" />
                     </fieldset>
 
-                    <div class="flex flex-col gap-1">
+                    <div
+                        class="flex flex-col gap-1 rounded-[14px] border bg-card p-4"
+                    >
                         <label
                             for="report-difference-rough"
                             class="text-sm font-medium"
@@ -198,7 +202,7 @@ function submit(): void {
                                 v-model="form.rough_quantity"
                                 inputmode="decimal"
                                 maxlength="20"
-                                class="min-h-11 w-32 rounded-[10px] border border-input bg-field-fill px-3 text-sm text-foreground lg:min-h-9"
+                                class="min-h-11 w-32 rounded-[14px] border-0 bg-muted px-3 text-sm text-foreground lg:min-h-9"
                                 aria-describedby="report-difference-rough-hint"
                             />
                             <span class="text-sm text-muted-foreground">{{
@@ -215,7 +219,9 @@ function submit(): void {
                         <InputError :message="errorFor('rough_quantity')" />
                     </div>
 
-                    <div class="flex flex-col gap-1">
+                    <div
+                        class="flex flex-col gap-1 rounded-[14px] border bg-card p-4"
+                    >
                         <label
                             for="report-difference-note"
                             class="text-sm font-medium"
@@ -223,6 +229,7 @@ function submit(): void {
                         >
                         <Textarea
                             id="report-difference-note"
+                            class="rounded-[14px] border-0 bg-muted"
                             v-model="form.note"
                             :maxlength="NOTE_LIMIT"
                             rows="3"
@@ -261,8 +268,8 @@ function submit(): void {
                         <div class="flex justify-end gap-2">
                             <Button
                                 type="button"
-                                variant="outline"
-                                class="max-lg:min-h-11"
+                                variant="secondary"
+                                class="rounded-full border-0 bg-muted hover:bg-muted/70 max-lg:min-h-11"
                                 @click="emit('closed')"
                                 >Cancel</Button
                             >
@@ -278,6 +285,6 @@ function submit(): void {
                     </div>
                 </form>
             </template>
-        </SheetContent>
-    </Sheet>
+        </DialogContent>
+    </Dialog>
 </template>

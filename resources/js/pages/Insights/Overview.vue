@@ -9,13 +9,13 @@ import { myr, myrNoBreak } from '@/types/billing';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Insights', href: '/insights/today' },
+            { title: 'Business Analysis', href: '/insights/today' },
             { title: 'Overview', href: '/insights/overview' },
         ],
     },
 });
 
-// BIL-31: the Director and Finance overview (owner item 32, P8, answers all A). The server works out every figure;
+// BIL-31: the Management Overview (owner item 32, P8, answers all A). The server works out every figure;
 // counts and amounts only, for every active branch. No red or green anywhere.
 
 type Progress = {
@@ -253,7 +253,7 @@ const firstRow = computed(() => props.overview.branches[0]);
 </script>
 
 <template>
-    <Head title="Insights · Overview" />
+    <Head title="Business Analysis · Overview" />
     <main
         class="mx-auto flex w-full max-w-[1440px] flex-1 flex-col gap-5 p-4 md:gap-6 md:p-6"
     >
@@ -265,7 +265,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                     {{ eyebrow }}
                 </p>
                 <h1 class="mt-1 text-2xl font-semibold tracking-tight">
-                    Director and Finance overview
+                    Management Overview
                 </h1>
                 <p class="mt-1 text-sm text-muted-foreground">
                     Every branch, as it stands now. Each figure links to the

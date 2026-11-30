@@ -87,5 +87,5 @@ test('the lines panel says which MTD figure counts, next to the figure', () => {
     );
     assert.match(source.run, /The typed figure counts for this run\./);
     // An employer-only scheme's zero employee line is not shown.
-    assert.match(source.run, /startsWith\('HRD levy employee'\)/);
+    assert.match(source.run, /startsWith\('HRD Corp levy employee'\)/);
 });

@@ -11,7 +11,6 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -22,7 +21,6 @@ import {
 } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { useLocumPayPage } from '@/composables/hr/useLocumPayPage';
 import type { LocumPayPageProps } from '@/composables/hr/useLocumPayPage';
 
@@ -75,27 +73,53 @@ const anyOpen = () =>
 
 <template>
     <Head title="Locum pay" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
-        <PageHeader
-            eyebrow="KPOne HR"
-            title="Locum pay"
-            :description="
+    <div
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        :class="locumPay.statement ? 'xl:pr-[48rem]' : ''"
+        data-test="hr-locum-pay"
+    >
+        <header
+            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        >
+            <div class="text-[13px] text-muted-foreground">Human Capital</div>
+            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+            <h1 class="text-[13px] font-semibold">Locum pay</h1>
+            <span
+                class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
+                >Payment is made outside KPOne</span
+            >
+        </header>
+        <p class="text-[12.5px] text-muted-foreground">
+            {{
                 locumPay.tab === 'mine'
                     ? 'What your approved shifts add up to so far. The clinic pays you outside KPOne.'
                     : 'Monthly statements from approved shifts and confirmed rates. Payment is made outside KPOne and recorded here.'
-            "
-        />
+            }}
+        </p>
         <SyntheticNote />
         <ErrorState v-if="failure && !anyOpen()" :message="failure" />
 
-        <OperationalTabs
+        <nav
             v-if="tabs.length > 1"
-            :model-value="locumPay.tab"
-            :tabs="tabs"
-            label="Locum pay sections"
-            class="min-w-0 max-lg:[&>button]:h-11"
-            @update:model-value="selectTab"
-        />
+            aria-label="Locum pay sections"
+            class="flex flex-wrap gap-1.5"
+        >
+            <button
+                v-for="t in tabs"
+                :key="t.value"
+                type="button"
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-full px-4 text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                :class="
+                    locumPay.tab === t.value
+                        ? 'bg-card font-semibold ring-2 ring-foreground/25'
+                        : 'bg-card text-muted-foreground ring-1 ring-foreground/[0.06] hover:text-foreground'
+                "
+                :aria-current="locumPay.tab === t.value ? 'page' : undefined"
+                @click="selectTab(t.value)"
+            >
+                {{ t.label }}
+            </button>
+        </nav>
 
         <!-- Month switcher (statements and My pay) -->
         <nav
@@ -159,13 +183,17 @@ const anyOpen = () =>
                 class="grid gap-3 sm:grid-cols-3"
                 data-test="locum-summary"
             >
-                <div class="rounded-xl border bg-card p-4">
+                <div
+                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+                >
                     <dt class="text-sm text-muted-foreground">Paid</dt>
                     <dd class="text-lg font-semibold tabular-nums">
                         {{ locumPay.summary.paidLabel }}
                     </dd>
                 </div>
-                <div class="rounded-xl border bg-card p-4">
+                <div
+                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+                >
                     <dt class="text-sm text-muted-foreground">
                         {{
                             locumPay.summary.toPayIsSoFar
@@ -177,7 +205,9 @@ const anyOpen = () =>
                         {{ locumPay.summary.toPayLabel }}
                     </dd>
                 </div>
-                <div class="rounded-xl border bg-card p-4">
+                <div
+                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
+                >
                     <dt class="text-sm text-muted-foreground">Rate missing</dt>
                     <dd class="text-lg font-semibold tabular-nums">
                         {{ locumPay.summary.needRate }}
@@ -186,7 +216,7 @@ const anyOpen = () =>
             </dl>
             <ul
                 v-if="locumPay.locums.length"
-                class="divide-y rounded-xl border bg-card"
+                class="divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="locum-list"
             >
                 <li
@@ -204,7 +234,7 @@ const anyOpen = () =>
                         <p class="text-sm text-muted-foreground">
                             {{ row.shifts }}
                             {{ row.shifts === 1 ? 'shift' : 'shifts' }} ·
-                            <span class="tabular-nums">{{
+                            <span class="whitespace-nowrap tabular-nums">{{
                                 row.totalLabel
                             }}</span>
                         </p>
@@ -239,7 +269,7 @@ const anyOpen = () =>
                 <li
                     v-for="row in locumPay.rates"
                     :key="row.workerId"
-                    class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                    class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <div
                         class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between"
@@ -369,7 +399,11 @@ const anyOpen = () =>
                             {{
                                 locumPay.statement.paid
                                     ? 'Paid'
-                                    : 'Not paid yet'
+                                    : (locumPay.locums.find(
+                                          (l) =>
+                                              l.id ===
+                                              locumPay.statement?.workerId,
+                                      )?.statusLabel ?? 'Not paid yet')
                             }}</SheetTitle
                         >
                         <SheetDescription
