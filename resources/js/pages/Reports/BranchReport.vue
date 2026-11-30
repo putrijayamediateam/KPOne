@@ -247,6 +247,171 @@ const panelTiles = computed(() => [
         hot: false,
     },
 ]);
+// Table rule (30 Nov): no sideways scroll at 1366 px. Transaction Detail and Daily summary have too many columns for one
+// row each, so related server columns share a cell: "id" = two lines (name over detail), "stack" = labelled lines, "one" =
+// a single right-aligned figure. Every figure is the server's own; nothing is added, summed or hidden.
+type Group = {
+    head: string;
+    kind: 'id' | 'stack' | 'one';
+    cols: [string, string?][];
+    numeric?: boolean;
+};
+const GROUPS: Record<string, Group[]> = {
+    '/reports/transactions': [
+        {
+            head: 'Receipt',
+            kind: 'id',
+            cols: [['Local receipt date/time'], ['Row', 'Row']],
+        },
+        {
+            head: 'Patient',
+            kind: 'id',
+            cols: [['Patient name (current)'], ['KPOne patient number']],
+        },
+        {
+            head: 'Visit / Invoice',
+            kind: 'id',
+            cols: [['Visit number(s)'], ['Invoice number(s)']],
+        },
+        {
+            head: 'Method',
+            kind: 'id',
+            cols: [
+                ['Payment method (receipt snapshot)'],
+                ['Classification (current)'],
+            ],
+        },
+        {
+            head: 'Original (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Original receipt (MYR)']],
+        },
+        {
+            head: 'Reversed (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Reversed (MYR)']],
+        },
+        {
+            head: 'Net received (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Net received (MYR)']],
+        },
+        { head: 'Status', kind: 'one', cols: [['Status']] },
+        {
+            head: 'Refunded after completion (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Refunded after completion (MYR)']],
+        },
+    ],
+    '/reports/daily-summary': [
+        { head: 'Date', kind: 'one', cols: [['Local date']] },
+        {
+            head: 'Cash (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Cash original (receipt date, MYR)', 'Original'],
+                ['Cash reversed (receipt date, MYR)', 'Reversed'],
+                ['Cash net (receipt date, MYR)', 'Net'],
+            ],
+        },
+        {
+            head: 'Non-cash (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Non-cash original (receipt date, MYR)', 'Original'],
+                ['Non-cash reversed (receipt date, MYR)', 'Reversed'],
+                ['Non-cash net (receipt date, MYR)', 'Net'],
+            ],
+        },
+        {
+            head: 'Total receipts (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Total original receipts (receipt date, MYR)', 'Original'],
+                ['Total reversed receipts (receipt date, MYR)', 'Reversed'],
+                [
+                    'Total received (Cash + Non-cash) (receipt date, MYR)',
+                    'Received',
+                ],
+            ],
+        },
+        {
+            head: 'Panel approved (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Panel approved (invoice finalisation date, MYR)']],
+        },
+        {
+            head: 'Due approved pay-later (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [
+                [
+                    'Due approved pay-later outstanding (invoice finalisation date, MYR)',
+                ],
+            ],
+        },
+        {
+            head: 'Refunds (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Cash refunds paid (payout date, MYR)', 'Cash paid'],
+                [
+                    'Cash reversed, refund recorded (receipt date, MYR)',
+                    'Cash reversed',
+                ],
+                ['Non-cash refunds paid (payout date, MYR)', 'Non-cash paid'],
+                [
+                    'Refunded after completion (payout date, MYR)',
+                    'After completion',
+                ],
+            ],
+        },
+        {
+            head: 'Panel claim adjustments (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Panel claim adjustments (confirmation date, MYR)']],
+        },
+    ],
+};
+const groups = computed<Group[] | null>(() =>
+    data.value ? (GROUPS[props.endpoint] ?? null) : null,
+);
+const columnAt = (name: string) => data.value?.columns.indexOf(name) ?? -1;
+const groupValue = (
+    row: string[],
+    i: number,
+    name: string,
+    fallback = '',
+): string => {
+    const at = columnAt(name);
+
+    if (at < 0) {
+        return fallback;
+    }
+
+    const shown = cells.value[i]?.[at];
+
+    return shown?.datetime
+        ? shown.text
+        : at === adjustmentColumn.value
+          ? signed(row[at] ?? '')
+          : (row[at] ?? '');
+};
+const groupTotal = (name: string): string => {
+    const at = columnAt(name);
+
+    return at < 0 ? '' : (totalCells.value?.[at] ?? '');
+};
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -414,7 +579,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
             }}</span>
         </header>
         <div
-            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 lg:px-5 xl:flex-row xl:items-start"
+            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 lg:px-5 2xl:flex-row 2xl:items-start"
         >
             <ReportNav />
             <div class="flex min-w-0 flex-1 flex-col gap-3.5">
@@ -924,6 +1089,134 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                 </template>
                             </OperationalTable>
                         </template>
+                        <OperationalTable
+                            v-if="groups"
+                            :label="`${title} table`"
+                            :columns="groups.length"
+                            min-width="720px"
+                            class="hidden lg:block"
+                            :empty="!data.rows.length"
+                            empty-message="No matching rows."
+                            data-testid="grouped-report-table"
+                        >
+                            <template #head>
+                                <tr>
+                                    <th
+                                        v-for="group in groups"
+                                        :key="group.head"
+                                        scope="col"
+                                        :class="
+                                            group.numeric ? 'text-right' : ''
+                                        "
+                                    >
+                                        {{ group.head }}
+                                    </th>
+                                </tr>
+                            </template>
+                            <template #body>
+                                <tr v-for="(row, i) in data.rows" :key="i">
+                                    <td
+                                        v-for="group in groups"
+                                        :key="group.head"
+                                        class="align-top tabular-nums"
+                                        :class="
+                                            group.numeric ? 'text-right' : ''
+                                        "
+                                    >
+                                        <template v-if="group.kind === 'id'">
+                                            <span class="block font-medium">{{
+                                                groupValue(
+                                                    row,
+                                                    i,
+                                                    group.cols[0][0],
+                                                )
+                                            }}</span>
+                                            <span
+                                                class="block text-xs text-muted-foreground"
+                                                >{{
+                                                    group.cols[1]?.[1]
+                                                        ? `${group.cols[1][1]} `
+                                                        : ''
+                                                }}{{
+                                                    groupValue(
+                                                        row,
+                                                        i,
+                                                        group.cols[1]![0],
+                                                    )
+                                                }}</span
+                                            >
+                                        </template>
+                                        <template
+                                            v-else-if="group.kind === 'stack'"
+                                        >
+                                            <span
+                                                v-for="[
+                                                    name,
+                                                    label,
+                                                ] in group.cols"
+                                                :key="name"
+                                                class="flex justify-between gap-3 text-[13px]"
+                                            >
+                                                <span
+                                                    class="text-xs text-muted-foreground"
+                                                    >{{ label }}</span
+                                                >
+                                                <span>{{
+                                                    groupValue(row, i, name)
+                                                }}</span>
+                                            </span>
+                                        </template>
+                                        <template v-else>{{
+                                            groupValue(row, i, group.cols[0][0])
+                                        }}</template>
+                                    </td>
+                                </tr>
+                                <tr
+                                    v-if="totalCells && data.rows.length"
+                                    class="border-t-2 bg-card-quiet font-semibold"
+                                    data-testid="report-total-row"
+                                >
+                                    <td
+                                        v-for="(group, g) in groups"
+                                        :key="group.head"
+                                        class="align-top tabular-nums"
+                                        :class="
+                                            group.numeric ? 'text-right' : ''
+                                        "
+                                    >
+                                        <template v-if="g === 0"
+                                            >Total</template
+                                        >
+                                        <template
+                                            v-else-if="group.kind === 'stack'"
+                                        >
+                                            <span
+                                                v-for="[
+                                                    name,
+                                                    label,
+                                                ] in group.cols"
+                                                :key="name"
+                                                class="flex justify-between gap-3 text-[13px]"
+                                            >
+                                                <span
+                                                    class="text-xs font-normal text-muted-foreground"
+                                                    >{{ label }}</span
+                                                >
+                                                <span>{{
+                                                    groupTotal(name)
+                                                }}</span>
+                                            </span>
+                                        </template>
+                                        <template
+                                            v-else-if="group.kind === 'one'"
+                                            >{{
+                                                groupTotal(group.cols[0][0])
+                                            }}</template
+                                        >
+                                    </td>
+                                </tr>
+                            </template>
+                        </OperationalTable>
                         <ul
                             v-if="!panelSummary"
                             class="grid gap-3 md:grid-cols-2 lg:hidden"
@@ -970,7 +1263,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </li>
                         </ul>
                         <ScrollFade
-                            v-if="!panelSummary"
+                            v-if="!panelSummary && !groups"
                             class="hidden lg:block"
                         >
                             <OperationalTable
@@ -979,7 +1272,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                 :min-width="
                                     data.columns.length > 12
                                         ? '1500px'
-                                        : '1200px'
+                                        : '1000px'
                                 "
                                 :empty="!data.rows.length"
                                 empty-message="No matching rows."
@@ -1105,7 +1398,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 </p>
             </div>
             <aside
-                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 xl:w-[300px]"
+                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 2xl:w-[300px]"
             >
                 <details
                     class="rounded-[26px] bg-card px-[18px] py-4 text-[13px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"

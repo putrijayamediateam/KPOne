@@ -35,7 +35,7 @@ test('dedicated patient report compiles with explicit run, current generation, b
     assert.match(page, /data\.generatedAt/);
     assert.match(page, /later download can\s+differ/);
     assert.match(page, /max-w-full overflow-x-auto/);
-    assert.match(page, /min-w-\[1200px\]/);
+    assert.match(page, /min-w-\[1000px\]/);
     assert.match(page, /flex flex-wrap/);
     assert.match(page, /watch\(\(\) => props\.branch\.id, clear\)/);
     assert.match(page, /request\?\.abort\(\)/);

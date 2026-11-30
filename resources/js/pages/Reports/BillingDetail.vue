@@ -261,7 +261,7 @@ function applyTime() {
             }}</span>
         </header>
         <div
-            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 lg:px-5 xl:flex-row xl:items-start"
+            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 lg:px-5 2xl:flex-row 2xl:items-start"
         >
             <ReportNav />
             <div class="flex min-w-0 flex-1 flex-col gap-3.5">
@@ -539,28 +539,30 @@ function applyTime() {
                             <div
                                 class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
                                 tabindex="0"
-                                aria-label="Billing Detail table; scroll horizontally for settlement columns"
+                                aria-label="Billing Detail table"
                             >
                                 <table
-                                    class="w-full min-w-[1200px] text-left text-sm"
+                                    class="w-full min-w-[1000px] text-left text-sm"
                                 >
                                     <thead
                                         class="bg-card-quiet text-[13px] font-semibold text-muted-foreground"
                                     >
                                         <tr>
-                                            <th class="p-3">#</th>
-                                            <th class="p-3">
+                                            <th class="px-2 py-3">#</th>
+                                            <th class="px-2 py-3">
                                                 Local finalisation
                                             </th>
-                                            <th class="p-3">Patient</th>
-                                            <th class="p-3">Visit / Invoice</th>
-                                            <th class="p-3">
+                                            <th class="px-2 py-3">Patient</th>
+                                            <th class="px-2 py-3">
+                                                Visit / Invoice
+                                            </th>
+                                            <th class="px-2 py-3">
                                                 Payment methods (net MYR)
                                             </th>
                                             <th
                                                 v-for="column in columns"
                                                 :key="column.key"
-                                                class="p-3 text-right"
+                                                class="px-2 py-3 text-right"
                                             >
                                                 {{ column.label }} (MYR)
                                             </th>
@@ -572,13 +574,15 @@ function applyTime() {
                                             :key="row.invoiceNumber"
                                             class="border-t"
                                         >
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 {{ row.number }}
                                             </td>
-                                            <td class="p-3 whitespace-nowrap">
+                                            <td
+                                                class="px-2 py-3 whitespace-nowrap"
+                                            >
                                                 {{ row.finalizedAt }}
                                             </td>
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 <span
                                                     class="block font-medium"
                                                     >{{ row.patientName }}</span
@@ -589,7 +593,7 @@ function applyTime() {
                                                     }}</span
                                                 >
                                             </td>
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 <span class="block">{{
                                                     row.invoiceNumber
                                                 }}</span
@@ -598,7 +602,7 @@ function applyTime() {
                                                     >{{ row.visitNumber }}</span
                                                 >
                                             </td>
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 <p
                                                     v-for="method in row.methods"
                                                     :key="method.id"
@@ -615,7 +619,7 @@ function applyTime() {
                                             <td
                                                 v-for="column in columns"
                                                 :key="column.key"
-                                                class="p-3 text-right tabular-nums"
+                                                class="px-2 py-3 text-right tabular-nums"
                                             >
                                                 {{
                                                     shown(
@@ -641,7 +645,7 @@ function applyTime() {
                                         data-testid="report-total-row"
                                     >
                                         <tr>
-                                            <td colspan="5" class="p-3">
+                                            <td colspan="5" class="px-2 py-3">
                                                 Total, all {{ data.count }}
                                                 {{
                                                     data.count === 1
@@ -652,7 +656,7 @@ function applyTime() {
                                             <td
                                                 v-for="column in columns"
                                                 :key="column.key"
-                                                class="p-3 text-right tabular-nums"
+                                                class="px-2 py-3 text-right tabular-nums"
                                             >
                                                 {{
                                                     shown(
@@ -697,7 +701,7 @@ function applyTime() {
                 </p>
             </div>
             <aside
-                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 xl:w-[300px]"
+                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 2xl:w-[300px]"
             >
                 <details
                     class="rounded-[26px] bg-card px-[18px] py-4 text-[13px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
