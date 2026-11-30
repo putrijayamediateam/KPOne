@@ -13,7 +13,7 @@ export type HubSearchLink = { title: string; description: string };
  * list, so its words are never searched. Owner-approved list, 2026-11-16. A test fails if a key is not a real hub title.
  */
 export const HUB_EXTRA_WORDS: Record<string, string[]> = {
-    'Procurement & Inventory': [
+    Inventory: [
         'stock count',
         'count',
         'cycle count',
@@ -106,7 +106,7 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     'Panel responsibility': ['guarantee letter', 'coverage', 'approval'],
     'Receipt Detail Report': ['receipts', 'transactions', 'payments report'],
     'Daily summary': ['sales', 'takings', 'cash', 'non-cash'],
-    'Business Analysis': ['dashboard', 'analytics', 'sales', 'patients report'],
+    Insights: ['dashboard', 'analytics', 'sales', 'patients report'],
     Staff: ['employee', 'account', 'role', 'branch assignment', 'deactivate'],
     'User Access Management': ['permission', 'roles'],
     'Audit logs': ['history', 'who changed', 'activity'],

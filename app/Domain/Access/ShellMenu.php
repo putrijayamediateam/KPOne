@@ -46,7 +46,7 @@ final class ShellMenu
 
                     continue;
                 }
-                $bySection[$key][$group['title']][] = ['title' => $link['title'], 'href' => $link['href']];
+                $bySection[$key][$key === 'settings' && $group['title'] === 'Reports' ? 'Sales targets' : $group['title']][] = ['title' => $link['title'], 'href' => $link['href']];
             }
         }
 

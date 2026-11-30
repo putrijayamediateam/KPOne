@@ -88,7 +88,7 @@ final class ClinicManagementNavigation
             [$branch && $actor->can('pricing.references.manage.organisation'), 'Price Check', 'See the price billing uses for every active item, with gaps flagged.', 'pricing.price-check'],
             [$settings, 'Prescribing Options', 'Configure shared prescribing options.', 'medicine-details.index'],
             [$settings, 'Suppliers', 'Manage supplier names and contact details.', 'supplier-settings.index'],
-            [$branch && $actor->can('inventory.view.branch'), 'Procurement & Inventory', 'Review stock, batches and movements for this branch.', 'inventory.index'],
+            [$branch && $actor->can('inventory.view.branch'), 'Inventory', 'Review stock, batches and movements for this branch.', 'inventory.index'],
             // Returns to check and Waiting for doctor's check are in no menu (owner, 29 Nov 2026); their pages, routes and permissions stay.
             [$branch && $actor->can('dispensary.settings.manage.branch'), 'Dispensary settings', 'Turn on the doctor\'s check of prepared medicine for this branch.', 'dispensary-settings.show'],
         ]);
@@ -103,7 +103,7 @@ final class ClinicManagementNavigation
             [$branch && $display, 'Waiting-room Display Settings', 'Manage rooms and waiting-room TV content.', 'queue-display.settings'],
             [$branch && ($display || $actor->can('queue.display.branch')), 'Waiting-room Display', 'Open the queue display for this branch.', 'queue-display.screen'],
         ]);
-        $add('Business Analysis', 'reports', [
+        $add('Reports', 'reports', [
             [$branch && $actor->can('reports.transactions.view.branch'), 'Receipt Detail Report', 'Reconcile branch receipt-date transactions with invoice-linked patient identities.', 'reports.transactions.index'],
             [$branch && $actor->can('reports.stock_movement.view.branch'), 'Stock movement summary', 'Review branch quantities and reconciled movements without valuation.', 'reports.stock-movement.index'],
             [$branch && $actor->can('reports.panel_summary.view.branch'), 'Panel summary', 'Review aggregate responsibility, claims and ageing for this branch.', 'reports.panel-summary.index'],
@@ -111,7 +111,7 @@ final class ClinicManagementNavigation
             [$branch && $actor->can('insights.overview.view.organisation'), 'Management Overview', 'Targets, Panel money owed, items waiting for a decision and the month so far, for every branch.', 'insights.overview'],
             [$branch && $actor->can('sales_targets.manage.organisation'), 'Sales targets', 'Set each month\'s sales target for every branch and doctor, and see how far each has reached.', 'sales-targets.index'],
             [$branch && $actor->can('reports.patient_billing.view.branch'), 'Invoice Detail Report', 'Reconcile patient invoices and current settlement for this branch.', 'patient-billing-report.index'],
-            [$actor->can('insights.view.organisation'), 'Business Analysis', 'Review existing aggregate clinic reports.', 'insights.today'],
+            [$actor->can('insights.view.organisation'), 'Insights', 'Review existing aggregate clinic reports.', 'insights.today'],
         ]);
         $add('Panel', 'panel', [
             [$branch && $this->billing->panel($actor), 'Panel responsibility', 'Review Panel responsibility and approvals for this branch.', 'clinic.panel-responsibility'],

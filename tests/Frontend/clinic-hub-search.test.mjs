@@ -38,7 +38,7 @@ const groups = [
         ],
     },
     {
-        title: 'Procurement & Inventory',
+        title: 'Inventory',
         links: [
             {
                 title: 'Stock count and write-off',
@@ -130,7 +130,7 @@ test('hidden search words: "refund" finds Billing Desk and "stock count" finds I
         },
         {
             group: 'Inventory & services',
-            title: 'Procurement & Inventory',
+            title: 'Inventory',
             description: 'Review stock, batches and movements for this branch.',
         },
         {
@@ -145,10 +145,10 @@ test('hidden search words: "refund" finds Billing Desk and "stock count" finds I
             .map((l) => l.title);
 
     assert.deepEqual(find('refund'), ['Billing Desk']);
-    assert.deepEqual(find('stock count'), ['Procurement & Inventory']);
+    assert.deepEqual(find('stock count'), ['Inventory']);
     assert.deepEqual(find('vendor'), ['Suppliers']);
     // the extra words are hidden: they are not in the title or the description
-    assert.ok(extraWordsFor('Procurement & Inventory').includes('stock count'));
+    assert.ok(extraWordsFor('Inventory').includes('stock count'));
     assert.equal(extraWordsFor('A page that is not in the map'), '');
     // a person whose list has no Billing Desk link cannot find it, whatever they type
     const without = links.filter((l) => l.title !== 'Billing Desk');
