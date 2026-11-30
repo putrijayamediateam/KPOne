@@ -285,7 +285,11 @@ const triageTextClass = (zone: TriageZone | null) =>
                     <th class="w-[12%] px-3 py-2">Payment</th>
                     <th class="w-[15%] px-3 py-2">Duration</th>
                     <th class="w-[15%] px-3 py-2">Status</th>
-                    <th class="w-[300px] px-3 py-2 text-right">Actions</th>
+                    <th
+                        class="sticky right-0 z-10 w-[300px] bg-card-quiet px-3 py-2 text-right"
+                    >
+                        Actions
+                    </th>
                 </tr>
             </thead>
             <tbody>
@@ -554,7 +558,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         </div>
                     </td>
                     <td
-                        class="py-2 pr-3 pl-5 text-right align-middle"
+                        class="sticky right-0 z-10 bg-card py-2 pr-3 pl-5 text-right align-middle"
                         data-label="Actions"
                     >
                         <div
