@@ -33,6 +33,7 @@ final class MyDayPage
         private RoleHomeStore $storeHome,
         private RoleHomeHr $hrHome,
         private DirectorHome $directorHome,
+        private RoleHomeMoney $moneyHome,
         private RoleHomeTotals $totalsHome,
         private RoleHomeSupplierBills $billsHome,
     ) {}
@@ -45,6 +46,7 @@ final class MyDayPage
         $me = $this->me->home($actor);
         $date = now()->setTimezone($zone)->format('D j M Y');
         $hero = $this->hero($actor);
+        $money = $this->moneyHome->for($actor);
         $shortcuts = [];
         // Owner, 29 Nov 2026: no shortcut into a department space (My day replaces them); the pages themselves stay.
         if ($this->management->hasDestinations($actor)) {
@@ -74,7 +76,8 @@ final class MyDayPage
             'clinicHome' => $this->clinicHome->for($actor),
             'storeHome' => $this->storeHome->for($actor),
             'hrHome' => $this->hrHome->for($actor),
-            'directorHome' => $this->directorHome->for($actor),
+            'directorHome' => $money === null ? $this->directorHome->for($actor) : null,
+            'moneyHome' => $money,
             'totalsHome' => $this->totalsHome->for($actor),
             'billsHome' => $this->billsHome->for($actor),
             'desk' => $this->desk($actor),
