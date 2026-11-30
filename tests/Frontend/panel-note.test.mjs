@@ -92,7 +92,7 @@ test('Registration and Queue share one two-line Payment column with full-name/no
         assert.match(source, /coverageLabel: (?:visit|row)\.coverageLabel/);
     }
 
-    assert.match(board, /w-\[12%\][^>]*>Payment<\/th>/);
+    assert.match(board, /w-\[12%\][^>]*>\s*Payment\s*<\/th>/);
     assert.doesNotMatch(board, /<th[^>]*>(?:Coverage|Panel note)<\/th>/);
     assert.match(
         board,
@@ -108,7 +108,7 @@ test('Registration and Queue share one two-line Payment column with full-name/no
     );
     assert.match(
         board,
-        /v-if="row.panelNote"\s+class="block truncate text-\[11px\] leading-4 text-muted-foreground"\s+data-testid="board-panel-note"/,
+        /v-if="row.panelNote"\s+class="block truncate text-xs leading-4 text-muted-foreground"\s+data-testid="board-panel-note"/,
     );
     assert.match(
         board,

@@ -283,9 +283,7 @@ const triageTextClass = (zone: TriageZone | null) =>
         <table
             class="w-full table-fixed text-left text-[13px] leading-5 md:min-w-[860px]"
         >
-            <thead
-                class="border-b text-[11.5px] font-medium text-muted-foreground"
-            >
+            <thead class="border-b text-xs font-medium text-muted-foreground">
                 <tr>
                     <th class="w-10 px-3 py-2.5">
                         <span class="sr-only">Details</span>
@@ -367,12 +365,12 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 >
                                 <span
                                     v-if="row.priority === 'urgent'"
-                                    class="inline-flex rounded-full border border-destructive/25 bg-destructive/10 px-2 py-0.5 text-[11.5px] font-medium text-destructive"
+                                    class="inline-flex rounded-full border border-destructive/25 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
                                     >Urgent</span
                                 >
                                 <span
                                     v-if="rowWaitingTone(row) !== 'normal'"
-                                    class="inline-flex rounded-full px-2 py-0.5 text-[11.5px] tabular-nums"
+                                    class="inline-flex rounded-full px-2 py-0.5 text-xs tabular-nums"
                                     :class="durationClass(rowWaitingTone(row))"
                                     :data-waiting-tone="rowWaitingTone(row)"
                                     >{{ durationChip(row)
@@ -386,12 +384,12 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 >
                                 <span
                                     v-if="row.callHold?.active"
-                                    class="inline-flex rounded-full border border-warning/25 bg-warning/10 px-2 py-0.5 text-[11.5px] font-medium text-warning-strong"
+                                    class="inline-flex rounded-full border border-warning/25 bg-warning/10 px-2 py-0.5 text-xs font-medium text-warning-strong"
                                     >Not ready to call</span
                                 >
                                 <span
                                     v-if="row.triage?.triaged"
-                                    class="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-[11.5px] font-medium"
+                                    class="inline-flex items-center gap-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs font-medium"
                                     :class="triageTextClass(row.triage.zone)"
                                     ><span
                                         v-if="row.triage.zone"
@@ -402,7 +400,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 >
                                 <span
                                     v-if="row.returnedFromDispensary"
-                                    class="inline-flex rounded-full border border-border bg-muted px-2 py-0.5 text-[11.5px] text-foreground"
+                                    class="inline-flex rounded-full border border-border bg-muted px-2 py-0.5 text-xs text-foreground"
                                     >Returned</span
                                 >
                             </div>
@@ -424,7 +422,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                             }}</span>
                             <span
                                 v-if="row.panelNote"
-                                class="line-clamp-2 block text-[11.5px] break-words text-muted-foreground"
+                                class="line-clamp-2 block text-xs break-words text-muted-foreground"
                                 :title="row.panelNote"
                                 >{{ row.panelNote }}</span
                             >
@@ -687,7 +685,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 >
                                     <div>
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Visit notes
                                         </dt>
@@ -701,7 +699,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div>
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Arrived
                                         </dt>
@@ -712,7 +710,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div>
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Duration
                                         </dt>
@@ -722,7 +720,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div>
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Visit
                                         </dt>
@@ -732,7 +730,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div v-if="row.completedAt">
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Completed
                                         </dt>
@@ -742,7 +740,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div v-if="row.triage?.triaged">
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Triage
                                         </dt>
@@ -755,7 +753,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div>
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Who pays
                                         </dt>
@@ -780,7 +778,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div>
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Doctor and room
                                         </dt>
@@ -797,7 +795,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </div>
                                     <div>
                                         <dt
-                                            class="text-[11.5px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             Phone
                                         </dt>
@@ -814,7 +812,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     class="mt-3"
                                 >
                                     <div
-                                        class="mb-1 text-[11.5px] text-muted-foreground"
+                                        class="mb-1 text-xs text-muted-foreground"
                                     >
                                         Today
                                     </div>
@@ -875,7 +873,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 >
                                     <span
                                         v-if="row.triage && !row.triage.triaged"
-                                        class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-[11px] text-muted-foreground"
+                                        class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground"
                                         >No triage yet</span
                                     >
                                     <span

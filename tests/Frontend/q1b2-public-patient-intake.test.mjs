@@ -236,7 +236,7 @@ test('registration navigation and visit controls remain operationally compact', 
     // R1-06: below md, the horizontally-scrolling table is replaced by a
     // stacked card list so the tab, Status and Verify stay reachable without
     // horizontal scroll; the table stays for md and up.
-    assert.match(qrTable, /class="hidden overflow-x-auto md:block"/);
+    assert.match(qrTable, /class="hidden md:block"/);
     assert.match(qrTable, /class="divide-y md:hidden"/);
 
     for (const source of [registrationCreate, registrationEdit]) {

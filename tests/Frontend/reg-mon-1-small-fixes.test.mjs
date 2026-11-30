@@ -29,5 +29,8 @@ test('DD-124: the Duration chip stays on one line', () => {
             /<span\s+class="([^"]*tabular-nums[^"]*)"\s+:class="durationClass/,
         )?.[1] ?? '';
     assert.ok(chip.split(/\s+/).includes('whitespace-nowrap'));
-    assert.match(board, /<th class="w-\[15%\] px-3 py-2">Duration<\/th>/);
+    assert.match(
+        board,
+        /<th class="w-\[15%\] px-3 py-2 md:@max-\[1100px\]:w-\[16%\]">\s*Duration\s*<\/th>/,
+    );
 });

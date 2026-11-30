@@ -146,21 +146,22 @@ const tiles = computed(() => [
             </div>
 
             <!-- Desktop: table -->
-            <div class="hidden overflow-x-auto md:block">
+            <div class="hidden md:block">
                 <table
-                    class="w-full min-w-[820px] table-fixed text-left text-[13px] leading-5"
+                    class="w-full table-fixed text-left text-[13px] leading-5"
                 >
                     <thead
                         class="border-b text-[12px] font-medium text-muted-foreground"
                     >
                         <tr>
-                            <th class="w-[19%] px-3 py-2">Patient</th>
-                            <th class="w-[15%] px-3 py-2">Submitted</th>
-                            <th class="w-[16%] px-3 py-2">Purpose</th>
-                            <th class="w-[21%] px-3 py-2">Visit Reason</th>
-                            <th class="w-[10%] px-3 py-2">Duration</th>
+                            <th class="w-[22%] px-3 py-2">Patient</th>
+                            <th class="w-[16%] px-3 py-2">Submitted</th>
+                            <th class="w-[20%] px-3 py-2">
+                                Purpose · Duration
+                            </th>
+                            <th class="w-[20%] px-3 py-2">Visit Reason</th>
                             <th class="w-[9%] px-3 py-2">Status</th>
-                            <th class="w-[10%] px-3 py-2 text-right">Action</th>
+                            <th class="w-[13%] px-3 py-2 text-right">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -177,7 +178,7 @@ const tiles = computed(() => [
                                             {{ item.summary.name }}
                                         </div>
                                         <div
-                                            class="text-[11px] text-muted-foreground"
+                                            class="text-xs text-muted-foreground"
                                         >
                                             {{ item.summary.age ?? '—' }} years
                                             ·
@@ -199,7 +200,15 @@ const tiles = computed(() => [
                                     {{ formatDateTime(item.submittedAt) }}
                                 </td>
                                 <td class="px-3 py-2.5 align-middle">
-                                    {{ purpose(item) ?? '—' }}
+                                    <span class="block">{{
+                                        purpose(item) ?? '—'
+                                    }}</span>
+                                    <span
+                                        class="block text-xs text-muted-foreground"
+                                        >{{
+                                            item.summary?.duration ?? '—'
+                                        }}</span
+                                    >
                                 </td>
                                 <td class="px-3 py-2.5 align-middle">
                                     <DisclosureText
@@ -207,11 +216,8 @@ const tiles = computed(() => [
                                     />
                                 </td>
                                 <td class="px-3 py-2.5 align-middle">
-                                    {{ item.summary?.duration ?? '—' }}
-                                </td>
-                                <td class="px-3 py-2.5 align-middle">
                                     <span
-                                        class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                                        class="inline-flex rounded-md border px-2 py-0.5 text-xs font-medium"
                                         :class="statusClass[item.displayStatus]"
                                         >{{
                                             statusLabel[item.displayStatus]
@@ -253,8 +259,8 @@ const tiles = computed(() => [
                             class="border-b bg-muted/10"
                         >
                             <td
-                                colspan="7"
-                                class="px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                                colspan="6"
+                                class="px-3 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
                             >
                                 History · reviewed, rejected and expired
                             </td>
@@ -269,9 +275,7 @@ const tiles = computed(() => [
                                     <div class="truncate font-medium">
                                         {{ item.summary.name }}
                                     </div>
-                                    <div
-                                        class="text-[11px] text-muted-foreground"
-                                    >
+                                    <div class="text-xs text-muted-foreground">
                                         {{ item.summary.age ?? '—' }} years ·
                                         {{
                                             item.submissionType === 'guardian'
@@ -288,7 +292,13 @@ const tiles = computed(() => [
                                 {{ formatDateTime(item.submittedAt) }}
                             </td>
                             <td class="px-3 py-2.5 align-middle">
-                                {{ purpose(item) ?? '—' }}
+                                <span class="block">{{
+                                    purpose(item) ?? '—'
+                                }}</span>
+                                <span
+                                    class="block text-xs text-muted-foreground"
+                                    >{{ item.summary?.duration ?? '—' }}</span
+                                >
                             </td>
                             <td class="px-3 py-2.5 align-middle">
                                 <DisclosureText
@@ -296,11 +306,8 @@ const tiles = computed(() => [
                                 />
                             </td>
                             <td class="px-3 py-2.5 align-middle">
-                                {{ item.summary?.duration ?? '—' }}
-                            </td>
-                            <td class="px-3 py-2.5 align-middle">
                                 <span
-                                    class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                                    class="inline-flex rounded-md border px-2 py-0.5 text-xs font-medium"
                                     :class="statusClass[item.displayStatus]"
                                     >{{ statusLabel[item.displayStatus] }}</span
                                 >
@@ -336,7 +343,7 @@ const tiles = computed(() => [
                         </tr>
                         <tr v-if="items.length === 0">
                             <td
-                                colspan="7"
+                                colspan="6"
                                 class="px-4 py-12 text-center text-sm text-muted-foreground"
                             >
                                 No QR intake records are available for this
@@ -375,7 +382,7 @@ const tiles = computed(() => [
                             </p>
                         </div>
                         <span
-                            class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                            class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium"
                             :class="statusClass[item.displayStatus]"
                             >{{ statusLabel[item.displayStatus] }}</span
                         >
@@ -419,7 +426,7 @@ const tiles = computed(() => [
                 </article>
                 <p
                     v-if="historyItems.length"
-                    class="border-t bg-muted/10 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+                    class="border-t bg-muted/10 px-3 py-1.5 text-xs font-semibold tracking-wide text-muted-foreground uppercase"
                 >
                     History · reviewed, rejected and expired
                 </p>
@@ -449,7 +456,7 @@ const tiles = computed(() => [
                             </p>
                         </div>
                         <span
-                            class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-medium"
+                            class="inline-flex shrink-0 rounded-md border px-2 py-0.5 text-xs font-medium"
                             :class="statusClass[item.displayStatus]"
                             >{{ statusLabel[item.displayStatus] }}</span
                         >
