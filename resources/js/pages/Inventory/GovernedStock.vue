@@ -346,6 +346,16 @@ const sheetProgress = computed(() => {
         recount: rows.filter((row) => row.state === 'awaiting_recount').length,
     };
 });
+// Only the next action on the sheet is filled; the others are outlined.
+const nextCaseId = computed(
+    () =>
+        sheetCases.value.find((row) => row.canCount || row.canApprove)?.id ??
+        null,
+);
+const tapClass = (row: Case) =>
+    row.id === nextCaseId.value
+        ? 'border-2 border-foreground'
+        : 'border border-input';
 const resultChip = (row: Case): { text: string; tone: string } => {
     switch (row.state) {
         case 'closed_zero':
@@ -428,7 +438,7 @@ const differences = computed(() =>
             "
         >
             <aside
-                class="flex min-w-0 flex-col gap-3.5 xl:col-end-[-1] xl:row-start-1"
+                class="flex min-w-0 flex-col gap-3.5 max-xl:order-3 xl:col-end-[-1] xl:row-start-1"
                 aria-label="Stock controls"
             >
                 <div class="space-y-2 rounded-xl bg-card p-4 shadow-card">
@@ -530,7 +540,7 @@ const differences = computed(() =>
             </aside>
             <div
                 v-if="hasDueColumn"
-                class="flex min-w-0 flex-col gap-4 xl:col-start-1 xl:row-start-1"
+                class="flex min-w-0 flex-col gap-4 max-xl:order-1 xl:col-start-1 xl:row-start-1"
             >
                 <section
                     v-if="stock.mode === 'count' && stock.cycle"
@@ -684,7 +694,7 @@ const differences = computed(() =>
                 </section>
             </div>
             <div
-                class="flex min-w-0 flex-col gap-4 xl:row-start-1"
+                class="flex min-w-0 flex-col gap-4 max-xl:order-2 xl:row-start-1"
                 :class="hasDueColumn ? 'xl:col-start-2' : 'xl:col-start-1'"
             >
                 <form
@@ -810,7 +820,19 @@ const differences = computed(() =>
                                 <span
                                     class="text-right text-sm tabular-nums max-lg:hidden"
                                 >
-                                    <template v-if="row.blind">{{
+                                    <button
+                                        v-if="
+                                            row.canCount &&
+                                            row.state === 'awaiting_count'
+                                        "
+                                        type="button"
+                                        class="inline-flex min-h-9 items-center justify-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap hover:bg-accent"
+                                        :class="tapClass(row)"
+                                        @click="showCase(row, 'counted')"
+                                    >
+                                        Tap to enter
+                                    </button>
+                                    <template v-else-if="row.blind">{{
                                         row.state === 'awaiting_count'
                                             ? '—'
                                             : 'Counted'
@@ -822,7 +844,19 @@ const differences = computed(() =>
                                 <span
                                     class="text-right text-sm text-muted-foreground tabular-nums max-lg:hidden"
                                 >
-                                    {{
+                                    <button
+                                        v-if="
+                                            row.canCount &&
+                                            row.state === 'awaiting_recount'
+                                        "
+                                        type="button"
+                                        class="inline-flex min-h-9 items-center justify-center rounded-full px-2.5 text-xs font-medium whitespace-nowrap text-foreground hover:bg-accent"
+                                        :class="tapClass(row)"
+                                        @click="showCase(row, 'recounted')"
+                                    >
+                                        Tap to enter
+                                    </button>
+                                    <template v-else>{{
                                         [
                                             'awaiting_approval',
                                             'closed_zero',
@@ -830,7 +864,7 @@ const differences = computed(() =>
                                         ].includes(row.state)
                                             ? 'Counted'
                                             : '—'
-                                    }}
+                                    }}</template>
                                 </span>
                             </div>
                             <ul
@@ -908,7 +942,12 @@ const differences = computed(() =>
                             <div class="flex flex-wrap gap-2">
                                 <button
                                     v-if="row.canCount"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap lg:hidden"
+                                    :class="
+                                        row.id === nextCaseId
+                                            ? 'bg-primary text-primary-foreground hover:bg-primary/85'
+                                            : 'border border-input hover:bg-accent'
+                                    "
                                     @click="
                                         showCase(
                                             row,
@@ -925,7 +964,12 @@ const differences = computed(() =>
                                     }}</button
                                 ><button
                                     v-if="row.canApprove"
-                                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-3 text-sm font-medium whitespace-nowrap text-primary-foreground hover:bg-primary/85 lg:min-h-9"
+                                    class="inline-flex min-h-11 items-center justify-center rounded-full px-3 text-sm font-medium whitespace-nowrap lg:min-h-9"
+                                    :class="
+                                        row.id === nextCaseId
+                                            ? 'bg-primary text-primary-foreground hover:bg-primary/85'
+                                            : 'border border-input hover:bg-accent'
+                                    "
                                     @click="showCase(row, 'approved')"
                                 >
                                     Approve and post</button
