@@ -10,15 +10,18 @@ const safety = readFileSync(
     'resources/js/pages/Clinical/Partials/AllergyProblemPanel.vue',
     'utf8',
 );
-test('Consultation uses two columns with persistent treatment/history tabs and treatment default', () => {
+test('Consultation uses the demo three columns: patient, note with treatment plan, history and documents', () => {
     assert.ok(show.includes('lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)]'));
-    assert.match(show, /ref<'treatment' \| 'history'>\('treatment'\)/);
-    assert.match(show, /v-show="workspaceTab === 'treatment'"/);
-    assert.match(show, /v-show="workspaceTab === 'history'"/);
+    assert.ok(show.includes('xl:grid-cols-[300px_minmax(0,1fr)_290px]'));
+    assert.doesNotMatch(show, /workspaceTab/);
+    const record = show.indexOf('data-testid="consultation-record-column"');
     const right = show.indexOf('data-testid="consultation-right"');
-    assert.ok(show.indexOf('<TreatmentPlanPanel') > right);
+    assert.ok(show.indexOf('<TreatmentPlanPanel') > record);
+    assert.ok(show.indexOf('<TreatmentPlanPanel') < right);
+    assert.ok(show.indexOf('ref="treatmentPlanPanelRef"') < right);
     assert.ok(show.indexOf('<ClinicalHistoryPanel') > right);
-    assert.ok(show.indexOf('ref="treatmentPlanPanelRef"') > right);
+    assert.ok(show.includes('data-testid="consultation-my-queue"'));
+    assert.ok(show.includes('data-testid="consultation-documents"'));
     assert.ok(show.indexOf('Clinical Note') < right);
     assert.ok(
         treatment.includes('data-testid="consultation-treatment-actions"'),
@@ -185,7 +188,7 @@ test('Focus mode retains branch/account access and a one-line name while hiding 
     assert.ok(show.includes('aria-label="Open user menu"'));
     assert.ok(
         show.includes(
-            'class="truncate text-[14px] font-semibold xl:text-base xl:break-words xl:whitespace-normal"',
+            'class="text-xl leading-tight font-semibold break-words"',
         ),
     );
     assert.ok(show.includes(':title="clinical.patient.name"'));

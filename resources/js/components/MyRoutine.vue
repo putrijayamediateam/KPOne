@@ -11,7 +11,12 @@ import { Input } from '@/components/ui/input';
 type Routine = {
     date: string;
     lockVersion: number;
-    items: Array<{ id: string; title: string; done: boolean }>;
+    items: Array<{
+        id: string;
+        title: string;
+        done: boolean;
+        doneAt?: string | null;
+    }>;
     done: number;
     total: number;
     removed: Array<{ id: string; title: string }>;
@@ -20,7 +25,12 @@ type Routine = {
     suggestions?: string[];
 };
 
-const props = defineProps<{ routine: Routine }>();
+// CL3 CA home: `ca` draws the demo's round ticks inside the CA routine card (that card owns the heading and ring); the
+// edit, add, suggestions and restore controls are the same, folded under "Add to my routine or Edit list".
+const props = withDefaults(
+    defineProps<{ routine: Routine; variant?: 'default' | 'ca' }>(),
+    { variant: 'default' },
+);
 
 const page = usePage();
 const errors = computed(
@@ -143,7 +153,192 @@ const restore = (id: string) =>
 </script>
 
 <template>
+    <div v-if="variant === 'ca'" class="ca-routine" data-test="my-routine">
+        <ul
+            v-if="!editing && routine.total > 0"
+            class="ca-list"
+            data-test="routine-list"
+        >
+            <li v-for="item in routine.items" :key="item.id" class="ca-item">
+                <button
+                    type="button"
+                    role="checkbox"
+                    class="ca-check"
+                    :class="{ 'is-done': item.done }"
+                    :aria-checked="item.done"
+                    :aria-label="`${item.title}${item.done ? ', done' : ', not done'}`"
+                    :disabled="busy"
+                    @click="tick(item.id, !item.done)"
+                >
+                    <svg
+                        v-if="item.done"
+                        viewBox="0 0 16 16"
+                        width="12"
+                        height="12"
+                        aria-hidden="true"
+                    >
+                        <path
+                            d="M3.5 8.5l3 3 6-7"
+                            fill="none"
+                            stroke="#ffffff"
+                            stroke-width="2.2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                        />
+                    </svg>
+                </button>
+                <span class="ca-text">
+                    <span class="ca-k" :class="{ 'is-done': item.done }">{{
+                        item.title
+                    }}</span>
+                    <span v-if="item.done" class="ca-v is-done"
+                        >done{{ item.doneAt ? ` ${item.doneAt}` : '' }}</span
+                    >
+                </span>
+            </li>
+        </ul>
+        <details class="ca-edit" :open="editing">
+            <summary class="ca-edit-summary">
+                Add to my routine or Edit list
+            </summary>
+            <div class="ca-edit-body">
+                <Button
+                    v-if="routine.total > 0"
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="max-lg:min-h-11"
+                    :aria-pressed="editing"
+                    data-test="routine-edit-toggle"
+                    @click="editing = !editing"
+                    >{{ editing ? 'Done editing' : 'Edit list' }}</Button
+                >
+                <ul v-if="editing" class="mt-2 space-y-1">
+                    <li
+                        v-for="(item, index) in routine.items"
+                        :key="item.id"
+                        class="flex min-h-11 flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-1"
+                    >
+                        <label class="sr-only" :for="`routine-ca-${item.id}`"
+                            >Item {{ index + 1 }}</label
+                        >
+                        <Input
+                            :id="`routine-ca-${item.id}`"
+                            :model-value="renameDraft[item.id] ?? item.title"
+                            maxlength="120"
+                            class="min-w-0 flex-1 basis-full max-lg:min-h-11 sm:basis-0"
+                            @update:model-value="
+                                renameDraft[item.id] = String($event)
+                            "
+                            @keydown.enter.prevent="rename(item.id, item.title)"
+                            @blur="rename(item.id, item.title)"
+                        />
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            class="max-lg:size-11"
+                            :disabled="index === 0 || busy"
+                            :aria-label="`Move ${item.title} up`"
+                            @click="move(index, -1)"
+                            ><ChevronUp class="size-4"
+                        /></Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            class="max-lg:size-11"
+                            :disabled="
+                                index === routine.items.length - 1 || busy
+                            "
+                            :aria-label="`Move ${item.title} down`"
+                            @click="move(index, 1)"
+                            ><ChevronDown class="size-4"
+                        /></Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="max-lg:min-h-11"
+                            :disabled="busy"
+                            :aria-label="`Remove ${item.title}`"
+                            @click="hide(item.id)"
+                            >Remove</Button
+                        >
+                    </li>
+                </ul>
+                <InputError :message="errors.lock_version ?? errors.order" />
+                <form class="mt-3 space-y-1" @submit.prevent="add">
+                    <label for="routine-ca-new" class="text-sm font-medium"
+                        >Add to my routine</label
+                    >
+                    <div class="flex gap-2">
+                        <Input
+                            id="routine-ca-new"
+                            v-model="newTitle"
+                            maxlength="120"
+                            placeholder="For example: Check the fridge log"
+                            :disabled="full"
+                            class="min-w-0 flex-1 max-lg:min-h-11"
+                        />
+                        <Button
+                            type="submit"
+                            variant="outline"
+                            class="rounded-full max-lg:min-h-11"
+                            :disabled="busy || full || newTitle.trim() === ''"
+                            >Add</Button
+                        >
+                    </div>
+                    <InputError :message="errors.title" />
+                    <p class="text-xs text-muted-foreground">
+                        Do not write patient names, IC numbers or passwords
+                        here.
+                    </p>
+                </form>
+                <ul
+                    v-if="routine.suggestions?.length && !full"
+                    class="mt-3 grid grid-cols-2 gap-2"
+                >
+                    <li
+                        v-for="s in routine.suggestions"
+                        :key="s"
+                        class="min-w-0"
+                    >
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="h-auto min-h-9 w-full justify-start rounded-2xl px-3 py-1.5 text-left text-xs leading-snug whitespace-normal max-lg:min-h-11"
+                            :disabled="busy"
+                            @click="addSuggestion(s)"
+                            >+ {{ s }}</Button
+                        >
+                    </li>
+                </ul>
+                <ul v-if="routine.removed.length" class="mt-3 space-y-1">
+                    <li
+                        v-for="r in routine.removed"
+                        :key="r.id"
+                        class="flex min-h-11 items-center justify-between gap-2 rounded-lg border px-3 py-1 text-sm"
+                    >
+                        <span class="text-muted-foreground">{{ r.title }}</span>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="max-lg:min-h-11"
+                            :disabled="busy || full"
+                            :aria-label="`Restore ${r.title}`"
+                            @click="restore(r.id)"
+                            >Restore</Button
+                        >
+                    </li>
+                </ul>
+            </div>
+        </details>
+    </div>
     <section
+        v-else
         class="space-card shadow-card"
         aria-labelledby="my-routine-title"
         data-test="my-routine"
@@ -345,3 +540,88 @@ const restore = (id: string) =>
         </details>
     </section>
 </template>
+
+<style scoped>
+.ca-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.ca-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    border-top: 1px solid #f2f2f5;
+}
+:global(.dark) .ca-item {
+    border-top-color: #2c2c2e;
+}
+.ca-check {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    padding: 0;
+    border: 0;
+    cursor: pointer;
+    background: #ffffff;
+    box-shadow: inset 0 0 0 1.5px #c7c7cc;
+    transition:
+        background-color 220ms ease,
+        transform 160ms ease;
+}
+.ca-check:hover {
+    transform: scale(1.06);
+}
+.ca-check.is-done {
+    background: #34c759;
+    box-shadow: none;
+}
+.ca-text {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+.ca-k {
+    font-size: 13.5px;
+    font-weight: 500;
+}
+.ca-k.is-done {
+    font-weight: 400;
+    color: #86868b;
+    text-decoration: line-through;
+    text-decoration-color: rgba(0, 0, 0, 0.25);
+}
+.ca-v {
+    font-size: 12px;
+    color: #6e6e73;
+}
+.ca-v.is-done {
+    color: #1d7a3a;
+}
+.ca-edit {
+    font-size: 13px;
+}
+.ca-edit-summary {
+    min-height: 32px;
+    padding: 6px 0;
+    cursor: pointer;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #3a3a3c;
+}
+:global(.dark) .ca-edit-summary {
+    color: #d1d1d6;
+}
+.ca-edit-body {
+    padding-top: 4px;
+}
+</style>
