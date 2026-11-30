@@ -109,11 +109,11 @@ onMounted(() => {
         v-if="total > 1"
         ref="strip"
         aria-label="Reports"
-        class="kp-left flex min-h-0 min-w-0 flex-none flex-col gap-0.5 overflow-auto rounded-[26px] bg-card px-3 py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] max-2xl:w-full max-2xl:flex-row max-2xl:items-center max-2xl:gap-1 max-2xl:px-3 max-2xl:py-2 2xl:w-60"
+        class="kp-left flex min-h-0 w-full min-w-0 flex-none flex-row items-center gap-1 overflow-auto rounded-[26px] bg-card px-3 py-2 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
     >
         <template v-for="group in groups" :key="group.title">
             <span
-                class="px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground max-2xl:hidden"
+                class="hidden px-2 pt-2.5 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground"
                 >{{ group.title }}</span
             >
             <Link
@@ -121,7 +121,7 @@ onMounted(() => {
                 :key="item.href"
                 :href="item.href"
                 :aria-current="item.href === here ? 'page' : undefined"
-                class="flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-xl px-2 py-1 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-2xl:whitespace-nowrap"
+                class="flex min-h-[42px] shrink-0 items-center gap-2.5 rounded-xl px-2 py-1 text-sm whitespace-nowrap text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 :class="
                     item.href === here
                         ? 'bg-muted font-semibold shadow-[inset_3px_0_0_var(--primary)]'
