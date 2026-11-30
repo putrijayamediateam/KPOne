@@ -13,8 +13,6 @@ import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
-import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
 import { formatDateTime } from '@/lib/presentation';
 
 type Method = { id: number; code: string; name: string; amountSen: number };
@@ -67,6 +65,7 @@ type Payload = {
 const props = defineProps<Payload>();
 defineOptions({
     layout: {
+        wide: true,
         breadcrumbs: [
             { title: 'Clinic Management', href: '/clinic-management' },
             { title: 'Invoice Detail Report', href: '/reports/billing-detail' },
@@ -94,6 +93,13 @@ const dirty = computed(
             (times.value.from !== draft.value.time_from ||
                 times.value.to !== draft.value.time_to)),
 );
+// Static wording from what KPOne already documents for this report (no server change).
+const PRIVACY_RULES = [
+    'No identity-document number is shown.',
+    'Each page and each download is recorded before rows show.',
+    'One branch and up to 31 dates per run.',
+    'A download over 5,000 rows is refused, never cut.',
+];
 const columns = [
     { key: 'netSen', label: 'Net invoice' },
     { key: 'receivedSen', label: 'Net patient receipts' },
@@ -251,34 +257,46 @@ function applyTime() {
 </script>
 <template>
     <Head title="Invoice Detail Report" />
-    <PageFrame width="wide">
-        <PageHeader
-            title="Invoice Detail Report"
-            :description="`${branch.name} · ${branch.timezone} · MYR`"
-        />
-        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+    <div class="kp-page-report flex min-w-0 flex-1 flex-col">
+        <header
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
+        >
+            <div class="text-[13px] text-muted-foreground">Reports</div>
+            <span aria-hidden="true" class="text-muted-foreground/60">/</span>
+            <div class="text-[13px] font-semibold">Invoice Detail Report</div>
+            <span
+                class="w-full text-[12.5px] text-muted-foreground sm:ml-auto sm:w-auto"
+                >{{ `${branch.name} · ${branch.timezone} · MYR` }}</span
+            >
+        </header>
+        <div
+            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 min-[1760px]:flex-row min-[1760px]:items-start lg:px-5"
+        >
             <ReportNav />
-            <div class="flex min-w-0 flex-1 flex-col gap-4">
+            <div class="flex min-w-0 flex-1 flex-col gap-3.5">
                 <section
                     aria-label="Report filters"
-                    class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card md:p-5"
+                    class="space-y-2 rounded-[22px] bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 >
                     <div class="flex flex-wrap items-end gap-3">
                         <label
-                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >From<DateField
                                 v-model="draft.from"
                                 :disabled="busy"
                                 :echo="false" /></label
                         ><label
-                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >To<DateField
                                 v-model="draft.to"
                                 :disabled="busy"
                                 :echo="false" /></label
-                        ><Button :disabled="busy" @click="perform()">{{
-                            busy ? 'Preparing…' : 'Run report'
-                        }}</Button>
+                        ><Button
+                            class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90"
+                            :disabled="busy"
+                            @click="perform()"
+                            >{{ busy ? 'Preparing…' : 'Run report' }}</Button
+                        >
                     </div>
                     <p class="text-xs text-muted-foreground">
                         Maximum 31 local dates. Change branch using the
@@ -378,11 +396,11 @@ function applyTime() {
                     {{ error }}
                 </p>
                 <template v-if="data">
-                    <dl class="flex flex-wrap gap-3">
+                    <dl class="flex flex-wrap gap-2.5">
                         <div
                             v-for="column in columns"
                             :key="column.key"
-                            class="flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                            class="flex min-w-0 flex-[1_1_150px] flex-col gap-0.5 rounded-[18px] bg-card px-4 py-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                         >
                             <dd
                                 class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
@@ -398,7 +416,7 @@ function applyTime() {
                     </dl>
                     <section
                         aria-label="Filtered payment method totals"
-                        class="rounded-[14px] border bg-card p-4 shadow-card"
+                        class="rounded-[26px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     >
                         <h2 class="mb-2 text-sm font-medium">
                             Net allocated receipts by method (MYR)
@@ -420,7 +438,7 @@ function applyTime() {
                         </ul>
                     </section>
                     <section
-                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                        class="space-y-3 rounded-[26px] bg-card px-4 pt-4 pb-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     >
                         <div class="flex flex-wrap items-center gap-3">
                             <h2
@@ -530,28 +548,30 @@ function applyTime() {
                             <div
                                 class="max-w-full overflow-x-auto rounded-[14px] border bg-card shadow-card"
                                 tabindex="0"
-                                aria-label="Invoice Detail Report table; scroll horizontally for settlement columns"
+                                aria-label="Invoice Detail Report table"
                             >
                                 <table
-                                    class="w-full min-w-[1200px] text-left text-sm"
+                                    class="w-full min-w-[1000px] text-left text-sm"
                                 >
                                     <thead
                                         class="bg-card-quiet text-[13px] font-semibold text-muted-foreground"
                                     >
                                         <tr>
-                                            <th class="p-3">#</th>
-                                            <th class="p-3">
+                                            <th class="px-2 py-3">#</th>
+                                            <th class="px-2 py-3">
                                                 Local finalisation
                                             </th>
-                                            <th class="p-3">Patient</th>
-                                            <th class="p-3">Visit / Invoice</th>
-                                            <th class="p-3">
+                                            <th class="px-2 py-3">Patient</th>
+                                            <th class="px-2 py-3">
+                                                Visit / Invoice
+                                            </th>
+                                            <th class="px-2 py-3">
                                                 Payment methods (net MYR)
                                             </th>
                                             <th
                                                 v-for="column in columns"
                                                 :key="column.key"
-                                                class="p-3 text-right"
+                                                class="px-2 py-3 text-right"
                                             >
                                                 {{ column.label }} (MYR)
                                             </th>
@@ -563,13 +583,15 @@ function applyTime() {
                                             :key="row.invoiceNumber"
                                             class="border-t"
                                         >
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 {{ row.number }}
                                             </td>
-                                            <td class="p-3 whitespace-nowrap">
+                                            <td
+                                                class="px-2 py-3 whitespace-nowrap"
+                                            >
                                                 {{ row.finalizedAt }}
                                             </td>
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 <span
                                                     class="block font-medium"
                                                     >{{ row.patientName }}</span
@@ -580,7 +602,7 @@ function applyTime() {
                                                     }}</span
                                                 >
                                             </td>
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 <span class="block">{{
                                                     row.invoiceNumber
                                                 }}</span
@@ -589,7 +611,7 @@ function applyTime() {
                                                     >{{ row.visitNumber }}</span
                                                 >
                                             </td>
-                                            <td class="p-3">
+                                            <td class="px-2 py-3">
                                                 <p
                                                     v-for="method in row.methods"
                                                     :key="method.id"
@@ -606,7 +628,7 @@ function applyTime() {
                                             <td
                                                 v-for="column in columns"
                                                 :key="column.key"
-                                                class="p-3 text-right tabular-nums"
+                                                class="px-2 py-3 text-right tabular-nums"
                                             >
                                                 {{
                                                     shown(
@@ -632,7 +654,7 @@ function applyTime() {
                                         data-testid="report-total-row"
                                     >
                                         <tr>
-                                            <td colspan="5" class="p-3">
+                                            <td colspan="5" class="px-2 py-3">
                                                 Total, all {{ data.count }}
                                                 {{
                                                     data.count === 1
@@ -643,7 +665,7 @@ function applyTime() {
                                             <td
                                                 v-for="column in columns"
                                                 :key="column.key"
-                                                class="p-3 text-right tabular-nums"
+                                                class="px-2 py-3 text-right tabular-nums"
                                             >
                                                 {{
                                                     shown(
@@ -681,13 +703,17 @@ function applyTime() {
                 </template>
                 <p
                     v-else-if="!busy && !error"
-                    class="rounded-[14px] bg-card p-6 text-center text-muted-foreground shadow-card"
+                    class="rounded-[26px] bg-card p-6 text-center text-muted-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 >
                     Choose a period and run the report. Patient rows are not
                     loaded automatically.
                 </p>
+            </div>
+            <aside
+                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 min-[1760px]:w-[300px]"
+            >
                 <details
-                    class="rounded-[14px] border bg-card px-4 py-3 text-[13px] shadow-card"
+                    class="rounded-[26px] bg-card px-[18px] py-4 text-[13px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     data-testid="report-basis"
                 >
                     <summary
@@ -695,11 +721,37 @@ function applyTime() {
                     >
                         How this report counts
                     </summary>
-                    <p class="mt-2 max-w-prose text-muted-foreground">
+                    <p class="mt-2 text-muted-foreground">
                         {{ basis }}
                     </p>
                 </details>
-            </div>
+                <section
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Privacy and limits"
+                >
+                    <h2 class="text-[15px] font-semibold">
+                        Privacy and limits
+                    </h2>
+                    <div
+                        v-for="rule in PRIVACY_RULES"
+                        :key="rule"
+                        class="flex gap-2 text-[12.5px]"
+                    >
+                        <span aria-hidden="true" class="text-[#1d7a3a]">✓</span>
+                        <span>{{ rule }}</span>
+                    </div>
+                </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Your recent runs"
+                >
+                    <h2 class="text-[15px] font-semibold">Your recent runs</h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >No recent runs to show. Files are not kept in
+                        KPOne.</span
+                    >
+                </section>
+            </aside>
         </div>
-    </PageFrame>
+    </div>
 </template>

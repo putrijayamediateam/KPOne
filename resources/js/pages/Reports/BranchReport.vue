@@ -7,8 +7,6 @@ import ReportNav from '@/components/reports/ReportNav.vue';
 import ScrollFade from '@/components/reports/ScrollFade.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
-import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalTable } from '@/components/ui/table';
 import { formatDateTime } from '@/lib/presentation';
 import {
@@ -53,6 +51,7 @@ type Payload = {
     result: Result | null;
 };
 const props = defineProps<Payload>();
+defineOptions({ layout: { wide: true } });
 const page = usePage();
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value));
 const draft = ref(clone(props.filters));
@@ -157,6 +156,311 @@ const breakdownTotal = computed(() => {
         amount: result.totals[kind === 'panel' ? PANEL_LABEL : DUE_LABEL] ?? '',
     };
 });
+// Panel summary only (demo layout): a mode toggle picks which age columns the table and the bar card show. Every figure
+// is read from the server's own columns and totals; nothing is computed here except bar widths and a row of "N/A" fallbacks.
+const panelSummary = computed(
+    () => props.endpoint === '/reports/panel-summary' && !!data.value,
+);
+const ageMode = ref<'out' | 'unc' | 'wait'>('out');
+const AGE_MODES: {
+    key: 'out' | 'unc' | 'wait';
+    label: string;
+    title: string;
+    prefix: string;
+}[] = [
+    {
+        key: 'out',
+        label: 'Claim outstanding',
+        title: 'Claim outstanding',
+        prefix: 'Claim outstanding',
+    },
+    {
+        key: 'unc',
+        label: 'Unclaimed',
+        title: 'Unclaimed share',
+        prefix: 'Unclaimed',
+    },
+    {
+        key: 'wait',
+        label: 'Awaiting decision',
+        title: 'Awaiting decision',
+        prefix: 'Awaiting decision',
+    },
+];
+const AGE_SUFFIX = [
+    ['0-30 days (MYR)', '0 to 30 days', '0-30'],
+    ['31-60 days (MYR)', '31 to 60 days', '31-60'],
+    ['61-90 days (MYR)', '61 to 90 days', '61-90'],
+    ['over 90 days (MYR)', 'Over 90 days', 'Over 90'],
+] as const;
+const AGE_SHADES = ['#f2a9c4', '#e0457f', '#c2185b', '#7a1040'];
+const activeMode = computed(
+    () => AGE_MODES.find((mode) => mode.key === ageMode.value) ?? AGE_MODES[0],
+);
+const colIndex = (name: string) => data.value?.columns.indexOf(name) ?? -1;
+const cell = (row: string[], name: string) => {
+    const at = colIndex(name);
+
+    return at < 0 ? '' : (row[at] ?? '');
+};
+const total = (name: string) => data.value?.totals[name] ?? '';
+const money = (value: string) => (value === '' ? '—' : value);
+const ageColumns = computed(() =>
+    AGE_SUFFIX.map(([suffix, long, short]) => ({
+        name: `${activeMode.value.prefix} ${suffix}`,
+        long,
+        short,
+    })),
+);
+const ageBars = computed(() => {
+    const values = ageColumns.value.map(
+        (column) =>
+            Number.parseFloat(total(column.name).replace(/,/g, '')) || 0,
+    );
+    const max = Math.max(...values, 0) || 1;
+
+    return ageColumns.value.map((column, i) => ({
+        label: column.long,
+        value: total(column.name) || '0.00',
+        width: Math.round((values[i] / max) * 100),
+        shade: AGE_SHADES[i],
+    }));
+});
+const panelTiles = computed(() => [
+    {
+        value: total('Accepted outstanding (MYR)'),
+        label: 'accepted, not yet paid',
+        hot: true,
+    },
+    {
+        value: total('Approved responsibility (MYR)'),
+        label: 'approved Panel share',
+        hot: false,
+    },
+    {
+        value: total('Unclaimed responsibility (MYR)'),
+        label: 'not claimed yet',
+        hot: false,
+    },
+    {
+        value: total('Claim outstanding over 90 days (MYR)'),
+        label: 'outstanding over 90 days',
+        hot: false,
+    },
+]);
+// Table rule (30 Nov): no sideways scroll at 1366 px. Transaction Detail and Daily summary have too many columns for one
+// row each, so related server columns share a cell: "id" = two lines (name over detail), "stack" = labelled lines, "one" =
+// a single right-aligned figure. Every figure is the server's own; nothing is added, summed or hidden.
+type Group = {
+    head: string;
+    kind: 'id' | 'stack' | 'one';
+    cols: [string, string?][];
+    numeric?: boolean;
+};
+const GROUPS: Record<string, Group[]> = {
+    '/reports/transactions': [
+        {
+            head: 'Receipt',
+            kind: 'id',
+            cols: [['Local receipt date/time'], ['Row', 'Row']],
+        },
+        {
+            head: 'Patient',
+            kind: 'id',
+            cols: [['Patient name (current)'], ['KPOne patient number']],
+        },
+        {
+            head: 'Visit / Invoice',
+            kind: 'id',
+            cols: [['Visit number(s)'], ['Invoice number(s)']],
+        },
+        {
+            head: 'Method',
+            kind: 'id',
+            cols: [
+                ['Payment method (receipt snapshot)'],
+                ['Classification (current)'],
+            ],
+        },
+        {
+            head: 'Original (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Original receipt (MYR)']],
+        },
+        {
+            head: 'Reversed (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Reversed (MYR)']],
+        },
+        {
+            head: 'Net received (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Net received (MYR)']],
+        },
+        { head: 'Status', kind: 'one', cols: [['Status']] },
+        {
+            head: 'Refunded after completion (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Refunded after completion (MYR)']],
+        },
+    ],
+    '/reports/stock-movement': [
+        { head: 'Item', kind: 'id', cols: [['Item'], ['SKU']] },
+        { head: 'Stock unit', kind: 'one', cols: [['Stock unit']] },
+        {
+            head: 'Opening quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Opening quantity']],
+        },
+        {
+            head: 'Received quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Received quantity']],
+        },
+        {
+            head: 'Dispensed quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Dispensed quantity']],
+        },
+        {
+            head: 'Adjusted quantity (net)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Adjusted quantity (net)']],
+        },
+        {
+            head: 'Transferred quantity (net)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Transferred quantity (net)']],
+        },
+        {
+            head: 'Closing quantity',
+            kind: 'one',
+            numeric: true,
+            cols: [['Closing quantity']],
+        },
+        { head: 'Reconciles', kind: 'one', cols: [['Reconciles']] },
+    ],
+    '/reports/daily-summary': [
+        { head: 'Date', kind: 'one', cols: [['Local date']] },
+        {
+            head: 'Cash (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Cash original (receipt date, MYR)', 'Original'],
+                ['Cash reversed (receipt date, MYR)', 'Reversed'],
+                ['Cash net (receipt date, MYR)', 'Net'],
+            ],
+        },
+        {
+            head: 'Non-cash (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Non-cash original (receipt date, MYR)', 'Original'],
+                ['Non-cash reversed (receipt date, MYR)', 'Reversed'],
+                ['Non-cash net (receipt date, MYR)', 'Net'],
+            ],
+        },
+        {
+            head: 'Total receipts (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Total original receipts (receipt date, MYR)', 'Original'],
+                ['Total reversed receipts (receipt date, MYR)', 'Reversed'],
+                [
+                    'Total received (Cash + Non-cash) (receipt date, MYR)',
+                    'Received',
+                ],
+            ],
+        },
+        {
+            head: 'Panel approved (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Panel approved (invoice finalisation date, MYR)']],
+        },
+        {
+            head: 'Due approved pay-later (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [
+                [
+                    'Due approved pay-later outstanding (invoice finalisation date, MYR)',
+                ],
+            ],
+        },
+        {
+            head: 'Refunds (MYR)',
+            kind: 'stack',
+            numeric: true,
+            cols: [
+                ['Cash refunds paid (payout date, MYR)', 'Cash paid'],
+                [
+                    'Cash reversed, refund recorded (receipt date, MYR)',
+                    'Cash reversed',
+                ],
+                ['Non-cash refunds paid (payout date, MYR)', 'Non-cash paid'],
+                [
+                    'Refunded after completion (payout date, MYR)',
+                    'After completion',
+                ],
+            ],
+        },
+        {
+            head: 'Panel claim adjustments (MYR)',
+            kind: 'one',
+            numeric: true,
+            cols: [['Panel claim adjustments (confirmation date, MYR)']],
+        },
+    ],
+};
+const groups = computed<Group[] | null>(() =>
+    data.value ? (GROUPS[props.endpoint] ?? null) : null,
+);
+const columnAt = (name: string) => data.value?.columns.indexOf(name) ?? -1;
+const groupValue = (
+    row: string[],
+    i: number,
+    name: string,
+    fallback = '',
+): string => {
+    const at = columnAt(name);
+
+    if (at < 0) {
+        return fallback;
+    }
+
+    const shown = cells.value[i]?.[at];
+
+    return shown?.datetime
+        ? shown.text
+        : at === adjustmentColumn.value
+          ? signed(row[at] ?? '')
+          : (row[at] ?? '');
+};
+const groupTotal = (name: string): string => {
+    const at = columnAt(name);
+
+    return at < 0 ? '' : (totalCells.value?.[at] ?? '');
+};
+// Static wording from what KPOne already documents for these reports (no server change).
+const PRIVACY_RULES = [
+    'No identity-document number is shown.',
+    'Each page and each download is recorded before rows show.',
+    'One branch and up to 31 dates per run.',
+    'A download over 5,000 rows is refused, never cut.',
+];
 const pending = ref<Record<string, boolean>>({});
 const error = ref('');
 const busy = ref(false);
@@ -312,25 +616,34 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
 </script>
 <template>
     <Head :title="title" />
-    <PageFrame width="wide">
-        <PageHeader
-            :title="title"
-            :description="`${branch.name} · ${branch.timezone}`"
-        />
-        <div class="flex flex-col gap-4 2xl:flex-row 2xl:items-start">
+    <div class="kp-page-report flex min-w-0 flex-1 flex-col">
+        <header
+            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
+        >
+            <div class="text-[13px] text-muted-foreground">Reports</div>
+            <span aria-hidden="true" class="text-muted-foreground/60">/</span>
+            <div class="text-[13px] font-semibold">{{ title }}</div>
+            <span
+                class="w-full text-[12.5px] text-muted-foreground sm:ml-auto sm:w-auto"
+                >{{ `${branch.name} · ${branch.timezone}` }}</span
+            >
+        </header>
+        <div
+            class="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-4 pb-5 min-[1760px]:flex-row min-[1760px]:items-start lg:px-5"
+        >
             <ReportNav />
-            <div class="flex min-w-0 flex-1 flex-col gap-4">
+            <div class="flex min-w-0 flex-1 flex-col gap-3.5">
                 <section
                     aria-label="Report filters"
-                    class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card md:p-5"
+                    class="space-y-2 rounded-[22px] bg-card px-3.5 py-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 >
-                    <div class="flex flex-wrap items-end gap-3">
+                    <div class="flex flex-wrap items-end gap-2.5">
                         <label
-                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >From<DateField v-model="draft.from" :echo="false"
                         /></label>
                         <label
-                            class="grid min-w-0 flex-[1_1_9rem] gap-2 text-[13px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
+                            class="grid min-w-0 flex-[1_1_150px] gap-1 text-[12px] font-medium text-muted-foreground max-sm:flex-[1_1_100%]"
                             >To<DateField v-model="draft.to" :echo="false"
                         /></label>
                         <MultiSelectFilterChip
@@ -353,7 +666,10 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             "
                             @pending="pending.visit_types = $event"
                         />
-                        <Button :disabled="busy" @click="perform()"
+                        <Button
+                            class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90"
+                            :disabled="busy"
+                            @click="perform()"
                             >Run report</Button
                         >
                     </div>
@@ -374,11 +690,41 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     {{ error }}
                 </p>
                 <template v-if="data">
-                    <dl class="flex flex-wrap gap-3">
+                    <div
+                        v-if="panelSummary"
+                        class="flex flex-wrap gap-2.5"
+                        data-testid="panel-summary-strip"
+                    >
+                        <div
+                            v-for="tile in panelTiles"
+                            :key="tile.label"
+                            class="flex min-w-0 flex-[1_1_140px] flex-wrap items-baseline gap-x-2 rounded-[18px] px-4 py-2.5"
+                            :class="
+                                tile.hot
+                                    ? 'bg-[linear-gradient(120deg,#e0457f,#c2185b_45%,#7a2bd1)] text-white'
+                                    : 'bg-card shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]'
+                            "
+                        >
+                            <span
+                                class="flex-none text-[18px] font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
+                                >RM {{ money(tile.value) }}</span
+                            >
+                            <span
+                                class="text-[12.5px]"
+                                :class="
+                                    tile.hot
+                                        ? 'opacity-85'
+                                        : 'text-muted-foreground'
+                                "
+                                >{{ tile.label }}</span
+                            >
+                        </div>
+                    </div>
+                    <dl v-if="!panelSummary" class="flex flex-wrap gap-2.5">
                         <div
                             v-for="(value, label) in data.totals"
                             :key="label"
-                            class="relative flex min-w-0 flex-[1_1_180px] flex-col gap-0.5 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                            class="relative flex min-w-0 flex-[1_1_150px] flex-col gap-0.5 rounded-[18px] bg-card px-4 py-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                         >
                             <button
                                 v-if="breakdownKind(label)"
@@ -406,7 +752,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                 />
                             </button>
                             <dd
-                                class="order-1 text-lg font-semibold tracking-[-0.02em] tabular-nums"
+                                class="order-1 text-[18px] font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
                             >
                                 {{
                                     label === ADJUSTMENTS
@@ -430,7 +776,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     <section
                         v-if="openBreakdown && data.breakdowns"
                         :id="`breakdown-${openBreakdown}`"
-                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                        class="space-y-3 rounded-[26px] bg-card px-4 pt-4 pb-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                         data-testid="report-breakdown"
                     >
                         <h2 class="text-lg font-semibold tracking-[-0.015em]">
@@ -519,18 +865,18 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                         </OperationalTable>
                     </section>
                     <section
-                        class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+                        class="space-y-3 rounded-[26px] bg-card px-4 pt-4 pb-2.5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     >
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-3">
                                 <h2
-                                    class="text-lg font-semibold tracking-[-0.015em]"
+                                    class="text-[18px] font-semibold tracking-[-0.015em]"
                                 >
                                     {{ title }}
                                 </h2>
                                 <Button
                                     v-if="canExport"
-                                    class="ml-auto"
+                                    class="ml-auto min-h-9 rounded-full border-0 bg-muted font-medium text-foreground shadow-none hover:bg-muted/70"
                                     variant="outline"
                                     :disabled="busy || !data || dirty"
                                     @click="perform(true)"
@@ -552,7 +898,377 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             </p>
                         </div>
                         <!-- Wider when a report has more than 12 columns (Daily summary has 15 since BIL-6b). -->
+                        <template v-if="panelSummary">
+                            <div
+                                role="radiogroup"
+                                aria-label="Age groups show"
+                                class="inline-flex gap-0.5 self-start rounded-full bg-muted p-[3px]"
+                            >
+                                <button
+                                    v-for="mode in AGE_MODES"
+                                    :key="mode.key"
+                                    type="button"
+                                    role="radio"
+                                    :aria-checked="ageMode === mode.key"
+                                    class="min-h-[34px] rounded-full px-3.5 text-[12.5px]"
+                                    :class="
+                                        ageMode === mode.key
+                                            ? 'bg-card font-semibold shadow-[0_1px_2px_rgba(17,17,26,0.1)]'
+                                            : 'text-muted-foreground'
+                                    "
+                                    @click="ageMode = mode.key"
+                                >
+                                    {{ mode.label }}
+                                </button>
+                            </div>
+                            <OperationalTable
+                                label="Panel summary table; scroll horizontally"
+                                :columns="11"
+                                min-width="760px"
+                                :empty="!data!.rows.length"
+                                empty-message="No matching rows."
+                                data-testid="panel-summary-table"
+                            >
+                                <template #head>
+                                    <tr>
+                                        <th colspan="7"></th>
+                                        <th
+                                            colspan="4"
+                                            scope="colgroup"
+                                            class="border-b px-2 pb-1 text-center text-[11.5px] font-semibold whitespace-nowrap text-muted-foreground"
+                                        >
+                                            {{ activeMode.title }} by age (RM)
+                                        </th>
+                                    </tr>
+                                    <tr
+                                        class="text-[11.5px] font-semibold tracking-[0.03em] text-muted-foreground"
+                                    >
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-left whitespace-nowrap"
+                                        >
+                                            Panel
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Invoices
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Approved (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Claimed (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Unclaimed (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Accepted (RM)
+                                        </th>
+                                        <th
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            Outstanding (RM)
+                                        </th>
+                                        <th
+                                            v-for="column in ageColumns"
+                                            :key="column.name"
+                                            scope="col"
+                                            class="border-b px-2 pb-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ column.short }}
+                                        </th>
+                                    </tr>
+                                </template>
+                                <template #body>
+                                    <tr
+                                        v-for="(row, i) in data!.rows"
+                                        :key="i"
+                                        class="border-b"
+                                    >
+                                        <th
+                                            scope="row"
+                                            class="h-[42px] px-2 text-left font-medium whitespace-nowrap"
+                                        >
+                                            {{ row[0] }}
+                                        </th>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ cell(row, 'Approved invoices') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Approved responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Claimed current (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Unclaimed responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ cell(row, 'Accepted (MYR)') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right font-semibold whitespace-nowrap"
+                                        >
+                                            {{
+                                                cell(
+                                                    row,
+                                                    'Accepted outstanding (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            v-for="(column, j) in ageColumns"
+                                            :key="column.name"
+                                            class="px-2 text-right whitespace-nowrap"
+                                            :class="
+                                                j === 3
+                                                    ? 'font-semibold text-[#c2185b]'
+                                                    : j === 2
+                                                      ? 'text-[#8a5a00]'
+                                                      : ''
+                                            "
+                                        >
+                                            {{
+                                                cell(row, column.name) ===
+                                                '0.00'
+                                                    ? '—'
+                                                    : cell(row, column.name)
+                                            }}
+                                        </td>
+                                    </tr>
+
+                                    <tr
+                                        class="border-t-2 border-foreground font-semibold"
+                                        data-testid="report-total-row"
+                                    >
+                                        <th
+                                            scope="row"
+                                            class="h-11 px-2 text-left"
+                                        >
+                                            Total
+                                        </th>
+                                        <td class="px-2 text-right">
+                                            {{ total('Approved invoices') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                total(
+                                                    'Approved responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ total('Claimed current (MYR)') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                total(
+                                                    'Unclaimed responsibility (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ total('Accepted (MYR)') }}
+                                        </td>
+                                        <td
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{
+                                                total(
+                                                    'Accepted outstanding (MYR)',
+                                                )
+                                            }}
+                                        </td>
+                                        <td
+                                            v-for="column in ageColumns"
+                                            :key="column.name"
+                                            class="px-2 text-right whitespace-nowrap"
+                                        >
+                                            {{ money(total(column.name)) }}
+                                        </td>
+                                    </tr>
+                                </template>
+                            </OperationalTable>
+                        </template>
+                        <OperationalTable
+                            v-if="groups"
+                            :label="`${title} table`"
+                            :columns="groups.length"
+                            min-width="720px"
+                            class="hidden lg:block"
+                            :empty="!data.rows.length"
+                            empty-message="No matching rows."
+                            data-testid="grouped-report-table"
+                        >
+                            <template #head>
+                                <tr>
+                                    <th
+                                        v-for="group in groups"
+                                        :key="group.head"
+                                        scope="col"
+                                        :class="
+                                            group.numeric ? 'text-right' : ''
+                                        "
+                                    >
+                                        {{ group.head }}
+                                    </th>
+                                </tr>
+                            </template>
+                            <template #body>
+                                <tr v-for="(row, i) in data.rows" :key="i">
+                                    <td
+                                        v-for="group in groups"
+                                        :key="group.head"
+                                        class="align-top tabular-nums"
+                                        :class="
+                                            group.numeric ? 'text-right' : ''
+                                        "
+                                    >
+                                        <template v-if="group.kind === 'id'">
+                                            <span class="block font-medium">{{
+                                                groupValue(
+                                                    row,
+                                                    i,
+                                                    group.cols[0][0],
+                                                )
+                                            }}</span>
+                                            <span
+                                                class="block text-xs text-muted-foreground"
+                                                >{{
+                                                    group.cols[1]?.[1]
+                                                        ? `${group.cols[1][1]} `
+                                                        : ''
+                                                }}{{
+                                                    groupValue(
+                                                        row,
+                                                        i,
+                                                        group.cols[1]![0],
+                                                    )
+                                                }}</span
+                                            >
+                                        </template>
+                                        <template
+                                            v-else-if="group.kind === 'stack'"
+                                        >
+                                            <span
+                                                v-for="[
+                                                    name,
+                                                    label,
+                                                ] in group.cols"
+                                                :key="name"
+                                                class="flex justify-between gap-3 text-[13px]"
+                                            >
+                                                <span
+                                                    class="text-xs text-muted-foreground"
+                                                    >{{ label }}</span
+                                                >
+                                                <span>{{
+                                                    groupValue(row, i, name)
+                                                }}</span>
+                                            </span>
+                                        </template>
+                                        <template v-else>{{
+                                            groupValue(row, i, group.cols[0][0])
+                                        }}</template>
+                                    </td>
+                                </tr>
+                                <tr
+                                    v-if="totalCells && data.rows.length"
+                                    class="border-t-2 bg-card-quiet font-semibold"
+                                    data-testid="report-total-row"
+                                >
+                                    <td
+                                        v-for="(group, g) in groups"
+                                        :key="group.head"
+                                        class="align-top tabular-nums"
+                                        :class="
+                                            group.numeric ? 'text-right' : ''
+                                        "
+                                    >
+                                        <template v-if="g === 0"
+                                            >Total</template
+                                        >
+                                        <template
+                                            v-else-if="group.kind === 'stack'"
+                                        >
+                                            <span
+                                                v-for="[
+                                                    name,
+                                                    label,
+                                                ] in group.cols"
+                                                :key="name"
+                                                class="flex justify-between gap-3 text-[13px]"
+                                            >
+                                                <span
+                                                    class="text-xs font-normal text-muted-foreground"
+                                                    >{{ label }}</span
+                                                >
+                                                <span>{{
+                                                    groupTotal(name)
+                                                }}</span>
+                                            </span>
+                                        </template>
+                                        <template
+                                            v-else-if="group.kind === 'one'"
+                                            >{{
+                                                groupTotal(group.cols[0][0])
+                                            }}</template
+                                        >
+                                    </td>
+                                </tr>
+                            </template>
+                        </OperationalTable>
                         <ul
+                            v-if="!panelSummary"
                             class="grid gap-3 md:grid-cols-2 lg:hidden"
                             data-testid="report-cards"
                         >
@@ -596,14 +1312,17 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                 No matching rows.
                             </li>
                         </ul>
-                        <ScrollFade class="hidden lg:block">
+                        <ScrollFade
+                            v-if="!panelSummary && !groups"
+                            class="hidden lg:block"
+                        >
                             <OperationalTable
                                 :label="`${title} table; scroll horizontally`"
                                 :columns="data.columns.length"
                                 :min-width="
                                     data.columns.length > 12
                                         ? '1500px'
-                                        : '1200px'
+                                        : '1000px'
                                 "
                                 :empty="!data.rows.length"
                                 empty-message="No matching rows."
@@ -722,13 +1441,17 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                 </template>
                 <p
                     v-else-if="!busy && !error"
-                    class="rounded-[14px] bg-card p-6 text-sm text-muted-foreground shadow-card"
+                    class="rounded-[26px] bg-card p-6 text-sm text-muted-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 >
                     Choose a period and run the report. Rows are not loaded
                     automatically.
                 </p>
+            </div>
+            <aside
+                class="kp-right flex min-w-0 flex-none flex-col gap-3.5 min-[1760px]:w-[300px]"
+            >
                 <details
-                    class="rounded-[14px] border bg-card px-4 py-3 text-[13px] shadow-card"
+                    class="rounded-[26px] bg-card px-[18px] py-4 text-[13px] shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                     data-testid="report-basis"
                 >
                     <summary
@@ -745,7 +1468,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                     </summary>
                     <div
                         v-if="basisLines?.length"
-                        class="mt-2 max-w-prose space-y-2 text-muted-foreground"
+                        class="mt-2 space-y-2 text-muted-foreground"
                     >
                         <p v-for="(line, i) in basisLines" :key="i">
                             <template v-if="line.label"
@@ -756,11 +1479,97 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             {{ line.text }}
                         </p>
                     </div>
-                    <p v-else class="mt-2 max-w-prose text-muted-foreground">
+                    <p v-else class="mt-2 text-muted-foreground">
                         {{ basis }}
                     </p>
                 </details>
-            </div>
+                <section
+                    v-if="panelSummary"
+                    class="flex flex-col gap-2.5 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-labelledby="h-age"
+                >
+                    <h2 id="h-age" class="text-[15px] font-semibold">
+                        {{ activeMode.title }} by age
+                    </h2>
+                    <div
+                        v-for="bar in ageBars"
+                        :key="bar.label"
+                        class="flex flex-col gap-1"
+                    >
+                        <div class="flex justify-between text-[12.5px]">
+                            <span>{{ bar.label }}</span
+                            ><span class="font-semibold tabular-nums"
+                                >RM {{ bar.value }}</span
+                            >
+                        </div>
+                        <div class="h-2 overflow-hidden rounded-full bg-muted">
+                            <div
+                                class="h-full rounded-full"
+                                :style="{
+                                    width: bar.width + '%',
+                                    background: bar.shade,
+                                }"
+                            ></div>
+                        </div>
+                    </div>
+                    <span class="text-[11.5px] text-muted-foreground"
+                        >Darker means older. Each group also says its days in
+                        words.</span
+                    >
+                </section>
+                <section
+                    v-if="endpoint === '/reports/stock-movement'"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Who sees this"
+                >
+                    <h2 class="text-[15px] font-semibold">Who sees this</h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Director, Finance Officer and Administrator. Quantities
+                        only: no cost, value, supplier or patient is shown.
+                        Every run and download is recorded.</span
+                    >
+                </section>
+                <section
+                    v-if="endpoint === '/reports/transactions'"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Privacy and limits"
+                >
+                    <h2 class="text-[15px] font-semibold">
+                        Privacy and limits
+                    </h2>
+                    <div
+                        v-for="rule in PRIVACY_RULES"
+                        :key="rule"
+                        class="flex gap-2 text-[12.5px]"
+                    >
+                        <span aria-hidden="true" class="text-[#1d7a3a]">✓</span>
+                        <span>{{ rule }}</span>
+                    </div>
+                </section>
+                <section
+                    v-if="endpoint === '/reports/transactions'"
+                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Your recent runs"
+                >
+                    <h2 class="text-[15px] font-semibold">Your recent runs</h2>
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >No recent runs to show. Files are not kept in
+                        KPOne.</span
+                    >
+                </section>
+                <section
+                    v-if="endpoint === '/reports/daily-summary'"
+                    class="flex flex-col rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    aria-label="Your downloads"
+                >
+                    <h2 class="mb-1 text-[15px] font-semibold">
+                        Your downloads
+                    </h2>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        No downloads to show.
+                    </p>
+                </section>
+            </aside>
         </div>
-    </PageFrame>
+    </div>
 </template>
