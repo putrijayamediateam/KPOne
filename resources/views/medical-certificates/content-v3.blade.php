@@ -62,7 +62,7 @@
     <p class="mc-diagnosis"><strong>Diagnosis</strong>@if($snapshot['reason']) {{ $snapshot['reason'] }}@else ____________________________________________ @endif</p>
     <div class="mc-closing">
     <p class="mc-notice">(NOT VALID IN THE COURT OF LAW)</p>
-    <div class="mc-signature"><div class="mc-signature-line">________________________</div><div>{{ $snapshot['fields']['doctor_name'] }} (MMC No: {{ $snapshot['fields']['mmc_number'] }})</div></div>
+    <div class="mc-signature"><div class="mc-signature-line">________________________</div><div>{{ $snapshot['fields']['doctor_name'] }} (MMC No: {{ \App\Domain\Shared\PrintedMmc::bare($snapshot['fields']['mmc_number']) }})</div></div>
     <p class="mc-evidence">Pre-signature content snapshot only. Not an archived signed original. Wet-sign the paper and retain a signed duplicate.<br>Issued at: {{ $snapshot['issuedAtLocal'] }} ({{ $snapshot['issuedAtZone'] }})&nbsp;· {{ strtoupper($snapshot['language']) }} revision {{ $snapshot['templateRevision'] }}&nbsp;· {{ $snapshot['rendererVersion'] }}</p>
     </div>
 </article>
