@@ -376,7 +376,10 @@ const templateRow = (t: { id: string }) => issue.template === t.id;
                     >
                 </form>
                 <section
-                    :class="[card, 'flex flex-col gap-1.5 px-[18px] py-4']"
+                    :class="[
+                        card,
+                        'hidden flex-col gap-1.5 px-[18px] py-4 xl:flex',
+                    ]"
                 >
                     <h2 class="text-[15px] font-semibold">Templates</h2>
                     <span class="text-[12.5px] text-muted-foreground"
@@ -453,6 +456,20 @@ const templateRow = (t: { id: string }) => issue.template === t.id;
                     >The issued copy keeps the letterhead and template version
                     as they were.</span
                 >
+                <button
+                    type="submit"
+                    form="letter-form"
+                    class="min-h-12 w-full max-w-[560px] cursor-pointer rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50 xl:hidden"
+                    :disabled="preview.text === null || issue.processing"
+                    :aria-describedby="
+                        preview.text === null
+                            ? 'issue-needs-preview'
+                            : undefined
+                    "
+                    data-test="letter-issue-save-phone"
+                >
+                    {{ issue.processing ? 'Issuing…' : 'Issue letter' }}
+                </button>
             </main>
 
             <aside class="flex min-w-0 flex-col gap-3.5">
@@ -590,7 +607,7 @@ const templateRow = (t: { id: string }) => issue.template === t.id;
                 <button
                     type="submit"
                     form="letter-form"
-                    class="min-h-12 cursor-pointer rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50"
+                    class="hidden min-h-12 cursor-pointer rounded-full bg-primary text-[15px] font-semibold text-primary-foreground disabled:opacity-50 xl:block"
                     :disabled="preview.text === null || issue.processing"
                     :aria-describedby="
                         preview.text === null
@@ -602,6 +619,19 @@ const templateRow = (t: { id: string }) => issue.template === t.id;
                     {{ issue.processing ? 'Issuing…' : 'Issue letter' }}
                 </button>
             </aside>
+            <section
+                :class="[
+                    card,
+                    'flex flex-col gap-1.5 px-[18px] py-4 xl:hidden',
+                ]"
+            >
+                <h2 class="text-[15px] font-semibold">Templates</h2>
+                <span class="text-[12.5px] text-muted-foreground"
+                    >KPOne ships no letter wording. Have the clinic's adviser
+                    approve each template before real use. A change is a new
+                    template version.</span
+                >
+            </section>
         </div>
 
         <!-- Templates (Director, HR Manager) -->
