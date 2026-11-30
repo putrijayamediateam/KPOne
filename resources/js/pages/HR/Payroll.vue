@@ -199,7 +199,7 @@ const {
                     <article
                         v-for="person in payroll.profiles.people"
                         :key="person.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         :aria-labelledby="`person-${person.id}`"
                         data-test="pay-person"
                     >
@@ -501,7 +501,7 @@ const {
                     <article
                         v-for="t in payroll.tables.tables"
                         :key="t.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         :aria-labelledby="`table-${t.id}`"
                         data-test="statutory-table"
                     >
@@ -534,7 +534,9 @@ const {
                             Source: {{ t.sourceNote }}
                         </p>
                         <div class="overflow-x-auto rounded-lg border">
-                            <table class="w-full min-w-[28rem] text-sm">
+                            <table
+                                class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
+                            >
                                 <thead class="bg-muted/50 text-left">
                                     <tr>
                                         <th
@@ -680,7 +682,7 @@ const {
                     <article
                         v-for="m in payroll.tables.mtdSchedules"
                         :key="m.id"
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         :aria-labelledby="`mtd-${m.id}`"
                         data-test="mtd-schedule"
                     >
@@ -725,7 +727,9 @@ const {
                             </div>
                         </dl>
                         <div class="overflow-x-auto rounded-lg border">
-                            <table class="w-full min-w-[36rem] text-sm">
+                            <table
+                                class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
+                            >
                                 <caption class="sr-only">
                                     Chargeable income bands for
                                     {{
@@ -879,7 +883,7 @@ const {
                         />
                         <ul
                             v-else
-                            class="flex flex-col divide-y rounded-xl border bg-card"
+                            class="flex flex-col divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <li
                                 v-for="g in payroll.settings.groups"
@@ -954,7 +958,7 @@ const {
                         </div>
                         <ul
                             v-if="payroll.settings.itemTypes.length"
-                            class="flex flex-col divide-y rounded-xl border bg-card"
+                            class="flex flex-col divide-y rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <li
                                 v-for="t in payroll.settings.itemTypes"
@@ -993,7 +997,7 @@ const {
                     </div>
 
                     <form
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         aria-labelledby="line-types-title"
                         data-test="line-types"
                         @submit.prevent="saveLineTypes"
@@ -1089,7 +1093,7 @@ const {
                     </form>
 
                     <form
-                        class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                        class="flex flex-col gap-3 rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         aria-labelledby="rates-title"
                         data-test="rate-settings"
                         @submit.prevent="saveRates"
