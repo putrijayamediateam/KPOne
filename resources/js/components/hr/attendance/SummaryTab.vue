@@ -157,16 +157,12 @@ const { visit, branchOptions, periods } = useSummaryTab(props);
                                     </p>
                                 </td>
                                 <td class="text-right tabular-nums">
-                                    {{ r.late }}
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ r.leftEarly }} left early
-                                    </p>
+                                    {{ r.late }} late
+                                    <p>{{ r.leftEarly }} left early</p>
                                 </td>
                                 <td class="text-right tabular-nums">
-                                    {{ r.noClockIn }}
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ r.noClockOut }} no clock-out
-                                    </p>
+                                    {{ r.noClockIn }} no clock-in
+                                    <p>{{ r.noClockOut }} no clock-out</p>
                                 </td>
                                 <td class="text-right tabular-nums">
                                     {{ r.overtime }}
@@ -185,14 +181,12 @@ const { visit, branchOptions, periods } = useSummaryTab(props);
                                     </p>
                                 </td>
                                 <td class="text-right tabular-nums">
-                                    {{ data.total.late }}
-                                    <p class="text-xs text-muted-foreground">
-                                        {{ data.total.leftEarly }} left early
-                                    </p>
+                                    {{ data.total.late }} late
+                                    <p>{{ data.total.leftEarly }} left early</p>
                                 </td>
                                 <td class="text-right tabular-nums">
-                                    {{ data.total.noClockIn }}
-                                    <p class="text-xs text-muted-foreground">
+                                    {{ data.total.noClockIn }} no clock-in
+                                    <p>
                                         {{ data.total.noClockOut }} no clock-out
                                     </p>
                                 </td>

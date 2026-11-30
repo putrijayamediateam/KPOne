@@ -614,15 +614,16 @@ const isPlannerMonth = computed(
                         :columns="8"
                         :empty="planner.rows.length === 0"
                         empty-message="No shifts yet. Use Add shift to plan the week."
-                        min-width="720px"
+                        min-width="620px"
                     >
                         <template #head>
                             <tr>
-                                <th scope="col" class="w-40">Staff</th>
+                                <th scope="col" class="w-36">Staff</th>
                                 <th
                                     v-for="day in planner.days"
                                     :key="day.date"
                                     scope="col"
+                                    class="!px-2"
                                 >
                                     {{ day.label }}
                                 </th>
@@ -645,7 +646,7 @@ const isPlannerMonth = computed(
                                 <td
                                     v-for="day in planner.days"
                                     :key="day.date"
-                                    class="align-top"
+                                    class="!px-2 align-top"
                                 >
                                     <div class="flex flex-col gap-1">
                                         <Badge
