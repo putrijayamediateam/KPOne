@@ -19,6 +19,7 @@ test('TRI-1c: the zone chip words and dot colours are the same on the board, the
             source,
             /red: 'Red zone', yellow: 'Yellow zone', green: 'Green zone'/,
         );
+
         if (source !== consultation) {
             assert.match(source, /'Triaged'/);
         }
