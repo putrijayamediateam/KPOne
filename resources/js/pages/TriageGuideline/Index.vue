@@ -434,6 +434,11 @@ const firstError = (prefix: string) =>
                         <section
                             v-if="section.detail || section.empty"
                             class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
+                            :class="
+                                section.id === 'draft'
+                                    ? 'max-xl:order-first'
+                                    : ''
+                            "
                             :aria-labelledby="`heading-${section.id}`"
                         >
                             <h2
@@ -798,7 +803,7 @@ const firstError = (prefix: string) =>
                                         />
                                         <Button
                                             type="submit"
-                                            class="h-11 lg:h-9"
+                                            class="h-auto min-h-11 py-2 text-left whitespace-normal lg:min-h-9"
                                             :disabled="
                                                 approval.processing ||
                                                 !approval.matches_signed_copy
