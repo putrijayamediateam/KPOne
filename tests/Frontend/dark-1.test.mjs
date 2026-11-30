@@ -110,7 +110,7 @@ test('DARK-1 S1-008: visit queue card and icon use shared semantic tokens in bot
         (node) =>
             node.tag === 'section' && directive(node, 'if') === 'visit.queue',
     );
-    includes(classes(queue), 'border-success/25 bg-success-wash');
+    includes(classes(queue), 'border bg-card');
     const icon = elements(queue).find((node) => node.tag === 'ListOrdered');
-    includes(classes(icon), 'text-success');
+    includes(classes(icon), 'text-muted-foreground');
 });

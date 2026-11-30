@@ -223,12 +223,10 @@ onBeforeUnmount(() => {
         ><meta name="referrer" content="no-referrer"
     /></Head>
     <main
-        class="mx-auto grid min-h-svh max-w-xl grid-cols-1 place-items-center px-4 py-8"
+        class="mx-auto grid min-h-svh w-full max-w-[420px] grid-cols-1 content-center px-4 py-6"
         lang="ms"
     >
-        <section
-            class="w-full min-w-0 space-y-6 rounded-[14px] border bg-card p-6 shadow-card sm:p-9"
-        >
+        <section class="flex w-full min-w-0 flex-col gap-3">
             <p
                 class="sr-only"
                 role="status"
@@ -238,7 +236,7 @@ onBeforeUnmount(() => {
             >
                 {{ announced }}
             </p>
-            <header class="flex items-center gap-3">
+            <header class="flex items-center gap-2.5 px-1 py-1">
                 <img
                     src="/kp-mark.png"
                     alt="Klinik Putrijaya"
@@ -259,7 +257,23 @@ onBeforeUnmount(() => {
                     </p>
                 </div>
             </header>
-            <div class="space-y-4 text-center">
+            <div
+                v-if="called"
+                class="flex items-center gap-3 rounded-[14px] border border-success/25 bg-success-wash p-4 text-success"
+                role="alert"
+            >
+                <BellRing class="size-7 shrink-0 animate-pulse" />
+                <p class="font-semibold">
+                    {{
+                        medicineOnly
+                            ? 'Giliran anda! Sila ke kaunter farmasi.'
+                            : 'Giliran anda! Sila masuk ke bilik doktor.'
+                    }}
+                </p>
+            </div>
+            <div
+                class="space-y-3 rounded-[14px] border bg-card px-[18px] py-[22px] text-center shadow-card"
+            >
                 <div
                     class="mx-auto grid size-16 place-items-center rounded-full"
                     :class="
@@ -309,7 +323,7 @@ onBeforeUnmount(() => {
             </div>
             <div
                 v-if="status.ahead !== null"
-                class="rounded-[14px] bg-card-quiet p-4 text-center"
+                class="rounded-[14px] border bg-card px-4 py-3.5 text-center shadow-card"
             >
                 <p class="text-sm text-muted-foreground">
                     <template v-if="status.ahead > 0"
@@ -332,20 +346,6 @@ onBeforeUnmount(() => {
                         >Anggaran berdasarkan purata terkini, bukan
                         jaminan.</span
                     >
-                </p>
-            </div>
-            <div
-                v-if="called"
-                class="flex items-center gap-3 rounded-2xl bg-emerald-600 p-4 text-white"
-                role="alert"
-            >
-                <BellRing class="size-7 shrink-0 animate-pulse" />
-                <p class="font-semibold">
-                    {{
-                        medicineOnly
-                            ? 'Giliran anda! Sila ke kaunter farmasi.'
-                            : 'Giliran anda! Sila masuk ke bilik doktor.'
-                    }}
                 </p>
             </div>
             <ol
@@ -395,7 +395,7 @@ onBeforeUnmount(() => {
             <button
                 v-if="!terminal"
                 type="button"
-                class="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border font-semibold"
+                class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-muted font-semibold"
                 :disabled="refreshing"
                 @click="refresh"
             >
@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
             </button>
             <section
                 v-if="status.branches.length > 1"
-                class="space-y-2"
+                class="space-y-2 rounded-[14px] border bg-card px-3.5 pt-3.5 pb-2 shadow-card"
                 aria-label="Cawangan lain"
             >
                 <h2 class="text-sm font-semibold">Cawangan Klinik Putrijaya</h2>

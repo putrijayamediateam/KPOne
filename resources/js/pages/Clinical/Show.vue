@@ -9,7 +9,6 @@ import {
     Plus,
     PauseCircle,
     PlayCircle,
-    UserRound,
     Trash2,
 } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
@@ -75,10 +74,26 @@ const panelNote = computed(() => props.clinical.visit.panelNote);
 const consultationCompleted = computed(
     () => props.clinical.treatmentPlan.checkout !== null,
 );
+const clinical_initials = (name: string) =>
+    name
+        .replace(/^dr\.?\s+/i, '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0]?.toUpperCase() ?? '')
+        .join('');
 const canViewPatient = computed(() =>
     page.props.auth.permissions.includes('patients.view.organisation'),
 );
-const workspaceTab = ref<'treatment' | 'history'>('treatment');
+const hasDocuments = computed(() => {
+    const permissions = page.props.auth.permissions;
+
+    return [
+        'medical_certificates.view.own',
+        'referrals.view.own',
+        'attendance_documents.view.own',
+    ].some((permission) => permissions.includes(permission));
+});
 // CL3: the demo's "Past visits" card, from the history summaries this page already receives (no new data).
 const pastVisits = computed(() => props.clinical.history.slice(0, 3));
 // BP trend: the blood pressures of the last three earlier consultations, newest first.
@@ -86,13 +101,15 @@ const bpTrend = computed(() =>
     props.clinical.history.filter((visit) => visit.bloodPressure).slice(0, 3),
 );
 const openPreviousConsultations = () => {
-    workspaceTab.value = 'history';
     void nextTick(() =>
         document
-            .getElementById('consultation-treatment')
+            .getElementById('consultation-history')
             ?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
     );
 };
+const patientInitials = computed(() =>
+    clinical_initials(props.clinical.patient.name),
+);
 const patientAge = computed(() => {
     const value = props.clinical.patient.dateOfBirth;
 
@@ -739,11 +756,27 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         <header
             class="flex flex-wrap items-center justify-between gap-3 px-1 py-1"
         >
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <BackLink href="/queue" label="My queue" />
-                <span class="rounded-md border bg-card px-2 py-1 text-xs">{{
+                <p
+                    class="w-full text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
+                    data-testid="consultation-page-title"
+                >
+                    Consultation
+                </p>
+                <span class="rounded-full bg-muted px-2.5 py-1 text-xs">{{
                     clinical.encounter.attendingClinician
                 }}</span>
+                <span
+                    v-if="
+                        clinical.queue.calledAt &&
+                        !clinical.hold.isHeld &&
+                        !consultationCompleted
+                    "
+                    class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+                    data-testid="consultation-serving-chip"
+                    >Serving · {{ clinical.hold.activeMinutes }} min</span
+                >
                 <span class="text-[11px] text-muted-foreground"
                     >{{ clinical.visit.visitNumber }} ·
                     {{
@@ -779,66 +812,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
             <div
                 class="flex flex-wrap items-center justify-end gap-2 text-right text-xs text-muted-foreground max-sm:justify-start max-sm:text-left"
             >
-                <Button
-                    v-if="
-                        page.props.auth.permissions.includes(
-                            'medical_certificates.view.own',
-                        )
-                    "
-                    variant="outline"
-                    size="sm"
-                    as-child
-                >
-                    <a
-                        :href="`/visits/${clinical.visit.visitNumber}/medical-certificates`"
-                        target="_blank"
-                        rel="noopener"
-                        >Medical certificates<ExternalLink
-                            class="size-3.5"
-                            aria-hidden="true"
-                        /><span class="sr-only">(opens in a new tab)</span></a
-                    ></Button
-                >
-                <Button
-                    v-if="
-                        page.props.auth.permissions.includes(
-                            'referrals.view.own',
-                        )
-                    "
-                    variant="outline"
-                    size="sm"
-                    as-child
-                >
-                    <a
-                        :href="`/visits/${clinical.visit.visitNumber}/referrals`"
-                        target="_blank"
-                        rel="noopener"
-                        >Referral letters<ExternalLink
-                            class="size-3.5"
-                            aria-hidden="true"
-                        /><span class="sr-only">(opens in a new tab)</span></a
-                    ></Button
-                >
-                <Button
-                    v-if="
-                        page.props.auth.permissions.includes(
-                            'attendance_documents.view.own',
-                        )
-                    "
-                    variant="outline"
-                    size="sm"
-                    as-child
-                >
-                    <a
-                        :href="`/visits/${clinical.visit.visitNumber}/attendance`"
-                        target="_blank"
-                        rel="noopener"
-                        >Attendance confirmation<ExternalLink
-                            class="size-3.5"
-                            aria-hidden="true"
-                        /><span class="sr-only">(opens in a new tab)</span></a
-                    ></Button
-                >
                 <!-- BIL-37 (Daniel): the doctor's read-only bill, same tab, so no external-link icon. -->
                 <Button
                     v-if="billViewUrl"
@@ -869,6 +842,26 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     "
                 />
                 <Button
+                    v-if="clinical.hold.canHold"
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    :disabled="holdProcessing || callNextProcessing"
+                    @click="requestHold"
+                >
+                    <PauseCircle class="size-4" /> On Hold
+                </Button>
+                <Button
+                    v-if="clinical.hold.canResume"
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    :disabled="holdProcessing || callNextProcessing"
+                    @click="changeHoldState('resume')"
+                >
+                    <PlayCircle class="size-4" /> Resume Consultation
+                </Button>
+                <Button
                     v-if="clinical.queue.canRecall"
                     type="button"
                     size="sm"
@@ -879,6 +872,18 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                 >
                     <Megaphone class="size-4" /> Call again
                 </Button>
+                <Button
+                    v-if="
+                        clinical.treatmentPlan.canCompleteConsultation &&
+                        !consultationCompleted
+                    "
+                    type="button"
+                    size="sm"
+                    class="h-11 lg:h-9"
+                    data-testid="header-complete-consultation"
+                    @click="requestComplete"
+                    >Complete consultation</Button
+                >
                 <div
                     v-if="
                         clinical.queue.canRecall &&
@@ -942,26 +947,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     compact
                     :subject="clinical.patient.name"
                 />
-                <Button
-                    v-if="clinical.hold.canHold"
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    :disabled="holdProcessing || callNextProcessing"
-                    @click="requestHold"
-                >
-                    <PauseCircle class="size-4" /> On Hold
-                </Button>
-                <Button
-                    v-if="clinical.hold.canResume"
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    :disabled="holdProcessing || callNextProcessing"
-                    @click="changeHoldState('resume')"
-                >
-                    <PlayCircle class="size-4" /> Resume Consultation
-                </Button>
                 <div
                     class="flex shrink-0 items-center gap-2"
                     data-testid="consultation-focus-controls"
@@ -997,7 +982,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
         </header>
         <!-- Panel notes are read-only in the consultation. -->
         <div
-            class="grid min-h-0 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] xl:grid-cols-[300px_minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-4"
+            class="grid min-h-0 gap-5 lg:grid-cols-[minmax(0,55fr)_minmax(0,45fr)] xl:grid-cols-[300px_minmax(0,1fr)_290px] xl:items-start xl:gap-4"
         >
             <div
                 class="min-w-0 space-y-3 xl:contents"
@@ -1007,104 +992,108 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     class="min-w-0 space-y-3"
                     data-testid="consultation-patient-column"
                 >
-                    <section class="overflow-hidden rounded-lg border bg-card">
+                    <section
+                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+                    >
                         <div
-                            class="grid"
+                            class="space-y-3 bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc] p-5 text-white"
                             data-testid="consultation-patient-grid"
                         >
-                            <div
-                                class="flex min-w-0 flex-wrap items-start gap-3 p-4"
-                            >
+                            <div class="flex min-w-0 items-center gap-3">
                                 <div
-                                    class="rounded-lg bg-muted p-2 text-muted-foreground"
+                                    aria-hidden="true"
+                                    class="grid size-[50px] shrink-0 place-items-center rounded-[14px] bg-white/20 text-lg font-bold"
                                 >
-                                    <UserRound class="size-5" />
+                                    {{ patientInitials }}
                                 </div>
-                                <div class="min-w-0 flex-1 space-y-1">
+                                <div class="min-w-0 flex-1">
                                     <h1
-                                        class="truncate text-[14px] font-semibold xl:text-base xl:break-words xl:whitespace-normal"
+                                        class="text-xl leading-tight font-semibold break-words"
                                         :title="clinical.patient.name"
                                     >
                                         {{ clinical.patient.name }}
                                     </h1>
-                                    <p class="text-xs text-muted-foreground">
+                                    <p class="text-[13px] opacity-90">
+                                        {{ clinical.patient.patientNumber }} ·
                                         {{ patientAge }} ·
                                         {{ clinical.patient.sex }}
                                     </p>
-                                    <p
-                                        class="font-mono text-xs text-muted-foreground"
-                                    >
-                                        {{ clinical.patient.patientNumber }}
-                                    </p>
-                                    <span
-                                        v-if="
-                                            clinical.visit.priority === 'urgent'
-                                        "
-                                        class="inline-flex rounded-md border border-destructive/25 bg-destructive/10 px-2 py-1 text-xs font-medium text-destructive"
-                                        >Urgent</span
-                                    >
-                                    <!-- TRI-1c: the triage zone (the word always shown, never colour alone). -->
-                                    <span
-                                        v-if="clinical.visit.triage?.triaged"
-                                        class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium"
+                                </div>
+                            </div>
+                            <div
+                                class="flex flex-wrap items-center gap-1.5 text-xs font-semibold"
+                            >
+                                <span
+                                    class="rounded-full bg-white/20 px-2.5 py-0.5"
+                                    >{{
+                                        clinical.visit.paymentMethodLabel
+                                    }}</span
+                                >
+                                <span
+                                    v-if="clinical.visit.priority === 'urgent'"
+                                    class="rounded-full bg-white px-2.5 py-0.5 text-destructive"
+                                    >Urgent</span
+                                >
+                                <!-- TRI-1c: the triage zone (the word always shown, never colour alone); hidden when there is no zone. -->
+                                <span
+                                    v-if="clinical.visit.triage?.zone"
+                                    class="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5"
+                                    :class="
+                                        clinical.visit.triage.zone === 'red'
+                                            ? 'text-destructive'
+                                            : clinical.visit.triage.zone ===
+                                                'yellow'
+                                              ? 'text-warning-strong'
+                                              : 'text-success'
+                                    "
+                                    data-testid="consultation-triage-zone"
+                                    ><span
+                                        aria-hidden="true"
+                                        class="size-2 shrink-0 rounded-full"
                                         :class="
-                                            clinical.visit.triage.zone === 'red'
-                                                ? 'text-destructive'
-                                                : clinical.visit.triage.zone ===
-                                                    'yellow'
-                                                  ? 'text-warning-strong'
-                                                  : 'text-foreground'
+                                            {
+                                                red: 'bg-destructive',
+                                                yellow: 'bg-warning',
+                                                green: 'bg-success',
+                                            }[clinical.visit.triage.zone]
                                         "
-                                        data-testid="consultation-triage-zone"
-                                        ><span
-                                            v-if="clinical.visit.triage.zone"
-                                            aria-hidden="true"
-                                            class="size-2 shrink-0 rounded-full"
-                                            :class="
-                                                {
-                                                    red: 'bg-destructive',
-                                                    yellow: 'bg-warning',
-                                                    green: 'bg-success',
-                                                }[clinical.visit.triage.zone]
-                                            "
-                                        />{{
-                                            clinical.visit.triage.zone
-                                                ? {
-                                                      red: 'Red zone',
-                                                      yellow: 'Yellow zone',
-                                                      green: 'Green zone',
-                                                  }[clinical.visit.triage.zone]
-                                                : 'Triaged'
-                                        }}</span
-                                    >
+                                    />{{
+                                        {
+                                            red: 'Red zone',
+                                            yellow: 'Yellow zone',
+                                            green: 'Green zone',
+                                        }[clinical.visit.triage.zone]
+                                    }}</span
+                                >
+                            </div>
+                            <div
+                                class="flex flex-wrap items-center justify-between gap-2 text-xs"
+                            >
+                                <span
+                                    >Queue No:
+                                    {{ clinical.queue.queueNumber }}</span
+                                >
+                                <span class="flex flex-wrap items-center gap-2">
                                     <!-- TRI-1e: the own doctor reads the whole triage record (view only, audited). -->
                                     <Link
                                         v-if="clinical.visit.triageViewUrl"
                                         :href="clinical.visit.triageViewUrl"
-                                        class="inline-flex min-h-11 items-center px-1 text-xs font-medium text-brand-strong underline underline-offset-4 lg:min-h-0"
+                                        class="inline-flex min-h-11 items-center px-1 font-medium text-white underline underline-offset-4 lg:min-h-0"
                                         data-testid="consultation-view-triage"
                                         >View triage</Link
                                     >
-                                </div>
-                                <div
-                                    class="flex shrink-0 flex-col items-end gap-2 text-right text-xs text-muted-foreground xl:w-full xl:flex-row xl:items-center xl:justify-between"
-                                >
                                     <Button
                                         v-if="canViewPatient"
-                                        variant="outline"
+                                        variant="secondary"
                                         as-child
-                                        class="h-11 text-foreground lg:h-9"
+                                        class="h-11 lg:h-9"
                                     >
                                         <Link
                                             :href="`/patients/${encodeURIComponent(clinical.patient.patientNumber)}`"
                                             >View profile</Link
                                         >
                                     </Button>
-                                    <span
-                                        >Queue No:
-                                        {{ clinical.queue.queueNumber }}</span
-                                    >
-                                </div>
+                                </span>
                             </div>
                         </div>
                         <div class="border-t">
@@ -1938,62 +1927,119 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             </p>
                         </section>
                     </form>
+                    <div data-testid="consultation-treatment-pane">
+                        <TreatmentPlanPanel
+                            ref="treatmentPlanPanelRef"
+                            @request-complete="requestComplete"
+                            :visit-number="clinical.visit.visitNumber"
+                            :branch-id="clinical.branch.id"
+                            :plan="clinical.treatmentPlan"
+                            :visit-version="clinical.visit.lockVersion"
+                            :queue-version="clinical.queue.lockVersion"
+                            :encounter-version="clinical.encounter.lockVersion"
+                            :allergies="clinical.allergies"
+                        />
+                    </div>
                 </div>
             </div>
             <aside
-                id="consultation-treatment"
+                id="consultation-history"
                 data-testid="consultation-right"
                 class="min-w-0 space-y-3 lg:sticky lg:top-3 lg:self-start"
             >
-                <nav
-                    aria-label="Consultation panels"
-                    class="flex gap-2 rounded-md border bg-card p-1"
+                <section
+                    class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    data-testid="consultation-my-queue"
                 >
-                    <Button
-                        type="button"
-                        size="sm"
-                        :variant="
-                            workspaceTab === 'treatment' ? 'secondary' : 'ghost'
-                        "
-                        :aria-pressed="workspaceTab === 'treatment'"
-                        class="h-11 lg:h-9"
-                        @click="workspaceTab = 'treatment'"
+                    <h2
+                        class="text-xs font-semibold tracking-wide text-muted-foreground"
                     >
-                        Treatment plan
+                        MY QUEUE
+                    </h2>
+                    <Button as-child variant="outline" class="w-full">
+                        <Link href="/queue">Open my queue</Link>
                     </Button>
-                    <Button
-                        type="button"
-                        size="sm"
-                        :variant="
-                            workspaceTab === 'history' ? 'secondary' : 'ghost'
-                        "
-                        :aria-pressed="workspaceTab === 'history'"
-                        class="h-11 lg:h-9"
-                        @click="workspaceTab = 'history'"
-                    >
-                        Patient history
-                    </Button>
-                </nav>
-                <div
-                    v-show="workspaceTab === 'treatment'"
-                    data-testid="consultation-treatment-pane"
+                </section>
+                <section
+                    v-if="hasDocuments"
+                    class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    data-testid="consultation-documents"
                 >
-                    <TreatmentPlanPanel
-                        ref="treatmentPlanPanelRef"
-                        @request-complete="requestComplete"
-                        :visit-number="clinical.visit.visitNumber"
-                        :branch-id="clinical.branch.id"
-                        :plan="clinical.treatmentPlan"
-                        :visit-version="clinical.visit.lockVersion"
-                        :queue-version="clinical.queue.lockVersion"
-                        :encounter-version="clinical.encounter.lockVersion"
-                        :allergies="clinical.allergies"
-                    />
-                </div>
+                    <h2
+                        class="text-xs font-semibold tracking-wide text-muted-foreground"
+                    >
+                        DOCUMENTS
+                    </h2>
+                    <Button
+                        v-if="
+                            page.props.auth.permissions.includes(
+                                'medical_certificates.view.own',
+                            )
+                        "
+                        variant="outline"
+                        as-child
+                        class="w-full justify-start"
+                    >
+                        <a
+                            :href="`/visits/${clinical.visit.visitNumber}/medical-certificates`"
+                            target="_blank"
+                            rel="noopener"
+                            >Medical certificates<ExternalLink
+                                class="size-3.5"
+                                aria-hidden="true"
+                            /><span class="sr-only"
+                                >(opens in a new tab)</span
+                            ></a
+                        ></Button
+                    >
+                    <Button
+                        v-if="
+                            page.props.auth.permissions.includes(
+                                'referrals.view.own',
+                            )
+                        "
+                        variant="outline"
+                        as-child
+                        class="w-full justify-start"
+                    >
+                        <a
+                            :href="`/visits/${clinical.visit.visitNumber}/referrals`"
+                            target="_blank"
+                            rel="noopener"
+                            >Referral letters<ExternalLink
+                                class="size-3.5"
+                                aria-hidden="true"
+                            /><span class="sr-only"
+                                >(opens in a new tab)</span
+                            ></a
+                        ></Button
+                    >
+                    <Button
+                        v-if="
+                            page.props.auth.permissions.includes(
+                                'attendance_documents.view.own',
+                            )
+                        "
+                        variant="outline"
+                        as-child
+                        class="w-full justify-start"
+                    >
+                        <a
+                            :href="`/visits/${clinical.visit.visitNumber}/attendance`"
+                            target="_blank"
+                            rel="noopener"
+                            >Attendance confirmation<ExternalLink
+                                class="size-3.5"
+                                aria-hidden="true"
+                            /><span class="sr-only"
+                                >(opens in a new tab)</span
+                            ></a
+                        ></Button
+                    >
+                </section>
                 <div
-                    v-show="workspaceTab === 'history'"
                     data-testid="consultation-history-pane"
-                    class="min-h-0 rounded-lg border bg-card p-4 lg:h-[calc(100dvh-12rem)] lg:[&>div]:h-full"
+                    class="min-h-0 rounded-[14px] border bg-card p-4 shadow-card lg:h-[calc(100dvh-12rem)] lg:[&>div]:h-full"
                 >
                     <ClinicalHistoryPanel
                         :history="clinical.history"
