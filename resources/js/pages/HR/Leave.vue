@@ -888,7 +888,7 @@ const {
                                 v-for="day in calendar.days"
                                 :key="day.date"
                                 scope="col"
-                                class="px-0 py-1 text-center text-[11px] font-medium"
+                                class="px-0 py-1 text-center text-xs font-medium"
                                 :class="[
                                     day.holiday ? 'bg-muted' : '',
                                     !day.working ? 'text-muted-foreground' : '',
@@ -1117,7 +1117,7 @@ const {
                             >
                             <Button
                                 size="sm"
-                                variant="ghost"
+                                variant="outline"
                                 class="min-h-11 sm:min-h-8"
                                 @click="archiveType(t)"
                                 >{{
@@ -1233,7 +1233,7 @@ const {
                             >Carry forward from {{ leave.year }}</Button
                         >
                         <Button
-                            variant="ghost"
+                            variant="outline"
                             class="min-h-11 sm:min-h-9"
                             @click="openYear('expire')"
                             >Expire carried days</Button
@@ -1344,6 +1344,7 @@ const {
                 </fieldset>
                 <InputError :message="errors.weekdays" />
                 <Button
+                    variant="outline"
                     class="mt-3 min-h-11 sm:min-h-9"
                     @click="saveWorkingDays"
                     >Save working days</Button
@@ -1384,7 +1385,7 @@ const {
                         >
                         <Button
                             size="sm"
-                            variant="ghost"
+                            variant="outline"
                             class="min-h-11 sm:min-h-8"
                             :aria-label="`Remove ${h.name}, ${h.label}`"
                             @click="removeHoliday(h.id)"
@@ -1527,6 +1528,7 @@ const {
                     <div class="flex items-end">
                         <Button
                             type="submit"
+                            variant="outline"
                             class="min-h-11 w-full sm:min-h-9 sm:w-fit"
                             :disabled="entryForm.processing"
                             >Send for a check</Button
