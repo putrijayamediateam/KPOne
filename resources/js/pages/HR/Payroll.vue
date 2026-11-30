@@ -533,7 +533,62 @@ const {
                         <p class="text-sm break-words">
                             Source: {{ t.sourceNote }}
                         </p>
-                        <div class="overflow-x-auto rounded-lg border">
+                        <ul
+                            class="flex flex-col gap-2 sm:hidden"
+                            aria-label="Bands"
+                        >
+                            <li
+                                v-for="(r, i) in t.rows"
+                                :key="i"
+                                class="rounded-[18px] bg-muted/40 p-3 text-sm"
+                            >
+                                <dl class="flex flex-col gap-1">
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Wages from
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.from }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            To
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.to ?? 'and above' }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Employee
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.employee }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Employer
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.employer }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </li>
+                        </ul>
+                        <div
+                            class="hidden overflow-x-auto rounded-lg border sm:block"
+                        >
                             <table
                                 class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
                             >
@@ -726,7 +781,72 @@ const {
                                 <dd class="tabular-nums">{{ r.amount }}</dd>
                             </div>
                         </dl>
-                        <div class="overflow-x-auto rounded-lg border">
+                        <ul
+                            class="flex flex-col gap-2 sm:hidden"
+                            aria-label="Bands"
+                        >
+                            <li
+                                v-for="(r, i) in m.rows"
+                                :key="i"
+                                class="rounded-[18px] bg-muted/40 p-3 text-sm"
+                            >
+                                <dl class="flex flex-col gap-1">
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            From (M)
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.from }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            To
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.to ?? 'and above' }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Rate (R)
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.rate }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Tax on M, categories 1 and 3
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.baseCat13 }}
+                                        </dd>
+                                    </div>
+                                    <div
+                                        class="flex items-baseline justify-between gap-3"
+                                    >
+                                        <dt class="text-muted-foreground">
+                                            Tax on M, category 2
+                                        </dt>
+                                        <dd class="text-right tabular-nums">
+                                            {{ r.baseCat2 }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </li>
+                        </ul>
+                        <div
+                            class="hidden overflow-x-auto rounded-lg border sm:block"
+                        >
                             <table
                                 class="w-full text-[13px] [&_td]:px-2 [&_th]:px-2"
                             >
