@@ -6,6 +6,8 @@ import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
 import DirectorDashboard from '@/components/spaces/DirectorDashboard.vue';
 import type { DirectorHome } from '@/components/spaces/DirectorDashboard.vue';
+import DoctorCards from '@/components/spaces/DoctorCards.vue';
+import type { DoctorHome } from '@/components/spaces/DoctorCards.vue';
 import MeHome from '@/components/spaces/MeHome.vue';
 import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
@@ -66,6 +68,7 @@ const props = defineProps<{
     } | null;
     directorHome: DirectorHome | null;
     supervisorHome: SupervisorHome | null;
+    doctorHome: DoctorHome | null;
     hrHome: {
         branchName: string;
         roster: {
@@ -516,6 +519,7 @@ const { notice: liveNotice } = useLiveRefresh([
     'hrHome',
     'directorHome',
     'supervisorHome',
+    'doctorHome',
     'totalsHome',
     'billsHome',
     'desk',
@@ -650,6 +654,12 @@ const greetingText = computed(() =>
                     :branch-today="branchToday"
                     :branch-watch="branchWatch"
                     :branch-money="branchMoney"
+                />
+
+                <DoctorCards
+                    v-if="doctorHome"
+                    :home="doctorHome"
+                    :next="next"
                 />
 
                 <NextThings :next="next" />
