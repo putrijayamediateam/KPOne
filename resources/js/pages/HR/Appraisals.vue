@@ -9,7 +9,6 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
 import {
     Sheet,
     SheetContent,
@@ -19,7 +18,6 @@ import {
 } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 
 import { useAppraisalsPage } from '@/composables/hr/useAppraisalsPage';
 import type { AppraisalsPageProps } from '@/composables/hr/useAppraisalsPage';
@@ -52,28 +50,53 @@ const {
 
 <template>
     <Head title="Appraisals" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
+    <header
+        class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 text-[14px] leading-[1.45] backdrop-blur max-sm:px-4"
+        data-test="hr-appraisals"
+    >
+        <div class="text-[13px] text-muted-foreground">HR</div>
+        <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+        <h1 class="text-[13px] font-semibold">Appraisals</h1>
+        <div v-if="tabs.length > 1" class="min-w-0">
+            <div
+                role="tablist"
+                aria-label="Appraisal sections"
+                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px]"
+            >
+                <button
+                    v-for="t in tabs"
+                    :key="t.value"
+                    type="button"
+                    role="tab"
+                    :aria-selected="appraisals.tab === t.value"
+                    :class="[
+                        'inline-flex min-h-8 items-center rounded-full px-3 text-[12.5px] max-lg:min-h-11',
+                        appraisals.tab === t.value
+                            ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1)]'
+                            : 'font-medium text-muted-foreground',
+                    ]"
+                    @click="selectTab(t.value)"
+                >
+                    {{ t.label }}
+                </button>
+            </div>
+        </div>
+        <span
+            class="rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-muted-foreground ring-1 ring-foreground/[0.06]"
+            >1 to 5 per criterion · no total · no ranking</span
+        >
+    </header>
+    <div class="flex flex-col gap-4 px-5 pt-4 pb-5 max-sm:px-4">
         <div class="flex flex-col gap-1">
-            <PageHeader
-                eyebrow="Human Capital"
-                title="Appraisals"
-                :description="
+            <p class="text-[12.5px] text-[#86868b]">
+                {{
                     appraisals.canManage
-                        ? 'Enter the clinic\'s criteria, open a cycle for chosen staff, and rate each criterion from 1 to 5. A Director signs each appraisal off. There is no ranking and no total score.'
+                        ? "Enter the clinic's criteria, open a cycle for chosen staff, and rate each criterion from 1 to 5. A Director signs each appraisal off. There is no ranking and no total score."
                         : 'Your appraisals from HR. Read each one and add your own comment.'
-                "
-            />
+                }}
+            </p>
             <SyntheticNote />
         </div>
-
-        <OperationalTabs
-            v-if="tabs.length > 1"
-            :model-value="appraisals.tab"
-            :tabs="tabs"
-            label="Appraisal sections"
-            class="min-w-0 max-lg:[&>button]:h-11 max-sm:[&>button]:px-2.5"
-            @update:model-value="selectTab"
-        />
 
         <ErrorState
             v-if="
@@ -95,7 +118,10 @@ const {
                 title="No appraisals for you yet."
                 description="When HR sends you an appraisal, it appears here."
             />
-            <ul v-else class="flex flex-col divide-y rounded-xl border bg-card">
+            <ul
+                v-else
+                class="flex flex-col divide-y divide-background rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
+            >
                 <li
                     v-for="a in appraisals.mine"
                     :key="a.id"
@@ -141,7 +167,10 @@ const {
             data-test="appraisal-cycles"
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="cycles-title" class="text-base font-semibold">
+                <h2
+                    id="cycles-title"
+                    class="text-[17px] font-semibold tracking-[-0.01em]"
+                >
                     Cycles
                 </h2>
                 <div class="flex flex-wrap items-center gap-2">
@@ -173,7 +202,7 @@ const {
                 class="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start"
             >
                 <ul
-                    class="flex min-w-0 flex-col divide-y rounded-xl border bg-card"
+                    class="flex min-w-0 flex-col divide-y divide-background rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <li
                         v-for="c in appraisals.cycles"
@@ -236,7 +265,7 @@ const {
                         {{ appraisals.cycle.period }}
                     </h3>
                     <ul
-                        class="flex flex-col divide-y rounded-xl border bg-card"
+                        class="flex flex-col divide-y divide-background rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
                     >
                         <li
                             v-for="p in appraisals.cycle.people"
@@ -301,7 +330,10 @@ const {
             data-test="appraisal-criteria"
         >
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="criteria-title" class="text-base font-semibold">
+                <h2
+                    id="criteria-title"
+                    class="text-[17px] font-semibold tracking-[-0.01em]"
+                >
                     Criteria<template v-if="appraisals.criteria">
                         · version {{ appraisals.criteria.version }}</template
                     >
@@ -331,7 +363,7 @@ const {
                 />
                 <ol
                     v-else
-                    class="flex list-decimal flex-col gap-2 rounded-xl border bg-card py-3 pr-4 pl-9"
+                    class="flex list-decimal flex-col gap-2 rounded-[26px] bg-card py-4 pr-5 pl-10 shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <li v-for="(c, i) in appraisals.criteria.items" :key="i">
                         <p class="font-medium">{{ c.title }}</p>
@@ -346,7 +378,7 @@ const {
             </template>
             <form
                 v-else
-                class="flex flex-col gap-3 rounded-xl border bg-card p-4"
+                class="flex flex-col gap-3 rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]"
                 data-test="criteria-form"
                 @submit.prevent="saveCriteria"
             >

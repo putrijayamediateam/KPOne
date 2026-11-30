@@ -68,7 +68,7 @@ test('Classic Referrals keeps every wording string on this clinical document scr
         'Referral letters',
         'Own referrals only',
         'New referral',
-        'DRAFT EN/BM wording awaits doctor approval.',
+        'Doctor-approved EN/BM wording.',
         'Pre-signature evidence only; wet-sign paper and retain a signed duplicate. No charge.',
         'Each referral has its own chain; voiding closes that chain.',
         'First issue requires Serving, not held, before clinical checkout.',

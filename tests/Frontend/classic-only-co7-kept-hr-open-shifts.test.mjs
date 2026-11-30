@@ -29,7 +29,7 @@ test('Classic Open shifts takes its requests from useOpenShiftsPage', () => {
 test('Classic Open shifts renders its own markup and no V2 part', () => {
     assert.match(
         classic,
-        /<PageHeader\s+eyebrow="Human Capital"\s+title="Open shifts"/,
+        /<h1 class="text-\[13px\] font-semibold">Open shifts<\/h1>/,
     );
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });

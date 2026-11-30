@@ -429,9 +429,10 @@ const turnPage = (value: number) =>
 
         <form
             v-if="tab === 'propose' && canPropose"
-            class="grid max-w-2xl gap-4"
+            class="grid max-w-2xl gap-4 rounded-[22px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
             @submit.prevent="propose"
         >
+            <h2 class="text-base font-semibold">Propose a Panel price</h2>
             <div class="grid gap-1 text-sm">
                 <span id="pc-panel-label">Panel *</span>
                 <OperationalSelect
@@ -519,7 +520,7 @@ const turnPage = (value: number) =>
                     v-model="form.price"
                     inputmode="decimal"
                     autocomplete="off"
-                    class="h-11 w-full rounded-md border bg-background px-3 text-sm tabular-nums lg:h-9"
+                    class="h-11 w-full rounded-md border bg-field-fill px-3 text-sm tabular-nums"
                     :aria-invalid="errors.amount_sen ? 'true' : undefined"
                 />
                 <span
@@ -558,7 +559,7 @@ const turnPage = (value: number) =>
                     v-model="form.reference"
                     maxlength="120"
                     autocomplete="off"
-                    class="h-11 w-full rounded-md border bg-background px-3 text-sm lg:h-9"
+                    class="h-11 w-full rounded-md border bg-field-fill px-3 text-sm"
                     :aria-invalid="
                         errors.agreement_reference ? 'true' : undefined
                     "
@@ -597,7 +598,7 @@ const turnPage = (value: number) =>
                     <input
                         v-model="form.time"
                         type="time"
-                        class="h-11 w-full rounded-md border bg-background px-3 text-sm lg:h-9"
+                        class="h-11 w-full rounded-md border bg-field-fill px-3 text-sm"
                     />
                 </label>
             </div>
@@ -637,7 +638,7 @@ const turnPage = (value: number) =>
         <template v-if="tab === 'waiting' || tab === 'decided'">
             <div
                 v-if="tab === 'waiting' && canApprove && selectable.length > 0"
-                class="mb-3 space-y-2 rounded-xl border bg-card p-4 text-sm"
+                class="mb-3 space-y-2 rounded-[22px] bg-card p-4 text-sm shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 data-testid="bulk-approve"
             >
                 <div class="flex flex-wrap items-center justify-between gap-3">
@@ -653,7 +654,8 @@ const turnPage = (value: number) =>
                     </label>
                     <Button
                         type="button"
-                        class="min-h-11"
+                        variant="secondary"
+                        class="min-h-11 rounded-full"
                         :disabled="selectedRows.length === 0 || bulkActing"
                         @click="bulkOpen = true"
                         >Approve selected ({{ selectedRows.length }})</Button
@@ -710,7 +712,7 @@ const turnPage = (value: number) =>
             />
             <ul
                 v-else
-                class="divide-y rounded-xl border bg-card"
+                class="grid gap-3"
                 :aria-label="
                     tab === 'waiting'
                         ? 'Waiting proposals'
@@ -720,7 +722,7 @@ const turnPage = (value: number) =>
                 <li
                     v-for="row in tab === 'waiting' ? waiting : decided"
                     :key="row.id"
-                    class="space-y-2 p-4 text-sm"
+                    class="space-y-2 rounded-[22px] bg-card p-5 text-sm shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
                 >
                     <label
                         v-if="tab === 'waiting' && canApprove && !row.mine"
@@ -741,7 +743,7 @@ const turnPage = (value: number) =>
                         <span class="min-w-0 font-medium wrap-anywhere"
                             >{{ row.panelName }} · {{ row.chargeName }}</span
                         >
-                        <strong class="tabular-nums"
+                        <strong class="text-xl tabular-nums"
                             ><template v-if="row.oldAmountSen !== null"
                                 >{{ myr(row.oldAmountSen) }} → </template
                             >{{ myr(row.newAmountSen) }}</strong
@@ -822,9 +824,7 @@ const turnPage = (value: number) =>
                             <Button
                                 v-if="canApprove && !row.mine"
                                 type="button"
-                                variant="outline"
-                                size="sm"
-                                class="max-sm:min-h-11"
+                                class="min-h-11 rounded-full px-5"
                                 :id="`start-${row.id}-approve`"
                                 @click="begin(row, 'approve')"
                                 >Approve</Button
@@ -832,9 +832,8 @@ const turnPage = (value: number) =>
                             <Button
                                 v-if="canApprove && !row.mine"
                                 type="button"
-                                variant="outline"
-                                size="sm"
-                                class="max-sm:min-h-11"
+                                variant="secondary"
+                                class="min-h-11 rounded-full px-5"
                                 :id="`start-${row.id}-reject`"
                                 @click="begin(row, 'reject')"
                                 >Reject</Button
@@ -842,9 +841,8 @@ const turnPage = (value: number) =>
                             <Button
                                 v-if="row.mine"
                                 type="button"
-                                variant="outline"
-                                size="sm"
-                                class="max-sm:min-h-11"
+                                variant="secondary"
+                                class="min-h-11 rounded-full px-5"
                                 :id="`start-${row.id}-withdraw`"
                                 @click="begin(row, 'withdraw')"
                                 >Withdraw</Button
