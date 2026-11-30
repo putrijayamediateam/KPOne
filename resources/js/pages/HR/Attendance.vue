@@ -833,17 +833,14 @@ const {
                     >
                         <OperationalTable
                             label="Roster against attendance"
-                            :columns="7"
-                            min-width="960px"
+                            :columns="4"
+                            min-width="640px"
                         >
                             <template #head>
                                 <tr>
-                                    <th scope="col">Person</th>
-                                    <th scope="col">Shift</th>
-                                    <th scope="col">In</th>
-                                    <th scope="col">Out</th>
-                                    <th scope="col">Worked</th>
-                                    <th scope="col">Flags</th>
+                                    <th scope="col">Person and shift</th>
+                                    <th scope="col">In and out</th>
+                                    <th scope="col">Worked and flags</th>
                                     <th scope="col">
                                         <span class="sr-only">Actions</span>
                                     </th>
@@ -864,15 +861,23 @@ const {
                                             :tone="weekTone(r.week.level)"
                                             class="mt-1"
                                         />
-                                    </td>
-                                    <td>{{ r.shift?.label ?? 'No shift' }}</td>
-                                    <td class="min-w-64 tabular-nums">
-                                        <div
-                                            class="flex flex-wrap items-center gap-2 xl:flex-nowrap"
+                                        <p
+                                            class="text-xs font-normal text-muted-foreground"
                                         >
-                                            <span>{{
-                                                r.session?.in ?? '–'
-                                            }}</span>
+                                            {{ r.shift?.label ?? 'No shift' }}
+                                        </p>
+                                    </td>
+                                    <td class="tabular-nums">
+                                        <div
+                                            class="flex flex-wrap items-center gap-2"
+                                        >
+                                            <span
+                                                ><span
+                                                    class="text-xs text-muted-foreground"
+                                                    >In</span
+                                                >
+                                                {{ r.session?.in ?? '–' }}</span
+                                            >
                                             <ClockPhotoThumb
                                                 v-if="r.photos?.in"
                                                 :photo="r.photos.in"
@@ -886,14 +891,18 @@ const {
                                         >
                                             {{ r.location.in }}
                                         </p>
-                                    </td>
-                                    <td class="min-w-64 tabular-nums">
                                         <div
-                                            class="flex flex-wrap items-center gap-2 xl:flex-nowrap"
+                                            class="flex flex-wrap items-center gap-2"
                                         >
-                                            <span>{{
-                                                r.session?.out ?? '–'
-                                            }}</span>
+                                            <span
+                                                ><span
+                                                    class="text-xs text-muted-foreground"
+                                                    >Out</span
+                                                >
+                                                {{
+                                                    r.session?.out ?? '–'
+                                                }}</span
+                                            >
                                             <ClockPhotoThumb
                                                 v-if="r.photos?.out"
                                                 :photo="r.photos.out"
@@ -915,11 +924,17 @@ const {
                                             {{ r.undoneLabel }}
                                         </p>
                                     </td>
-                                    <td class="tabular-nums">
-                                        {{ r.worked ?? '–' }}
-                                    </td>
                                     <td>
-                                        <div class="flex flex-wrap gap-1">
+                                        <p class="tabular-nums">
+                                            {{ r.worked ?? '–' }}
+                                        </p>
+                                        <div
+                                            v-if="
+                                                r.flags.length > 0 ||
+                                                r.correctionWaiting
+                                            "
+                                            class="mt-1 flex flex-wrap gap-1"
+                                        >
                                             <StatusBadge
                                                 v-for="f in r.flags"
                                                 :key="f.code"
