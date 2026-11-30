@@ -735,7 +735,7 @@ const attention = computed(() => [
                                     v-for="cell in monthCells(branch)"
                                     :key="cell.label"
                                 >
-                                    <dt class="text-xs text-[#8a8a93]">
+                                    <dt class="text-xs text-muted-foreground">
                                         {{ cell.label }}
                                     </dt>
                                     <dd class="font-medium">{{ cell.text }}</dd>
