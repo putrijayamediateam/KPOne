@@ -1006,6 +1006,7 @@ onBeforeUnmount(() => {
                         :branch-id="live.branch.id"
                         from="queue"
                         :rows="boardRows"
+                        :compact="live.scope === 'own'"
                         :busy-key="busyKey"
                         @call="requestCall"
                         @recall="recall"
