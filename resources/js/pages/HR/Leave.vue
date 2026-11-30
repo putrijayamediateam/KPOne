@@ -1234,7 +1234,7 @@ const {
                         >
                         <Button
                             variant="outline"
-                            class="min-h-11 sm:min-h-9"
+                            class="min-h-11 text-destructive sm:ml-4 sm:min-h-9"
                             @click="openYear('expire')"
                             >Expire carried days</Button
                         >
