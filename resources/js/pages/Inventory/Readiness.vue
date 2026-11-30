@@ -170,6 +170,18 @@ watch(
             title="Pilot readiness"
             :description="`${readiness.branchName} · Check each SKU and sign off openings. Importing opening stock is a separate page. No balance correction or pilot go-live approval.`"
         />
+        <div
+            v-if="readiness.canImportOpening"
+            class="flex flex-wrap gap-2 lg:hidden"
+            data-testid="import-opening-phone"
+        >
+            <ActionLink
+                href="/inventory/opening-import"
+                variant="outline"
+                class="min-h-11"
+                >Import opening stock</ActionLink
+            >
+        </div>
         <p
             v-if="readiness.packConversionsWaiting?.length"
             class="flex flex-wrap items-center gap-2 text-sm"
@@ -258,7 +270,7 @@ watch(
         >
             <div
                 v-if="readiness.canImportOpening"
-                class="flex flex-wrap gap-2 lg:mb-3!"
+                class="flex flex-wrap gap-2 max-lg:hidden lg:mb-3!"
             >
                 <ActionLink
                     href="/inventory/opening-import"
