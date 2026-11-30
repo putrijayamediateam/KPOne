@@ -144,7 +144,7 @@ const days = computed(() => {
         <Link href="/queue" class="text-sm text-link underline"
             >Back to Queue</Link
         >
-        <!-- Port of the demo MC dialog header: 19px title, patient and visit under it, amber DRAFT pill. -->
+        <!-- Port of the demo MC dialog header: 19px title, patient and visit under it. -->
         <header class="flex flex-wrap items-center gap-2.5">
             <div class="flex min-w-0 flex-col gap-0.5">
                 <h1 class="text-[19px] font-semibold tracking-[-0.01em]">
@@ -158,10 +158,6 @@ const days = computed(() => {
                     {{ certificates.visitNumber }} · MC only · no charge
                 </p>
             </div>
-            <span
-                class="inline-flex rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning-strong"
-                >Wording is a DRAFT until a doctor approves it</span
-            >
             <Button
                 v-if="certificates.canIssue && loaded"
                 class="ml-auto"
@@ -177,10 +173,10 @@ const days = computed(() => {
             >
         </header>
         <p class="rounded-[14px] border bg-card p-4 text-sm shadow-card">
-            <strong>Draft wording — awaiting doctor approval.</strong> Fixed
-            EN/BM revision 2. Issuance retains pre-signature content only.
-            Wet-sign the paper and retain a signed duplicate. No signed original
-            or final PDF is archived.
+            <strong>Doctor-approved wording.</strong> Fixed English revision 3.
+            Issuance retains pre-signature content only. Wet-sign the paper and
+            retain a signed duplicate. No signed original or final PDF is
+            archived.
         </p>
         <p
             v-if="certificates.canIssue && !certificates.credentialVerified"
@@ -291,8 +287,8 @@ const days = computed(() => {
                     }}</DialogTitle
                     ><DialogDescription
                         >Only the original issuer may correct or void. Old
-                        content stays immutable. Wording remains
-                        draft.</DialogDescription
+                        content stays immutable. Wording is
+                        doctor-approved.</DialogDescription
                     ></DialogHeader
                 >
                 <div
@@ -311,10 +307,7 @@ const days = computed(() => {
                                     class="mt-1 w-full rounded-md border bg-background p-2"
                                 >
                                     <option value="en">
-                                        English · revision 2
-                                    </option>
-                                    <option value="bm">
-                                        Bahasa Melayu · revision 2
+                                        English · revision 3
                                     </option></select
                                 ><InputError :message="form.errors.language"
                             /></label>
@@ -471,22 +464,12 @@ const days = computed(() => {
                         <div class="flex items-center justify-between">
                             <h3 class="text-base font-semibold">Preview</h3>
                             <span class="text-xs text-muted-foreground"
-                                >A4 ·
-                                {{
-                                    form.language === 'bm'
-                                        ? 'Bahasa Melayu'
-                                        : 'English'
-                                }}</span
+                                >A4 · English</span
                             >
                         </div>
                         <div
                             class="flex aspect-[210/297] flex-col gap-2 overflow-hidden rounded-[10px] border bg-white p-4 text-[11px] text-neutral-700 shadow-card"
                         >
-                            <div
-                                class="rounded border border-primary p-1 text-center font-bold text-primary"
-                            >
-                                DRAFT · wording pending doctor approval
-                            </div>
                             <div>
                                 <div class="text-neutral-500">Patient</div>
                                 <div class="font-semibold">

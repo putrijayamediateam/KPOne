@@ -21,7 +21,7 @@ import type { AgeBand, TriageLimit, TriageZone } from '@/lib/triage-zone';
 defineOptions({
     layout: {
         breadcrumbs: [
-            { title: 'Registration', href: '/registration?tab=triage' },
+            { title: 'Patient Registration', href: '/registration?tab=triage' },
             { title: 'Triage', href: '/registration?tab=triage' },
         ],
     },

@@ -74,60 +74,60 @@ const capabilities = (permissions) => {
 const labels = (caps, context) =>
     Array.from(headerDestinations(caps, context)).map((item) => item.label);
 const expected = {
-    director: ['Insights', 'Finance / Billing', 'Clinic management'],
+    director: ['Business Analysis', 'Finance / Billing', 'Clinic management'],
     ca: [
-        'Registration',
+        'Patient Registration',
         'Consultation',
-        'Inventory',
+        'Procurement & Inventory',
         'Patient Records',
         'Clinic management',
     ],
     ca_supervisor: [
-        'Registration',
+        'Patient Registration',
         'Consultation',
-        'Inventory',
+        'Procurement & Inventory',
         'Patient Records',
         'Clinic management',
     ],
     finance_officer: [
-        'Insights',
+        'Business Analysis',
         'Finance / Billing',
-        'Inventory',
+        'Procurement & Inventory',
         'Terminal Reconciliation',
         // PCA-1 (owner decision 2026-11-13): Finance Officers handle Panel claims too.
-        'Panel Claims',
+        'Claim Management',
         'Clinic management',
     ],
     panel_officer: [
-        'Panel Claims',
+        'Claim Management',
         'Panel Responsibility',
         'Panel Invoices',
-        'Insights',
+        'Business Analysis',
         'Clinic management',
     ],
     resident_doctor: [
         'Consultation',
-        'Registration',
+        'Patient Registration',
         'Patient Records',
-        'Insights',
+        'Business Analysis',
         'Clinic management',
     ],
-    administrator: ['Insights', 'Inventory', 'Clinic management'],
-    technical_admin: ['Insights', 'Staff', 'Clinic management'],
-    hr_manager: ['Insights', 'Staff', 'Clinic management'],
-    marketing: ['Insights', 'Clinic management'],
-    business_development: ['Insights', 'Clinic management'],
+    administrator: ['Business Analysis', 'Procurement & Inventory', 'Clinic management'],
+    technical_admin: ['Business Analysis', 'Staff', 'Clinic management'],
+    hr_manager: ['Business Analysis', 'Staff', 'Clinic management'],
+    marketing: ['Business Analysis', 'Clinic management'],
+    business_development: ['Business Analysis', 'Clinic management'],
     // ROLE-1 (owner 21 Nov 2026; Daniel's lists): no Staff item without staff or access administration.
-    branch_manager: ['Registration', 'Consultation', 'Inventory', 'Clinic management'],
-    account_assistant: ['Insights', 'Inventory', 'Clinic management'],
-    store_admin: ['Insights', 'Inventory', 'Clinic management'],
+    branch_manager: ['Patient Registration', 'Consultation', 'Procurement & Inventory', 'Clinic management'],
+    account_assistant: ['Business Analysis', 'Procurement & Inventory', 'Clinic management'],
+    store_admin: ['Business Analysis', 'Procurement & Inventory', 'Clinic management'],
     // HR-15a: a locum lands on My roster; the hub holds their one HR link.
     locum: ['Clinic management'],
     // MA-1a (owner, 23 Nov 2026): the Medical Assistant has the CA's functions, so the CA's list.
     medical_assistant: [
-        'Registration',
+        'Patient Registration',
         'Consultation',
-        'Inventory',
+        'Procurement & Inventory',
         'Patient Records',
         'Clinic management',
     ],
@@ -167,11 +167,11 @@ test('mixed capabilities retain approved priority, deduplicate, reserve the last
     const caps = capabilities(permissions);
     const result = headerDestinations(caps, 'clinic');
     assert.deepEqual(labels(caps, 'clinic'), [
-        'Insights',
+        'Business Analysis',
         'Finance / Billing',
-        'Inventory',
+        'Procurement & Inventory',
         'Terminal Reconciliation',
-        'Panel Claims',
+        'Claim Management',
         'Clinic management',
     ]);
     assert.deepEqual(labels(caps, 'admin'), labels(caps, 'clinic'));
@@ -182,11 +182,11 @@ test('mixed capabilities retain approved priority, deduplicate, reserve the last
     }
 
     assert.deepEqual(labels({ ...caps, clinicManagement: false }, 'clinic'), [
-        'Insights',
+        'Business Analysis',
         'Finance / Billing',
-        'Inventory',
+        'Procurement & Inventory',
         'Terminal Reconciliation',
-        'Panel Claims',
+        'Claim Management',
         'Panel Responsibility',
     ]);
     assert.deepEqual(labels({ clinicManagement: true }, 'clinic'), [
@@ -199,7 +199,7 @@ test('direct grants only affect permitted daily items and management links stay 
     const caps = capabilities(roles.marketing);
     caps.accessControl = true;
     assert.deepEqual(labels(caps, 'admin'), [
-        'Insights',
+        'Business Analysis',
         'Staff',
         'Clinic management',
     ]);
@@ -226,7 +226,7 @@ test('direct grants only affect permitted daily items and management links stay 
                 'Payment Methods',
                 'Billing Approval Limits',
                 'Branches',
-                'Access Control',
+                'User Access Management',
                 'Audit Logs',
                 'QR check-in links',
                 'Queue Display (TV)',

@@ -138,6 +138,9 @@ const openHistory = (event: MouseEvent, row: PatientBoardRow) => {
     router.visit(row.historyUrl);
 };
 
+// Table rule: the doctor and the visit reason as one short line under the patient on a narrow board.
+const foldedLine = (row: PatientBoardRow) =>
+    [row.doctorName, row.visitNotes].filter(Boolean).join(' · ');
 const paymentTooltip = (row: PatientBoardRow) =>
     [row.coverageLabel, row.panelNote].filter(Boolean).join('\n');
 
@@ -272,27 +275,40 @@ const triageTextClass = (zone: TriageZone | null) =>
         @cancel="$emit('cancel', $event)"
         @readiness-changed="$emit('readinessChanged')"
     />
-    <div v-else class="patient-board overflow-x-auto">
-        <table
-            class="w-full table-fixed text-left text-[13px] leading-5"
-            :class="compact ? '' : 'md:min-w-[1160px]'"
-        >
+    <div v-else class="patient-board @container">
+        <table class="w-full table-fixed text-left text-[13px] leading-5">
             <thead
                 class="border-y bg-card-quiet text-[13px] font-semibold text-muted-foreground"
             >
                 <tr>
-                    <th class="w-[14%] px-3 py-2">Patient</th>
-                    <th class="w-[7%] px-3 py-2">Queue</th>
-                    <th class="w-[9%] px-3 py-2">Arrived</th>
-                    <th class="w-[8%] px-3 py-2">Visit notes</th>
+                    <th class="w-[14%] px-3 py-2 md:@max-[1100px]:w-[20%]">
+                        Patient
+                    </th>
+                    <th class="w-[7%] px-3 py-2 md:@max-[1100px]:w-[10%]">
+                        Queue
+                    </th>
+                    <th class="w-[9%] px-3 py-2 md:@max-[1100px]:w-[15%]">
+                        Arrived
+                    </th>
+                    <th class="w-[8%] px-3 py-2 md:@max-[1100px]:hidden">
+                        Visit notes
+                    </th>
                     <template v-if="!compact"
-                        ><th class="w-[14%] px-3 py-2">Doctor</th></template
+                        ><th class="w-[14%] px-3 py-2 md:@max-[1100px]:hidden">
+                            Doctor
+                        </th></template
                     >
-                    <th class="w-[12%] px-3 py-2">Payment</th>
-                    <th class="w-[15%] px-3 py-2">Duration</th>
-                    <th class="w-[15%] px-3 py-2">Status</th>
+                    <th class="w-[12%] px-3 py-2 md:@max-[1100px]:w-[18%]">
+                        Payment
+                    </th>
+                    <th class="w-[15%] px-3 py-2 md:@max-[1100px]:w-[16%]">
+                        Duration
+                    </th>
+                    <th class="w-[15%] px-3 py-2 md:@max-[1100px]:w-[22%]">
+                        Status
+                    </th>
                     <th
-                        class="sticky right-0 z-10 w-[300px] bg-card-quiet px-3 py-2 text-right"
+                        class="sticky right-0 z-10 w-[300px] bg-card-quiet px-3 py-2 text-right md:@max-[1100px]:w-[270px]"
                         :style="compact ? { width: '270px' } : undefined"
                     >
                         Actions
@@ -323,9 +339,19 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     {{ row.patientName }}
                                 </div>
                                 <div
-                                    class="truncate text-[11px] font-normal text-muted-foreground"
+                                    class="truncate text-xs font-normal text-muted-foreground"
                                 >
                                     {{ row.patientNumber }}
+                                </div>
+                                <!-- Table rule: between 768 px and a 1100 px board the Visit notes and Doctor columns fold into the patient cell. -->
+                                <div
+                                    class="mt-0.5 hidden text-xs font-normal text-muted-foreground md:@max-[1100px]:block"
+                                    data-testid="board-folded-line"
+                                >
+                                    <DisclosureText
+                                        :text="foldedLine(row)"
+                                        variant="clamp-2"
+                                    />
                                 </div>
                             </div>
                         </div>
@@ -355,7 +381,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         >
                     </td>
                     <td
-                        class="px-3 py-2.5 align-middle"
+                        class="px-3 py-2.5 align-middle md:@max-[1100px]:hidden"
                         data-label="Visit notes"
                     >
                         <div class="text-xs leading-5">
@@ -368,7 +394,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                     </td>
                     <template v-if="!compact">
                         <td
-                            class="px-3 py-2.5 align-middle"
+                            class="px-3 py-2.5 align-middle md:@max-[1100px]:hidden"
                             data-label="Doctor"
                         >
                             <TooltipProvider :delay-duration="350">
@@ -385,7 +411,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                     </TooltipTrigger>
                                     <TooltipContent
                                         side="top"
-                                        class="max-w-56 rounded-lg px-2 py-1 text-[11px] shadow-lg"
+                                        class="max-w-56 rounded-lg px-2 py-1 text-xs shadow-lg"
                                     >
                                         {{ row.doctorName ?? 'Unassigned' }}
                                     </TooltipContent>
@@ -411,7 +437,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         >
                                         <span
                                             v-if="row.panelNote"
-                                            class="block truncate text-[11px] leading-4 text-muted-foreground"
+                                            class="block truncate text-xs leading-4 text-muted-foreground"
                                             data-testid="board-panel-note"
                                             >{{ row.panelNote }}</span
                                         >
@@ -472,7 +498,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                                         row.durationLabel.startsWith('Waiting')
                                     )
                                 "
-                                class="inline-flex rounded-md border px-2 py-0.5 text-[11px] font-normal"
+                                class="inline-flex rounded-md border px-2 py-0.5 text-xs font-normal"
                                 :class="statusClass(row.statusTone)"
                                 ><span
                                     v-if="row.statusTone === 'held'"
@@ -482,14 +508,14 @@ const triageTextClass = (zone: TriageZone | null) =>
                             >
                             <span
                                 v-if="row.priority === 'urgent'"
-                                class="inline-flex rounded-md border border-destructive/25 bg-destructive/10 px-2 py-0.5 text-[11px] font-normal text-destructive"
+                                class="inline-flex rounded-md border border-destructive/25 bg-destructive/10 px-2 py-0.5 text-xs font-normal text-destructive"
                                 >Urgent</span
                             >
                             <!-- TRI-1c: the triage zone (CA, CA Supervisor and the patient's own doctor only; the server
                                  sends nothing to anyone else). The word is always shown, never colour alone. -->
                             <span
                                 v-if="row.triage?.triaged"
-                                class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-[11px] font-medium"
+                                class="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium"
                                 :class="triageTextClass(row.triage.zone)"
                                 data-testid="triage-zone-chip"
                                 ><span
@@ -501,13 +527,13 @@ const triageTextClass = (zone: TriageZone | null) =>
                             >
                             <span
                                 v-else-if="row.triage"
-                                class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-[11px] font-normal text-muted-foreground"
+                                class="inline-flex rounded-md border border-dashed border-border px-2 py-0.5 text-xs font-normal text-muted-foreground"
                                 data-testid="triage-missing-chip"
                                 >No triage yet</span
                             >
                             <span
                                 v-if="row.returnedFromDispensary"
-                                class="inline-flex rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-normal text-foreground"
+                                class="inline-flex rounded-md border border-border bg-muted px-2 py-0.5 text-xs font-normal text-foreground"
                                 >Returned</span
                             >
                             <!-- Q-13 (Daniel): the doctor's own row whose dispensary case waits for the doctor's check. Plain text
@@ -530,7 +556,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                             </span>
                             <span
                                 v-if="row.completedAt"
-                                class="text-[11px] text-muted-foreground"
+                                class="text-xs text-muted-foreground"
                                 >{{ row.completedAt }}</span
                             >
                             <span
@@ -897,7 +923,7 @@ const triageTextClass = (zone: TriageZone | null) =>
         content: attr(data-label);
         display: block;
         color: var(--muted-foreground);
-        font-size: 11px;
+        font-size: 12px;
     }
     .patient-board td[data-label='Patient'],
     .patient-board td[data-label='Visit notes'],

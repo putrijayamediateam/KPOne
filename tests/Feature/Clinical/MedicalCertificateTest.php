@@ -85,12 +85,12 @@ class MedicalCertificateTest extends BillingTestCase
         $this->assertStringNotContainsString('Synthetic MC Doctor', $raw->encrypted_snapshot);
         $snapshot = json_decode(Crypt::decryptString($raw->encrypted_snapshot), true);
         $this->assertSame('pre-signature', $snapshot['evidence']);
-        $this->assertSame(2, $snapshot['templateRevision']);
-        $this->assertFalse($snapshot['productionApproved']);
+        $this->assertSame(3, $snapshot['templateRevision']);
+        $this->assertTrue($snapshot['productionApproved']);
         $this->assertNull($snapshot['reason']);
         $this->assertStringNotContainsString('Synthetic diagnosis', $snapshot['html']);
         $this->assertStringContainsString('Synthetic MC Doctor (MMC No: ', $snapshot['html']);
-        $replacement = $this->act($doctor, $visit, $this->command(['action' => 'replace', 'document_id' => $first, 'lock_version' => 1, 'change_reason' => 'dates_corrected', 'language' => 'bm', 'end_date' => now()->addDay()->setTimezone($this->branch->timezone)->toDateString()]));
+        $replacement = $this->act($doctor, $visit, $this->command(['action' => 'replace', 'document_id' => $first, 'lock_version' => 1, 'change_reason' => 'dates_corrected', 'end_date' => now()->addDay()->setTimezone($this->branch->timezone)->toDateString()]));
         $this->assertSame($before, $this->evidence());
         $this->assertSame($raw->encrypted_snapshot, DB::table('medical_certificates')->find($first)->encrypted_snapshot);
         $this->act($doctor, $visit, $this->command(['action' => 'void', 'document_id' => $replacement, 'lock_version' => 2, 'change_reason' => 'entered_in_error']));
@@ -127,7 +127,7 @@ class MedicalCertificateTest extends BillingTestCase
             $response->assertStatus($allowed ? 200 : 403);
             $this->assertSame($role === 'resident_doctor', $actor->can('medical_certificates.issue.own'));
             if ($allowed) {
-                $response->assertSee('DRAFT WORDING')->assertSee('COPY')->assertSee('Pre-signature');
+                $response->assertDontSee('DRAFT WORDING')->assertSee('COPY')->assertSee('Pre-signature');
                 $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
             }
         }
@@ -306,18 +306,18 @@ class MedicalCertificateTest extends BillingTestCase
         }
     }
 
-    public function test_branch_local_year_numbering_and_bilingual_inclusive_days_are_deterministic(): void
+    public function test_branch_local_year_numbering_and_inclusive_days_are_deterministic(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-31 16:10:00', 'UTC'));
         [$doctor, , $visit, $queue] = $this->servingFixture();
         $this->startEncounter($doctor, $visit, $queue);
         $this->verified($doctor);
-        $id = $this->act($doctor, $visit, $this->command(['language' => 'bm', 'end_date' => '2027-01-02']));
+        $id = $this->act($doctor, $visit, $this->command(['end_date' => '2027-01-02']));
         $doc = DB::table('medical_certificates')->find($id);
         $this->assertSame('MC/KP/CHR/2027/000001', $doc->number);
         $snapshot = json_decode(Crypt::decryptString($doc->encrypted_snapshot), true);
         $this->assertSame('2', $snapshot['fields']['days_number']);
-        $this->assertSame('dua', $snapshot['fields']['days_words']);
+        $this->assertSame('two', $snapshot['fields']['days_words']);
         $this->assertSame('01/01/2027', $snapshot['fields']['issue_date']);
         $this->assertSame('2026-12-31 16:10:00.000000+00:00', $snapshot['issuedAtUtc']);
         $history = app(MedicalCertificateDirectory::class)->history($doctor, $visit);
@@ -480,8 +480,8 @@ class MedicalCertificateTest extends BillingTestCase
         }
     }
 
-    /** MC slice 1 (owner decision 2026-11-06): new certificates use the DRAFT layout of the clinic's paper certificate. */
-    public function test_a_new_certificate_uses_the_draft_paper_layout_revision_2(): void
+    /** Owner decision 2026-11-30: new certificates use revision 3, the clinic's current certificate template, in English only (still DRAFT). */
+    public function test_a_new_certificate_uses_the_english_draft_paper_layout_revision_3(): void
     {
         [$doctor, , $visit, $queue] = $this->servingFixture();
         $this->startEncounter($doctor, $visit, $queue);
@@ -491,13 +491,15 @@ class MedicalCertificateTest extends BillingTestCase
         $id = $this->act($doctor, $visit, $this->command(['end_date' => $today->addDays(2)->toDateString()]));
 
         $snapshot = json_decode(Crypt::decryptString(DB::table('medical_certificates')->find($id)->encrypted_snapshot), true);
-        $this->assertSame(2, $snapshot['templateRevision']);
-        $this->assertSame('mc-a4-v2', $snapshot['rendererVersion']);
-        $this->assertFalse($snapshot['productionApproved']);
+        $this->assertSame(3, $snapshot['templateRevision']);
+        $this->assertSame('mc-a4-v3', $snapshot['rendererVersion']);
+        $this->assertTrue($snapshot['productionApproved']);
         $html = $snapshot['html'];
-        foreach (['DRAFT WORDING', '<h1>MEDICAL CERTIFICATE</h1>', '<strong>MC No:</strong> MC/KP/CHR/', '<strong>Date:</strong> '.$today->format('d/m/Y'),
+        $this->assertStringNotContainsString('DRAFT WORDING', $html);
+        foreach (['<h1>MEDICAL CERTIFICATE</h1>', '<strong>MC No:</strong> MC/KP/CHR/', '<strong>Date:</strong> '.$today->format('d/m/Y'),
             'will be unfit on duty <strong class="mc-u">3</strong> day(s) (from <strong class="mc-u">'.$today->format('d/m/Y').'</strong> until <strong class="mc-u">'.$today->addDays(2)->format('d/m/Y').'</strong>)',
-            "He/She is to be re-examined on ________________\nHe/She is able to resume duties from ________________\nDiagnosis: __________________________________________________",
+            'He/She is to be re-examined on _______ He/She is able to resume duties from _______',
+            '<strong>Diagnosis</strong> ____________________________________________', '________________________</div>',
             '(NOT VALID IN THE COURT OF LAW)', 'Synthetic MC Doctor (MMC No: '.(100000 + $doctor->id).')'] as $expected) {
             $this->assertStringContainsString($expected, $html);
         }
@@ -505,6 +507,9 @@ class MedicalCertificateTest extends BillingTestCase
         $this->assertStringContainsString('<strong>Synthetic O&#039;Neil &amp; Sons</strong>', $html);
         $this->assertStringNotContainsString("O'Neil & Sons", $html);
         $this->assertStringNotContainsString('Wet signature', $html);
+        foreach (['DRAF —', 'Dikeluarkan', 'Rekod kandungan', 'TIDAK SAH'] as $malay) {
+            $this->assertStringNotContainsString($malay, $html);
+        }
         $this->assertStringNotContainsString('Synthetic diagnosis', $html);
         $this->get("/visits/{$visit->visit_number}/medical-certificates/{$id}?print=1")->assertOk()->assertSee('(NOT VALID IN THE COURT OF LAW)')
             // The on-screen print instruction never reaches the paper; only "COPY — <status>" prints.
@@ -537,7 +542,7 @@ class MedicalCertificateTest extends BillingTestCase
         $this->assertSame('01/01/2027', $snapshot['fields']['issue_date']);
         $this->assertSame('1 Jan 2027, 12:10 AM', $snapshot['issuedAtLocal']);
         $this->assertSame('Kuala Lumpur', $snapshot['issuedAtZone']);
-        $this->assertStringContainsString('Issued at / Dikeluarkan pada: 1 Jan 2027, 12:10 AM (Kuala Lumpur)&nbsp;· EN revision 2&nbsp;· mc-a4-v2', $html);
+        $this->assertStringContainsString('Issued at: 1 Jan 2027, 12:10 AM (Kuala Lumpur)&nbsp;· EN revision 3&nbsp;· mc-a4-v3', $html);
         $this->assertStringNotContainsString('Issued at (UTC)', $html);
         // The stored evidence stays in UTC.
         $this->assertSame('2026-12-31 16:10:00.000000+00:00', $snapshot['issuedAtUtc']);
@@ -565,35 +570,95 @@ class MedicalCertificateTest extends BillingTestCase
         $this->assertStringNotContainsString('Email:', $html);
     }
 
-    public function test_the_bahasa_melayu_revision_2_has_its_own_labels_and_notice(): void
+    public function test_a_new_certificate_cannot_be_issued_in_bahasa_melayu(): void
     {
         [$doctor, , $visit, $queue] = $this->servingFixture();
         $this->startEncounter($doctor, $visit, $queue);
         $this->verified($doctor);
-        $id = $this->act($doctor, $visit, $this->command(['language' => 'bm']));
+
+        try {
+            $this->act($doctor, $visit, $this->command(['language' => 'bm']));
+            $this->fail('A Bahasa Melayu certificate must be refused (English only, owner decision 2026-11-30).');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('language', $e->errors());
+        }
+        $this->assertSame(0, DB::table('medical_certificates')->count());
+    }
+
+    public function test_the_diagnosis_line_prints_only_the_consented_reason(): void
+    {
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $this->verified($doctor);
+        $id = $this->act($doctor, $visit, $this->command(['reason' => 'Synthetic consented reason', 'reason_consent' => true]));
 
         $html = json_decode(Crypt::decryptString(DB::table('medical_certificates')->find($id)->encrypted_snapshot), true)['html'];
-        foreach (['<h1>SIJIL CUTI SAKIT</h1>', '<strong>No. MC:</strong>', '<strong>Tarikh:</strong>', 'tidak sihat untuk bertugas selama <strong class="mc-u">1</strong> hari',
-            "Beliau perlu diperiksa semula pada ________________\nBeliau boleh kembali bertugas mulai ________________", '(TIDAK SAH DI MAHKAMAH)', 'DRAF — menunggu kelulusan doktor'] as $expected) {
-            $this->assertStringContainsString($expected, $html);
-        }
+        $this->assertStringContainsString('<strong>Diagnosis</strong> Synthetic consented reason', $html);
+        $this->assertStringNotContainsString('Diagnosis</strong> ____', $html);
     }
 
     public function test_revision_1_stays_unchanged_and_the_database_still_refuses_approved_or_mismatched_rows(): void
     {
         $this->assertStringContainsString('was examined on {{examination_date}}', (string) DB::table('mc_template_revisions')->where(['language' => 'en', 'revision' => 1])->value('wording'));
-        $this->assertSame(['mc-a4-v1', 'mc-a4-v2'], DB::table('mc_template_revisions')->where('language', 'en')->orderBy('revision')->pluck('renderer_version')->all());
-        foreach ([['revision' => 3, 'renderer_version' => 'mc-a4-v2', 'production_approved' => false], ['revision' => 3, 'renderer_version' => 'mc-a4-v1', 'production_approved' => false],
-            ['revision' => 3, 'renderer_version' => 'mc-a4-v2', 'production_approved' => true]] as $row) {
+        $this->assertSame(['mc-a4-v1', 'mc-a4-v2', 'mc-a4-v3'], DB::table('mc_template_revisions')->where('language', 'en')->orderBy('revision')->pluck('renderer_version')->all());
+        $this->assertSame(['mc-a4-v1', 'mc-a4-v2'], DB::table('mc_template_revisions')->where('language', 'bm')->orderBy('revision')->pluck('renderer_version')->all());
+        foreach ([['revision' => 4, 'renderer_version' => 'mc-a4-v3', 'production_approved' => false], ['revision' => 3, 'renderer_version' => 'mc-a4-v2', 'production_approved' => false],
+            ['revision' => 2, 'renderer_version' => 'mc-a4-v2', 'production_approved' => true], ['revision' => 3, 'renderer_version' => 'mc-a4-v3', 'language' => 'bm', 'production_approved' => false]] as $row) {
             DB::beginTransaction();
             try {
                 DB::table('mc_template_revisions')->insert(['language' => 'en', 'title' => 'Synthetic', 'wording' => 'Synthetic wording', 'merge_fields' => '[]', 'created_at' => now(), ...$row]);
-                $this->fail('A template row outside revisions 1 and 2, or an approved row, must be refused.');
+                $this->fail('A template row outside the known revisions, a Bahasa Melayu revision 3, or an approved row of a revision other than English 3, must be refused.');
             } catch (QueryException) {
                 $this->assertTrue(true);
             } finally {
                 DB::rollBack();
             }
+        }
+    }
+
+    public function test_a_copy_issued_while_the_revision_was_draft_keeps_its_draft_banner(): void
+    {
+        // Approval is read from the template row at issuance and frozen in the snapshot. Simulate a copy issued before the
+        // release by switching the append-only guard off for this statement only inside the test transaction.
+        DB::statement('ALTER TABLE mc_template_revisions DISABLE TRIGGER mc_template_immutable');
+        DB::statement('ALTER TABLE mc_template_revisions DROP CONSTRAINT mc_template_shape');
+        DB::table('mc_template_revisions')->where('language', 'en')->where('revision', 3)->update(['production_approved' => false]);
+        [$doctor, $ca, $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $this->verified($doctor);
+        $id = $this->act($doctor, $visit, $this->command());
+        $snapshot = json_decode(Crypt::decryptString(DB::table('medical_certificates')->find($id)->encrypted_snapshot), true);
+        $this->assertFalse($snapshot['productionApproved']);
+        $this->assertStringContainsString('DRAFT WORDING', $snapshot['html']);
+        // Approving the row afterwards never rewrites the frozen copy.
+        DB::table('mc_template_revisions')->where('language', 'en')->where('revision', 3)->update(['production_approved' => true]);
+        $again = json_decode(Crypt::decryptString(DB::table('medical_certificates')->find($id)->encrypted_snapshot), true);
+        $this->assertFalse($again['productionApproved']);
+        $this->assertStringContainsString('DRAFT WORDING', $again['html']);
+    }
+
+    public function test_release_approves_only_the_current_revisions(): void
+    {
+        $this->assertSame([3], DB::table('mc_template_revisions')->where('production_approved', true)->pluck('revision')->map(fn ($r) => (int) $r)->all());
+        $this->assertSame(2, DB::table('referral_template_revisions')->where('production_approved', true)->count());
+        $this->assertSame(2, DB::table('attendance_template_revisions')->where('production_approved', true)->count());
+    }
+
+    public function test_referral_and_attendance_approval_is_refused_for_any_revision_but_the_released_one(): void
+    {
+        foreach (['referral' => 'referral-a4-v1', 'attendance' => 'attendance-a4-v1'] as $kind => $renderer) {
+            foreach ([2, 1] as $revision) {
+                DB::beginTransaction();
+                try {
+                    DB::table("{$kind}_template_revisions")->insert(['language' => 'en', 'revision' => $revision, 'renderer_version' => $renderer, 'production_approved' => true, 'wording' => '{}']);
+                    $this->fail("An approved {$kind} row for revision {$revision} must be refused.");
+                } catch (QueryException) {
+                    $this->assertTrue(true);
+                } finally {
+                    DB::rollBack();
+                }
+            }
+            $this->assertSame(2, DB::table("{$kind}_template_revisions")->where('production_approved', true)->count());
         }
     }
 }
