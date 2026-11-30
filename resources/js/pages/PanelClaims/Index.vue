@@ -1333,7 +1333,7 @@ const visitTypeLabel = (value: string) =>
                             />
                         </label>
                         <label
-                            class="min-w-0 flex-1 text-xs font-medium text-muted-foreground"
+                            class="min-w-0 flex-[1_1_16rem] text-xs font-medium text-muted-foreground"
                         >
                             Remarks (optional)
                             <input
