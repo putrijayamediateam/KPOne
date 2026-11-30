@@ -11,7 +11,9 @@ import { queuePresentationLabel } from '@/lib/r1c2-presentation';
 import type { BranchContext, VisitDetail } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }],
+    },
 });
 const props = defineProps<{
     visit: VisitDetail;

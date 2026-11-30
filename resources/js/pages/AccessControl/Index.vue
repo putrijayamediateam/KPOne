@@ -14,7 +14,9 @@ import { formatRoleLabel } from '@/lib/displayLabels';
 
 defineOptions({
     layout: {
-        breadcrumbs: [{ title: 'User Access Management', href: '/access-control' }],
+        breadcrumbs: [
+            { title: 'User Access Management', href: '/access-control' },
+        ],
     },
 });
 const props = defineProps<{

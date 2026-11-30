@@ -35,7 +35,9 @@ import {
 import type { PatientBoardRow, VisitOptions, VisitRow } from '@/types';
 
 defineOptions({
-    layout: { breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }] },
+    layout: {
+        breadcrumbs: [{ title: 'Patient Registration', href: '/registration' }],
+    },
 });
 
 const props = defineProps<{
