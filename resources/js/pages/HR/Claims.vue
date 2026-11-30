@@ -538,7 +538,9 @@ const {
                         description="Choose another month."
                     />
                     <div v-else class="overflow-x-auto">
-                        <table class="w-full min-w-[36rem] text-[13px]">
+                        <table
+                            class="w-full min-w-[36rem] text-[13px] lg:min-w-0"
+                        >
                             <thead>
                                 <tr
                                     class="text-left text-[11.5px] tracking-[0.04em] text-[#8a8a93] uppercase"
