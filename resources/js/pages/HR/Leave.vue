@@ -585,7 +585,7 @@ const {
         <section
             v-if="leave.tab === 'my' && leave.my"
             aria-labelledby="my-leave-title"
-            class="flex flex-col gap-4"
+            class="flex flex-col gap-3.5"
         >
             <h2 id="my-leave-title" class="sr-only">My leave</h2>
             <EmptyState
@@ -595,7 +595,7 @@ const {
             />
             <template v-else>
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="text-base font-semibold">
+                    <h3 class="text-[17px] font-semibold tracking-[-0.01em]">
                         Balance for {{ leave.today.slice(0, 4) }}
                     </h3>
                     <Button
@@ -606,13 +606,13 @@ const {
                     >
                 </div>
                 <ul
-                    class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                    class="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3"
                     data-test="balances"
                 >
                     <li
                         v-for="b in leave.my.balances"
                         :key="b.typeId"
-                        class="rounded-xl border bg-card p-4"
+                        class="rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     >
                         <h4 class="text-sm font-semibold">{{ b.name }}</h4>
                         <p
@@ -653,14 +653,18 @@ const {
                     </li>
                 </ul>
 
-                <h3 class="text-base font-semibold">My requests</h3>
+                <h3 class="mt-1 text-[17px] font-semibold tracking-[-0.01em]">
+                    My requests
+                </h3>
                 <EmptyState
                     v-if="leave.my.requests.length === 0"
                     title="No leave requests yet."
                     description="Apply for leave to see it here."
                 />
                 <template v-else>
-                    <div class="hidden lg:block">
+                    <div
+                        class="hidden rounded-[26px] bg-card p-2 shadow-card ring-1 ring-foreground/[0.04] lg:block"
+                    >
                         <OperationalTable
                             label="My leave requests"
                             :columns="6"
@@ -750,7 +754,7 @@ const {
                         <li
                             v-for="r in leave.my.requests"
                             :key="r.publicId"
-                            class="flex flex-col gap-2 rounded-xl border bg-card p-4"
+                            class="flex flex-col gap-2 rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                         >
                             <div
                                 class="flex flex-wrap items-center justify-between gap-2"
