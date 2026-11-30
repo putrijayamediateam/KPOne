@@ -16,22 +16,19 @@ test('the second phone box sits right after the first, optional and connected to
     assert.ok(second < page.indexOf('id="email"'));
     assert.match(
         flat,
-        /<Label for="phone_secondary" >Second phone \(optional\)<\/Label >/,
+        /label="Second phone \(optional\)"\s+for="phone_secondary"/,
     );
     assert.match(
         flat,
         /aria-describedby="phone_secondary-help phone_secondary-error"/,
     );
     // Daniel: "Phone" and "Second phone", the same width (one column, same shared Input).
-    assert.match(flat, /<Label for="phone">Phone \(optional\)<\/Label>/);
+    assert.match(flat, /label="Phone \(optional\)"\s+for="phone"/);
     assert.match(
         flat,
         /For documents that show two numbers, as "Tel: A \/ B"\./,
     );
-    assert.match(
-        flat,
-        /<InputError id="phone_secondary-error" :message="form\.errors\.phone_secondary"/,
-    );
+    assert.match(flat, /:error="form\.errors\.phone_secondary"/);
 });
 
 test('the form loads, sends and clears the second phone', () => {

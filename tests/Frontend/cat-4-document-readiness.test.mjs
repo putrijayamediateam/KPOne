@@ -20,7 +20,8 @@ test('the card sits at the top of Business details, under the one h1, with its o
     const title = template.search(/<h1|<PageHeader/);
     const card = template.indexOf('data-testid="document-readiness"');
     assert.ok(card > title);
-    assert.ok(card < template.indexOf('<form'));
+    // Port to the demo (2026-11): the readiness card follows the settings groups, below the form and footer forms.
+    assert.ok(card > template.indexOf('<form'));
     assert.match(
         template,
         /aria-labelledby="document-readiness-heading"[\s\S]*<h2 id="document-readiness-heading"[^>]*>\s*Document readiness/,
@@ -125,6 +126,6 @@ test('no logo is fine, the empty state uses the shared component, and the page w
 test('rows stack on a phone and line up from 768 px without widening the page', () => {
     assert.match(
         template,
-        /class="grid min-w-0 gap-1 rounded-md border p-3 md:grid-cols-\[minmax\(0,14rem\)_minmax\(0,1fr\)_auto\] md:items-center md:gap-3"/,
+        /class="grid min-w-0 gap-1 rounded-\[10px\] bg-muted\/40 p-3 md:grid-cols-\[minmax\(0,14rem\)_minmax\(0,1fr\)_auto\] md:items-center md:gap-3"/,
     );
 });

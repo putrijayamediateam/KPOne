@@ -42,7 +42,7 @@ test('a pack price converts from RM to sen exactly, never through floating point
 test('the price is shown and sent only for a cost holder', () => {
     assert.match(
         page,
-        /v-if="terms\.canSeeCost"[\s\S]{0,80}Price for one pack \(RM, optional\)/,
+        /v-if="terms\.canSeeCost"[\s\S]{0,140}Price for one pack \(RM, optional\)/,
     );
     assert.match(
         page,
@@ -76,7 +76,7 @@ test('a pack reads naturally: no repeated count, plural units', () => {
 });
 
 test('buttons are 44 px tall below 1024 px (design guide section 12)', () => {
-    assert.ok((page.match(/class="h-11 lg:h-9"/g) ?? []).length >= 5);
+    assert.ok((page.match(/class="h-11 [^"]*lg:h-9"/g) ?? []).length >= 5);
     assert.equal(
         (page.match(/\[&_button\]:h-11! lg:\[&_button\]:h-9!/g) ?? []).length,
         2,
