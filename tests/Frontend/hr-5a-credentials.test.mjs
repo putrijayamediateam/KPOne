@@ -91,7 +91,7 @@ test('the register: summary line, sticky header and person column, "—" read as
     assert.match(page, /class="sticky left-0 z-10/);
     assert.match(
         page,
-        /aria-hidden="true"[\s\S]{0,300}>Not required<\/span[\s\S]{0,400}not\s+required/,
+        /aria-hidden="true"[\s\S]{0,300}>Not\s+required<\/span[\s\S]{0,400}not\s+required/,
     );
 
     for (const label of ['Accept', 'Reject']) {
