@@ -5,7 +5,6 @@
 import { Head, router } from '@inertiajs/vue3';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import { Label } from '@/components/ui/label';
-import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
@@ -67,13 +66,26 @@ const muted = (value: string | null | undefined) =>
 
 <template>
     <Head title="Labour cost" />
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
+    <div
+        class="flex min-w-0 flex-1 flex-col gap-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
+        data-test="hr-labour-cost"
+    >
+        <header
+            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
+        >
+            <div class="text-[13px] text-muted-foreground">KPOne HR</div>
+            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
+            <h1 class="text-[13px] font-semibold">Labour cost</h1>
+            <span
+                class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
+                >Read only</span
+            >
+        </header>
         <div class="flex flex-col gap-1">
-            <PageHeader
-                eyebrow="KPOne HR"
-                title="Labour cost"
-                description="Pay, employer contributions and locum pay by branch for one month. Read only; it changes nothing."
-            />
+            <p class="text-[12.5px] text-muted-foreground">
+                Pay, employer contributions and locum pay by branch for one
+                month. Read only; it changes nothing.
+            </p>
             <SyntheticNote />
         </div>
 
@@ -99,6 +111,7 @@ const muted = (value: string | null | undefined) =>
                     :options="labourCost.months"
                     label="Month"
                     class="min-w-48"
+                    trigger-class="max-lg:!h-11"
                     @update:model-value="chooseMonth"
                 />
             </div>
@@ -124,7 +137,7 @@ const muted = (value: string | null | undefined) =>
                 <div
                     v-for="point in labourCost.trend"
                     :key="point.month"
-                    class="rounded-xl border bg-card p-4"
+                    class="rounded-[26px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     :class="
                         point.month === labourCost.month ? 'bg-primary/10' : ''
                     "
@@ -345,7 +358,7 @@ const muted = (value: string | null | undefined) =>
                 <li
                     v-for="row in labourCost.rows"
                     :key="row.branch"
-                    class="rounded-xl border bg-card p-4 text-sm"
+                    class="rounded-[26px] bg-card p-4 text-sm shadow-card ring-1 ring-foreground/[0.04]"
                 >
                     <h3 class="font-semibold">{{ row.branch }}</h3>
                     <dl

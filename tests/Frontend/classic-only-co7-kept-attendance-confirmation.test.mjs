@@ -60,7 +60,7 @@ test('Classic Attendance confirmation keeps its wording', () => {
         'Attendance confirmation',
         'Own attendance documents only',
         'New attendance confirmation',
-        'DRAFT EN/BM wording awaits doctor approval.',
+        'Doctor-approved EN/BM wording.',
         'Pre-signature evidence only; wet-sign paper and retain a signed duplicate. No charge.',
         'Each attendance has its own chain; voiding closes that chain.',
         'First issue requires Serving, not held, before clinical checkout.',

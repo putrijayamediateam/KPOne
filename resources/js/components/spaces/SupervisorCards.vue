@@ -4,7 +4,7 @@ import { computed } from 'vue';
 
 // Clean Look CA Supervisor home: the demo's layout (approvals ring, "<branch> today" tiles, Branch watch, branch money). Every figure is
 // one the page already carries behind its own permission; a block the server did not send is simply not drawn.
-export type SupervisorHome = { branchName: string };
+export type SupervisorHome = { branchName: string; approvals?: boolean };
 
 type Desk = {
     total: number;
@@ -295,8 +295,8 @@ const money = computed(() => {
                 </li>
             </ul>
             <p class="space-muted scards-note">
-                No sales, targets or claims: the CA Supervisor holds no report
-                or Panel summary permission.
+                No sales, targets or claims: this home holds no report or Panel
+                summary permission.
             </p>
         </section>
     </div>

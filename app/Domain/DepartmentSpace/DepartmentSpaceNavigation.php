@@ -18,11 +18,11 @@ final class DepartmentSpaceNavigation
     public const SPACES = [
         'front_desk' => ['Front desk', ['visits.create.branch']],
         'pharmacy' => ['Pharmacy', ['dispensary.view.branch']],
-        'billing' => ['Billing', ['billing.view.branch', 'outstanding.view.branch', 'payments.reconcile.branch', 'finance.work.view.branch']],
+        'billing' => ['Revenue & Collection', ['billing.view.branch', 'outstanding.view.branch', 'payments.reconcile.branch', 'finance.work.view.branch']],
         'consultation' => ['Consultation', ['queue.view.own']],
         'panel' => ['Panel', ['panel.work.view.branch', 'panel.claims.manage.branch', 'reports.panel_summary.view.branch']],
-        'stock' => ['Stock', ['inventory.stock_reviews.manage.branch', 'inventory.references.manage.organisation']],
-        'hr' => ['HR', ['hr.roster.manage.organisation', 'hr.leave.manage.organisation', 'hr.attendance.review.organisation']],
+        'stock' => ['Procurement & Inventory', ['inventory.stock_reviews.manage.branch', 'inventory.references.manage.organisation']],
+        'hr' => ['Human Capital', ['hr.roster.manage.organisation', 'hr.leave.manage.organisation', 'hr.attendance.review.organisation']],
         'management' => ['Management', ['business_details.manage.organisation', 'access.manage.organisation']],
     ];
 

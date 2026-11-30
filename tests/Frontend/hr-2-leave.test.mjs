@@ -20,12 +20,13 @@ test('HR-2a leave page compiles with one page header and the four tabs', () => {
         }).errors,
         [],
     );
-    assert.equal((template.match(/<PageHeader/g) ?? []).length, 1);
-    assert.match(template, /eyebrow="KPOne HR"/);
-    assert.match(template, /title="Leave"/);
+    // Demo port: the page header is the breadcrumb bar (HR / Leave) with the tab pills, not PageHeader.
+    assert.equal((template.match(/<PageHeader/g) ?? []).length, 0);
+    assert.match(template, /data-test="hr-leave"/);
+    assert.match(template, /<h1[^>]*>\s*Leave\s*<\/h1>/);
     assert.match(
         template,
-        /description="Apply for leave and see your balance\. Someone else approves each request\."/,
+        /Apply\s+for\s+leave\s+and\s+see\s+your\s+balance\.\s+Someone\s+else\s+approves\s+each\s+request\./,
     );
 
     for (const label of [
@@ -61,7 +62,7 @@ test('shared components only: tables on wide screens, cards on phones, confirm d
     assert.match(template, /<OperationalConfirmDialog/);
     assert.match(template, /<Sheet /);
     assert.match(template, /<StatusBadge/);
-    assert.match(template, /class="hidden lg:block"/);
+    assert.match(template, /class="hidden rounded-\[26px\][^"]*lg:block"/);
     assert.match(template, /lg:hidden/);
     assert.doesNotMatch(source, /window\.confirm|\balert\(/);
     assert.match(template, /min-h-11/);
@@ -121,9 +122,10 @@ test('Daniel: no primary button in a list; the primary lives in the dialog', () 
         template.indexOf('<!-- Team calendar -->'),
     );
 
+    // Demo port: Approve is the dark pill of the demo's detail card (the one filled button there).
     assert.match(
         approvals,
-        /<Button\s+class="min-h-11 sm:min-h-9"\s+@click="openAction\('approve', selectedPending\)"/,
+        /class="min-h-11 flex-\[2\][^"]*bg-foreground[^"]*"\s+@click="openAction\('approve', selectedPending\)"/,
     );
     assert.match(
         template,
@@ -135,13 +137,19 @@ test('Daniel: no primary button in a list; the primary lives in the dialog', () 
 
 test('Daniel: tabs scroll with a fade on phones, the calendar keeps names sticky, cells have names', () => {
     assert.match(template, /ref="tabStrip"/);
-    assert.match(template, /max-sm:\[&>button\]:h-11/);
+    // Demo port: the tab pills wrap (no scrolling strip) and are 44 px below 1024 px.
+    assert.match(template, /role="tablist"/);
+    assert.match(
+        template,
+        /inline-flex min-h-8 items-center rounded-full px-3 text-\[12\.5px\] max-lg:min-h-11/,
+    );
     assert.match(source, /nav\.scrollLeft \+= tabBox\.right - navBox\.right/);
     assert.match(
         template,
         /Leave for \$\{branchName\}, \$\{calendar\.monthLabel\}/,
     );
-    assert.match(template, /class="sticky left-0 z-10 bg-card font-medium"/);
+    // Stage 3: the month fits at 1366 with fixed day columns, so names no longer need to stick (TABLE-RULE).
+    assert.match(template, /class="w-full table-fixed text-sm"/);
     assert.match(source, /half day' : 'on leave'/);
     assert.match(template, /aria-live="polite"/);
     assert.match(template, /data-test="entitlement-cards"/);
