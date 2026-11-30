@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { BadgeCheck, Pencil, Plus } from '@lucide/vue';
+import { BadgeCheck, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
@@ -12,7 +12,6 @@ import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
-import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import { formatDate } from '@/lib/presentation';
 import type { PatientDetail, PatientIdentifier } from '@/types';
@@ -46,6 +45,103 @@ const props = defineProps<{
     } | null;
 }>();
 const addOpen = ref(false);
+const showSide = ref(true);
+const initials = computed(() =>
+    props.patient.identity.fullName
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((word) => word[0]?.toUpperCase())
+        .join(''),
+);
+const ageLabel = computed(() => {
+    const dob = props.patient.identity.dateOfBirth;
+
+    if (!dob) {
+        return null;
+    }
+
+    const born = new Date(dob);
+
+    if (Number.isNaN(born.getTime())) {
+        return null;
+    }
+
+    const now = new Date();
+    let years = now.getFullYear() - born.getFullYear();
+
+    if (
+        now.getMonth() < born.getMonth() ||
+        (now.getMonth() === born.getMonth() && now.getDate() < born.getDate())
+    ) {
+        years -= 1;
+    }
+
+    return `${years} y`;
+});
+const currentIdentifier = computed(
+    () => props.patient.identifiers.find((item) => item.isCurrent) ?? null,
+);
+const addressLine = computed(() => {
+    const a = props.patient.address;
+    const parts = [a.line1, a.line2, a.postcode, a.city, a.state].filter(
+        Boolean,
+    );
+
+    return parts.length ? parts.join(', ') : '—';
+});
+const guardianLine = computed(() => {
+    const g = props.patient.guardian ?? props.mergedGuardian;
+
+    if (!g || !g.full_name) {
+        return '—';
+    }
+
+    const rel = g.relationship
+        ? ` (${g.relationship.replaceAll('_', ' ')})`
+        : '';
+
+    return `${g.full_name}${rel}${g.phone ? ` · ${g.phone}` : ''}`;
+});
+const detailRows = computed(() => [
+    { label: 'IC', value: currentIdentifier.value?.displayValue ?? '—' },
+    {
+        label: 'Date of birth',
+        value: props.patient.identity.dateOfBirth
+            ? formatDate(props.patient.identity.dateOfBirth)
+            : 'Not recorded',
+    },
+    { label: 'Phone', value: props.patient.contact.mobilePhone ?? '—' },
+    { label: 'Email', value: props.patient.contact.email ?? '—' },
+    { label: 'Address', value: addressLine.value },
+    { label: 'Guardian', value: guardianLine.value },
+]);
+const statTiles = computed(() => {
+    const list = props.visits ?? null;
+
+    return [
+        { value: list ? String(list.length) : '—', note: 'visits' },
+        {
+            value: list?.length ? formatDate(list[0].registeredAt) : '—',
+            note: 'last visit',
+        },
+        {
+            value: `Since ${new Date(props.patient.administrative.createdAt).getFullYear()}`,
+            note: 'patient',
+        },
+        { value: '—', note: 'branches used' },
+    ];
+});
+// Demo side cards whose data KPOne does not hold on this page render empty rather than disappear.
+const sideCards = [
+    { title: 'Still to collect', body: '—' },
+    { title: 'Panel', body: '—' },
+    { title: 'Problems the doctor noted', body: '—' },
+    {
+        title: 'About this page',
+        body: "One patient's record: details, visits newest first and the latest change.",
+    },
+];
 const visitTypeLabels: Record<string, string> = {
     consultation: 'Consultation',
     otc: 'Medicine only',
@@ -71,6 +167,9 @@ const identifierError = () =>
 // The Patients list needs its own permission, so the back pill shows only to someone who can open it.
 const canSearchPatients = computed(() =>
     usePage().props.auth.permissions.includes('patients.search.organisation'),
+);
+const canRegisterVisit = computed(() =>
+    usePage().props.auth.permissions.includes('visits.create.branch'),
 );
 const patientUrl = () =>
     '/patients/' + encodeURIComponent(props.patient.patientNumber);
@@ -139,163 +238,196 @@ const formatTime = (value: string) =>
     <Head :title="patient.patientNumber" />
     <PageFrame width="wide">
         <BackLink v-if="canSearchPatients" href="/patients" label="Patients" />
-        <PageHeader
-            :title="patient.identity.fullName"
-            :eyebrow="patient.patientNumber"
-            description="Organisation-level Patient Master record"
-        >
-            <template v-if="patient.can.update" #actions>
-                <Button variant="outline" as-child
+        <!-- Clean Look port (demo Patient): title row, then identity card and details | stats and visits | side cards. -->
+        <header class="flex flex-wrap items-center gap-3">
+            <h1
+                class="text-[26px] font-semibold tracking-[-0.02em] text-foreground"
+            >
+                Patient
+            </h1>
+            <span class="text-[13px] text-muted-foreground"
+                >Patients · {{ patient.identity.fullName }} ·
+                {{ patient.patientNumber }}</span
+            >
+            <div class="ml-auto flex flex-wrap items-center gap-2">
+                <Button
+                    type="button"
+                    variant="ghost"
+                    class="rounded-full bg-muted text-foreground hover:bg-muted/70"
+                    :aria-expanded="showSide ? 'true' : 'false'"
+                    @click="showSide = !showSide"
+                    >{{
+                        showSide ? 'Hide helpful info' : 'Show helpful info'
+                    }}</Button
+                >
+                <Button
+                    v-if="patient.can.update"
+                    variant="outline"
+                    as-child
+                    class="rounded-full"
                     ><Link :href="patientUrl() + '/edit'"
-                        ><Pencil class="size-4" /> Edit demographics</Link
+                        >Edit details</Link
                     ></Button
                 >
-            </template>
-        </PageHeader>
-
-        <div class="grid gap-5 xl:grid-cols-3">
-            <section class="rounded-[14px] border bg-card shadow-card">
-                <div class="border-b bg-card-quiet px-5 py-4">
-                    <h2 class="font-semibold">Identity</h2>
-                </div>
-                <dl class="grid gap-4 p-5 text-sm">
-                    <div>
-                        <dt class="text-muted-foreground">Date of birth</dt>
-                        <dd class="font-medium">
-                            {{ patient.identity.dateOfBirth ?? 'Not recorded' }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-muted-foreground">Gender</dt>
-                        <dd class="font-medium capitalize">
-                            {{ patient.identity.sex }}
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-muted-foreground">Nationality</dt>
-                        <dd class="font-medium">
-                            {{
-                                patient.identity.nationalityCode ??
-                                'Not recorded'
-                            }}
-                        </dd>
-                    </div>
-                </dl>
-            </section>
-            <section class="rounded-[14px] border bg-card shadow-card">
-                <div class="border-b bg-card-quiet px-5 py-4">
-                    <h2 class="font-semibold">Contact</h2>
-                </div>
-                <dl class="grid gap-4 p-5 text-sm">
-                    <div>
-                        <dt class="text-muted-foreground">Mobile</dt>
-                        <dd
-                            class="flex flex-wrap items-center gap-2 font-medium"
-                        >
-                            <span>{{
-                                patient.contact.mobilePhone ?? 'Not recorded'
-                            }}</span>
-                            <WhatsAppLink
-                                :can-whatsapp="patient.canWhatsapp"
-                                :route-key="patient.patientNumber"
-                            />
-                        </dd>
-                    </div>
-                    <div>
-                        <dt class="text-muted-foreground">Email</dt>
-                        <dd class="font-medium">
-                            {{ patient.contact.email ?? 'Not recorded' }}
-                        </dd>
-                    </div>
-                </dl>
-            </section>
-            <section class="rounded-[14px] border bg-card shadow-card">
-                <div class="border-b bg-card-quiet px-5 py-4">
-                    <h2 class="font-semibold">Address</h2>
-                </div>
-                <div class="p-5 text-sm">
-                    <template v-if="patient.address.line1"
-                        ><p>{{ patient.address.line1 }}</p>
-                        <p v-if="patient.address.line2">
-                            {{ patient.address.line2 }}
-                        </p>
-                        <p>
-                            {{
-                                [patient.address.postcode, patient.address.city]
-                                    .filter(Boolean)
-                                    .join(' ')
-                            }}
-                        </p>
-                        <p>
-                            {{
-                                [
-                                    patient.address.state,
-                                    patient.address.countryCode,
-                                ]
-                                    .filter(Boolean)
-                                    .join(', ')
-                            }}
-                        </p></template
-                    >
-                    <p v-else class="text-muted-foreground">Not recorded</p>
-                </div>
-            </section>
-        </div>
-
-        <section
-            v-if="visits"
-            class="rounded-[14px] border bg-card shadow-card"
-            data-testid="patient-visits"
-        >
-            <div class="border-b bg-card-quiet px-5 py-4">
-                <h2 class="text-[15px] font-semibold">Visits</h2>
-                <p class="text-sm text-muted-foreground">
-                    Latest 10 visits, newest first, at this branch.
-                </p>
-            </div>
-            <p v-if="!visits.length" class="p-5 text-sm text-muted-foreground">
-                No visits recorded at this branch yet.
-            </p>
-            <ul v-else class="divide-y">
-                <li
-                    v-for="visit in visits"
-                    :key="visit.visitNumber"
-                    class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-5 py-3 text-sm"
+                <Button v-if="canRegisterVisit" as-child class="rounded-full"
+                    ><Link href="/registration/create"
+                        >Register visit</Link
+                    ></Button
                 >
-                    <span class="font-medium tabular-nums"
-                        >{{ formatDate(visit.registeredAt) }}
-                        <span class="font-mono text-xs text-muted-foreground">{{
-                            visit.visitNumber
-                        }}</span></span
+            </div>
+        </header>
+
+        <div class="flex flex-wrap items-start gap-5">
+            <div class="flex w-full flex-col gap-4 lg:w-[300px] lg:shrink-0">
+                <section
+                    class="rounded-[20px] bg-gradient-to-br from-[#0a84ff] to-[#0050c8] p-5 text-white"
+                    data-testid="patient-identity-card"
+                >
+                    <span
+                        class="flex size-14 items-center justify-center rounded-full bg-white text-[20px] font-semibold text-[#0050c8]"
+                        aria-hidden="true"
+                        >{{ initials }}</span
                     >
-                    <span class="flex flex-wrap items-center gap-2">
-                        <span class="text-muted-foreground"
-                            >{{
-                                visitTypeLabels[visit.visitType] ??
-                                visit.visitType
-                            }}
-                            ·
-                            {{
-                                coverageLabels[visit.coverage] ?? visit.coverage
-                            }}</span
+                    <h2
+                        class="mt-4 text-[22px] leading-tight font-semibold tracking-[-0.01em]"
+                    >
+                        {{ patient.identity.fullName }}
+                    </h2>
+                    <p class="mt-1 text-[13px] text-white/90">
+                        {{ patient.patientNumber
+                        }}<template v-if="ageLabel"> · {{ ageLabel }}</template>
+                        ·
+                        <span class="capitalize">{{
+                            patient.identity.sex
+                        }}</span
+                        ><template v-if="patient.identity.nationalityCode">
+                            · {{ patient.identity.nationalityCode }}</template
                         >
-                        <StatusBadge
-                            :status="visit.status"
-                            :label="
-                                visitStatusLabels[visit.status] ?? visit.status
-                            "
-                            :tone="
-                                visit.status === 'completed'
-                                    ? 'success'
-                                    : visit.status === 'cancelled'
-                                      ? 'danger'
-                                      : 'neutral'
-                            "
-                        />
-                    </span>
-                </li>
-            </ul>
-        </section>
+                    </p>
+                </section>
+                <section
+                    class="rounded-[14px] border bg-card px-5 py-2 shadow-card"
+                >
+                    <dl class="text-[14px]">
+                        <div
+                            v-for="row in detailRows"
+                            :key="row.label"
+                            class="flex min-h-11 items-center justify-between gap-4 border-t first:border-t-0"
+                        >
+                            <dt class="text-muted-foreground">
+                                {{ row.label }}
+                            </dt>
+                            <dd
+                                class="flex min-w-0 items-center gap-2 text-right"
+                            >
+                                <span class="break-words">{{ row.value }}</span>
+                                <WhatsAppLink
+                                    v-if="row.label === 'Phone'"
+                                    :can-whatsapp="patient.canWhatsapp"
+                                    :route-key="patient.patientNumber"
+                                />
+                            </dd>
+                        </div>
+                    </dl>
+                </section>
+            </div>
+
+            <div class="flex min-w-0 flex-[999_1_420px] flex-col gap-4">
+                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+                    <div
+                        v-for="tile in statTiles"
+                        :key="tile.note"
+                        class="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[14px] border bg-card px-4 py-3 shadow-card"
+                    >
+                        <span
+                            class="text-[20px] font-semibold whitespace-nowrap tabular-nums"
+                            >{{ tile.value }}</span
+                        >
+                        <span class="text-[13px] text-muted-foreground">{{
+                            tile.note
+                        }}</span>
+                    </div>
+                </div>
+                <section
+                    class="rounded-[14px] border bg-card shadow-card"
+                    data-testid="patient-visits"
+                >
+                    <div class="flex items-baseline gap-3 px-5 pt-4 pb-2">
+                        <h2 class="text-[17px] font-semibold">Visits</h2>
+                        <span class="text-[13px] text-muted-foreground"
+                            >newest first · this branch</span
+                        >
+                    </div>
+                    <p
+                        v-if="!visits || !visits.length"
+                        class="px-5 pb-5 text-sm text-muted-foreground"
+                    >
+                        {{
+                            visits
+                                ? 'No visits recorded at this branch yet.'
+                                : '—'
+                        }}
+                    </p>
+                    <ul v-else class="px-5 pb-3">
+                        <li
+                            v-for="visit in visits"
+                            :key="visit.visitNumber"
+                            class="flex items-center gap-4 border-t py-3 text-[14px] first:border-t-0"
+                        >
+                            <span
+                                class="w-20 shrink-0 text-[13px] text-muted-foreground tabular-nums"
+                                >{{ formatDate(visit.registeredAt) }}</span
+                            >
+                            <span class="min-w-0 flex-1">
+                                <span class="block font-medium">{{
+                                    visitTypeLabels[visit.visitType] ??
+                                    visit.visitType
+                                }}</span>
+                                <span
+                                    class="text-[12.5px] text-muted-foreground"
+                                    >{{ visit.visitNumber }} ·
+                                    {{
+                                        coverageLabels[visit.coverage] ??
+                                        visit.coverage
+                                    }}</span
+                                >
+                            </span>
+                            <StatusBadge
+                                :status="visit.status"
+                                :label="
+                                    visitStatusLabels[visit.status] ??
+                                    visit.status
+                                "
+                                :tone="
+                                    visit.status === 'completed'
+                                        ? 'success'
+                                        : visit.status === 'cancelled'
+                                          ? 'danger'
+                                          : 'neutral'
+                                "
+                            />
+                        </li>
+                    </ul>
+                </section>
+            </div>
+
+            <aside
+                v-if="showSide"
+                aria-label="Helpful information"
+                class="flex w-full flex-col gap-3 lg:w-[300px] lg:shrink-0"
+            >
+                <section
+                    v-for="card in sideCards"
+                    :key="card.title"
+                    class="rounded-[14px] border bg-card px-5 py-4 shadow-card"
+                >
+                    <h2 class="text-[15px] font-semibold">{{ card.title }}</h2>
+                    <p class="mt-1 text-[13px] text-muted-foreground">
+                        {{ card.body }}
+                    </p>
+                </section>
+            </aside>
+        </div>
 
         <section class="rounded-[14px] border bg-card shadow-card">
             <div

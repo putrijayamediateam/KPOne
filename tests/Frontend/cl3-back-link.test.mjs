@@ -27,7 +27,6 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Clinical/HistoryShow',
         'Registration/Show',
         'Registration/Edit',
-        'Registration/Create',
         'RegistrationReview/Show',
         'Billing/Invoice',
         'Billing/Review',

@@ -33,7 +33,7 @@ test('triage appears only inside the existing triage gate and allergies are not 
 });
 
 test('the phone comes masked from the server and the page never builds it from a number', () => {
-    assert.match(rows, /row\.details\?\.phone \?\? 'Not recorded'/);
+    assert.match(rows, /row\.details\?\.phone\s*\?\?\s*'Not recorded'/);
 });
 
 test('the subline says arrived and the time is the branch time the server sent', () => {

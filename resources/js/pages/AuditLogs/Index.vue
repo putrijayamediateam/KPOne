@@ -401,6 +401,25 @@ const formatTime = (value: string) =>
                         {{ selected.detail }}
                     </div>
                 </section>
+                <section
+                    class="flex flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
+                    aria-labelledby="audit-how"
+                    data-test="audit-how"
+                >
+                    <h2 id="audit-how" class="text-[15px] font-semibold">
+                        How the log works
+                    </h2>
+                    <p class="text-[13px]">
+                        Rows are only ever added, never edited or deleted. If an
+                        audit row cannot be written, the action it describes
+                        does not happen.
+                    </p>
+                    <p class="text-[12.5px] text-muted-foreground">
+                        Visible to roles that hold audit.view.organisation. Ids
+                        and codes only: never credentials, tokens, note text or
+                        patient values.
+                    </p>
+                </section>
             </aside>
         </div>
     </PageFrame>
