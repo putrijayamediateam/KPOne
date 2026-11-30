@@ -4,6 +4,8 @@ import { ArrowRight, Check, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
+import CaHome from '@/components/spaces/CaHome.vue';
+import type { CaNow } from '@/components/spaces/CaHome.vue';
 import DirectorDashboard from '@/components/spaces/DirectorDashboard.vue';
 import type { DirectorHome } from '@/components/spaces/DirectorDashboard.vue';
 import DoctorCards from '@/components/spaces/DoctorCards.vue';
@@ -23,6 +25,13 @@ type Station = InstanceType<typeof MeHome>['$props']['station'];
 type Tiles = InstanceType<typeof MeHome>['$props']['tiles'];
 
 const props = defineProps<{
+    // CL3: the Clinic Assistant gets the demo's CA home; everyone else keeps this page.
+    layout?: 'ca' | 'default';
+    caNow?: CaNow | null;
+    leave?:
+        | { rows: Array<{ name: string; left: string }> }
+        | { notSetUp: true }
+        | null;
     header: { date: string; branchName: string | null };
     today: {
         ring: Ring;
@@ -504,6 +513,8 @@ const quickLinks = computed(() =>
 // Live refresh about every 10 seconds, only the figures; the next-things list keeps its own poll.
 const { notice: liveNotice } = useLiveRefresh([
     'today',
+    'caNow',
+    'next',
     'waiting',
     'branchToday',
     'branchWatch',
@@ -523,6 +534,22 @@ const { notice: liveNotice } = useLiveRefresh([
     'mmc',
 ]);
 
+// "Monday, 23 Nov 2026" for the CA home's date line, from the server's own date.
+const caDate = computed(() => {
+    const d = new Date(props.header.date);
+
+    return Number.isNaN(d.getTime())
+        ? props.header.date
+        : new Intl.DateTimeFormat('en-GB', {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'short',
+              year: 'numeric',
+          })
+              .format(d)
+              .replace(/^(\w+) /, '$1, ');
+});
+
 const greetingText = computed(() =>
     greetingFor(
         page.props.auth?.user?.name,
@@ -535,7 +562,27 @@ const greetingText = computed(() =>
 <template>
     <Head title="My day" />
     <PageFrame class="space-shell" data-classic-frame>
-        <div class="space-main is-day">
+        <div v-if="layout === 'ca'" class="space-main is-day is-ca">
+            <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
+            <CaHome
+                :greeting="greetingText"
+                :date="caDate"
+                :branch-name="header.branchName"
+                :ring="today.ring"
+                :week="today.week"
+                :station="today.station"
+                :time="today.time"
+                :links="quickLinks"
+                :routine="routine"
+                :now="caNow ?? null"
+                :next="next"
+                :leave="leave ?? null"
+                :leave-href="today.tiles.leave?.href ?? null"
+                :roster-href="today.tiles.roster?.href ?? null"
+                :for-you="forYou"
+            />
+        </div>
+        <div v-else class="space-main is-day">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
             <PageHeader title="My day" data-test="my-day-head" />
             <DirectorDashboard
