@@ -35,7 +35,9 @@ class BillingController extends Controller
 {
     public function show(Request $request, Visit $visit, BillingDirectoryService $directory): Response
     {
-        return Inertia::render('Billing/Show', ['billing' => $directory->detail($request->user(), $visit)]);
+        return Inertia::render('Billing/Show', ['billing' => $directory->detail($request->user(), $visit) + [
+            'waitingToPay' => $directory->waitingToPay($request->user(), $visit),
+        ]]);
     }
 
     public function outstanding(Request $request, Visit $visit, string $group, OutstandingBillService $service): JsonResponse

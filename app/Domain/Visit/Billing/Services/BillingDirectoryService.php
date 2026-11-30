@@ -6,6 +6,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\StaffAccessService;
 use App\Domain\Clinical\Dispensary\Models\DispensaryCase;
 use App\Domain\Clinical\Models\ConsultationCheckout;
+use App\Domain\DepartmentSpace\SpaceDisplay;
 use App\Domain\Patient\Services\ForeignPatientRule;
 use App\Domain\Visit\Billing\Models\CoverageAllocation;
 use App\Domain\Visit\Billing\Models\Invoice;
@@ -16,7 +17,9 @@ use App\Domain\Visit\Billing\Models\PaymentAllocation;
 use App\Domain\Visit\Billing\Models\PaymentMethod;
 use App\Domain\Visit\Models\Panel;
 use App\Domain\Visit\Models\Visit;
+use App\Domain\Visit\Services\VisitDirectoryService;
 use App\Models\User;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 class BillingDirectoryService
@@ -145,5 +148,36 @@ class BillingDirectoryService
             $actor->can('finance.work.view.branch') => ['label' => 'Finance / Billing', 'href' => '/financial-work'],
             default => null,
         };
+    }
+
+    /**
+     * Patient billing "Waiting to pay": the active branch's Awaiting Billing board, read through the same
+     * directory read the Registration tab uses (same permission and branch scope). Read only, at most ten rows,
+     * a short name and the queue number; null when the viewer may not see the board.
+     *
+     * @return array{total: int, rows: list<array{visitNumber: string, queueNumber: string|null, patient: string, billingUrl: string|null, current: bool}>}|null
+     */
+    public function waitingToPay(User $actor, Visit $current): ?array
+    {
+        if (app(BranchAccessService::class)->activeBranch($actor) === null
+            || ! $actor->can('visits.view.branch')
+            || ! $actor->can('billing.view.branch')) {
+            return null;
+        }
+
+        $board = app(VisitDirectoryService::class)->search($actor, ['board_status' => 'billing']);
+        $source = $board['data'];
+        $rows = array_values($source instanceof Collection ? $source->all() : (array) $source);
+
+        return [
+            'total' => (int) $board['total'],
+            'rows' => array_map(fn (array $row): array => [
+                'visitNumber' => (string) $row['visitNumber'],
+                'queueNumber' => $row['queueNumber'],
+                'patient' => SpaceDisplay::shortName((string) $row['patientName']),
+                'billingUrl' => $row['billingUrl'],
+                'current' => $row['visitNumber'] === $current->visit_number,
+            ], array_slice($rows, 0, 10)),
+        ];
     }
 }
