@@ -610,19 +610,12 @@ const {
                     data-test="balances"
                 >
                     <li
-                        v-for="b in leave.my.balances"
+                        v-for="b in leave.my.balances.filter((x) => x.counted)"
                         :key="b.typeId"
                         class="rounded-[22px] bg-card p-4 shadow-card ring-1 ring-foreground/[0.04]"
                     >
                         <h4 class="text-sm font-semibold">{{ b.name }}</h4>
-                        <p
-                            v-if="!b.counted"
-                            class="mt-2 text-sm text-muted-foreground"
-                        >
-                            Not counted
-                        </p>
                         <dl
-                            v-else
                             class="mt-2 grid grid-cols-4 gap-2 text-sm tabular-nums"
                         >
                             <div>
@@ -652,6 +645,20 @@ const {
                         </dl>
                     </li>
                 </ul>
+                <p
+                    v-if="leave.my.balances.some((x) => !x.counted)"
+                    class="text-[12.5px] text-muted-foreground"
+                    data-test="not-counted"
+                >
+                    <template
+                        v-for="(b, i) in leave.my.balances.filter(
+                            (x) => !x.counted,
+                        )"
+                        :key="b.typeId"
+                        ><template v-if="i > 0"> · </template>{{ b.name }}: Not
+                        counted</template
+                    >
+                </p>
 
                 <h3 class="mt-1 text-[17px] font-semibold tracking-[-0.01em]">
                     My requests
