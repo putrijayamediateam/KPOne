@@ -1062,7 +1062,9 @@ const differences = computed(() =>
                             :key="row.id"
                             class="min-w-0 space-y-1.5 border-t border-border/60 pt-3"
                         >
-                            <div class="flex items-start justify-between gap-2">
+                            <div
+                                class="flex flex-col items-start gap-1 sm:flex-row sm:justify-between sm:gap-2"
+                            >
                                 <h3 class="min-w-0 font-medium break-words">
                                     {{ caseKindLabel(row.kind) }} ·
                                     {{ row.sku_code }} ·
