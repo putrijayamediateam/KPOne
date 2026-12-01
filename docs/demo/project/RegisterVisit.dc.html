@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Register visit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #0a56d1;outline-offset:2px}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}.kp-glass .kp-body{overflow:visible !important}.kp-grid2{grid-template-columns:1fr !important}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Registration" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(760px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: hidden; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: flex-start; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+        <h1 id="dlg-title" style="margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em">Register visit</h1>
+        <span style="font-size: 13px; color: #6e6e73">{{subLine}}</span>
+      </div>
+      <a href="Registration.dc.html" aria-label="Close" style="margin-left: auto; flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: #1d1d1f; stroke-width: 2; stroke-linecap: round"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+    </div>
+    <form onSubmit="{{register}}" style="flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 16px; margin: 0">
+      <div class="kp-body" style="flex: 1 1 auto; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 16px; padding: 4px; margin: -4px">
+            <section style="{{card}}padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+                <h2 style="{{h2}}">1. Patient</h2>
+                <div role="radiogroup" aria-label="Patient" style="margin-left: auto; display: inline-flex; gap: 2px; background: rgba(0,0,0,0.06); border-radius: 980px; padding: 3px"><sc-for list="{{modes}}" as="md" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{md.on}}" onClick="{{md.go}}" style="{{md.style}}">{{md.label}}</button></sc-for></div>
+              </div>
+              <sc-if value="{{isFind}}" hint-placeholder-val="{{ true }}">
+              <sc-if value="{{hasPick}}" hint-placeholder-val="{{ false }}">
+                <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 10px; background: #f5f5f7"><span style="flex: 1"><span style="display: block; font-weight: 600">{{pick.name}}</span><span style="font-size: 12.5px; color: #6e6e73">{{pick.kp}} · {{pick.ic}} · {{pick.age}}</span></span><button type="button" onClick="{{clearPick}}" style="{{link}}">Change</button></div>
+              </sc-if>
+              <sc-if value="{{noPick}}" hint-placeholder-val="{{ true }}">
+                <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lbl}}">Find the patient first</span><input type="search" placeholder="Name, IC or passport, KP number or phone" style="{{inp}}"></label>
+                <span style="font-size: 12.5px; color: #6e6e73">{{matchNote}}</span>
+                <div style="display: flex; flex-direction: column"><sc-for list="{{matches}}" as="m" hint-placeholder-count="2"><button type="button" onClick="{{m.pick}}" style="{{m.style}}"><span style="flex: 1; text-align: left"><span style="display: block; font-weight: 500">{{m.name}}</span><span style="font-size: 12.5px; color: #6e6e73">{{m.kp}} · {{m.ic}} · {{m.age}}</span></span><span style="font-size: 12.5px; color: #6e6e73">{{m.last}}</span><span style="color: {{accent}}; font-weight: 500">Choose</span></button></sc-for></div>
+                <button type="button" onClick="{{goNew}}" style="{{link}}align-self: flex-start; display: inline-flex; align-items: center">Not found? Create a new patient</button>
+              </sc-if>
+              <div style="{{propS}}">
+                <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>Scan IC</b><span style="{{propTag}}">Proposal: needs owner approval</span></span>
+                <span style="font-size: 12.5px; color: #6e6e73">The camera reads the name and number from the IC card. Staff check it against the card before saving.</span>
+                <button type="button" onClick="{{scan}}" style="align-self: flex-start; {{ghostS}}">{{scanLabel}}</button>
+                <sc-if value="{{scanned}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px">Read from card: <b>RAHIM BIN YUSOF</b> · IC ••••5521<br><span style="color: #8a5a00; font-weight: 600">Check the name and number against the card. Matches KP-000110.</span></span></sc-if>
+              </div>
+              </sc-if>
+              <sc-if value="{{isNew}}" hint-placeholder-val="{{ false }}">
+    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap" role="group" aria-label="Example"><span style="font-size: 12.5px; color: #6e6e73">Example:</span><sc-for list="{{scen}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div>
+        <section aria-label="Identity" style="border-top: 1px solid rgba(0,0,0,0.08); padding-top: 12px; display: flex; flex-direction: column; gap: 12px">
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600">Identity</h3>
+          <div class="kp-grid2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+            <div style="display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Full name *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{name}}</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Date of birth</span><span style="display: flex; gap: 8px; align-items: center"><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f; flex: 1">{{dob}}</span><button type="button" onClick="{{toggleDob}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">{{dobBtn}}</button></span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Gender</span><div role="group" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{sexes}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Nationality country code</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{nat}}</span></div>
+            <div style="{{adultS}}"><button type="button" role="checkbox" aria-checked="{{adult}}" onClick="{{toggleAdult}}" style="display: flex; align-items: flex-start; gap: 10px; border: 0; background: #fff4dc; border-radius: 14px; padding: 12px 14px; font: inherit; text-align: left; cursor: pointer; width: 100%"><span style="{{adultBox}}">✓</span><span><span style="display: block; font-weight: 600; color: #8a5a00">Date of birth unknown. I confirm the patient is an adult (18 or over).</span><span style="font-size: 12px; color: #6e6e73">Kept as evidence with your name and the time. It is not a verified age.</span></span></button></div>
+          </div>
+        </section>
+        <section aria-label="Guardian contact" style="{{guardS}}">
+          <div style="display: flex; align-items: center; gap: 8px"><h3 style="margin: 0; font-size: 14px; font-weight: 600">Guardian contact (required)</h3><span style="{{minorChip}}">Under 18</span></div>
+          <span style="font-size: 12.5px; color: #6e6e73">Needed for a patient under 18. Never used for WhatsApp, search or matching.</span>
+          <div class="kp-grid2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Relationship</span><div role="group" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{rels}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Guardian full name</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">Ahmad Ismail</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Guardian phone</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">+60 · 12-345 4471</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Guardian email (optional)</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f; color: #6e6e73">Not given</span></div>
+          </div>
+        </section>
+        <section aria-label="Contact" style="border-top: 1px solid rgba(0,0,0,0.08); padding-top: 12px; display: flex; flex-direction: column; gap: 12px">
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600">Contact</h3>
+          <div class="kp-grid2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">{{phoneLabel}}</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{phone}}</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Email</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{email}}</span></div>
+          </div>
+        </section>
+        <section aria-label="Address" style="border-top: 1px solid rgba(0,0,0,0.08); padding-top: 12px; display: flex; flex-direction: column; gap: 12px">
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600">Address</h3>
+          <div class="kp-grid2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+            <div style="display: flex; flex-direction: column; gap: 6px; grid-column: 1 / -1"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Address line 1</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{addr1}}</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Postcode</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{postcode}}</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">City</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{city}}</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">State</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{state}}</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Country code</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">MY</span></div>
+          </div>
+        </section>
+        <section aria-label="Identifiers" style="border-top: 1px solid rgba(0,0,0,0.08); padding-top: 12px; display: flex; flex-direction: column; gap: 12px">
+          <div><h3 style="margin: 0; font-size: 14px; font-weight: 600">Identifiers</h3><span style="font-size: 12.5px; color: #6e6e73">Required Malaysian IC or Passport. Values remain reserved if later retired.</span></div>
+          <sc-for list="{{ids}}" as="i" hint-placeholder-count="1">
+            <div class="kp-grid2" style="display: grid; grid-template-columns: 1.2fr 0.6fr 1.2fr auto; gap: 10px; align-items: end; padding: 10px; border-radius: 12px; background: #fafafb">
+              <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Identification type *</span><div style="display: flex; gap: 6px"><button type="button" aria-pressed="{{i.icOn}}" onClick="{{i.ic}}" style="{{i.icS}}">Malaysian IC</button><button type="button" aria-pressed="{{i.ppOn}}" onClick="{{i.pp}}" style="{{i.ppS}}">Passport</button></div></div>
+              <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Issuing country *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{i.country}}</span></div>
+              <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">IC / Passport number *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f">{{i.value}}</span></div>
+              <button type="button" onClick="{{i.remove}}" aria-label="Remove identifier" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Remove</button>
+            </div>
+          </sc-for>
+          <p style="{{noIdS}}">No identifier supplied.</p>
+          <button type="button" onClick="{{addId}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap; align-self: flex-start">+ Add identifier</button>
+        </section>
+        <div style="{{dupS}}"><button type="button" role="checkbox" aria-checked="{{dupOk}}" onClick="{{toggleDup}}" style="display: flex; align-items: flex-start; gap: 10px; border: 0; background: #fff4dc; border-radius: 12px; padding: 12px 14px; font: inherit; text-align: left; cursor: pointer; width: 100%"><span style="{{dupBox}}">✓</span><span><b>Possible duplicate:</b> Tan Mei Ling KP-000125 has the same name and date of birth. Confirm only after reviewing the Patient Directory.</span></button><a href="Registration.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; border: 0; background: transparent; padding: 0 4px; font: inherit; font-weight: 600; color: #007aff; cursor: pointer">Review in the Patient Directory ›</a></div>
+        <p style="{{errS}}">{{err}}</p>
+              </sc-if>
+            </section>
+            <section style="{{card}}padding: 18px 20px; display: flex; flex-direction: column; gap: 14px">
+              <h2 style="{{h2}}">2. Visit</h2>
+              <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{lbl}}">Visit type</span><div role="radiogroup" aria-label="Visit type" style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{vtypes}}" as="v" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{v.on}}" onClick="{{v.go}}" style="{{v.style}}">{{v.label}}</button></sc-for></div></div>
+              <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{lbl}}display: flex; gap: 8px; align-items: center; flex-wrap: wrap">Why today <span style="{{propTag}}">Proposal: needs owner approval</span></span><div role="radiogroup" aria-label="Why today" style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{whys}}" as="v" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{v.on}}" onClick="{{v.go}}" style="{{v.style}}">{{v.label}}</button></sc-for></div></div>
+              <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{lbl}}">Reason for visit · up to 5, the first is the main one</span><div role="group" aria-label="Reasons" style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{reasons}}" as="v" hint-placeholder-count="6"><button type="button" aria-pressed="{{v.on}}" onClick="{{v.go}}" style="{{v.style}}">{{v.label}}</button></sc-for></div></div>
+              <label style="display: flex; flex-direction: column; gap: 6px"><span style="{{lbl}}">Reason for visit (other, optional)</span><input value="Fever and cough" style="{{inp}}"></label>
+              <sc-if value="{{isDocVisit}}" hint-placeholder-val="{{ true }}">
+                <div style="{{propS}}">
+                  <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>Doctor: recommended</b><span style="{{propTag}}">Proposal: needs owner approval</span></span>
+                  <span style="font-size: 12.5px; color: #6e6e73">KPOne suggests who is free or finishes soonest. A follow-up goes back to the same doctor. Today you still choose one doctor (built).</span>
+                  <sc-for list="{{doctors}}" as="d" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{d.on}}" onClick="{{d.go}}" style="{{d.style}}"><span style="flex: 1; text-align: left"><span style="display: block; font-weight: 600">{{d.name}}</span><span style="font-size: 12.5px; color: #6e6e73">{{d.note}}</span></span><span style="{{d.chipS}}">{{d.chip}}</span></button></sc-for>
+                </div>
+              </sc-if>
+              <button type="button" role="checkbox" aria-checked="{{urgentOn}}" onClick="{{toggleUrgent}}" style="{{checkRow}}"><span aria-hidden="true" style="{{urgentBox}}">{{urgentTick}}</span><span style="flex: 1; text-align: left"><b>Urgent</b><span style="display: block; font-size: 12.5px; color: #6e6e73">Goes before normal visits in the queue</span></span></button>
+            </section>
+            <sc-if value="{{hasFamily}}" hint-placeholder-val="{{ false }}">
+              <section style="{{card}}padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+                <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><h2 style="{{h2}}">Family link</h2><span style="{{propTag}}">Proposal: needs owner approval</span></span>
+                <span style="font-size: 12.5px; color: #6e6e73">Found by the same phone number. Linked members register together and share one family bill, each keeping their own invoice.</span>
+                <button type="button" role="checkbox" aria-checked="{{famOn}}" onClick="{{toggleFam}}" style="{{checkRow}}"><span aria-hidden="true" style="{{famBox}}">{{famTick}}</span><span style="flex: 1; text-align: left"><b>Aiman bin Rahim</b><span style="display: block; font-size: 12.5px; color: #6e6e73">KP-000132 · 6 y · son of Rahim bin Yusof · Self-pay · allergy: none known</span></span><span style="font-size: 12.5px; color: #6e6e73">{{famNote}}</span></button>
+                <a href="PatientCreate.dc.html" style="align-self: flex-start; {{ghostS}}">+ Add family member</a>
+              </section>
+            </sc-if>
+            <section style="{{card}}padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+              <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><h2 style="{{h2}}">Emergency contact (required for adults)</h2><span style="{{propTag}}">Proposal: needs owner approval</span></span>
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px">
+                <label style="display: flex; flex-direction: column; gap: 4px"><span style="{{lbl}}">Name</span><input value="Noraini binti Hamid" style="{{inp}}"></label>
+                <label style="display: flex; flex-direction: column; gap: 4px"><span style="{{lbl}}">Relationship</span><input value="Wife" style="{{inp}}"></label>
+                <label style="display: flex; flex-direction: column; gap: 4px"><span style="{{lbl}}">Phone</span><input value="012-••• 3381" style="{{inp}}"></label>
+              </div>
+              <span style="font-size: 12.5px; color: #6e6e73">For emergencies only. Never used for WhatsApp, search or matching.</span>
+            </section>
+            <section style="{{card}}padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+              <h2 style="{{h2}}">3. Who pays</h2>
+              <div role="radiogroup" aria-label="Who pays" style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{payers}}" as="p" hint-placeholder-count="2"><button type="button" role="radio" aria-checked="{{p.on}}" onClick="{{p.go}}" style="{{p.style}}">{{p.label}}</button></sc-for></div>
+              <sc-if value="{{isPanel}}" hint-placeholder-val="{{ false }}">
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px">
+                  <label style="display: flex; flex-direction: column; gap: 4px"><span style="{{lbl}}">Panel</span><select style="{{inp}}appearance: auto; cursor: pointer"><option selected>AIA (TPA)</option><option>PMCare (TPA)</option><option>Medkad (TPA)</option><option>Great Eastern (Direct)</option><option>Syarikat Contoh Sdn Bhd (Direct)</option></select><span style="font-size: 12px; color: #6e6e73">Active Panels only · last used by this patient: AIA</span></label>
+                  <label style="display: flex; flex-direction: column; gap: 4px"><span style="{{lbl}}">Member reference</span><input value="AIA-55120-08" style="{{inp}}"><span style="font-size: 12px; color: #6e6e73">Typed from the patient's Panel card</span></label>
+                </div>
+              </sc-if>
+              <sc-if value="{{isSelf}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12.5px; color: #6e6e73">The patient pays at the counter after the visit.</span></sc-if>
+            </section>
+            <section style="{{card}}padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+              <h2 style="{{h2}}">4. Check and register</h2>
+              <div style="{{allergyS}}">{{allergyText}}</div>
+              <div style="display: flex; flex-direction: column"><sc-for list="{{summary}}" as="f" hint-placeholder-count="5"><div style="display: flex; justify-content: space-between; gap: 10px; padding: 8px 0; border-top: 1px solid rgba(0,0,0,0.08); font-size: 13.5px"><span style="color: #6e6e73">{{f.k}}</span><span style="font-weight: 500; text-align: right">{{f.v}}</span></div></sc-for></div>
+              <div style="display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap"><span style="font-size: 12.5px; color: #6e6e73">Queue number</span><span style="font-size: 30px; font-weight: 600; letter-spacing: -0.03em">{{queueNo}}</span><span style="font-size: 12.5px; color: #6e6e73">{{queueNote}}</span></div>
+              <button type="button" role="checkbox" aria-checked="{{nrOn}}" onClick="{{toggleNr}}" style="{{checkRow}}"><span aria-hidden="true" style="{{nrBox}}">{{nrTick}}</span><span style="flex: 1; text-align: left; font-size: 13px">Not ready to call yet (e.g. waiting for Panel)</span></button>
+              <span style="font-size: 12.5px; color: #6e6e73">In KPOne the visit goes to Waiting; the CA triages from the Triage tab. <span style="font-size: 11.5px; font-weight: 600; color: {{accent}}">Being built</span></span>
+            </section>
+      </div>
+      <div style="flex: none; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 4px">
+        <a href="Registration.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; white-space: nowrap; background: rgba(0,0,0,0.06); color: #1d1d1f">Cancel</a>
+        <button type="submit" style="display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 980px; background: {{accent}}; color: #ffffff; min-height: 44px; padding: 0 20px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap">{{registerLabel}}</button>
+      </div>
+    </form>
+  </div>
+  <div role="status" aria-live="polite" style="{{toastS}}"><span>{{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="color: #64d2ff; font-weight: 600; white-space: nowrap; text-decoration: underline">Next: {{toastNext}} →</a></sc-if></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const toast = (msg, href, nextLabel) => { const id = Date.now(); set({ toast: { id, msg, href: href || '', next: nextLabel || '' } }); clearTimeout(this._t); this._t = setTimeout(() => { const s = this.state || {}; if (s.toast && s.toast.id === id) set({ toast: null }); }, href ? 5200 : 3200); };
+    const line = 'rgba(0,0,0,0.08)';
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;';
+    const choice = on => 'border:1px solid ' + (on ? accent : line) + ';border-radius:9px;background:' + (on ? 'rgba(0,122,255,0.08)' : '#ffffff') + ';min-height:40px;padding:0 16px;font:inherit;font-size:13.5px;cursor:pointer;color:' + (on ? accent : '#1d1d1f') + ';' + (on ? 'font-weight:600;' : '');
+    const ghost = 'display:inline-flex;align-items:center;border:0;border-radius:980px;background:rgba(0,0,0,0.07);color:#1d1d1f;min-height:30px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;';
+    const chipT = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;justify-self:start;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:rgba(0,122,255,0.10);color:#0a56d1;', mute: 'background:#f5f5f7;color:#6e6e73;' })[t || 'mute'];
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:' + accent + ';color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const vSeg = on => 'border:0;border-radius:980px;padding:5px 14px;min-height:32px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);' : 'background:transparent;color:#3a3a3c;font-weight:500;');
+    const pill = on => 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:rgba(0,122,255,0.08);color:' + accent + ';font-weight:600;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const show = on => on ? 'display:flex;' : 'display:none;';
+
+    // ---------- Patient: find or new ----------
+    const mode = st.mode || 'find';
+    const isNew = mode === 'new';
+    const P = [
+      { name: 'Rahim bin Yusof', kp: 'KP-000110', ic: '•••• 5521', age: '41 y · Male', last: 'Last visit 2 Oct', allergy: '', fam: true },
+      { name: 'Rahimah binti Said', kp: 'KP-000131', ic: '•••• 0218', age: '36 y · Female', last: 'Last visit 2 Sep', allergy: 'Penicillin' },
+      { name: 'Rahman bin Ali', kp: 'KP-000133', ic: '•••• 7710', age: '58 y · Male', last: 'Last visit 20 Aug', allergy: '' }
+    ];
+    const pickRaw = isNew ? null : (st.pick || null);
+    const pick = pickRaw ? Object.assign({ age: '', allergy: '', fam: false }, P.find(p => p.kp === pickRaw.kp) || {}, pickRaw) : null;
+
+    // new patient (from Create patient)
+    const sc = st.sc || 'child';
+    const S = {
+      child: { name: 'Nur Aisyah binti Razak', dob: '02/06/2019', sex: 'Female', nat: 'MY', phone: 'Not needed (guardian phone below)', email: 'Not given', addr1: 'Jalan Cheras Indah 3', postcode: '56100', city: 'Kuala Lumpur', state: 'W.P. Kuala Lumpur', ids: [{ t: 'ic', v: '190602-14-0388' }] },
+      unknown: { name: 'Wong Kah Yan', dob: '', sex: 'Female', nat: 'SG', phone: '+60 · 18-271 9024', email: 'kahyan.wong@example.test', addr1: 'Jalan Pudu 22', postcode: '55100', city: 'Kuala Lumpur', state: 'W.P. Kuala Lumpur', ids: [{ t: 'pp', v: 'K••••3381' }] },
+      dup: { name: 'Tan Mei Ling', dob: '23/09/1974', sex: 'Female', nat: 'MY', phone: '+60 · 16-508 2290', email: 'meiling.tan@example.test', addr1: 'Taman Connaught 8', postcode: '56000', city: 'Kuala Lumpur', state: 'W.P. Kuala Lumpur', ids: [{ t: 'ic', v: '740923-10-6212' }] }
+    }[sc];
+    const dobKnown = st.dobUnknown === undefined ? !!S.dob : !st.dobUnknown;
+    const minor = sc === 'child' && dobKnown;
+    const ids = st.ids || S.ids;
+    const sex = st.sex || S.sex;
+    const rel = st.rel || 'Father';
+    const adult = !!st.adult; const dupOk = !!st.dupOk;
+    const err = !ids.length ? 'Add a Malaysian IC or Passport.' : (!dobKnown && !adult) ? 'Tick the adult confirmation, or enter the date of birth.' : (sc === 'dup' && !dupOk) ? 'Possible duplicate: review it and tick the confirmation first.' : '';
+    const setIds = n => set({ ids: n });
+    const who = isNew ? { name: S.name, kp: 'new record' } : pick;
+
+    // ---------- Visit ----------
+    const vt = st.vt || 'doc';
+    const py = st.py || 'self';
+    const why = st.why || 'new';
+    const dr = st.dr || 'best';
+    const R = ['Fever', 'Cough', 'Sore throat', 'Runny nose', 'Headache', 'Diarrhoea', 'Vomiting', 'BP check', 'Sugar check', 'Medical check-up'];
+    const chosen = st.rs || ['Fever', 'Cough'];
+    const urgent = !!st.urgent;
+    const regNr = !!st.regNr;
+    const fam = st.fam === undefined ? true : st.fam;
+    const famActive = !!(pick && pick.fam && fam && vt === 'doc');
+    const D = [['best', 'Best doctor when called', 'KPOne picks at Call in · first free doctor', 'Recommended', 'ok'], ['farah', 'Dr. Farah N. · Room 2', 'Free in about 6 min · 3 waiting', 'Finishes soonest', 'info'], ['amir', 'Dr. Amir · Room 1', '2 waiting · back from break 10:40', 'Busy', 'warn']];
+    const drName = { best: 'Best doctor when called', farah: 'Dr. Farah N.', amir: 'Dr. Amir' }[dr];
+    const qn = vt === 'otc' ? 'B-005' : 'A-020';
+    const famNo = 'A-021';
+
+    return {
+      accent, card, ghostS: ghost, subLine: 'Cheras · Monday 23 Nov · search first, then register',
+      inp: 'box-sizing:border-box;width:100%;min-height:36px;border:1px solid rgba(0,0,0,0.08);border-radius:9px;background:#ffffff;padding:7px 10px;font:inherit;font-size:13.5px;color:#1d1d1f;',
+      h2: 'margin:0;font-size:15px;font-weight:600;', lbl: 'font-size:13px;color:#3a3a3f;',
+      link: 'border:0;background:transparent;color:' + accent + ';font:inherit;font-weight:500;min-height:44px;padding:0 4px;cursor:pointer;',
+      propS: 'border:1px dashed rgba(0,122,255,0.35);background:rgba(0,122,255,0.03);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;',
+      propTag: 'display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:rgba(0,122,255,0.10);color:#0a56d1;white-space:nowrap;',
+      checkRow: 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:10px;background:#f5f5f7;width:100%;',
+
+      // patient mode switch
+      modes: [['find', 'Find patient'], ['new', 'New patient']].map(([k, label]) => ({ label, on: String(mode === k), go: () => set({ mode: k }), style: vSeg(mode === k) })),
+      isFind: !isNew, isNew, goNew: () => set({ mode: 'new' }),
+
+      // find patient
+      hasPick: !!pick, noPick: !pick, pick: pick || { name: '', kp: '', ic: '', age: '' }, clearPick: () => set({ pick: null }),
+      matchNote: P.length + ' matches · newest visit first',
+      matches: P.map(p => ({ name: p.name, kp: p.kp, ic: p.ic, age: p.age, last: p.last, pick: () => set({ pick: p }), style: 'display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;border:0;border-top:1px solid ' + line + ';background:transparent;min-height:52px;padding:6px 4px;font:inherit;color:#1d1d1f;cursor:pointer;' })),
+      scanned: !!st.scanned, scanLabel: st.scanned ? 'Scan again' : 'Scan IC with camera',
+      scan: () => set({ scanned: true, pick: P[0] }),
+
+      // new patient
+      scen: ['child', 'unknown', 'dup'].map(k => ({ label: { child: 'Child with guardian', unknown: 'Adult, DOB unknown', dup: 'Possible duplicate' }[k], on: String(k === sc), s: pill(k === sc), pick: () => set({ sc: k, dobUnknown: undefined, ids: undefined, sex: undefined, adult: false, dupOk: false, tried: false }) })),
+      name: S.name, dob: dobKnown ? (S.dob || '15/05/2000') : 'Unknown', dobBtn: dobKnown ? 'Unknown' : 'Enter date',
+      toggleDob: () => set({ dobUnknown: dobKnown, adult: false }),
+      sexes: ['Female', 'Male', 'Unknown'].map(o => ({ label: o, on: String(o === sex), s: pill(o === sex), pick: () => set({ sex: o }) })),
+      nat: S.nat,
+      adultS: dobKnown ? 'display:none;' : 'grid-column:1 / -1;display:block;',
+      adult: String(adult), adultBox: tick(adult), toggleAdult: () => set({ adult: !adult }),
+      guardS: minor ? 'border-top:1px solid rgba(0,0,0,0.08);padding-top:12px;display:flex;flex-direction:column;gap:12px;' : 'display:none;',
+      minorChip: chipT('warn'),
+      rels: ['Mother', 'Father', 'Legal guardian'].map(o => ({ label: o, on: String(o === rel), s: pill(o === rel), pick: () => set({ rel: o }) })),
+      phoneLabel: minor ? 'Phone number (optional for a child)' : 'Phone number *', phone: S.phone, email: S.email,
+      addr1: S.addr1, postcode: S.postcode, city: S.city, state: S.state,
+      ids: ids.map((d, i) => ({
+        icOn: String(d.t === 'ic'), ppOn: String(d.t === 'pp'), icS: pill(d.t === 'ic'), ppS: pill(d.t === 'pp'),
+        country: d.t === 'ic' ? 'MY (fixed)' : (S.nat === 'MY' ? 'Choose' : S.nat), value: d.v,
+        ic: () => setIds(ids.map((x, j) => j === i ? { t: 'ic', v: x.t === 'ic' ? x.v : '••••••-••-••••' } : x)),
+        pp: () => setIds(ids.map((x, j) => j === i ? { t: 'pp', v: x.t === 'pp' ? x.v : 'A••••••••' } : x)),
+        remove: () => setIds(ids.filter((x, j) => j !== i))
+      })),
+      noIdS: ids.length ? 'display:none;' : 'margin:0;font-size:13px;color:#6e6e73;',
+      addId: () => ids.length >= 3 ? toast('At most 3 identifiers in this demo.') : setIds(ids.concat([{ t: 'pp', v: 'A••••••••' }])),
+      dupS: sc === 'dup' ? 'display:flex;flex-direction:column;gap:4px;' : 'display:none;',
+      dupOk: String(dupOk), dupBox: tick(dupOk), toggleDup: () => set({ dupOk: !dupOk }),
+      err, errS: st.tried && err ? 'margin:0;padding:10px 14px;border-radius:14px;background:#f5f5f7;color:#c00013;font-size:13px;' : 'display:none;',
+
+      // visit
+      vtypes: [['doc', 'See a doctor'], ['otc', 'Medicine only']].map(([k, label]) => ({ label, on: String(vt === k), go: () => set({ vt: k }), style: choice(vt === k) })),
+      whys: [['new', 'New problem'], ['follow', 'Follow-up · same doctor']].map(([k, label]) => ({ label, on: String(why === k), go: () => set({ why: k }), style: choice(why === k) })),
+      reasons: R.map(r => { const i = chosen.indexOf(r); const on = i >= 0; return { label: on ? (i === 0 ? 'Main: ' + r : r) : '+ ' + r, on: String(on), style: choice(on), go: () => { let n = chosen.slice(); if (on) n = n.filter(x => x !== r); else if (n.length < 5) n.push(r); else { toast('Up to 5 reasons. Remove one first.'); return; } set({ rs: n }); } }; }),
+      isDocVisit: vt === 'doc',
+      doctors: D.map(([k, name, note, chip, t]) => ({ name, note, chip, chipS: chipT(t), on: String(dr === k), go: () => set({ dr: k }), style: 'display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;border:0;border-radius:10px;min-height:52px;padding:6px 10px;font:inherit;color:#1d1d1f;cursor:pointer;background:' + (dr === k ? 'rgba(0,122,255,0.08)' : '#ffffff') + ';' + (dr === k ? '' : 'box-shadow:inset 0 0 0 1px ' + line + ';') })),
+      urgentOn: String(urgent), urgentBox: tick(urgent), urgentTick: urgent ? '✓' : '', toggleUrgent: () => set({ urgent: !urgent }),
+      hasFamily: !!(pick && pick.fam),
+      famOn: String(fam), famBox: tick(fam), famTick: fam ? '✓' : '', famNote: fam ? 'Registers as ' + famNo : 'Not included', toggleFam: () => set({ fam: !fam }),
+      payers: [['self', 'Self-pay'], ['panel', 'Panel'], ['later', 'Pay later']].map(([k, label]) => ({ label, on: String(py === k), go: () => set({ py: k }), style: choice(py === k) })),
+      isPanel: py === 'panel', isSelf: py === 'self',
+      allergyText: isNew ? 'New patient · no allergy recorded yet. Ask the patient; the doctor records allergies.' : !pick ? 'Choose the patient to see allergies' : pick.allergy ? 'Allergy: ' + pick.allergy : 'No known allergies',
+      allergyS: 'border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;' + (pick && pick.allergy ? 'background:#fff1f0;color:#D70015;' : 'background:#f5f5f7;color:#3a3a3f;'),
+      summary: [['Patient', who ? who.name + ' · ' + who.kp : 'Not chosen'], ['Visit', vt === 'otc' ? 'Medicine only' : 'Consultation'], ['Doctor', vt === 'otc' ? 'Pharmacy' : drName], ['Reasons', chosen.join(', ') || 'None yet'], ['Pays', py === 'panel' ? 'Panel · AIA' : py === 'later' ? 'Pay later' : 'Self-pay'], ['Family', famActive ? 'With Aiman bin Rahim (' + famNo + ')' : 'Alone']].map(([k, v]) => ({ k, v })),
+      queueNo: qn + (famActive ? ' + ' + famNo : ''),
+      queueNote: urgent ? 'Urgent: goes before normal visits.' : 'The visit goes straight to Waiting.',
+      nrOn: String(regNr), nrBox: tick(regNr), nrTick: regNr ? '✓' : '', toggleNr: () => set({ regNr: !regNr }),
+      registerLabel: isNew ? 'Create patient and register visit' : famActive ? 'Register both and send to triage' : 'Register and send to triage',
+      register: ev => {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        if (isNew) { if (err) { set({ tried: true }); toast(err); return; } }
+        else if (!pick) { toast('Choose the patient first.'); return; }
+        const created = isNew ? S.name + ' saved as a new patient' + (minor ? ' with guardian contact' : '') + (!dobKnown ? ' (adult confirmation kept)' : '') + ' · ' : '';
+        const msg = created + (famActive ? qn + ' ' + pick.name + ' and ' + famNo + ' Aiman bin Rahim registered together' : qn + ' ' + who.name + ' registered') + ' · sent to Waiting, ready for triage' + (regNr ? ' · not ready to call' : '') + (urgent ? ' · urgent' : '') + ' (demo).';
+        set({ pick: null, tried: false });
+        toast(msg, 'Triage.dc.html', 'Triage');
+      },
+
+      toastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:rgba(29,29,31,0.92);color:#ffffff;border-radius:12px;padding:10px 16px;font-size:13.5px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;transition:opacity 200ms ease;' + (st.toast ? 'opacity:1;visibility:visible;' : 'opacity:0;visibility:hidden;'),
+      toastMsg: st.toast ? st.toast.msg : '',
+      toastHasNext: !!(st.toast && st.toast.href), toastHref: st.toast && st.toast.href ? st.toast.href : '#', toastNext: st.toast ? st.toast.next : ''
+    };
+  }
+}
+</script>
+</body>
+</html>

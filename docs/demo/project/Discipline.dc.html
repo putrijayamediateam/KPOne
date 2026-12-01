@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Discipline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right,.kp-work.kp-2>.kp-left{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #1d1d1f;outline-offset:2px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="Discipline.dc.html" active="hr" accent="{{accent}}" branch="All branches" user-name="Puan HR" user-role="HR Manager" user-ini="HR" duty="08:15" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <div style="font-size: 13px; color: #6e6e73">HR</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Discipline</div>
+      <span style="margin-left: 8px; font-size: 12px; font-weight: 600; color: #5a32a8; background: #f1ecfd; border-radius: 980px; padding: 4px 10px">Restricted · Director and HR Manager</span>
+      <button type="button" onClick="{{togNew}}" aria-expanded="{{newOpenStr}}" style="margin-left: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 38px; font: inherit; font-weight: 600; cursor: pointer">Open a case</button>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+
+      <aside class="kp-left" style="flex: 0 0 290px; min-width: 0; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 4px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Cases</h2><span style="font-size: 12px; color: #86868b">{{openCount}} open</span></div>
+        <span style="font-size: 12px; color: #86868b; padding: 0 8px 8px">Cases about you, or that only a Director may handle, are not listed.</span>
+        <sc-for list="{{cases}}" as="c" hint-placeholder-count="9">
+          <button type="button" onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="{{c.row}}">
+            <span style="{{c.av}}">{{c.ini}}</span>
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{c.person}}</span><span style="font-size: 12px; color: #86868b">{{c.no}} · opened {{c.opened}}</span></span>
+            <span style="{{c.stStyle}}">{{c.st}}</span>
+          </button>
+        </sc-for>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 20px 22px; display: flex; flex-direction: column; gap: 16px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">{{cur.person}}</h1>
+            <span style="{{cur.stStyle}}">{{cur.st}}</span>
+            <span style="margin-left: auto; font-size: 12px; color: #86868b">{{cur.no}} · {{cur.role}} · {{cur.branch}}</span>
+          </div>
+          <div style="padding: 14px 16px; border-radius: 14px; background: #f8f8fa; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 12px; color: #86868b">Allegation · date it happened {{cur.date}}</span>
+            <span style="color: #1d1d1f">{{cur.allegation}}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 0">
+            <span style="font-size: 13px; font-weight: 600; padding-bottom: 8px">Timeline</span>
+            <sc-for list="{{cur.timeline}}" as="t" hint-placeholder-count="5">
+              <div style="display: flex; gap: 12px; min-height: 52px">
+                <span style="flex: none; display: flex; flex-direction: column; align-items: center; width: 14px"><span style="{{t.dot}}"></span><span style="flex: 1; width: 2px; background: #f0f0f3"></span></span>
+                <span style="flex: 1; min-width: 0; padding-bottom: 12px"><span style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span style="font-weight: 500">{{t.what}}</span><span style="{{t.tagStyle}}">{{t.tag}}</span></span><span style="display: block; font-size: 12.5px; color: #6e6e73">{{t.detail}}</span><span style="font-size: 12px; color: #86868b">{{t.when}}</span></span>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+            <input aria-label="Add a note (optional)" placeholder="Add a note (optional)" style="min-height: 44px; box-sizing: border-box; border: 0; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px #e6e6ea; padding: 9px 12px; font: inherit; font-size: 14px; color: #1d1d1f; flex: 1 1 260px">
+            <button type="button" onClick="{{addNote}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Add note</button>
+            <button type="button" onClick="{{addFile}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Add file</button>
+            <a href="Letters.dc.html" style="display: inline-flex; align-items: center; border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Link letter</a>
+            <button type="button" onClick="{{addReply}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Record reply</button>
+          </div>
+        </section>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <sc-if value="{{newOpen}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Open a case" style="background: #ffffff; border-radius: 14px; box-shadow: 0 0 0 2px #1d1d1f; padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Open a case</h2>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #6e6e73">Staff member<input value="Staff member #58 · CA · Cheras" style="min-height: 44px; box-sizing: border-box; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px #e6e6ea; padding: 0 12px; font: inherit; color: #1d1d1f"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #6e6e73">Allegation<textarea style="box-sizing: border-box; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px #e6e6ea; padding: 9px 12px; font: inherit; color: #1d1d1f; min-height: 64px">Did not record a fridge reading twice this week.</textarea></label>
+          <button type="button" onClick="{{saveNew}}" style="align-self: flex-start; border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Save case</button>
+        </section>
+        </sc-if>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Outcome</h2>
+          <span style="font-size: 13px; color: #6e6e73">One outcome closes the case. It cannot be changed afterwards.</span>
+          <div role="radiogroup" aria-label="Outcome" style="display: flex; flex-direction: column; gap: 4px">
+            <sc-for list="{{outcomes}}" as="o" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{o.checked}}" onClick="{{o.pick}}" style="{{o.row}}"><span style="{{o.dot}}"></span>{{o.label}}</button></sc-for>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #6e6e73">Note (optional)<textarea placeholder="Shown on the case only" style="box-sizing: border-box; border: 0; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px #e6e6ea; padding: 9px 12px; font: inherit; font-size: 14px; color: #1d1d1f; min-height: 64px; resize: vertical"></textarea></label>
+          <button type="button" onClick="{{closeCase}}" aria-disabled="{{closedStr}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; align-self: flex-start">{{closeLbl}}</button>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">What KPOne will not do</h2>
+          <sc-for list="{{rules}}" as="r" hint-placeholder-count="3"><div style="display: flex; gap: 8px; font-size: 13px; color: #3a3a3c"><span aria-hidden="true" style="color: #86868b">•</span><span>{{r.t}}</span></div></sc-for>
+        </section>
+      </aside>
+    </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const T = { amber: ['#fff4dc', '#8a5a00'], red: ['#f5f5f7', '#d70015'], green: ['#e9f8ee', '#1d7a3a'], blue: ['#e8f0fe', '#1a4fa8'], grey: ['#f5f5f7', '#6e6e73'], violet: ['#f1ecfd', '#5a32a8'], teal: ['#e3f6f5', '#0b6f69'], dark: ['#1d1d1f', '#ffffff'] };
+    const chip = t => 'flex:none;font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;background:' + T[t][0] + ';color:' + T[t][1] + ';';
+    const stripItem = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const rowSel = on => 'display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;text-align:left;border:0;font:inherit;color:#1d1d1f;cursor:pointer;min-height:44px;padding:6px 10px;border-radius:14px;' + (on ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : 'background:transparent;');
+    const navRow = on => 'display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;min-height:44px;padding:0 8px;border:0;border-radius:12px;font:inherit;cursor:pointer;text-align:left;' + (on ? 'background:#f5f5f7;font-weight:600;color:#1d1d1f;' : 'background:transparent;color:#3a3a3c;');
+    const ic = t => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:' + T[t][0] + ';color:' + T[t][1] + ';';
+    const av = t => 'flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + T[t][0] + ';color:' + T[t][1] + ';';
+    const pill = on => 'border:0;border-radius:980px;padding:0 14px;min-height:34px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;box-shadow:0 0 0 1px rgba(0,0,0,0.16),0 1px 2px rgba(0,0,0,0.08);' : 'background:#f0f0f3;color:#6e6e73;');
+    const sw = on => ({ on: on ? 'true' : 'false', track: 'flex:none;width:46px;height:28px;border:0;border-radius:980px;padding:2px;box-sizing:border-box;display:flex;cursor:pointer;' + (on ? 'background:#34c759;justify-content:flex-end;' : 'background:#e3e3e8;justify-content:flex-start;'), knob: 'width:24px;height:24px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.2);' });
+
+    const C = [
+      ['Staff member #27', 'CA', 'Cheras', 'DC-0009', '14 Nov', 'open', '12 Nov 2026', 'Raised voice at a patient at the counter during a queue delay; two staff saw it.', [['Case opened', 'From incident report', 'Puan HR · 14 Nov, 09:20', 'red', 'Incident'], ['Show-cause letter', 'Letter LT-0031 issued, reply in 7 days', 'Puan HR · 14 Nov, 15:05', 'blue', 'HR letter'], ['Reply, as received', 'Date received 18 Nov · PDF, 2 pages', 'Puan HR · 18 Nov, 10:12', 'amber', 'File'], ['Note', 'Meeting with the staff member set for 20 Nov.', 'Puan HR · 18 Nov, 10:20', 'grey', 'Note']]],
+      ['Staff member #44', 'CA', 'Puchong', 'DC-0008', '6 Nov', 'open', '3 Nov 2026', 'Late clock-in four times in two weeks without a reason.', [['Case opened', '', 'Puan HR · 6 Nov, 11:00', 'red', 'Opened'], ['Show-cause letter', 'Letter LT-0028 issued', 'Puan HR · 6 Nov, 16:40', 'blue', 'HR letter']]],
+      ['Staff member #19', 'CA Supervisor', 'Cheras', 'DC-0007', '28 Oct', 'closed', '25 Oct 2026', 'Cash closing left unsigned for three days.', [['Case opened', '', 'Puan HR · 28 Oct', 'red', 'Opened'], ['Reply, as received', 'Date received 31 Oct', 'Puan HR · 31 Oct', 'amber', 'File'], ['Outcome recorded', 'Verbal warning · case closed', 'Puan HR · 3 Nov', 'green', 'Closed']]],
+      ['Staff member #52', 'CA', 'Puchong', 'DC-0006', '20 Oct', 'closed', '18 Oct 2026', 'Personal phone use at the dispensary counter.', [['Case opened', '', 'Puan HR · 20 Oct', 'red', 'Opened'], ['Outcome recorded', 'No action · case closed', 'Puan HR · 24 Oct', 'green', 'Closed']]],
+      ['Staff member #61', 'CA', 'Sg. Besi', 'DC-0005', '9 Oct', 'closed', '7 Oct 2026', 'Left the branch early without telling the supervisor.', [['Case opened', '', 'Puan HR · 9 Oct', 'red', 'Opened'], ['Outcome recorded', 'Written warning · case closed', 'Puan HR · 17 Oct', 'green', 'Closed']]],
+      ['Staff member #33', 'CA', 'Cheras', 'DC-0004', '1 Oct', 'closed', '29 Sep 2026', 'Uniform rules not followed after two reminders.', [['Outcome recorded', 'No action · case closed', 'Puan HR · 8 Oct', 'green', 'Closed']]]
+    ];
+    if (S.newCase) C.unshift(['Staff member #58', 'CA', 'Cheras', 'DC-0010', '20 Nov', 'open', '18 Nov 2026', 'Did not record a fridge reading twice this week.', [['Case opened', '', 'Puan HR · 20 Nov, now', 'red', 'Opened']]]);
+    const EX = S.extra || {}; const CL = S.closed || {};
+    C.forEach(c => { (EX[c[3]] || []).forEach(x => c[8].push(x)); if (CL[c[3]]) { c[5] = 'closed'; c[8].push(['Outcome recorded', CL[c[3]] + ' · case closed', 'Puan HR · 20 Nov, now', 'green', 'Closed']); } });
+    const sel = S.sel !== undefined ? S.sel : 0;
+    const out = S.out || 'verbal';
+    const tones = ['violet', 'teal', 'blue', 'amber', 'grey', 'red'];
+    const cases = C.map((c, i) => ({ person: c[0], no: c[3], opened: c[4], ini: '#' + c[0].split('#')[1], av: av(tones[i % 6]), st: c[5] === 'open' ? 'Open' : 'Closed', stStyle: chip(c[5] === 'open' ? 'amber' : 'green'), row: rowSel(i === sel), pressed: String(i === sel), pick: () => this.setState({ sel: i }) }));
+    const c = C[sel];
+    const dot = t => 'flex:none;width:12px;height:12px;border-radius:50%;margin-top:4px;background:' + T[t][1] + ';';
+    const push = item => this.setState({ extra: Object.assign({}, EX, { [c[3]]: (EX[c[3]] || []).concat([item]) }) });
+    const timeline = c[8].map(([what, detail, when, t, tag]) => ({ what, detail, when, dot: dot(t), tag, tagStyle: chip(t) }));
+    const outcomes = [['none', 'No action'], ['verbal', 'Verbal warning'], ['written', 'Written warning'], ['final', 'Final warning']].map(([k, label]) => ({ label, checked: String(out === k), pick: () => this.setState({ out: k }), row: 'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 10px;border:0;border-radius:12px;font:inherit;cursor:pointer;text-align:left;color:#1d1d1f;' + (out === k ? 'background:#f5f5f7;font-weight:600;' : 'background:transparent;'), dot: 'flex:none;width:16px;height:16px;border-radius:50%;box-sizing:border-box;' + (out === k ? 'border:5px solid #1d1d1f;' : 'border:2px solid #c7c7cc;') }));
+    return { ...this.kpUi(),
+      accent, cases, timeline, outcomes, openCount: C.filter(x => x[5] === 'open').length,
+      cur: { person: c[0], role: c[1], branch: c[2], no: c[3], date: c[6], allegation: c[7], timeline, st: c[5] === 'open' ? 'Open' : 'Closed', stStyle: chip(c[5] === 'open' ? 'amber' : 'green') },
+      newOpen: !!S.newOpen, newOpenStr: S.newOpen ? 'true' : 'false', togNew: () => this.setState({ newOpen: !S.newOpen }),
+      saveNew: () => { this.setState({ newOpen: false, newCase: true, sel: 0 }); this.kpToast('Case DC-0010 opened. Only the Director and HR Manager can see it.'); },
+      addNote: () => { push(['Note', 'Note added to the case.', 'Puan HR · 20 Nov, now', 'grey', 'Note']); this.kpToast('Note added to ' + c[3] + '.'); },
+      addFile: () => { push(['File added', 'PDF stored privately · opening it is recorded', 'Puan HR · 20 Nov, now', 'amber', 'File']); this.kpToast('File added to ' + c[3] + '.'); },
+      addReply: () => { push(['Reply, as received', 'Date received 20 Nov', 'Puan HR · 20 Nov, now', 'amber', 'File']); this.kpToast('Reply recorded on ' + c[3] + ', exactly as received.'); },
+      closedStr: c[5] === 'closed' ? 'true' : 'false', closeLbl: c[5] === 'closed' ? 'Case closed' : 'Record outcome and close…',
+      closeCase: () => { if (c[5] === 'closed') { this.kpToast('This case is already closed. The outcome cannot be changed.'); return; } const lbl = { none: 'No action', verbal: 'Verbal warning', written: 'Written warning', final: 'Final warning' }[out]; this.kpAsk('Record "' + lbl + '" and close ' + c[3] + '? The outcome cannot be changed afterwards.', 'Record and close', () => { this.setState({ closed: Object.assign({}, CL, { [c[3]]: lbl }) }); this.kpToast(c[3] + ' closed with ' + lbl.toLowerCase() + '.'); }); },
+      rules: ['Never ends employment or changes a KPOne account.', 'Never shows a case on the staff file, the dashboard or any export.', 'Never lets you open or see a case about yourself.'].map(t => ({ t }))
+    };
+  }
+}
+</script>
+</body>
+</html>

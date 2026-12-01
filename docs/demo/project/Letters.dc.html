@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Letters</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="Letters.dc.html" active="hr" accent="{{accent}}" branch="All branches" user-name="Puan HR" user-role="HR Manager" user-ini="HR" duty="08:15" start-collapsed="{{true}}" hint-size="100px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05); flex-wrap: wrap">
+      <div style="font-size: 13px; color: #6e6e73">KPOne HR</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Letters</div>
+      <nav aria-label="Letter tabs" style="margin-left: 12px; display: flex; gap: 2px; background: #e9e9ee; border-radius: 980px; padding: 3px">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+      </nav>
+      <span style="margin-left: auto; font-size: 12.5px; color: #86868b">Printed, signed by hand and given in person. Nothing is sent.</span>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+
+      <aside class="kp-left" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Issue a letter</h2>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Staff file *</span><button type="button" onClick="{{cycleStaff}}" aria-label="Staff file: {{staffLbl}}. Press to choose another." style="display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: #f5f5f7; font: inherit; color: #1d1d1f; text-align: left; cursor: pointer">{{staffLbl}}<span aria-hidden="true" style="color: #86868b">⌄</span></button></label>
+          <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Template *</span>
+            <sc-for list="{{templates}}" as="t" hint-placeholder-count="5">
+              <button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.row}}"><span style="flex: 1; text-align: left"><span style="display: block; font-weight: 500">{{t.title}}</span><span style="font-size: 12px; color: #86868b">{{t.sub}}</span></span><span style="{{t.kindStyle}}">{{t.kind}}</span></button>
+            </sc-for>
+          </div>
+          <sc-if value="{{needsDetails}}" hint-placeholder-val="{{ true }}">
+            <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Paragraph for this letter *</span><textarea aria-label="Paragraph for this letter" style="display: block; min-height: 72px; padding: 12px 14px; border: 0; border-radius: 14px; background: #f5f5f7; font: inherit; font-size: 13px; color: #3a3a3c; resize: vertical">On 12 and 13 Nov 2026 you clocked in after 08:30 without approval…</textarea><span style="font-size: 12px; color: #86868b">Only warning and show-cause letters take a paragraph.</span></label>
+          </sc-if>
+          <span style="font-size: 12px; color: #86868b">Nobody issues a letter to themselves. A letter to the Director or the HR Manager is issued only by a Director.</span>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Templates</h2>
+          <span style="font-size: 12.5px; color: #6e6e73">HR writes each template in English and Bahasa Melayu with fixed placeholders only. KPOne ships no wording. A change is a new template version.</span>
+        </section>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; background: #ebebef; border-radius: 14px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px">
+        <sc-if value="{{showList}}" hint-placeholder-val="{{ false }}">
+        <section style="align-self: stretch; background: #ffffff; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 2px">
+          <h1 style="margin: 0 0 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{listTitle}}</h1>
+          <sc-for list="{{listRows}}" as="lr" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 10px; min-height: 44px; align-items: center; border-bottom: 1px solid #f5f5f7"><span><span style="display: block; font-weight: 500">{{lr.k}}</span><span style="font-size: 12px; color: #86868b">{{lr.s}}</span></span><span style="{{lr.cs}}">{{lr.v}}</span></div></sc-for>
+          <span style="font-size: 12px; color: #86868b; padding-top: 8px">{{listFoot}}</span>
+        </section>
+        </sc-if>
+        <sc-if value="{{showPreview}}" hint-placeholder-val="{{ true }}">
+        <div style="align-self: stretch; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <h1 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Server preview</h1>
+          <span style="font-size: 12.5px; color: #6e6e73">Check it, then issue. The letter gets the next number and cannot be edited.</span>
+          <div role="group" aria-label="Language" style="margin-left: auto; display: flex; gap: 2px; background: #dcdce2; border-radius: 980px; padding: 3px"><sc-for list="{{langs}}" as="l" hint-placeholder-count="2"><button type="button" onClick="{{l.pick}}" aria-pressed="{{l.pressed}}" style="{{l.style}}">{{l.label}}</button></sc-for></div>
+        </div>
+        <article aria-label="Letter preview" style="position: relative; width: 100%; max-width: 560px; aspect-ratio: 210 / 297; background: #ffffff; border-radius: 6px; box-shadow: 0 12px 32px rgba(0,0,0,0.12); padding: 40px 44px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; font-size: 12.5px; color: #1b1b1f">
+          <span aria-hidden="true" style="position: absolute; top: 44%; left: 0; right: 0; text-align: center; transform: rotate(-24deg); font-size: 48px; font-weight: 700; color: rgba(194,24,91,0.08); letter-spacing: 0.08em">PREVIEW</span>
+          <div style="display: flex; gap: 12px; align-items: center; border-bottom: 1px solid #e6e6ea; padding-bottom: 10px"><span style="width: 34px; height: 34px; border-radius: 8px; background: #f5f5f7"></span><span><span style="display: block; font-weight: 700; letter-spacing: 0.02em">KLINIK PUTRIJAYA</span><span style="font-size: 11px; color: #6e6e73">No. 1, Jalan Contoh 2, 56000 Cheras · Tel: 03-2000 0001</span></span></div>
+          <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #3a3a3c"><span>{{L.ref}}: HRL/2026/—— <span style="color: #86868b">(given on issue)</span></span><span>{{L.date}}: 18/11/2026</span></div>
+          <div style="font-size: 11.5px">{{staffName}}<br>{{staffRole}}</div>
+          <div style="font-weight: 700; text-decoration: underline">{{L.title}}</div>
+          <sc-for list="{{L.body}}" as="p" hint-placeholder-count="3"><p style="margin: 0; line-height: 1.55">{{p}}</p></sc-for>
+          <div style="margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; font-size: 11px; color: #3a3a3c">
+            <span style="border-top: 1px solid #1b1b1f; padding-top: 6px">{{L.sign1}}</span><span style="border-top: 1px solid #1b1b1f; padding-top: 6px">{{L.sign2}}</span>
+          </div>
+        </article>
+        <span style="font-size: 12px; color: #6e6e73">A4, one page per language chosen. The issued copy keeps the letterhead and template version as they were.</span>
+        </sc-if>
+      </main>
+
+      <aside class="kp-right" aria-labelledby="h-issued" style="flex: 0 0 330px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; padding: 16px 12px 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px"><h2 id="h-issued" style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Issued</h2><span style="font-size: 12.5px; color: #86868b">newest first</span></div>
+          <sc-for list="{{issued}}" as="i" hint-placeholder-count="10">
+            <button type="button" onClick="{{i.pick}}" aria-pressed="{{i.pressed}}" style="{{i.row}}">
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500; font-variant-numeric: tabular-nums">{{i.no}}</span><span style="font-size: 12px; color: #86868b">{{i.sub}}</span></span>
+              <span style="{{i.stStyle}}">{{i.st}}</span>
+            </button>
+          </sc-for>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 8px 0"><span style="font-size: 12.5px; font-weight: 600; flex: 1 1 100%">Selected: {{iselNo}}</span><button type="button" onClick="{{markGiven}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 14px; min-height: 40px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Mark as given</button><button type="button" onClick="{{replace}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 14px; min-height: 40px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Replace</button><button type="button" onClick="{{voidL}}" style="border: 0; background: transparent; color: #a3134b; border-radius: 980px; padding: 0 12px; min-height: 40px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Void…</button></div>
+          <span style="font-size: 12px; color: #86868b; padding: 8px 8px 2px">Replace gives a new number and voids the old one as replaced. Void needs a reason. Both are kept.</span>
+        </section>
+        <button type="button" onClick="{{issue}}" style="flex: none; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; min-height: 48px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Issue letter</button>
+      </aside>
+    </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const tpl = S.tpl == null ? 1 : S.tpl;
+    const lang = S.lang || 'en';
+    const T = { warn: ['#fff4dc', '#8a5a00'], bad: ['#f5f5f7', '#d70015'], ok: ['#e9f8ee', '#1d7a3a'], info: ['#e8f0fe', '#1a4fa8'], mute: ['#f5f5f7', '#6e6e73'] };
+    const chip = t => 'flex:none;white-space:nowrap;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:' + T[t][0] + ';color:' + T[t][1] + ';';
+    const seg = on => 'display:inline-flex;align-items:center;border:0;font:inherit;font-size:12.5px;font-weight:' + (on ? '600' : '500') + ';min-height:32px;padding:0 12px;border-radius:980px;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;box-shadow:0 1px 2px rgba(0,0,0,0.1);' : 'background:transparent;color:#6e6e73;');
+    const TP = [['Confirmation of employment', 'v2 · EN and BM', 'Confirmation', 'ok'], ['First warning', 'v1 · EN and BM · takes a paragraph', 'Warning', 'warn'], ['Show-cause', 'v1 · EN and BM · takes a paragraph', 'Show-cause', 'warn'], ['Salary letter for a bank', 'v1 · EN only', 'Other', 'mute']];
+    const templates = TP.map(([title, sub, kind, t], i) => ({ title, sub, kind, kindStyle: chip(t), pressed: String(tpl === i), pick: () => this.setState({ tpl: i }), row: 'display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 10px;border:0;border-radius:14px;font:inherit;color:inherit;cursor:pointer;width:100%;' + (tpl === i ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : 'background:transparent;') }));
+    const EN = {
+      0: ['CONFIRMATION OF EMPLOYMENT', ['We are pleased to confirm your employment as CA with effect from 1 Sep 2024, following the end of your probation.', 'Your other terms of employment remain as stated in your offer letter.']],
+      1: ['FIRST WARNING', ['This letter is a first warning about your attendance.', 'On 12 and 13 Nov 2026 you clocked in after 08:30 without approval.', 'Please speak to your CA Supervisor if there is a reason we should know about.']],
+      2: ['SHOW-CAUSE', ['You are asked to explain in writing, within 7 days, the matter set out below.', 'On 12 and 13 Nov 2026 you clocked in after 08:30 without approval.']],
+      3: ['CONFIRMATION OF SALARY', ['This letter confirms that the person named above is employed by the clinic.', 'Salary details are given only with the staff member\'s written consent.']]
+    };
+    const BM = {
+      0: ['PENGESAHAN JAWATAN', ['Dengan sukacitanya kami mengesahkan jawatan anda sebagai CA berkuat kuasa 1 Sep 2024, selepas tempoh percubaan anda tamat.', 'Syarat-syarat lain kekal seperti dalam surat tawaran anda.']],
+      1: ['AMARAN PERTAMA', ['Surat ini ialah amaran pertama berkenaan kehadiran anda.', 'Pada 12 dan 13 Nov 2026 anda merakam masuk selepas 08:30 tanpa kebenaran.', 'Sila berjumpa Penyelia CA anda jika ada sebab yang perlu kami ketahui.']],
+      2: ['TUNJUK SEBAB', ['Anda diminta memberi penjelasan bertulis dalam masa 7 hari berkenaan perkara di bawah.', 'Pada 12 dan 13 Nov 2026 anda merakam masuk selepas 08:30 tanpa kebenaran.']],
+      3: ['PENGESAHAN GAJI', ['Surat ini mengesahkan bahawa orang yang dinamakan di atas bekerja dengan klinik.', 'Butiran gaji diberi hanya dengan persetujuan bertulis kakitangan.']]
+    };
+    const src = (lang === 'bm' ? BM : EN)[tpl];
+    const L = lang === 'bm'
+      ? { ref: 'No. Rujukan', date: 'Tarikh', title: src[0], body: src[1], sign1: 'Pengurus Sumber Manusia', sign2: 'Diterima oleh (tandatangan dan tarikh)' }
+      : { ref: 'Ref. No', date: 'Date', title: src[0], body: src[1], sign1: 'HR Manager', sign2: 'Received by (signature and date)' };
+    const I = [
+      ['HRL/2026/000041', 'Nadia Rahman · Confirmation · 16 Nov', 'Waiting to be given', 'warn'],
+      ['HRL/2026/000040', 'Zul Hakim · First warning · 12 Nov', 'Given on 13 Nov', 'ok'],
+      ['HRL/2026/000039', 'Farah Izzati · Show-cause · 10 Nov', 'Given on 10 Nov', 'ok'],
+      ['HRL/2026/000038', 'Farah Izzati · Show-cause · 9 Nov', 'Void · replaced', 'mute'],
+      ['HRL/2026/000037', 'Lee Wen Hui · Confirmation · 2 Nov', 'Given on 3 Nov', 'ok'],
+      ['HRL/2026/000036', 'Mohan Raj · Salary letter · 28 Oct', 'Given on 28 Oct', 'ok'],
+      ['HRL/2026/000035', 'Kamal Hassan · First warning · 20 Oct', 'Void · issued in error', 'mute'],
+      ['HRL/2026/000034', 'Aisha Musa · Confirmation · 14 Oct', 'Given on 15 Oct', 'ok'],
+      ['HRL/2026/000033', 'Ravi Kumar · Confirmation · 1 Oct', 'Given on 1 Oct', 'ok'],
+      ['HRL/2026/000032', 'Siti Aminah · Salary letter · 22 Sep', 'Given on 22 Sep', 'ok']
+    ];
+    const ST = [['Hafiz Rahim', 'CA, Cheras', 'CA · Cheras'], ['Nadia Rahman', 'CA, Cheras', 'CA · Cheras'], ['Zul Hakim', 'CA, Puchong', 'CA · Puchong']];
+    const sti = S.st || 0; const tb = S.tb || 'issue';
+    const OVR = S.ovr || {}; const NEW = S.newL || [];
+    NEW.forEach(n => I.unshift(n));
+    I.forEach(r => { if (OVR[r[0]]) { r[2] = OVR[r[0]][0]; r[3] = OVR[r[0]][1]; } });
+    const isel = I.findIndex(r => r[0] === S.isel) >= 0 ? I.findIndex(r => r[0] === S.isel) : 0;
+    const icur = I[isel];
+    const nextNo = 'HRL/2026/' + String(42 + NEW.length).padStart(6, '0');
+    return { ...this.kpUi(),
+      staffLbl: ST[sti][0] + ' · ' + ST[sti][2], staffName: ST[sti][0], staffRole: ST[sti][1], cycleStaff: () => this.setState({ st: (sti + 1) % ST.length }),
+      showPreview: tb === 'issue', showList: tb !== 'issue',
+      listTitle: { templates: 'Templates · 4', issued: 'Issued letters · ' + I.length, mine: 'My letters' }[tb] || '',
+      listRows: (tb === 'templates' ? TP.map(t => ({ k: t[0], s: t[1], v: t[2], cs: chip(t[3]) })) : tb === 'issued' ? I.map(r => ({ k: r[0], s: r[1], v: r[2], cs: chip(r[3]) })) : tb === 'mine' ? [{ k: 'HRL/2026/000012', s: 'Confirmation of employment · 3 Mar 2025', v: 'Given', cs: chip('ok') }] : []),
+      listFoot: { templates: 'HR writes each template in English and Bahasa Melayu. A change is a new version; issued letters keep theirs.', issued: 'Newest first. Void and replaced letters stay listed.', mine: 'Letters issued to you. Opening one is recorded.' }[tb] || '',
+      iselNo: icur ? icur[0] : '—',
+      markGiven: () => { if (!icur) return; if (icur[3] === 'mute') { this.kpToast('A void letter cannot be marked as given.'); return; } this.setState({ ovr: Object.assign({}, OVR, { [icur[0]]: ['Given on 20 Nov', 'ok'] }) }); this.kpToast(icur[0] + ' marked as given in person on 20 Nov.'); },
+      replace: () => { if (!icur) return; this.setState({ ovr: Object.assign({}, OVR, { [icur[0]]: ['Void · replaced', 'mute'] }), newL: NEW.concat([[nextNo, icur[1].split(' · ').slice(0, 2).join(' · ') + ' · 20 Nov', 'Waiting to be given', 'warn']]), isel: nextNo }); this.kpToast(icur[0] + ' replaced by ' + nextNo + '. The old letter is kept as void.'); },
+      voidL: () => { if (!icur) return; this.kpAsk('Void ' + icur[0] + '? A reason is recorded and the letter stays listed as void.', 'Void letter', () => { this.setState({ ovr: Object.assign({}, OVR, { [icur[0]]: ['Void · issued in error', 'mute'] }) }); this.kpToast(icur[0] + ' voided.'); }); },
+      issue: () => { const row = [nextNo, ST[sti][0] + ' · ' + TP[tpl][2] + ' · 20 Nov', 'Waiting to be given', 'warn']; this.setState({ newL: NEW.concat([row]), isel: nextNo }); this.kpToast(TP[tpl][0] + ' issued to ' + ST[sti][0] + ' as ' + nextNo + '. Print it, sign by hand and give it in person.'); },
+      accent, templates, L,
+      needsDetails: tpl === 1 || tpl === 2,
+      tabs: [['templates', 'Templates'], ['issue', 'Issue'], ['issued', 'Issued'], ['mine', 'My letters']].map(([k, label]) => ({ label, pressed: String(tb === k), pick: () => this.setState({ tb: k }), style: seg(tb === k) })),
+      langs: [['en', 'English'], ['bm', 'Bahasa Melayu']].map(([k, label]) => ({ label, pressed: String(lang === k), pick: () => this.setState({ lang: k }), style: seg(lang === k) })),
+      issued: I.map(([no, sub, st, t], i) => ({ no, sub, st, stStyle: chip(t), pressed: String(i === isel), pick: () => this.setState({ isel: no }), row: 'display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 8px;border:0;border-bottom:1px solid #f6f6f8;border-radius:14px;font:inherit;color:#1d1d1f;text-align:left;cursor:pointer;width:100%;box-sizing:border-box;' + (i === isel ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : 'background:transparent;') }))
+    };
+  }
+}
+</script>
+</body>
+</html>

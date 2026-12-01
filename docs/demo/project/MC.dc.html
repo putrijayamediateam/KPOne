@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Medical certificate</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em}
+.lbl{font-size:13px;font-weight:500;color:#3a3a3c}
+.field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:#f5f5f7}
+.muted{font-size:12.5px;color:#6e6e73}
+.ghost{border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:40px;font:inherit;font-weight:500;cursor:pointer}
+.primary{border:0;background:#007aff;color:#ffffff;border-radius:980px;min-height:52px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+@media (max-width: 900px){.kp-pop-grid{grid-template-columns:minmax(0,1fr) !important}.kp-pop-grid>*{grid-column:auto !important;grid-row:auto !important}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Consultation" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">Medical certificate</h1><span style="font-size: 13px; color: #6e6e73">A-012 Ahmad Ismail · KPV-00004120</span></div>
+      <span style="display: inline-flex; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 4px 10px; color: #8a5a00; background: #fff4dc">Wording is a DRAFT until a doctor approves it</span>
+      <a href="Consultation.dc.html" aria-label="Close" style="margin-left:auto;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+    <div class="kp-pop-grid" style="display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start">
+      <aside class="kp-left" style="grid-column: 1; grid-row: 2; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 50%; background: #e8f0fe; color: #1a4fa0; display: flex; align-items: center; justify-content: center; font-weight: 700">AI</span><span><span style="display: block; font-weight: 600; font-size: 16px">Ahmad Ismail</span><span class="muted">KP-000123 · 34 y · IC ••••6212</span></span></div>
+          <sc-for list="{{visit}}" as="v" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; min-height: 36px; align-items: center; border-bottom: 1px solid #f2f2f5"><span class="muted">{{v.k}}</span><span style="font-weight: 500">{{v.v}}</span></div></sc-for>
+        </section>
+        <section class="card" style="flex: 1; min-height: 0; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 class="h2">MCs</h2><span class="muted">None yet for this visit. Earlier visits:</span>
+          <sc-for list="{{history}}" as="h" hint-placeholder-count="2">
+            <div style="padding: 12px; border-radius: 12px; background: #f8f8fa; display: flex; flex-direction: column; gap: 4px">
+              <span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; font-weight: 600; font-variant-numeric: tabular-nums">{{h.no}}</span><span style="{{h.statusStyle}}">{{h.status}}</span></span>
+              <span class="muted">{{h.note}}</span>
+              <span style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{h.actions}}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{a.go}}" style="border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 12px; min-height: 36px; font: inherit; font-size: 12.5px; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.1); cursor: pointer">{{a.t}}</button></sc-for></span>
+            </div>
+          </sc-for>
+          <span style="font-size: 12px; color: #6e6e73">Only the doctor who issued an MC can replace or void it. A void closes the chain.</span>
+        </section>
+      </aside>
+      <main class="kp-mid" style="grid-column: 1; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; max-width: 760px; width: 100%; box-sizing: border-box">
+          <h2 class="h2">New medical certificate</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px"><span class="lbl">Language</span>
+            <div style="display: inline-flex; align-self: flex-start; background: #f5f5f7; border-radius: 980px; padding: 4px"><sc-for list="{{langs}}" as="l" hint-placeholder-count="2"><button type="button" onClick="{{l.pick}}" aria-pressed="{{l.pressed}}" style="{{l.style}}">{{l.label}}</button></sc-for></div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">From</span><input type="date" value="2026-11-20" min="2026-11-20" class="field" style="border: 0; font: inherit; color: #1d1d1f"></label>
+            <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">To</span><span class="field">{{endDate}}<span aria-hidden="true" style="color: #6e6e73">▦</span></span></label>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Days</span><span style="display: flex; align-items: center; gap: 8px; min-height: 44px">
+              <button type="button" onClick="{{minus}}" class="ghost" style="min-height: 44px; width: 44px; padding: 0">−</button><span style="font-size: 22px; font-weight: 700; min-width: 30px; text-align: center">{{days}}</span><button type="button" onClick="{{plus}}" class="ghost" style="min-height: 44px; width: 44px; padding: 0">+</button>
+            </span></div>
+          </div>
+          <span class="muted">Examined today, 20 Nov. 1 to 30 days; the dates and the words are worked out for you.</span>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Reason <span style="color: #6e6e73; font-weight: 400">· optional, printed only with the patient's agreement</span></span><input class="field" placeholder="e.g. Unfit for duty" maxlength="200" style="border: 0; font: inherit; color: #1d1d1f"></label>
+          <button type="button" role="checkbox" aria-checked="{{agreeOn}}" onClick="{{agree}}" style="display: flex; align-items: center; gap: 10px; min-height: 44px; border: 0; background: transparent; padding: 0; font: inherit; font-size: 13px; color: #1d1d1f; text-align: left; cursor: pointer"><span style="{{agreeBox}}">{{agreeMark}}</span>The patient agreed to the reason being printed</button>
+          <div style="display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px; background: #f8f8fa; font-size: 12.5px; color: #6e6e73"><span aria-hidden="true" style="font-weight: 700; color: #1d1d1f">i</span>No diagnosis is printed. The paper copy is signed by hand.</div>
+        </section>
+      </main>
+      <aside class="kp-right" style="grid-column: 2; grid-row: 1 / span 2; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <span style="display: flex; justify-content: space-between"><h2 class="h2">Preview</h2><span class="muted">A4 · {{langLabel}}</span></span>
+          <div style="aspect-ratio: 210 / 297; background: #ffffff; border-radius: 10px; box-shadow: 0 0 0 1px #e6e6ea, 0 10px 24px rgba(0,0,0,0.08); padding: 18px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 9.5px; color: #3a3a3c; overflow: hidden">
+            <div style="text-align: center; font-weight: 700; font-size: 11px; color: #1d1d1f">KLINIK PUTRIJAYA</div>
+            <div style="text-align: center; color: #6e6e73">[BRANCH ADDRESS] · Tel: 03-2000 0001</div>
+            <div style="border: 1.5px solid #007aff; color: #007aff; text-align: center; font-weight: 700; padding: 3px; border-radius: 4px">DRAFT · wording pending doctor approval</div>
+            <div style="text-align: center; font-weight: 700; font-size: 11px; color: #1d1d1f">{{mcTitle}}</div>
+            <div style="text-align: right">MC No: {{mcNo}}<br>Date: 20/11/2026</div>
+            <div style="line-height: 1.6">This is to certify that <b>AHMAD ISMAIL</b> (IC ••••6212) was examined on 20/11/2026 and is unfit for duty for <b><u>{{days}} day(s)</u></b> from <b><u>20/11/2026</u></b> to <b><u>{{endDate}}</u></b>.</div>
+            <div>Diagnosis: ________________</div>
+            <div style="margin-top: auto; text-align: center; color: #6e6e73">(NOT VALID IN THE COURT OF LAW)</div>
+            <div style="border-top: 1px solid #c7c7cc; padding-top: 4px; width: 60%">Dr. Farah N. (MMC No: 00000)</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 4px"><a href="Consultation.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: rgba(0,0,0,0.06); color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Cancel</a><button type="button" onClick="{{printDoc}}" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: rgba(0,0,0,0.06); color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Print</button><button type="button" onClick="{{issue}}" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 22px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Issue MC</button></div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><sc-if value="{{askHasReason}}" hint-placeholder-val="{{ false }}"><div role="group" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12px; font-weight: 500; color: #6e6e73">Reason</span><div style="display: flex; flex-wrap: wrap; gap: 6px"><sc-for list="{{askReasons}}" as="o" hint-placeholder-count="4"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div><span style="font-size: 12px; color: #6e6e73">{{askHint}}</span></div></sc-if><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" disabled="{{askYesDis}}" style="{{askYesOp}}border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpAsk(text, label, fn, reasons) { this.setState({ kpAsk: { text, label, fn, reasons: reasons || null }, kpReason: '' }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askHasReason: !!(a && a.reasons), askHint: st.kpReason ? 'Reason: ' + st.kpReason : 'Pick a reason to continue.',
+      askReasons: (a && a.reasons ? a.reasons : []).map(x => ({ label: x, on: String(st.kpReason === x), pick: () => this.setState({ kpReason: x }), s: 'border: 0; border-radius: 980px; min-height: 36px; padding: 0 12px; font: inherit; font-size: 13px; cursor: pointer; ' + (st.kpReason === x ? 'background: rgba(0,122,255,0.08); color: #007AFF; font-weight: 600;' : 'background: #f5f5f7; color: #1d1d1f;') })),
+      askYesDis: a && a.reasons && !st.kpReason ? 'true' : 'false', askYesOp: a && a.reasons && !st.kpReason ? 'opacity: 0.45; cursor: not-allowed; ' : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { if (a && a.reasons && !st.kpReason) return; const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const strip = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const av = (bg, fg, s) => 'flex:none;width:' + (s || 36) + 'px;height:' + (s || 36) + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg + ';';
+    const pill = (bg, fg) => 'flex:none;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + bg + ';color:' + fg + ';';
+    const P = { red: pill('#f5f5f7', '#d70015'), amber: pill('#fff4dc', '#8a5a00'), green: pill('#e9f8ee', '#1d7a3a'), grey: pill('#f5f5f7', '#6e6e73'), blue: pill('#e8f0fe', '#1a4fa8'), purple: pill('#f1ecfd', '#5a32a8'), none: 'display:none;' };
+    const days = st.days || 2;
+    const lang = st.lang || 'en';
+    const seg = on => 'border:0;border-radius:980px;padding:8px 18px;font:inherit;font-size:13px;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;');
+    const end = new Date(Date.UTC(2026, 10, 19 + days));
+    const pad = n => String(n).padStart(2, '0');
+    const endDate = pad(end.getUTCDate()) + '/' + pad(end.getUTCMonth() + 1) + '/' + end.getUTCFullYear();
+    const voided = !!st.voided;
+    const act = (t, fn) => ({ t, go: fn });
+    return { ...this.kpUi(),
+      printDoc: () => this.kpToast('MC preview sent to the printer (' + (lang === 'en' ? 'English' : 'Bahasa Melayu') + '). The paper copy is signed by hand.'),
+      agreeOn: String(!!st.agree), agreeMark: st.agree ? '✓' : '', agree: () => this.setState({ agree: !st.agree }),
+      agreeBox: 'flex:none;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (st.agree ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;'),
+      issue: () => { if (st.issued) { this.kpToast('One first MC per consultation. Use Replace on the current MC instead.'); return; } this.setState({ issued: true }); this.kpToast('MC/KP/CHR/2026/000418 issued for Ahmad Ismail (' + days + ' day' + (days > 1 ? 's' : '') + '). Print it and sign by hand. No diagnosis printed.', 'Consultation.dc.html', 'Back to consultation'); },
+      accent, days: String(days), endDate,
+      plus: () => this.setState({ days: Math.min(30, days + 1) }),
+      minus: () => this.setState({ days: Math.max(1, days - 1) }),
+      langs: [['en', 'English'], ['bm', 'Bahasa Melayu']].map(([k, label]) => ({ label, pressed: String(lang === k), pick: () => this.setState({ lang: k }), style: seg(lang === k) })),
+      langLabel: lang === 'en' ? 'English' : 'Bahasa Melayu',
+      mcTitle: lang === 'en' ? 'MEDICAL CERTIFICATE' : 'SIJIL CUTI SAKIT',
+      mcNo: 'MC/KP/CHR/2026/000418',
+      visit: [{ k: 'Visit', v: 'KPV-00004120' }, { k: 'Seen by', v: 'Dr. Farah N.' }, { k: 'Started', v: '10:02' }, { k: 'Status', v: 'Serving' }],
+      history: [
+        { no: 'MC/KP/CHR/2026/000402', status: 'Replaced', statusStyle: P.grey, note: 'Visit 3 Nov · 1 day · replaced by 000405', actions: [] },
+        { no: 'MC/KP/CHR/2026/000405', status: voided ? 'Void' : 'Current', statusStyle: voided ? P.red : P.green, note: 'Visit 3 Nov · 2 days · issued by you' + (voided ? ' · voided today, chain closed' : ''), actions: voided ? [act('Print copy', () => this.kpToast('Copy of MC/KP/CHR/2026/000405 printed, marked COPY · VOID.'))] : [act('Print copy', () => this.kpToast('Copy of MC/KP/CHR/2026/000405 printed, marked COPY.')), act('Replace', () => this.kpToast('Replacement MC/KP/CHR/2026/000419 issued for the 3 Nov visit. 000405 is kept as replaced.')), act('Void', () => this.kpAsk('Void MC/KP/CHR/2026/000405? A void closes the MC chain for that visit and cannot be undone.', 'Confirm void', () => { this.setState({ voided: true }); this.kpToast('MC/KP/CHR/2026/000405 voided. The chain is closed.'); }, ['Dates corrected', 'Details corrected', 'Entered in error', 'Patient request']))] }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

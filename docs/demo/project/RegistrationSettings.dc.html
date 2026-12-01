@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Registration settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button,.kp-work.kp-3>.kp-right>.kp-actions{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="min-height: 1080px; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-wrap: wrap">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="RegistrationSettings.dc.html" active="set" accent="{{accent}}" branch="All branches" user-name="Ahmad" user-role="Administrator" user-ini="AH" duty="08:10" hint-size="350px,1080px"></dc-import></div>
+
+  <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column">
+    <header style="position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <a href="Settings.dc.html" style="font-size: 13px; color: #6e6e73">Settings</a><span aria-hidden="true" style="color: #c7c7cc">/</span><span style="font-size: 13px; font-weight: 600">Registration</span>
+      <span style="margin-left: auto; font-size: 12.5px; color: #86868b">{{savedNote}}</span>
+      <button type="button" onClick="{{w_save}}" style="border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 38px; font: inherit; font-weight: 600; cursor: pointer">Save</button>
+    </header>
+    <div data-sf-frame="1" style="flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch">
+      <div style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+
+    <div style="padding: 22px 28px 40px; display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap">
+
+      <main style="flex: 999 1 460px; min-width: 0; max-width: 820px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; flex-direction: column; gap: 4px; padding: 0 6px">
+          <h2 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">New-patient details</h2>
+          <p style="margin: 0; color: #6e6e73">Choose which details staff must fill in when they create a new patient. One setting for the whole clinic. Existing patients and visits are not changed.</p>
+        </div>
+
+        <section style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; font-weight: 500; color: #6e6e73; padding: 0 6px">Always required · set by KPOne</span>
+          <div style="background: #ffffff; border-radius: 14px; padding: 4px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04)">
+            <sc-for list="{{fixed}}" as="r" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; border-bottom: 1px solid #f2f2f5">
+                <span>{{r.k}}</span>
+                <span style="font-size: 12px; font-weight: 600; color: #6e6e73; background: #f5f5f7; border-radius: 980px; padding: 3px 10px">{{r.v}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; font-weight: 500; color: #6e6e73; padding: 0 6px">You choose · optional by default</span>
+          <div style="background: #ffffff; border-radius: 14px; padding: 4px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04)">
+            <sc-for list="{{toggles}}" as="t" hint-placeholder-count="4">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 68px; padding: 8px 0; box-sizing: border-box; border-bottom: 1px solid #f2f2f5">
+                <span style="min-width: 0"><span style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 500">{{t.k}}</span><span style="{{t.chipStyle}}">{{t.chip}}</span></span><span style="display: block; font-size: 12.5px; color: #6e6e73">{{t.note}}</span></span>
+                <button type="button" role="switch" aria-checked="{{t.on}}" aria-label="{{t.k}} required" onClick="{{t.flip}}" style="{{t.track}}"><span style="{{t.knob}}"></span></button>
+              </div>
+            </sc-for>
+          </div>
+        </section>
+
+        <section style="display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 13px; font-weight: 500; color: #6e6e73; padding: 0 6px">Where these apply</span>
+          <div style="background: #ffffff; border-radius: 14px; padding: 4px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04)">
+            <sc-for list="{{where}}" as="w" hint-placeholder-count="3">
+              <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; border-bottom: 1px solid #f2f2f5"><span>{{w.k}}</span><span style="color: #6e6e73; text-align: right">{{w.v}}</span></div>
+            </sc-for>
+          </div>
+        </section>
+
+        <div style="padding: 12px 16px; border-radius: 14px; background: #fff4dc; color: #8a5a00; font-size: 12.5px">Email and Address are named in the QR privacy notice, which is still a draft and not legally approved. Patients already part-way through a QR form keep the rules they started with.</div>
+      </main>
+    </div>
+      </div>
+    </div>
+  </div>
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-RegistrationSettings" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">Demo only. Nothing is saved.</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Cancel</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  // Shared Settings frame (copied from Settings.dc.html so every settings page agrees).
+  _sfNav() {
+    const st = this.state || {};
+    const cur = "Registration";
+    const view = (st.sfView === 'org' || st.sfView === 'branch') ? st.sfView : "org";
+    const isOrg = view === 'org';
+    const navS = on => 'box-sizing:border-box;cursor:pointer;display:flex;text-decoration:none;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;font-size:14px;' + (on ? 'background:rgba(0,0,0,0.06);font-weight:600;color:#1d1d1f;' : 'color:#1d1d1f;');
+    const HREF = { 'Business details': 'Settings.dc.html', 'Registration': 'RegistrationSettings.dc.html', 'Consultation': 'ConsultationSettings.dc.html', 'Dispensary': 'DispensarySettings.dc.html', 'Triage guideline': 'TriageGuideline.dc.html', 'QR check-in': 'QrLinks.dc.html', 'Waiting-room TV': 'QueueDisplaySettings.dc.html', 'Payment methods': 'PaymentMethods.dc.html', 'Panels': 'CheckoutSettings.dc.html', 'Approval limits': 'ApprovalLimits.dc.html', 'Medicines': 'MedicineCatalogue.dc.html', 'Medicine details': 'MedicineDetails.dc.html', 'Services': 'ServiceCatalogue.dc.html', 'Prices': 'Pricing.dc.html', 'Suppliers': 'Suppliers.dc.html', 'Profile, password and look': 'ProfileSettings.dc.html', 'Claim message': 'ClaimMessageTemplate.dc.html', 'MC templates': 'McTemplates.dc.html', 'Staff and access': 'Admin.dc.html', 'Branches': 'Admin.dc.html', 'Clinician credentials': 'ClinicianCredentials.dc.html' };
+    const PART = isOrg ? { 'Business details': 'Organisation: legal name, registration, logo' } : { 'Business details': 'Branch: letterhead, address, phone, footer' };
+    const mk = label => ({ label, href: HREF[label] || '#', cur: label === cur ? 'page' : 'false', style: navS(label === cur), hasPart: !!PART[label], part: PART[label] || '' });
+    const pill = on => 'border:0;border-radius:980px;padding:6px 12px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);' : 'background:transparent;color:#6e6e73;font-weight:500;');
+    const SECTIONS = isOrg ? [
+      { title: 'Clinic', items: ['Business details', 'Registration', 'Consultation', 'Triage guideline', 'MC templates'] },
+      { title: 'Money', items: ['Payment methods', 'Panels', 'Claim message'] },
+      { title: 'Catalogue', items: ['Medicines', 'Medicine details', 'Services', 'Prices', 'Suppliers'] },
+      { title: 'People', items: ['Staff and access', 'Clinician credentials', 'Branches'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ] : [
+      { title: 'Clinic', items: ['Business details', 'Dispensary', 'QR check-in', 'Waiting-room TV'] },
+      { title: 'Money', items: ['Approval limits'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ];
+    const inView = SECTIONS.some(g => g.items.indexOf(cur) >= 0);
+    return {
+      sfViews: [
+        { label: 'Clinic-wide', sel: isOrg ? 'true' : 'false', style: pill(isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'org' })) },
+        { label: 'This branch (Cheras)', sel: isOrg ? 'false' : 'true', style: pill(!isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'branch' })) }
+      ],
+      sfViewNote: (isOrg ? 'Applies to all three branches. Director and Administrator change these.' : 'Applies to Cheras only. Switch branch in the sidebar to change another branch.') + (inView ? '' : ' This page is listed under ' + (isOrg ? 'This branch.' : 'Clinic-wide.')),
+      sfSections: SECTIONS.map(g => ({ title: g.title, items: g.items.map(mk) }))
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this._sfBaseVals(), this._sfNav());
+  }
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _do(o) { this._set(Object.assign({ wC: null }, o || {})); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: (this._wPre || 'Done (demo): ') + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-RegistrationSettings'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _note(msg) { return () => { const p = this._wPre; this._wPre = 'Note: '; this._demo(msg)(); this._wPre = p; }; }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _cyc(list, opts) {
+    const S = this.state || {}; const wf = S.wf || {};
+    return list.map(f => { const o = (opts || {})[f.k] || [f.v]; const cur = wf[f.k] || f.v; return Object.assign({}, f, { v: cur, cyc: () => this._set({ wf: Object.assign({}, wf, { [f.k]: o[(o.indexOf(cur) + 1) % o.length] }) }) }); });
+  }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#007aff;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#8ec5ff;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+  _sfBaseVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const val = (k, d) => (st[k] === undefined ? d : st[k]);
+    const ic = c => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#ffffff;background:' + c + ';';
+    const tab = on => 'display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:12px;' + (on ? 'background:rgba(0,122,255,0.08);font-weight:600;color:#1d1d1f;' : 'color:#3a3a3c;');
+    const HREF = { 'Business details': 'Settings.dc.html', 'Registration': 'RegistrationSettings.dc.html', 'Consultation': 'ConsultationSettings.dc.html', 'Triage guideline': 'TriageGuideline.dc.html', 'QR check-in': 'QrLinks.dc.html', 'Waiting-room TV': 'QueueDisplaySettings.dc.html', 'Payment methods': 'PaymentMethods.dc.html', 'Panels': 'CheckoutSettings.dc.html', 'Approval limits': 'ApprovalLimits.dc.html', 'Medicines': 'MedicineCatalogue.dc.html', 'Medicine details': 'MedicineDetails.dc.html', 'Services': 'ServiceCatalogue.dc.html', 'Prices': 'Pricing.dc.html', 'Suppliers': 'Suppliers.dc.html', 'Your profile': 'ProfileSettings.dc.html' };
+    const mk = (label, k, c, on) => ({ label, k, ic: ic(c), style: tab(on), href: HREF[label] || 'Settings.dc.html' });
+    const sw = on => ({ on: on ? 'true' : 'false', chip: on ? 'Required' : 'Optional', chipStyle: 'font-size:11.5px;font-weight:600;border-radius:980px;padding:1px 8px;' + (on ? 'background:#e9f8ee;color:#1d7a3a;' : 'background:#f5f5f7;color:#6e6e73;'), track: 'flex:none;width:46px;height:28px;border:0;cursor:pointer;border-radius:980px;padding:2px;box-sizing:border-box;display:flex;' + (on ? 'background:#34c759;justify-content:flex-end;' : 'background:#e3e3e8;justify-content:flex-start;'), knob: 'width:24px;height:24px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.2);' });
+    const T = [
+      ['dob', 'Date of birth', false, 'For patients created by staff. The public QR form always asks it, to check for minors and guardians. Leaving it blank needs a staff adult confirmation.'],
+      ['nat', 'Nationality', true, 'Asked on the QR form, Quick create and Patient creation.'],
+      ['email', 'Email', false, 'Asked on the QR form, Quick create and Patient creation. Never used to send anything.'],
+      ['addr', 'Address', false, 'When required: line 1, city, state, postcode and country (line 2 stays optional). Country starts as MY.']
+    ];
+    const toggles = T.map(([key, k, d, note]) => Object.assign({ k, note, flip: () => this._set({ [key]: !val(key, d) }) }, sw(val(key, d))));
+    const changed = T.some(([key, , d]) => st[key] !== undefined && st[key] !== d);
+    return {
+      ...this._wVals(),
+      w_save: this._demo('registration settings saved for the whole clinic'),
+
+      accent, toggles,
+      savedNote: changed ? 'Unsaved changes' : 'Last saved 3 Nov by Ahmad (Administrator)',
+      sections: [
+        { title: 'CLINIC', items: [mk('Business details', 'Bz', '#1d1d1f'), mk('Registration', 'Rg', '#ff9f0a', true), mk('Consultation', 'Cn', '#0a84ff'), mk('QR check-in', 'QR', '#5e5ce6'), mk('Waiting-room TV', 'TV', '#30b0c7')] },
+        { title: 'MONEY', items: [mk('Payment methods', 'Pm', '#34c759'), mk('Panels', 'Pn', '#bf5af2')] },
+        { title: 'CATALOGUE', items: [mk('Medicines', 'Md', '#ff9f0a'), mk('Services', 'Sv', '#0a84ff'), mk('Suppliers', 'Sp', '#86868b')] }
+      ],
+      fixed: [{ k: 'Name', v: 'Required by system' }, { k: 'Phone number', v: 'Required by system' }, { k: 'NRIC or passport', v: 'Required by system' }, { k: 'Gender', v: 'Required · Unknown allowed' }],
+      where: [{ k: 'Public QR check-in form', v: 'New submissions only' }, { k: 'Registration · Quick create', v: 'New patients only' }, { k: 'Patients · Create patient', v: 'New patients only' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

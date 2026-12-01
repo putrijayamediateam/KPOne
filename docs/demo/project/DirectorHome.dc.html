@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Director home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button[aria-controls$="-xpanel"]:focus-visible{outline:2px solid #007aff;outline-offset:3px}
+@media (prefers-reduced-motion: reduce){[data-xp]{transition:none !important}}
+button[aria-controls="duty-panel"]:focus-visible{outline:2px solid #007aff;outline-offset:4px}
+.card{transition:transform .18s ease, box-shadow .18s ease}
+.card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04)}
+@media (prefers-reduced-motion: reduce){.card,.card:hover{transition:none;transform:none}}
+@keyframes lwIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes lwGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes lwFold{0%{opacity:1;max-height:120px}35%{opacity:0;transform:translateX(16px);max-height:120px}100%{opacity:0;transform:translateX(16px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-14px}}
+@keyframes lwPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes lwDraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes lwPulseO{0%{box-shadow:0 0 0 0 rgba(255,159,10,0.45)}70%{box-shadow:0 0 0 8px rgba(255,159,10,0)}100%{box-shadow:0 0 0 0 rgba(255,159,10,0)}}
+@keyframes lwPulseG{0%{box-shadow:0 0 0 0 rgba(52,199,89,0.4)}70%{box-shadow:0 0 0 8px rgba(52,199,89,0)}100%{box-shadow:0 0 0 0 rgba(52,199,89,0)}}
+@keyframes lwPulseR{0%{box-shadow:0 0 0 0 rgba(255,59,48,0.45)}70%{box-shadow:0 0 0 8px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}
+.lw-in{animation:lwIn 560ms cubic-bezier(.22,.8,.24,1) backwards}
+.lw-grow{transform-origin:left center;animation:lwGrow 900ms cubic-bezier(.22,.8,.24,1) 250ms backwards}
+.lw-grow > div{transition:width 600ms cubic-bezier(.22,.8,.24,1)}
+.lw-row{transition:transform 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.lw-row:hover{transform:translateY(-1px);background:#ffffff !important;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.lw-tile{transition:transform 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.lw-tile:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.06)}
+.lw-tick{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#34c759;margin-right:6px;animation:lwPop 420ms cubic-bezier(.22,.8,.24,1) backwards}
+.lw-tick path{stroke-dasharray:24;animation:lwDraw 360ms ease-out 200ms backwards}
+.lw-stack > span{transition:margin-left 240ms cubic-bezier(.22,.8,.24,1)}
+.lw-stack:hover > span{margin-left:-3px !important}
+.lw-more-t{display:inline-block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width 280ms cubic-bezier(.22,.8,.24,1),opacity 200ms ease}
+.lw-more:hover .lw-more-t,button:focus-visible .lw-more-t{max-width:90px;opacity:1}
+.lw-more{transition:padding 280ms cubic-bezier(.22,.8,.24,1)}
+.lw-more:hover,button:focus-visible .lw-more{padding:0 12px !important;width:auto !important}
+@media (prefers-reduced-motion: reduce){.lw-in,.lw-grow,.lw-tick,.lw-tick path,[style*="animation:"]{animation:none !important}.lw-row,.lw-row:hover,.lw-tile,.lw-tile:hover,.lw-grow > div,.lw-stack > span,.lw-more,.lw-more-t{transition:none !important;transform:none !important}}
+</style>
+</helmet>
+<div style="background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45">
+    <main style="padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 16px; align-items: stretch">
+
+      <div style="grid-column: 1 / -1; min-width: 0"><dc-import name="DirectorOverview" accent="{{accent}}" greet="Doctor" hint-size="1100px,1700px"></dc-import></div>
+
+      <section class="card lw-in" aria-labelledby="h-appr" style="grid-column: span 2; grid-row: span 2; background: #ffffff; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.05); animation-delay: 0ms">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px">
+          <h2 id="h-appr" style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em">Needs your approval</h2><span style="{{apprLeftS}}">{{apprLeft}}</span><span style="flex: 1"></span>
+          <a href="Admin.dc.html" style="font-size: 13px; color: #6e6e73; min-height: 32px; display: inline-flex; align-items: center">View all</a>
+        </div>
+        <sc-for list="{{approvals}}" as="a" hint-placeholder-count="4">
+          <div class="lw-row" style="{{a.rowS}}">
+            <span style="{{a.tag}}">{{a.k}}</span>
+            <button type="button" aria-expanded="{{a.exp}}" aria-controls="{{a.pid}}" onClick="{{a.tog}}" style="{{a.bstyle}}"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{a.title}}</span><span style="display: block; font-size: 12.5px; color: #6e6e73">{{a.meta}}</span></span><span aria-hidden="true" data-xp="1" style="{{a.chev}}">⌄</span></button>
+            <button type="button" onClick="{{a.approve}}" style="{{a.apS}}">Approve</button><span style="{{a.doneS}}"><span class="lw-tick" aria-hidden="true"><svg viewBox="0 0 24 24" style="width: 12px; height: 12px; fill: none; stroke: #ffffff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>Approved</span>
+            <a href="{{a.href}}" aria-label="Open {{a.title}} in its page" style="border: 0; background: transparent; width: 36px; height: 36px; border-radius: 50%; color: #86868b; display: flex; align-items: center; justify-content: center; flex: none">···</a>
+          </div>
+        </sc-for>
+        <p style="{{apprEmptyS}}">All caught up. New requests will appear here.</p>
+        <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: linear-gradient(90deg, rgba(194,24,91,0.07), rgba(122,43,209,0.07)); font-size: 13px; color: #4a2a6b">
+          <svg aria-hidden="true" viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: none; stroke: #0062cc; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+          <span>The stock agent prepared 1 restock. You approve, KPOne creates the request.</span>
+        </div>
+      </section>
+
+      <sc-for list="{{apprX}}" as="xp" hint-placeholder-count="1">
+      <section id="{{xp.pid}}" aria-label="{{xp.title}}" aria-hidden="{{xp.hid}}" data-xp="1" style="{{xp.panel}}">
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xp.title}}</h2>
+            <span style="font-size: 12.5px; color: #86868b">{{xp.note}}</span><a href="{{xp.link}}" style="font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">{{xp.linkLabel}} →</a>
+            <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xp.filters}}" as="xf" hint-placeholder-count="0"><button type="button" aria-pressed="{{xf.pressed}}" onClick="{{xf.pick}}" style="{{xf.style}}">{{xf.label}} <span style="opacity: 0.7">{{xf.n}}</span></button></sc-for></span>
+          </div>
+          <div role="table" aria-label="{{xp.title}}" style="display: flex; flex-direction: column; max-height: 360px; overflow: auto; padding: 4px">
+            <div role="row" style="{{xp.headS}}"><sc-for list="{{xp.cols}}" as="xc" hint-placeholder-count="4"><span role="columnheader" style="{{xc.s}}">{{xc.label}}</span></sc-for></div>
+            <sc-for list="{{xp.rows}}" as="xr" hint-placeholder-count="4">
+              <div role="row" style="{{xr.s}}">
+                <span role="cell" style="min-width: 0"><span style="display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{xr.a}}</span><span style="display: block; font-size: 12px; color: #86868b">{{xr.b}}</span></span>
+                <span role="cell" style="{{xr.cs}}">{{xr.c}}</span>
+                <span role="cell" style="{{xr.ds}}">{{xr.d}}</span>
+                <span role="cell" style="text-align: right"><span style="{{xr.chip}}">{{xr.status}}</span></span>
+              </div>
+            </sc-for>
+          </div>
+          <span style="{{xp.footS}}">{{xp.foot}}</span>
+        </div>
+      </section>
+      </sc-for>
+
+      <section class="card lw-in" aria-labelledby="h-now" style="grid-column: span 2; background: #ffffff; border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.05); animation-delay: 90ms">
+        <div style="display: flex; align-items: center; justify-content: space-between"><h2 id="h-now" style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em">Clinic right now</h2><a href="MyQueue.dc.html" style="font-size: 13px; color: #6e6e73; min-height: 32px; display: inline-flex; align-items: center">Queue board →</a></div>
+        <div style="display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap"><span><span style="font-size: 40px; font-weight: 700; letter-spacing: -0.035em; line-height: 1; font-variant-numeric: tabular-nums">{{nowWaiting}}</span><span style="font-size: 13px; color: #6e6e73; margin-left: 8px">waiting now</span></span><span><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{nowWait}}</span><span style="font-size: 13px; color: #6e6e73; margin-left: 6px">average wait</span></span></div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+          <sc-for list="{{branches}}" as="b" hint-placeholder-count="3">
+            <button type="button" class="lw-tile" aria-expanded="{{b.exp}}" aria-controls="{{b.pid}}" onClick="{{b.tog}}" style="{{b.bstyle}}">
+              <div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{b.dot}}"></span><span style="font-weight: 600">{{b.name}}</span><span aria-hidden="true" data-xp="1" style="{{b.chev}}">⌄</span></div>
+              <div style="display: flex; align-items: baseline; gap: 6px"><span style="font-size: 28px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">{{b.waiting}}</span><span style="font-size: 12.5px; color: #6e6e73">waiting · {{b.wait}}</span></div>
+              <div class="lw-grow" title="{{b.barT}}" style="display: flex; height: 8px; border-radius: 980px; overflow: hidden; background: #ececf0"><div style="{{b.bDone}}"></div><div style="{{b.bServ}}"></div><div style="{{b.bWait}}"></div></div>
+            </button>
+          </sc-for>
+        </div>
+        <div style="display: flex; gap: 14px; font-size: 12px; color: #6e6e73"><span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #34c759; margin-right: 6px"></span>Done</span><span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #0a84ff; margin-right: 6px"></span>With doctor</span><span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #ff9f0a; margin-right: 6px"></span>Waiting</span></div>
+      </section>
+
+      <sc-for list="{{clinicX}}" as="xp" hint-placeholder-count="1">
+      <section id="{{xp.pid}}" aria-label="{{xp.title}}" aria-hidden="{{xp.hid}}" data-xp="1" style="{{xp.panel}}">
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xp.title}}</h2>
+            <span style="font-size: 12.5px; color: #86868b">{{xp.note}}</span><a href="{{xp.link}}" style="font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">{{xp.linkLabel}} →</a>
+            <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xp.filters}}" as="xf" hint-placeholder-count="0"><button type="button" aria-pressed="{{xf.pressed}}" onClick="{{xf.pick}}" style="{{xf.style}}">{{xf.label}} <span style="opacity: 0.7">{{xf.n}}</span></button></sc-for></span>
+          </div>
+          <div role="table" aria-label="{{xp.title}}" style="display: flex; flex-direction: column; max-height: 360px; overflow: auto; padding: 4px">
+            <div role="row" style="{{xp.headS}}"><sc-for list="{{xp.cols}}" as="xc" hint-placeholder-count="4"><span role="columnheader" style="{{xc.s}}">{{xc.label}}</span></sc-for></div>
+            <sc-for list="{{xp.rows}}" as="xr" hint-placeholder-count="4">
+              <div role="row" style="{{xr.s}}">
+                <span role="cell" style="min-width: 0"><span style="display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{xr.a}}</span><span style="display: block; font-size: 12px; color: #86868b">{{xr.b}}</span></span>
+                <span role="cell" style="{{xr.cs}}">{{xr.c}}</span>
+                <span role="cell" style="{{xr.ds}}">{{xr.d}}</span>
+                <span role="cell" style="text-align: right"><span style="{{xr.chip}}">{{xr.status}}</span></span>
+              </div>
+            </sc-for>
+          </div>
+          <span style="{{xp.footS}}">{{xp.foot}}</span>
+        </div>
+      </section>
+      </sc-for>
+
+      <section class="card lw-in" aria-labelledby="h-duty" style="{{dutyCard}}">
+        <button type="button" aria-expanded="{{dutyOpenStr}}" aria-controls="duty-panel" onClick="{{toggleDuty}}" style="all: unset; cursor: pointer; display: flex; flex-direction: column; gap: 12px; border-radius: 12px">
+        <span style="display: flex; align-items: center; justify-content: space-between"><h2 id="h-duty" style="margin: 0; font-size: 13px; font-weight: 500; color: #6e6e73">On duty</h2><span aria-hidden="true" style="{{dutyChevron}}">⌄</span></span>
+        <div style="font-size: 40px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; font-variant-numeric: tabular-nums">{{dutyN}}<span style="font-size: 16px; color: #86868b; font-weight: 500"> / 25</span></div>
+        <div class="lw-stack" style="display: flex; padding-left: 8px">
+          <sc-for list="{{faces}}" as="f" hint-placeholder-count="6"><span style="{{f.style}}">{{f.ini}}</span></sc-for>
+          <span class="lw-more" style="min-width: 34px; height: 34px; box-sizing: border-box; border-radius: 980px; margin-left: -8px; padding: 0 8px; background: #f2f2f5; color: #3a3a3c; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; box-shadow: 0 0 0 2px #ffffff">+17<span class="lw-more-t">&nbsp;more on duty</span></span>
+        </div>
+        <p style="margin: 0; font-size: 12.5px; color: #6e6e73">2 on leave · <b style="color: #8a5a00">1 late</b> · 1 not clocked in · <span style="color: #1d1d1f; font-weight: 600">{{dutyHint}}</span></p>
+        </button>
+      </section>
+
+      <section id="duty-panel" aria-label="Staff on duty today" aria-hidden="{{dutyHidden}}" style="{{dutyPanel}}">
+        <div style="display: flex; flex-direction: column; gap: 12px; padding: 20px 22px">
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em">Staff on duty today</h2>
+            <span style="font-size: 12.5px; color: #86868b">Clock times from KPOne HR attendance · grace 5 min · updated 10:42</span><a href="HR.dc.html" style="font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Open Attendance →</a>
+            <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap">
+              <sc-for list="{{dutyFilters}}" as="f" hint-placeholder-count="4"><button type="button" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}} <span style="opacity: 0.7">{{f.n}}</span></button></sc-for>
+            </span>
+          </div>
+          <div role="table" aria-label="Staff on duty" style="display: flex; flex-direction: column">
+            <div role="row" style="display: grid; grid-template-columns: minmax(180px, 2fr) minmax(90px, 1fr) 90px 110px minmax(150px, 1.2fr) 90px; gap: 12px; padding: 0 12px 8px; font-size: 11.5px; font-weight: 600; color: #86868b; letter-spacing: 0.04em">
+              <span role="columnheader">STAFF</span><span role="columnheader">BRANCH</span><span role="columnheader">SHIFT</span><span role="columnheader">CLOCKED IN</span><span role="columnheader">STATUS</span><span role="columnheader" style="text-align: right">ON SHIFT</span>
+            </div>
+            <sc-for list="{{dutyRows}}" as="r" hint-placeholder-count="8">
+              <div role="row" style="display: grid; grid-template-columns: minmax(180px, 2fr) minmax(90px, 1fr) 90px 110px minmax(150px, 1.2fr) 90px; gap: 12px; align-items: center; min-height: 48px; padding: 0 12px; border-top: 1px solid #f2f2f5">
+                <span role="cell" style="display: flex; align-items: center; gap: 10px; min-width: 0"><span style="{{r.av}}">{{r.ini}}</span><span style="min-width: 0"><span style="display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.name}}</span><span style="font-size: 12px; color: #86868b">{{r.role}}</span></span></span>
+                <span role="cell" style="color: #3a3a3c">{{r.branch}}</span>
+                <span role="cell" style="color: #6e6e73; font-variant-numeric: tabular-nums">{{r.shift}}</span>
+                <span role="cell" style="font-variant-numeric: tabular-nums">{{r.inAt}}</span>
+                <span role="cell"><span style="{{r.chip}}">{{r.status}}</span></span>
+                <span role="cell" style="text-align: right; font-variant-numeric: tabular-nums; color: #3a3a3c">{{r.since}}</span>
+              </div>
+            </sc-for>
+          </div>
+          <p style="margin: 0; font-size: 12px; color: #86868b">Late and early follow HR's attendance settings. Times are the server's clock-in time only; no location or photo is shown here.</p>
+        </div>
+      </section>
+
+      <section class="card lw-in" aria-labelledby="h-up" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.05); animation-delay: 270ms">
+        <h2 id="h-up" style="margin: 0; font-size: 13px; font-weight: 500; color: #6e6e73">To review</h2>
+        <sc-for list="{{reviews}}" as="rw" hint-placeholder-count="3">
+          <button type="button" aria-expanded="{{rw.exp}}" aria-controls="{{rw.pid}}" onClick="{{rw.tog}}" style="{{rw.bstyle}}"><span aria-hidden="true" style="{{rw.dot}}"></span><span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 13.5px; font-weight: 500">{{rw.title}}</span><span style="{{rw.subS}}">{{rw.sub}}</span></span><span aria-hidden="true" data-xp="1" style="{{rw.chev}}">⌄</span></button>
+        </sc-for>
+      </section>
+
+      <sc-for list="{{reviewX}}" as="xp" hint-placeholder-count="1">
+      <section id="{{xp.pid}}" aria-label="{{xp.title}}" aria-hidden="{{xp.hid}}" data-xp="1" style="{{xp.panel}}">
+        <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xp.title}}</h2>
+            <span style="font-size: 12.5px; color: #86868b">{{xp.note}}</span><a href="{{xp.link}}" style="font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">{{xp.linkLabel}} →</a>
+            <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xp.filters}}" as="xf" hint-placeholder-count="0"><button type="button" aria-pressed="{{xf.pressed}}" onClick="{{xf.pick}}" style="{{xf.style}}">{{xf.label}} <span style="opacity: 0.7">{{xf.n}}</span></button></sc-for></span>
+          </div>
+          <div role="table" aria-label="{{xp.title}}" style="display: flex; flex-direction: column; max-height: 360px; overflow: auto; padding: 4px">
+            <div role="row" style="{{xp.headS}}"><sc-for list="{{xp.cols}}" as="xc" hint-placeholder-count="4"><span role="columnheader" style="{{xc.s}}">{{xc.label}}</span></sc-for></div>
+            <sc-for list="{{xp.rows}}" as="xr" hint-placeholder-count="4">
+              <div role="row" style="{{xr.s}}">
+                <span role="cell" style="min-width: 0"><span style="display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{xr.a}}</span><span style="display: block; font-size: 12px; color: #86868b">{{xr.b}}</span></span>
+                <span role="cell" style="{{xr.cs}}">{{xr.c}}</span>
+                <span role="cell" style="{{xr.ds}}">{{xr.d}}</span>
+                <span role="cell" style="text-align: right"><span style="{{xr.chip}}">{{xr.status}}</span></span>
+              </div>
+            </sc-for>
+          </div>
+          <span style="{{xp.footS}}">{{xp.foot}}</span>
+        </div>
+      </section>
+      </sc-for>
+    </main>
+</div>
+<div role="status" aria-live="polite" style="{{kToastS}}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span style="flex: 1; min-width: 0">{{kToastMsg}}</span><a href="{{kNextHref}}" style="{{kNextS}}">Next: {{kNextLabel}} →</a></div>
+<a id="{{kNavId}}" href="{{kNextHref}}" tabindex="-1" aria-hidden="true" style="display: none">Next page</a>
+<div style="{{kDlgWrapS}}"><div role="dialog" aria-modal="true" aria-label="{{kDlgTitle}}" style="width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{kDlgTitle}}</h2><p style="margin: 0; font-size: 13.5px; color: #6e6e73">{{kDlgText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{kDlgNo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #1d1d1f">Keep it</button><button type="button" onClick="{{kDlgYes}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #d70015">{{kDlgYesLabel}}</button></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1180,"height":2400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    /* click kit: toast, next-page, confirm dialog */
+    const kS = this.state || {};
+    const kSet = o => this.setState(Object.assign({}, this.state || {}, o));
+    const kNav = 'kp-next-Modern';
+    const kFire = (spec, extra) => {
+      const tick = ((this.state || {}).kTick || 0) + 1;
+      kSet(Object.assign({ kToast: (spec.raw ? '' : 'Done (demo): ') + spec.msg, kNext: spec.next || '', kNextL: spec.label || '', kTick: tick, kDlg: null }, spec.patch || {}, extra || {}));
+      if (typeof window !== 'undefined') {
+        setTimeout(() => { if (((this.state || {}).kTick || 0) === tick) kSet({ kToast: '' }); }, 4200);
+        if (spec.next) setTimeout(() => { const a = document.getElementById(kNav); if (a) a.click(); }, 1200);
+      }
+    };
+    const kDone = (msg, next, label, patch) => () => kFire({ msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch });
+    const kAsk = (title, text, yes, msg, next, label, patch) => () => kSet({ kDlg: { title, text, yes, spec: { msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch } } });
+    const kInfo = msg => () => kFire({ msg, raw: true });
+    const kDlg = kS.kDlg || null;
+    const KIT = {
+      kNavId: kNav,
+      kToastMsg: kS.kToast || '',
+      kNextHref: kS.kNext || '#',
+      kNextLabel: kS.kNextL || '',
+      kNextS: kS.kNext ? 'flex:none;font-weight:600;color:#1d1d1f;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;' : 'display:none;',
+      kToastS: 'position:fixed;z-index:60;left:50%;bottom:24px;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:12px;background:#ffffff;color:#1d1d1f;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.16),0 0 0 1px rgba(0,0,0,0.06);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (kS.kToast ? '0s' : '260ms') + ';opacity:' + (kS.kToast ? '1' : '0') + ';visibility:' + (kS.kToast ? 'visible' : 'hidden') + ';transform:translate(-50%,' + (kS.kToast ? '0' : '8px') + ');',
+      kDlgWrapS: kDlg ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      kDlgTitle: kDlg ? kDlg.title : '',
+      kDlgText: kDlg ? kDlg.text : '',
+      kDlgYesLabel: kDlg ? kDlg.yes : '',
+      kDlgNo: () => kSet({ kDlg: null }),
+      kDlgYes: () => { const d = (this.state || {}).kDlg; if (d) kFire(d.spec); }
+    };
+    const accent = this.props.accent ?? '#007aff';
+    const XS = this.state || {};
+    const XO = XS.xo || '';
+    const XF = XS.xf || 'all';
+    const xset = o => this.setState(Object.assign({}, XS, o));
+    const xChip = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#f5f5f7;color:#d70015;', mute: 'background:#f5f5f7;color:#6e6e73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute'];
+    const xBtn = (id, pid, base) => { const o = XO === id; return { exp: o ? 'true' : 'false', pid, tog: () => xset({ xo: o ? '' : id, xf: 'all', dutyOpen: false }), chev: 'display:inline-block;flex:none;margin-left:auto;font-size:15px;line-height:1;opacity:0.7;transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (o ? '180deg' : '0deg') + ');', bstyle: (base || '') + 'cursor:pointer;font:inherit;text-align:left;border:0;' + (o ? 'background:rgba(0,122,255,0.08);' : '') }; };
+    const xPanel = (pid, ids, D, gap, compact) => {
+      const id = ids.indexOf(XO) >= 0 ? XO : ''; const o = !!id; const d = D[id || ids[0]]; const fl = d.filters || [];
+      const keep = r => XF === 'all' || !fl.length || r[5] === XF;
+      const grid = compact ? 'minmax(0,1fr) auto' : (d.grid || 'minmax(170px,2.2fr) minmax(90px,1fr) minmax(80px,1fr) minmax(110px,auto)');
+      const rowS = 'display:grid;grid-template-columns:' + grid + ';gap:12px;align-items:center;min-height:44px;padding:4px 10px;border-top:1px solid #f2f2f5;';
+      return [{
+        pid, hid: o ? 'false' : 'true', title: d.title, link: d.link || 'Admin.dc.html', linkLabel: d.linkLabel || 'Open', note: d.note || '', foot: d.foot || '', footS: d.foot ? 'font-size:12px;color:#86868b;' : 'display:none;',
+        headS: compact ? 'display:none;' : 'display:grid;grid-template-columns:' + grid + ';gap:12px;padding:0 10px 8px;font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em;',
+        cols: d.cols.map((label, i) => ({ label, s: i === 3 ? 'text-align:right;' : '' })),
+        rows: d.rows.filter(keep).map(r => ({ a: r[0], b: compact ? [r[1], r[2], r[3]].filter(Boolean).join(' · ') : (r[1] || ''), c: r[2] || '', d: r[3] || '', cs: compact ? 'display:none;' : 'min-width:0;color:#3a3a3c;', ds: compact ? 'display:none;' : 'min-width:0;color:#6e6e73;font-variant-numeric:tabular-nums;', status: r[4] ? r[4][0] : '', chip: r[4] ? xChip(r[4][1]) : 'display:none;', s: rowS })),
+        filters: fl.map(([k, label]) => ({ label, n: String(k === 'all' ? d.rows.length : d.rows.filter(r => r[5] === k).length), pressed: String(XF === k), pick: () => xset({ xo: id, xf: k, dutyOpen: false }), style: 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;min-height:32px;' + (XF === k ? 'background:rgba(0,122,255,0.08);color:#0062cc;font-weight:600;' : 'background:#f5f5f7;color:#3a3a3c;') })),
+        panel: 'grid-column:1 / -1;flex:none;width:100%;box-sizing:border-box;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;max-height:' + (o ? '640px' : '0px') + ';opacity:' + (o ? '1' : '0') + ';transform:translateY(' + (o ? '0' : '-8px') + ');margin-top:' + (o ? '0' : '-' + (gap || 14) + 'px') + ';visibility:' + (o ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,transform 420ms cubic-bezier(.22,.8,.24,1),margin-top 420ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (o ? '0s' : '420ms') + ';'
+      }];
+    };
+    const st = this.state || {};
+    const dutyOpen = !!st.dutyOpen && !st.xo;
+    const dutyFilter = st.dutyFilter || 'all';
+    const avd = (bg, fg) => 'flex:none;width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:' + bg + ';color:' + fg + ';';
+    const chipS = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', late: 'background:#fff4dc;color:#8a5a00;', early: 'background:#e8f0fe;color:#1a4fa0;', miss: 'background:#f5f5f7;color:#d70015;', leave: 'background:#f5f5f7;color:#6e6e73;' })[t];
+    const STAFF = [
+      ['Dr. Amir', 'Resident doctor', 'DA', 'Cheras', '08:00–17:00', '07:52', 'Early 8 min', 'early', '2 h 50 min', ['#e8f0fe', '#1a4fa0']],
+      ['Aina R.', 'Clinic assistant', 'AR', 'Cheras', '08:00–17:00', '07:58', 'On time', 'ok', '2 h 44 min', ['#f5f5f7', '#c00013']],
+      ['Zul', 'Clinic assistant', 'ZL', 'Cheras', '09:00–18:00', '09:14', 'Late 14 min', 'late', '1 h 28 min', ['#e3f6f5', '#0b6f69']],
+      ['Dr. Farah N.', 'Resident doctor', 'FN', 'Cheras', '08:00–17:00', '08:00', 'On time', 'ok', '2 h 42 min', ['#f1ecfd', '#5a32a8']],
+      ['Dr. Lim', 'Resident doctor', 'DL', 'Puchong', '08:00–17:00', '08:03', 'On time', 'ok', '2 h 39 min', ['#fff4e5', '#8a4b00']],
+      ['Dr. Locum B', 'Locum doctor', 'LB', 'Sg Besi', '10:00–14:00', '—', 'Not clocked in (shift 10:00)', 'miss', '—', ['#eef0f3', '#3a3a3c']],
+      ['Ravi', 'Clinic assistant', 'RV', 'Sg Besi', '10:00–19:00', '10:11', 'On time (grace)', 'ok', '31 min', ['#e8f0fe', '#1a4fa0']],
+      ['Mei Lin', 'Finance manager', 'ML', 'Cheras', '09:00–18:00', '08:47', 'Early 13 min', 'early', '1 h 55 min', ['#e9f8ee', '#1d7a3a']],
+      ['Nadia', 'Clinic assistant', 'NA', 'Puchong', '—', '—', 'On leave today', 'leave', '—', ['#fff4dc', '#8a5a00']],
+      ['Kamal', 'Clinic assistant', 'KM', 'Sg Besi', '—', '—', 'On leave today', 'leave', '—', ['#f5f5f7', '#3a3a3c']]
+    ];
+    const keep = r => dutyFilter === 'all' || (dutyFilter === 'late' && (r[7] === 'late' || r[7] === 'miss')) || r[3] === dutyFilter;
+    const dutyRows = STAFF.filter(keep).map(r => ({ name: r[0], role: r[1], ini: r[2], branch: r[3], shift: r[4], inAt: r[5], status: r[6], chip: chipS(r[7]), since: r[8], av: avd(r[9][0], r[9][1]) }));
+    const fpill = on => 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;' + (on ? 'background:rgba(0,122,255,0.08);color:#0062cc;font-weight:600;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const dutyFilters = [['all', 'All', STAFF.length], ['late', 'Late or missing', STAFF.filter(r => r[7] === 'late' || r[7] === 'miss').length], ['Cheras', 'Cheras', STAFF.filter(r => r[3] === 'Cheras').length], ['Puchong', 'Puchong', STAFF.filter(r => r[3] === 'Puchong').length], ['Sg Besi', 'Sg Besi', STAFF.filter(r => r[3] === 'Sg Besi').length]].map(([k, label, n]) => ({ label, n: String(n), pressed: String(dutyFilter === k), pick: () => this.setState(Object.assign({}, XS, { dutyOpen: true, dutyFilter: k, xo: '' })), style: fpill(dutyFilter === k) }));
+    const tag = (bg, fg) => 'flex:none;width:42px;height:42px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;background:' + bg + ';color:' + fg + ';';
+    const PULSE = { '#ff9f0a': 'lwPulseO', '#34c759': 'lwPulseG', '#ff3b30': 'lwPulseR' };
+    const dot = (c, pulse) => 'width:9px;height:9px;border-radius:50%;flex:none;background:' + c + ';' + (pulse && PULSE[c] ? 'animation:' + PULSE[c] + ' 2.4s ease-out infinite;' : 'box-shadow:0 0 0 4px ' + c + '22;');
+    /* count-up for the lower cards (one tween; none when reduced motion is set) */
+    const LWW = typeof window !== 'undefined' ? window : null;
+    let lwReduce = false; try { lwReduce = !!(LWW && LWW.matchMedia && LWW.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { lwReduce = false; }
+    const lwRaf = LWW && typeof LWW.requestAnimationFrame === 'function' ? LWW.requestAnimationFrame.bind(LWW) : null;
+    const lwNow = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    if (this._lw0 == null) this._lw0 = lwNow();
+    const lwP = (lwRaf && !lwReduce) ? Math.min(1, Math.max(0, (lwNow() - this._lw0 - 200) / 1000)) : 1;
+    if (lwP < 1 && !this._lwRaf) {
+      this._lwRaf = true;
+      lwRaf(() => { this._lwRaf = false; this.setState(Object.assign({}, this.state || {}, { lwT: ((this.state || {}).lwT || 0) + 1 })); });
+      if (!this._lwSafe) { this._lwSafe = true; setTimeout(() => { this._lwSafe = false; this.setState(Object.assign({}, this.state || {}, { lwT: ((this.state || {}).lwT || 0) + 1 })); }, 1500); }
+    }
+    const lwE = 1 - Math.pow(1 - lwP, 3);
+    const cu = n => String(Math.round(n * lwE));
+    const bar = (w, c) => 'height:100%;width:' + w + ';background:' + c + ';';
+    const face = (bg, fg, i) => ({ ini: i, style: 'width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;background:' + bg + ';color:' + fg + ';box-shadow:0 0 0 2px #ffffff, 0 2px 6px rgba(0,0,0,0.08);margin-left:-8px;' });
+    const W = (no, name, doc, wait, st, f) => [no + ' · ' + name, doc, 'waiting ' + wait, '', st, f];
+    const CLIN = {
+      'cl-CHR': { link: 'Registration.dc.html', linkLabel: 'Registration board', title: 'Cheras · 5 waiting', note: 'Average wait 17 min · names as on the Registration board', cols: ['PATIENT', 'DOCTOR', 'WAITING', 'STATUS'], filters: [['all', 'All'], ['amir', 'Dr. Amir'], ['farah', 'Dr. Farah'], ['otc', 'Medicine only']], rows: [
+        W('A-017', 'Lim Wei Jie', 'Dr. Amir', '3 min', ['Emergency lane · proposal', 'bad'], 'amir'), W('A-013', 'Nur Aisyah binti Razak', 'Dr. Farah', '26 min', ['Waiting · Yellow zone', 'warn'], 'farah'), W('A-014', 'Tan Mei Ling', 'Dr. Farah', '22 min', ['Waiting', 'mute'], 'farah'),
+        W('A-016', 'Siti Hajar binti Osman', 'Dr. Amir', '15 min', ['Waiting', 'mute'], 'amir'), W('B-004', 'Wong Kah Yan', 'Dispensary', '6 min', ['Medicine only', 'violet'], 'otc')] },
+      'cl-SGB': { link: 'Registration.dc.html', linkLabel: 'Registration board', title: 'Sg Besi · 5 waiting', note: 'Average wait 12 min', cols: ['PATIENT', 'DOCTOR', 'WAITING', 'STATUS'], rows: [
+        W('A-014', 'Azman Ali', 'Dr. Wong', '18 min', ['Waiting', 'mute']), W('A-015', 'Grace Tan', 'Dr. Wong', '14 min', ['Waiting', 'mute']), W('A-016', 'Nurul Huda', 'Dr. Wong', '11 min', ['Waiting', 'mute']),
+        W('B-006', 'Suresh Nair', 'Dispensary', '9 min', ['Medicine only', 'violet']), W('A-017', 'Liew Kah Mun', 'Dr. Wong', '6 min', ['Waiting', 'mute'])] },
+      'cl-PCG': { link: 'Registration.dc.html', linkLabel: 'Registration board', title: 'Puchong · 3 waiting', note: 'Average wait 9 min', cols: ['PATIENT', 'DOCTOR', 'WAITING', 'STATUS'], rows: [
+        W('A-021', 'Aishah Kamal', 'Dr. Lim', '13 min', ['Waiting', 'mute']), W('A-022', 'Daniel Ong', 'Dr. Lim', '9 min', ['Waiting', 'mute']), W('A-023', 'Rosnah Ismail', 'Dr. Lim', '5 min', ['Not ready · details', 'warn'])] }
+    };
+    const APPR = {
+      'ap-stk': { link: 'Admin.dc.html', linkLabel: 'Approvals', title: 'Restock Paracetamol 500 mg · Puchong', note: 'Suggested by Hana (AI agent) at 07:00 by fixed rules', cols: ['CHECK', 'BASIS', 'VALUE', 'RESULT'], rows: [
+        ['On hand', 'Puchong dispensary and store', '120 tab', '', ['Below reorder level', 'warn']], ['Reorder level', 'set for this SKU and location', '500 tab', ''], ['Used per day', 'last 14 days', 'about 34 tab', ''],
+        ['Open orders', 'none for this SKU at Puchong', '—', '', ['None open', 'ok']], ['Suggested quantity', 'reorder level minus on hand, rounded up to a box of 100', '400 tab', '', ['Suggested', 'info']]] },
+      'ap-lv': { link: 'HR.dc.html', linkLabel: 'Leave', title: 'Annual leave · Siti A. · 24 to 26 Nov', note: 'Balance after approval: 6 of 14 days', cols: ['DAY', 'ROSTER', 'COVER', 'CHECK'], rows: [
+        ['Mon 24 Nov', 'Full day · Puchong', '08:00–17:00', '', ['Covered by Ravi', 'ok']], ['Tue 25 Nov', 'Full day · Puchong', '08:00–17:00', '', ['No cover yet', 'warn']], ['Wed 26 Nov', 'Full day · Puchong', '08:00–17:00', '', ['Covered by Nadia', 'ok']]] },
+      'ap-pay': { link: 'HR.dc.html', linkLabel: 'Payroll', title: 'November payroll · prepared by HR', note: 'To confirm with the clinic\'s accountant before real use · synthetic data only', cols: ['BRANCH', 'STAFF', 'GROSS PAY', 'CHECK'], foot: 'Your own pay and the HR Manager\'s stay outside KPOne in this version. KPOne pays nothing and files nothing.', rows: [
+        ['Cheras', 'resident doctors, CAs, finance', '11 staff', 'RM 41,280.00', ['Second check done', 'ok']], ['Sg Besi', 'resident doctor, CAs', '6 staff', 'RM 19,940.00', ['Second check done', 'ok']], ['Puchong', 'resident doctor, CAs', '6 staff', 'RM 20,310.00', ['Second check done', 'ok']]] },
+      'ap-mc': { link: 'MC.dc.html', linkLabel: 'Medical certificates', title: '2 medical certificates · Sg Besi', note: 'Issued yesterday · wording still DRAFT · no diagnosis is printed', cols: ['MC NUMBER', 'DAYS', 'ISSUED BY', 'STATUS'], rows: [
+        ['MC/KP/SGB/2026/000412', 'Patient KP-004417', '1 day · 17 Nov', 'Dr. Wong', ['DRAFT wording', 'warn']], ['MC/KP/SGB/2026/000413', 'Patient KP-002296', '2 days · 17–18 Nov', 'Dr. Wong', ['DRAFT wording', 'warn']]] }
+    };
+    const REV = {
+      'rv-cash': { link: 'Billing.dc.html', linkLabel: 'Cash closing', title: 'Cash closing · Cheras · 19 Nov', note: 'Counted by Aina R. · waiting for someone else to approve', cols: ['LINE', 'BASIS', 'AMOUNT', 'STATUS'], rows: [
+        ['Expected cash', 'posted Cash receipts less Cash refunds', 'RM 1,952.50', ''], ['Counted', 'counted at 22:10', 'RM 1,940.00', ''], ['Difference', 'reason given: change given twice', 'RM 12.50 short', '', ['Short', 'warn']], ['Approval', 'not the person who counted', '—', '', ['Waiting', 'warn']]] },
+      'rv-fridge': { link: 'Admin.dc.html', linkLabel: 'Compliance', title: 'Vaccine fridge 1 · Cheras', note: 'Readings this week · 1 missed', cols: ['TAKEN', 'BY', 'NOW °C', 'STATUS'], rows: [
+        ['20 Nov, 08:30', 'Nur Aina', '4.6', '', ['In range', 'ok']], ['19 Nov, 17:30', 'Kamal Arif', '4.8', '', ['In range', 'ok']], ['19 Nov, 08:30', 'no reading entered', '—', '', ['Missed', 'warn']], ['18 Nov, 17:30', 'Siti Aminah', '5.1', '', ['In range', 'ok']], ['18 Nov, 08:30', 'Nur Aina', '4.9', '', ['In range', 'ok']]] },
+      'rv-apc': { link: 'HR.dc.html', linkLabel: 'Credentials', title: '3 APC renewals due', note: 'From KPOne HR credentials · reminders show inside KPOne only', cols: ['DOCTOR', 'BRANCH', 'ENDS', 'STATUS'], rows: [
+        ['Dr. Amir', 'Resident doctor', 'Cheras', '31 Dec 2026', ['Ends in 43 days', 'warn']], ['Dr. Farah N.', 'Resident doctor', 'Cheras', '31 Dec 2026', ['Ends in 43 days', 'warn']], ['Dr. Locum B', 'Locum doctor', 'Sg Besi', '31 Dec 2026', ['Not sent yet', 'bad']]] }
+    };
+    const apprBase = 'flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:transparent;color:inherit;padding:6px 8px;border-radius:12px;';
+    const tileBase = 'border-radius:14px;background:#f7f7f9;padding:16px;display:flex;flex-direction:column;gap:10px;color:inherit;min-height:44px;';
+    const revBase = 'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;margin:0 -8px;border-radius:12px;background:transparent;color:inherit;';
+    return {
+      ...KIT,
+      accent,
+      apprX: xPanel('appr-xpanel', Object.keys(APPR), APPR, 16),
+      clinicX: xPanel('clinic-xpanel', Object.keys(CLIN), CLIN, 16),
+      reviewX: xPanel('review-xpanel', Object.keys(REV), REV, 16),
+      dutyRows, dutyFilters,
+      dutyOpenStr: dutyOpen ? 'true' : 'false', dutyHidden: dutyOpen ? 'false' : 'true',
+      dutyHint: dutyOpen ? 'Hide list' : 'See who',
+      toggleDuty: () => this.setState(Object.assign({}, XS, { dutyOpen: !dutyOpen, dutyFilter, xo: '' })),
+      dutyChevron: 'font-size:16px;color:#6e6e73;transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (dutyOpen ? '180deg' : '0deg') + ');',
+      dutyCard: 'background:' + (dutyOpen ? 'rgba(0,122,255,0.08)' : '#ffffff') + ';border-radius:14px;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 6px 18px rgba(0,0,0,0.05);animation-delay:180ms;transition:background-color 240ms ease,transform .18s ease,box-shadow .18s ease;',
+      dutyN: cu(23),
+      nowWaiting: cu(13), nowWait: Math.round(14 * lwE) + ' min',
+      dutyPanel: 'grid-column:1 / -1;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;max-height:' + (dutyOpen ? '760px' : '0px') + ';opacity:' + (dutyOpen ? '1' : '0') + ';transform:translateY(' + (dutyOpen ? '0' : '-8px') + ');margin-top:' + (dutyOpen ? '0' : '-16px') + ';visibility:' + (dutyOpen ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,transform 420ms cubic-bezier(.22,.8,.24,1),margin-top 420ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (dutyOpen ? '0s' : '420ms') + ';',
+      approvals: [
+        { k: 'STK', tag: tag('#e8f0fe', '#1a4fa0'), title: 'Restock Paracetamol 500 mg', meta: 'Stock agent · Puchong · 400 tablets' },
+        { k: 'LV', tag: tag('#f1ecfd', '#5b3fa6'), title: 'Leave for Siti A., 3 days', meta: 'Annual leave · 24–26 Nov' },
+        { k: 'PAY', tag: tag('#e7f6ea', '#1f6b33'), title: 'November payroll', meta: 'Prepared by HR · second check done' },
+        { k: 'MC', tag: tag('#f5f5f7', '#c00013'), title: '2 medical certificates', meta: 'Issued yesterday · Sg Besi' }
+      ].map((a, i) => { const id = ['ap-stk', 'ap-lv', 'ap-pay', 'ap-mc'][i]; const done = !!(XS.appr || {})[id]; return Object.assign(a, xBtn(id, 'appr-xpanel', apprBase), { href: APPR[id].link,
+        rowS: 'display:flex;align-items:center;gap:14px;padding:12px;border-radius:14px;background:#f7f7f9;overflow:hidden;' + (done ? 'animation:lwFold 520ms cubic-bezier(.22,.8,.24,1) 1100ms forwards;' : 'animation:lwIn 520ms cubic-bezier(.22,.8,.24,1) ' + (140 + i * 70) + 'ms backwards;'),
+        apS: done ? 'display:none;' : 'flex:none;border:0;background:#007aff;color:#ffffff;border-radius:980px;padding:0 18px;min-height:44px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 2px 8px rgba(0,122,255,0.25);',
+        doneS: done ? 'flex:none;display:inline-flex;align-items:center;font-size:13px;font-weight:600;color:#1d7a3a;padding:0 6px;white-space:nowrap;' : 'display:none;',
+        approve: kDone('approved "' + a.title + '". It leaves your list; the requester sees the decision.', '', '', { appr: Object.assign({}, XS.appr || {}, { [id]: true }), xo: XO === id ? '' : XO }) }); }),
+      branches: [
+        { name: 'Cheras', waiting: cu(5), wait: '17 min', dot: dot('#ff9f0a', true), bDone: bar('45%', '#34c759'), bServ: bar('15%', '#0a84ff'), bWait: bar('40%', '#ff9f0a'), barT: 'Done 45% · with doctor 15% · waiting 40%' },
+        { name: 'Sg Besi', waiting: cu(5), wait: '12 min', dot: dot('#34c759', true), bDone: bar('60%', '#34c759'), bServ: bar('20%', '#0a84ff'), bWait: bar('20%', '#ff9f0a'), barT: 'Done 60% · with doctor 20% · waiting 20%' },
+        { name: 'Puchong', waiting: cu(3), wait: '9 min', dot: dot('#34c759', true), bDone: bar('70%', '#34c759'), bServ: bar('18%', '#0a84ff'), bWait: bar('12%', '#ff9f0a'), barT: 'Done 70% · with doctor 18% · waiting 12%' }
+      ].map((b, i) => Object.assign(b, xBtn(['cl-CHR', 'cl-SGB', 'cl-PCG'][i], 'clinic-xpanel', tileBase))),
+      apprLeft: (() => { const n = ['ap-stk', 'ap-lv', 'ap-pay', 'ap-mc'].filter(id => !(XS.appr || {})[id]).length; return n ? n + ' waiting' : 'Done'; })(),
+      apprLeftS: 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;font-variant-numeric:tabular-nums;' + (['ap-stk', 'ap-lv', 'ap-pay', 'ap-mc'].some(id => !(XS.appr || {})[id]) ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : 'background:#e9f8ee;color:#1d7a3a;'),
+      apprEmptyS: ['ap-stk', 'ap-lv', 'ap-pay', 'ap-mc'].every(id => (XS.appr || {})[id]) ? 'margin:0;font-size:13px;color:#6e6e73;text-align:center;padding:18px 0;animation:lwIn 500ms ease 1500ms backwards;' : 'display:none;',
+      faces: [face('#e8f0fe', '#1a4fa0', 'WL'), face('#f1ecfd', '#5b3fa6', 'FN'), face('#f5f5f7', '#c00013', 'AR'), face('#e7f6ea', '#1f6b33', 'TM'), face('#fff4e5', '#8a4b00', 'KS'), face('#e8f0fe', '#1a4fa0', 'NH')],
+      reviews: [
+        { title: 'Cash closing RM 12.50 short', dot: dot('#ff3b30', true), sub: 'Overdue · waiting since 19 Nov', over: true },
+        { title: 'Fridge reading missed', dot: dot('#ff3b30', true), sub: 'Overdue · 19 Nov morning reading', over: true },
+        { title: '3 APC renewals due', dot: dot('#86868b'), sub: 'Due 31 Dec · 43 days left', over: false }
+      ].map((r, i) => Object.assign(r, { subS: 'font-size:12px;' + (r.over ? 'color:#c4001a;font-weight:600;' : 'color:#86868b;') }, xBtn(['rv-cash', 'rv-fridge', 'rv-apc'][i], 'review-xpanel', revBase)))
+    };
+  }
+}
+</script>
+</body>
+</html>

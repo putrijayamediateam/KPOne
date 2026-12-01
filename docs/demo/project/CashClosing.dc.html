@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cash closing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+@keyframes kpToastIn{0%{opacity:0;transform:translate(-50%,8px)}10%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em}
+.lbl{font-size:13px;font-weight:500;color:#3a3a3c}
+.field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:#f5f5f7}
+.muted{font-size:12.5px;color:#6e6e73}
+.ghost{border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:40px;font:inherit;font-weight:500;cursor:pointer}
+.primary{border:0;background:#007aff;color:#ffffff;border-radius:980px;min-height:52px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+button[aria-controls="xp-panel"]{cursor:pointer}
+button[aria-controls="xp-panel"]:focus-visible{outline:2px solid #007aff !important;outline-offset:3px !important}
+@media (prefers-reduced-motion: reduce){#xp-panel,[data-xp-chev]{transition:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="CashClosing.dc.html" active="bill" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="CA Supervisor" user-ini="AR" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <div style="font-size: 13px; color: #6e6e73">Billing</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Cash closing</div><span style="margin-left: auto; font-size: 12.5px; color: #86868b">Cheras · counted by you</span>
+    </header>
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 300px; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="flex: 1; min-height: 0; overflow: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 6px 8px"><h2 class="h2">November</h2><span style="display: flex; gap: 4px"><button type="button" onClick="{{prevM}}" style="border: 0; background: #f5f5f7; color: #3a3a3c; border-radius: 980px; padding: 0 10px; min-height: 32px; font: inherit; font-size: 12.5px; cursor: pointer">‹ Oct</button><button type="button" onClick="{{nextM}}" style="border: 0; background: #f5f5f7; color: #3a3a3c; border-radius: 980px; padding: 0 10px; min-height: 32px; font: inherit; font-size: 12.5px; cursor: pointer">Dec ›</button></span></div>
+          <sc-for list="{{month}}" as="d" hint-placeholder-count="10">
+            <button type="button" onClick="{{d.pick}}" style="{{d.row}}"><span style="flex: none; width: 54px; font-weight: 600; font-variant-numeric: tabular-nums">{{d.day}}</span><span style="flex: 1; font-size: 12.5px; color: #6e6e73">{{d.diff}}</span><span style="{{d.chip}}">{{d.status}}</span></button>
+          </sc-for>
+        </section>
+      </aside>
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap"><sc-for list="{{strip}}" as="s" hint-placeholder-count="4"><sc-if value="{{s.nx}}" hint-placeholder-val="{{ false }}"><div style="{{s.style}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-if><sc-if value="{{s.x}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{s.exp}}" aria-controls="xp-panel" onClick="{{s.open}}" style="{{s.bstyle}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span><span data-xp-chev aria-hidden="true" style="{{s.chev}}">⌄</span></button></sc-if></sc-for></div>
+        <section id="xp-panel" aria-label="{{xpTitle}}" aria-hidden="{{xpHidden}}" style="{{xpPanel}}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xpTitle}}</h2>
+              <span style="font-size: 12.5px; color: #86868b">{{xpNote}}</span>
+              <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xpFilters}}" as="f" hint-placeholder-count="3"><button type="button" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}} <span style="opacity: 0.7">{{f.n}}</span></button></sc-for></span>
+            </div>
+            <div role="table" aria-label="{{xpTitle}}" style="display: flex; flex-direction: column; overflow: auto; max-height: 340px; padding: 4px; margin: -4px">
+              <div role="row" style="{{xpGrid}}"><sc-for list="{{xpHead}}" as="h" hint-placeholder-count="4"><span role="columnheader" style="{{h.cs}}">{{h.t}}</span></sc-for></div>
+              <sc-for list="{{xpRows}}" as="r" hint-placeholder-count="5"><div role="row" style="{{xpRow}}"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="4"><span role="cell" style="{{c.cs}}"><span style="{{c.st}}">{{c.t}}</span></span></sc-for></div></sc-for>
+            </div>
+            <p style="margin: 0; font-size: 12px; color: #86868b">{{xpFoot}}</p>
+          </div>
+        </section>
+        <section class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; max-width: 760px; width: 100%; box-sizing: border-box">
+          <h1 class="h2">Count for Fri 20 Nov · Cheras</h1>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{expected}}" as="e" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span class="muted">{{e.k}}</span><span style="font-weight: 500; font-variant-numeric: tabular-nums">{{e.v}}</span></div></sc-for>
+            <div style="display: flex; justify-content: space-between; min-height: 46px; align-items: center"><span style="font-weight: 600">Expected cash</span><span style="font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums">RM 1,284.50</span></div>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Cash you counted (RM)</span><span class="field" style="box-shadow: inset 0 0 0 2px #1d1d1f; font-size: 17px; font-weight: 600">1,279.50</span></label>
+          <div style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; background: #fff4dc; color: #8a5a00"><span style="font-weight: 700">RM 5.00 short</span><span style="font-size: 12.5px">A reason is needed for any difference.</span></div>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Reason for the difference</span><span class="field">Change given wrongly at 3 pm<span aria-hidden="true" style="color: #86868b">⌄</span></span></label>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Note <span style="color: #86868b; font-weight: 400">· optional</span></span><span class="field" style="color: #86868b">Anything the approver should know</span></label>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 class="h2">Who approves</h2>
+          <span class="muted">Someone other than you approves or returns this count, after the day ends at midnight.</span>
+          <sc-for list="{{approvers}}" as="a" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 10px; min-height: 44px"><span style="{{a.av}}">{{a.ini}}</span><span style="flex: 1"><span style="display: block; font-weight: 500">{{a.name}}</span><span class="muted">{{a.role}}</span></span></div></sc-for>
+        </section>
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 class="h2">Waiting for approval</h2>
+          <sc-for list="{{waiting}}" as="w" hint-placeholder-count="2"><div style="display: flex; justify-content: space-between; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span>{{w.k}}</span><span style="{{w.style}}">{{w.v}}</span></div></sc-for>
+        </section>
+        <button type="button" class="primary" onClick="{{submit}}" style="margin-top: auto">Submit count</button>
+      </aside>
+    </div>
+  </div>
+
+  <sc-if value="{{kit.toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" style="{{kit.toastS}}"><span>{{kit.toastMsg}}</span><sc-if value="{{kit.toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{kit.toastNext}}" style="color: #ffffff; font-weight: 600; text-decoration: underline; white-space: nowrap">Next: {{kit.toastNextLabel}} →</a></sc-if></div>
+  </sc-if>
+  <sc-if value="{{kit.cfOn}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 16px">
+      <div role="dialog" aria-modal="true" aria-labelledby="kit-cf-t" style="background: #ffffff; border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); padding: 20px 22px; width: 100%; max-width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+        <h2 id="kit-cf-t" style="margin: 0; font-size: 17px; font-weight: 600">{{kit.cfTitle}}</h2>
+        <p style="margin: 0; font-size: 13.5px; color: #3a3a3c">{{kit.cfBody}}</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px">
+          <button type="button" onClick="{{kit.cfNo}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Go back</button>
+          <button type="button" onClick="{{kit.cfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{kit.cfVerb}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{kit.shOn}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,0.28); display: flex; justify-content: flex-end">
+      <div role="dialog" aria-modal="true" aria-labelledby="kit-sh-t" style="background: #ffffff; width: 100%; max-width: 420px; height: 100%; box-sizing: border-box; padding: 22px 22px 18px; box-shadow: -18px 0 50px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 12px; overflow: auto">
+        <div style="display: flex; align-items: center; gap: 10px"><h2 id="kit-sh-t" style="margin: 0; font-size: 18px; font-weight: 600; flex: 1">{{kit.shTitle}}</h2><sc-if value="{{kit.shProposal}}" hint-placeholder-val="{{ false }}"><span style="{{tagProposal}}">Proposal: needs owner approval</span></sc-if><button type="button" onClick="{{kit.shClose}}" aria-label="Close" style="border: 0; background: #f0f0f3; color: #1d1d1f; width: 44px; height: 44px; border-radius: 50%; font: inherit; font-size: 18px; cursor: pointer">×</button></div>
+        <p style="margin: 0; font-size: 13px; color: #6e6e73">{{kit.shNote}}</p>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{kit.shRows}}" as="kr" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 44px; border-bottom: 1px solid #f2f2f5; font-size: 13.5px"><span style="color: #3a3a3c">{{kr.k}}</span><span style="font-weight: 600; text-align: right">{{kr.v}}</span></div></sc-for>
+        </div>
+        <div style="margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px">
+          <button type="button" onClick="{{kit.shClose}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Close</button>
+          <sc-if value="{{kit.shHasAct}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{kit.shAct}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{kit.shActLabel}}</button></sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <div hidden></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kitSet(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  demo(msg, next, label) {
+    return (e) => {
+      const t = e && e.currentTarget;
+      const root = t && t.getRootNode ? t.getRootNode() : document;
+      this.kitSet({ kitToast: 'Done (demo): ' + msg, kitNext: next || '', kitNextLabel: label || '', kitN: ((this.state || {}).kitN || 0) + 1 });
+      clearTimeout(this._kitT); this._kitT = setTimeout(() => this.kitSet({ kitToast: '' }), 3400);
+      if (next) setTimeout(() => { const q = 'a[data-next="' + next + '"]'; const a = (root && root.querySelector && root.querySelector(q)) || document.querySelector(q); if (a) a.click(); }, 1200);
+    };
+  }
+  go(next) { return (e) => { const t = e && e.currentTarget; const root = t && t.getRootNode ? t.getRootNode() : document; const q = 'a[data-next="' + next + '"]'; const a = (root && root.querySelector && root.querySelector(q)) || document.querySelector(q); if (a) a.click(); }; }
+  note(msg) { return () => { this.kitSet({ kitToast: msg, kitNext: '', kitNextLabel: '' }); clearTimeout(this._kitT); this._kitT = setTimeout(() => this.kitSet({ kitToast: '' }), 3400); }; }
+  sheet(title, note, rows, actLabel, act, proposal) { return () => this.kitSet({ kitSh: { title, note: note || '', rows: (rows || []).map(([k, v]) => ({ k, v })), actLabel: actLabel || '', act: act || null, proposal: !!proposal } }); }
+  ask(title, body, verb, onYes) { return () => this.kitSet({ kitCf: { title, body, verb, onYes } }); }
+  kitVals() {
+    const S = this.state || {}; const cf = S.kitCf; const sh = S.kitSh;
+    return {
+      toastOn: !!S.kitToast, toastMsg: S.kitToast || '', toastHasNext: !!S.kitNext, toastNext: S.kitNext || '#', toastNextLabel: S.kitNextLabel || '',
+      toastS: 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#26262b;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 14px 36px rgba(0,0,0,0.28);animation:kpToastIn 3.4s ease forwards;',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfVerb: cf ? cf.verb : '',
+      shOn: !!sh, shTitle: sh ? sh.title : '', shNote: sh ? sh.note : '', shRows: sh ? sh.rows : [], shHasAct: !!(sh && sh.act), shActLabel: sh ? sh.actLabel : '', shProposal: !!(sh && sh.proposal),
+      shClose: () => this.kitSet({ kitSh: null }),
+      shAct: (e) => { const f = sh && sh.act; this.kitSet({ kitSh: null }); if (f) f(e); },
+      cfNo: () => this.kitSet({ kitCf: null }),
+      cfYes: () => { const f = cf && cf.onYes; this.kitSet({ kitCf: null }); if (f) f(); }
+    };
+  }
+  renderVals() { return Object.assign({}, this.baseVals(), { kit: this.kitVals(), tagProposal: 'display:inline-flex;align-items:center;flex:none;font-size:12px;font-weight:600;line-height:1.3;border-radius:980px;padding:2px 9px;white-space:nowrap;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;', tagBuilding: 'display:inline-flex;align-items:center;flex:none;font-size:12px;font-weight:600;line-height:1.3;border-radius:980px;padding:2px 9px;white-space:nowrap;background:#fff4dc;color:#8a5a00;border:1px solid #f3dca4;' }); }
+
+  baseVals() {
+    const xpKit = (self, defs) => {
+      const s = self.state || {};
+      const open = s.xp && defs[s.xp] ? s.xp : null;
+      const d = open ? defs[open] : { title: '', note: '', head: [], cols: '1fr', rows: [] };
+      const f = s.xpf || 'all';
+      const tones = { ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', mute: 'background:#f5f5f7;color:#6e6e73;' };
+      const chip = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + (tones[t] || tones.mute);
+      const txt = c => Array.isArray(c) ? c[0] : c;
+      const fc = d.filterCol == null ? null : d.filterCol;
+      const al = i => (d.align && d.align[i] === 'r') ? 'text-align:right;justify-self:end;' : '';
+      const grid = 'display:grid;grid-template-columns:' + d.cols + ';gap:10px;align-items:center;';
+      const rows = d.rows.filter(r => f === 'all' || fc === null || txt(r[fc]) === f).map(r => ({
+        cells: r.map((c, i) => ({ t: txt(c), cs: 'min-width:0;' + al(i), st: Array.isArray(c) ? chip(c[1]) : (i === 0 ? 'display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' : 'display:block;color:#3a3a3c;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') }))
+      }));
+      const fpill = on => 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;min-height:32px;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+      const opts = fc === null ? [] : [...new Set(d.rows.map(r => txt(r[fc])))];
+      const filters = fc === null ? [] : [['all', 'All', d.rows.length]].concat(opts.map(o => [o, o, d.rows.filter(r => txt(r[fc]) === o).length])).map(([k, label, n]) => ({ label, n: String(n), pressed: String(f === k), pick: () => self.setState({ xp: open, xpf: k }), style: fpill(f === k) }));
+      const tile = key => {
+        const on = open === key;
+        return {
+          open: () => self.setState({ xp: on ? null : key, xpf: 'all' }),
+          exp: on ? 'true' : 'false',
+          chev: 'margin-left:auto;display:inline-block;font-size:14px;line-height:1;color:#86868b;transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (on ? '180deg' : '0deg') + ');',
+          ring: on ? 'box-shadow:0 0 0 2px #1d1d1f;' : '',
+          hint: on ? 'Hide' : 'Show'
+        };
+      };
+      const strip = (items, map) => items.map((it, i) => { const k = map[i]; if (!k) return Object.assign({}, it, { x: false, nx: true }); const t = tile(k); return Object.assign({}, it, { x: true, nx: false, exp: t.exp, open: t.open, chev: t.chev, bstyle: (it.style || '') + 'border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;' + t.ring }); });
+      const isOpen = !!open;
+      return {
+        tile, strip,
+        holes: {
+          xpTitle: d.title, xpNote: d.note || '', xpFoot: d.foot || '', xpHead: d.head.map((t, i) => ({ t, cs: al(i) })), xpRows: rows, xpFilters: filters,
+          xpGrid: grid + 'padding:0 10px 8px;font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em;',
+          xpRow: grid + 'min-height:44px;padding:0 10px;border-top:1px solid #f2f2f5;font-size:13px;',
+          xpHidden: isOpen ? 'false' : 'true',
+          xpPanel: 'flex:none;grid-column:1 / -1;box-sizing:border-box;width:100%;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;max-height:' + (isOpen ? '460px' : '0px') + ';opacity:' + (isOpen ? '1' : '0') + ';transform:translateY(' + (isOpen ? '0' : '-8px') + ');margin-top:' + (isOpen ? '0' : (d.gap || defs._gap || '-14px')) + ';visibility:' + (isOpen ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,transform 420ms cubic-bezier(.22,.8,.24,1),margin-top 420ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (isOpen ? '0s' : '420ms') + ';',
+          xpClose: () => self.setState({ xp: null })
+        }
+      };
+    };
+    const XP = xpKit(this, {
+ appr: { title: 'Approved days this month', note: 'Cheras · November', cols: '90px minmax(0,1fr) minmax(0,1fr) 120px auto', head: ['DAY','COUNTED BY','APPROVED BY','DIFFERENCE','STATUS'], align: ['l','l','l','r','l'],
+  rows: [['Tue 17','Aina R.','Mei (Finance)','Matches',['Approved','ok']],['Mon 16','Hafiz','Mei (Finance)','Matches',['Approved','ok']],['Sat 14','Aina R.','Dr. Director','RM 1.00 short',['Approved','ok']],['Fri 13','Hafiz','Mei (Finance)','Matches',['Approved','ok']],['Wed 11','Aina R.','Mei (Finance)','Matches',['Approved','ok']],['Tue 10','Hafiz','Dr. Director','Matches',['Approved','ok']],['Mon 9','Aina R.','Mei (Finance)','Matches',['Approved','ok']],['Sun 8','Hafiz','Mei (Finance)','RM 0.50 over',['Approved','ok']],['Thu 5','Aina R.','Mei (Finance)','Matches',['Approved','ok']],['Wed 4','Hafiz','Dr. Director','Matches',['Approved','ok']],['Tue 3','Aina R.','Mei (Finance)','RM 2.00 short',['Approved','ok']],['Mon 2','Hafiz','Mei (Finance)','Matches',['Approved','ok']],['Sun 1','Aina R.','Mei (Finance)','Matches',['Approved','ok']],['Fri 30 Oct','Hafiz','Dr. Director','Matches',['Approved','ok']]],
+  foot: 'The person who counted never approves the same day.' } });
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const strip = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const av = (bg, fg, s) => 'flex:none;width:' + (s || 36) + 'px;height:' + (s || 36) + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg + ';';
+    const pill = (bg, fg) => 'flex:none;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + bg + ';color:' + fg + ';';
+    const P = { red: pill('#f5f5f7', '#d70015'), amber: pill('#fff4dc', '#8a5a00'), green: pill('#e9f8ee', '#1d7a3a'), grey: pill('#f5f5f7', '#6e6e73'), blue: pill('#e8f0fe', '#1a4fa8'), purple: pill('#f1ecfd', '#5a32a8'), none: 'display:none;' };
+    const day = (d, status, diff, today) => ({ day: d, status, diff, chip: { Approved: P.green, Waiting: P.amber, 'Not counted': P.red, Returned: P.purple, Today: P.blue }[status], pick: today ? this.note('Today is the count below. It can be approved after midnight.') : this.sheet('Cash closing · ' + d + ' Nov', 'Read only here. The latest count for the day, or the approved count for an approved day.', [['Status', status], ['Difference', diff], ['Counted by', 'Aina R. (CA)'], ['Decided by', status === 'Approved' ? 'Mei Lin (Finance Manager)' : '—']]), row: 'display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;border:0;background:transparent;font:inherit;color:#1d1d1f;text-align:left;cursor:pointer;min-height:44px;padding:0 8px;border-radius:12px;' + (today ? 'background:#f5f5f7;' : '') });
+    return {
+      ...XP.holes,
+      accent,
+      prevM: this.note('October: every day approved. The month view opens on its own page in KPOne.'),
+      nextM: this.note('December has not started yet.'),
+      submit: st.sent ? this.note('Already submitted. Waiting for someone other than you to approve after midnight.') : ((e) => { this.kitSet({ sent: true }); this.demo('Count for Fri 20 Nov submitted: RM 5.00 short, reason recorded. Someone other than you approves it after midnight.')(e); }),
+      strip: XP.strip([strip('RM 5.00', 'short today', true), strip('14', 'days approved'), strip('2', 'waiting'), strip('1', 'not counted')], { 1: 'appr' }),
+      month: [
+        day('Fri 20', 'Today', 'Counting now', true), day('Thu 19', 'Waiting', 'Matches'), day('Wed 18', 'Waiting', 'RM 2.00 over'),
+        day('Tue 17', 'Approved', 'Matches'), day('Mon 16', 'Approved', 'Matches'), day('Sun 15', 'Not counted', 'No count'),
+        day('Sat 14', 'Approved', 'RM 1.00 short'), day('Fri 13', 'Approved', 'Matches'), day('Thu 12', 'Returned', 'Recount asked'),
+        day('Wed 11', 'Approved', 'Matches'), day('Tue 10', 'Approved', 'Matches'), day('Mon 9', 'Approved', 'Matches'), day('Sun 8', 'Approved', 'RM 0.50 over')
+      ],
+      expected: [{ k: 'Cash receipts today (31)', v: 'RM 1,342.50' }, { k: 'Cash receipts reversed (1)', v: '− RM 28.00' }, { k: 'Cash refunds paid out (1)', v: '− RM 30.00' }],
+      approvers: [
+        { name: 'Finance Manager', role: 'Any finance manager', ini: 'FO', av: av('#e3f6f5', '#0b6f69') },
+        { name: 'Director', role: 'Dr. Director', ini: 'DR', av: av('#f5f5f7', '#c00013') },
+        { name: 'Another CA Supervisor', role: 'Not you', ini: 'CS', av: av('#f1ecfd', '#5a32a8') }
+      ],
+      waiting: [{ k: 'Thu 19 Nov', v: 'Waiting', style: P.amber }, { k: 'Wed 18 Nov', v: 'Waiting', style: P.amber }]
+    };
+  }
+}
+</script>
+</body>
+</html>

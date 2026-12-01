@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Consultation settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em}
+.lbl{font-size:13px;font-weight:500;color:#3a3a3c}
+.field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:#f5f5f7}
+.muted{font-size:12.5px;color:#6e6e73}
+.ghost{border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:40px;font:inherit;font-weight:500;cursor:pointer}
+.primary{border:0;background:#007aff;color:#ffffff;border-radius:980px;min-height:52px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.th{font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#f8f8fa;font-size:12.5px;color:#6e6e73}
+.paper{background:#ffffff;border-radius:10px;box-shadow:0 0 0 1px #e6e6ea,0 10px 24px rgba(0,0,0,0.08)}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="ConsultationSettings.dc.html" active="set" accent="{{accent}}" branch="All branches" user-name="Rina A." user-role="Administrator" user-ini="RA" duty="08:05" hint-size="350px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05); flex-wrap: wrap">
+      <a href="Settings.dc.html" style="font-size: 13px; color: #6e6e73">Settings</a><span aria-hidden="true" style="color: #c7c7cc">/</span><span style="font-size: 13px; font-weight: 600">Consultation · Preset diagnoses</span>
+      <span style="margin-left: auto; font-size: 12.5px; color: #86868b">Name only · no patient content</span>
+    </header>
+    <div data-sf-frame="1" style="flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch">
+      <div style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap"><sc-for list="{{strip}}" as="s" hint-placeholder-count="3"><div style="{{s.style}}"><span style="flex: none; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-for></div>
+        <section class="card" style="flex: 1; min-height: 0; overflow: auto; padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 10px; flex-wrap: wrap">
+            <h1 class="h2">Diagnosis list</h1>
+            <div style="display: inline-flex; background: #f5f5f7; border-radius: 980px; padding: 4px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+            <label class="field" style="margin-left: auto; min-width: 220px; min-height: 40px"><input aria-label="Search diagnoses" placeholder="Search diagnoses" onInput="{{onSearch}}" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: #1d1d1f; outline: none"><span aria-hidden="true" style="color: #86868b">⌕</span></label>
+          </div>
+          <div style="display: flex; gap: 14px; padding: 0 10px 6px" class="th"><span style="flex: 1">DIAGNOSIS</span><span style="flex: none; width: 110px">STATUS</span><span style="flex: none; width: 150px; text-align: right">ACTIONS</span></div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+            <div onClick="{{r.pick}}" style="{{r.row}}">
+              <span style="flex: 1; min-width: 0; font-weight: 500">{{r.name}}</span>
+              <span style="flex: none; width: 110px"><span style="{{r.chip}}">{{r.status}}</span></span>
+              <span style="flex: none; width: 150px; display: flex; gap: 6px; justify-content: flex-end"><button type="button" onClick="{{r.rename}}" style="{{linkBtn}}">Rename</button><button type="button" onClick="{{r.toggle}}" style="{{linkBtn}}">{{r.act}}</button></span>
+            </div>
+          </sc-for>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 320px; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <h2 class="h2">Add diagnosis</h2>
+          <sc-for list="{{addFields}}" as="af" hint-placeholder-count="1"><label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">{{af.label}}</span><span class="field"><input aria-label="{{af.label}}" placeholder="{{af.ph}}" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: #1d1d1f; outline: none"></span></label></sc-for>
+          <span class="muted">Shown to doctors under "Choose preset" on the consultation page. The doctor can still edit the text.</span>
+          <button type="button" onClick="{{addMore}}" style="{{linkBtnL}}">+ Add more diagnosis</button>
+        </section>
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 class="h2" style="font-size: 15px">Selected: {{selName}}</h2><sc-if value="{{renaming}}" hint-placeholder-val="{{ false }}"><label style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">New name</span><span class="field"><input aria-label="New name" placeholder="{{selName}}" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: #1d1d1f; outline: none"></span></label></sc-if>
+          <span class="muted">Renaming changes the preset only. Diagnoses already saved on visits keep their own text.</span>
+          <span class="muted">Archive hides it from the picker; nothing is deleted.</span>
+          <div style="display: flex; gap: 8px"><button type="button" class="ghost" onClick="{{selRename}}">{{renameLbl}}</button><button type="button" class="ghost" onClick="{{selToggle}}">{{selAct}}</button></div>
+        </section>
+        <div class="note"><span aria-hidden="true" style="font-weight: 700; color: #1d1d1f">i</span>Preset diagnoses are reference data. Director, Administrator, Finance Manager and Panel Officer can manage them.</div>
+        <button type="button" class="primary" onClick="{{save}}" style="margin-top: auto">Save diagnosis</button>
+      </aside>
+    </div>
+      </div>
+    </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  // Shared Settings frame (copied from Settings.dc.html so every settings page agrees).
+  _sfNav() {
+    const st = this.state || {};
+    const cur = "Consultation";
+    const view = (st.sfView === 'org' || st.sfView === 'branch') ? st.sfView : "org";
+    const isOrg = view === 'org';
+    const navS = on => 'box-sizing:border-box;cursor:pointer;display:flex;text-decoration:none;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;font-size:14px;' + (on ? 'background:rgba(0,0,0,0.06);font-weight:600;color:#1d1d1f;' : 'color:#1d1d1f;');
+    const HREF = { 'Business details': 'Settings.dc.html', 'Registration': 'RegistrationSettings.dc.html', 'Consultation': 'ConsultationSettings.dc.html', 'Dispensary': 'DispensarySettings.dc.html', 'Triage guideline': 'TriageGuideline.dc.html', 'QR check-in': 'QrLinks.dc.html', 'Waiting-room TV': 'QueueDisplaySettings.dc.html', 'Payment methods': 'PaymentMethods.dc.html', 'Panels': 'CheckoutSettings.dc.html', 'Approval limits': 'ApprovalLimits.dc.html', 'Medicines': 'MedicineCatalogue.dc.html', 'Medicine details': 'MedicineDetails.dc.html', 'Services': 'ServiceCatalogue.dc.html', 'Prices': 'Pricing.dc.html', 'Suppliers': 'Suppliers.dc.html', 'Profile, password and look': 'ProfileSettings.dc.html', 'Claim message': 'ClaimMessageTemplate.dc.html', 'MC templates': 'McTemplates.dc.html', 'Staff and access': 'Admin.dc.html', 'Branches': 'Admin.dc.html', 'Clinician credentials': 'ClinicianCredentials.dc.html' };
+    const PART = isOrg ? { 'Business details': 'Organisation: legal name, registration, logo' } : { 'Business details': 'Branch: letterhead, address, phone, footer' };
+    const mk = label => ({ label, href: HREF[label] || '#', cur: label === cur ? 'page' : 'false', style: navS(label === cur), hasPart: !!PART[label], part: PART[label] || '' });
+    const pill = on => 'border:0;border-radius:980px;padding:6px 12px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);' : 'background:transparent;color:#6e6e73;font-weight:500;');
+    const SECTIONS = isOrg ? [
+      { title: 'Clinic', items: ['Business details', 'Registration', 'Consultation', 'Triage guideline', 'MC templates'] },
+      { title: 'Money', items: ['Payment methods', 'Panels', 'Claim message'] },
+      { title: 'Catalogue', items: ['Medicines', 'Medicine details', 'Services', 'Prices', 'Suppliers'] },
+      { title: 'People', items: ['Staff and access', 'Clinician credentials', 'Branches'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ] : [
+      { title: 'Clinic', items: ['Business details', 'Dispensary', 'QR check-in', 'Waiting-room TV'] },
+      { title: 'Money', items: ['Approval limits'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ];
+    const inView = SECTIONS.some(g => g.items.indexOf(cur) >= 0);
+    return {
+      sfViews: [
+        { label: 'Clinic-wide', sel: isOrg ? 'true' : 'false', style: pill(isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'org' })) },
+        { label: 'This branch (Cheras)', sel: isOrg ? 'false' : 'true', style: pill(!isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'branch' })) }
+      ],
+      sfViewNote: (isOrg ? 'Applies to all three branches. Director and Administrator change these.' : 'Applies to Cheras only. Switch branch in the sidebar to change another branch.') + (inView ? '' : ' This page is listed under ' + (isOrg ? 'This branch.' : 'Clinic-wide.')),
+      sfSections: SECTIONS.map(g => ({ title: g.title, items: g.items.map(mk) }))
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this._sfBaseVals(), this._sfNav());
+  }
+
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  _sfBaseVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const pill = (bg, fg) => 'flex:none;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + bg + ';color:' + fg + ';';
+    const P = { red: pill('#f5f5f7', '#d70015'), amber: pill('#fff4dc', '#8a5a00'), green: pill('#e9f8ee', '#1d7a3a'), grey: pill('#f5f5f7', '#6e6e73'), blue: pill('#e8f0fe', '#1a4fa8'), purple: pill('#f1ecfd', '#5a32a8') };
+    const strip = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const row = on => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 10px;border-radius:14px;cursor:pointer;' + (on ? 'background:rgba(0,122,255,0.08);' : '');
+    const seg = on => 'border:0;border-radius:980px;padding:8px 16px;font:inherit;font-size:13px;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;');
+    const box = on => 'flex:none;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const av = (bg, fg) => 'flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg + ';';
+    const ic = c => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;color:#ffffff;background:' + c + ';';
+    const tab = on => 'display:flex;align-items:center;gap:10px;min-height:40px;padding:0 8px;border-radius:12px;' + (on ? 'background:#f5f5f7;font-weight:600;color:#1d1d1f;' : 'color:#3a3a3c;');
+    const mk = (label, k, c, on, href) => ({ label, k, ic: ic(c), style: tab(on), href: href || '#', cur: on ? 'page' : 'false' });
+    const base = [['Upper respiratory tract infection', 1], ['Acute gastroenteritis', 1], ['Viral fever', 1], ['Acute pharyngitis', 1], ['Allergic rhinitis', 1], ['Urticaria', 1], ['Dyspepsia', 1], ['Hypertension, follow-up', 1], ['Type 2 diabetes, follow-up', 1], ['Lower back pain', 1], ['Conjunctivitis', 1], ['Contact dermatitis', 1], ['Minor wound', 1], ['Influenza-like illness', 0], ['Dengue fever (suspected)', 0]];
+    const arch = st.arch || {};
+    const all = base.map(([n, on], i) => [n, arch[i] === undefined ? on : arch[i]]);
+    const q = (st.q || '').toLowerCase();
+    const t = st.tab || 'all';
+    const toggle = (i, e) => { const was = all[i][1]; this.setState({ arch: Object.assign({}, arch, { [i]: was ? 0 : 1 }), sel: i }); this.kpToast(all[i][0] + (was ? ' archived. Hidden from the picker.' : ' restored to the picker.')); };
+    const sel = st.sel ?? 0;
+    const list = all.map(([name, on], i) => ({ name, on, i })).filter(x => (t === 'all' || (t === 'active' ? x.on : !x.on)) && (!q || x.name.toLowerCase().includes(q)));
+    const cur = all[sel];
+    return { ...this.kpUi(),
+      accent,
+      sections: [
+        { title: 'CLINIC', items: [mk('Business details', 'Bz', '#1d1d1f', false, 'Settings.dc.html'), mk('Registration', 'Rg', '#ff9f0a', false, 'RegistrationSettings.dc.html'), mk('Consultation', 'Cn', '#0a84ff', true, 'ConsultationSettings.dc.html'), mk('Checkout', 'Ck', '#34c759', false, 'CheckoutSettings.dc.html')] },
+        { title: 'DOCUMENTS', items: [mk('MC templates', 'MC', '#bf5af2', false, 'McTemplates.dc.html'), mk('Clinician credentials', 'Dr', '#ff375f', false, 'ClinicianCredentials.dc.html')] },
+        { title: 'CATALOGUE', items: [mk('Medicine details', 'Md', '#ff9f0a', false, 'MedicineDetails.dc.html'), mk('Suppliers', 'Sp', '#86868b', false, 'Suppliers.dc.html')] }
+      ],
+      strip: [strip(String(all.filter(x => x[1]).length), 'active presets', true), strip(String(all.filter(x => !x[1]).length), 'archived'), strip(String(all.length), 'in total')],
+      tabs: [['all', 'All'], ['active', 'Active'], ['archived', 'Archived']].map(([k, label]) => ({ label, pressed: String(t === k), style: seg(t === k), pick: () => this.setState({ tab: k }) })),
+      rows: list.map(x => ({ name: x.name, status: x.on ? 'Active' : 'Archived', chip: x.on ? P.green : P.grey, act: x.on ? 'Archive' : 'Restore', row: row(x.i === sel) + 'border-bottom:1px solid #f6f6f8;', pick: () => this.setState({ sel: x.i }), rename: e => { e && e.stopPropagation && e.stopPropagation(); this.setState({ sel: x.i, renaming: true }); }, toggle: e => { e && e.stopPropagation && e.stopPropagation(); toggle(x.i, e); } })),
+      linkBtn: 'border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#3a3a3c;cursor:pointer;min-height:44px;padding:0 6px;border-radius:10px',
+      linkBtnL: 'border:0;background:transparent;font:inherit;font-size:13px;font-weight:600;color:#3a3a3c;cursor:pointer;min-height:44px;padding:0;align-self:flex-start',
+      onSearch: e => this.setState({ q: e && e.target ? e.target.value : '' }),
+      addFields: Array.from({ length: st.extra || 1 }, (_, i) => ({ label: i ? 'Diagnosis name ' + (i + 1) : 'Diagnosis name', ph: i ? 'Another diagnosis' : 'Acute tonsillitis' })),
+      addMore: () => this.setState({ extra: (st.extra || 1) + 1 }),
+      renaming: !!st.renaming, renameLbl: st.renaming ? 'Save name' : 'Rename',
+      selRename: e => { if (st.renaming) { this.setState({ renaming: false }); this.kpToast('Preset renamed. Saved visits keep their own text.'); } else this.setState({ renaming: true }); },
+      selToggle: e => toggle(sel, e),
+      save: e => { this.setState({ extra: 1 }); this.kpToast('Diagnosis added to the preset list. Doctors see it under Choose preset.'); },
+      selName: cur[0], selAct: cur[1] ? 'Archive' : 'Restore'
+    };
+
+  }
+}
+</script>
+</body>
+</html>

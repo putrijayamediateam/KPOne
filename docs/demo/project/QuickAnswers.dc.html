@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick answers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button,.kp-work.kp-3>.kp-right>.kp-actions{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Modern" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: flex-start; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+        <h1 id="dlg-title" style="margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em">Quick answers</h1>
+        <span style="font-size: 13px; color: #6e6e73">Director only · answered from the database, not by AI</span>
+      </div>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end">
+        <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.06); color: #1d1d1f; min-height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+        <a href="Modern.dc.html" aria-label="Close" style="flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: #1d1d1f; stroke-width: 2; stroke-linecap: round"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+      </div>
+    </div>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+      <nav aria-label="Questions" style="flex: 1 1 240px; min-width: 0; background: #ffffff; border-radius: 14px; padding: 16px 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 2px">
+        <h2 style="margin: 0; padding: 0 8px 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Questions</h2>
+        <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+          <div style="display: flex; flex-direction: column; gap: 2px; padding-bottom: 8px">
+            <span style="font-size: 11px; font-weight: 600; color: #6e6e73; letter-spacing: 0.05em; padding: 4px 8px 4px">{{g.title}}</span>
+            <sc-for list="{{g.qs}}" as="q" hint-placeholder-count="3">
+              <button type="button" onClick="{{q.pick}}" aria-pressed="{{q.pressed}}" style="{{q.row}}">{{q.k}}</button>
+            </sc-for>
+          </div>
+        </sc-for>
+      </nav>
+      <div style="flex: 3 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section style="flex: none; background: #ffffff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+          <label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Branch</span><button type="button" onClick="{{w_branch}}" aria-label="Branch: {{branch}}. Tap to change." style="all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border-radius: 14px; background: #f5f5f7">{{branch}}<span aria-hidden="true" style="color: #6e6e73">⌄</span></button></label>
+          <label style="flex: 1 1 180px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">When</span><button type="button" onClick="{{w_when}}" aria-label="When: {{when}}. Tap to change." style="all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 14px; border-radius: 14px; background: #f5f5f7">{{when}}<span aria-hidden="true" style="color: #6e6e73">⌄</span></button></label>
+          <button type="button" onClick="{{w_show}}" style="flex: none; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 22px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Show answer</button>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; padding: 16px 14px 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; flex-direction: column; gap: 2px; margin: 0 6px 10px">
+            <span style="font-size: 12px; font-weight: 600; color: #6e6e73; letter-spacing: 0.04em">ANSWER</span>
+            <h2 style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{ans.k}}</h2>
+            <span style="font-size: 12.5px; color: #6e6e73">{{ans.basis}} · as of 18 Nov 2026, 2:16 PM</span>
+          </div>
+          <div style="display: flex; gap: 14px; padding: 0 10px 6px; font-size: 11.5px; font-weight: 600; color: #6e6e73; letter-spacing: 0.04em"><span style="flex: 1 1 200px">{{ans.h0}}</span><span style="flex: none; width: 140px; text-align: right">{{ans.h1}}</span><span style="flex: none; width: 140px; text-align: right">{{ans.h2}}</span></div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+            <div style="{{r.row}}"><span style="flex: 1 1 200px; min-width: 0">{{r.a}}</span><span style="flex: none; width: 140px; text-align: right; font-variant-numeric: tabular-nums">{{r.b}}</span><span style="flex: none; width: 140px; text-align: right; font-variant-numeric: tabular-nums; color: #6e6e73">{{r.c}}</span></div>
+          </sc-for>
+        </section>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; align-items: start">
+        <section style="background: #ffffff; border-radius: 14px; padding: 18px 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">How this is answered</h2>
+          <sc-for list="{{how}}" as="h" hint-placeholder-count="4"><div style="padding: 10px 12px; border-radius: 12px; background: #f8f8fa; font-size: 12.5px; color: #3a3a3c">{{h.t}}</div></sc-for>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; padding: 18px 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Want to ask anything else?</h2>
+          <span style="font-size: 12.5px; color: #6e6e73">Ask KPOne runs from Claude Code on the server, through masked read-only views. Synthetic data only until the PDPA review.</span>
+          <a href="AgentDailySummary.dc.html" style="font-size: 13px; font-weight: 600; color: #007aff; min-height: 32px; display: inline-flex; align-items: center">Open the daily summary ›</a>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </div>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 4px">
+      <a href="Modern.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none; background: rgba(0,0,0,0.06); color: #1d1d1f">Close</a>
+    </div>
+  </div>
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-QuickAnswers" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">Demo only. Nothing is saved.</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Cancel</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _do(o) { this._set(Object.assign({ wC: null }, o || {})); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: (this._wPre || 'Done (demo): ') + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-QuickAnswers'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _note(msg) { return () => { const p = this._wPre; this._wPre = 'Note: '; this._demo(msg)(); this._wPre = p; }; }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _cyc(list, opts) {
+    const S = this.state || {}; const wf = S.wf || {};
+    return list.map(f => { const o = (opts || {})[f.k] || [f.v]; const cur = wf[f.k] || f.v; return Object.assign({}, f, { v: cur, cyc: () => this._set({ wf: Object.assign({}, wf, { [f.k]: o[(o.indexOf(cur) + 1) % o.length] }) }) }); });
+  }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#007aff;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#8ec5ff;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "Preset questions for the Director, answered from the database, not by AI.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Today","href":"Modern.dc.html"},{"k":"Daily summary","href":"AgentDailySummary.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Director only.","Ask KPOne runs from Claude Code on the server, through masked read-only views. Synthetic data only until the PDPA review."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const sel = st.sel || 'seenBranch';
+    const BRS = ['All branches', 'Cheras', 'Sg Besi', 'Puchong'];
+    const branch = st.br || 'All branches';
+    const Q = {
+      seenBranch: ['CLINIC', 'Patients seen, per branch', 'Visits seen by a doctor today', 'BRANCH', 'SEEN', 'REGISTERED', 'Today', [['Cheras', '24', '31'], ['Sg Besi', '15', '18'], ['Puchong', '12', '15']], ['All branches', '51', '64']],
+      wait: ['CLINIC', 'Waiting now and average wait, per branch', 'Live queue and today’s average wait', 'BRANCH', 'WAITING NOW', 'AVG WAIT (MIN)', 'As of now', [['Cheras', '6', '21'], ['Sg Besi', '2', '14'], ['Puchong', '3', '17']], ['All branches', '11', '18']],
+      seenDoctor: ['CLINIC', 'Patients seen, per doctor', 'Consultations started today', 'DOCTOR', 'SEEN', 'AVG CONSULT (MIN)', 'Today', [['Dr. Farah N. · Cheras', '14', '9'], ['Dr. Amir · Cheras', '10', '11'], ['Dr. Mei · Sg Besi', '15', '8'], ['Dr. Hana Lee · Puchong', '12', '10']], ['All doctors', '51', '9']],
+      sales: ['MONEY', 'Sales this week against last week', 'Net invoice sales, after adjustments', 'BRANCH', 'THIS WEEK', 'LAST WEEK', 'This week', [['Cheras', 'RM 14,280.00', 'RM 13,904.50'], ['Sg Besi', 'RM 8,115.20', 'RM 8,620.00'], ['Puchong', 'RM 7,402.80', 'RM 6,988.10']], ['All branches', 'RM 29,798.00', 'RM 29,512.60']],
+      receipts: ['MONEY', 'Receipts by payment method', 'Net of reversals, by receipt date', 'METHOD', 'RECEIPTS', 'NET', 'Today', [['Cash', '28', 'RM 1,906.00'], ['Card', '14', 'RM 942.50'], ['DuitNow QR', '9', 'RM 468.00']], ['All methods', '51', 'RM 3,316.50']],
+      unclaimed: ['PANEL', 'Approved Panel invoices not yet claimed, per Panel', 'Approved responsibility with no claim', 'PANEL', 'INVOICES', 'AMOUNT', 'As of now', [['Synthetic Care TPA', '12', 'RM 1,140.00'], ['Demo Health Plus', '7', 'RM 655.00'], ['Sample Corp Sdn Bhd', '3', 'RM 270.00']], ['All Panels', '22', 'RM 2,065.00']],
+      overdue: ['PANEL', 'Overdue unclaimed invoices, per Panel', 'Past each Panel’s claim due rule', 'PANEL', 'OVERDUE', 'AMOUNT', 'As of now', [['Synthetic Care TPA', '4', 'RM 380.00'], ['Demo Health Plus', '1', 'RM 95.00']], ['All Panels', '5', 'RM 475.00']],
+      accepted: ['PANEL', 'Accepted but not yet paid, per Panel', 'Accepted claims less payments received', 'PANEL', 'CLAIMS', 'OUTSTANDING', 'As of now', [['Synthetic Care TPA', '18', 'RM 1,722.00'], ['Sample Corp Sdn Bhd', '6', 'RM 540.00']], ['All Panels', '24', 'RM 2,262.00']],
+      reorder: ['STOCK', 'Items at or below reorder level', 'Usable stock only; returns locations left out', 'ITEM · BRANCH', 'ON HAND', 'REORDER LEVEL', 'As of now', [['Paracetamol 500 mg · Cheras', '180 tab', '500 tab'], ['Ibuprofen 400 mg · Cheras', '90 tab', '200 tab'], ['Salbutamol inhaler · Puchong', '2 unit', '5 unit'], ['Normal saline 500 ml · Sg Besi', '4 bottle', '6 bottle']], null],
+      expiring: ['STOCK', 'Batches expiring soon (up to 90 days)', 'Branch-local dates', 'BATCH · BRANCH', 'ON HAND', 'EXPIRES', 'As of now', [['PC-0412 Paracetamol · Cheras', '80 tab', '31 Jan 2027'], ['CE-0931 Cetirizine · Cheras', '118 tab', '28 Jan 2027'], ['AM-1904 Amoxicillin · Puchong', '42 cap', '9 Dec 2026']], null],
+      expired: ['STOCK', 'Expired stock still on hand', 'Waiting for a governed write-off', 'BATCH · BRANCH', 'ON HAND', 'EXPIRED', 'As of now', [['LZ-0088 Lozenges · Sg Besi', '12 box', '31 Oct 2026']], null]
+    };
+    const titles = ['CLINIC', 'MONEY', 'PANEL', 'STOCK'];
+    const qrow = on => 'display:flex;align-items:center;min-height:44px;padding:6px 10px;border:0;border-radius:14px;font:inherit;text-align:left;cursor:pointer;color:#1d1d1f;' + (on ? 'background:rgba(0,122,255,0.08);font-weight:600;' : 'background:transparent;');
+    const groups = titles.map(g => ({ title: g, qs: Object.keys(Q).filter(k => Q[k][0] === g).map(k => ({ k: Q[k][1], pressed: String(sel === k), pick: () => this._set({ sel: k, when: '' }), row: qrow(sel === k) })) }));
+    const s = Q[sel];
+    const base = 'display:flex;align-items:center;gap:14px;padding:6px 10px;min-height:44px;border-bottom:1px solid #f6f6f8;';
+    const WH = [s[6], s[6] === 'As of now' ? 'As of now' : 'Yesterday', 'This month'];
+    const when = st.when || s[6];
+    const keepR = r => branch === 'All branches' || r[0].indexOf(branch) >= 0 || s[3] === 'PANEL' || s[3] === 'METHOD';
+    const rows = s[7].filter(keepR).map(([a, b, c]) => ({ a, b, c, row: base }));
+    if (!rows.length) rows.push({ a: 'Nothing for ' + branch, b: '—', c: '—', row: base + 'color:#6e6e73;' });
+    if (s[8] && branch === 'All branches') rows.push({ a: s[8][0], b: s[8][1], c: s[8][2], row: base + 'font-weight:600;border-bottom:0;border-top:1px solid #e6e6ea;margin-top:4px;' });
+    return {
+      ...this._wVals(),
+      w_show: this._demo('answer refreshed from the database for ' + branch + ', ' + when),
+
+      accent, groups, rows, when, branch,
+      w_branch: () => this._set({ br: BRS[(BRS.indexOf(branch) + 1) % BRS.length] }),
+      w_when: () => { const u = WH.filter((x, i) => WH.indexOf(x) === i); this._set({ when: u[(u.indexOf(when) + 1) % u.length] }); },
+      ans: { k: s[1], basis: s[2], h0: s[3], h1: s[4], h2: s[5] },
+      how: [
+        { t: 'Each question runs one fixed, read-only database query. No AI service is called and nothing is written.' },
+        { t: 'Aggregates only: no patient names, IC numbers or clinical details.' },
+        { t: 'Doctor rows show display names (owner decision).' },
+        { t: 'Money figures are management numbers. To confirm with the clinic’s accountant before any filing.' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Previous consultation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;max-height:none !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-grid2{grid-template-columns:1fr !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+@media (max-width: 900px){.kp-pop-grid{grid-template-columns:minmax(0,1fr) !important}.kp-pop-grid>*{grid-column:auto !important;grid-row:auto !important}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Consultation" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">Previous consultation</h1><span style="font-size: 13px; color: #6e6e73">Ahmad Ismail · previous visits</span></div>
+      <span style="display: inline-flex; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 4px 10px; background: #f5f5f7; color: #3a3a3c">Read only</span><button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.06); color: #1d1d1f; min-height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+      <a href="Consultation.dc.html" aria-label="Close" style="margin-left:auto;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+    <div class="kp-pop-grid" style="display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 16px; align-items: start">
+      <main class="kp-mid" style="grid-column: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 240px"><h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Previous Consultation</h2><span style="font-size: 12.5px; color: #6e6e73">Historical clinical record</span></div>
+          <div style="text-align: right"><div style="font-weight: 600">{{branch}}</div><div style="font-size: 12.5px; color: #6e6e73">{{when}}</div></div>
+        </div>
+        <section class="kp-grid2" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+          <div><div style="font-size: 12.5px; color: #6e6e73">Patient</div><div style="font-weight: 600">Ahmad Ismail</div><div style="font-family: ui-monospace, monospace; font-size: 12.5px; color: #6e6e73">KP-000123 · 14/03/1992 · Male</div></div>
+          <div><div style="font-size: 12.5px; color: #6e6e73">Encounter</div><div style="font-family: ui-monospace, monospace">{{vn}}</div><div style="font-size: 12.5px; color: #6e6e73">{{doctor}} · Completed</div></div>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Vitals</h2>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px">
+            <sc-for list="{{vitals}}" as="x" hint-placeholder-count="8"><div style="border-radius: 14px; background: #f8f8fa; padding: 10px 12px"><div style="font-size: 12px; color: #6e6e73">{{x.k}}</div><div style="font-weight: 600; margin-top: 2px">{{x.v}}</div></div></sc-for>
+          </div>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Clinical Note</h2>
+          <p style="margin: 0; padding: 12px 14px; border-radius: 14px; background: #f8f8fa; white-space: pre-wrap">{{note}}</p>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Diagnoses</h2>
+          <sc-for list="{{dx}}" as="d" hint-placeholder-count="2"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><span style="font-weight: 500">{{d.n}}. {{d.t}}</span><span style="display: flex; gap: 6px; align-items: center"><span style="{{d.primS}}">Primary</span><span style="font-size: 12px; color: #6e6e73">{{d.code}}</span></span></div></sc-for>
+        </section>
+      </main>
+      <aside class="kp-right" style="grid-column: 2; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 12px 12px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; padding: 4px 6px">Previous visits</h2>
+          <sc-for list="{{visits}}" as="v" hint-placeholder-count="4"><button type="button" aria-pressed="{{v.on}}" onClick="{{v.pick}}" style="{{v.s}}"><span style="display: block; font-weight: 500">{{v.date}} · {{v.title}}</span><span style="display: block; font-size: 12px; color: #6e6e73">{{v.sub}}</span></button></sc-for>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">About this page</h2>
+          <span style="font-size: 13px; color: #3a3a3c">Opened from "Previous visits" on today's consultation. Nothing here can be changed, and it never changes today's visit.</span>
+          <span style="font-size: 12.5px; color: #6e6e73">Only a Resident Doctor can open past consultations.</span>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 4px"><a href="Consultation.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: rgba(0,0,0,0.06); color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">← Back to consultation (A-012)</a><a href="Billing.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 22px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Open invoice for this visit</a></div>
+  </div>
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-PreviousConsultation" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">{{wConfNote}}</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfNoLabel}}</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: 'Done (demo): ' + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-PreviousConsultation'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _pill(on) { return 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:#e6e6ec;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);' : 'background:#f5f5f7;color:#3a3a3c;'); }
+  _tab(on) { return 'display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:14px;border-radius:980px;padding:0 16px;min-height:44px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;'); }
+  _chip(t) { return 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#f5f5f7;color:#d70015;', mute: 'background:#f5f5f7;color:#6e6e73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute']; }
+  _tick(on) { return 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;' + (on ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;'); }
+  _show(on, disp) { return on ? 'display:' + (disp || 'flex') + ';' : 'display:none;'; }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#007aff;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#8ec5ff;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm', wConfNote: 'Demo only. Nothing is saved.', wConfNoLabel: 'Cancel',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "Opened from \"Previous visits\" on today's consultation. A historical clinical record, read only.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Back to consultation (A-012)","href":"Consultation.dc.html"},{"k":"Open invoice for this visit","href":"Billing.dc.html"},{"k":"My queue","href":"MyQueue.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Nothing here can be changed, and it never changes today's visit.","Only a Resident Doctor can open past consultations."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const s = this.state || {};
+    const V = [
+      { k: 'oct', date: '2 Oct 2026', title: 'Dr. Amir', sub: 'Cheras · Gastroenteritis', vn: 'KPV-00003871', branch: 'Cheras', when: '2 Oct 2026, 10:12 AM', doctor: 'Dr. Amir',
+        vit: ['126 / 82 mmHg', '96 bpm', '37.9 °C', '98%', '74.0 kg', '172 cm', '25.0', '2 Oct, 10:05 AM'],
+        note: 'Loose stools x5 since last night, mild cramps. Tolerating fluids.\nAbdomen soft, no guarding. Mildly dehydrated.\nPlan: ORS, advice on fluids. Return if blood in stool or unable to drink.',
+        dx: [['Acute gastroenteritis', 'ICD-10 · A09', true]] },
+      { k: 'aug', date: '14 Aug 2026', title: 'Dr. Farah N.', sub: 'Puchong · Ankle sprain', vn: 'KPV-00003105', branch: 'Puchong', when: '14 Aug 2026, 6:40 PM', doctor: 'Dr. Farah N.',
+        vit: ['122 / 78 mmHg', '78 bpm', '36.8 °C', '99%', '73.5 kg', '172 cm', '24.8', '14 Aug, 6:32 PM'],
+        note: 'Twisted right ankle playing futsal. Able to bear weight with pain.\nLateral swelling, no bony tenderness (Ottawa negative).\nPlan: RICE, analgesia, 2 days MC.',
+        dx: [['Sprain of right ankle', 'ICD-10 · S93.4', true]] },
+      { k: 'mar', date: '22 Mar 2026', title: 'Dr. Amir', sub: 'Cheras · Medical check-up', vn: 'KPV-00001988', branch: 'Cheras', when: '22 Mar 2026, 9:20 AM', doctor: 'Dr. Amir',
+        vit: ['134 / 86 mmHg', '72 bpm', '36.6 °C', '99%', '75.2 kg', '172 cm', '25.4', '22 Mar, 9:14 AM'],
+        note: 'Employment check-up. No complaints. Non-smoker.\nBP borderline, advised recheck in 3 months.',
+        dx: [['Routine general health check-up', 'ICD-10 · Z00.0', true], ['Elevated blood pressure reading', 'No code', false]] }
+    ];
+    const k = s.k || 'oct'; const C = V.find(x => x.k === k);
+    const VK = ['Blood pressure', 'Pulse', 'Temperature', 'SpO2', 'Weight', 'Height', 'Derived BMI', 'Observed'];
+    return {
+      ...this._wVals(), accent,
+      branch: C.branch, when: C.when, vn: C.vn, doctor: C.doctor, note: C.note,
+      vitals: VK.map((kk, i) => ({ k: kk, v: C.vit[i] })),
+      dx: C.dx.map((d, i) => ({ n: String(i + 1), t: d[0], code: d[1], primS: d[2] ? this._chip('info') : 'display:none;' })),
+      visits: V.map(v => ({ date: v.date, title: v.title, sub: v.sub, on: String(v.k === k), pick: () => this._set({ k: v.k }),
+        s: 'display:block;width:100%;text-align:left;border:0;font:inherit;cursor:pointer;border-radius:14px;padding:8px 12px;min-height:52px;' + (v.k === k ? 'background:rgba(0,122,255,0.08);' : 'background:transparent;') }))
+    };
+  }
+
+}
+</script>
+</body>
+</html>

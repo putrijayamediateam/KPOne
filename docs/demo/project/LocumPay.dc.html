@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Locum pay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;max-height:none !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-grid2{grid-template-columns:1fr !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="LocumPay.dc.html" active="hr" accent="{{accent}}" branch="All branches" user-name="Dr. Director" user-role="Director" user-ini="DR" duty="08:02" hint-size="350px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)"><div style="font-size: 13px; color: #6e6e73">HR</div><span aria-hidden="true" style="color: #c7c7cc">/</span><a href="Payroll.dc.html" style="font-size: 13px; color: #6e6e73; min-height: 32px; display: inline-flex; align-items: center">Payroll</a><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Locum pay</div><span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 2px 9px; background: #e9f8ee; color: #1d7a3a; border: 1px solid #c8ecd3">Built</span>
+      <span style="margin-left: auto; display: flex; gap: 6px; align-items: center; padding: 4px; border-radius: 980px; background: #ececf0"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.s}}">{{t.label}}</button></sc-for></span></header>
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+          <div style="flex: 1; min-width: 240px"><h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Locum pay</h1><span style="font-size: 12.5px; color: #6e6e73">KPOne works out each statement. Payment is made outside KPOne and only recorded here. Synthetic data only until the PDPA review.</span></div>
+          <div style="{{monthS}}"><button type="button" onClick="{{prevM}}" aria-label="Previous month" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">‹ Previous</button><span style="min-width: 120px; text-align: center; font-weight: 600">{{month}}</span><button type="button" onClick="{{nextM}}" aria-label="Next month" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Next ›</button></div>
+        </div>
+        <section style="{{stS}}">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px 8px"><h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Statements</h2><span style="font-size: 12.5px; color: #6e6e73">Approved shifts × the confirmed rate on each</span></div>
+          <sc-for list="{{locums}}" as="l" hint-placeholder-count="3">
+            <div style="{{l.s}}">
+              <div style="flex: 1; min-width: 180px"><div style="font-weight: 600">{{l.name}}</div><div style="font-size: 12.5px; color: #6e6e73">{{l.sub}}</div></div>
+              <span style="font-weight: 600; font-variant-numeric: tabular-nums">{{l.total}}</span>
+              <span style="{{l.chip}}">{{l.status}}</span>
+              <button type="button" onClick="{{l.open}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Open statement</button>
+            </div>
+          </sc-for>
+          <p style="{{emptyS}}">No approved locum shifts in this month.</p>
+        </section>
+        <section style="{{rtS}}">
+          <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px 8px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Rates</h2><span style="font-size: 12.5px; color: #6e6e73">A rate counts once a Finance Manager or the Director who did not enter it confirms it. It prices shifts from its start date.</span></div>
+          <sc-for list="{{rates}}" as="r" hint-placeholder-count="3">
+            <div style="padding: 12px 14px; border-top: 1px solid #f2f2f5; display: flex; flex-direction: column; gap: 8px">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="flex: 1; min-width: 160px; font-weight: 600">{{r.name}}</span><span style="font-size: 13px">Now: <b>{{r.now}}</b></span><button type="button" onClick="{{r.enter}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Enter a rate</button></div>
+              <div style="{{r.waitS}}"><span style="flex: 1; min-width: 200px; font-size: 13px">Waiting: <b>{{r.wait}}</b> <span style="color: #6e6e73">{{r.waitSub}}</span></span>
+                <span style="{{r.decideS}}"><button type="button" onClick="{{r.confirm}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Confirm rate</button><button type="button" onClick="{{r.reject}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Do not confirm</button></span>
+                <span style="{{r.ownS}}">You entered it, so someone else confirms it.</span>
+                <button type="button" onClick="{{r.withdraw}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Withdraw</button></div>
+              <span style="font-size: 12px; color: #86868b">{{r.hist}}</span>
+            </div>
+          </sc-for>
+          <div style="{{sheetS}}">
+            <h3 style="margin: 0; font-size: 15px; font-weight: 600">Enter a rate for {{sheetFor}}</h3>
+            <span style="font-size: 13px; font-weight: 500; color: #3a3a3c">How it is paid</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{kinds}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div>
+            <span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Amount</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{amts}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div>
+            <span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Starts on</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f; max-width: 220px">01/12/2026</span>
+            <div style="display: flex; gap: 8px; justify-content: flex-end"><button type="button" onClick="{{closeSheet}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Cancel</button><button type="button" onClick="{{saveRate}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Enter rate</button></div>
+          </div>
+        </section>
+        <section style="{{mineS}}">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">My pay · Dr. Kamal Rahim</h2>
+          <span style="font-size: 12.5px; color: #6e6e73">What a locum sees with their own sign-in. Read only.</span>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap"><div style="flex: 1 1 160px; border-radius: 12px; background: #f8f8fa; padding: 12px 14px"><div style="font-size: 12.5px; color: #6e6e73">{{month}}</div><div style="font-size: 22px; font-weight: 600">{{mineTotal}}</div></div><div style="flex: 1 1 160px; border-radius: 12px; background: #f8f8fa; padding: 12px 14px"><div style="font-size: 12.5px; color: #6e6e73">Status</div><div style="font-size: 16px; font-weight: 600; margin-top: 4px">{{mineStatus}}</div></div></div>
+          <button type="button" onClick="{{openMine}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap; align-self: flex-start">Show my statement</button>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 380px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{stmtS}}">
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{sName}}</h2><span style="{{sChip}}">{{sStatus}}</span></div>
+          <span style="font-size: 12.5px; color: #6e6e73">{{month}} · rate {{sRate}}</span>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{sLines}}" as="x" hint-placeholder-count="5">
+              <div style="display: flex; align-items: center; gap: 8px; min-height: 52px; border-bottom: 1px solid #f2f2f5">
+                <div style="flex: 1; min-width: 0"><div style="font-weight: 500">{{x.date}} · {{x.time}}</div><div style="font-size: 12px; color: #86868b">{{x.sub}}</div></div>
+                <span style="font-variant-numeric: tabular-nums; font-weight: 500">{{x.amt}}</span>
+                <button type="button" onClick="{{x.tog}}" style="{{x.btnS}}">{{x.btn}}</button>
+              </div>
+            </sc-for>
+            <sc-for list="{{sCorr}}" as="c" hint-placeholder-count="1">
+              <div style="display: flex; align-items: center; gap: 8px; min-height: 48px; border-bottom: 1px solid #f2f2f5"><span style="flex: 1; font-size: 13px">Correction: {{c.reason}} ({{c.forM}})</span><span style="font-weight: 500">{{c.amt}}</span><button type="button" onClick="{{c.remove}}" style="{{c.btnS}}">Remove</button></div>
+            </sc-for>
+            <div style="display: flex; justify-content: space-between; min-height: 48px; align-items: center"><span style="font-weight: 600">Total</span><span style="font-size: 18px; font-weight: 600">{{sTotal}}</span></div>
+          </div>
+          <div style="{{corrS}}">
+            <span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Adds or takes away</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{cDir}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div>
+            <span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Reason</span>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{cReason}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div>
+            <span style="font-size: 12px; color: #6e6e73">Amount RM 50.00 · for October 2026. A paid month cannot change, so a correction for it goes into this month.</span>
+            <div style="display: flex; gap: 8px; justify-content: flex-end"><button type="button" onClick="{{corrClose}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Cancel</button><button type="button" onClick="{{corrAdd}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Add correction</button></div>
+          </div>
+          <div style="{{sActS}}">
+            <button type="button" onClick="{{corrOpen}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Add a correction</button>
+            <button type="button" onClick="{{pay}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Record payment</button>
+          </div>
+          <span style="{{paidS}}">{{paidLine}}</span>
+          <span style="font-size: 12px; color: #86868b">To confirm with the clinic's accountant before real use.</span>
+        </section>
+        <section style="{{noStmtS}}"><h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Statement</h2><span style="font-size: 13px; color: #6e6e73">Choose "Open statement" on a locum to see their shifts here.</span></section>
+      </aside>
+    </div>
+  </div>
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-LocumPay" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">{{wConfNote}}</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfNoLabel}}</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: 'Done (demo): ' + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-LocumPay'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _pill(on) { return 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:#e6e6ec;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);' : 'background:#f5f5f7;color:#3a3a3c;'); }
+  _tab(on) { return 'display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:14px;border-radius:980px;padding:0 16px;min-height:44px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;'); }
+  _chip(t) { return 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#f5f5f7;color:#d70015;', mute: 'background:#f5f5f7;color:#6e6e73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute']; }
+  _tick(on) { return 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;' + (on ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;'); }
+  _show(on, disp) { return on ? 'display:' + (disp || 'flex') + ';' : 'display:none;'; }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#007aff;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#8ec5ff;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm', wConfNote: 'Demo only. Nothing is saved.', wConfNoLabel: 'Cancel',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const s = this.state || {};
+    const tab = s.tab || 'statements';
+    const months = ['October 2026', 'November 2026', 'December 2026']; const mi = s.mi === undefined ? 1 : s.mi;
+    const month = months[mi];
+    const rm = n => (n < 0 ? '− ' : '') + 'RM ' + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    const L = {
+      kamal: { name: 'Dr. Kamal Rahim', rate: 'RM 60.00 an hour', perH: 60, shifts: [['6 Nov', '18:00–22:00', 'Cheras', 4], ['8 Nov', '09:00–13:00', 'Puchong', 4], ['13 Nov', '18:00–22:00', 'Cheras', 4], ['15 Nov', '09:00–15:00', 'Sg Besi', 6], ['20 Nov', '18:00–22:00', 'Cheras', 4]] },
+      yap: { name: 'Dr. Yap Siew Lan', rate: 'RM 360.00 a shift', perS: 360, shifts: [['7 Nov', '09:00–17:00', 'Puchong', 8], ['14 Nov', '09:00–17:00', 'Puchong', 8], ['21 Nov', '09:00–17:00', 'Cheras', 8]] },
+      arun: { name: 'Dr. Arun Pillai', rate: 'RM 55.00 an hour', perH: 55, shifts: [['1 Nov', '09:00–13:00', 'Cheras', 4], ['2 Nov', '09:00–13:00', 'Cheras', 4]] }
+    };
+    const paid = Object.assign({ arun: true }, s.paid || {});
+    const nw = s.nw || {}; const corr = s.corr || { kamal: [] };
+    const amountOf = (k, i) => { const l = L[k]; const sh = l.shifts[i]; if (nw[k + i]) return 0; return l.perH ? l.perH * sh[3] : l.perS; };
+    const totalOf = k => L[k].shifts.reduce((a, x, i) => a + amountOf(k, i), 0) + (corr[k] || []).reduce((a, c) => a + c.amt, 0);
+    const inMonth = mi === 1; const past = mi === 0;
+    const locums = inMonth ? Object.keys(L).map(k => ({
+      name: L[k].name, sub: L[k].shifts.length + ' shifts · ' + L[k].rate, total: rm(totalOf(k)),
+      status: paid[k] ? 'Paid outside KPOne' : 'Not paid', chip: this._chip(paid[k] ? 'ok' : 'warn'),
+      s: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:64px;padding:8px 12px;border-top:1px solid #f2f2f5;border-radius:14px;' + (s.open === k ? 'background:#f2f2f5;box-shadow:inset 3px 0 0 #007aff;' : ''),
+      open: () => this._set({ open: k, corrOpen: false })
+    })) : past ? [{ name: 'Dr. Kamal Rahim', sub: '6 shifts · RM 60.00 an hour', total: 'RM 1,560.00', status: 'Paid outside KPOne', chip: this._chip('ok'), s: 'display:flex;align-items:center;gap:12px;flex-wrap:wrap;min-height:64px;padding:8px 12px;border-top:1px solid #f2f2f5;', open: this._demo('October is paid and locked; open November to work on it') }] : [];
+    const k = inMonth ? s.open : null; const SL = k ? L[k] : null;
+    const isPaid = k && paid[k];
+    const R = s.rates || { kamal: { now: 'RM 60.00 an hour', wait: null, hist: 'RM 55.00 an hour from 1 Jun 2026 · replaced 1 Sep 2026' }, yap: { now: 'RM 360.00 a shift', wait: { amt: 'RM 380.00 a shift', from: '1 Dec 2026', by: 'Puan HR' }, hist: 'RM 360.00 a shift from 1 Jul 2026' }, arun: { now: 'RM 55.00 an hour', wait: null, hist: 'Confirmed by Mei Lin on 3 Oct 2026' } };
+    const setR = (rk, o) => ({ rates: Object.assign({}, R, { [rk]: Object.assign({}, R[rk], o) }) });
+    const sh = s.sheet; const kind = s.kind || 'hour'; const amt = s.amt || 0;
+    const AM = kind === 'hour' ? ['RM 55.00', 'RM 60.00', 'RM 65.00'] : ['RM 360.00', 'RM 380.00', 'RM 400.00'];
+    const cd = s.cd || 'add'; const cr = s.cr || 'Missed shift last month';
+    return {
+      ...this._wVals(), accent,
+      tabs: [['statements', 'Statements'], ['rates', 'Rates'], ['mine', 'My pay (locum view)']].map(([v, l]) => ({ label: l, on: String(tab === v), s: this._tab(tab === v), pick: () => this._set({ tab: v, sheet: null }) })),
+      month, monthS: tab === 'rates' ? 'display:none;' : 'display:flex;align-items:center;gap:8px;',
+      prevM: () => mi > 0 ? this._set({ mi: mi - 1, open: null }) : this._demo('no earlier locum statements in this demo')(),
+      nextM: () => mi < 2 ? this._set({ mi: mi + 1, open: null }) : this._demo('no later months yet')(),
+      stS: tab === 'statements' ? 'background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);padding:12px 14px;display:flex;flex-direction:column;' : 'display:none;',
+      rtS: tab === 'rates' ? 'background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);padding:12px 14px;display:flex;flex-direction:column;' : 'display:none;',
+      mineS: tab === 'mine' ? 'background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);padding:16px 18px;display:flex;flex-direction:column;gap:10px;' : 'display:none;',
+      locums, emptyS: locums.length ? 'display:none;' : 'margin:0;padding:30px;text-align:center;color:#6e6e73;',
+      rates: Object.keys(L).map(rk => { const r = R[rk]; return {
+        name: L[rk].name, now: r.now, hist: r.hist,
+        enter: () => this._set({ sheet: rk, amt: 0 }),
+        waitS: r.wait ? 'display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:#fff9ec;' : 'display:none;',
+        wait: r.wait ? r.wait.amt : '', waitSub: r.wait ? 'from ' + r.wait.from + ', entered by ' + r.wait.by : '',
+        decideS: r.wait && !r.wait.own ? 'display:flex;gap:6px;flex-wrap:wrap;' : 'display:none;',
+        ownS: r.wait && r.wait.own ? 'font-size:12px;color:#86868b;' : 'display:none;',
+        confirm: r.wait ? this._demo('rate ' + r.wait.amt + ' for ' + L[rk].name + ' confirmed from ' + r.wait.from, '', '', setR(rk, { now: r.wait.amt + ' (from ' + r.wait.from + ')', wait: null, hist: 'Confirmed by Dr. Director just now' })) : this._demo('nothing waiting'),
+        reject: r.wait ? this._ask('Do not confirm this rate? HR sees the reason and can enter the rate again.', 'Do not confirm', this._demo('rate not confirmed (reason: amount does not match the agreement)', '', '', setR(rk, { wait: null, hist: 'Not confirmed by Dr. Director: amount does not match the agreement' }))) : this._demo('nothing waiting'),
+        withdraw: r.wait ? this._demo('waiting rate withdrawn; the record is kept', '', '', setR(rk, { wait: null })) : this._demo('nothing waiting')
+      }; }),
+      sheetS: sh ? 'display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:14px;border-radius:12px;background:#fafafb;box-shadow:0 0 0 1px #ececf0;' : 'display:none;',
+      sheetFor: sh ? L[sh].name : '',
+      kinds: [['hour', 'Per hour'], ['shift', 'Per shift']].map(([v, l]) => ({ label: l, on: String(kind === v), s: this._pill(kind === v), pick: () => this._set({ kind: v, amt: 0 }) })),
+      amts: AM.map((a, i) => ({ label: a, on: String(amt === i), s: this._pill(amt === i), pick: () => this._set({ amt: i }) })),
+      closeSheet: () => this._set({ sheet: null }),
+      saveRate: sh ? this._demo('rate ' + AM[amt] + (kind === 'hour' ? ' an hour' : ' a shift') + ' entered for ' + L[sh].name + '; it waits for someone else to confirm', '', '', Object.assign({ sheet: null }, setR(sh, { wait: { amt: AM[amt] + (kind === 'hour' ? ' an hour' : ' a shift'), from: '1 Dec 2026', by: 'Dr. Director (you)', own: true } }))) : this._demo('choose a locum first'),
+      mineTotal: inMonth ? rm(totalOf('kamal')) : past ? 'RM 1,560.00' : 'RM 0.00', mineStatus: (inMonth ? paid.kamal : past) ? 'Paid outside KPOne' : 'Not paid yet',
+      openMine: () => this._set({ tab: 'statements', mi: 1, open: 'kamal' }),
+      stmtS: SL ? 'background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);padding:16px 18px;display:flex;flex-direction:column;gap:10px;' : 'display:none;',
+      noStmtS: SL ? 'display:none;' : 'background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);padding:16px 18px;display:flex;flex-direction:column;gap:6px;',
+      sName: SL ? SL.name : '', sRate: SL ? SL.rate : '', sStatus: isPaid ? 'Paid outside KPOne' : 'Not paid', sChip: this._chip(isPaid ? 'ok' : 'warn'),
+      sLines: SL ? SL.shifts.map((x, i) => { const off = !!nw[k + i]; return { date: x[0], time: x[1], sub: x[2] + ' · ' + x[3] + ' h' + (off ? ' · Not worked: locum did not come' : ''), amt: rm(amountOf(k, i)),
+        btn: off ? 'Count again' : 'Not worked', btnS: isPaid ? 'display:none;' : 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap',
+        tog: off ? () => this._set({ nw: Object.assign({}, nw, { [k + i]: false }) }) : this._ask('Mark ' + x[0] + ' as not worked? The shift pays nothing this month. You can count it again until the month is paid.', 'Mark not worked', this._demo(x[0] + ' marked not worked', '', '', { nw: Object.assign({}, nw, { [k + i]: true }) })) }; }) : [],
+      sCorr: SL ? (corr[k] || []).map((c, i) => ({ reason: c.reason, forM: 'for October 2026', amt: rm(c.amt), btnS: isPaid ? 'display:none;' : 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap',
+        remove: this._ask('Remove this correction? It no longer counts in this month. The record of it is kept.', 'Remove correction', this._demo('correction removed', '', '', { corr: Object.assign({}, corr, { [k]: corr[k].filter((x, j) => j !== i) }) })) })) : [],
+      sTotal: SL ? rm(totalOf(k)) : '',
+      corrS: s.corrOpen && SL && !isPaid ? 'display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#fafafb;' : 'display:none;',
+      cDir: [['add', 'Adds to the pay'], ['deduct', 'Takes from the pay']].map(([v, l]) => ({ label: l, on: String(cd === v), s: this._pill(cd === v), pick: () => this._set({ cd: v }) })),
+      cReason: ['Missed shift last month', 'Wrong hours last month', 'Other'].map(v => ({ label: v, on: String(cr === v), s: this._pill(cr === v), pick: () => this._set({ cr: v }) })),
+      corrOpen: () => this._set({ corrOpen: true }), corrClose: () => this._set({ corrOpen: false }),
+      corrAdd: SL ? this._demo('correction of ' + rm(cd === 'add' ? 50 : -50) + ' added to ' + SL.name + "'s " + month + ' statement', '', '', { corrOpen: false, corr: Object.assign({}, corr, { [k]: (corr[k] || []).concat([{ reason: cr, amt: cd === 'add' ? 50 : -50 }]) }) }) : this._demo('open a statement first'),
+      sActS: SL && !isPaid ? 'display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;' : 'display:none;',
+      pay: SL ? this._ask('Record ' + SL.name + "'s " + month + ' as paid (' + rm(totalOf(k)) + ')? Record this only after the clinic has paid outside KPOne. The month is then locked and cannot be undone.', 'Record as paid', this._demo(SL.name + ' recorded as paid on 20/11/2026 (paid outside KPOne); ' + month + ' is locked', '', '', { paid: Object.assign({}, s.paid, { [k]: true }) })) : this._demo('open a statement first'),
+      paidS: isPaid ? 'font-size:13px;color:#1d7a3a;' : 'display:none;',
+      paidLine: isPaid ? (k === 'arun' ? 'Paid outside KPOne on 18/11/2026 · reference IBG-2211 · recorded by Mei Lin' : 'Paid outside KPOne on 20/11/2026 · recorded by Dr. Director') : ''
+    };
+  }
+
+}
+</script>
+</body>
+</html>

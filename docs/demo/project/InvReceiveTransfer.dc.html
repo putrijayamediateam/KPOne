@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Receive transfer TR-0087</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+input,select,textarea{font:inherit}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+.kp-tbl{width:100%;border-collapse:collapse;font-size:13px}
+.kp-tbl th{text-align:left;font-size:11.5px;font-weight:500;color:#6e6e73;padding:6px 8px;white-space:nowrap}
+.kp-tbl td{padding:6px 8px;border-top:1px solid rgba(0,0,0,0.08);vertical-align:middle}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Stock" tab="transfer" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(1080px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 320px">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">{{title}}</h1><sc-for list="{{tags}}" as="tg" hint-placeholder-count="1"><span style="{{tg.s}}">{{tg.t}}</span></sc-for><span style="{{statusS}}">{{status}}</span></div>
+        <p style="margin: 0; font-size: 13px; color: #6e6e73">{{sub}}</p>
+      </div>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 8px">
+        <a href="InventoryFlow.dc.html" style="{{demoOnly}} font-size: 13px; font-weight: 500; color: {{accent}}; min-height: 36px; display: inline-flex; align-items: center; padding: 0 6px">Inventory flow</a>
+        <a href="{{hostHref}}" aria-label="Close" style="width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:#1d1d1f;stroke-width:2;stroke-linecap:round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      </div>
+    </div>
+    <sc-if value="{{hasFlow}}" hint-placeholder-val="{{ true }}"><nav aria-label="Where this step sits" style="display: flex; gap: 4px; flex-wrap: wrap; background: rgba(0,0,0,0.05); border-radius: 980px; padding: 3px; align-self: flex-start"><sc-for list="{{flow}}" as="fl" hint-placeholder-count="5"><a href="{{fl.href}}" aria-current="{{fl.cur}}" style="{{fl.s}}">{{fl.label}}</a></sc-for></nav></sc-if>
+    <sc-if value="{{hasRoles}}" hint-placeholder-val="{{ false }}"><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="font-size: 12.5px; color: #6e6e73">Viewing as (demo)</span><div role="group" aria-label="Viewing as" style="display: inline-flex; gap: 2px; background: rgba(0,0,0,0.06); border-radius: 980px; padding: 3px; flex-wrap: wrap"><sc-for list="{{roles}}" as="ro" hint-placeholder-count="3"><button type="button" aria-pressed="{{ro.on}}" onClick="{{ro.go}}" style="{{ro.s}}">{{ro.label}}</button></sc-for></div></div></sc-if>
+    <sc-for list="{{notes}}" as="nt" hint-placeholder-count="1"><p role="note" style="{{nt.s}}">{{nt.text}}</p></sc-for>
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}"><section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+      <h2 style="margin: 0; font-size: 16px; font-weight: 600">Done</h2>
+      <p style="margin: 0; color: #3a3a3c">{{doneMsg}}</p>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-if value="{{hasNext}}" hint-placeholder-val="{{ true }}"><a href="{{nextHref}}" style="{{btnP}}">Next in the flow: {{nextLabel}} →</a></sc-if><a href="{{hostHref}}" style="{{btnG}}">Back to {{hostName}}</a><a href="InventoryFlow.dc.html" style="{{btnG}} {{demoOnly}}">Inventory flow</a><button type="button" onClick="{{again}}" style="{{btnG}}">Start again</button></div>
+    </section></sc-if>
+    <sc-if value="{{notDone}}" hint-placeholder-val="{{ true }}"><div style="display: flex; flex-direction: column; gap: 14px">
+      <sc-for list="{{secs}}" as="sc" hint-placeholder-count="2"><section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 15px; font-weight: 600">{{sc.title}}</h2><sc-if value="{{sc.hasTag}}" hint-placeholder-val="{{ false }}"><span style="{{sc.tagS}}">{{sc.tag}}</span></sc-if></div>
+        <sc-if value="{{sc.hasHint}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12.5px; color: #6e6e73">{{sc.hint}}</p></sc-if>
+        <sc-if value="{{sc.isFields}}" hint-placeholder-val="{{ true }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px 14px"><sc-for list="{{sc.fields}}" as="fd" hint-placeholder-count="3"><label style="{{fd.wrap}}"><span style="font-size: 12.5px; font-weight: 600; color: #3a3a3c">{{fd.label}}</span>
+          <sc-if value="{{fd.isInput}}" hint-placeholder-val="{{ true }}"><input type="{{fd.type}}" value="{{fd.value}}" placeholder="{{fd.ph}}" style="{{inS}}"></sc-if>
+          <sc-if value="{{fd.isSelect}}" hint-placeholder-val="{{ false }}"><select style="{{inS}}"><sc-for list="{{fd.options}}" as="op" hint-placeholder-count="2"><option>{{op}}</option></sc-for></select></sc-if>
+          <sc-if value="{{fd.isArea}}" hint-placeholder-val="{{ false }}"><textarea rows="3" placeholder="{{fd.ph}}" style="{{areaS}}"></textarea></sc-if>
+          <sc-if value="{{fd.isRead}}" hint-placeholder-val="{{ false }}"><span style="{{readS}}">{{fd.value}}</span></sc-if>
+          <sc-if value="{{fd.hasHelp}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #6e6e73; font-weight: 400">{{fd.help}}</span></sc-if>
+        </label></sc-for></div></sc-if>
+        <sc-if value="{{sc.isFacts}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 18px"><sc-for list="{{sc.facts}}" as="fa" hint-placeholder-count="3"><span><span style="display: block; font-size: 11.5px; color: #6e6e73">{{fa.k}}</span><span style="font-size: 13.5px; font-weight: 500">{{fa.v}}</span></span></sc-for></div></sc-if>
+        <sc-if value="{{sc.isTable}}" hint-placeholder-val="{{ false }}"><div style="overflow-x: auto; padding: 4px; margin: -4px"><table class="kp-tbl"><thead><tr><sc-for list="{{sc.cols}}" as="co" hint-placeholder-count="4"><th scope="col">{{co}}</th></sc-for></tr></thead><tbody><sc-for list="{{sc.rows}}" as="rw" hint-placeholder-count="3"><tr><sc-for list="{{rw.cells}}" as="ce" hint-placeholder-count="4"><td>
+          <sc-if value="{{ce.isText}}" hint-placeholder-val="{{ true }}"><span style="{{ce.s}}">{{ce.v}}</span></sc-if>
+          <sc-if value="{{ce.isInput}}" hint-placeholder-val="{{ false }}"><input type="{{ce.type}}" value="{{ce.v}}" aria-label="{{ce.aria}}" style="{{ce.s}}"></sc-if>
+          <sc-if value="{{ce.isSelect}}" hint-placeholder-val="{{ false }}"><select aria-label="{{ce.aria}}" style="{{ce.s}}"><sc-for list="{{ce.options}}" as="op" hint-placeholder-count="2"><option>{{op}}</option></sc-for></select></sc-if>
+        </td></sc-for></tr></sc-for></tbody></table></div>
+          <sc-if value="{{sc.hasAdd}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{sc.add}}" style="{{btnG}} align-self: flex-start;">{{sc.addLabel}}</button></sc-if></sc-if>
+        <sc-if value="{{sc.isChoice}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="{{sc.title}}" style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{sc.opts}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.go}}" style="{{o.s}}"><span aria-hidden="true" style="{{o.dot}}"></span>{{o.label}}</button></sc-for></div></sc-if>
+        <sc-if value="{{sc.isCheck}}" hint-placeholder-val="{{ false }}"><button type="button" role="checkbox" aria-checked="{{sc.ck}}" onClick="{{sc.tick}}" style="border: 0; background: transparent; padding: 0; font: inherit; color: #1d1d1f; display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; text-align: left"><span aria-hidden="true" style="{{sc.box}}">✓</span>{{sc.checkLabel}}</button></sc-if>
+        <sc-if value="{{sc.isPaper}}" hint-placeholder-val="{{ false }}"><div style="background: #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); border-radius: 4px; padding: 28px 32px; color: #000000; font-size: 12.5px; display: flex; flex-direction: column; gap: 4px"><sc-for list="{{sc.lines}}" as="ln" hint-placeholder-count="5"><p style="{{ln.s}}">{{ln.t}}</p></sc-for></div></sc-if>
+        <sc-if value="{{sc.err}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 12.5px; font-weight: 600; color: #c00013">{{sc.errText}}</p></sc-if>
+      </section></sc-for>
+      <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap">
+        <span style="flex: 1 1 240px; font-size: 12.5px; color: #6e6e73">{{why}}</span>
+        <a href="{{hostHref}}" style="{{btnG}}">Cancel</a>
+        <sc-for list="{{acts}}" as="ac" hint-placeholder-count="2"><button type="button" onClick="{{ac.go}}" aria-disabled="{{ac.off}}" style="{{ac.s}}">{{ac.label}}</button></sc-for>
+      </div>
+    </div></sc-if>
+    <div style="display: flex; justify-content: flex-end; margin-top: -6px"><button type="button" onClick="{{toggleNotes}}" style="border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 12px; color: #8e8e93; min-height: 32px; padding: 0 4px">{{notesLabel}}</button></div>
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 12px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const SPEC = {"title": "Receive transfer TR-0087", "sub": "From Puchong · 7 lines (3 shown) · sent 17 Nov", "tags": ["Built"], "status": "To receive", "host": "Stock", "hostName": "Inventory", "flow": [["Branch request", "InvBranchRequest.dc.html"], ["Central store dispatches", "InvDispatch.dc.html"], ["Branch receives", "InvReceiveTransfer.dc.html"]], "flowAt": 2, "notes": [["i", "Built (STK-6). Only accepted stock enters Cheras. Each short, damaged or extra quantity stays open until a CA Supervisor, Finance Manager or Director who did not receive it resolves it."]], "secs": [{"key": "lines", "kind": "table", "title": "What arrived", "cols": ["Item · batch", "Sent", "Accepted", "Short", "Damaged", "Extra"], "rows": [["Paracetamol 500 mg tablet · PC-0412", "500", {"in": "500", "type": "text", "w": 70}, {"in": "0", "type": "text", "w": 60}, {"in": "0", "type": "text", "w": 60}, {"in": "0", "type": "text", "w": 60}], ["Salbutamol inhaler 100 mcg · SB-0610", "4", {"in": "2", "type": "text", "w": 70}, {"in": "2", "type": "text", "w": 60}, {"in": "0", "type": "text", "w": 60}, {"in": "0", "type": "text", "w": 60}], ["Ibuprofen 400 mg tablet · IB-0233", "100", {"in": "80", "type": "text", "w": 70}, {"in": "0", "type": "text", "w": 60}, {"in": "20", "type": "text", "w": 60}, {"in": "0", "type": "text", "w": 60}]]}, {"key": "why", "kind": "fields", "title": "About the differences", "fields": [{"label": "Note (optional)", "type": "area", "ph": "2 inhalers missing from the box; 20 tablets crushed, photo kept"}]}, {"key": "chk", "kind": "check", "title": "Check", "label": "I counted what arrived, line by line"}], "acts": [{"label": "Confirm receipt", "kind": "primary", "need": ["chk"], "done": "TR-0087 received. 2 differences are open in \"Open differences\" for someone else to resolve.", "status": "Received · 2 differences open", "finish": true, "next": ["PharmacyCase.dc.html", "Dispense at the Dispensary"]}]};
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const st = this.state || {}; const demo = !!(this.props && this.props.demo) || !!st.notesOn;
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const toast = msg => { const id = (st._tid || 0) + 1; set({ toast: msg, _tid: id }); setTimeout(() => { if ((this.state || {})._tid === id) set({ toast: null }); }, 3800); };
+    const TAG = { 'Proposal': 'flex:none;font-size:11px;font-weight:600;line-height:1.3;border-radius:6px;padding:1px 6px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;',
+      'Being built': 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#eef4ff;color:#1a4fa0;border:1px solid #c9dafc;white-space:nowrap;line-height:1.4;',
+      'Built': 'flex:none;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:#e9f8ee;color:#1d7a3a;white-space:nowrap;',
+      'Draft': 'flex:none;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:#fff4dc;color:#8a5a00;white-space:nowrap;' };
+    const tagS = t => TAG[t] || TAG.Built;
+    const NOTE = { i: 'margin:0;padding:10px 12px;border-radius:12px;font-size:12.5px;background:#e8f0fe;color:#1a4fa8;', w: 'margin:0;padding:10px 12px;border-radius:12px;font-size:12.5px;background:#fff4dc;color:#8a5a00;', p: 'margin:0;padding:10px 12px;border-radius:12px;font-size:12.5px;background:#f5f3ff;color:#6d28d9;' };
+    const btnG = 'display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:rgba(0,0,0,0.07);color:#1d1d1f;white-space:nowrap;';
+    const btnP = 'display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 18px;min-height:40px;background:' + accent + ';color:#ffffff;white-space:nowrap;';
+    const inS = 'box-sizing:border-box;width:100%;min-height:40px;border:0;border-radius:10px;background:#f5f5f7;padding:0 10px;font-size:13.5px;color:#1d1d1f;';
+    const cellIn = 'box-sizing:border-box;width:100%;min-width:72px;min-height:36px;border:0;border-radius:9px;background:#f5f5f7;padding:0 8px;font-size:13px;color:#1d1d1f;';
+    const roleKey = st.role || (SPEC.roles ? SPEC.roles[0][0] : '');
+    const roleName = SPEC.roles ? (SPEC.roles.find(r => r[0] === roleKey) || SPEC.roles[0])[1] : '';
+    const picks = st.picks || {}; const ticks = st.ticks || {}; const extra = st.extra || {};
+    const allowed = a => !a.who || !SPEC.roles || a.who.indexOf(roleKey) !== -1;
+    const okSec = k => { const sc = SPEC.secs.find(x => x.key === k); if (!sc) return true; return sc.kind === 'choice' ? !!picks[k] : sc.kind === 'check' ? !!ticks[k] : true; };
+    const cellOf = (c, aria) => { const o = (c && typeof c === 'object') ? c : { t: c };
+      if (o.in !== undefined) return { isText: false, isInput: true, isSelect: false, v: String(o.in), type: o.type || 'text', aria: aria, options: [], s: cellIn + (o.w ? 'width:' + o.w + 'px;' : '') };
+      if (o.sel) return { isText: false, isInput: false, isSelect: true, v: '', type: '', aria: aria, options: o.sel, s: cellIn + 'min-width:150px;' };
+      return { isText: true, isInput: false, isSelect: false, v: String(o.t === undefined ? '' : o.t), type: '', aria: '', options: [], s: o.warn ? 'color:#8a5a00;font-weight:600;' : o.ok ? 'color:#1d7a3a;font-weight:600;' : o.b ? 'font-weight:600;' : 'color:#1d1d1f;' }; };
+    const secs = SPEC.secs.map(sc => {
+      const err = !!(st.tried && st.tried.indexOf(sc.key) !== -1 && !okSec(sc.key));
+      const base = { title: sc.title, hasTag: !!sc.tag, tag: sc.tag || '', tagS: tagS(sc.tag), hasHint: !!sc.hint, hint: sc.hint || '', err, errText: sc.errText || (sc.kind === 'choice' ? 'Choose one to continue.' : 'Tick this to continue.'),
+        isFields: sc.kind === 'fields', isFacts: sc.kind === 'facts', isTable: sc.kind === 'table', isChoice: sc.kind === 'choice', isCheck: sc.kind === 'check', isPaper: sc.kind === 'paper',
+        fields: [], facts: [], cols: [], rows: [], opts: [], lines: [], hasAdd: false, addLabel: '', add: () => {}, ck: 'false', box: '', checkLabel: '', tick: () => {} };
+      if (sc.kind === 'fields') base.fields = sc.fields.map(f => { const t = f.type || 'text'; return { label: f.label, value: f.value || '', ph: f.ph || '', type: t, options: f.options || [], isInput: ['select', 'area', 'read'].indexOf(t) === -1, isSelect: t === 'select', isArea: t === 'area', isRead: t === 'read', hasHelp: !!f.help, help: f.help || '', wrap: 'display:flex;flex-direction:column;gap:4px;' + (t === 'area' || f.wide ? 'grid-column:1/-1;' : '') }; });
+      if (sc.kind === 'facts') base.facts = sc.facts.map(x => ({ k: x[0], v: x[1] }));
+      if (sc.kind === 'paper') base.lines = sc.lines.map(x => ({ t: Array.isArray(x) ? x[0] : x, s: 'margin:0;' + (Array.isArray(x) ? x[1] : '') }));
+      if (sc.kind === 'table') { const n = extra[sc.key] || 0; const all = sc.rows.concat(Array.from({ length: n }, () => sc.addRow));
+        base.cols = sc.cols; base.rows = all.map((r, ri) => ({ cells: r.map((c, ci) => cellOf(c, sc.cols[ci] + ', row ' + (ri + 1))) }));
+        base.hasAdd = !!sc.addRow; base.addLabel = sc.addLabel || '+ Add a row'; base.add = () => set({ extra: Object.assign({}, extra, { [sc.key]: n + 1 }) }); }
+      if (sc.kind === 'choice') base.opts = sc.options.map(o => { const on = picks[sc.key] === o; return { label: o, on: String(on), go: () => set({ picks: Object.assign({}, picks, { [sc.key]: o }) }),
+        s: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:12px;color:#1d1d1f;' + (on ? 'background:rgba(0,122,255,0.08);font-weight:600;' : 'background:#f5f5f7;'),
+        dot: 'flex:none;width:16px;height:16px;border-radius:50%;box-sizing:border-box;' + (on ? 'border:5px solid ' + accent + ';' : 'border:1.5px solid #8e8e93;') }; });
+      if (sc.kind === 'check') { const on = !!ticks[sc.key]; base.ck = String(on); base.checkLabel = sc.label; base.tick = () => set({ ticks: Object.assign({}, ticks, { [sc.key]: !on }) });
+        base.box = 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:' + accent + ';color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #8e8e93;color:transparent;'); }
+      return base; });
+    const why = SPEC.acts.filter(a => !allowed(a)).map(a => a.label + ': ' + (a.why || 'not for this role') + '.').join(' ');
+    const acts = SPEC.acts.map(a => { const ok = allowed(a); return { label: a.label, off: String(!ok),
+      s: (a.kind === 'primary' ? btnP : btnG) + (ok ? '' : 'opacity:0.45;cursor:not-allowed;'),
+      go: () => { if (!ok) { toast(roleName + ': ' + (a.why || 'not for this role') + '.'); return; }
+        const miss = (a.need || []).filter(k => !okSec(k)); if (miss.length) { set({ tried: miss }); toast('Fill in the marked parts first.'); return; }
+        const up = { tried: [] }; if (a.status) up.status = a.status; if (a.finish) up.done = a; set(up); toast((a.info ? '' : 'Done: ') + a.done); } }; });
+    const D = st.done || null; const cur = SPEC.flowAt;
+    const status = st.status || SPEC.status || '';
+    return {
+      accent, title: SPEC.title, sub: SPEC.sub, tags: (demo ? (SPEC.tags || []) : []).map(t => ({ t, s: tagS(t) })), status, statusS: status ? 'flex:none;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:#f5f5f7;color:#3a3a3c;white-space:nowrap;' : 'display:none;',
+      hostHref: SPEC.host + '.dc.html', hostName: SPEC.hostName,
+      hasFlow: !!SPEC.flow && demo, demoOnly: demo ? '' : 'display:none !important;', notesLabel: demo ? 'Hide design notes' : 'Design notes', toggleNotes: () => this.setState(Object.assign({}, this.state || {}, { notesOn: !demo })), flow: (SPEC.flow || []).map((f, i) => ({ label: (i + 1) + '. ' + f[0], href: f[1], cur: i === cur ? 'step' : 'false',
+        s: 'display:inline-flex;align-items:center;min-height:30px;padding:4px 12px;border-radius:980px;font-size:12.5px;white-space:nowrap;' + (i === cur ? 'background:#ffffff;font-weight:600;color:#1d1d1f;box-shadow:0 1px 2px rgba(0,0,0,0.08);' : 'color:#3a3a3c;') })),
+      hasRoles: !!SPEC.roles, roles: (SPEC.roles || []).map(r => { const on = r[0] === roleKey; return { label: r[1], on: String(on), go: () => set({ role: r[0] }),
+        s: 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:32px;white-space:nowrap;' + (on ? 'background:#ffffff;font-weight:600;color:#1d1d1f;box-shadow:0 1px 2px rgba(0,0,0,0.08);' : 'background:transparent;color:#3a3a3c;') }; }),
+      notes: (SPEC.notes || []).filter(n => demo || n[0] === 'w').map(n => ({ text: n[1], s: NOTE[n[0]] || NOTE.i })),
+      isDone: !!D, notDone: !D, doneMsg: D ? D.done : '', hasNext: !!(D && D.next), nextHref: D && D.next ? D.next[0] : '#', nextLabel: D && D.next ? D.next[1] : '',
+      again: () => this.setState({}),
+      secs, acts, why, btnG, btnP, inS, areaS: inS + 'min-height:72px;padding:8px 10px;resize:vertical;', readS: inS + 'display:flex;align-items:center;background:#fafafb;color:#3a3a3c;',
+      toastOn: !!st.toast, toastMsg: st.toast || ''
+    };
+  }
+}
+</script>
+</body>
+</html>

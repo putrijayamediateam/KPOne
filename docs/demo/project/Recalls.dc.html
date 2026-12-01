@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Recalls</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:340px !important}
+  .kp-work.kp-3>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-hide-narrow{display:none !important}
+}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="Recalls.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Dr. Director" user-role="Director" user-ini="DR" duty="08:05" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; flex-wrap: wrap; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <a href="Stock.dc.html" style="font-size: 13px; color: #6e6e73; min-height: 32px; display: inline-flex; align-items: center">Inventory</a><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Recalls</div>
+      <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #1d7a3a; background: #e9f8ee; border: 1px solid #c9ecd5; border-radius: 980px; padding: 3px 10px">Built · real page on main</span>
+
+      <button type="button" data-primary="1" onClick="{{primaryClick}}" style="margin-left: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 40px; font: inherit; font-weight: 600; cursor: pointer">{{primaryLabel}}</button>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 290px; min-width: 0; min-height: 0; overflow: auto; {{cardS}} padding: 16px 12px; display: flex; flex-direction: column; gap: 4px">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 6px"><h1 style="margin: 0; font-size: 17px; font-weight: 600">Recalls</h1><span style="{{countS}}">{{countLabel}}</span></div>
+        <div role="tablist" aria-label="Recall status" style="display: flex; gap: 6px; padding: 0 6px 8px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="2"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+        <sc-for list="{{list}}" as="r" hint-placeholder-count="3"><button type="button" onClick="{{r.select}}" aria-pressed="{{r.sel}}" style="{{r.row}}"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{r.med}}</span><span style="font-size: 12px; color: #86868b">{{r.sub}}</span></span><span style="{{r.stS}}">{{r.st}}</span></button></sc-for>
+        <sc-if value="{{emptyList}}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 8px; color: #86868b; font-size: 13px">{{emptyText}}</p></sc-if>
+        <p style="margin: auto 8px 0; padding-top: 10px; font-size: 12px; color: #86868b">A recall blocks named batches at every branch. It moves no stock. Stock is shown for every branch.</p>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <sc-if value="{{showForm}}" hint-placeholder-val="{{ false }}">
+        <section aria-label="Start a recall" style="{{cardS}} padding: 18px 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 10px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Start a recall</h2><button type="button" onClick="{{closeForm}}" style="margin-left: auto; {{b2}}">Cancel</button></div>
+          <p style="margin: 0; font-size: 13px; color: #4a4a52">The ticked batches are blocked at every branch until another person lifts the recall. No stock moves.</p>
+          <span style="font-size: 12.5px; font-weight: 600">SKU</span>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{skus}}" as="k" hint-placeholder-count="3"><button type="button" aria-pressed="{{k.sel}}" onClick="{{k.go}}" style="{{k.style}}">{{k.label}}</button></sc-for></div>
+          <span style="font-size: 12.5px; font-weight: 600">Batches <span style="font-weight: 400; color: #86868b">· every batch of this item with a ticked number is blocked, in any pack size</span></span>
+          <div style="display: flex; flex-direction: column; gap: 2px"><sc-for list="{{batches}}" as="b" hint-placeholder-count="3"><div style="display: flex; align-items: center; gap: 6px; min-height: 44px; border-bottom: 1px solid #f5f5f7"><button type="button" role="checkbox" aria-checked="{{b.on}}" aria-label="{{b.aria}}" onClick="{{b.toggle}}" style="{{tickBtn}}"><span aria-hidden="true" style="{{b.box}}">✓</span></button><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{b.num}} · exp {{b.exp}}</span><span style="font-size: 12px; color: #86868b">{{b.where}}</span></span></div></sc-for></div>
+          <span style="font-size: 12.5px; font-weight: 600">Reason (required)</span>
+          <div role="radiogroup" aria-label="Reason" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{reasons}}" as="o" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{o.sel}}" onClick="{{o.go}}" style="{{o.style}}">{{o.label}}</button></sc-for></div>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Notice reference (optional)<input type="text" placeholder="e.g. NPRA/RC/2026/118" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <span style="font-size: 12px; color: #86868b">The supplier's or regulator's notice number. No patient names or IC numbers.</span>
+          <sc-if value="{{formErr}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #007aff">{{formErrText}}</span></sc-if>
+          <span style="font-size: 12px; color: #6e6e73">Press <strong>Start recall</strong> at the top to save.</span>
+        </section>
+        </sc-if>
+
+        <sc-if value="{{hasSel}}" hint-placeholder-val="{{ true }}">
+        <section style="{{cardS}} padding: 18px 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 17px; font-weight: 600">{{selMed}}</h2><span style="{{selStS}}">{{selSt}}</span></div>
+          <span style="font-size: 13px; color: #4a4a52">Reason: {{selReason}} · {{selRef}}</span>
+          <span style="font-size: 13px; color: #4a4a52">Started: {{selStarted}}</span>
+          <sc-if value="{{selLifted}}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; color: #4a4a52">Lifted: {{selLiftedText}}</span></sc-if>
+          <h3 style="margin: 6px 0 0; font-size: 14px; font-weight: 600">Recalled batches</h3>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{selBatches}}" as="sb" hint-placeholder-count="2"><span style="font-size: 12.5px; background: #f5f5f7; border-radius: 980px; padding: 4px 10px">{{sb.t}}</span></sc-for></div>
+        </section>
+        <section style="flex: 1; min-height: 220px; {{cardS}} padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+          <h3 style="margin: 0 6px 8px; font-size: 15px; font-weight: 600">Where it is now</h3>
+          <div style="display: grid; grid-template-columns: minmax(130px,1fr) minmax(170px,1.3fr) 110px 110px; gap: 12px; padding: 0 10px 6px; font-size: 11.5px; font-weight: 600; color: #86868b; letter-spacing: 0.04em"><span>BRANCH</span><span>LOCATION</span><span>BATCH</span><span style="text-align: right">ON HAND</span></div>
+          <sc-for list="{{where}}" as="w" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: minmax(130px,1fr) minmax(170px,1.3fr) 110px 110px; gap: 12px; align-items: center; padding: 6px 10px; min-height: 44px; border-bottom: 1px solid #f5f5f7"><span style="font-weight: 500">{{w.b}}</span><span style="color: #4a4a52">{{w.l}}</span><span style="color: #6e6e73">{{w.batch}}</span><span style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 600">{{w.q}}</span></div></sc-for>
+          <sc-if value="{{noWhere}}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 10px; color: #86868b">No stock of these batches is on hand.</p></sc-if>
+          <p style="margin: 10px 10px 0; font-size: 12px; color: #86868b">Read only. A CA Supervisor writes off or returns this stock.</p>
+        </section>
+        </sc-if>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">What to do with the stock</h2>
+          <a href="WriteOff.dc.html" style="{{b2}}">Write off stock</a>
+          <a href="SupplierReturns.dc.html" style="{{b2}}">Return to supplier</a>
+          <a href="Stock.dc.html" style="{{b2}}">Branch batch holds</a>
+        </section>
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Lift the recall</h2>
+          <span style="font-size: 12.5px; color: #4a4a52">After a lift the batches can be used again at every branch, unless something else blocks them.</span>
+          <sc-if value="{{canLift}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{lift}}" style="{{b2}}">Lift recall</button></sc-if>
+          <sc-if value="{{ownLift}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{liftBlocked}}" aria-disabled="true" style="{{b2off}}">Lift recall</button><span style="font-size: 12px; color: #8a5a00">You started this recall, so another person must lift it.</span></sc-if>
+          <sc-if value="{{alreadyLifted}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #6e6e73">This recall has been lifted.</span></sc-if>
+          <span style="font-size: 12px; color: #86868b">Director starts a recall. A Director or Finance Manager lifts it, never the person who started it.</span>
+        </section>
+      </aside>
+    </div>
+
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 12px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span><sc-if value="{{toastNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="flex: none; color: #ffc7da; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">Next: {{toastLabel}} →</a></sc-if></div></sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.34); display: flex; align-items: center; justify-content: center; padding: 16px">
+    <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" style="width: 440px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 12px">
+      <h2 id="kp-cf-title" style="margin: 0; font-size: 17px; font-weight: 600">{{cfTitle}}</h2>
+      <p style="margin: 0; color: #4a4a52">{{cfBody}}</p>
+      <sc-if value="{{cfHasReasons}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Reason (required)</span><sc-for list="{{cfReasons}}" as="cr" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{cr.checked}}" onClick="{{cr.pick}}" style="{{cr.style}}"><span aria-hidden="true" style="{{cr.dot}}"></span>{{cr.label}}</button></sc-for><sc-if value="{{cfNeed}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #007aff">Pick a reason to continue.</span></sc-if></div></sc-if>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{cfCancel}}" style="{{b2}}">Cancel</button><button type="button" onClick="{{cfOk}}" style="{{cfOkStyle}}">{{cfOkLabel}}</button></div>
+    </div></div></sc-if>
+  <div style="display: none" aria-hidden="true"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);';
+    const TONE = { w: ['#fff4dc', '#8a5a00'], d: ['#f5f5f7', '#d70015'], ok: ['#e9f8ee', '#1d7a3a'], i: ['#e8f0fe', '#1a4fa8'], n: ['#f5f5f7', '#6e6e73'], q: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const b2 = 'border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:#f2f2f5;color:#1d1d1f;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;';
+    const b2off = b2 + 'opacity:0.45;cursor:not-allowed;';
+    const tab = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:38px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const rowS = sel => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;background:' + (sel ? '#f5f5f7;box-shadow:inset 3px 0 0 ' + accent + ',0 0 0 1px rgba(0,0,0,0.06);' : 'transparent;');
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const tickBtn = 'flex:none;border:0;background:transparent;padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    const toast = (msg, next, label) => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg: 'Done (demo): ' + msg, next: next || null, label: label || '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+      if (next) setTimeout(() => { try { const a = document.querySelector('a[data-auto-next="' + next + '"]'); if (a) a.click(); } catch (e) {} }, 1200);
+    };
+    const info = msg => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg, next: null, label: '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+    };
+    const confirmIt = o => this.setState({ cf: o, cfPick: null, cfTried: false });
+    const cf = S.cf || null;
+    const cfReasonList = cf && cf.reasons ? cf.reasons : [];
+    const COMMON = {
+      accent, b2,
+      toastOn: !!S.toast, toastMsg: S.toast ? S.toast.msg : '', toastNext: !!(S.toast && S.toast.next), toastHref: (S.toast && S.toast.next) || 'Stock.dc.html', toastLabel: (S.toast && S.toast.label) || '',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfOkLabel: cf ? cf.ok : '',
+      cfHasReasons: cfReasonList.length > 0, cfNeed: !!(S.cfTried && !S.cfPick),
+      cfReasons: cfReasonList.map(r => ({ label: r, checked: String(S.cfPick === r), pick: () => this.setState({ cfPick: r }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;' + (S.cfPick === r ? 'background:#f5f5f7;box-shadow:inset 0 0 0 1.5px #1d1d1f;font-weight:600;' : 'background:#fafafb;'), dot: 'flex:none;width:14px;height:14px;border-radius:50%;' + (S.cfPick === r ? 'background:#1d1d1f;box-shadow:inset 0 0 0 3px #ffffff,0 0 0 1.5px #1d1d1f;' : 'box-shadow:inset 0 0 0 1.5px #b4b4bc;') })),
+      cfCancel: () => this.setState({ cf: null, cfPick: null, cfTried: false }),
+      cfOk: () => { if (!cf) return; if (cfReasonList.length && !S.cfPick) { this.setState({ cfTried: true }); return; } const pick = S.cfPick; this.setState({ cf: null, cfPick: null, cfTried: false }); cf.run(pick); },
+      cfOkStyle: 'border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:980px;padding:0 18px;min-height:40px;color:#ffffff;background:' + (cf && cf.danger ? '#b3123f' : '#1d1d1f') + ';'
+    };
+
+    const tabK = S.tab || 'active';
+    const BASE = [
+      { id: 1, med: 'Amoxicillin 250 mg capsule', sku: 'AMX-250', batches: ['AM-2207', 'AM-2219'], reason: 'Supplier recall', ref: 'SUP-RC-0921', started: '18 Nov 2026, 09:40 · Dr. Director (you)', own: true, status: 'active', where: [['Cheras', 'Dispensary', 'AM-2207', '94 capsule'], ['Cheras', 'Store room', 'AM-2219', '200 capsule'], ['Puchong', 'Dispensary', 'AM-2207', '36 capsule'], ['Sg Besi', 'Patient returns', 'AM-2207', '6 capsule']] },
+      { id: 2, med: 'Normal saline 500 ml', sku: 'NS-500', batches: ['NS-1102'], reason: 'Quality issue', ref: 'No reference', started: '16 Nov 2026, 14:12 · Dr. Amin (Director, HQ)', own: false, status: 'active', where: [['Cheras', 'Treatment room', 'NS-1102', '12 bottle'], ['Puchong', 'Treatment room', 'NS-1102', '8 bottle']] },
+      { id: 3, med: 'Cetirizine 10 mg tablet', sku: 'CET-010', batches: ['CE-0811'], reason: 'Regulator notice', ref: 'NPRA/RC/2026/097', started: '2 Nov 2026, 10:05 · Dr. Director (you)', own: true, status: 'lifted', lifted: '9 Nov 2026 · Mei Lin · Supplier cleared the batch', where: [] }
+    ];
+    const extra = S.extra || [];
+    const lifted = S.lifted || {};
+    const all = extra.concat(BASE).map(r => lifted[r.id] ? Object.assign({}, r, { status: 'lifted', lifted: '20 Nov 2026 · Dr. Director · ' + lifted[r.id] }) : r);
+    const shown = all.filter(r => r.status === tabK);
+    const selId = S.sel ?? (shown[0] ? shown[0].id : null);
+    const sel = all.find(r => r.id === selId && r.status === tabK) || shown[0] || null;
+    const list = shown.map(r => ({ med: r.med, sub: r.batches.length + (r.batches.length === 1 ? ' batch · ' : ' batches · ') + r.reason, st: r.status === 'active' ? 'Recalled' : 'Lifted', stS: chip(r.status === 'active' ? 'd' : 'n'), sel: String(sel && r.id === sel.id), row: rowS(sel && r.id === sel.id) + 'padding:8px 10px;', select: () => this.setState({ sel: r.id }) }));
+    const tabs = [['active', 'Recalled'], ['lifted', 'Lifted']].map(([k, label]) => ({ label: label + ' · ' + all.filter(r => r.status === k).length, sel: String(tabK === k), go: () => this.setState({ tab: k, sel: null }), style: tab(tabK === k) }));
+    // form
+    const showForm = !!S.form;
+    const SK = [['IBU-400', 'Ibuprofen 400 mg tablet', [['IB-4410', '10/2027', 'Cheras: 180 · Puchong: 60'], ['IB-4433', '01/2028', 'Cheras: 120'], ['IB-4398', '06/2027', 'None on hand']]], ['OMP-020', 'Omeprazole 20 mg capsule', [['OM-3301', '04/2027', 'Cheras: 86 · Sg Besi: 40'], ['OM-3320', '09/2027', 'Puchong: 70']]], ['LOR-010', 'Loratadine 10 mg tablet', [['LO-1180', '08/2027', 'Cheras: 60'], ['LO-1192', '11/2027', 'None on hand']]]];
+    const skuI = S.fSku ?? 0;
+    const ticks = S.fTicks || {};
+    const fReason = S.fReason || null;
+    const skus = SK.map((k, i) => ({ label: k[1], sel: String(skuI === i), go: () => this.setState({ fSku: i, fTicks: {} }), style: tab(skuI === i) }));
+    const batches = SK[skuI][2].map(b => ({ num: b[0], exp: b[1], where: b[2], on: String(!!ticks[b[0]]), aria: 'Tick batch ' + b[0], box: tick(!!ticks[b[0]]), toggle: () => this.setState({ fTicks: Object.assign({}, ticks, { [b[0]]: !ticks[b[0]] }) }) }));
+    const reasons = ['Supplier recall', 'Regulator notice', 'Quality issue', 'Other'].map(o => ({ label: o, sel: String(fReason === o), go: () => this.setState({ fReason: o }), style: tab(fReason === o) }));
+    const startRecall = () => {
+      if (!showForm) { this.setState({ form: true, fErr: null }); return; }
+      const picked = Object.keys(ticks).filter(k => ticks[k]);
+      if (!picked.length) { this.setState({ fErr: 'Tick at least one batch.' }); return; }
+      if (!fReason) { this.setState({ fErr: 'Choose a reason.' }); return; }
+      const id = 100 + extra.length;
+      const k = SK[skuI];
+      const rec = { id, med: k[1], sku: k[0], batches: picked, reason: fReason, ref: 'No reference', started: '20 Nov 2026, 11:10 · Dr. Director (you)', own: true, status: 'active', where: [['Cheras', 'Dispensary', picked[0], '60 ' + (k[0] === 'OMP-020' ? 'capsule' : 'tablet')]] };
+      this.setState({ extra: [rec].concat(extra), form: false, fTicks: {}, fReason: null, fErr: null, tab: 'active', sel: id });
+      toast('recall started for ' + k[1] + ' (' + picked.join(', ') + '). Blocked at every branch; no stock moved.');
+    };
+    return {
+      ...COMMON,
+      primaryLabel: showForm ? 'Start recall' : 'Start a recall', primaryClick: startRecall,
+      cardS: card, b2off, tickBtn, tabs, list, skus, batches, reasons,
+      countLabel: all.filter(r => r.status === 'active').length + ' active', countS: chip('d'),
+      emptyList: shown.length === 0, emptyText: tabK === 'active' ? 'No batch is under a recall.' : 'No recall has been lifted yet.',
+      showForm, closeForm: () => this.setState({ form: false, fErr: null }), formErr: !!S.fErr, formErrText: S.fErr || '',
+      hasSel: !!sel,
+      selMed: sel ? sel.med + ' · ' + sel.sku : '', selSt: sel ? (sel.status === 'active' ? 'Recalled' : 'Lifted') : '', selStS: chip(sel && sel.status === 'active' ? 'd' : 'n'),
+      selReason: sel ? sel.reason : '', selRef: sel ? sel.ref : '', selStarted: sel ? sel.started : '', selLifted: !!(sel && sel.status === 'lifted'), selLiftedText: sel && sel.lifted ? sel.lifted : '',
+      selBatches: sel ? sel.batches.map(b => ({ t: 'Batch ' + b })) : [],
+      where: sel && sel.status === 'active' ? sel.where.map(w => ({ b: w[0], l: w[1] + (w[1] === 'Patient returns' ? ' (patient returns)' : ''), batch: w[2], q: w[3] })) : [],
+      noWhere: !sel || sel.status !== 'active' || !sel.where.length,
+      canLift: !!(sel && sel.status === 'active' && !sel.own), ownLift: !!(sel && sel.status === 'active' && sel.own), alreadyLifted: !!(sel && sel.status === 'lifted'),
+      liftBlocked: () => info('You started this recall, so another person must lift it.'),
+      lift: () => sel && confirmIt({ title: 'Lift the recall of ' + sel.med, body: 'The batches can be used again at every branch, unless something else blocks them. No stock moves.', ok: 'Lift recall', reasons: ['Supplier cleared the batch', 'Recall withdrawn', 'Recalled in error', 'Other'], run: pick => { this.setState({ lifted: Object.assign({}, lifted, { [sel.id]: pick }), tab: 'lifted', sel: sel.id }); toast('recall of ' + sel.med + ' lifted (' + pick + ').'); } })
+    };
+
+  }
+}
+</script>
+</body>
+</html>

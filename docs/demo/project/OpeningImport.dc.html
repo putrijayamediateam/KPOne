@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import opening stock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:340px !important}
+  .kp-work.kp-3>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-hide-narrow{display:none !important}
+}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="OpeningImport.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Siti" user-role="CA Supervisor" user-ini="SI" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header data-kp-frame="record" style="flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 28px 12px; background: #f5f5f7; border-bottom: 1px solid rgba(0,0,0,0.06)">
+      <a href="Stock.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 28px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">‹ Inventory</a>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Import opening stock</div>
+        <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #1d7a3a; background: #e9f8ee; border: 1px solid #c9ecd5; border-radius: 980px; padding: 3px 10px">Built · real page on main</span>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+          <button type="button" data-primary="1" onClick="{{primaryClick}}" style="margin-left: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 40px; font: inherit; font-weight: 600; cursor: pointer">{{primaryLabel}}</button>
+        </div>
+      </div>
+    </header>
+
+    <div style="padding: 12px 20px 0"><p style="margin: 0; padding: 10px 14px; border-radius: 12px; background: #fff4dc; color: #8a5a00; font-size: 13px; font-weight: 500">Synthetic data only. Not a Yezza data migration. Each opening still needs sign-off on Pilot readiness by someone other than you.</p></div>
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 12px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h1 style="margin: 0; font-size: 17px; font-weight: 600">Import opening stock · Cheras</h1><span style="{{stepS}}">{{step}}</span></div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+            <button type="button" onClick="{{template}}" style="{{b2}}">Download the template</button>
+            <button type="button" onClick="{{choose}}" style="{{b2}}">{{chooseLabel}}</button>
+            <span style="font-size: 12.5px; color: #6e6e73">{{fileName}}</span>
+            <button type="button" onClick="{{check}}" style="{{b2}}">Check file</button>
+          </div>
+          <sc-if value="{{hasProblem}}" hint-placeholder-val="{{ false }}"><div role="alert" style="padding: 10px 12px; border-radius: 14px; background: #f5f5f7; color: #a3134a; font-size: 12.5px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap"><span style="flex: 1 1 260px">{{problemText}} Fix the file and check it again. Nothing is recorded until every row is OK.</span><button type="button" onClick="{{useFixed}}" style="{{b2}}">Choose the fixed file (demo)</button></div></sc-if>
+          <sc-if value="{{allOk}}" hint-placeholder-val="{{ false }}"><p role="status" style="margin: 0; padding: 10px 12px; border-radius: 14px; background: #e9f8ee; color: #1d7a3a; font-size: 12.5px">Every row is OK. Recording adds 10 openings and 3 new batches. Press <strong>Record 10 openings</strong> at the top.</p></sc-if>
+          <sc-if value="{{done}}" hint-placeholder-val="{{ false }}"><div role="status" style="padding: 12px 14px; border-radius: 14px; background: #e9f8ee; color: #1d7a3a; font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap"><span style="flex: 1 1 260px"><strong>10 openings recorded.</strong> Each one now needs sign-off by someone other than you.</span><a href="PilotReadiness.dc.html" style="{{b2}}">Go to Pilot readiness for sign-off</a></div></sc-if>
+        </section>
+        <section style="flex: 1; min-height: 260px; {{cardS}} padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+          <h2 style="margin: 0 6px 8px; font-size: 15px; font-weight: 600">Checked rows</h2>
+          <sc-if value="{{noRows}}" hint-placeholder-val="{{ true }}"><p style="margin: 6px 10px; color: #86868b">Choose a CSV file and press Check file. Nothing is recorded by checking.</p></sc-if>
+          <sc-if value="{{hasRows}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: 60px minmax(110px,1fr) minmax(180px,1.6fr) minmax(130px,1fr) 100px 90px 110px minmax(150px,1fr); gap: 10px; padding: 0 10px 6px; font-size: 11px; font-weight: 600; color: #86868b; letter-spacing: 0.04em"><span>ROW</span><span>LOCATION</span><span>SKU</span><span>BATCH</span><span>EXP</span><span style="text-align: right">QUANTITY</span><span style="text-align: right">UNIT COST</span><span>RESULT</span></div></sc-if>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="8"><div style="display: grid; grid-template-columns: 60px minmax(110px,1fr) minmax(180px,1.6fr) minmax(130px,1fr) 100px 90px 110px minmax(150px,1fr); gap: 10px; align-items: center; padding: 6px 10px; min-height: 44px; border-bottom: 1px solid #f5f5f7; font-size: 13px; font-variant-numeric: tabular-nums"><span style="color: #6e6e73">Row {{r.n}}</span><span>{{r.loc}}</span><span style="font-weight: 500">{{r.sku}}</span><span>{{r.batch}}</span><span>{{r.exp}}</span><span style="text-align: right">{{r.q}}</span><span style="text-align: right; color: #6e6e73">{{r.cost}}</span><span style="{{r.resS}}">{{r.res}}</span></div></sc-for>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0 0 4px; font-size: 16px; font-weight: 600">The file</h2>
+          <span style="font-size: 12.5px; color: #4a4a52">A CSV with these columns, in this order, up to 500 rows:</span>
+          <sc-for list="{{cols}}" as="c" hint-placeholder-count="6"><span style="font-size: 12.5px"><code style="background: #f5f5f7; border-radius: 6px; padding: 1px 6px">{{c.k}}</code> {{c.v}}</span></sc-for>
+        </section>
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Independent sign-off</h2>
+          <span style="font-size: 12.5px; color: #4a4a52">You record (CA Supervisor). Sign-off is by someone other than you: a Director, another CA Supervisor or a Finance Manager, on Pilot readiness.</span>
+          <a href="PilotReadiness.dc.html" style="{{b2}}">Pilot readiness</a>
+          <a href="SkuEdit.dc.html" style="{{b2}}">SKUs</a>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 12px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span><sc-if value="{{toastNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="flex: none; color: #ffc7da; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">Next: {{toastLabel}} →</a></sc-if></div></sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.34); display: flex; align-items: center; justify-content: center; padding: 16px">
+    <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" style="width: 440px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 12px">
+      <h2 id="kp-cf-title" style="margin: 0; font-size: 17px; font-weight: 600">{{cfTitle}}</h2>
+      <p style="margin: 0; color: #4a4a52">{{cfBody}}</p>
+      <sc-if value="{{cfHasReasons}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Reason (required)</span><sc-for list="{{cfReasons}}" as="cr" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{cr.checked}}" onClick="{{cr.pick}}" style="{{cr.style}}"><span aria-hidden="true" style="{{cr.dot}}"></span>{{cr.label}}</button></sc-for><sc-if value="{{cfNeed}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #007aff">Pick a reason to continue.</span></sc-if></div></sc-if>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{cfCancel}}" style="{{b2}}">Cancel</button><button type="button" onClick="{{cfOk}}" style="{{cfOkStyle}}">{{cfOkLabel}}</button></div>
+    </div></div></sc-if>
+  <div style="display: none" aria-hidden="true"><a data-auto-next="PilotReadiness.dc.html" href="PilotReadiness.dc.html" tabindex="-1">PilotReadiness.dc.html</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "Check a CSV of opening stock and record the openings. Synthetic data only. Not a Yezza data migration.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Inventory","href":"Stock.dc.html"},{"k":"Pilot readiness","href":"PilotReadiness.dc.html"},{"k":"SKUs","href":"SkuEdit.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Nothing is recorded until every row is OK.","Each opening still needs sign-off on Pilot readiness by someone other than you."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);';
+    const TONE = { w: ['#fff4dc', '#8a5a00'], d: ['#f5f5f7', '#d70015'], ok: ['#e9f8ee', '#1d7a3a'], i: ['#e8f0fe', '#1a4fa8'], n: ['#f5f5f7', '#6e6e73'], q: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const b2 = 'border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:#f2f2f5;color:#1d1d1f;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;';
+    const b2off = b2 + 'opacity:0.45;cursor:not-allowed;';
+    const tab = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:38px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const rowS = sel => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;background:' + (sel ? 'rgba(0,122,255,0.08);' : 'transparent;');
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const tickBtn = 'flex:none;border:0;background:transparent;padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    const toast = (msg, next, label) => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg: 'Done (demo): ' + msg, next: next || null, label: label || '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+      if (next) setTimeout(() => { try { const a = document.querySelector('a[data-auto-next="' + next + '"]'); if (a) a.click(); } catch (e) {} }, 1200);
+    };
+    const info = msg => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg, next: null, label: '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+    };
+    const confirmIt = o => this.setState({ cf: o, cfPick: null, cfTried: false });
+    const cf = S.cf || null;
+    const cfReasonList = cf && cf.reasons ? cf.reasons : [];
+    const COMMON = {
+      accent, b2,
+      toastOn: !!S.toast, toastMsg: S.toast ? S.toast.msg : '', toastNext: !!(S.toast && S.toast.next), toastHref: (S.toast && S.toast.next) || 'Stock.dc.html', toastLabel: (S.toast && S.toast.label) || '',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfOkLabel: cf ? cf.ok : '',
+      cfHasReasons: cfReasonList.length > 0, cfNeed: !!(S.cfTried && !S.cfPick),
+      cfReasons: cfReasonList.map(r => ({ label: r, checked: String(S.cfPick === r), pick: () => this.setState({ cfPick: r }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;' + (S.cfPick === r ? 'background:#f5f5f7;box-shadow:inset 0 0 0 1.5px #1d1d1f;font-weight:600;' : 'background:#fafafb;'), dot: 'flex:none;width:14px;height:14px;border-radius:50%;' + (S.cfPick === r ? 'background:#1d1d1f;box-shadow:inset 0 0 0 3px #ffffff,0 0 0 1.5px #1d1d1f;' : 'box-shadow:inset 0 0 0 1.5px #b4b4bc;') })),
+      cfCancel: () => this.setState({ cf: null, cfPick: null, cfTried: false }),
+      cfOk: () => { if (!cf) return; if (cfReasonList.length && !S.cfPick) { this.setState({ cfTried: true }); return; } const pick = S.cfPick; this.setState({ cf: null, cfPick: null, cfTried: false }); cf.run(pick); },
+      cfOkStyle: 'border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:980px;padding:0 18px;min-height:40px;color:#ffffff;background:' + (cf && cf.danger ? '#b3123f' : '#1d1d1f') + ';'
+    };
+
+    const st = S.st || 'empty'; // empty, chosen, problem, fixedChosen, ok, done
+    const ROWS = [
+      ['DISP-A', 'PCM-500 Paracetamol 500 mg tablet', 'PC-0601 (new)', '05/2027', '1000', 'RM 0.15'],
+      ['DISP-A', 'AMX-250 Amoxicillin 250 mg capsule', 'AM-2207', '03/2027', '200', 'RM 0.82'],
+      ['DISP-A', 'CET-010 Cetirizine 10 mg tablet', 'CE-0931', '01/2027', '120', 'RM 0.40'],
+      ['DISP-A', 'OMP-020 Omeprazole 20 mg capsule', 'OM-3340 (new)', '2026-11-02', '100', '—'],
+      ['STORE', 'MET-500 Metformin 500 mg tablet', 'MF-5120', '09/2027', '500', 'RM 0.38'],
+      ['STORE', 'IBU-400 Ibuprofen 400 mg tablet', 'IB-4410', '10/2027', '300', 'RM 0.37'],
+      ['TREAT', 'NS-500 Normal saline 500 ml', 'NS-1140 (new)', '02/2028', '24', '—'],
+      ['TREAT', 'GZ-1010 Gauze swab 10 x 10', 'GZ-0815', '08/2028', '20', 'RM 4.76'],
+      ['DISP-A', 'SAL-100 Salbutamol inhaler 100 mcg', 'SB-0310', '06/2027', '8', 'RM 16.00'],
+      ['DISP-A', 'LOR-010 Loratadine 10 mg tablet', 'LO-1180', '08/2027', '60', 'RM 0.45']
+    ];
+    const checked = st === 'problem' || st === 'ok' || st === 'done';
+    const rows = !checked ? [] : ROWS.map((r, i) => { const bad = st === 'problem' && i === 3; return { n: String(i + 2), loc: r[0], sku: r[1], batch: r[2], exp: bad ? r[3] : (i === 3 ? '04/2027' : r[3]), q: r[4], cost: r[5], res: bad ? 'Expiry must be after today' : 'OK', resS: chip(bad ? 'd' : 'ok') }; });
+    const STEP = { empty: 'Step 1 of 3 · choose a file', chosen: 'Step 2 of 3 · check the file', problem: '1 problem', fixedChosen: 'Step 2 of 3 · check the file', ok: 'Step 3 of 3 · record', done: 'Recorded · waiting for sign-off' };
+    const record = () => {
+      if (st === 'done') { info('Already recorded. Each opening now needs sign-off on Pilot readiness.'); return; }
+      if (st !== 'ok') { info(st === 'empty' ? 'Choose a CSV file first.' : st === 'problem' ? 'Fix the file and check it again. Nothing is recorded until every row is OK.' : 'Check the file first.'); return; }
+      confirmIt({ title: 'Record 10 opening lines at Cheras?', body: 'They cannot be edited afterwards. Each still needs sign-off by someone other than you.', ok: 'Record openings', run: () => { this.setState({ st: 'done' }); toast('10 openings recorded at Cheras. Each now needs independent sign-off.', 'PilotReadiness.dc.html', 'Pilot readiness'); } });
+    };
+    return {
+      ...COMMON,
+      primaryLabel: st === 'done' ? 'Recorded' : 'Record 10 openings', primaryClick: record,
+      cardS: card, rows,
+      step: STEP[st], stepS: chip(st === 'problem' ? 'd' : st === 'done' || st === 'ok' ? 'ok' : 'i'),
+      template: () => toast('template downloaded: opening-stock-template.csv (headers only, no data).'),
+      chooseLabel: st === 'empty' ? 'Choose CSV file' : 'Choose another file',
+      choose: () => this.setState({ st: st === 'problem' || st === 'fixedChosen' ? 'fixedChosen' : 'chosen' }),
+      fileName: st === 'empty' ? 'No file chosen' : st === 'chosen' || st === 'problem' ? 'opening-cheras.csv · 10 rows' : 'opening-cheras-fixed.csv · 10 rows',
+      check: () => { if (st === 'empty') { info('Choose a CSV file.'); return; } if (st === 'done') { info('Already recorded.'); return; } this.setState({ st: st === 'chosen' || st === 'problem' ? 'problem' : 'ok' }); },
+      hasProblem: st === 'problem', problemText: '10 rows checked, 1 problem: row 5, expiry date must be after today.',
+      useFixed: () => this.setState({ st: 'fixedChosen' }),
+      allOk: st === 'ok', done: st === 'done', noRows: !checked, hasRows: checked,
+      cols: [['location_code', ': a location at this branch'], ['sku_code', ': an active SKU'], ['batch_number', ': new or existing'], ['expiry_date', ': YYYY-MM-DD, after today'], ['quantity', ": in the SKU's stock unit"], ['unit_cost', '(optional): RM per stock unit. Cost policy to be confirmed by the accountant.']].map(([k, v]) => ({ k, v }))
+    };
+
+  }
+}
+</script>
+</body>
+</html>
