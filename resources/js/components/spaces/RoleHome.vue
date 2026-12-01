@@ -14,7 +14,17 @@ import type { NextBlock, NextThing } from '@/components/spaces/NextThings.vue';
 // you. This picks the role's cards from props My day already sends. Layout only: no figure is computed here beyond formatting,
 // and a block the demo shows with data KPOne does not have is left out.
 export type RoleHomeKey =
-    'doctor' | 'ma' | 'sup' | 'bm' | 'fin' | 'aa' | 'panel' | 'store';
+    | 'doctor'
+    | 'ma'
+    | 'sup'
+    | 'bm'
+    | 'fin'
+    | 'aa'
+    | 'panel'
+    | 'store'
+    | 'hr'
+    | 'admin'
+    | 'office';
 
 type Desk = {
     total: number;
@@ -106,6 +116,16 @@ type Ctx = {
             href: string;
         } | null;
         priceChanges: { count: number; href: string } | null;
+    } | null;
+    hrHome?: {
+        roster: {
+            label: string;
+            status: string;
+            shortDays: number;
+            href: string;
+        } | null;
+        credentialsDue: { count: number; href: string } | null;
+        awayToday: { count: number; href: string } | null;
     } | null;
     financeHome?: {
         month: string;
@@ -1352,8 +1372,274 @@ const store = computed(() => {
     };
 });
 
+// ---- Office homes (HomeHR, HomeAdm, HomeOffice) ----
+// "Read today" beside the hero and "To read" below: the memos, SOPs, credentials and claims For you already lists.
+const readRows = (): HomeRow[] =>
+    c.value.forYou.map((f) => ({
+        key: f.kind + f.title,
+        tag:
+            (
+                {
+                    read: 'ME',
+                    credential: 'CR',
+                    claim: 'SC',
+                    mmc: 'MC',
+                } as Record<string, string>
+            )[f.kind] ?? 'ME',
+        tagCls:
+            f.tone === 'red'
+                ? 'is-red'
+                : f.tone === 'amber'
+                  ? 'is-amber'
+                  : 'is-blue',
+        title: f.title,
+        sub: f.detail,
+        btn: 'Open',
+        href: f.href,
+    }));
+const readAside = (): HomeCard => {
+    const rows = readRows();
+
+    return {
+        key: 'read',
+        title: 'Read today',
+        ring: { pct: 0, text: String(rows.length), sub: 'to read' },
+        note: rows.length
+            ? `${rows.length} left · next: ${rows[0]?.title}`
+            : 'Nothing for you to read or renew.',
+        rows: rows.map((r) => ({ ...r, tag: undefined })),
+    };
+};
+const shortcutsCard = (): HomeCard | null =>
+    c.value.shortcuts.length
+        ? {
+              key: 'shortcuts',
+              title: 'Shortcuts',
+              rows: c.value.shortcuts.map((l) => ({
+                  key: l.href,
+                  title: l.title,
+                  href: l.href,
+              })),
+          }
+        : null;
+const toReadCard = (): HomeCard => {
+    const rows = readRows();
+
+    return {
+        key: 'to-read',
+        title: 'To read',
+        count: rows.length,
+        note: 'Memos, SOPs and renewals sent to you',
+        rows,
+        empty: 'Nothing for you to read or renew.',
+        foot: 'The button opens the right page. A row clears by itself once it is read there.',
+    };
+};
+
+// HomeHR
+const hr = computed(() => {
+    const h = c.value.hrHome;
+    const tiles: HomeTile[] = [];
+    const rows: HomeRow[] = [];
+
+    if (h?.roster) {
+        tiles.push({
+            k: `Roster ${h.roster.label}`,
+            v: h.roster.shortDays,
+            sub:
+                h.roster.shortDays > 0
+                    ? 'days short of staff'
+                    : h.roster.status,
+            dot: '#007aff',
+            warn: h.roster.shortDays > 0,
+            href: h.roster.href,
+        });
+        rows.push({
+            key: 'roster',
+            tag: 'RO',
+            tagCls: 'is-blue',
+            title: `Roster ${h.roster.label}`,
+            sub: h.roster.status,
+            btn: 'Open',
+            href: h.roster.href,
+        });
+    }
+
+    if (h?.credentialsDue) {
+        tiles.push({
+            k: 'Credentials due',
+            v: h.credentialsDue.count,
+            sub: 'renewals coming up',
+            dot: '#ff9f0a',
+            warn: h.credentialsDue.count > 0,
+            href: h.credentialsDue.href,
+        });
+        rows.push({
+            key: 'credentials',
+            tag: 'CR',
+            tagCls: 'is-amber',
+            title: 'Staff credentials',
+            sub: `${plural(h.credentialsDue.count, 'renewal')} due`,
+            btn: 'Open',
+            href: h.credentialsDue.href,
+        });
+    }
+
+    if (h?.awayToday) {
+        tiles.push({
+            k: 'Away today',
+            v: h.awayToday.count,
+            sub: 'on approved leave',
+            dot: '#af52de',
+            href: h.awayToday.href,
+        });
+        rows.push({
+            key: 'away',
+            tag: 'LV',
+            tagCls: 'is-purple',
+            title: 'Leave calendar',
+            sub: `${plural(h.awayToday.count, 'person', 'people')} away today`,
+            btn: 'Open',
+            href: h.awayToday.href,
+        });
+    }
+
+    return {
+        place: null,
+        aside: approvalsAside('To decide'),
+        wide: [
+            {
+                key: 'glance',
+                title: 'HR at a glance',
+                note: 'All branches · people figures only, no branch money',
+                href: h?.roster?.href ?? null,
+                hrefLabel: 'Roster planner',
+                tiles,
+            },
+        ] as HomeCard[],
+        mains: [
+            {
+                key: 'desk',
+                title: 'HR desk',
+                count: rows.length,
+                note: 'Dates and renewals you set in KPOne HR',
+                rows,
+                empty: 'Nothing coming up.',
+            },
+        ] as HomeCard[],
+        sides: [] as HomeCard[],
+        forYou: c.value.forYou,
+    };
+});
+
+// HomeAdm
+const admin = computed(() => {
+    const t = c.value.totalsHome;
+    const m = c.value.branchMoney;
+    const tiles: HomeTile[] = [];
+
+    if (t) {
+        tiles.push({
+            k: `Sales ${t.month}`,
+            v: t.total,
+            sub: 'invoices, incl. Panel share',
+            dot: '#007aff',
+            href: t.href,
+        });
+
+        for (const b of t.branches) {
+            tiles.push({
+                k: b.name,
+                v: b.text,
+                sub: `sales ${t.month}`,
+                dot: '#5ac8fa',
+                href: t.href,
+            });
+        }
+    }
+
+    if (m?.reorder) {
+        tiles.push({
+            k: 'Items at or below reorder level',
+            v: m.reorder.count,
+            sub: 'dispensary and store',
+            dot: '#ff9f0a',
+            href: m.reorder.href,
+        });
+    }
+
+    if (m?.expiring) {
+        tiles.push({
+            k: `Batches expiring within ${m.expiring.windowDays} days`,
+            v: m.expiring.count,
+            sub: 'quantities only, no cost',
+            dot: '#ff3b30',
+            href: m.expiring.href,
+        });
+    }
+
+    const short = shortcutsCard();
+
+    return {
+        place: null,
+        aside: readAside(),
+        wide: tiles.length
+            ? ([
+                  {
+                      key: 'totals',
+                      title: 'Clinic totals',
+                      note: 'All branches · totals only, no targets, claims, cash or cost',
+                      href: t?.href ?? null,
+                      hrefLabel: 'Reports',
+                      tiles,
+                  },
+              ] as HomeCard[])
+            : ([] as HomeCard[]),
+        mains: [toReadCard()],
+        sides: short ? [short] : ([] as HomeCard[]),
+        forYou: c.value.forYou,
+        hideForYou: true,
+    };
+});
+
+// HomeOffice (Technical Admin, Marketing, Business Development, and any role with no home of its own)
+const office = computed(() => {
+    const short = shortcutsCard();
+
+    return {
+        place: null,
+        aside: readAside(),
+        wide: [] as HomeCard[],
+        mains: [toReadCard()],
+        sides: short ? [short] : ([] as HomeCard[]),
+        forYou: c.value.forYou,
+        hideForYou: true,
+    };
+});
+
 const view = computed(() => {
-    const v = { doctor, ma, sup, bm, fin, aa, panel, store }[props.role].value;
+    type View = {
+        place: { k: string; v: string } | null;
+        aside: HomeCard | null;
+        wide: HomeCard[];
+        mains: HomeCard[];
+        sides: HomeCard[];
+        forYou: Ctx['forYou'];
+        hideForYou?: boolean;
+    };
+    const v: View = {
+        doctor,
+        ma,
+        sup,
+        bm,
+        fin,
+        aa,
+        panel,
+        store,
+        hr,
+        admin,
+        office,
+    }[props.role].value;
     const waiting = waitingCard.value;
 
     return waiting ? { ...v, sides: [waiting, ...v.sides] } : v;
@@ -1369,6 +1655,9 @@ const roleLabel = computed(
             aa: 'Account assistant',
             panel: 'Panel officer',
             store: 'Store admin',
+            hr: 'HR manager',
+            admin: 'Administrator',
+            office: '',
         })[props.role],
 );
 </script>
@@ -1391,6 +1680,7 @@ const roleLabel = computed(
         :leave-href="leaveHref"
         :roster-href="rosterHref"
         :for-you="view.forYou"
+        :hide-for-you="view.hideForYou ?? false"
         :role-label="roleLabel"
         :place="view.place"
         :aside="view.aside"

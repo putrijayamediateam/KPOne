@@ -10,6 +10,8 @@ import DirectorDashboard from '@/components/spaces/DirectorDashboard.vue';
 import type { DirectorHome } from '@/components/spaces/DirectorDashboard.vue';
 import DoctorCards from '@/components/spaces/DoctorCards.vue';
 import type { DoctorHome } from '@/components/spaces/DoctorCards.vue';
+import HomeCardView from '@/components/spaces/HomeCardView.vue';
+import type { HomeCard } from '@/components/spaces/HomeCardView.vue';
 import MeHome from '@/components/spaces/MeHome.vue';
 import MoneyCards from '@/components/spaces/MoneyCards.vue';
 import type { MoneyHome } from '@/components/spaces/MoneyCards.vue';
@@ -592,7 +594,93 @@ const roleHomeKey = computed<RoleHomeKey | null>(() => {
         return work[layout];
     }
 
+    if (props.staffHome) {
+        return props.staffHome.layout === 'hr'
+            ? 'hr'
+            : props.staffHome.layout === 'admin'
+              ? 'admin'
+              : 'office';
+    }
+
+    // A role with no home of its own (a locum, for example) gets the demo's office home; the Director keeps the dashboard.
+    if (!props.directorHome) {
+        return 'office';
+    }
+
     return null;
+});
+
+// MYDAY-PORT-3: the lower half of the demo's DirectorHome ("Needs your approval", "Clinic right now", "To review"), from the
+// desk, clinic and HR props the Director's My day already has.
+const directorCards = computed(() => {
+    if (!props.directorHome) {
+        return null;
+    }
+
+    const approvals: HomeCard = {
+        key: 'dir-approvals',
+        title: 'Needs your approval',
+        count: props.desk?.total ?? 0,
+        href: '/approvals',
+        hrefLabel: 'View all',
+        rows: (props.desk?.sources ?? []).map((src) => ({
+            key: src.area + src.label,
+            tag: src.area.slice(0, 3).toUpperCase(),
+            tagCls: 'is-blue',
+            title: src.label,
+            sub: `${src.count} waiting${src.oldest ? ` · oldest ${src.oldest}` : ''}`,
+            btn: 'Review',
+            href: src.href,
+        })),
+        empty: 'Nothing is waiting for your approval.',
+    };
+    const sides: HomeCard[] = [];
+    const clinic = props.clinicHome;
+
+    if (clinic) {
+        sides.push({
+            key: 'dir-clinic',
+            title: 'Clinic right now',
+            note: `${clinic.totals.waiting} waiting now${clinic.totals.averageWait === null ? '' : ` · ${clinic.totals.averageWait} min average wait`}`,
+            href: clinic.queueHref,
+            hrefLabel: 'Queue board',
+            tiles: clinic.branches.map((b) => ({
+                k: b.name,
+                v: b.waiting,
+                sub: `waiting · ${b.withDoctor} with a doctor`,
+                dot: '#ff9f0a',
+            })),
+        });
+    }
+
+    const h = props.hrHome;
+    const review = [
+        h?.awayToday && {
+            key: 'away',
+            title: 'On leave today',
+            sub: `${h.awayToday.count} away`,
+            href: h.awayToday.href,
+        },
+        h?.credentialsDue && {
+            key: 'cred',
+            title: 'Credentials due',
+            sub: `${h.credentialsDue.count} renewals`,
+            tone: h.credentialsDue.count > 0 ? ('amber' as const) : undefined,
+            href: h.credentialsDue.href,
+        },
+        h?.roster && {
+            key: 'roster',
+            title: `Roster ${h.roster.label}`,
+            sub: h.roster.status,
+            href: h.roster.href,
+        },
+    ].filter((r) => !!r);
+
+    if (review.length) {
+        sides.push({ key: 'dir-review', title: 'To review', rows: review });
+    }
+
+    return { approvals, sides };
 });
 
 const greetingText = computed(() =>
@@ -647,7 +735,11 @@ const greetingText = computed(() =>
         </div>
         <div v-else class="space-main is-day">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
-            <PageHeader title="My day" data-test="my-day-head" />
+            <PageHeader
+                v-if="!directorHome"
+                title="My day"
+                data-test="my-day-head"
+            />
             <DirectorDashboard
                 v-if="directorHome"
                 :home="directorHome"
@@ -662,6 +754,29 @@ const greetingText = computed(() =>
                 "
                 :timezone="today.time?.timezone ?? null"
             />
+            <div
+                v-if="directorCards"
+                class="kpca"
+                style="grid-column: 1 / -1"
+                data-test="director-lower"
+            >
+                <div class="kpca-grid">
+                    <div class="kpca-main kpca-s2">
+                        <HomeCardView
+                            :card="directorCards.approvals"
+                            variant="main"
+                        />
+                    </div>
+                    <div class="kpca-side">
+                        <HomeCardView
+                            v-for="c in directorCards.sides"
+                            :key="c.key"
+                            :card="c"
+                            variant="side"
+                        />
+                    </div>
+                </div>
+            </div>
             <template v-if="!directorHome">
                 <!-- The demo's hero card: greeting, live dot and date line, the clock card, the shift bar and three quick links. -->
                 <section

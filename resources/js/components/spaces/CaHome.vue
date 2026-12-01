@@ -88,6 +88,7 @@ const props = defineProps<{
     mains?: HomeCard[];
     sides?: HomeCard[];
     leaveText?: string | null;
+    hideForYou?: boolean;
 }>();
 const custom = computed(() => props.mains !== undefined);
 
@@ -865,6 +866,7 @@ const leaveRows = computed(() =>
                 </section>
 
                 <section
+                    v-if="!hideForYou"
                     class="kpca-card kpca-plain kpca-small kpca-me"
                     aria-labelledby="kpca-me"
                     data-test="ca-for-you"

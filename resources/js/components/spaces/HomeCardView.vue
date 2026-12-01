@@ -54,7 +54,11 @@ const id = computed(() => `kph-${props.card.key}`);
 const tiles = computed(() => props.card.tiles ?? []);
 const rows = computed(() => props.card.rows ?? []);
 // The wide card's tiles share the row evenly, up to five a row (the demo's 4- and 5-tile strips).
-const tileCols = computed(() => Math.min(Math.max(tiles.value.length, 1), 5));
+const tileCols = computed(() => {
+    const n = Math.max(tiles.value.length, 1);
+
+    return n <= 5 ? n : n % 3 === 0 ? 3 : 4;
+});
 const C = 2 * Math.PI * 34;
 const ringDash = computed(() => {
     const pct = Math.min(Math.max(props.card.ring?.pct ?? 0, 0), 100);
