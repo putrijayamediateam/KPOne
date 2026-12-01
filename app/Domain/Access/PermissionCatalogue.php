@@ -662,8 +662,11 @@ final class PermissionCatalogue
 
         // STK-52 (owner decision 2026-11-21, "A for the bottle check"): only a CA Supervisor or the Director does the blind
         // check of a pack conversion; anyone who manages inventory references proposes one. Never the proposer.
-        // Roles review (owner, 30 Nov 2026): the Director only; an Administrator proposes, so two people remain possible.
-        $roles['director'][] = 'inventory.pack_conversions.verify.organisation';
+        // Roles review (owner, 30 Nov 2026 and 1 Dec 2026): the Director and the Finance Officer, so a second checker always
+        // exists; still never the proposer.
+        foreach (['director', 'finance_officer'] as $holder) {
+            $roles[$holder][] = 'inventory.pack_conversions.verify.organisation';
+        }
 
         // STK-44 (owner, P9: "the medicine sales page with profit: Director, Finance Officer"): only these two open the
         // medicine sales page. It is separate from cost view, so the Store Admin and Account Assistant don't get it.

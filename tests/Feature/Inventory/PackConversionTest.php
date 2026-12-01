@@ -115,15 +115,16 @@ class PackConversionTest extends VisitTestCase
         }
     }
 
-    public function test_exactly_the_director_may_check_and_the_grants_follow_the_migrations(): void
+    public function test_exactly_the_director_and_finance_officer_may_check_and_the_grants_follow_the_migrations(): void
     {
         $holders = collect(PermissionCatalogue::roles())->filter(fn ($p) => in_array(PackConversionService::VERIFY, $p, true))->keys()->sort()->values()->all();
-        $this->assertSame(['director'], $holders);
+        $this->assertSame(['director', 'finance_officer'], $holders);
         $m = require database_path('migrations/2026_11_07_003300_grant_pack_conversion_verify_permission.php');
         $m->up();
         $m->up();
         $m->down();
-        // The roles review migration then takes it from the CA Supervisor (owner, 30 Nov 2026).
+        // The roles review migration then takes it from the CA Supervisor and gives it to the Finance Officer (owner, 30 Nov and
+        // 1 Dec 2026).
         (require database_path('migrations/2026_12_01_100100_apply_owner_roles_review_2026_11_30.php'))->up();
         foreach (array_keys(PermissionCatalogue::roles()) as $role) {
             $this->assertSame(in_array($role, $holders, true), Role::findByName($role)->hasPermissionTo(PackConversionService::VERIFY), $role);
@@ -216,10 +217,10 @@ class PackConversionTest extends VisitTestCase
         $this->assertSame(['60.000', false], [$row($this->actor('administrator'))['packSize'], $row($this->actor('administrator'))['legacyHidden']]);
     }
 
-    public function test_only_the_director_checks_and_never_the_proposer(): void
+    public function test_only_the_director_or_finance_officer_checks_and_never_the_proposer(): void
     {
         $id = $this->propose(60, by: $this->actor('administrator'));
-        foreach (['administrator', 'ca', 'ca_supervisor', 'finance_officer'] as $role) {
+        foreach (['administrator', 'ca', 'ca_supervisor'] as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
             $this->post(route('inventory.pack-conversions.check', $id), ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 60])->assertForbidden();

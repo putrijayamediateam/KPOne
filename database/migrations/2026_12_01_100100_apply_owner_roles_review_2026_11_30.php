@@ -11,7 +11,7 @@ use Spatie\Permission\PermissionRegistrar;
  * PermissionCatalogue. A missing role is logged and skipped (never created); a grant is given only when missing; a removal
  * touches only the named role and permission. down() restores exactly the previous grants, again only for roles that exist.
  *
- * Kept on purpose (not removed) for `ca_supervisor`, because a workflow would otherwise have no possible actor:
+ * Kept by owner decision 1 Dec 2026 (not removed) for `ca_supervisor`, because a workflow would otherwise have no possible actor:
  * `inventory.references.manage.organisation` (only a CA Supervisor records opening stock, and the opening stock import
  * creates new batches, which needs inventory references), and `inventory.transfer.organisation` and
  * `inventory.warehouse.organisation` (a direct central-store transfer, a central-store stock request and a central-store
@@ -25,6 +25,10 @@ return new class extends Migration
         'branch_manager' => [
             'inventory.variances.approve.branch',
             'inventory.controlled_register.view.branch',
+        ],
+        // Owner decision 1 Dec 2026: a second pack conversion checker besides the Director (never the proposer).
+        'finance_officer' => [
+            'inventory.pack_conversions.verify.organisation',
         ],
     ];
 
