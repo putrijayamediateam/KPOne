@@ -50,7 +50,6 @@ class MedicalAssistantRoleTest extends VisitTestCase
         'billing.bill_to.manage.branch',
         'billing.bill_to.view.branch',
         'billing.build.branch',
-        'billing.finalize.branch',
         'billing.notes.add.branch',
         'billing.notes.view.branch',
         'billing.print.branch',
@@ -97,8 +96,6 @@ class MedicalAssistantRoleTest extends VisitTestCase
         'patients.search.organisation',
         'patients.update.organisation',
         'patients.view.organisation',
-        'payments.add.branch',
-        'payments.reconcile.branch',
         'profile.view.own',
         'public_intakes.review.branch',
         'queue.call_hold.clear.branch',
@@ -150,7 +147,9 @@ class MedicalAssistantRoleTest extends VisitTestCase
 
     public function test_the_medical_assistant_holds_every_permission_the_ca_holds_so_the_two_cannot_drift(): void
     {
-        $this->assertSame([], array_values(array_diff($this->held('ca'), $this->held(self::MA))), 'A permission granted to the CA must reach the Medical Assistant too.');
+        // Roles review (owner, 30 Nov 2026): payments, reconciliation and invoice finalisation are the only CA permissions the MA lacks.
+        $this->assertSame(['billing.finalize.branch', 'payments.add.branch', 'payments.reconcile.branch'], array_values(array_diff($this->held('ca'), $this->held(self::MA))), 'A permission granted to the CA must reach the Medical Assistant too.');
+        $this->assertSame(PermissionCatalogue::MEDICAL_ASSISTANT_EXCLUDED_FROM_CA, ['payments.add.branch', 'payments.reconcile.branch', 'billing.finalize.branch']);
         $this->assertSame(
             [TreatmentRoomPermissions::TREATMENT_CALL_BRANCH, TreatmentRoomPermissions::RECORD_BRANCH],
             array_values(array_diff($this->held(self::MA), $this->held('ca'))),

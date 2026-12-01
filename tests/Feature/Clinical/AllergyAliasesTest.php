@@ -39,7 +39,8 @@ class AllergyAliasesTest extends VisitTestCase
     {
         $f = $this->fixture();
         $service = app(MedicineAdministrationService::class);
-        foreach (['ca', 'resident_doctor', 'finance_officer'] as $role) {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor is no longer a catalogue editor.
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'finance_officer'] as $role) {
             try {
                 $service->setAllergyAliases($this->actor($role), $f['medicine'], ['Synthobrand'], []);
                 $this->fail($role.' must not set other names.');
@@ -47,7 +48,7 @@ class AllergyAliasesTest extends VisitTestCase
             }
         }
 
-        $saved = $service->setAllergyAliases($this->actor('ca_supervisor'), $f['medicine'], ['  Synthobrand ', 'synthobrand', '', "Synth   o\tcillin"], []);
+        $saved = $service->setAllergyAliases($this->actor('administrator'), $f['medicine'], ['  Synthobrand ', 'synthobrand', '', "Synth   o\tcillin"], []);
 
         $this->assertSame(['Synthobrand', 'Synth o cillin'], $saved->allergyAliasList());
         $this->assertSame([], $saved->allergyGroupList(), 'other names never touch the drug groups');
@@ -64,16 +65,16 @@ class AllergyAliasesTest extends VisitTestCase
     {
         $f = $this->fixture();
         $service = app(MedicineAdministrationService::class);
-        $supervisor = $this->actor('ca_supervisor');
+        $editor = $this->actor('administrator');
         foreach ([['ab'], [str_repeat('x', 61)], array_map(fn (int $i): string => 'Synthetic name '.$i, range(1, 11)), ["Bad\u{202E}name"], [12]] as $invalid) {
             try {
-                $service->setAllergyAliases($supervisor, $f['medicine'], $invalid, []);
+                $service->setAllergyAliases($editor, $f['medicine'], $invalid, []);
                 $this->fail('Invalid other names must be refused.');
             } catch (ValidationException $e) {
                 $this->assertArrayHasKey('allergy_aliases', $e->errors());
             }
         }
-        $service->setAllergyAliases($supervisor, $f['medicine'], ['Synthobrand'], []);
+        $service->setAllergyAliases($editor, $f['medicine'], ['Synthobrand'], []);
 
         try {
             $service->setAllergyAliases($this->actor('director'), $f['medicine'], ['Othersynth'], []);
@@ -108,7 +109,7 @@ class AllergyAliasesTest extends VisitTestCase
         $this->selectBranch($f['ca'], $f['visit']->branch);
         $this->assertSame([], app(DispensaryDirectoryService::class)->detail($f['ca'], $case->refresh())['items'][0]['allergyMatches']);
 
-        app(MedicineAdministrationService::class)->setAllergyAliases($this->actor('ca_supervisor'), $f['medicine'], ['Synthobrand'], []);
+        app(MedicineAdministrationService::class)->setAllergyAliases($this->actor('administrator'), $f['medicine'], ['Synthobrand'], []);
         $this->selectBranch($f['ca'], $f['visit']->branch);
 
         $expected = [['publicId' => $record->public_id, 'allergen' => 'Synthobrand (rash)']];
@@ -130,7 +131,7 @@ class AllergyAliasesTest extends VisitTestCase
     {
         $f = $this->fixture();
         $record = $this->allergy($f['visit']->patient_id, $f['ca'], 'Allergic to synthocillin');
-        app(MedicineAdministrationService::class)->setAllergyAliases($this->actor('ca_supervisor'), $f['medicine'], ['synthocillin'], []);
+        app(MedicineAdministrationService::class)->setAllergyAliases($this->actor('administrator'), $f['medicine'], ['synthocillin'], []);
         $case = $this->open($f);
 
         try {
@@ -154,7 +155,7 @@ class AllergyAliasesTest extends VisitTestCase
         $item = DispensaryItem::query()->sole();
 
         // A catalogue editor adds the brand name only after the CA saved the line.
-        app(MedicineAdministrationService::class)->setAllergyAliases($this->actor('ca_supervisor'), $f['medicine'], ['Synthobrand'], []);
+        app(MedicineAdministrationService::class)->setAllergyAliases($this->actor('administrator'), $f['medicine'], ['Synthobrand'], []);
         $this->selectBranch($f['ca'], $f['visit']->branch);
         try {
             $this->complete($f, $case);

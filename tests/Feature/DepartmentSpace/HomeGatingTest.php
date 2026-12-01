@@ -25,17 +25,20 @@ class HomeGatingTest extends VisitTestCase
 
     public function test_the_cash_differences_tile_needs_a_cash_closing_permission(): void
     {
+        // Roles review (owner, 30 Nov 2026): the Medical Assistant no longer holds a cash closing permission, so the tile is
+        // left out; given the permission directly, the same person sees it.
         $ma = $this->actor('medical_assistant');
         $this->selectBranch($ma);
-        $this->assertTrue($ma->canAny(['payments.reconcile.branch', 'payments.cash_closing.view.branch']), 'the Medical Assistant holds a cash closing permission today');
-        $this->assertNotNull(app(RoleHomeBranch::class)->money($ma)['cash'] ?? null);
-        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->whereNot('branchMoney.cash', null));
+        $this->assertFalse($ma->canAny(['payments.reconcile.branch', 'payments.cash_closing.view.branch']), 'the Medical Assistant holds no cash closing permission');
+        $this->assertNull(app(RoleHomeBranch::class)->money($ma)['cash'] ?? null, 'without the permission the cash tile is left out');
+        $this->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('branchMoney.cash', null));
 
-        $this->revoke('medical_assistant', ['payments.reconcile.branch', 'payments.cash_closing.view.branch']);
+        $this->grantPermissions($ma, 'payments.reconcile.branch');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
         $fresh = User::query()->findOrFail($ma->id);
-        $this->assertFalse($fresh->canAny(['payments.reconcile.branch', 'payments.cash_closing.view.branch']));
-        $this->assertNull(app(RoleHomeBranch::class)->money($fresh)['cash'] ?? null, 'without the permission the cash tile is left out');
-        $this->actingAs($fresh)->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->where('branchMoney.cash', null));
+        $this->assertTrue($fresh->can('payments.reconcile.branch'));
+        $this->assertNotNull(app(RoleHomeBranch::class)->money($fresh)['cash'] ?? null);
+        $this->actingAs($fresh)->get(route('my-day'))->assertOk()->assertInertia(fn ($p) => $p->whereNot('branchMoney.cash', null));
     }
 
     public function test_the_administrator_clinic_totals_need_the_sales_export_permission_and_cover_every_active_branch(): void

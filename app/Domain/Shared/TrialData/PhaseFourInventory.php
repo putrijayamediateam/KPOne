@@ -81,8 +81,9 @@ final class PhaseFourInventory
     // --- purchasing ------------------------------------------------------------------------------------------------
 
     /**
-     * A purchase request (CA) converted to an order (CA Supervisor), approved by Finance, received in part with actual
-     * costs, the rest short-closed by the Director, and the supplier invoice matched exactly.
+     * A purchase request (CA) converted to an order by Finance (roles review, owner 30 Nov 2026: no longer a CA
+     * Supervisor), approved by the Director, received in part with actual costs, the rest short-closed by the Director,
+     * and the supplier invoice, recorded by Finance, matched exactly.
      */
     private function purchaseMatched(string $code, Branch $branch): void
     {
@@ -104,7 +105,7 @@ final class PhaseFourInventory
         ]);
         $request = DB::table('inventory_purchase_requests')->where('public_id', $requestId)->first();
         $lines = DB::table('inventory_purchase_request_lines')->where('purchase_request_id', $request->id)->orderBy('id')->get();
-        $orderId = $requests->convert($this->as($code, 'supervisor1', $branch), $requestId, $base + [
+        $orderId = $requests->convert($this->context->as('finance', $branch), $requestId, $base + [
             'lock_version' => (int) $request->lock_version,
             'supplier_public_id' => $supplier->public_id,
             'lines' => $lines->map(fn ($line): array => ['line_id' => $line->id, 'quantity' => '100'])->all(),
@@ -128,7 +129,7 @@ final class PhaseFourInventory
             'reason' => 'supplier_cannot_supply',
             'note' => 'Fictional trial: the rest is out of stock at the supplier',
         ]);
-        app(SupplierInvoiceService::class)->record($this->as($code, 'supervisor2', $branch), $base + [
+        app(SupplierInvoiceService::class)->record($this->context->as('finance', $branch), $base + [
             'idempotency_key' => (string) Str::uuid(),
             'purchase_order_public_id' => $order->public_id,
             'invoice_number' => 'TRIAL-INV-'.$code.'-A',
@@ -145,7 +146,7 @@ final class PhaseFourInventory
     /**
      * An order received with five damaged boxes quarantined: the receiver asks for a review, another supervisor approves
      * it, and the receiver posts it (the quarantined batch is held automatically). The supplier's invoice differs from
-     * the receipt, so it waits for Finance.
+     * the receipt, so it waits for a decision (by the Director, since Finance recorded it).
      */
     private function purchaseWithException(string $code, Branch $branch): void
     {
@@ -156,7 +157,7 @@ final class PhaseFourInventory
         }
         $base = ['expected_branch_id' => $branch->id];
         $receiver = $this->as($code, 'supervisor1', $branch);
-        $order = app(ProcurementService::class)->create($receiver, $base + [
+        $order = app(ProcurementService::class)->create($this->context->as('finance', $branch), $base + [
             'supplier_public_id' => $supplier->public_id,
             'destination_location_public_id' => $store->public_id,
             'lines' => [
@@ -164,7 +165,7 @@ final class PhaseFourInventory
                 ['sku_public_id' => $this->sku('TRIAL-LORA10')->public_id, 'quantity' => '40', 'unit_cost_sen' => 40],
             ],
         ]);
-        $order = app(ProcurementService::class)->submit($this->as($code, 'supervisor1', $branch), $order, $base + ['lock_version' => $order->lock_version]);
+        $order = app(ProcurementService::class)->submit($this->context->as('finance', $branch), $order, $base + ['lock_version' => $order->lock_version]);
         $order = $this->approveOrder($code, $branch, $order);
         $poLines = $order->lines()->orderBy('id')->get();
 
@@ -191,7 +192,7 @@ final class PhaseFourInventory
         $this->count('receipts');
         $this->count('delivery_exceptions');
 
-        app(SupplierInvoiceService::class)->record($this->as($code, 'supervisor2', $branch), $base + [
+        app(SupplierInvoiceService::class)->record($this->context->as('finance', $branch), $base + [
             'idempotency_key' => (string) Str::uuid(),
             'purchase_order_public_id' => $order->public_id,
             'invoice_number' => 'TRIAL-INV-'.$code.'-B',
@@ -517,10 +518,11 @@ final class PhaseFourInventory
         $base = ['expected_branch_id' => $branch->id];
         $procurement = app(ProcurementService::class);
         if ($order->status === 'draft') {
-            $order = $procurement->submit($this->as($code, 'supervisor1', $branch), $order, $base + ['lock_version' => $order->lock_version]);
+            $order = $procurement->submit($this->context->as('finance', $branch), $order, $base + ['lock_version' => $order->lock_version]);
         }
 
-        return $procurement->approve($this->context->as('finance', $branch), $order->refresh(), $base + ['lock_version' => $order->refresh()->lock_version]);
+        // Finance raised the order, so the Director approves it (STK-19: never the raiser or submitter).
+        return $procurement->approve($this->context->asDirector($branch), $order->refresh(), $base + ['lock_version' => $order->refresh()->lock_version]);
     }
 
     /**

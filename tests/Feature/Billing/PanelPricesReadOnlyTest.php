@@ -24,7 +24,7 @@ class PanelPricesReadOnlyTest extends ClinicalTestCase
 {
     private function charge(string $code): ChargeDefinition
     {
-        $actor = $this->actor('ca_supervisor');
+        $actor = $this->actor('administrator');
         $medicine = MedicineCatalogueItem::factory()->create([
             'organisation_id' => $this->organisation->id, 'code' => $code, 'display_name' => 'Synthetic '.$code, 'order_unit' => 'tablet',
             'created_by_user_id' => $actor->id, 'updated_by_user_id' => $actor->id,
@@ -35,18 +35,18 @@ class PanelPricesReadOnlyTest extends ClinicalTestCase
 
     public function test_publishing_to_a_panel_book_is_refused_and_a_self_pay_book_still_publishes(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
         $references = app(PricingReferenceAdministrationService::class);
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'RO-PNL', 'name' => 'Read-only Panel']);
-        $panelBook = $references->createPriceBook($supervisor, null, ['name' => 'Read-only Panel book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
-        $selfPayBook = $references->createPriceBook($supervisor, null, ['name' => 'Read-only Self-pay book']);
+        $panelBook = $references->createPriceBook($pricing, null, ['name' => 'Read-only Panel book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        $selfPayBook = $references->createPriceBook($pricing, null, ['name' => 'Read-only Self-pay book']);
         $charge = $this->charge('RO-MED');
         $service = app(PricePublicationService::class);
         $audits = DB::table('audit_logs')->where('event', 'billing.price_published')->count();
 
         try {
-            $service->publish($supervisor, $panelBook, $charge, 1500, 0, $this->branch->id);
+            $service->publish($pricing, $panelBook, $charge, 1500, 0, $this->branch->id);
             $this->fail('A Panel price must not publish directly.');
         } catch (ValidationException $e) {
             $this->assertSame([PricePublicationService::PANEL_BY_PROPOSAL_MESSAGE], $e->errors()['prices']);
@@ -54,13 +54,13 @@ class PanelPricesReadOnlyTest extends ClinicalTestCase
         $this->assertSame(0, PriceEntry::query()->where('price_book_id', $panelBook->id)->count());
         $this->assertSame($audits, DB::table('audit_logs')->where('event', 'billing.price_published')->count());
 
-        $entry = $service->publish($supervisor, $selfPayBook, $charge, 900, 0, $this->branch->id);
+        $entry = $service->publish($pricing, $selfPayBook, $charge, 900, 0, $this->branch->id);
         $this->assertSame(900, $entry->unit_price_sen);
     }
 
     public function test_a_catalogue_save_cannot_carry_a_panel_price_but_a_self_pay_price_saves(): void
     {
-        $actor = $this->actor('ca_supervisor');
+        $actor = $this->actor('administrator');
         $this->selectBranch($actor);
         $this->actingAs($actor);
         $base = [
@@ -81,38 +81,38 @@ class PanelPricesReadOnlyTest extends ClinicalTestCase
 
     public function test_the_pricing_page_marks_panel_books_and_offers_the_propose_link_to_proposers_only(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'RO-PNL2', 'name' => 'Read-only Panel 2']);
-        app(PricingReferenceAdministrationService::class)->createPriceBook($supervisor, null, ['name' => 'Read-only Panel 2 book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        app(PricingReferenceAdministrationService::class)->createPriceBook($pricing, null, ['name' => 'Read-only Panel 2 book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
 
-        $this->actingAs($supervisor);
+        $this->actingAs($pricing);
         $this->get(route('pricing.index'))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('priceBooks', fn ($books) => collect($books)->firstWhere('name', 'Read-only Panel 2 book')['isPanel'] === true));
 
         $officer = $this->actor('panel_officer');
         $this->assertTrue($officer->can('panel.prices.propose.organisation'));
-        $this->assertFalse($supervisor->can('panel.prices.propose.organisation'));
+        $this->assertFalse($pricing->can('panel.prices.propose.organisation'));
     }
 
     public function test_the_catalogue_payloads_list_every_panel_price_in_effect_and_a_later_one(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
-        $this->actingAs($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
+        $this->actingAs($pricing);
         $references = app(PricingReferenceAdministrationService::class);
         $charge = $this->charge('RO-LINES');
         $panelA = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'RO-A', 'name' => 'Alpha Panel']);
         $panelB = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'RO-B', 'name' => 'Beta Panel']);
-        $default = $references->createPriceBook($supervisor, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
-        $bookA = $references->createPriceBook($supervisor, null, ['name' => 'Alpha', 'price_tier' => 'panel', 'panel_id' => $panelA->id]);
-        $bookB = $references->createPriceBook($supervisor, null, ['name' => 'Beta', 'price_tier' => 'panel', 'panel_id' => $panelB->id]);
-        PanelPriceFixture::insert($default, $charge, 1800, $supervisor);
-        PanelPriceFixture::insert($bookA, $charge, 2000, $supervisor);
-        PanelPriceFixture::insert($bookB, $charge, 2100, $supervisor);
+        $default = $references->createPriceBook($pricing, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
+        $bookA = $references->createPriceBook($pricing, null, ['name' => 'Alpha', 'price_tier' => 'panel', 'panel_id' => $panelA->id]);
+        $bookB = $references->createPriceBook($pricing, null, ['name' => 'Beta', 'price_tier' => 'panel', 'panel_id' => $panelB->id]);
+        PanelPriceFixture::insert($default, $charge, 1800, $pricing);
+        PanelPriceFixture::insert($bookA, $charge, 2000, $pricing);
+        PanelPriceFixture::insert($bookB, $charge, 2100, $pricing);
         // A later price for Beta: in effect only from next week, so it is a scheduled line, never the current one.
         $later = new PriceEntry;
-        $later->forceFill(['organisation_id' => $this->organisation->id, 'price_book_id' => $bookB->id, 'charge_definition_id' => $charge->id, 'unit_price_sen' => 2500, 'version' => 2, 'effective_at' => now()->utc()->addWeek(), 'published_by_user_id' => $supervisor->id])->save();
+        $later->forceFill(['organisation_id' => $this->organisation->id, 'price_book_id' => $bookB->id, 'charge_definition_id' => $charge->id, 'unit_price_sen' => 2500, 'version' => 2, 'effective_at' => now()->utc()->addWeek(), 'published_by_user_id' => $pricing->id])->save();
 
         $lines = app(PanelPriceLines::class)->forCharge($this->organisation->id, $charge->id, $this->branch->timezone);
         $this->assertSame(['Default Panel price', 'Alpha Panel', 'Beta Panel'], array_column($lines, 'name'));
@@ -128,19 +128,19 @@ class PanelPricesReadOnlyTest extends ClinicalTestCase
 
     public function test_the_pricing_page_never_offers_a_panel_price_as_the_current_price_to_repeat(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
-        $this->actingAs($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
+        $this->actingAs($pricing);
         $references = app(PricingReferenceAdministrationService::class);
         $charge = $this->charge('RO-CURRENT');
-        $panelBook = $references->createPriceBook($supervisor, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
-        PanelPriceFixture::insert($panelBook, $charge, 1800, $supervisor);
+        $panelBook = $references->createPriceBook($pricing, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
+        PanelPriceFixture::insert($panelBook, $charge, 1800, $pricing);
 
         $current = fn () => collect($this->get(route('pricing.index'))->viewData('page')['props']['charges'])->firstWhere('code', 'RO-CURRENT')['currentPrice'];
         $this->assertNull($current(), 'a charge with only a Panel price has no Self-pay current price');
 
-        $selfPay = $references->createPriceBook($supervisor, null, ['name' => 'Self-pay']);
-        app(PricePublicationService::class)->publish($supervisor, $selfPay, $charge, 900, 0, $this->branch->id);
+        $selfPay = $references->createPriceBook($pricing, null, ['name' => 'Self-pay']);
+        app(PricePublicationService::class)->publish($pricing, $selfPay, $charge, 900, 0, $this->branch->id);
         $this->assertSame(900, $current()['amountSen']);
         $this->assertSame($selfPay->public_id, $current()['priceBookPublicId']);
     }

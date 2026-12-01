@@ -14,7 +14,9 @@ use Tests\Feature\Clinical\ClinicalTestCase;
 
 /**
  * PX-01 (owner decision, 2026-09-27): ca_supervisor manages price books, charge
- * definitions and published prices, as finance_officer does.
+ * definitions and published prices, as finance_officer does. Reversed by the roles review
+ * (owner decision, 30 Nov 2026): the CA Supervisor no longer holds either permission; the
+ * PX-01 migration tests below still prove that historical migration in isolation.
  */
 class SupervisorPricingTest extends ClinicalTestCase
 {
@@ -46,8 +48,8 @@ class SupervisorPricingTest extends ClinicalTestCase
             ->filter(fn (array $permissions) => in_array($permission, $permissions, true))->keys()->sort()->values()->all();
 
         // ADM-01: the clinic manager's Administrator role also manages and publishes prices.
-        $this->assertSame(['administrator', 'ca_supervisor', 'director', 'finance_officer'], $holders(self::REFERENCES));
-        $this->assertSame(['administrator', 'ca_supervisor', 'director', 'finance_officer'], $holders(self::PUBLISH));
+        $this->assertSame(['administrator', 'director', 'finance_officer'], $holders(self::REFERENCES));
+        $this->assertSame(['administrator', 'director', 'finance_officer'], $holders(self::PUBLISH));
     }
 
     public function test_the_grant_does_not_touch_staff_administration(): void
@@ -73,8 +75,8 @@ class SupervisorPricingTest extends ClinicalTestCase
 
     public function test_pricing_is_not_in_workspace_navigation_but_remains_permissioned(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $administrator = $this->actor('administrator');
+        $this->selectBranch($administrator);
 
         $this->get('/dashboard')->assertOk()
             ->assertInertia(fn ($page) => $page
@@ -82,19 +84,23 @@ class SupervisorPricingTest extends ClinicalTestCase
                 ->where('workspace.navigation.clinicalServiceCatalogue', true));
 
         $this->get(route('pricing.index'))->assertOk();
+
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor is refused.
+        $this->selectBranch($this->actor('ca_supervisor'));
+        $this->get(route('pricing.index'))->assertForbidden();
     }
 
-    public function test_a_supervisor_can_create_a_price_book_and_a_charge_and_publish_a_price(): void
+    public function test_a_finance_officer_can_create_a_price_book_and_a_charge_and_publish_a_price(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $financeOfficer = $this->actor('finance_officer');
+        $this->selectBranch($financeOfficer);
 
         $this->get(route('pricing.index'))->assertOk()
             ->assertInertia(fn ($page) => $page->component('Pricing/Index')->where('canPublish', true));
 
-        $this->post(route('pricing.price-books.store'), ['name' => 'Supervisor price book', 'currency' => 'MYR'])
+        $this->post(route('pricing.price-books.store'), ['name' => 'Finance price book', 'currency' => 'MYR'])
             ->assertRedirect(route('pricing.index'));
-        $book = PriceBook::query()->where('name', 'Supervisor price book')->sole();
+        $book = PriceBook::query()->where('name', 'Finance price book')->sole();
 
         $this->post(route('pricing.charges.store'), ['type' => 'consultation', 'code' => 'SUP-CONSULT', 'display_name' => 'Supervisor consultation'])
             ->assertRedirect(route('pricing.index'));
@@ -108,7 +114,7 @@ class SupervisorPricingTest extends ClinicalTestCase
         ])->assertRedirect(route('pricing.index'));
 
         $this->assertDatabaseHas('price_entries', ['charge_definition_id' => $charge->id, 'unit_price_sen' => 8000, 'version' => 1]);
-        $this->assertDatabaseHas('audit_logs', ['event' => 'price_book.created', 'actor_user_id' => $supervisor->id]);
+        $this->assertDatabaseHas('audit_logs', ['event' => 'price_book.created', 'actor_user_id' => $financeOfficer->id]);
     }
 
     public function test_finance_officer_and_director_publish_without_granting_other_roles_access(): void
@@ -121,7 +127,7 @@ class SupervisorPricingTest extends ClinicalTestCase
         $this->assertTrue($director->can(self::REFERENCES));
         $this->assertTrue($director->can(self::PUBLISH));
 
-        foreach (['ca', 'resident_doctor', 'panel_officer', 'technical_admin', 'hr_manager', 'marketing', 'business_development'] as $role) {
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'panel_officer', 'technical_admin', 'hr_manager', 'marketing', 'business_development'] as $role) {
             $user = $this->actor($role);
             $this->assertFalse($user->can(self::REFERENCES), $role);
             $this->assertFalse($user->can(self::PUBLISH), $role);

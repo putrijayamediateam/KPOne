@@ -28,7 +28,8 @@ class TransferShortageTest extends VisitTestCase
 {
     private const RECEIVERS = ['ca', 'ca_supervisor', 'medical_assistant'];
 
-    private const RESOLVERS = ['ca_supervisor', 'director', 'finance_officer'];
+    // Roles review (owner, 30 Nov 2026): the Branch Manager also approves count and transfer differences.
+    private const RESOLVERS = ['branch_manager', 'ca_supervisor', 'director', 'finance_officer'];
 
     private function fixture(): TransferShortageFixture
     {

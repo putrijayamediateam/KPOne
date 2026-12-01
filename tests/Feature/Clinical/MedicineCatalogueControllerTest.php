@@ -14,7 +14,7 @@ class MedicineCatalogueControllerTest extends ClinicalTestCase
     {
         $medicine = app(MedicineAdministrationService::class)->create($this->actor('director'), $this->attributes());
 
-        foreach (['resident_doctor', 'ca', 'panel_officer', 'finance_officer', 'technical_admin'] as $role) {
+        foreach (['resident_doctor', 'ca', 'ca_supervisor', 'panel_officer', 'finance_officer', 'technical_admin'] as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
             $this->actingAs($actor);

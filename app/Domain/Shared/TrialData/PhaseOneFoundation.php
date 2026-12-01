@@ -432,10 +432,11 @@ final class PhaseOneFoundation
     {
         $main = $this->context->mainBranch();
         $organisationId = $this->context->organisation->id;
-        $supervisor = TrialDataContext::key(TrialDataContext::MAIN_BRANCH, 'supervisor1');
+        // Roles review (owner, 30 Nov 2026): the Administrator, not a CA Supervisor, sets up the catalogue and its prices.
+        $catalogueActor = 'administrator';
 
         if (! ChargeDefinition::query()->where('organisation_id', $organisationId)->where('source_key', 'consultation')->exists()) {
-            app(ConsultationTariffAdministrationService::class)->publish($this->context->as($supervisor), [
+            app(ConsultationTariffAdministrationService::class)->publish($this->context->as($catalogueActor), [
                 'code' => self::CONSULTATION['code'],
                 'display_name' => self::CONSULTATION['display_name'],
                 'expected_branch_id' => $main->id,
@@ -449,7 +450,7 @@ final class PhaseOneFoundation
             if (ClinicalServiceCatalogueItem::query()->where('organisation_id', $organisationId)->where('code', $service['code'])->exists()) {
                 continue;
             }
-            app(UnifiedCatalogueSetupService::class)->createClinicalService($this->context->as($supervisor), [
+            app(UnifiedCatalogueSetupService::class)->createClinicalService($this->context->as($catalogueActor), [
                 'code' => $service['code'],
                 'display_name' => $service['display_name'],
                 'order_unit' => $service['order_unit'],
@@ -464,7 +465,7 @@ final class PhaseOneFoundation
             $existing = MedicineCatalogueItem::query()->where('organisation_id', $organisationId)->where('code', $medicine['code'])->first();
             if ($existing === null) {
                 // One SKU per medicine whose stock and dispensing units are the order unit (STK-1: no conversion).
-                $existing = app(UnifiedCatalogueSetupService::class)->createMedicine($this->context->as($supervisor), [
+                $existing = app(UnifiedCatalogueSetupService::class)->createMedicine($this->context->as($catalogueActor), [
                     'code' => $medicine['code'],
                     'display_name' => $medicine['display_name'],
                     'generic_name' => $medicine['generic_name'],
@@ -487,7 +488,7 @@ final class PhaseOneFoundation
                 $this->count('medicines');
             }
             if (($medicine['controlled'] ?? false) && ! $existing->is_controlled) {
-                app(MedicineAdministrationService::class)->setControlled($this->context->as($supervisor), $existing, true, false);
+                app(MedicineAdministrationService::class)->setControlled($this->context->as($catalogueActor), $existing, true, false);
             }
         }
     }
@@ -501,7 +502,7 @@ final class PhaseOneFoundation
         $main = $this->context->mainBranch();
         $organisationId = $this->context->organisation->id;
         $book = PriceBook::query()->where('organisation_id', $organisationId)->where('scope_key', 'panel:default')->first()
-            ?? app(PricingReferenceAdministrationService::class)->createPriceBook($this->context->as(TrialDataContext::key(TrialDataContext::MAIN_BRANCH, 'supervisor1'), $main), null, [
+            ?? app(PricingReferenceAdministrationService::class)->createPriceBook($this->context->as('administrator', $main), null, [
                 'name' => 'Panel', 'currency' => 'MYR', 'price_tier' => 'panel', 'panel_id' => null,
             ]);
         $prices = [self::CONSULTATION['code'] => self::CONSULTATION['panel_default_sen']];

@@ -73,7 +73,8 @@ class GovernedStockTest extends VisitTestCase
 
     public function test_exact_catalogue_roles_for_view_count_recount_propose_and_approval(): void
     {
-        $this->assertSame(['ca_supervisor', 'director', 'finance_officer'], collect(PermissionCatalogue::roles())->filter(fn ($p) => in_array(Service::APPROVE, $p, true))->keys()->sort()->values()->all());
+        // Roles review (owner, 30 Nov 2026): the Branch Manager also approves.
+        $this->assertSame(['branch_manager', 'ca_supervisor', 'director', 'finance_officer'], collect(PermissionCatalogue::roles())->filter(fn ($p) => in_array(Service::APPROVE, $p, true))->keys()->sort()->values()->all());
         foreach (['ca', 'administrator', 'technical_admin', 'resident_doctor', 'panel_officer', 'queue_display', 'marketing', 'hr_manager', 'business_development'] as $deniedRole) {
             $this->assertNotContains(Service::APPROVE, PermissionCatalogue::roles()[$deniedRole]);
             $this->assertFalse(Role::findByName($deniedRole)->hasPermissionTo(Service::APPROVE));
@@ -116,9 +117,9 @@ class GovernedStockTest extends VisitTestCase
             $approver = $this->actorAt($role);
             try {
                 $service->act($approver, $id, 'approved', $this->command(3));
-                $this->assertContains($role, ['ca_supervisor', 'director', 'finance_officer']);
+                $this->assertContains($role, ['branch_manager', 'ca_supervisor', 'director', 'finance_officer']);
             } catch (AuthorizationException) {
-                $this->assertNotContains($role, ['ca_supervisor', 'director', 'finance_officer']);
+                $this->assertNotContains($role, ['branch_manager', 'ca_supervisor', 'director', 'finance_officer']);
             }
         }
     }
@@ -532,7 +533,7 @@ class GovernedStockTest extends VisitTestCase
         $migration->up();
         $migration->down();
         foreach (array_keys(PermissionCatalogue::roles()) as $role) {
-            $this->assertSame(in_array($role, ['ca_supervisor', 'finance_officer', 'director'], true), Role::findByName($role)->hasPermissionTo(Service::APPROVE));
+            $this->assertSame(in_array($role, ['branch_manager', 'ca_supervisor', 'finance_officer', 'director'], true), Role::findByName($role)->hasPermissionTo(Service::APPROVE));
         }
         $f = $this->f();
         $s = app(Service::class);

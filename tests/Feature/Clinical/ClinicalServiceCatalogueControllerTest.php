@@ -20,7 +20,7 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
     {
         $service = app(ClinicalServiceCatalogueAdministrationService::class)->create($this->actor('director'), $this->attributes());
 
-        foreach (['resident_doctor', 'ca', 'panel_officer', 'finance_officer', 'technical_admin'] as $role) {
+        foreach (['resident_doctor', 'ca', 'ca_supervisor', 'panel_officer', 'finance_officer', 'technical_admin'] as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
             $this->actingAs($actor);
@@ -68,7 +68,8 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
 
     public function test_edit_setup_loads_current_prices_and_updates_them_as_new_versions(): void
     {
-        $actor = $this->actor('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): the Administrator, not the CA Supervisor, edits the catalogue and its prices.
+        $actor = $this->actor('administrator');
         $this->selectBranch($actor);
         $this->actingAs($actor);
         $panel = Panel::factory()->create([
@@ -156,10 +157,10 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
 
     public function test_consultation_tariff_is_managed_from_the_clinical_service_screen_and_billing_records(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $administrator = $this->actor('administrator');
+        $this->selectBranch($administrator);
         $panel = Panel::factory()->create([
-            'organisation_id' => $supervisor->organisation_id,
+            'organisation_id' => $administrator->organisation_id,
             'code' => 'CONSULT-PANEL',
             'name' => 'Synthetic Consultation Panel',
         ]);
@@ -185,10 +186,10 @@ class ClinicalServiceCatalogueControllerTest extends ClinicalTestCase
             ->where('scope_key', 'organisation')->sole();
         // Panel prices are not saved from this form (owner decision 27): put in place as an approved proposal leaves them.
         $references = app(PricingReferenceAdministrationService::class);
-        $panelBook = $references->createPriceBook($supervisor, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
-        $overrideBook = $references->createPriceBook($supervisor, null, ['name' => 'Own', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
-        PanelPriceFixture::insert($panelBook, $charge, 2000, $supervisor);
-        PanelPriceFixture::insert($overrideBook, $charge, 1800, $supervisor);
+        $panelBook = $references->createPriceBook($administrator, null, ['name' => 'Panel', 'price_tier' => 'panel', 'panel_id' => null]);
+        $overrideBook = $references->createPriceBook($administrator, null, ['name' => 'Own', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        PanelPriceFixture::insert($panelBook, $charge, 2000, $administrator);
+        PanelPriceFixture::insert($overrideBook, $charge, 1800, $administrator);
         $this->assertDatabaseHas('price_entries', [
             'charge_definition_id' => $charge->id,
             'price_book_id' => $selfPayBook->id,

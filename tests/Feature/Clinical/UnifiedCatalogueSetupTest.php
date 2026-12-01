@@ -21,7 +21,12 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
 {
     public function test_one_medicine_submission_creates_linked_inventory_stock_costs_and_tariffs(): void
     {
-        $actor = $this->actor('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): opening stock needs a CA-family role, which no longer holds the catalogue, so the
+        // catalogue editors are not offered the initial stock section; this one-form path is proven with a CA Supervisor
+        // given the catalogue and price permissions directly.
+        $this->selectBranch($this->actor('administrator'));
+        $this->get(route('medicines.index'))->assertOk()->assertInertia(fn ($page) => $page->where('setup.canReceiveStock', false));
+        $actor = $this->grantPermissions($this->actor('ca_supervisor'), ['medicines.manage.organisation', 'prices.publish.organisation', 'pricing.references.manage.organisation']);
         $this->selectBranch($actor);
         $this->actingAs($actor);
         $location = $this->location($actor);
@@ -99,7 +104,7 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
 
     public function test_catalogue_creation_reuses_an_existing_inventory_sku_without_duplicating_it(): void
     {
-        $actor = $this->actor('ca_supervisor');
+        $actor = $this->actor('administrator'); // Roles review (30 Nov 2026): the catalogue editor.
         $this->selectBranch($actor);
         $item = app(InventoryReferenceAdministrationService::class)->createItem($actor, [
             'code' => 'REUSE-MED',
@@ -135,7 +140,8 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
 
     public function test_medicine_edit_rejects_duplicate_opening_stock_locations_before_posting_movements(): void
     {
-        $actor = $this->actor('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): see the first test; a CA Supervisor given the catalogue permissions directly.
+        $actor = $this->grantPermissions($this->actor('ca_supervisor'), ['medicines.manage.organisation', 'prices.publish.organisation', 'pricing.references.manage.organisation']);
         $this->selectBranch($actor);
         $this->actingAs($actor);
         $location = $this->location($actor);
@@ -190,7 +196,7 @@ class UnifiedCatalogueSetupTest extends ClinicalTestCase
 
     public function test_medicine_edit_setup_loads_and_updates_all_saved_sections(): void
     {
-        $actor = $this->actor('ca_supervisor');
+        $actor = $this->actor('administrator'); // Roles review (30 Nov 2026): the catalogue editor.
         $this->selectBranch($actor);
         $this->actingAs($actor);
 

@@ -66,8 +66,10 @@ final class PostgresDispensaryPackTest extends ClinicalTestCase
             $this->selectBranch($director, $f['visit']->branch);
             app(InventoryReadinessService::class)->verify($director, 'unit', $f['sku']->public_id, ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => 0, 'retry_key' => (string) Str::uuid(), 'base_unit' => 'unit']);
             $conversions = app(PackConversionService::class);
-            $v1 = $this->propose($director, $f, 5);
-            $conversions->check($this->actor('ca_supervisor'), $v1, ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 5]);
+            // Roles review (owner, 30 Nov 2026): only the Director checks, so a CA Supervisor proposes.
+            $proposer = $this->actor('ca_supervisor');
+            $v1 = $this->propose($proposer, $f, 5);
+            $conversions->check($director, $v1, ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 5]);
             $this->selectBranch($f['ca'], $f['visit']->branch);
             $case = $this->open($f);
             $item = app(DispensaryService::class)->addItem($f['ca'], $case, $this->addPayload($f, $case, '10.000'));
@@ -75,17 +77,17 @@ final class PostgresDispensaryPackTest extends ClinicalTestCase
 
             // Race 1: a supervisor checks 1 bottle = 10 units while the CA saves 2 bottles of 5. The save waits on
             // the SKU lock, then sees the new version and is refused; nothing is saved in bottles.
-            $v2 = $this->propose($director, $f, 10);
+            $v2 = $this->propose($proposer, $f, 10);
             DB::beginTransaction();
-            $conversions->check($this->actor('ca_supervisor'), $v2, ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 10]);
+            $conversions->check($director, $v2, ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 10]);
             $worker = $this->race($database, $config, $f['ca'], $case->refresh(), $item->refresh(), $this->packs($f, $case, $item, 2, $v1, 1));
             $this->assertStringContainsString('REFUSED packs The bottle size for this medicine changed. Reload the page.', $worker->getOutput());
             $this->assertNull($item->refresh()->packs_dispensed);
 
             // Race 2: the CA saves 1 bottle of 10 first, and a new check of 1 bottle = 5 lands right after. The check
             // waits on the SKU lock; then Complete asks for the line to be saved again.
-            $v3 = $this->propose($director, $f, 5);
-            $checker = $this->actor('ca_supervisor');
+            $v3 = $this->propose($proposer, $f, 5);
+            $checker = $director;
             $this->selectBranch($f['ca'], $f['visit']->branch);
             DB::beginTransaction();
             app(DispensaryService::class)->editItem($f['ca'], $case->refresh(), $item->refresh(), $this->packs($f, $case, $item, 1, $v2, 2));
@@ -116,12 +118,12 @@ final class PostgresDispensaryPackTest extends ClinicalTestCase
     }
 
     /** @param array<string, mixed> $f */
-    private function propose(User $director, array $f, int $perPack): string
+    private function propose(User $proposer, array $f, int $perPack): string
     {
-        $this->selectBranch($director, $f['visit']->branch);
+        $this->selectBranch($proposer, $f['visit']->branch);
         $latest = (int) DB::table('inventory_pack_conversions')->where('inventory_sku_id', $f['sku']->id)->max('version');
 
-        return app(PackConversionService::class)->propose($director, $f['sku']->public_id, ['expected_version' => $latest, 'idempotency_key' => (string) Str::uuid(), 'pack_unit' => 'bottle', 'base_per_pack' => $perPack]);
+        return app(PackConversionService::class)->propose($proposer, $f['sku']->public_id, ['expected_version' => $latest, 'idempotency_key' => (string) Str::uuid(), 'pack_unit' => 'bottle', 'base_per_pack' => $perPack]);
     }
 
     /**

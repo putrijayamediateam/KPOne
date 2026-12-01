@@ -20,7 +20,8 @@ class PricingControllerTest extends ClinicalTestCase
         ]);
         $book = app(PricingReferenceAdministrationService::class)->createPriceBook($finance, null, ['name' => 'Synthetic denied book']);
 
-        foreach (['ca', 'resident_doctor', 'panel_officer', 'technical_admin'] as $role) {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor is refused too.
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'panel_officer', 'technical_admin'] as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
             $this->actingAs($actor);
@@ -34,8 +35,9 @@ class PricingControllerTest extends ClinicalTestCase
             $this->post(route('pricing.price-books.deactivate', $book))->assertForbidden();
         }
 
-        // PX-01 (owner decision, 2026-09-27): ca_supervisor manages pricing references like finance_officer.
-        $supervisor = $this->actor('ca_supervisor');
+        // ADM-01: the Administrator manages pricing references like finance_officer (the CA Supervisor no longer does,
+        // roles review 30 Nov 2026).
+        $supervisor = $this->actor('administrator');
         $this->selectBranch($supervisor);
         $this->actingAs($supervisor);
 
