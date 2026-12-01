@@ -14,8 +14,9 @@ const props = defineProps<{
     modelValue: string;
     tabs: OperationalTab[];
     label: string;
-    /** Clean Look demo looks: 'pill' (white active pill, solid blue count) and 'segmented' (grey track, white active segment). Default is unchanged. */
-    variant?: 'default' | 'pill' | 'segmented';
+    /** Clean Look demo looks: 'pill' (white active pill, solid blue count), 'segmented' (grey track, white active segment)
+     *  and 'underline' (demo MyQueue: plain tab words, the chosen one underlined in the accent, grey counts). Default is unchanged. */
+    variant?: 'default' | 'pill' | 'segmented' | 'underline';
     /** Let the tabs wrap onto a second line instead of scrolling sideways (for a few tabs with long names on a phone). */
     wrap?: boolean;
 }>();
@@ -166,6 +167,7 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
                 ? 'w-fit gap-0.5 rounded-full bg-muted p-0.5 pb-0.5'
                 : '',
             variant === 'pill' ? 'gap-1.5' : '',
+            variant === 'underline' ? 'gap-[22px] border-b pb-0' : '',
             wrap ? 'flex-wrap overflow-x-visible!' : '',
             moreTabsRight
                 ? '[mask-image:linear-gradient(to_right,#000_calc(100%-2.5rem),transparent)]'
@@ -188,7 +190,14 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
                 variant === 'pill'
                     ? 'h-[34px]! px-3.5! text-[13.5px]! font-medium hover:bg-transparent'
                     : '',
-                variant !== 'default' && variant !== undefined
+                variant === 'underline'
+                    ? 'h-[38px]! max-lg:h-11! rounded-none! border-b-2 px-0! text-[13.5px]! hover:bg-transparent focus-visible:ring-offset-0'
+                    : '',
+                variant === 'underline'
+                    ? modelValue === tab.value
+                        ? 'border-primary font-semibold text-foreground'
+                        : 'border-transparent text-muted-foreground hover:text-foreground'
+                    : variant !== 'default' && variant !== undefined
                     ? modelValue === tab.value
                         ? 'bg-card! text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)]'
                         : 'text-muted-foreground hover:text-foreground'
@@ -210,7 +219,9 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
                 :class="
                     variant === 'segmented'
                         ? 'bg-transparent! px-0! text-[11px]! text-muted-foreground!'
-                        : variant === 'pill'
+                        : variant === 'underline'
+                          ? 'bg-transparent! px-0! text-[12px]! font-medium text-muted-foreground!'
+                          : variant === 'pill'
                           ? 'bg-primary! py-px! text-[11px]! font-semibold text-primary-foreground!'
                           : ''
                 "

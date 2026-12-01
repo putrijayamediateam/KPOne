@@ -1,10 +1,10 @@
 <script setup lang="ts">
 // Port of the demo MyQueue "Helpful information" aside: collapsible cards (About this tab,
-// Today at a glance, Related pages, Good to know). Static guidance only; no server calls.
+// Today at a glance, Related pages, Good to know). Static guidance only; no server calls. The page shows or hides
+// the whole aside with its own "Hide helpful info" button, which sits on the search row as in the demo.
 import { Link } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
-import { reactive, ref } from 'vue';
-import { Button } from '@/components/ui/button';
+import { reactive } from 'vue';
 
 defineProps<{
     tabLabel: string;
@@ -14,7 +14,6 @@ defineProps<{
     tip: string;
 }>();
 
-const showing = ref(true);
 const open = reactive<Record<string, boolean>>({
     about: true,
     today: true,
@@ -25,17 +24,7 @@ const open = reactive<Record<string, boolean>>({
 
 <template>
     <div class="min-w-0 flex-col gap-2.5" data-testid="helpful-info">
-        <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            class="self-end"
-            :aria-expanded="showing"
-            @click="showing = !showing"
-            >{{ showing ? 'Hide helpful info' : 'Show helpful info' }}</Button
-        >
         <aside
-            v-if="showing"
             aria-label="Helpful information"
             class="flex min-w-0 flex-col gap-2.5"
         >
