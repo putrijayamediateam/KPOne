@@ -321,8 +321,12 @@ final class CatalogueImportTest extends VisitTestCase
         $this->assertStringStartsWith('The first row of the catalogue file must be exactly: code,display_name', $problems[0]);
 
         $this->assertSame($before, $this->counts());
-        // A CA Supervisor holds all four and may run it.
-        $this->assertSame(1, $this->import($catalogue, null, false, $this->staff('ca_supervisor'))['medicines']);
+        // Roles review (owner, 30 Nov 2026): a CA Supervisor no longer holds all four and is refused.
+        $problems = $this->refusal(fn () => $this->import($catalogue, null, false, $this->staff('ca_supervisor')));
+        $this->assertStringContainsString('The actor lacks', $problems[0]);
+        $this->assertSame($before, $this->counts());
+        // An Administrator holds all four and may run it.
+        $this->assertSame(1, $this->import($catalogue, null, false, $this->staff('administrator'))['medicines']);
     }
 
     public function test_director_with_all_required_permissions_can_import_catalogue(): void

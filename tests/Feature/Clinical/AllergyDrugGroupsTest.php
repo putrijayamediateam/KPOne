@@ -37,7 +37,8 @@ class AllergyDrugGroupsTest extends VisitTestCase
     {
         $f = $this->fixture();
         $service = app(MedicineAdministrationService::class);
-        foreach (['ca', 'resident_doctor', 'finance_officer'] as $role) {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor is no longer a catalogue editor.
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'finance_officer'] as $role) {
             try {
                 $service->setAllergyGroups($this->actor($role), $f['medicine'], ['Penicillins'], []);
                 $this->fail($role.' must not set drug groups.');
@@ -45,7 +46,7 @@ class AllergyDrugGroupsTest extends VisitTestCase
             }
         }
 
-        $saved = $service->setAllergyGroups($this->actor('ca_supervisor'), $f['medicine'], ['  Penicillins ', 'Beta-lactams', 'penicillins', '', "Beta   lactam\tantibiotics"], []);
+        $saved = $service->setAllergyGroups($this->actor('administrator'), $f['medicine'], ['  Penicillins ', 'Beta-lactams', 'penicillins', '', "Beta   lactam\tantibiotics"], []);
 
         $this->assertSame(['Penicillins', 'Beta-lactams', 'Beta lactam antibiotics'], $saved->allergyGroupList());
         $audit = AuditLog::query()->where('event', 'medicine_catalogue.allergy_groups_changed')->sole();
@@ -60,16 +61,16 @@ class AllergyDrugGroupsTest extends VisitTestCase
     {
         $f = $this->fixture();
         $service = app(MedicineAdministrationService::class);
-        $supervisor = $this->actor('ca_supervisor');
+        $editor = $this->actor('administrator');
         foreach ([['ab'], [str_repeat('x', 61)], array_map(fn (int $i): string => 'Synthetic group '.$i, range(1, 11)), ["Bad\u{202E}group"]] as $invalid) {
             try {
-                $service->setAllergyGroups($supervisor, $f['medicine'], $invalid, []);
+                $service->setAllergyGroups($editor, $f['medicine'], $invalid, []);
                 $this->fail('Invalid drug groups must be refused.');
             } catch (ValidationException $e) {
                 $this->assertArrayHasKey('allergy_groups', $e->errors());
             }
         }
-        $service->setAllergyGroups($supervisor, $f['medicine'], ['Penicillins'], []);
+        $service->setAllergyGroups($editor, $f['medicine'], ['Penicillins'], []);
 
         $this->expectException(ValidationException::class);
         $service->setAllergyGroups($this->actor('director'), $f['medicine'], ['NSAIDs'], []);
@@ -84,7 +85,7 @@ class AllergyDrugGroupsTest extends VisitTestCase
         $item = DispensaryItem::query()->sole();
         $this->assertSame(0, DispensaryAllergyConfirmation::query()->count(), 'no group yet, so no match');
 
-        app(MedicineAdministrationService::class)->setAllergyGroups($this->actor('ca_supervisor'), $f['medicine'], ['Penicillins'], []);
+        app(MedicineAdministrationService::class)->setAllergyGroups($this->actor('administrator'), $f['medicine'], ['Penicillins'], []);
         $this->selectBranch($f['ca'], $f['visit']->branch);
 
         $expected = [['publicId' => $record->public_id, 'allergen' => 'Allergic to penicillin']];

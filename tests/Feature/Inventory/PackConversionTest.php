@@ -33,8 +33,9 @@ class PackConversionTest extends VisitTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->proposer = $this->actor('director');
-        $this->checker = $this->actor('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): only the Director checks; an Administrator proposes.
+        $this->proposer = $this->actor('administrator');
+        $this->checker = $this->actor('director');
         $this->sku = $this->syrup(verified: true);
     }
 
@@ -114,14 +115,16 @@ class PackConversionTest extends VisitTestCase
         }
     }
 
-    public function test_exactly_ca_supervisor_and_director_may_check_and_the_grant_is_additive(): void
+    public function test_exactly_the_director_may_check_and_the_grants_follow_the_migrations(): void
     {
         $holders = collect(PermissionCatalogue::roles())->filter(fn ($p) => in_array(PackConversionService::VERIFY, $p, true))->keys()->sort()->values()->all();
-        $this->assertSame(['ca_supervisor', 'director'], $holders);
+        $this->assertSame(['director'], $holders);
         $m = require database_path('migrations/2026_11_07_003300_grant_pack_conversion_verify_permission.php');
         $m->up();
         $m->up();
         $m->down();
+        // The roles review migration then takes it from the CA Supervisor (owner, 30 Nov 2026).
+        (require database_path('migrations/2026_12_01_100100_apply_owner_roles_review_2026_11_30.php'))->up();
         foreach (array_keys(PermissionCatalogue::roles()) as $role) {
             $this->assertSame(in_array($role, $holders, true), Role::findByName($role)->hasPermissionTo(PackConversionService::VERIFY), $role);
         }
@@ -213,10 +216,10 @@ class PackConversionTest extends VisitTestCase
         $this->assertSame(['60.000', false], [$row($this->actor('administrator'))['packSize'], $row($this->actor('administrator'))['legacyHidden']]);
     }
 
-    public function test_only_a_ca_supervisor_or_director_checks_and_never_the_proposer(): void
+    public function test_only_the_director_checks_and_never_the_proposer(): void
     {
         $id = $this->propose(60, by: $this->actor('administrator'));
-        foreach (['administrator', 'ca', 'finance_officer'] as $role) {
+        foreach (['administrator', 'ca', 'ca_supervisor', 'finance_officer'] as $role) {
             $actor = $this->actor($role);
             $this->selectBranch($actor);
             $this->post(route('inventory.pack-conversions.check', $id), ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => 60])->assertForbidden();
@@ -228,7 +231,7 @@ class PackConversionTest extends VisitTestCase
         } catch (ValidationException $e) {
             $this->assertArrayHasKey('pack_conversion', $e->errors());
         }
-        $this->assertSame('checked', $this->check($id, 60, $this->proposer));
+        $this->assertSame('checked', $this->check($id, 60, $this->checker));
     }
 
     public function test_postgresql_refuses_a_self_check_another_organisation_and_any_change(): void

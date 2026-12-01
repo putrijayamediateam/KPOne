@@ -40,6 +40,8 @@ class PanelPriceProposalTest extends ClinicalTestCase
 
     private User $supervisor;
 
+    private User $pricing;
+
     private PanelPriceProposalService $service;
 
     private PriceBook $book;
@@ -50,21 +52,23 @@ class PanelPriceProposalTest extends ClinicalTestCase
     {
         parent::setUp();
         $this->supervisor = $this->actor('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): price books and charges are set up by an Administrator, not a CA Supervisor.
+        $this->pricing = $this->actor('administrator');
         $this->officer = $this->actor('panel_officer');
         $this->finance = $this->actor('finance_officer');
         $this->director = $this->actor('director');
-        foreach ([$this->supervisor, $this->officer, $this->finance, $this->director] as $user) {
+        foreach ([$this->supervisor, $this->pricing, $this->officer, $this->finance, $this->director] as $user) {
             $this->selectBranch($user);
         }
         $this->service = app(PanelPriceProposalService::class);
         $references = app(PricingReferenceAdministrationService::class);
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'SYNTH-PNL', 'name' => 'Synthetic Panel']);
-        $this->book = $references->createPriceBook($this->supervisor, null, ['name' => 'Synthetic Panel book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        $this->book = $references->createPriceBook($this->pricing, null, ['name' => 'Synthetic Panel book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
         $medicine = MedicineCatalogueItem::factory()->create([
             'organisation_id' => $this->organisation->id, 'code' => 'PPP-MED', 'display_name' => 'Synthetic PPP medicine', 'order_unit' => 'tablet',
             'created_by_user_id' => $this->supervisor->id, 'updated_by_user_id' => $this->supervisor->id,
         ]);
-        $this->charge = $references->createMedicineCharge($this->supervisor, $medicine, ['code' => 'PPP-MED', 'display_name' => 'Synthetic PPP medicine']);
+        $this->charge = $references->createMedicineCharge($this->pricing, $medicine, ['code' => 'PPP-MED', 'display_name' => 'Synthetic PPP medicine']);
     }
 
     /** @param array<string, mixed> $overrides */
@@ -300,7 +304,7 @@ class PanelPriceProposalTest extends ClinicalTestCase
 
     public function test_self_pay_books_and_foreign_organisation_books_are_refused(): void
     {
-        $selfPay = app(PricingReferenceAdministrationService::class)->createPriceBook($this->supervisor, null, ['name' => 'Synthetic self-pay', 'price_tier' => 'self_pay']);
+        $selfPay = app(PricingReferenceAdministrationService::class)->createPriceBook($this->pricing, null, ['name' => 'Synthetic self-pay', 'price_tier' => 'self_pay']);
         try {
             $this->service->propose($this->officer, $selfPay, $this->charge, [
                 'expected_branch_id' => $this->branch->id, 'expected_version' => 0, 'amount_sen' => 500, 'agreement_reference' => 'XYZ',
@@ -368,7 +372,7 @@ class PanelPriceProposalTest extends ClinicalTestCase
 
     public function test_a_proposal_is_refused_by_postgresql_for_a_self_pay_book_or_someone_who_may_not_propose(): void
     {
-        $selfPay = app(PricingReferenceAdministrationService::class)->createPriceBook($this->supervisor, null, ['name' => 'Synthetic self-pay two', 'price_tier' => 'self_pay']);
+        $selfPay = app(PricingReferenceAdministrationService::class)->createPriceBook($this->pricing, null, ['name' => 'Synthetic self-pay two', 'price_tier' => 'self_pay']);
         $row = fn (int $bookId, int $userId) => [
             'public_id' => (string) Str::uuid(), 'organisation_id' => $this->organisation->id, 'price_book_id' => $bookId, 'charge_definition_id' => $this->charge->id,
             'proposed_unit_price_sen' => 100, 'agreement_reference' => 'XYZ', 'effective_at' => now(), 'base_version' => 0, 'status' => 'proposed',
@@ -426,7 +430,7 @@ class PanelPriceProposalTest extends ClinicalTestCase
         $this->assertNull($book->panel_id);
 
         $other = ChargeDefinition::query()->where('id', '<>', $this->charge->id)->first()
-            ?? app(PricingReferenceAdministrationService::class)->createServiceCharge($this->supervisor, ClinicalServiceCatalogueItem::factory()->create([
+            ?? app(PricingReferenceAdministrationService::class)->createServiceCharge($this->pricing, ClinicalServiceCatalogueItem::factory()->create([
                 'organisation_id' => $this->organisation->id, 'code' => 'FIRST-SVC', 'display_name' => 'Synthetic first service',
                 'created_by_user_id' => $this->supervisor->id, 'updated_by_user_id' => $this->supervisor->id,
             ]), ['code' => 'FIRST-SVC', 'display_name' => 'Synthetic first service']);

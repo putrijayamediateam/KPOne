@@ -54,18 +54,19 @@ final class PostgresPurchaseRequestTest extends TestCase
                 'lines' => [['sku_public_id' => $f['sku']->public_id, 'quantity' => '10']]]);
             $convertPayload = fn (string $id): array => ['expected_branch_id' => $branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id,
                 'lines' => [['line_id' => (int) DB::table('inventory_purchase_request_lines as l')->join('inventory_purchase_requests as r', 'r.id', '=', 'l.purchase_request_id')->where('r.public_id', $id)->value('l.id'), 'quantity' => '10']]];
-            $supervisor = $at($fx->actor('ca_supervisor'));
+            // Roles review (owner, 30 Nov 2026): a Store Admin, not a CA Supervisor, converts a request into an order.
+            $storeAdmin = $at($fx->actor('store_admin'));
             $finance = $fx->actor('finance_officer');
             $orders = DB::table('inventory_purchase_orders')->count();
 
             // Race 1: two reviewers convert the same request; one order, one conversion.
             $id = $send();
             DB::beginTransaction();
-            $service->convert($supervisor, $id, $convertPayload($id));
+            $service->convert($storeAdmin, $id, $convertPayload($id));
             $worker = $this->race($database, $config, 'convert', ['branch_id' => $branch->id, 'actor_id' => $finance->id, 'request' => $id, 'payload' => $convertPayload($id)]);
             $this->assertMatchesRegularExpression('/REFUSED (lock_version|status)/', $worker->getOutput());
             $this->assertSame($orders + 1, DB::table('inventory_purchase_orders')->count());
-            $this->assertSame([$supervisor->id], DB::table('inventory_purchase_request_actions as a')->join('inventory_purchase_requests as r', 'r.id', '=', 'a.purchase_request_id')
+            $this->assertSame([$storeAdmin->id], DB::table('inventory_purchase_request_actions as a')->join('inventory_purchase_requests as r', 'r.id', '=', 'a.purchase_request_id')
                 ->where('r.public_id', $id)->where('a.action', 'converted')->pluck('a.actor_user_id')->map(fn ($v) => (int) $v)->all());
 
             // Race 2: the requester withdraws while a reviewer converts; no order is made.
@@ -79,7 +80,7 @@ final class PostgresPurchaseRequestTest extends TestCase
             // Race 3: one reviewer converts while another rejects; the conversion stands alone.
             $id = $send();
             DB::beginTransaction();
-            $service->convert($supervisor, $id, $convertPayload($id));
+            $service->convert($storeAdmin, $id, $convertPayload($id));
             $worker = $this->race($database, $config, 'reject', ['branch_id' => $branch->id, 'actor_id' => $finance->id, 'request' => $id, 'payload' => ['expected_branch_id' => $branch->id, 'lock_version' => 1, 'reason' => 'budget']]);
             $this->assertMatchesRegularExpression('/REFUSED (lock_version|status)/', $worker->getOutput());
             $this->assertSame(['converted', null], array_values((array) DB::table('inventory_purchase_requests')->where('public_id', $id)->first(['status', 'reject_reason'])));

@@ -38,16 +38,19 @@ class DispensaryPackDispensingTest extends BillingTestCase
     /** @param array<string, mixed> $f */
     private function checkedConversion(array $f, int $perPack = 5, string $unit = 'bottle'): string
     {
+        // Roles review (owner, 30 Nov 2026): an Administrator proposes and only the Director checks.
         $this->director ??= $this->actor('director');
-        $this->selectBranch($this->director, $f['visit']->branch);
+        $proposer = $this->actor('administrator', $f['visit']->branch);
+        $this->selectBranch($proposer, $f['visit']->branch);
         $sku = $f['sku']->refresh();
         if (! DB::table('inventory_unit_contracts')->where('inventory_sku_id', $sku->id)->exists()) {
-            app(InventoryReadinessService::class)->verify($this->director, 'unit', $sku->public_id, ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => 0, 'retry_key' => (string) Str::uuid(), 'base_unit' => 'unit']);
+            app(InventoryReadinessService::class)->verify($proposer, 'unit', $sku->public_id, ['expected_branch_id' => $f['visit']->branch_id, 'lock_version' => 0, 'retry_key' => (string) Str::uuid(), 'base_unit' => 'unit']);
         }
         $latest = (int) DB::table('inventory_pack_conversions')->where('inventory_sku_id', $sku->id)->max('version');
         $service = app(PackConversionService::class);
-        $proposed = $service->propose($this->director, $sku->public_id, ['expected_version' => $latest, 'idempotency_key' => (string) Str::uuid(), 'pack_unit' => $unit, 'base_per_pack' => $perPack]);
-        $service->check($this->actor('ca_supervisor'), $proposed, ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => $perPack]);
+        $proposed = $service->propose($proposer, $sku->public_id, ['expected_version' => $latest, 'idempotency_key' => (string) Str::uuid(), 'pack_unit' => $unit, 'base_per_pack' => $perPack]);
+        $this->selectBranch($this->director, $f['visit']->branch);
+        $service->check($this->director, $proposed, ['idempotency_key' => (string) Str::uuid(), 'checked_base_per_pack' => $perPack]);
         $this->selectBranch($f['ca'], $f['visit']->branch);
 
         return $proposed;

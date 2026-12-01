@@ -62,21 +62,21 @@ class PostgresPanelPriceProposalRegressionTest extends ClinicalTestCase
         }
         Config::set('database.connections.'.self::OBSERVER, config('database.connections.'.config('database.default')));
         DB::purge(self::OBSERVER);
-        $supervisor = $this->actor('ca_supervisor');
+        $pricing = $this->actor('administrator'); // Roles review (30 Nov 2026): the pricing setup role.
         $this->officer = $this->actor('panel_officer');
         $this->finance = $this->actor('finance_officer');
         $this->director = $this->actor('director');
-        foreach ([$supervisor, $this->officer, $this->finance, $this->director] as $user) {
+        foreach ([$pricing, $this->officer, $this->finance, $this->director] as $user) {
             $this->selectBranch($user);
         }
         $references = app(PricingReferenceAdministrationService::class);
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'SYNTH-RACE', 'name' => 'Synthetic race Panel']);
-        $this->book = $references->createPriceBook($supervisor, null, ['name' => 'Synthetic race book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        $this->book = $references->createPriceBook($pricing, null, ['name' => 'Synthetic race book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
         $medicine = MedicineCatalogueItem::factory()->create([
             'organisation_id' => $this->organisation->id, 'code' => 'RACE-MED', 'display_name' => 'Synthetic race medicine', 'order_unit' => 'tablet',
-            'created_by_user_id' => $supervisor->id, 'updated_by_user_id' => $supervisor->id,
+            'created_by_user_id' => $pricing->id, 'updated_by_user_id' => $pricing->id,
         ]);
-        $this->charge = $references->createMedicineCharge($supervisor, $medicine, ['code' => 'RACE-MED', 'display_name' => 'Synthetic race medicine']);
+        $this->charge = $references->createMedicineCharge($pricing, $medicine, ['code' => 'RACE-MED', 'display_name' => 'Synthetic race medicine']);
     }
 
     protected function tearDown(): void
@@ -166,10 +166,10 @@ class PostgresPanelPriceProposalRegressionTest extends ClinicalTestCase
     {
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'RACE-NOBOOK', 'name' => 'Race Panel without book']);
         $references = app(PricingReferenceAdministrationService::class);
-        $supervisor = $this->actor('ca_supervisor');
-        $other = $references->createMedicineCharge($supervisor, MedicineCatalogueItem::factory()->create([
+        $pricing = $this->actor('administrator'); // Roles review (30 Nov 2026): the pricing setup role.
+        $other = $references->createMedicineCharge($pricing, MedicineCatalogueItem::factory()->create([
             'organisation_id' => $this->organisation->id, 'code' => 'RACE-MED-2', 'display_name' => 'Synthetic race medicine 2', 'order_unit' => 'tablet',
-            'created_by_user_id' => $supervisor->id, 'updated_by_user_id' => $supervisor->id,
+            'created_by_user_id' => $pricing->id, 'updated_by_user_id' => $pricing->id,
         ]), ['code' => 'RACE-MED-2', 'display_name' => 'Synthetic race medicine 2']);
         $service = app(PanelPriceProposalService::class);
         $propose = fn (ChargeDefinition $charge, string $reference) => $service->propose($this->officer, PanelPriceTarget::forPanel($panel->id), $charge, [

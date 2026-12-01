@@ -31,7 +31,8 @@ class PostgresPackConversionTest extends TestCase
         $this->race(function (array $people, InventorySku $sku): array {
             $waiting = app(PackConversionService::class)->propose($people['administrator'], $sku->public_id, ['expected_version' => 0, 'idempotency_key' => (string) Str::uuid(), 'pack_unit' => 'bottle', 'base_per_pack' => 60]);
 
-            return [['check', $people['ca_supervisor'], $waiting, 60], ['check', $people['director'], $waiting, 60]];
+            // Roles review (owner, 30 Nov 2026): only a Director checks, so the two checkers are two Directors.
+            return [['check', $people['director2'], $waiting, 60], ['check', $people['director'], $waiting, 60]];
         }, function (array $outputs): void {
             $this->assertCount(1, array_filter($outputs, fn (string $o): bool => str_contains($o, 'CHECKED')));
             $this->assertCount(1, array_filter($outputs, fn (string $o): bool => str_contains($o, 'REFUSED This change was already decided.')));
@@ -54,7 +55,7 @@ class PostgresPackConversionTest extends TestCase
         $this->race(function (array $people, InventorySku $sku): array {
             $waiting = app(PackConversionService::class)->propose($people['administrator'], $sku->public_id, ['expected_version' => 0, 'idempotency_key' => (string) Str::uuid(), 'pack_unit' => 'bottle', 'base_per_pack' => 60]);
 
-            return [['withdraw', $people['administrator'], $waiting, 0], ['check', $people['ca_supervisor'], $waiting, 60]];
+            return [['withdraw', $people['administrator'], $waiting, 0], ['check', $people['director'], $waiting, 60]];
         }, function (array $outputs): void {
             $this->assertCount(1, array_filter($outputs, fn (string $o): bool => str_contains($o, 'WITHDRAWN') || str_contains($o, 'CHECKED')));
             $this->assertCount(1, array_filter($outputs, fn (string $o): bool => str_contains($o, 'REFUSED This change was already decided.')));
@@ -68,7 +69,7 @@ class PostgresPackConversionTest extends TestCase
         $this->race(function (array $people, InventorySku $sku): array {
             $waiting = app(PackConversionService::class)->propose($people['administrator'], $sku->public_id, ['expected_version' => 0, 'idempotency_key' => (string) Str::uuid(), 'pack_unit' => 'bottle', 'base_per_pack' => 60]);
 
-            return [['check', $people['ca_supervisor'], $waiting, 60]];
+            return [['check', $people['director'], $waiting, 60]];
         }, function (array $outputs): void {
             $this->assertStringContainsString('CHECKED', $outputs[0]);
             $this->assertSame(1, DB::table('inventory_pack_conversion_outcomes')->where('outcome', 'checked')->count());
@@ -102,13 +103,13 @@ class PostgresPackConversionTest extends TestCase
             $this->seed(KPOneReferenceSeeder::class);
             $branch = Branch::query()->firstOrFail();
             $people = [];
-            foreach (['administrator', 'ca_supervisor', 'director'] as $role) {
-                $actor = User::factory()->create(['organisation_id' => $branch->organisation_id, 'name' => 'Synthetic '.$role, 'email' => 'stk-'.Str::uuid().'@kpone.test']);
+            foreach (['administrator' => 'administrator', 'ca_supervisor' => 'ca_supervisor', 'director' => 'director', 'director2' => 'director'] as $key => $role) {
+                $actor = User::factory()->create(['organisation_id' => $branch->organisation_id, 'name' => 'Synthetic '.$key, 'email' => 'stk-'.Str::uuid().'@kpone.test']);
                 $actor->assignRole($role);
                 $profile = new StaffProfile;
                 $profile->forceFill(['user_id' => $actor->id, 'department_id' => Department::where('organisation_id', $branch->organisation_id)->value('id')])->save();
                 StaffBranchAssignmentBootstrapper::create($profile, $branch, ['is_primary' => true, 'assignment_type' => 'permanent', 'valid_from' => now()->subDay()->toDateString(), 'valid_until' => null]);
-                $people[$role] = $actor;
+                $people[$key] = $actor;
             }
             $item = DB::table('inventory_items')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $branch->organisation_id, 'code' => 'SYN-SYRUP', 'generic_name' => 'Synthetic syrup', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
             $skuId = DB::table('inventory_skus')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $branch->organisation_id, 'inventory_item_id' => $item, 'sku_code' => 'SYN-SYRUP', 'pack_size' => '60.000', 'purchase_unit' => 'bottle', 'stock_unit' => 'ml', 'dispensing_unit' => 'ml', 'unit_conversion' => '1.000', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);

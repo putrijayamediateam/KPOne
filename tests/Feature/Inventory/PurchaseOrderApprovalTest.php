@@ -57,10 +57,12 @@ final class PurchaseOrderApprovalTest extends VisitTestCase
         $f = (new VerifiedReceivingFixture($this->branch))->build('10.000');
         $service = app(ProcurementService::class);
         $finance = $this->staff('finance_officer');
-        $supervisor = $this->staff('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): a CA Supervisor no longer raises orders; a Store Admin does.
+        $this->assertThrows(fn () => $this->submitted($f, $this->staff('ca_supervisor')), AuthorizationException::class);
+        $storeAdmin = $this->staff('store_admin');
 
-        // A CA Supervisor's order: the Finance Officer approves it.
-        $order = $this->submitted($f, $supervisor);
+        // A Store Admin's order: the Finance Officer approves it.
+        $order = $this->submitted($f, $storeAdmin);
         $approved = $service->approve($this->as($finance), $order, $this->cmd($order));
         $this->assertSame([PurchaseOrder::STATUS_APPROVED, $finance->id], [$approved->status, $approved->approved_by_user_id]);
 
@@ -76,7 +78,7 @@ final class PurchaseOrderApprovalTest extends VisitTestCase
 
         // An order they only submitted for someone else: refused too.
         $other = $this->staff('finance_officer');
-        $forwarded = $this->submitted($f, $supervisor, $other);
+        $forwarded = $this->submitted($f, $storeAdmin, $other);
         $this->assertThrows(fn () => $service->approve($this->as($other), $forwarded, $this->cmd($forwarded)), AuthorizationException::class);
         // The Director approves it.
         $this->assertSame(PurchaseOrder::STATUS_APPROVED, $service->approve($this->as($f['director']), $forwarded, $this->cmd($forwarded))->status);

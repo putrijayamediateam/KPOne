@@ -26,7 +26,7 @@ use Tests\Support\PanelPriceFixture;
  */
 class PriceListCheckTest extends ClinicalTestCase
 {
-    private User $supervisor;
+    private User $pricing;
 
     private PricingReferenceAdministrationService $references;
 
@@ -35,8 +35,8 @@ class PriceListCheckTest extends ClinicalTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($this->supervisor);
+        $this->pricing = $this->actor('administrator');
+        $this->selectBranch($this->pricing);
         $this->references = app(PricingReferenceAdministrationService::class);
         $this->publication = app(PricePublicationService::class);
     }
@@ -49,14 +49,14 @@ class PriceListCheckTest extends ClinicalTestCase
             'display_name' => 'Synthetic '.$code,
             'order_unit' => $unit,
             'is_active' => $active,
-            'created_by_user_id' => $this->supervisor->id,
-            'updated_by_user_id' => $this->supervisor->id,
+            'created_by_user_id' => $this->pricing->id,
+            'updated_by_user_id' => $this->pricing->id,
         ]);
     }
 
     private function book(string $tier, ?Branch $branch = null, ?Panel $panel = null): PriceBook
     {
-        return $this->references->createPriceBook($this->supervisor, $branch, array_filter([
+        return $this->references->createPriceBook($this->pricing, $branch, array_filter([
             'name' => 'Synthetic '.$tier.' '.($branch?->code ?? '').($panel?->code ?? ''),
             'price_tier' => $tier,
             'panel_id' => $panel?->id,
@@ -68,16 +68,16 @@ class PriceListCheckTest extends ClinicalTestCase
         $version = (int) DB::table('price_entries')->where('price_book_id', $book->id)
             ->where('charge_definition_id', $charge->id)->max('version');
         if ($book->price_tier === 'panel') {
-            PanelPriceFixture::insert($book, $charge, $sen, $this->supervisor);
+            PanelPriceFixture::insert($book, $charge, $sen, $this->pricing);
         } else {
-            $this->publication->publish($this->supervisor, $book, $charge, $sen, $version, $this->branch->id);
+            $this->publication->publish($this->pricing, $book, $charge, $sen, $version, $this->branch->id);
         }
     }
 
     /** @return array<string, array<string, mixed>> rows keyed by code */
     private function rows(array $filters = []): array
     {
-        $result = app(PriceListCheckService::class)->check($this->supervisor, $this->branch, $filters, 1);
+        $result = app(PriceListCheckService::class)->check($this->pricing, $this->branch, $filters, 1);
 
         return collect($result['rows'])->keyBy('code')->all();
     }
@@ -90,7 +90,7 @@ class PriceListCheckTest extends ClinicalTestCase
         $panelBook = $this->book('panel', panel: $panel);
 
         $complete = $this->medicine('CHK-OK');
-        $completeCharge = $this->references->createMedicineCharge($this->supervisor, $complete, ['code' => 'CHK-OK', 'display_name' => 'Synthetic CHK-OK']);
+        $completeCharge = $this->references->createMedicineCharge($this->pricing, $complete, ['code' => 'CHK-OK', 'display_name' => 'Synthetic CHK-OK']);
         $this->publish($selfPay, $completeCharge, 150);
         $this->publish($panelDefault, $completeCharge, 120);
         $this->publish($panelBook, $completeCharge, 110);
@@ -98,24 +98,24 @@ class PriceListCheckTest extends ClinicalTestCase
         $this->medicine('CHK-NOCHARGE');
 
         $noSelfPay = $this->medicine('CHK-NOSELF');
-        $noSelfPayCharge = $this->references->createMedicineCharge($this->supervisor, $noSelfPay, ['code' => 'CHK-NOSELF', 'display_name' => 'Synthetic CHK-NOSELF']);
+        $noSelfPayCharge = $this->references->createMedicineCharge($this->pricing, $noSelfPay, ['code' => 'CHK-NOSELF', 'display_name' => 'Synthetic CHK-NOSELF']);
         $this->publish($panelDefault, $noSelfPayCharge, 90);
 
         $free = $this->medicine('CHK-FREE');
-        $freeCharge = $this->references->createMedicineCharge($this->supervisor, $free, ['code' => 'CHK-FREE', 'display_name' => 'Synthetic CHK-FREE']);
+        $freeCharge = $this->references->createMedicineCharge($this->pricing, $free, ['code' => 'CHK-FREE', 'display_name' => 'Synthetic CHK-FREE']);
         $this->publish($selfPay, $freeCharge, 0);
 
         $unit = $this->medicine('CHK-UNIT');
-        $unitCharge = $this->references->createMedicineCharge($this->supervisor, $unit, ['code' => 'CHK-UNIT', 'display_name' => 'Synthetic CHK-UNIT']);
+        $unitCharge = $this->references->createMedicineCharge($this->pricing, $unit, ['code' => 'CHK-UNIT', 'display_name' => 'Synthetic CHK-UNIT']);
         $this->publish($selfPay, $unitCharge, 200);
         $this->publish($panelDefault, $unitCharge, 180);
         $unit->forceFill(['order_unit' => 'capsule'])->save();
 
         $inactive = $this->medicine('CHK-INACTIVE-CHARGE');
-        $inactiveCharge = $this->references->createMedicineCharge($this->supervisor, $inactive, ['code' => 'CHK-INACTIVE-CHARGE', 'display_name' => 'Synthetic inactive charge']);
+        $inactiveCharge = $this->references->createMedicineCharge($this->pricing, $inactive, ['code' => 'CHK-INACTIVE-CHARGE', 'display_name' => 'Synthetic inactive charge']);
         $this->publish($selfPay, $inactiveCharge, 300);
         $this->publish($panelDefault, $inactiveCharge, 300);
-        $this->references->deactivateCharge($this->supervisor, $inactiveCharge);
+        $this->references->deactivateCharge($this->pricing, $inactiveCharge);
 
         $this->medicine('CHK-RETIRED', active: false);
 
@@ -143,7 +143,7 @@ class PriceListCheckTest extends ClinicalTestCase
         $branchBook = $this->book('self_pay', $this->branch);
         $panelDefault = $this->book('panel');
         $medicine = $this->medicine('CHK-BRANCH');
-        $charge = $this->references->createMedicineCharge($this->supervisor, $medicine, ['code' => 'CHK-BRANCH', 'display_name' => 'Synthetic CHK-BRANCH']);
+        $charge = $this->references->createMedicineCharge($this->pricing, $medicine, ['code' => 'CHK-BRANCH', 'display_name' => 'Synthetic CHK-BRANCH']);
         $this->publish($organisationBook, $charge, 500);
         $this->publish($branchBook, $charge, 450);
         $this->publish($panelDefault, $charge, 400);
@@ -153,7 +153,7 @@ class PriceListCheckTest extends ClinicalTestCase
         $this->assertTrue($row['selfPayFromBranch']);
 
         $otherBranch = Branch::query()->where('organisation_id', $this->organisation->id)->whereKeyNot($this->branch->id)->orderBy('id')->firstOrFail();
-        $other = app(PriceListCheckService::class)->check($this->supervisor, $otherBranch, [], 1);
+        $other = app(PriceListCheckService::class)->check($this->pricing, $otherBranch, [], 1);
         $otherRow = collect($other['rows'])->firstWhere('code', 'CHK-BRANCH');
         $this->assertSame(500, $otherRow['selfPaySen'], 'Another branch uses the organisation price.');
         $this->assertFalse($otherRow['selfPayFromBranch']);
@@ -167,7 +167,7 @@ class PriceListCheckTest extends ClinicalTestCase
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'SYNTH-AGREE-PANEL', 'name' => 'Synthetic Agree Panel']);
         $panelBook = $this->book('panel', panel: $panel);
         $medicine = $this->medicine('CHK-AGREE');
-        $charge = $this->references->createMedicineCharge($this->supervisor, $medicine, ['code' => 'CHK-AGREE', 'display_name' => 'Synthetic CHK-AGREE']);
+        $charge = $this->references->createMedicineCharge($this->pricing, $medicine, ['code' => 'CHK-AGREE', 'display_name' => 'Synthetic CHK-AGREE']);
         $this->publish($organisationBook, $charge, 900);
         $this->publish($branchBook, $charge, 850);
         $this->publish($panelDefault, $charge, 700);
@@ -201,7 +201,7 @@ class PriceListCheckTest extends ClinicalTestCase
         $selfPay = $this->book('self_pay');
         $panelDefault = $this->book('panel');
         $medicine = $this->medicine('CHK-LATEST');
-        $charge = $this->references->createMedicineCharge($this->supervisor, $medicine, ['code' => 'CHK-LATEST', 'display_name' => 'Synthetic CHK-LATEST']);
+        $charge = $this->references->createMedicineCharge($this->pricing, $medicine, ['code' => 'CHK-LATEST', 'display_name' => 'Synthetic CHK-LATEST']);
         $this->publish($selfPay, $charge, 0);
         $this->publish($selfPay, $charge, 275);
         $this->publish($panelDefault, $charge, 250);
@@ -221,7 +221,7 @@ class PriceListCheckTest extends ClinicalTestCase
             'is_active' => true,
         ]);
         $selfPay = $this->book('self_pay');
-        $consultation = $this->references->createConsultationCharge($this->supervisor, ['code' => 'CONSULT-CHK', 'display_name' => 'Synthetic consultation']);
+        $consultation = $this->references->createConsultationCharge($this->pricing, ['code' => 'CONSULT-CHK', 'display_name' => 'Synthetic consultation']);
         $this->publish($selfPay, $consultation, 3000);
 
         $rows = $this->rows();
@@ -234,7 +234,7 @@ class PriceListCheckTest extends ClinicalTestCase
         $this->assertSame(['CHK-SVC'], array_keys($this->rows(['search' => 'dressing'])));
         $this->assertArrayHasKey('CONSULTATION', $this->rows(['attention' => true]));
 
-        $result = app(PriceListCheckService::class)->check($this->supervisor, $this->branch, ['type' => 'service'], 1);
+        $result = app(PriceListCheckService::class)->check($this->pricing, $this->branch, ['type' => 'service'], 1);
         $this->assertSame(1, $result['total']);
         $this->assertSame(2, $result['summary']['checked'], 'The summary always covers the whole list.');
         $this->assertSame(2, $result['summary']['attention']);
@@ -298,7 +298,7 @@ class PriceListCheckTest extends ClinicalTestCase
         $retired = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'SYNTH-RETIRED', 'name' => 'Synthetic Retired Panel']);
         $retiredBook = $this->book('panel', panel: $retired);
         $medicine = $this->medicine('CHK-EDGE');
-        $charge = $this->references->createMedicineCharge($this->supervisor, $medicine, ['code' => 'CHK-EDGE', 'display_name' => 'Synthetic CHK-EDGE']);
+        $charge = $this->references->createMedicineCharge($this->pricing, $medicine, ['code' => 'CHK-EDGE', 'display_name' => 'Synthetic CHK-EDGE']);
         $this->publish($selfPay, $charge, 100);
         $this->publish($panelDefault, $charge, 90);
         $this->publish($retiredBook, $charge, 80);
@@ -312,7 +312,7 @@ class PriceListCheckTest extends ClinicalTestCase
             'unit_price_sen' => 0,
             'version' => 2,
             'effective_at' => now()->utc()->addDay(),
-            'published_by_user_id' => $this->supervisor->id,
+            'published_by_user_id' => $this->pricing->id,
         ])->save();
 
         $row = $this->rows()['CHK-EDGE'];

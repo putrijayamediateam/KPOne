@@ -38,7 +38,8 @@ class PriceCheckCardTest extends VisitTestCase
 
     public function test_the_card_sits_straight_after_pricing_with_the_agreed_wording(): void
     {
-        foreach (['director', 'ca_supervisor', 'finance_officer', 'administrator'] as $role) {
+        // Roles review (owner, 30 Nov 2026): no longer the CA Supervisor.
+        foreach (['director', 'finance_officer', 'administrator'] as $role) {
             $links = $this->inventoryAndServicesLinks($role);
             $hrefs = array_column($links, 'href');
             $at = array_search('/pricing/price-check', $hrefs, true);
@@ -52,7 +53,7 @@ class PriceCheckCardTest extends VisitTestCase
 
     public function test_roles_without_the_pricing_permission_do_not_see_it(): void
     {
-        foreach (['ca', 'resident_doctor', 'panel_officer'] as $role) {
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'panel_officer'] as $role) {
             $this->assertNotContains('/pricing/price-check', array_column($this->inventoryAndServicesLinks($role), 'href'), $role);
         }
     }
@@ -63,7 +64,10 @@ class PriceCheckCardTest extends VisitTestCase
             'organisation_id' => $this->branch->organisation_id,
             'email' => fake()->unique()->userName().'@kpone.test',
         ]);
-        $user->assignRole('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): every pricing role is now organisation-wide, so a branch-scoped CA given the
+        // pricing permission directly stands in for a pricing holder with no active branch.
+        $user->assignRole('ca');
+        $user->givePermissionTo('pricing.references.manage.organisation');
         (new StaffProfile)->forceFill([
             'user_id' => $user->id,
             'department_id' => Department::query()->where('organisation_id', $this->branch->organisation_id)->value('id'),

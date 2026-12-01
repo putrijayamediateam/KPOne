@@ -50,7 +50,7 @@ final class PurchaseRequestTest extends VisitTestCase
         $this->assertFalse(Role::findByName('finance_officer')->hasPermissionTo(PurchaseRequestService::CREATE));
     }
 
-    public function test_a_ca_sends_a_request_and_a_supervisor_converts_it_into_a_draft_order_keeping_the_asked_quantity(): void
+    public function test_a_ca_sends_a_request_and_a_store_admin_converts_it_into_a_draft_order_keeping_the_asked_quantity(): void
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build();
         $ca = $this->staff('ca');
@@ -59,15 +59,20 @@ final class PurchaseRequestTest extends VisitTestCase
         $this->assertSame(['waiting', $ca->id], [$request->status, (int) $request->requested_by_user_id]);
         $this->assertStringStartsWith('PR-', $request->request_number);
 
-        $supervisor = $this->staff('ca_supervisor');
         $line = DB::table('inventory_purchase_request_lines')->sole();
-        $this->actingAs($supervisor)->post(route('inventory.purchase-requests.act', ['purchaseRequest' => $request->public_id, 'action' => 'convert']), [
+        // Roles review (owner, 30 Nov 2026): a CA Supervisor no longer converts a request into an order; a Store Admin does.
+        $this->actingAs($this->staff('ca_supervisor'))->post(route('inventory.purchase-requests.act', ['purchaseRequest' => $request->public_id, 'action' => 'convert']), [
+            'expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id, 'lines' => [['line_id' => $line->id, 'quantity' => '6']],
+        ])->assertForbidden();
+        $this->assertSame('waiting', $this->request($request->public_id)->status);
+        $storeAdmin = $this->staff('store_admin');
+        $this->actingAs($storeAdmin)->post(route('inventory.purchase-requests.act', ['purchaseRequest' => $request->public_id, 'action' => 'convert']), [
             'expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id, 'lines' => [['line_id' => $line->id, 'quantity' => '6']],
         ])->assertRedirect(route('inventory.purchase-requests', ['tab' => 'converted']))->assertSessionHasNoErrors();
 
         $request = $this->request($request->public_id);
         $order = PurchaseOrder::query()->findOrFail($request->purchase_order_id);
-        $this->assertSame(['converted', $supervisor->id, PurchaseOrder::STATUS_DRAFT, $supervisor->id], [$request->status, (int) $request->decided_by_user_id, $order->status, (int) $order->created_by_user_id]);
+        $this->assertSame(['converted', $storeAdmin->id, PurchaseOrder::STATUS_DRAFT, $storeAdmin->id], [$request->status, (int) $request->decided_by_user_id, $order->status, (int) $order->created_by_user_id]);
         $this->assertSame('6.000', (string) $order->lines()->sole()->ordered_quantity);
         $line = DB::table('inventory_purchase_request_lines')->sole();
         $this->assertSame(['10.000', '6.000'], [(string) $line->requested_quantity, (string) $line->converted_quantity]);
@@ -83,13 +88,13 @@ final class PurchaseRequestTest extends VisitTestCase
     public function test_the_requester_can_never_convert_or_reject_their_own_request(): void
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build();
-        $supervisor = $this->staff('ca_supervisor');
+        $storeAdmin = $this->staff('store_admin');
         $service = app(PurchaseRequestService::class);
-        $id = $service->send($supervisor, $this->sendInput($f));
+        $id = $service->send($storeAdmin, $this->sendInput($f));
         $line = DB::table('inventory_purchase_request_lines')->sole();
 
-        foreach ([fn () => $service->convert($supervisor, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id,
-            'lines' => [['line_id' => $line->id, 'quantity' => '10']]]), fn () => $service->reject($supervisor, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'reason' => 'budget'])] as $attempt) {
+        foreach ([fn () => $service->convert($storeAdmin, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id,
+            'lines' => [['line_id' => $line->id, 'quantity' => '10']]]), fn () => $service->reject($storeAdmin, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'reason' => 'budget'])] as $attempt) {
             try {
                 $attempt();
                 $this->fail('The requester reviewed their own request.');
@@ -100,12 +105,12 @@ final class PurchaseRequestTest extends VisitTestCase
         $this->assertSame([0, 'waiting'], [PurchaseOrder::query()->count() - 1, $this->request($id)->status]);
 
         // Over HTTP the reason stays on the page.
-        $this->actingAs($supervisor)->post(route('inventory.purchase-requests.act', ['purchaseRequest' => $id, 'action' => 'reject']), ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'reason' => 'budget'])
+        $this->actingAs($storeAdmin)->post(route('inventory.purchase-requests.act', ['purchaseRequest' => $id, 'action' => 'reject']), ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'reason' => 'budget'])
             ->assertRedirect(route('inventory.purchase-requests', ['tab' => 'waiting']))->assertSessionHasErrors(['request' => 'You sent this request, so another person must review it.']);
 
         // PostgreSQL repeats the rule even if the service is bypassed.
         $this->expectException(QueryException::class);
-        DB::table('inventory_purchase_requests')->where('public_id', $id)->update(['status' => 'rejected', 'reject_reason' => 'budget', 'decided_by_user_id' => $supervisor->id, 'decided_at' => now(), 'lock_version' => 2]);
+        DB::table('inventory_purchase_requests')->where('public_id', $id)->update(['status' => 'rejected', 'reject_reason' => 'budget', 'decided_by_user_id' => $storeAdmin->id, 'decided_at' => now(), 'lock_version' => 2]);
     }
 
     public function test_a_finance_officer_rejects_with_a_reason_and_only_the_requester_withdraws(): void
@@ -157,11 +162,11 @@ final class PurchaseRequestTest extends VisitTestCase
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build();
         $ca = $this->staff('ca');
-        $supervisor = $this->staff('ca_supervisor');
+        $storeAdmin = $this->staff('store_admin');
         $service = app(PurchaseRequestService::class);
         $id = $service->send($ca, $this->sendInput($f));
         $line = DB::table('inventory_purchase_request_lines')->sole();
-        $convert = fn (array $extra) => $service->convert($supervisor, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id,
+        $convert = fn (array $extra) => $service->convert($storeAdmin, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id,
             'lines' => [['line_id' => $line->id, 'quantity' => '4']], ...$extra]);
 
         $this->assertThrows(fn () => $convert(['lines' => [['line_id' => $line->id, 'quantity' => '0']]]), ValidationException::class);
@@ -235,11 +240,11 @@ final class PurchaseRequestTest extends VisitTestCase
             'action' => 'rejected', 'actor_user_id' => $other->id, 'created_at' => now()]));
 
         // A converted request must record the quantity of every line by commit.
-        $supervisor = $this->staff('ca_supervisor');
-        $order = app(ProcurementService::class)->create($supervisor, ['expected_branch_id' => $this->branch->id, 'supplier_public_id' => $f['supplier']->public_id,
+        $storeAdmin = $this->staff('store_admin');
+        $order = app(ProcurementService::class)->create($storeAdmin, ['expected_branch_id' => $this->branch->id, 'supplier_public_id' => $f['supplier']->public_id,
             'destination_location_public_id' => $f['location']->public_id, 'lines' => [['sku_public_id' => $f['sku']->public_id, 'quantity' => '1.000']]]);
-        $refused(function () use ($base, $supervisor, $order): void {
-            $base(['status' => 'converted', 'decided_by_user_id' => $supervisor->id, 'purchase_order_id' => $order->id]);
+        $refused(function () use ($base, $storeAdmin, $order): void {
+            $base(['status' => 'converted', 'decided_by_user_id' => $storeAdmin->id, 'purchase_order_id' => $order->id]);
             DB::statement('SET CONSTRAINTS purchase_requests_converted IMMEDIATE');
         });
         // No line is added to a request once it is decided.
@@ -265,9 +270,9 @@ final class PurchaseRequestTest extends VisitTestCase
 
         // An archived supplier is refused with a message, on convert and on send.
         DB::table('inventory_suppliers')->where('id', $f['supplier']->id)->update(['is_active' => false]);
-        $supervisor = $this->staff('ca_supervisor');
+        $storeAdmin = $this->staff('store_admin');
         try {
-            $service->convert($supervisor, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id, 'lines' => [['line_id' => $line->id, 'quantity' => '1']]]);
+            $service->convert($storeAdmin, $id, ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id, 'lines' => [['line_id' => $line->id, 'quantity' => '1']]]);
             $this->fail('An archived supplier was accepted.');
         } catch (ValidationException $e) {
             $this->assertSame('Choose an active supplier.', $e->errors()['supplier_public_id'][0]);
@@ -277,7 +282,7 @@ final class PurchaseRequestTest extends VisitTestCase
 
         // A request at another branch is not found from this one.
         $otherBranch = Branch::query()->where('organisation_id', $this->branch->organisation_id)->whereKeyNot($this->branch->id)->orderBy('id')->firstOrFail();
-        $elsewhere = (new VerifiedReceivingFixture($otherBranch))->actor('ca_supervisor');
+        $elsewhere = (new VerifiedReceivingFixture($otherBranch))->actor('store_admin');
         app(BranchAccessService::class)->select($elsewhere, $otherBranch);
         $this->assertThrows(fn () => $service->reject($elsewhere, $id, ['expected_branch_id' => $otherBranch->id, 'lock_version' => 1, 'reason' => 'budget']), NotFoundHttpException::class);
     }
@@ -286,14 +291,14 @@ final class PurchaseRequestTest extends VisitTestCase
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build();
         $ca = $this->staff('ca');
-        $supervisor = $this->staff('ca_supervisor');
+        $storeAdmin = $this->staff('store_admin');
         $service = app(PurchaseRequestService::class);
         $id = $service->send($ca, $this->sendInput($f));
         $line = DB::table('inventory_purchase_request_lines')->sole();
         $input = ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'supplier_public_id' => $f['supplier']->public_id, 'lines' => [['line_id' => $line->id, 'quantity' => '4']]];
-        $first = $service->convert($supervisor, $id, $input);
-        $this->assertSame($first, $service->convert($supervisor, $id, $input));
-        $this->assertThrows(fn () => $service->convert($supervisor, $id, [...$input, 'lines' => [['line_id' => $line->id, 'quantity' => '5']]]), ValidationException::class);
+        $first = $service->convert($storeAdmin, $id, $input);
+        $this->assertSame($first, $service->convert($storeAdmin, $id, $input));
+        $this->assertThrows(fn () => $service->convert($storeAdmin, $id, [...$input, 'lines' => [['line_id' => $line->id, 'quantity' => '5']]]), ValidationException::class);
         $this->assertSame(1, DB::table('inventory_purchase_request_actions')->where('action', 'converted')->count());
 
         foreach (DB::table('audit_logs')->where('event', 'like', 'inventory.purchase_request.%')->pluck('metadata') as $metadata) {

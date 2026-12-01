@@ -85,6 +85,9 @@ final class PermissionCatalogue
      */
     public const MEDICAL_ASSISTANT_ROLE = 'medical_assistant';
 
+    /** CA permissions the Medical Assistant does not get (owner roles review, 30 Nov 2026). */
+    public const MEDICAL_ASSISTANT_EXCLUDED_FROM_CA = ['payments.add.branch', 'payments.reconcile.branch', 'billing.finalize.branch'];
+
     /** @return list<string> */
     public static function all(): array
     {
@@ -388,11 +391,12 @@ final class PermissionCatalogue
                 'inventory.view.branch',
                 'inventory.opening_balance.branch',
                 'inventory.transfer.branch',
+                // Roles review (owner, 30 Nov 2026): no catalogue or purchase order authority. Kept on purpose: inventory
+                // references (only a CA Supervisor records opening stock, and the opening stock import creates batches), and
+                // the organisation transfer and warehouse grants (a direct central-store transfer needs a CA Supervisor, and a
+                // central-store stock request or reorder level has no other holder).
                 'inventory.transfer.organisation',
-                'medicines.manage.organisation',
-                'clinical_services.manage.organisation',
                 'inventory.references.manage.organisation',
-                'inventory.purchase_orders.create.organisation',
                 'inventory.receiving.branch',
                 'inventory.stock_requests.create.branch',
                 'inventory.stock_requests.approve.branch',
@@ -452,6 +456,8 @@ final class PermissionCatalogue
                 'branch_context.switch.organisation',
                 'inventory.view.branch',
                 'inventory.receiving.branch',
+                // Kept on purpose (roles review, 30 Nov 2026): besides the closed legacy stocktake, this permission gates the
+                // governed stock count (propose, count, recount) and cycle counts.
                 'inventory.stocktake.branch',
                 'inventory.stock_reviews.manage.branch',
                 'inventory.warehouse.organisation',
@@ -594,7 +600,8 @@ final class PermissionCatalogue
             $roles[$holder][] = 'inventory.stock_reviews.manage.branch';
         }
 
-        foreach (['ca_supervisor', 'finance_officer', 'director'] as $holder) {
+        // Roles review (owner, 30 Nov 2026): the Branch Manager also approves count variances (never their own count).
+        foreach (['ca_supervisor', 'finance_officer', 'director', self::BRANCH_MANAGER_ROLE] as $holder) {
             $roles[$holder][] = 'inventory.variances.approve.branch';
         }
 
@@ -620,9 +627,8 @@ final class PermissionCatalogue
 
         // STK-22 (owner decisions 2026-11-11, "agree all"): a CA Supervisor or Finance Officer records a supplier
         // invoice; a Finance Officer or Director, never the recorder, accepts or rejects a mismatch.
-        foreach (['ca_supervisor', 'finance_officer'] as $holder) {
-            $roles[$holder][] = 'inventory.supplier_invoices.record.branch';
-        }
+        // Roles review (owner, 30 Nov 2026): no longer the CA Supervisor; the Account Assistant records them too (above).
+        $roles['finance_officer'][] = 'inventory.supplier_invoices.record.branch';
         foreach (['finance_officer', 'director'] as $holder) {
             $roles[$holder][] = 'inventory.supplier_invoices.approve.branch';
         }
@@ -639,6 +645,8 @@ final class PermissionCatalogue
             $roles[$holder][] = 'inventory.controlled_register.view.branch';
             $roles[$holder][] = 'inventory.controlled_register.check.branch';
         }
+        // Roles review (owner, 30 Nov 2026): the Branch Manager views the register, without the check.
+        $roles[self::BRANCH_MANAGER_ROLE][] = 'inventory.controlled_register.view.branch';
 
         // STK-25 (owner programme 2026-11-11): a Director starts a recall across branches. A Director or a Finance
         // Officer lifts one, never the person who started it (owner decision 2026-11-12, "recall A").
@@ -654,9 +662,8 @@ final class PermissionCatalogue
 
         // STK-52 (owner decision 2026-11-21, "A for the bottle check"): only a CA Supervisor or the Director does the blind
         // check of a pack conversion; anyone who manages inventory references proposes one. Never the proposer.
-        foreach (['ca_supervisor', 'director'] as $holder) {
-            $roles[$holder][] = 'inventory.pack_conversions.verify.organisation';
-        }
+        // Roles review (owner, 30 Nov 2026): the Director only; an Administrator proposes, so two people remain possible.
+        $roles['director'][] = 'inventory.pack_conversions.verify.organisation';
 
         // STK-44 (owner, P9: "the medicine sales page with profit: Director, Finance Officer"): only these two open the
         // medicine sales page. It is separate from cost view, so the Store Admin and Account Assistant don't get it.
@@ -707,7 +714,11 @@ final class PermissionCatalogue
 
         // MA-1a catalogue rule (MA-ROLE-DESIGN section 7): the Medical Assistant holds every permission the CA holds, plus
         // its own grants above. Built last, so a permission later granted to `ca` here reaches the MA automatically.
-        $roles[self::MEDICAL_ASSISTANT_ROLE] = array_values(array_unique([...$roles['ca'], ...($roles[self::MEDICAL_ASSISTANT_ROLE] ?? [])]));
+        // Roles review (owner, 30 Nov 2026): the only exceptions, no payments, reconciliation or invoice finalisation for the MA.
+        $roles[self::MEDICAL_ASSISTANT_ROLE] = array_values(array_diff(
+            array_unique([...$roles['ca'], ...($roles[self::MEDICAL_ASSISTANT_ROLE] ?? [])]),
+            self::MEDICAL_ASSISTANT_EXCLUDED_FROM_CA,
+        ));
 
         return $roles;
     }

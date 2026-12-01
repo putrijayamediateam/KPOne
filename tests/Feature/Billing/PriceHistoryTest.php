@@ -25,7 +25,7 @@ use Tests\Support\PanelPriceFixture;
  */
 class PriceHistoryTest extends ClinicalTestCase
 {
-    private User $supervisor;
+    private User $pricing;
 
     private PricingReferenceAdministrationService $references;
 
@@ -34,8 +34,8 @@ class PriceHistoryTest extends ClinicalTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($this->supervisor);
+        $this->pricing = $this->actor('administrator'); // Roles review (owner, 30 Nov 2026): pricing is set up by an Administrator, not a CA Supervisor.
+        $this->selectBranch($this->pricing);
         $this->references = app(PricingReferenceAdministrationService::class);
         $this->publication = app(PricePublicationService::class);
     }
@@ -47,16 +47,16 @@ class PriceHistoryTest extends ClinicalTestCase
             'code' => $code,
             'display_name' => 'Synthetic '.$code,
             'order_unit' => 'tablet',
-            'created_by_user_id' => $this->supervisor->id,
-            'updated_by_user_id' => $this->supervisor->id,
+            'created_by_user_id' => $this->pricing->id,
+            'updated_by_user_id' => $this->pricing->id,
         ]);
 
-        return $this->references->createMedicineCharge($this->supervisor, $medicine, ['code' => $code, 'display_name' => 'Synthetic '.$code]);
+        return $this->references->createMedicineCharge($this->pricing, $medicine, ['code' => $code, 'display_name' => 'Synthetic '.$code]);
     }
 
     private function book(string $tier, ?Branch $branch = null, ?Panel $panel = null): PriceBook
     {
-        return $this->references->createPriceBook($this->supervisor, $branch, array_filter([
+        return $this->references->createPriceBook($this->pricing, $branch, array_filter([
             'name' => 'Synthetic '.$tier.' '.($branch?->code ?? '').($panel?->code ?? ''),
             'price_tier' => $tier,
             'panel_id' => $panel?->id,
@@ -68,9 +68,9 @@ class PriceHistoryTest extends ClinicalTestCase
         $version = (int) DB::table('price_entries')->where('price_book_id', $book->id)
             ->where('charge_definition_id', $charge->id)->max('version');
         if ($book->price_tier === 'panel') {
-            PanelPriceFixture::insert($book, $charge, $sen, $by ?? $this->supervisor);
+            PanelPriceFixture::insert($book, $charge, $sen, $by ?? $this->pricing);
         } else {
-            $this->publication->publish($by ?? $this->supervisor, $book, $charge, $sen, $version, $this->branch->id);
+            $this->publication->publish($by ?? $this->pricing, $book, $charge, $sen, $version, $this->branch->id);
         }
         $this->travel(1)->minutes();
 
@@ -80,7 +80,7 @@ class PriceHistoryTest extends ClinicalTestCase
     /** @return array<string, mixed> */
     private function history(ChargeDefinition $charge, ?string $book = null, int $page = 1, ?User $actor = null): array
     {
-        return app(PriceHistoryService::class)->history($actor ?? $this->supervisor, $charge, $this->branch, $book, $page);
+        return app(PriceHistoryService::class)->history($actor ?? $this->pricing, $charge, $this->branch, $book, $page);
     }
 
     public function test_every_version_in_every_book_is_listed_newest_first_with_in_use_replaced_and_scheduled(): void
@@ -100,7 +100,7 @@ class PriceHistoryTest extends ClinicalTestCase
         // A version that takes effect later is "Scheduled" and does not replace the one in use.
         $future = PriceEntry::query()->forceCreate([
             'organisation_id' => $this->organisation->id, 'price_book_id' => $organisationBook->id, 'charge_definition_id' => $charge->id,
-            'unit_price_sen' => 1500, 'version' => 3, 'effective_at' => now()->utc()->addDay(), 'published_by_user_id' => $this->supervisor->id,
+            'unit_price_sen' => 1500, 'version' => 3, 'effective_at' => now()->utc()->addDay(), 'published_by_user_id' => $this->pricing->id,
         ]);
 
         $result = $this->history($charge);
@@ -120,7 +120,7 @@ class PriceHistoryTest extends ClinicalTestCase
             ],
             array_map(fn (array $row): array => [$row['book'], $row['version'], $row['amountSen'], $row['status']], $rows),
         );
-        $this->assertSame($this->supervisor->name, $rows[1]['publishedBy']);
+        $this->assertSame($this->pricing->name, $rows[1]['publishedBy']);
         $this->assertSame(
             ['Default Panel', 'Panel · Synthetic History Panel', 'Self-pay (organisation)', 'Self-pay · '.$this->branch->name],
             array_column($result['books'], 'label'),
@@ -167,8 +167,11 @@ class PriceHistoryTest extends ClinicalTestCase
         $version = 0;
         $this->publication->publish($finance, $selfPay, $charge, 500, $version, $otherBranch->id);
 
-        // The CA Supervisor sees staff at their own branch only; the Director sees the whole organisation.
-        $this->assertSame('Staff member', $this->history($charge)['rows'][0]['publishedBy']);
+        // A viewer who sees staff at their own branch only reads "Staff member"; the Director sees the whole organisation.
+        // Every pricing role now sees the whole organisation (roles review, owner 30 Nov 2026: no longer the CA
+        // Supervisor), so a CA given only the pricing permission stands in for a branch-only viewer.
+        $branchOnly = $this->grantPermissions($this->actor('ca'), 'pricing.references.manage.organisation');
+        $this->assertSame('Staff member', $this->history($charge, actor: $branchOnly)['rows'][0]['publishedBy']);
         $director = $this->actor('director');
         $this->assertSame($finance->name, $this->history($charge, actor: $director)['rows'][0]['publishedBy']);
     }
@@ -176,7 +179,7 @@ class PriceHistoryTest extends ClinicalTestCase
     public function test_a_charge_with_no_prices_and_an_inactive_charge_are_shown_as_they_are(): void
     {
         $charge = $this->charge('HIS-EMPTY');
-        $this->references->deactivateCharge($this->supervisor, $charge);
+        $this->references->deactivateCharge($this->pricing, $charge);
 
         $result = $this->history($charge->fresh());
 
@@ -190,7 +193,7 @@ class PriceHistoryTest extends ClinicalTestCase
     {
         $charge = $this->charge('HIS-ROUTE');
         $this->publish($this->book('self_pay'), $charge, 700);
-        $allowed = array_map(fn (string $role): User => $this->actor($role), ['director', 'finance_officer', 'administrator', 'ca_supervisor']);
+        $allowed = array_map(fn (string $role): User => $this->actor($role), ['director', 'finance_officer', 'administrator']);
         $tables = ['price_entries', 'price_books', 'charge_definitions', 'audit_logs'];
         $before = array_map(fn (string $table): int => DB::table($table)->count(), $tables);
 
@@ -202,7 +205,7 @@ class PriceHistoryTest extends ClinicalTestCase
         }
         $this->assertSame($before, array_map(fn (string $table): int => DB::table($table)->count(), $tables));
 
-        foreach (['ca', 'resident_doctor', 'panel_officer', 'technical_admin'] as $role) {
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'panel_officer', 'technical_admin'] as $role) {
             $user = $this->actor($role);
             $this->selectBranch($user);
             $this->actingAs($user)->get(route('pricing.charges.history', $charge))->assertForbidden();
@@ -216,9 +219,9 @@ class PriceHistoryTest extends ClinicalTestCase
     {
         $charge = $this->charge('HIS-ZONE');
         $this->publish($this->book('self_pay'), $charge, 700);
-        $this->selectBranch($this->supervisor);
+        $this->selectBranch($this->pricing);
 
-        $this->actingAs($this->supervisor)->get(route('pricing.charges.history', $charge))
+        $this->actingAs($this->pricing)->get(route('pricing.charges.history', $charge))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->missing('timezone')->where('result.total', 1));
     }
@@ -232,15 +235,15 @@ class PriceHistoryTest extends ClinicalTestCase
             'type' => 'consultation', 'source_key' => 'consultation', 'unit' => 'consultation', 'is_active' => true,
         ]);
 
-        $this->actingAs($this->supervisor)->get(route('pricing.charges.history', $foreign))->assertNotFound();
+        $this->actingAs($this->pricing)->get(route('pricing.charges.history', $foreign))->assertNotFound();
 
-        $this->actingAs($this->supervisor)->get(route('pricing.charges.history', $charge).'?book=not-a-uuid')
+        $this->actingAs($this->pricing)->get(route('pricing.charges.history', $charge).'?book=not-a-uuid')
             ->assertRedirect(route('pricing.charges.history', $charge))
             ->assertSessionHasErrors('book');
-        $this->actingAs($this->supervisor)->get(route('pricing.charges.history', $charge).'?from=elsewhere')
+        $this->actingAs($this->pricing)->get(route('pricing.charges.history', $charge).'?from=elsewhere')
             ->assertRedirect(route('pricing.charges.history', $charge))
             ->assertSessionHasErrors('from');
-        $this->actingAs($this->supervisor)->get(route('pricing.charges.history', $charge).'?from=price-check')
+        $this->actingAs($this->pricing)->get(route('pricing.charges.history', $charge).'?from=price-check')
             ->assertOk()->assertInertia(fn ($page) => $page->where('from', 'price-check'));
     }
 
@@ -252,7 +255,7 @@ class PriceHistoryTest extends ClinicalTestCase
         $this->publish($selfPay, $charge, 600);
         $this->publish($branchBook, $charge, 650);
         $this->publish($branchBook, $charge, 700);
-        $this->references->deactivatePriceBook($this->supervisor, $branchBook);
+        $this->references->deactivatePriceBook($this->pricing, $branchBook);
 
         $rows = $this->history($charge)['rows'];
 
@@ -265,7 +268,7 @@ class PriceHistoryTest extends ClinicalTestCase
         $this->assertContains($branchBook->public_id, array_column($this->history($charge)['books'], 'publicId'));
         $this->assertSame($branchBook->public_id, $this->history($charge, $branchBook->public_id)['book']);
         $this->assertNull($this->history($charge, '00000000-0000-4000-8000-000000000000')['book']);
-        $this->actingAs($this->supervisor)
+        $this->actingAs($this->pricing)
             ->get(route('pricing.charges.history', $charge).'?book=00000000-0000-4000-8000-000000000000')
             ->assertOk()->assertInertia(fn ($page) => $page->where('filters.book', null)->where('result.total', 3));
     }
@@ -274,7 +277,7 @@ class PriceHistoryTest extends ClinicalTestCase
     {
         $charge = $this->charge('HIS-BACK');
 
-        $this->actingAs($this->supervisor)->get(route('pricing.charges.history', $charge).'?from=price-check&book=nope')
+        $this->actingAs($this->pricing)->get(route('pricing.charges.history', $charge).'?from=price-check&book=nope')
             ->assertRedirect(route('pricing.charges.history', ['charge' => $charge, 'from' => 'price-check']))
             ->assertSessionHasErrors(['book' => 'Choose a price book from the list.']);
     }
@@ -283,14 +286,14 @@ class PriceHistoryTest extends ClinicalTestCase
     {
         $medicine = MedicineCatalogueItem::factory()->create([
             'organisation_id' => $this->organisation->id, 'code' => 'HIS-CHK-OFF', 'display_name' => 'Synthetic HIS-CHK-OFF', 'order_unit' => 'tablet',
-            'created_by_user_id' => $this->supervisor->id, 'updated_by_user_id' => $this->supervisor->id,
+            'created_by_user_id' => $this->pricing->id, 'updated_by_user_id' => $this->pricing->id,
         ]);
-        $charge = $this->references->createMedicineCharge($this->supervisor, $medicine, ['code' => 'HIS-CHK-OFF', 'display_name' => 'Synthetic HIS-CHK-OFF']);
+        $charge = $this->references->createMedicineCharge($this->pricing, $medicine, ['code' => 'HIS-CHK-OFF', 'display_name' => 'Synthetic HIS-CHK-OFF']);
         $this->publish($this->book('self_pay'), $charge, 300);
         $this->publish($this->book('panel'), $charge, 280);
-        $this->references->deactivateCharge($this->supervisor, $charge);
+        $this->references->deactivateCharge($this->pricing, $charge);
 
-        $row = collect(app(PriceListCheckService::class)->check($this->supervisor, $this->branch, [], 1)['rows'])->firstWhere('code', 'HIS-CHK-OFF');
+        $row = collect(app(PriceListCheckService::class)->check($this->pricing, $this->branch, [], 1)['rows'])->firstWhere('code', 'HIS-CHK-OFF');
 
         $this->assertSame(['charge_inactive'], $row['checks']);
         $this->assertNull($row['selfPaySen']);

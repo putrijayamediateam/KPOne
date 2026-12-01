@@ -37,23 +37,23 @@ class PanelPriceBulkApproveTest extends ClinicalTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $supervisor = $this->actor('ca_supervisor');
+        $pricing = $this->actor('administrator'); // Roles review (30 Nov 2026): the pricing setup role.
         $this->officer = $this->actor('panel_officer');
         $this->finance = $this->actor('finance_officer');
-        foreach ([$supervisor, $this->officer, $this->finance] as $user) {
+        foreach ([$pricing, $this->officer, $this->finance] as $user) {
             $this->selectBranch($user);
         }
         $this->service = app(PanelPriceProposalService::class);
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'SYNTH-BULK', 'name' => 'Synthetic Bulk Panel']);
-        $this->book = app(PricingReferenceAdministrationService::class)->createPriceBook($supervisor, null, ['name' => 'Synthetic bulk book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        $this->book = app(PricingReferenceAdministrationService::class)->createPriceBook($pricing, null, ['name' => 'Synthetic bulk book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
     }
 
     private function proposal(?User $by = null, int $sen = 1450): PriceChangeProposal
     {
-        $supervisor = $this->actor('ca_supervisor');
+        $pricing = $this->actor('administrator'); // Roles review (30 Nov 2026): the pricing setup role.
         $this->n++;
-        $medicine = MedicineCatalogueItem::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'BLK-'.$this->n, 'display_name' => 'Synthetic bulk medicine '.$this->n, 'order_unit' => 'tablet', 'created_by_user_id' => $supervisor->id, 'updated_by_user_id' => $supervisor->id]);
-        $charge = app(PricingReferenceAdministrationService::class)->createMedicineCharge($supervisor, $medicine, ['code' => 'BLK-'.$this->n, 'display_name' => 'Synthetic bulk medicine '.$this->n]);
+        $medicine = MedicineCatalogueItem::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'BLK-'.$this->n, 'display_name' => 'Synthetic bulk medicine '.$this->n, 'order_unit' => 'tablet', 'created_by_user_id' => $pricing->id, 'updated_by_user_id' => $pricing->id]);
+        $charge = app(PricingReferenceAdministrationService::class)->createMedicineCharge($pricing, $medicine, ['code' => 'BLK-'.$this->n, 'display_name' => 'Synthetic bulk medicine '.$this->n]);
 
         return $this->service->propose($by ?? $this->officer, $this->book, $charge, [
             'expected_branch_id' => $this->branch->id, 'expected_version' => 0, 'amount_sen' => $sen, 'agreement_reference' => 'AGR-BULK-'.$this->n,

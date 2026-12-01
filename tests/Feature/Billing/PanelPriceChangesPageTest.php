@@ -30,20 +30,20 @@ class PanelPriceChangesPageTest extends ClinicalTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $supervisor = $this->actor('ca_supervisor');
+        $pricing = $this->actor('administrator');
         $this->officer = $this->actor('panel_officer');
         $this->finance = $this->actor('finance_officer');
-        foreach ([$supervisor, $this->officer, $this->finance] as $user) {
+        foreach ([$pricing, $this->officer, $this->finance] as $user) {
             $this->selectBranch($user);
         }
         $references = app(PricingReferenceAdministrationService::class);
         $this->panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'SYNTH-PNL', 'name' => 'Synthetic Panel']);
-        $this->book = $references->createPriceBook($supervisor, null, ['name' => 'Synthetic Panel book', 'price_tier' => 'panel', 'panel_id' => $this->panel->id]);
+        $this->book = $references->createPriceBook($pricing, null, ['name' => 'Synthetic Panel book', 'price_tier' => 'panel', 'panel_id' => $this->panel->id]);
         $medicine = MedicineCatalogueItem::factory()->create([
             'organisation_id' => $this->organisation->id, 'code' => 'PPG-MED', 'display_name' => 'Synthetic page medicine', 'order_unit' => 'tablet',
-            'created_by_user_id' => $supervisor->id, 'updated_by_user_id' => $supervisor->id,
+            'created_by_user_id' => $pricing->id, 'updated_by_user_id' => $pricing->id,
         ]);
-        $this->charge = $references->createMedicineCharge($supervisor, $medicine, ['code' => 'PPG-MED', 'display_name' => 'Synthetic page medicine']);
+        $this->charge = $references->createMedicineCharge($pricing, $medicine, ['code' => 'PPG-MED', 'display_name' => 'Synthetic page medicine']);
     }
 
     /** @return array<string, mixed> */
