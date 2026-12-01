@@ -12,20 +12,8 @@ final class WorkspaceLandingService
             return 'queue-display.screen';
         }
 
-        // HR-15a: a locum's sign-in shows their own shifts. HR-22b: a locum doctor (also `resident_doctor`) lands where
-        // residents land.
-        if (StaffKind::isLocum($actor) && ! StaffKind::isDoctor($actor) && $actor->can('hr.roster.view.own')) {
-            return 'hr.roster.index';
-        }
-        if ($actor->hasRole('resident_doctor') && $actor->can('queue.view.own')) {
-            return 'queue.index';
-        }
-
-        if ($actor->hasAnyRole(['ca', 'ca_supervisor', 'medical_assistant']) && $actor->can('visits.view.branch')) {
-            return 'registration.index';
-        }
-
-        // DAY-1a (owner, 22 Nov 2026): the roles that used to land on the Main Menu now land on My day; the Main Menu stays one link away.
+        // Owner, 1 Dec 2026: every other signed-in person lands on My home (My day), as in the demo; the doctor's queue, the
+        // Registration board and a locum's shifts are one link away. My day refuses only the TV account (MyDayController).
         return 'my-day';
     }
 
