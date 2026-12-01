@@ -10,7 +10,7 @@ const routes = read('routes/web.php');
 
 test('waiting counts sit beside recall while the existing consultation controls remain', () => {
     assert.match(page, /<WaitingPatientsButton[\s\S]*?:branch-id="clinical.branch.id"/);
-    assert.ok(page.indexOf('<WaitingPatientsButton') < page.indexOf('data-testid="recall-patient"'));
+    assert.ok(page.indexOf('<WaitingPatientsButton') > page.indexOf('data-testid="consultation-my-queue"'));
 
     for (const label of ['Call again', 'Call to treatment room', 'On Hold', 'Save clinical record']) {
         assert.ok(page.includes(label));

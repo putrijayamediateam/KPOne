@@ -6,13 +6,19 @@ import { Link } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { reactive } from 'vue';
 
-defineProps<{
-    tabLabel: string;
-    note: string;
-    glance: Array<{ label: string; count: number }>;
-    related: Array<{ href: string; label: string }>;
-    tip: string;
-}>();
+// The Consultation page reuses the panel (demo Consultation): "About this page", and no "Today at a glance" when
+// there is nothing to count.
+withDefaults(
+    defineProps<{
+        aboutTitle?: string;
+        tabLabel: string;
+        note: string;
+        glance: Array<{ label: string; count: number }>;
+        related: Array<{ href: string; label: string }>;
+        tip: string;
+    }>(),
+    { aboutTitle: 'About this tab' },
+);
 
 const open = reactive<Record<string, boolean>>({
     about: true,
@@ -37,7 +43,7 @@ const open = reactive<Record<string, boolean>>({
                     :aria-expanded="open.about"
                     @click="open.about = !open.about"
                 >
-                    <span class="flex-1 text-left">About this tab</span>
+                    <span class="flex-1 text-left">{{ aboutTitle }}</span>
                     <span class="text-xs font-medium text-muted-foreground">{{
                         tabLabel
                     }}</span>
@@ -51,6 +57,7 @@ const open = reactive<Record<string, boolean>>({
                 </div>
             </section>
             <section
+                v-if="glance.length"
                 class="overflow-hidden rounded-[14px] border bg-card shadow-card"
             >
                 <button

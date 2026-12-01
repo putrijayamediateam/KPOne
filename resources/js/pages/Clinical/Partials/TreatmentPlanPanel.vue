@@ -717,7 +717,7 @@ defineExpose({
 
 <template>
     <section
-        class="flex min-w-0 flex-col rounded-lg border bg-card lg:min-h-[calc(100dvh-12rem)]"
+        class="flex min-w-0 flex-col rounded-[14px] border bg-card shadow-card"
         data-testid="consultation-treatment-plan"
     >
         <div

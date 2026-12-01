@@ -161,14 +161,15 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
         show.indexOf('</form>'),
     );
 
-    for (const label of [
-        'Visit note',
-        'Vital signs',
-        'Clinical Note',
-        'Diagnoses',
-    ]) {
+    for (const label of ['Visit note', 'Clinical Note', 'Diagnoses']) {
         assert.ok(card.includes(label));
     }
+
+    // Demo Consultation (owner, 1 Dec 2026): vitals are their own card in the left column.
+    assert.ok(
+        show.indexOf('data-testid="consultation-vitals-bar"') <
+            show.indexOf('data-testid="consultation-record-column"'),
+    );
 
     assert.ok(card.includes('Save clinical record'));
     assert.doesNotMatch(card, />\s*Priority\s*</);

@@ -62,20 +62,57 @@ test('medicines are row cards with name, directions, quantity and a Withdraw but
     assert.ok(treatment.includes('Find medicine'));
 });
 
-test('the right column has My queue with the waiting count, Documents and Past visits', () => {
+test('the right column has My queue (count and waiting button), Treatment room, Documents and helpful info; Past visits is on the left', () => {
     const right = show.indexOf('data-testid="consultation-right"');
 
     for (const id of [
         'consultation-my-queue',
         'consultation-my-queue-count',
+        'consultation-treatment-room',
         'consultation-documents',
-        'consultation-past-visits',
     ]) {
         assert.ok(show.indexOf(`data-testid="${id}"`) > right, id);
     }
 
+    assert.ok(show.indexOf('<HelpfulInfoPanel') > right);
+    assert.ok(show.indexOf('<WaitingPatientsButton') > right);
+    assert.ok(show.indexOf('data-testid="call-treatment"') > right);
+    assert.ok(
+        show.indexOf('data-testid="consultation-past-visits"') <
+            show.indexOf('data-testid="consultation-record-column"'),
+    );
     assert.match(show, /@own-count="ownWaiting = \$event"/);
     assert.match(waiting, /emit\('ownCount', own\)/);
+});
+
+test('one header line: title, queue number and Serving chip, with Hide helpful info, Hold, Call again and Complete', () => {
+    const header = show.slice(
+        show.indexOf('data-testid="consultation-header"'),
+        show.indexOf('</header>'),
+    );
+
+    for (const text of [
+        'data-testid="consultation-page-title"',
+        'clinical.queue.queueNumber',
+        'data-testid="consultation-serving-chip"',
+        'Hide helpful info',
+        'On Hold',
+        'Resume Consultation',
+        'data-testid="recall-patient"',
+        'data-testid="header-complete-consultation"',
+        '<WorkspaceBranchSwitcher',
+    ]) {
+        assert.ok(header.includes(text), text);
+    }
+});
+
+test('vitals are a left-column card of 2 by 2 tiles, saved with the clinical record', () => {
+    assert.ok(
+        show.indexOf('data-testid="consultation-allergy-line"') <
+            show.indexOf('data-testid="consultation-vitals-bar"'),
+    );
+    assert.match(show, /data-testid="vitals-save-hint"/);
+    assert.ok(show.includes('Saved with Save clinical record.'));
 });
 
 test('safety controls and functions are kept', () => {
