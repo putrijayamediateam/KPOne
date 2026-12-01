@@ -40,8 +40,9 @@ const props = defineProps<{
     // CL3 (owner 28 Nov 2026): 'rows' is the Registration board's demo layout (RegistrationBoardRows), with the same
     // events and routes. The Queue board keeps this table.
     layout?: 'table' | 'rows';
-    // The doctor's own queue: no Doctor column (it is always the doctor), a narrower Actions column and no forced
-    // minimum width, so the table fits beside the side panel at 1440 px.
+    // The doctor's own queue (demo MyQueue, owner 1 Dec 2026): the quiet MyQueueBoardRows layout with an expand
+    // chevron per row, the same events and the same row menu. The branch Queue board keeps this table, whose
+    // `compact` branches below are no longer reached and are left untouched on purpose.
     compact?: boolean;
 }>();
 
@@ -50,6 +51,23 @@ const RegistrationBoardRows = defineAsyncComponent({
     loader: () =>
         import('@/components/patient-board/RegistrationBoardRows.vue'),
     // If the board's code cannot load (for example after an update mid-session), say so instead of showing nothing.
+    errorComponent: defineComponent({
+        setup: () => () =>
+            h(
+                'p',
+                {
+                    role: 'alert',
+                    class: 'px-4 py-12 text-center text-sm text-muted-foreground',
+                },
+                'The board could not load. Reload the page to try again.',
+            ),
+    }),
+});
+
+// Demo MyQueue (owner, 1 Dec 2026): the doctor's own queue layout, loaded only where it is used, like the Registration
+// layout above, so the branch board and its tests load nothing new.
+const MyQueueBoardRows = defineAsyncComponent({
+    loader: () => import('@/components/patient-board/MyQueueBoardRows.vue'),
     errorComponent: defineComponent({
         setup: () => () =>
             h(
@@ -274,6 +292,22 @@ const triageTextClass = (zone: TriageZone | null) =>
         @call-dispensary="$emit('callDispensary', $event)"
         @cancel="$emit('cancel', $event)"
         @readiness-changed="$emit('readinessChanged')"
+    />
+    <MyQueueBoardRows
+        v-else-if="compact"
+        :rows="rows"
+        :branch-id="branchId"
+        :busy-key="busyKey"
+        :empty-message="emptyMessage"
+        @call="$emit('call', $event)"
+        @recall="$emit('recall', $event)"
+        @call-treatment="$emit('callTreatment', $event)"
+        @open-consultation="$emit('openConsultation', $event)"
+        @dispense="$emit('dispense', $event)"
+        @call-dispensary="$emit('callDispensary', $event)"
+        @cancel="$emit('cancel', $event)"
+        @readiness-changed="$emit('readinessChanged')"
+        @show-details="$emit('showDetails', $event)"
     />
     <div v-else class="patient-board @container">
         <table class="w-full table-fixed text-left text-[13px] leading-5">
