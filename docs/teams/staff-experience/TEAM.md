@@ -236,6 +236,8 @@ usability aid only and must follow the permission the backend already enforces.
 
 **Classic only: done (2026-11-22).** Every slice of `docs/design/CLASSIC-ONLY-PLAN.md` is merged (its section 8 lists them). Each slice listed its changed or deleted test assertions and had the owner's approval before the commit that changed them. Owner, 22 Nov 2026: keep the unused `user_space_preferences` table (plan Q4), so there is no CO-11. The Classic leave warning (section 7, item 17) remains its own later slice.
 
+**1 Dec 2026 update (coordinator docs refresh).** Merged since the CL3-HOMES notes: role homes on My day (#1428, #1432, #1458, #1478, #1487, #1518, #1521, #1525, #1535, #1538, #1539, #1543, #1561, #1563; groups #1581 and #1594); shell and menu changes: HR menu names (#1514), hidden pages and Spaces (#1516), one back button (#1519, #1520); RACI names and labels (#1568, #1595, #1596, #1617); the Insights Today, Report and Overview ports (#1620 to #1622). **Owner decisions (29 to 30 Nov):** build every role-home function now; the CA Supervisor's clinic overview shows its own branch only; Spaces and Me are not needed, so `/spaces` and `/me` go to My day (routes and code kept); one standard back button, a bordered blue pill top-left above the title; RACI names: all 24 agreed except Leadership, which is kept, and the label audit's 31 proposals agreed except "Quick answers", which becomes "Ask KPJaya"; every "Perlu dibina" RACI process goes on the later list. Later list items for this area: StatusGuide, Me page extras and sidebar counts.
+
 ## 6. Owner decisions already made (never ask again)
 
 1. Registration and Patient screens use English labels; "Panggil semula" stays (2026-11-05). Staff UI text is
