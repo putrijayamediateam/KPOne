@@ -1787,14 +1787,22 @@ const leaveRows = computed(() =>
 .kpca-mini > :only-child {
     grid-column: 1 / -1;
 }
-/* Ringgit figures ("RM 172,300.00") are smaller than a count, so they fit a tile without spilling out. */
+/* A long word value ("Not counted") is smaller than a count and may wrap between words. */
 .kpca-tile-v.is-long {
     font-size: 26px;
-    overflow-wrap: anywhere;
+}
+/* Design review (Daniel): a ringgit figure never wraps. "RM" and the figure stay on one line, and the figure is sized to the
+   tile's own width (13 characters at most), so a narrow tile gets a smaller figure; on a phone each money tile has its own row. */
+.kpca-tile.is-money {
+    container-type: inline-size;
+}
+.kpca-tile.is-money .kpca-tile-v {
+    white-space: nowrap;
+    font-size: min(30px, 12cqi);
 }
 @media (max-width: 560px) {
-    .kpca-tile-v.is-long {
-        font-size: 20px;
+    .kpca-tiles > .kpca-tile.is-money {
+        grid-column: 1 / -1;
     }
 }
 /* Below 1024 px the row buttons are a 44 px touch target; 1366 keeps the demo's compact pill. */
