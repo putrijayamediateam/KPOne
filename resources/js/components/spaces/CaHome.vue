@@ -1787,6 +1787,16 @@ const leaveRows = computed(() =>
 .kpca-mini > :only-child {
     grid-column: 1 / -1;
 }
+/* Ringgit figures ("RM 172,300.00") are smaller than a count, so they fit a tile without spilling out. */
+.kpca-tile-v.is-long {
+    font-size: 26px;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 560px) {
+    .kpca-tile-v.is-long {
+        font-size: 20px;
+    }
+}
 /* Below 1024 px the row buttons are a 44 px touch target; 1366 keeps the demo's compact pill. */
 @media (max-width: 1023px) {
     .kpca-row-btn {
