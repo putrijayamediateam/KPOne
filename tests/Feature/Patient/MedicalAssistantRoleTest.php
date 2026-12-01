@@ -241,10 +241,10 @@ class MedicalAssistantRoleTest extends VisitTestCase
         }
     }
 
-    public function test_the_medical_assistant_lands_on_registration_and_works_the_whole_otc_dispensary_flow(): void
+    public function test_the_medical_assistant_lands_on_my_day_and_works_the_whole_otc_dispensary_flow(): void
     {
         $assistant = $this->actor(self::MA);
-        $this->assertSame('registration.index', app(WorkspaceLandingService::class)->routeName($assistant));
+        $this->assertSame('my-day', app(WorkspaceLandingService::class)->routeName($assistant));
 
         $f = $this->fixture();
         $f['ca'] = $assistant;

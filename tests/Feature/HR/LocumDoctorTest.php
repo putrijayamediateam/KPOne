@@ -114,16 +114,17 @@ class LocumDoctorTest extends VisitTestCase
         $roles($other, ['locum', 'resident_doctor'])->assertForbidden();
     }
 
-    public function test_a_locum_doctor_lands_where_residents_land_and_a_locum_on_their_shifts(): void
+    public function test_a_locum_doctor_and_a_locum_land_on_my_day(): void
     {
         $doctor = $this->actor('resident_doctor');
         $doctor->assignRole(PermissionCatalogue::LOCUM_ROLE);
         $this->selectBranch($doctor);
-        $this->get(route('workspace'))->assertRedirect(route('queue.index'));
+        $this->get(route('workspace'))->assertRedirect(route('my-day'));
 
         $locum = $this->actor(PermissionCatalogue::LOCUM_ROLE);
         $this->selectBranch($locum);
-        $this->get(route('workspace'))->assertRedirect(route('hr.roster.index'));
+        $this->get(route('workspace'))->assertRedirect(route('my-day'));
+        $this->get(route('my-day'))->assertOk();
     }
 
     public function test_a_locum_doctor_with_no_staff_file_opens_their_own_hr_pages(): void
