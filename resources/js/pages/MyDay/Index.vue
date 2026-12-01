@@ -2,6 +2,7 @@
 import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ArrowRight, Check, ChevronRight } from '@lucide/vue';
 import { computed } from 'vue';
+import StoreReminders from '@/components/inventory/StoreReminders.vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
 import CaHome from '@/components/spaces/CaHome.vue';
@@ -31,6 +32,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
 import { useLiveRefresh } from '@/composables/useLiveRefresh';
 import { greetingFor, hourFromAsOf, hourInZone } from '@/lib/greeting';
+import type { StoreReminder } from '@/types/inventory-operations';
 
 type Ring = InstanceType<typeof MeHome>['$props']['ring'];
 type Week = InstanceType<typeof MeHome>['$props']['week'];
@@ -206,6 +208,8 @@ const props = defineProps<{
         }>;
     } | null;
     routine: InstanceType<typeof MyRoutine>['$props']['routine'];
+    // STK-60: the request-day reminders, branch and store versions (owner decision 1 Dec 2026).
+    storeReminders?: StoreReminder[];
     shortcuts: Array<{ title: string; href: string }>;
 }>();
 
@@ -697,6 +701,11 @@ const greetingText = computed(() =>
     <PageFrame class="space-shell" data-classic-frame>
         <div v-if="layout === 'ca'" class="space-main is-day is-ca">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
+            <StoreReminders
+                v-if="storeReminders?.length"
+                :reminders="storeReminders"
+                style="grid-column: 1 / -1"
+            />
             <CaHome
                 :greeting="greetingText"
                 :date="caDate"
@@ -717,6 +726,11 @@ const greetingText = computed(() =>
         </div>
         <div v-else-if="roleHomeKey" class="space-main is-day is-ca">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
+            <StoreReminders
+                v-if="storeReminders?.length"
+                :reminders="storeReminders"
+                style="grid-column: 1 / -1"
+            />
             <RoleHome
                 :role="roleHomeKey"
                 :ctx="props"
@@ -735,6 +749,11 @@ const greetingText = computed(() =>
         </div>
         <div v-else class="space-main is-day">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
+            <StoreReminders
+                v-if="storeReminders?.length"
+                :reminders="storeReminders"
+                style="grid-column: 1 / -1"
+            />
             <PageHeader
                 v-if="!directorHome"
                 title="My day"

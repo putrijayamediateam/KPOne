@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router, useRemember } from '@inertiajs/vue3';
-import { Boxes } from '@lucide/vue';
+import { AlertTriangle, Boxes } from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -18,6 +18,7 @@ import ReceivingReviews from '@/components/inventory/ReceivingReviews.vue';
 import TransferDifferences from '@/components/inventory/TransferDifferences.vue';
 import TransferReceiptForm from '@/components/inventory/TransferReceiptForm.vue';
 import VerifiedReceivingForm from '@/components/inventory/VerifiedReceivingForm.vue';
+import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import {
@@ -49,6 +50,7 @@ import type {
     InventoryReceiptMemoryContext,
     InventoryReceiptRememberedState,
     InventoryReceiptRememberedVault,
+    StoreRequestDay,
 } from '@/types/inventory-operations';
 import {
     consumeInventoryReceiptIntent,
@@ -68,6 +70,10 @@ import {
 const props = defineProps<{
     operations: InventoryOperations;
     receiptMemoryContext: InventoryReceiptMemoryContext;
+    // STK-60: the store's request day, for the off-day warning (null without a store or the request permission).
+    storeDay?: StoreRequestDay | null;
+    // STK-47: the Central store link, for warehouse holders only (the server checks too).
+    canViewCentralStore?: boolean;
 }>();
 const deliveryReferences = reactive<Record<string, string>>({});
 const busy = ref(false);
@@ -195,6 +201,15 @@ const stockRequest = reactive({
     // STK-39: one key per request, so a double press or a retry returns the request already made.
     key: crypto.randomUUID(),
 });
+// STK-60: a request to the store on another day than its request day warns only; Submit still sends it.
+const storeOffDayWarning = computed(() =>
+    props.storeDay &&
+    !props.storeDay.isRequestDay &&
+    props.storeDay.storeLocationPublicIds.includes(stockRequest.source)
+        ? `The store's request day is ${props.storeDay.dayName}. You can still send this; the store may pack it with next ${props.storeDay.dayName}'s requests.`
+        : null,
+);
+
 const dispatchBatch = reactive<Record<string, string>>({});
 const reorder = reactive({
     location: '',
@@ -439,6 +454,26 @@ const purchaseOrderSteps = [
 type TransferTab = 'all' | 'into' | 'from';
 const transferTab = ref<TransferTab>('all');
 const requestFormOpen = ref(false);
+
+// STK-60: "Start a store request" (the reminder) opens the request form here, with the store chosen when there is
+// exactly one. STK-47: the Central store's "Open" links land on #stock-request-<id> and pick that request.
+if (typeof window !== 'undefined') {
+    const hash = window.location.hash;
+
+    if (
+        hash === '#store-request' &&
+        props.operations.permissions.createRequests
+    ) {
+        requestFormOpen.value = true;
+
+        if (props.storeDay?.storeLocationPublicIds.length === 1) {
+            stockRequest.source = props.storeDay.storeLocationPublicIds[0];
+        }
+    } else if (hash.startsWith('#stock-request-')) {
+        pickedStockRequestId.value = hash.slice('#stock-request-'.length);
+    }
+}
+
 const transferRows = computed(() =>
     props.operations.stockRequests.filter((row) =>
         transferTab.value === 'into'
@@ -1829,6 +1864,14 @@ const saveReorder = () =>
                 >
                     Stock Requests & Transfers
                 </h3>
+                <ActionLink
+                    v-if="canViewCentralStore"
+                    href="/inventory/central-store"
+                    variant="outline"
+                    class="col-span-full min-h-11 justify-self-start lg:min-h-9"
+                    data-testid="central-store-link"
+                    >Central store</ActionLink
+                >
                 <div
                     class="col-span-full grid grid-cols-3 gap-2"
                     data-testid="transfer-tiles"
@@ -1923,8 +1966,9 @@ const saveReorder = () =>
                 <article
                     v-for="row in operations.stockRequests"
                     v-show="selectedStockRequestId === row.publicId"
+                    :id="`stock-request-${row.publicId}`"
                     :key="row.publicId"
-                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
+                    class="min-w-0 scroll-mt-4 space-y-2 rounded-[10px] border border-border p-3.5"
                 >
                     <div class="flex flex-wrap items-center gap-2.5">
                         <span
@@ -2152,9 +2196,22 @@ const saveReorder = () =>
                 <form
                     v-if="operations.permissions.createRequests"
                     v-show="requestFormOpen"
-                    class="col-span-full grid gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
+                    id="store-request"
+                    class="col-span-full grid scroll-mt-4 gap-2 rounded-[10px] bg-card-quiet p-3 sm:grid-cols-2"
                     @submit.prevent="createStockRequest"
                 >
+                    <div
+                        v-if="storeOffDayWarning"
+                        role="status"
+                        class="flex gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-sm text-warning-strong sm:col-span-2"
+                        data-testid="store-off-day-warning"
+                    >
+                        <AlertTriangle
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span>{{ storeOffDayWarning }}</span>
+                    </div>
                     <InventorySearchSelect
                         v-model="stockRequest.source"
                         label="Source location"

@@ -28,6 +28,8 @@ test('the Inventory page opens with its header, then one row of task links', () 
     // STK-44 (owner-approved assertion change): Medicine sales (Director and Finance Officer) follows Stock value.
     // CL3 (owner standing approval 28 Nov, layout only): one copy of the links under the demo's group pills, so the
     // list appears once instead of once for lg and once for the phone disclosures.
+    // STK-47 (owner-approved assertion change, 1 Dec 2026): Central store (warehouse holders and the Director) follows
+    // Stock other branches need.
     const grouped = [
         '/inventory/counts',
         '/inventory/writeoffs',
@@ -38,6 +40,7 @@ test('the Inventory page opens with its header, then one row of task links', () 
         '/inventory/purchase-requests',
         '/inventory/reorder-suggestions',
         '/inventory/branch-replenishment',
+        '/inventory/central-store',
         '/inventory/supplier-invoices',
         '/inventory/supplier-returns',
         '/inventory/supplier-terms',
@@ -70,7 +73,19 @@ test('DD-75: the link layout shows the controlled register only to its viewers, 
         source,
         /label: 'Count and adjust',\s+count: canViewControlledRegister\.value \? 6 : 5,/,
     );
-    assert.match(source, /label: 'Orders and suppliers', count: 7/);
+    // STK-47 (owner-approved assertion change, 1 Dec 2026): the count adds the Central store link for its viewers.
+    assert.match(
+        source,
+        /label: 'Orders and suppliers',\s+count: props\.canViewCentralStore \? 8 : 7,/,
+    );
+    assert.equal(
+        [
+            ...page.matchAll(
+                /href="\/inventory\/central-store"\s+variant="outline"\s+v-if="canViewCentralStore"/g,
+            ),
+        ].length,
+        1,
+    );
     assert.match(
         source,
         /label: 'Reports and checks',\s+count: reportsCount\.value/,

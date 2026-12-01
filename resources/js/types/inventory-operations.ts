@@ -121,6 +121,21 @@ export type InventoryReceiptLineIntent = {
     cost_total_sen?: number;
 };
 
+/** STK-60: the store's weekly request day, for the off-day warning and the reminder. It never blocks a request. */
+export type StoreRequestDay = {
+    dayName: string;
+    isRequestDay: boolean;
+    storeLocationPublicIds: string[];
+};
+
+/** STK-60: one request-day reminder; "branch" for a branch that has not sent, "store" for the store side. */
+export type StoreReminder = {
+    kind: 'branch' | 'store';
+    message: string;
+    href: string;
+    label: string;
+};
+
 export type InventoryReceiptMemoryContext = {
     version: 2;
     organisationPublicId: string;

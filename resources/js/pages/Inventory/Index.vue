@@ -14,6 +14,7 @@ import type {
     DifferenceTarget,
 } from '@/components/inventory/ReportDifferenceSheet.vue';
 import ScanInput from '@/components/inventory/ScanInput.vue';
+import StoreReminders from '@/components/inventory/StoreReminders.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
@@ -33,6 +34,8 @@ import { inventoryFilterError } from '@/types/inventory-operations';
 import type {
     InventoryOperations,
     InventoryReceiptMemoryContext,
+    StoreReminder,
+    StoreRequestDay,
 } from '@/types/inventory-operations';
 
 type InventoryRow = Record<
@@ -106,6 +109,12 @@ const props = defineProps<{
         expectedBranchId?: number;
         myReports?: { rows: MyDifferenceReport[]; total: number };
     };
+    // STK-60: the store's request day for the off-day warning (null without a store or the request permission).
+    storeDay?: StoreRequestDay | null;
+    // STK-47: the Central store link, for warehouse holders and (read only) the Director.
+    canViewCentralStore?: boolean;
+    // STK-60: the request-day reminders, branch and store versions (owner decision 1 Dec 2026).
+    storeReminders?: StoreReminder[];
     errors?: Record<string, unknown>;
 }>();
 const canReport = computed(() => props.differences?.canReport === true);
@@ -179,7 +188,11 @@ const taskGroups = computed<
         label: 'Count and adjust',
         count: canViewControlledRegister.value ? 6 : 5,
     },
-    { key: 'orders', label: 'Orders and suppliers', count: 7 },
+    {
+        key: 'orders',
+        label: 'Orders and suppliers',
+        count: props.canViewCentralStore ? 8 : 7,
+    },
     { key: 'reports', label: 'Reports and checks', count: reportsCount.value },
 ]);
 const taskLinkClass =
@@ -404,6 +417,12 @@ const clearFilters = () => {
             then choose Report a difference.
         </p>
 
+        <!-- STK-60: the store request day reminders (branch and store versions), inside KPOne only. -->
+        <StoreReminders
+            v-if="storeReminders?.length"
+            :reminders="storeReminders"
+        />
+
         <!-- CL3 (demo layout): group pills, then one row of links for the chosen group. Every link stays in the page
              (v-show), in the same order as before; the controlled register still shows only to its viewers. -->
         <nav aria-label="Inventory tasks" class="kp-control-group">
@@ -524,6 +543,13 @@ const clearFilters = () => {
                         variant="outline"
                         :class="taskLinkClass"
                         >Stock other branches need</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/central-store"
+                        variant="outline"
+                        v-if="canViewCentralStore"
+                        :class="taskLinkClass"
+                        >Central store</ActionLink
                     >
                     <ActionLink
                         href="/inventory/supplier-invoices"
@@ -1237,6 +1263,8 @@ const clearFilters = () => {
         <InventoryOperationsPanel
             :operations="operations"
             :receipt-memory-context="receiptMemoryContext"
+            :store-day="storeDay ?? null"
+            :can-view-central-store="canViewCentralStore === true"
         />
     </main>
 </template>

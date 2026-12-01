@@ -21,10 +21,12 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
         .map((m) => `${m[1]}=${m[2]}`)
         // Stock value and Medicine sales are not in the shared list: each layout adds them for their holders (asserted
         // below). STK-44 (owner-approved assertion change): Medicine sales joins this filter, so the count stays 16.
+        // STK-47 (owner-approved assertion change, 1 Dec 2026): Central store joins it too, for its viewers only.
         .filter(
             (link) =>
                 link !== '/inventory/stock-value=Stock value and cost' &&
-                link !== '/inventory/medicine-sales=Medicine sales',
+                link !== '/inventory/medicine-sales=Medicine sales' &&
+                link !== '/inventory/central-store=Central store',
         );
     assert.equal(classicLinks.length, 16);
     assert.match(
@@ -34,6 +36,10 @@ test('Classic Inventory home keeps its 16 task links in order', () => {
     assert.match(
         desktop,
         /href="\/inventory\/medicine-sales"\s+variant="outline"\s+v-if="referenceData\.canViewMedicineSales"[\s\S]*?>Medicine sales<\/ActionLink/,
+    );
+    assert.match(
+        desktop,
+        /href="\/inventory\/central-store"\s+variant="outline"\s+v-if="canViewCentralStore"[\s\S]*?>Central store<\/ActionLink/,
     );
 });
 

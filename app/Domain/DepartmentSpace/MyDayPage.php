@@ -7,6 +7,7 @@ use App\Domain\Access\ClinicManagementNavigation;
 use App\Domain\Approvals\ApprovalInbox;
 use App\Domain\Identity\Services\ClinicianCredentialService;
 use App\Domain\MyDay\MyRoutineService;
+use App\Domain\Organisation\Inventory\Services\CentralStoreService;
 use App\Domain\Queue\Display\DoctorRoomService;
 use App\Models\User;
 
@@ -41,6 +42,7 @@ final class MyDayPage
         private RoleHomeTotals $totalsHome,
         private RoleHomeSupplierBills $billsHome,
         private RoleHomeFrontDesk $frontDeskHome,
+        private CentralStoreService $store,
     ) {}
 
     /** @return array<string, mixed> */
@@ -99,6 +101,8 @@ final class MyDayPage
             'billsHome' => $this->billsHome->for($actor),
             'desk' => $this->desk($actor),
             'routine' => $this->routine->page($actor),
+            // STK-60: the store request day reminder, inside KPOne only (null unless it applies to this person today).
+            'storeReminders' => $this->store->remindersFor($actor),
             'shortcuts' => $shortcuts,
         ];
     }
