@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Supplier returns</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:420px !important}
+  .kp-work.kp-3>.kp-mid{min-height:640px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button,.kp-work.kp-3>.kp-right>.kp-act{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+button[aria-controls="xp-panel"]:focus-visible{outline:2px solid #007aff;outline-offset:3px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="SupplierReturns.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Siti" user-role="CA Supervisor" user-ini="SI" duty="08:05" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05); flex-wrap: wrap">
+      <div style="font-size: 13px; color: #6e6e73">Inventory</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Supplier returns</div>
+      <button type="button" onClick="{{toggleSearch}}" aria-pressed="{{searchOn}}" style="margin-left: auto; display: flex; align-items: center; gap: 10px; border: 0; background: #ffffff; border-radius: 980px; padding: 0 14px; min-height: 38px; font: inherit; color: #6e6e73; box-shadow: 0 0 0 1px rgba(0,0,0,0.06); cursor: pointer">{{searchLabel}}<span style="font-size: 11.5px; background: #f5f5f7; border-radius: 6px; padding: 1px 6px">⌘K</span></button><button type="button" style="border: 0; background: #ffffff; border-radius: 980px; padding: 0 16px; min-height: 38px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); cursor: pointer" onClick="{{requestNew}}">Request supplier return</button>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 14px 12px; display: flex; flex-direction: column; gap: 2px">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Supplier returns</h2><span style="font-size: 12px; color: #86868b">Cheras</span></div>
+        <div role="tablist" aria-label="Filter" style="display: flex; gap: 2px; padding: 4px; background: #f5f5f7; border-radius: 980px; margin: 0 4px 8px">
+          <sc-for list="{{filters}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+        </div>
+        <sc-for list="{{list}}" as="r" hint-placeholder-count="12">
+          <button type="button" onClick="{{r.pick}}" aria-current="{{r.cur}}" style="{{r.row}}"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{r.no}} · {{r.item}}</span><span style="font-size: 12px; color: #86868b">{{r.sub}}</span></span><span style="{{r.chip}}">{{r.state}}</span></button>
+        </sc-for>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <sc-for list="{{strip}}" as="s" hint-placeholder-count="4"><sc-if value="{{s.x}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{s.open}}" aria-controls="xp-panel" onClick="{{s.toggle}}" style="{{s.bstyle}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span><span aria-hidden="true" style="{{s.chev}}">⌄</span></button></sc-if><sc-if value="{{s.plain}}" hint-placeholder-val="{{ false }}"><div style="{{s.style}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-if></sc-for>
+        </div>
+        <section id="xp-panel" role="region" aria-label="{{xpTitle}}" aria-hidden="{{xpHidden}}" style="{{xpPanel}}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xpTitle}}</h2>
+              <span style="font-size: 12.5px; color: #86868b">{{xpNote}}</span>
+              <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xpFilters}}" as="xf" hint-placeholder-count="3"><button type="button" aria-pressed="{{xf.pressed}}" onClick="{{xf.pick}}" style="{{xf.style}}">{{xf.label}} <span style="opacity: 0.7">{{xf.n}}</span></button></sc-for></span>
+            </div>
+            <div role="table" aria-label="{{xpTitle}}" style="max-height: 300px; overflow: auto; padding: 4px; display: flex; flex-direction: column">
+              <div role="row" style="{{xpHeadRow}}"><sc-for list="{{xpHead}}" as="xh" hint-placeholder-count="5"><span role="columnheader" style="{{xh.s}}">{{xh.t}}</span></sc-for></div>
+              <sc-for list="{{xpRows}}" as="xr" hint-placeholder-count="5"><div role="row" style="{{xpRow}}"><sc-for list="{{xr.cells}}" as="xc" hint-placeholder-count="5"><span role="cell" style="{{xc.s}}">{{xc.t}}</span></sc-for></div></sc-for>
+            </div>
+            <p style="margin: 0; font-size: 12px; color: #86868b">{{xpFoot}}</p>
+          </div>
+        </section>
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h1 style="margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.015em">SR-0021 · Amoxicillin 250 mg capsule</h1>
+            <span style="font-size: 12px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #e9f8ee; color: #1d7a3a">Approved · ready to dispatch</span>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0 24px">
+            <sc-for list="{{facts}}" as="f" hint-placeholder-count="8">
+              <div style="display: flex; justify-content: space-between; gap: 12px; min-height: 44px; align-items: center; border-bottom: 1px solid #f2f2f5"><span style="color: #6e6e73">{{f.k}}</span><span style="font-weight: 500; text-align: right">{{f.v}}</span></div>
+            </sc-for>
+          </div>
+          <div style="padding: 10px 12px; border-radius: 14px; background: #fff4dc; color: #8a5a00; font-size: 12.5px">This batch is on hold at Cheras (quarantined at receiving). It can be returned without releasing the hold.</div>
+          <h2 style="margin: 6px 0 0; font-size: 15px; font-weight: 600">Dispatch</h2>
+          <div style="display: flex; gap: 12px; flex-wrap: wrap">
+            <label style="flex: 1 1 260px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Return delivery note or courier reference</span><span style="display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 14px; background: #f5f5f7">DN-MP-55102</span></label>
+            <label style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Quantity leaving now</span><span style="display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 14px; background: #f5f5f7; justify-content: space-between">96<span style="color: #86868b">capsule</span></span></label>
+          </div>
+          <span style="font-size: 12px; color: #86868b">Dispatch is the only step that moves stock: one "Supplier return" movement out of Cheras store room. It never takes stock below zero and cannot be undone.</span>
+        </section>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px 16px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0 0 6px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Steps</h2>
+          <sc-for list="{{steps}}" as="p" hint-placeholder-count="4">
+            <div style="display: flex; align-items: center; gap: 10px; min-height: 52px"><span style="{{p.av}}">{{p.n}}</span><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{p.k}}</span><span style="font-size: 12px; color: #6e6e73">{{p.who}}</span></span><span style="{{p.chip}}">{{p.state}}</span></div>
+          </sc-for>
+          <span style="font-size: 12px; color: #86868b; margin-top: 6px">The approver is never the person who asked. You may cancel your own request until it is dispatched.</span>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Credit note</h2>
+          <div style="padding: 10px 12px; border-radius: 14px; background: #f8f8fa; font-size: 12.5px; color: #3a3a3c">After dispatch, a Finance Manager or Director records the supplier's credit-note reference and, if wanted, its RM amount. It is a reference only: no payment or refund happens in KPOne.</div>
+        </section>
+        <button type="button" style="margin-top: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; min-height: 48px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer" onClick="{{dispatch}}">{{dispatchLabel}}</button>
+      </aside>
+    </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{formOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 85; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="dialog" aria-modal="true" aria-label="{{formTitle}}" style="width: 480px; max-width: 100%; max-height: calc(100vh - 48px); overflow: auto; background: #ffffff; border-radius: 14px; padding: 22px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 12px"><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{formTitle}}</h2><sc-if value="{{formProposal}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #f5f3ff; color: #6d28d9; box-shadow: inset 0 0 0 1px #ddd6fe">Proposal: needs owner approval</span></sc-if></div><sc-for list="{{formFields}}" as="ff" hint-placeholder-count="3"><label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{ff.k}}</span><span style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px #e6e6ea">{{ff.v}}</span></label></sc-for><span style="font-size: 12px; color: #86868b">{{formNote}}</span><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{formNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Cancel</button><button type="button" onClick="{{formYes}}" style="border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{formLabel}}</button></div></div></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpForm(title, fields, label, fn, note, proposal) { this.setState({ kpForm: { title, fields, label, fn, note: note || 'Demo form: values are fictional and prefilled.', proposal: !!proposal } }); }
+  kpFormUi() {
+    const fm = (this.state || {}).kpForm;
+    return {
+      formOn: !!fm, formTitle: fm ? fm.title : '', formLabel: fm ? fm.label : '', formNote: fm ? fm.note : '', formProposal: !!(fm && fm.proposal),
+      formFields: fm ? fm.fields.map(([k, v]) => ({ k, v })) : [],
+      formNo: () => this.setState({ kpForm: null }),
+      formYes: () => { const f = fm && fm.fn; this.setState({ kpForm: null }); if (f) f(); }
+    };
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const stripItem = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const TONE = { amber: ['#fff4dc', '#8a5a00'], red: ['#f5f5f7', '#d70015'], green: ['#e9f8ee', '#1d7a3a'], blue: ['#e8f0fe', '#1a4fa8'], grey: ['#f5f5f7', '#6e6e73'], violet: ['#f1ecfd', '#5a32a8'], teal: ['#e3f6f5', '#0b6f69'] };
+    const chip = t => 'flex:none;white-space:nowrap;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const ic = t => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const rowStyle = on => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border:0;border-radius:14px;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;box-sizing:border-box;' + (on ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : 'background:transparent;');
+    const tabStyle = on => 'border:0;border-radius:980px;padding:0 14px;min-height:36px;font:inherit;font-size:13px;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.06);' : 'background:transparent;color:#6e6e73;');
+    const av = t => 'flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+
+    const f = st.f || 'open';
+    const sel = st.sel || 'SR-0021';
+    const filters = [['open', 'Open · 6'], ['done', 'Done'], ['all', 'All']].map(([k, label]) => ({ label, on: String(f === k), pick: () => this.setState({ f: k }), style: 'flex:1;' + tabStyle(f === k) }));
+    const tone = { 'Waiting for approval': 'amber', 'Approved': 'green', 'Dispatched': 'blue', 'Credit note recorded': 'green', 'Rejected': 'red', 'Cancelled': 'grey' };
+    const R = [
+      ['SR-0021', 'Amoxicillin 250 mg', '96 capsule · damaged packs · Medipharm', 'Approved'],
+      ['SR-0024', 'Cetirizine 10 mg', '60 tablet · near expiry · Sinar Farma', 'Waiting for approval'],
+      ['SR-0023', 'Gauze swab 10 x 10', '2 box · wrong item delivered · Teguh', 'Waiting for approval'],
+      ['SR-0022', 'Normal saline 500 ml', '12 bottle · leaking · Klang Medical', 'Waiting for approval'],
+      ['SR-0020', 'Omeprazole 20 mg', '28 capsule · recall by supplier', 'Dispatched'],
+      ['SR-0019', 'Salbutamol inhaler', '4 inhaler · damaged · Medipharm', 'Dispatched'],
+      ['SR-0018', 'Loratadine 10 mg', '30 tablet · CN-SF-2210', 'Credit note recorded'],
+      ['SR-0017', 'Ibuprofen 400 mg', '100 tablet · CN-MP-0981', 'Credit note recorded'],
+      ['SR-0016', 'Diclofenac gel 1%', '6 tube · supplier would not accept', 'Rejected'],
+      ['SR-0015', 'Paracetamol 500 mg', '50 tablet · found on shelf', 'Cancelled'],
+      ['SR-0014', 'Metformin 500 mg', '120 tablet · CN-SF-2185', 'Credit note recorded']
+    ];
+    const openS = ['Waiting for approval', 'Approved', 'Dispatched'];
+    if (st.added) R.unshift(['SR-0025', 'Paracetamol 500 mg', '40 tablet · damaged packs · Sinar Farma', 'Waiting for approval']);
+    if (st.sent) R.forEach(r => { if (r[0] === 'SR-0021') r[3] = 'Dispatched'; });
+    const list = R.filter(r => !st.search || r[1].indexOf('Amoxicillin') >= 0).filter(r => f === 'all' || (f === 'open' ? openS.includes(r[3]) : !openS.includes(r[3]))).map(([no, item, sub, state]) => ({ no, item, sub, state, chip: chip(tone[state]), cur: String(sel === no), pick: () => this.setState({ sel: no }), row: rowStyle(sel === no) }));
+    const XPMAP = ['disp', 'appr', 'cn', 'year'];
+    const XC = [['RETURN', '80px'], ['ITEM', 'minmax(150px,1.5fr)'], ['QUANTITY', '100px', 'r'], ['SUPPLIER', 'minmax(130px,1.2fr)'], ['STATUS', 'minmax(170px,1.2fr)']];
+    const XPD = {
+      disp: { title: 'Ready to dispatch · 1', note: 'Approved by a Finance Manager', cols: XC, rows: [
+        ['SR-0021', 'Amoxicillin 250 mg · AM-2207', '96 capsule', 'Medipharm Supplies', ['ok', 'Approved · ready to dispatch']]
+      ], foot: 'Dispatch is the only step that moves stock. It never takes stock below zero.' },
+      appr: { title: 'Waiting for approval · 3', note: 'You requested these', cols: XC, rows: [
+        ['SR-0024', 'Cetirizine 10 mg · near expiry', '60 tablet', 'Sinar Farma', ['w', 'Waiting for approval']],
+        ['SR-0023', 'Gauze swab 10 x 10 · wrong item', '2 box', 'Teguh Surgical', ['w', 'Waiting for approval']],
+        ['SR-0022', 'Normal saline 500 ml · leaking', '12 bottle', 'Klang Medical Trading', ['w', 'Waiting for approval']]
+      ], foot: 'A Finance Manager or the Director approves. The person who requested a return never approves it.' },
+      cn: { title: 'Credit note to record · 2', note: 'Dispatched, waiting for the supplier credit note', cols: XC, rows: [
+        ['SR-0020', 'Omeprazole 20 mg · supplier recall', '28 capsule', 'Sinar Farma', ['i', 'Dispatched']],
+        ['SR-0019', 'Salbutamol inhaler · damaged', '4 inhaler', 'Medipharm Supplies', ['i', 'Dispatched']]
+      ], foot: 'A Finance Manager or the Director records the credit note reference. It is a reference only: no payment in KPOne.' },
+      year: { title: 'Returns this year · 11', note: 'Cheras · by status', cols: [['STATUS', 'minmax(180px,1.6fr)'], ['RETURNS', '90px', 'r'], ['LATEST', '100px']], rows: [
+        [['ok', 'Approved'], '1', 'SR-0021'],
+        [['w', 'Waiting for approval'], '3', 'SR-0024'],
+        [['i', 'Dispatched'], '2', 'SR-0020'],
+        [['ok', 'Credit note recorded'], '3', 'SR-0018'],
+        [['d', 'Rejected'], '1', 'SR-0016'],
+        [['n', 'Cancelled'], '1', 'SR-0015']
+      ], foot: 'A dispatched return cannot be undone.' }
+    };
+    // Click to expand (same technique as the Director dashboard "On duty" card): one panel open at a time.
+    const xst = this.state || {};
+    const xpOpen = xst.xp || null;
+    const xpKey = xpOpen || xst.xpLast || Object.keys(XPD)[0];
+    const xpF = xst.xpF || 'all';
+    const xd = XPD[xpKey];
+    const xpChip = t => 'justify-self:start;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ w: 'background:#fff4dc;color:#8a5a00;', d: 'background:#f5f5f7;color:#d70015;', ok: 'background:#e9f8ee;color:#1d7a3a;', i: 'background:#e8f0fe;color:#1a4fa0;', q: 'background:#f1ecfd;color:#5a32a8;', n: 'background:#f5f5f7;color:#6e6e73;' })[t];
+    const xpTag = r => { const last = r[r.length - 1]; return typeof last === 'string' && last.charAt(0) === '#' ? last.slice(1) : null; };
+    const xpCells = r => xpTag(r) ? r.slice(0, -1) : r;
+    const xpCols = 'display:grid;grid-template-columns:' + xd.cols.map(c => c[1]).join(' ') + ';gap:12px;align-items:center;padding:0 10px;';
+    const xpRight = j => xd.cols[j][2] === 'r';
+    const xpHead = xd.cols.map((c, j) => ({ t: c[0], s: 'font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em;white-space:nowrap;' + (xpRight(j) ? 'text-align:right;' : '') }));
+    const xpRows = xd.rows.filter(r => xpF === 'all' || xpTag(r) === xpF).map(r => ({ cells: xpCells(r).map((v, j) => Array.isArray(v) ? { t: v[1], s: xpChip(v[0]) } : { t: v, s: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (j === 0 ? 'font-weight:500;color:#1d1d1f;' : 'color:#3a3a3c;') + (xpRight(j) ? 'text-align:right;font-variant-numeric:tabular-nums;' : '') }) }));
+    const xpFilters = (xd.filters || []).map(([k, label]) => ({ label, n: String(k === 'all' ? xd.rows.length : xd.rows.filter(r => xpTag(r) === k).length), pressed: String(xpF === k), pick: () => this.setState({ xp: xpKey, xpLast: xpKey, xpF: k }), style: 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;' + (xpF === k ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;') }));
+    const xpWrap = items => items.map((it, i) => {
+      const k = XPMAP[i] || null;
+      const on = !!k && xpOpen === k;
+      const hot = String(it.style).indexOf('gradient') >= 0;
+      return Object.assign({}, it, {
+        x: !!k, plain: !k, open: on ? 'true' : 'false',
+        toggle: () => this.setState({ xp: on ? null : k, xpLast: k || xpKey, xpF: 'all' }),
+        bstyle: it.style + 'border:0;font:inherit;text-align:left;cursor:pointer;min-height:44px;box-sizing:border-box;color:' + (hot ? '#ffffff' : '#1d1d1f') + ';' + (on ? 'box-shadow:0 0 0 2px #1d1d1f;' : ''),
+        chev: 'margin-left:auto;align-self:center;font-size:15px;line-height:1;color:' + (hot ? 'rgba(255,255,255,0.85)' : '#6e6e73') + ';transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (on ? '180deg' : '0deg') + ');'
+      });
+    });
+    const xpVals = {
+      xpTitle: xd.title, xpNote: xd.note || '', xpFoot: xd.foot || '',
+      xpHidden: xpOpen ? 'false' : 'true', xpHead, xpRows, xpFilters,
+      xpHeadRow: xpCols + 'position:sticky;top:0;z-index:1;background:#ffffff;padding-bottom:8px;',
+      xpRow: xpCols + 'min-height:44px;border-top:1px solid #f2f2f5;',
+      xpPanel: 'flex:none;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;max-height:' + (xpOpen ? '460px' : '0px') + ';opacity:' + (xpOpen ? '1' : '0') + ';transform:translateY(' + (xpOpen ? '0' : '-8px') + ');margin-top:' + (xpOpen ? '0' : '-14px') + ';visibility:' + (xpOpen ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,transform 420ms cubic-bezier(.22,.8,.24,1),margin-top 420ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (xpOpen ? '0s' : '420ms') + ';'
+    };
+    return { ...this.kpUi(), ...this.kpFormUi(),
+      searchOn: String(!!st.search), searchLabel: st.search ? 'Clear search "Amoxicillin"' : 'Search SKU, batch, supplier or reference', toggleSearch: () => this.setState({ search: !st.search }),
+      requestNew: () => this.kpForm('Request supplier return', [['Delivery and lot', 'DO-SF-30411 · Paracetamol 500 mg · lot PCM-2611'], ['Quantity to return', '40 tablet (on hand 120)'], ['Reason', 'Damaged packs'], ['Supplier RMA reference (optional)', 'RMA-SF-0091']], 'Send for approval', () => { this.setState({ added: true, f: 'open' }); this.kpToast('SR-0025 sent for approval to a Finance Manager or Director'); }, 'You cannot approve your own request.'),
+      dispatchLabel: st.sent ? 'Dispatched' : 'Dispatch to supplier',
+      dispatch: () => st.sent ? this.kpToast('SR-0021 was already dispatched') : this.kpAsk('Dispatch SR-0021? 96 capsule leave the Cheras store room. This cannot be undone.', 'Dispatch', () => { this.setState({ sent: true }); this.kpToast('SR-0021 dispatched; one "Supplier return" movement recorded', 'Reports.dc.html', 'Stock movement'); }),
+      ...xpVals,
+      accent, filters, list,
+      strip: xpWrap([stripItem('1', 'ready to dispatch', true), stripItem('3', 'waiting for approval'), stripItem('2', 'credit note to record'), stripItem('11', 'returns this year')]),
+      facts: [
+        { k: 'Supplier', v: 'Medipharm Supplies' }, { k: 'Delivery', v: 'DO-MP-77410 · 3 Nov' },
+        { k: 'Lot', v: 'AM-2207 · exp 03/2027' }, { k: 'Location', v: 'Cheras store room' },
+        { k: 'Quantity', v: '96 capsule' }, { k: 'Most allowed', v: '96 (lot and on hand)' },
+        { k: 'Reason', v: 'Damaged on arrival' }, { k: 'Supplier RMA', v: 'RMA-4471' }
+      ],
+      steps: [
+        { n: '1', k: 'Requested', who: 'Siti (CA Supervisor) · 14 Nov', av: av('violet'), state: 'Done', chip: chip('green') },
+        { n: '2', k: 'Approved', who: 'Farid (Finance Manager) · 15 Nov', av: av('teal'), state: 'Done', chip: chip('green') },
+        { n: '3', k: 'Dispatch', who: 'CA Supervisor · you', av: av('red'), state: 'Now', chip: chip('amber') },
+        { n: '4', k: 'Credit note reference', who: 'Finance Manager or Director', av: av('grey'), state: 'Later', chip: chip('grey') }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

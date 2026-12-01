@@ -1,0 +1,942 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>KPOne Clean Look Demo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* The pages themselves are the KPOne clean-look design files; this page only signs people in, runs them, and saves what they do. */
+:root{--bg:#f5f5f7;--fg:#1d1d1f;--muted:#6e6e73;--card:#ffffff;--accent:#007aff;--line:rgba(0,0,0,0.08);color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#f5f5f7;--fg:#1d1d1f;--muted:#6e6e73;--card:#ffffff;--accent:#007aff;--line:rgba(0,0,0,0.08)}}
+:root[data-theme="dark"]{--bg:#f5f5f7;--fg:#1d1d1f;--muted:#6e6e73;--card:#ffffff;--accent:#007aff;--line:rgba(0,0,0,0.08)}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",sans-serif}
+#kp-root{min-height:100%}
+.kpd-login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px max(16px,env(safe-area-inset-right,0px)) 32px max(16px,env(safe-area-inset-left,0px));box-sizing:border-box}
+.kpd-box{width:min(1040px,100%);display:flex;flex-direction:column;gap:18px}
+.kpd-box h1{margin:0;font-size:32px;font-weight:600;letter-spacing:-0.02em}
+.kpd-box p{margin:0;color:var(--muted)}
+.kpd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.kpd-user{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 2px 8px rgba(0,0,0,0.03);padding:14px 16px;display:flex;align-items:center;gap:12px}
+.kpd-user:hover,.kpd-user:focus-visible{box-shadow:0 0 0 2px var(--accent)}
+.kpd-av{flex:none;width:38px;height:38px;border-radius:50%;background:#e5e5ea;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;color:#1d1d1f}
+.kpd-user b{display:block;font-size:14.5px}.kpd-user span span{font-size:12.5px;color:var(--muted)}
+.kpd-h2{margin:6px 0 0;font-size:15px;font-weight:600}
+.kpd-chip{position:fixed;right:calc(14px + env(safe-area-inset-right,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:9000;display:flex;align-items:center;gap:8px;background:rgba(29,29,31,0.88);color:#fff;border-radius:980px;padding:6px 6px 6px 14px;font-size:12.5px;box-shadow:0 8px 24px rgba(0,0,0,0.2);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.kpd-chip button{border:0;border-radius:980px;background:rgba(255,255,255,0.16);color:#fff;font:inherit;font-weight:600;padding:5px 12px;cursor:pointer}
+.kpd-chip button:hover{background:rgba(255,255,255,0.26)}
+.kpd-save{opacity:.75}
+.kpd-ask{position:fixed;top:0;right:0;bottom:0;z-index:8990;width:min(420px,100%);box-sizing:border-box;background:#ffffff;color:#1d1d1f;box-shadow:-18px 0 50px rgba(0,0,0,0.14),0 0 0 1px rgba(0,0,0,0.06);display:flex;flex-direction:column;font:14px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Segoe UI",sans-serif}
+.kpd-ask header{padding:18px 20px 14px;border-bottom:1px solid rgba(0,0,0,0.08);display:flex;flex-direction:column;gap:6px}
+.kpd-ask h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em;flex:1}
+.kpd-ask p{margin:0;color:#6e6e73;font-size:13px}
+.kpd-ask .body{flex:1;min-height:0;overflow-y:auto;padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.kpd-ask .seg{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:rgba(0,0,0,0.06);border-radius:980px;padding:3px;margin-top:6px}
+.kpd-ask .seg button{border:0;border-radius:980px;min-height:36px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:transparent;color:#3a3a3c}
+.kpd-ask .seg button[aria-pressed="true"]{background:#ffffff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,0.12)}
+.kpd-ask .btn{border:0;border-radius:980px;min-height:44px;padding:0 18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;background:rgba(0,0,0,0.07);color:#1d1d1f}
+.kpd-ask .btn.pri{background:#007aff;color:#ffffff}
+.kpd-ask .ex{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;padding:10px 12px;border-radius:14px;background:#f5f5f7;font-size:13.5px}
+.kpd-ask .ex:hover,.kpd-ask .ex:focus-visible{box-shadow:0 0 0 2px #007aff}
+.kpd-ask textarea{box-sizing:border-box;width:100%;min-height:76px;border:0;border-radius:14px;background:#f5f5f7;padding:12px 14px;font:inherit;color:#1d1d1f;resize:vertical}
+.kpd-ask textarea:focus{outline:2px solid #007aff}
+.kpd-ask .card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 2px 8px rgba(0,0,0,0.03),0 0 0 1px rgba(0,0,0,0.05);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
+.kpd-ask .tag{align-self:flex-start;font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe}
+.kpd-ask ol{margin:0;padding-left:18px;color:#3a3a3c;font-size:13px}
+.kpd-ask .x{border:0;background:transparent;width:36px;height:36px;border-radius:10px;cursor:pointer;font-size:18px;color:#6e6e73}
+.kpd-msg{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:9001;background:#1d1d1f;color:#fff;border-radius:12px;padding:10px 16px;font-size:13px}
+</style>
+
+<div id="kp-root"><div class="kpd-login"><div class="kpd-box"><h1>KPOne</h1><p>Loading the clean look…</p></div></div></div>
+
+<script>
+(function(){
+"use strict";
+// ---------- demo accounts (fictional, .test) mapped to the clean look's role keys ----------
+const ACCOUNTS = [
+ ["director","Dr. Director","Director","Whole organisation"],
+ ["resident_doctor","Dr. Farah N.","Resident Doctor","Cheras"],
+ ["locum","Dr. Lee K.","Locum doctor","Cheras"],
+ ["ca","Aina R.","CA","Cheras"],
+ ["ma","Hafiz","Medical Assistant","Cheras"],
+ ["ca_supervisor","Siti","CA Supervisor","Cheras"],
+ ["branch_manager","Haslina","Branch Manager","Cheras"],
+ ["store_admin","Rizal","Store Admin","Central store (HQ)"],
+ ["panel_officer","Priya","Panel Officer","Whole organisation"],
+ ["finance_officer","Mei Lin","Finance Manager","Whole organisation"],
+ ["account_executive","Farid H.","Account Executive","Whole organisation"],
+ ["account_assistant","Haslinda O.","Account Assistant","Whole organisation"],
+ ["hr_manager","Nora K.","HR Manager","Whole organisation"],
+ ["administrator","Rosli A.","Administrator","Whole organisation"],
+ ["technical_admin","Ken T.","Technical Admin","Whole organisation"],
+ ["business_development","Arif Z.","Business Development","Whole organisation"],
+ ["marketing","Joanne L.","Marketing","Whole organisation"],
+ ["queue_display","Cheras TV","Waiting-room TV","Cheras"]
+];
+const HOME = {queue_display:"WaitingRoomTv", director:"Modern", account_executive:"FinanceTasks"};
+// ---------- who may open what: taken from KPOne's own permission list (PermissionCatalogue), not from the design files ----------
+const ACCESS = {"boards":{"director":["AccessControl","Admin","AgentDailySummary","AgentOffice","ApprovalLimits","Billing","CareersPublic","CheckoutSettings","ClaimMessageTemplate","ClaimPack","ClinicianCredentials","ConsultationSettings","CorrectPanelPayment","CreateClaim","DispensarySettings","EmergencyAlert","FamilyBill","HR","InvPoApprove","InvoiceView","LabourCost","McTemplates","Me","MedicineCatalogue","MedicineDetails","Modern","MyCredentials","MyQueue","Panel","PanelPriceChanges","PanelResponsibility","PasswordPages","Patient","PatientBilling","PatientCreate","PatientEdit","PaymentMethods","Payslip","PharmacyCase","PilotReadiness","PreviousConsultation","PriceCheck","Pricing","ProfileSettings","PublicQrForm","PublicQrStatus","QrLinks","QueueDisplaySettings","QuickAnswers","RegisterVisit","Registration","RegistrationSettings","Reports","ServiceCatalogue","Settings","SignIn","SkuEdit","StatusGuide","Stock","Suppliers","TriageGuideline","VisitDetails","VisitEdit","WaitingRoomTv","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteReleases","WebsiteServices"],"resident_doctor":["Admin","AttendanceLetter","CareersPublic","Consultation","DrugLabel","EmergencyAlert","HR","InvoiceView","MC","Me","MyCredentials","MyQueue","PasswordPages","Patient","Payslip","Pharmacy","PharmacyCase","PharmacyCompleted","PreviousConsultation","ProfileSettings","PublicQrForm","PublicQrStatus","ReferralLetter","Registration","Settings","SignIn","StatusGuide","VisitDetails"],"locum":["CareersPublic","HR","Me","PasswordPages","ProfileSettings","PublicQrForm","PublicQrStatus","SignIn","StatusGuide"],"ca":["Admin","AttendanceLetter","Billing","CareersPublic","DrugLabel","EmergencyAlert","FamilyBill","HR","InvBranchRequest","InvPurchaseRequest","InvReceiveTransfer","InvReportDiff","InvoiceView","MC","Me","MyCredentials","MyQueue","Panel","PanelResponsibility","PasswordPages","Patient","PatientBilling","PatientCreate","PatientEdit","Payslip","Pharmacy","PharmacyCase","PharmacyCompleted","PilotReadiness","ProfileSettings","PublicQrForm","PublicQrStatus","RegisterVisit","Registration","Settings","SignIn","SkuEdit","StatusGuide","Stock","Triage","VisitDetails","VisitEdit"],"ma":["Admin","AttendanceLetter","Billing","CareersPublic","DrugLabel","EmergencyAlert","FamilyBill","HR","InvBranchRequest","InvPurchaseRequest","InvReceiveTransfer","InvReportDiff","InvoiceView","MC","Me","MyCredentials","MyQueue","Panel","PanelResponsibility","PasswordPages","Patient","PatientBilling","PatientCreate","PatientEdit","Payslip","Pharmacy","PharmacyCase","PharmacyCompleted","PilotReadiness","ProfileSettings","PublicQrForm","PublicQrStatus","RegisterVisit","Registration","Settings","SignIn","SkuEdit","StatusGuide","Stock","Triage","VisitDetails","VisitEdit"],"ca_supervisor":["Admin","AgentDailySummary","AttendanceLetter","Billing","CareersPublic","DispensarySettings","DrugLabel","EmergencyAlert","FamilyBill","HR","InvBranchRequest","InvCreatePO","InvDispatch","InvPurchaseRequest","InvReceive","InvReceiveTransfer","InvReportDiff","InvRfq","InvSupplierBill","InvoiceView","MC","Me","MedicineCatalogue","MyCredentials","MyQueue","OpeningImport","Panel","PanelResponsibility","PasswordPages","Patient","PatientBilling","PatientCreate","PatientEdit","Payslip","Pharmacy","PharmacyCase","PharmacyCompleted","PilotReadiness","PriceCheck","Pricing","ProfileSettings","PublicQrForm","PublicQrStatus","QrLinks","QueueDisplaySettings","RegisterVisit","Registration","ServiceCatalogue","Settings","SignIn","SkuEdit","StatusGuide","Stock","Triage","VisitDetails","VisitEdit","WaitingRoomTv"],"branch_manager":["Admin","Billing","CareersPublic","EmergencyAlert","FamilyBill","HR","InvoiceView","Me","MyCredentials","MyQueue","PasswordPages","PatientBilling","Payslip","PilotReadiness","ProfileSettings","PublicQrForm","PublicQrStatus","Registration","Reports","Settings","SignIn","SkuEdit","StatusGuide","Stock","VisitDetails"],"store_admin":["Admin","CareersPublic","HR","InvCreatePO","InvDispatch","InvPurchaseRequest","InvReceive","InvReportDiff","InvRfq","Me","MyCredentials","PasswordPages","Payslip","PilotReadiness","ProfileSettings","PublicQrForm","PublicQrStatus","Settings","SignIn","SkuEdit","StatusGuide","Stock"],"panel_officer":["Admin","Billing","CareersPublic","CheckoutSettings","ClaimMessageTemplate","ClaimPack","ConsultationSettings","CreateClaim","FamilyBill","HR","McTemplates","Me","MedicineDetails","MyCredentials","Panel","PanelPriceChanges","PanelResponsibility","PasswordPages","PatientBilling","Payslip","ProfileSettings","PublicQrForm","PublicQrStatus","RegistrationSettings","Reports","Settings","SignIn","StatusGuide","Suppliers"],"finance_officer":["Admin","AgentDailySummary","Billing","CareersPublic","CheckoutSettings","ClaimMessageTemplate","ClaimPack","ConsultationSettings","CorrectPanelPayment","CreateClaim","FamilyBill","HR","InvCreatePO","InvPoApprove","InvRfq","InvSupplierBill","LabourCost","McTemplates","Me","MedicineDetails","MyCredentials","Panel","PanelPriceChanges","PanelResponsibility","PasswordPages","PatientBilling","PaymentMethods","Payslip","PilotReadiness","PriceCheck","Pricing","ProfileSettings","PublicQrForm","PublicQrStatus","RegistrationSettings","Reports","Settings","SignIn","SkuEdit","StatusGuide","Stock","Suppliers"],"account_assistant":["Admin","CareersPublic","HR","InvSupplierBill","Me","MyCredentials","PasswordPages","Payslip","PilotReadiness","ProfileSettings","PublicQrForm","PublicQrStatus","Reports","Settings","SignIn","SkuEdit","StatusGuide","Stock"],"hr_manager":["AccessControl","Admin","CareersPublic","HR","LabourCost","Me","MyCredentials","PasswordPages","Payslip","ProfileSettings","PublicQrForm","PublicQrStatus","Settings","SignIn","StatusGuide","TriageGuideline","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteServices"],"administrator":["Admin","AgentDailySummary","AgentOffice","CareersPublic","CheckoutSettings","ClaimMessageTemplate","ConsultationSettings","HR","McTemplates","Me","MedicineCatalogue","MedicineDetails","MyCredentials","PasswordPages","PaymentMethods","Payslip","PilotReadiness","PriceCheck","Pricing","ProfileSettings","PublicQrForm","PublicQrStatus","QrLinks","QueueDisplaySettings","RegistrationSettings","Reports","ServiceCatalogue","Settings","SignIn","SkuEdit","StatusGuide","Stock","Suppliers","WaitingRoomTv","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteReleases","WebsiteServices"],"technical_admin":["AccessControl","Admin","AgentOffice","CareersPublic","HR","Me","MyCredentials","PasswordPages","Payslip","ProfileSettings","PublicQrForm","PublicQrStatus","Settings","SignIn","StatusGuide"],"business_development":["Admin","CareersPublic","HR","Me","MyCredentials","PasswordPages","Payslip","ProfileSettings","PublicQrForm","PublicQrStatus","Settings","SignIn","StatusGuide"],"marketing":["Admin","CareersPublic","HR","Me","MyCredentials","PasswordPages","Payslip","ProfileSettings","PublicQrForm","PublicQrStatus","Settings","SignIn","StatusGuide","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteReleases","WebsiteServices"],"queue_display":["WaitingRoomTv"]},"redirect":{"AllAgents":"Admin","Approvals":"Admin","AuditLog":"Admin","Branches":"Admin","Compliance":"Admin","FollowUp":"Admin","PatientMerge":"Admin","Staff":"Admin","Appraisals":"HR","Attendance":"HR","Credentials":"HR","Discipline":"HR","HrDashboard":"HR","HrMessages":"HR","Incidents":"HR","JobApplications":"HR","Leave":"HR","Letters":"HR","LocumPay":"HR","Memos":"HR","OpenShifts":"HR","Payroll":"HR","Sops":"HR","StaffClaims":"HR","StaffFiles":"HR","BatchHolds":"Stock","ControlledRegister":"Stock","PurchaseOrders":"Stock","Recalls":"Stock","Receiving":"Stock","ReorderSuggestions":"Stock","StockCount":"Stock","StockHealth":"Stock","StockOtherBranches":"Stock","SupplierInvoices":"Stock","SupplierPriceList":"Stock","SupplierReturns":"Stock","Transfers":"Stock","TreatmentUsage":"Stock","WriteOff":"Stock","InventoryFlow":"Stock","InvLanes":"Stock","InvTimeline":"Stock","InvMyWork":"Stock","BillingDetail":"Reports","DailySummaryOld":"Reports","PanelInvoices":"Reports","PanelSummary":"Reports","StockMovement":"Reports","StockValue":"Reports","TransactionDetail":"Reports","HqView":"Reports","BillsToCollect":"Billing","CashClosing":"Billing","ManagePayments":"Billing","TerminalCheck":"Billing","VisitHistory":"Billing","BillingMap":"Billing","ClaimsFollowUp":"Panel","PanelClaims":"Panel","PanelPayments":"Panel","PatientDirectory":"Registration","QrCheckins":"Registration","WfRegisterVisit":"Registration","QueueBoard":"MyQueue","WfQueueBoard":"MyQueue","DoctorChecks":"Pharmacy","ReturnsToCheck":"Pharmacy","TreatmentRoom":"Triage","FinanceHome":"HOME","Insights":"HOME","JourneyMap":"HOME","DirectorHome":"HOME","DirectorOverview":"HOME","HomeAA":"HOME","HomeAdm":"HOME","HomeBM":"HOME","HomeCA":"HOME","HomeDoctor":"HOME","HomeFin":"HOME","HomeHR":"HOME","HomeMA":"HOME","HomeOffice":"HOME","HomePanel":"HOME","HomeStore":"HOME","HomeSup":"HOME","Sidebar":"HOME"},"public":["CareersPublic","PasswordPages","PublicQrForm","PublicQrStatus","SignIn"],"proposal":["EmergencyAlert","FamilyBill","FollowUp","HqView","InvRfq","StatusGuide","TreatmentRoom"]};
+const ME_KEY = {"director":"dir","resident_doctor":"doctor","locum":"admin","ca":"ca","ma":"ma","ca_supervisor":"sup","branch_manager":"bm","finance_officer":"fin","account_assistant":"aa","panel_officer":"panel","store_admin":"store","hr_manager":"hr","administrator":"adm","technical_admin":"admin","marketing":"admin","business_development":"admin"};
+const OFFICE = {"technical_admin":{"greet":"Good morning, Ken","roleLine":"Technical Admin · All branches","links":[["Admin","Admin.dc.html"],["My attendance","HR.dc.html"]],"side":[["Staff and access","accounts, roles, branches","Open","AccessControl.dc.html","","#007aff"]]},"marketing":{"greet":"Good morning, Joanne","roleLine":"Marketing · All branches","links":[["Website drafts","WebsiteDoctors.dc.html"],["My attendance","HR.dc.html"]],"tiles":[["Patients today","141","all branches","#34c759",true,"",""],["Memos to read","1","from HR","#007aff",true,"HR.dc.html",""],["SOP to acknowledge","1","open it, then acknowledge","#ff9f0a",true,"HR.dc.html","warn"]],"side":[["Website drafts","doctors, services, promotions","Open","WebsiteDoctors.dc.html","","#007aff"]]},"business_development":{"greet":"Good morning, Arif","roleLine":"Business Development · All branches","links":[["My attendance","HR.dc.html"]],"tiles":[["Patients today","141","all branches","#34c759",true,"",""],["Memos to read","1","from HR","#007aff",true,"HR.dc.html",""],["SOP to acknowledge","1","open it, then acknowledge","#ff9f0a",true,"HR.dc.html","warn"]],"side":[["My HR","leave, claims, payslip","Open","HR.dc.html","","#007aff"]]},"locum":{"greet":"Good morning, Dr. Lee","roleLine":"Locum doctor · Cheras","links":[["My shifts","HR.dc.html"]],"tilesNote":"Your own shifts only","tiles":[["Shifts this week","2","Cheras","#34c759",true,"HR.dc.html",""],["Open shifts to ask for","2","at Cheras","#007aff",true,"HR.dc.html",""],["Locum statement","1","last month","#007aff",false,"HR.dc.html",""]],"ringTitle":"Seen today","ringNoun":"seen","ringAll":"Nothing new. You are up to date.","nxTitle":"Open shifts","nxNote":"Shifts you can ask for","next":[["shift1","SH",["#e8f0fe","#1a4fa0"],"Open shift · Sat 28 Nov, 09:00–14:00","Cheras · consultation","Open","mute","Open","HR.dc.html"],["shift2","SH",["#e8f0fe","#1a4fa0"],"Open shift · Sun 29 Nov, 09:00–14:00","Cheras · consultation","Open","mute","Open","HR.dc.html"]],"side":[["Locum pay","your statements","Open","HR.dc.html","","#007aff"]],"week":[["MON","23","09:00–18:00",9,true],["TUE","24","Off",0,false],["WED","25","Off",0,false],["THU","26","Off",0,false],["FRI","27","Off",0,false],["SAT","28","09:00–14:00",5,false],["SUN","29","Off",0,false]]}};
+// every role's real permissions, straight from PermissionCatalogue::roles() on main
+const PERM_NAMES = ["access.manage.organisation","access.view.organisation","ai_agents.manage.organisation","ai_agents.view.organisation","ai_assistant.use.organisation","ai_connector.use.organisation","ai_daily_summary.view.branch","ai_proposals.view.branch","allergies.record_otc.branch","allergies.review.own","allergies.update.own","allergies.view.own","attendance_documents.issue.own","attendance_documents.print.branch","attendance_documents.print.own","attendance_documents.view.branch","attendance_documents.view.own","audit.view.organisation","billing.adjustments.add.branch","billing.adjustments.override_limit.branch","billing.adjustments.reverse.branch","billing.approval_limits.manage.organisation","billing.bill_to.manage.branch","billing.bill_to.view.branch","billing.build.branch","billing.finalize.branch","billing.lines.view.branch","billing.notes.add.branch","billing.notes.retract.branch","billing.notes.view.branch","billing.print.branch","billing.summary.branch","billing.view.branch","branch_context.switch.branch","branch_context.switch.organisation","branches.manage.organisation","branches.view.branch","branches.view.organisation","business_details.manage.organisation","catalogue.settings.manage.organisation","clinical_services.manage.organisation","clinician_credentials.manage.organisation","compliance.audits.perform.branch","compliance.checklists.manage.organisation","compliance.fridge.manage.organisation","compliance.fridge.record.branch","compliance.fridge.review.branch","compliance.licences.manage.organisation","consultations.complete.own","consultations.hold.own","consultations.reopen.own","consultations.view_readonly.organisation","coverage.approve.branch","coverage.propose.branch","dashboard.view.own","dispensary.acknowledge_partial.own","dispensary.complete.branch","dispensary.doctor_check.override.branch","dispensary.doctor_check.own","dispensary.labels.print.branch","dispensary.otc.create.branch","dispensary.return_to_doctor.branch","dispensary.settings.manage.branch","dispensary.start.branch","dispensary.update.branch","dispensary.view.branch","dispensary.view_readonly.branch","dispensary.view_readonly.organisation","encounters.history.view.organisation","encounters.start.own","encounters.update.own","encounters.view.own","finance.work.view.branch","hr.applications.manage.organisation","hr.appraisal.manage.organisation","hr.appraisal.view.own","hr.attendance.clock.own","hr.attendance.location.manage.organisation","hr.attendance.review.organisation","hr.claims.approve.organisation","hr.claims.manage.organisation","hr.claims.pay.organisation","hr.claims.submit.own","hr.credentials.manage.organisation","hr.credentials.view.own","hr.discipline.manage.organisation","hr.documents.view.organisation","hr.incidents.manage.organisation","hr.incidents.report.own","hr.labour_cost.view.organisation","hr.leave.approve.organisation","hr.leave.evidence.view.organisation","hr.leave.manage.organisation","hr.leave.request.own","hr.letters.issue.organisation","hr.locum_pay.finance.organisation","hr.locum_pay.manage.organisation","hr.locum_pay.view.own","hr.memos.publish.organisation","hr.memos.read.own","hr.messages.manage.organisation","hr.messages.receive.own","hr.open_shifts.manage.organisation","hr.open_shifts.request.own","hr.overtime.approve.organisation","hr.payroll.approve.organisation","hr.payroll.export.organisation","hr.payroll.prepare.organisation","hr.payslips.view.own","hr.records.manage.organisation","hr.records.view.organisation","hr.records.view.own","hr.roster.approve.organisation","hr.roster.manage.organisation","hr.roster.view.own","hr.sops.acknowledge.own","hr.sops.manage.organisation","insights.overview.view.organisation","insights.view.organisation","inventory.adjust.branch","inventory.batch_holds.place.branch","inventory.batch_holds.release.branch","inventory.controlled_register.check.branch","inventory.controlled_register.view.branch","inventory.cost.view.organisation","inventory.medicine_sales.view.organisation","inventory.opening.verify.branch","inventory.opening_balance.branch","inventory.pack_conversions.verify.organisation","inventory.purchase_orders.approve.organisation","inventory.purchase_orders.create.organisation","inventory.purchase_requests.create.branch","inventory.recalls.lift.organisation","inventory.recalls.manage.organisation","inventory.receiving.branch","inventory.receiving.exceptions.approve.branch","inventory.references.manage.organisation","inventory.reorder.manage.branch","inventory.stock_requests.approve.branch","inventory.stock_requests.create.branch","inventory.stock_reviews.manage.branch","inventory.stocktake.branch","inventory.supplier_invoices.approve.branch","inventory.supplier_invoices.record.branch","inventory.supplier_returns.approve.branch","inventory.supplier_returns.request.branch","inventory.suppliers.manage.organisation","inventory.transfer.branch","inventory.transfer.organisation","inventory.transfers.dispatch.branch","inventory.transfers.receive.branch","inventory.usage.record.branch","inventory.valuation.view.organisation","inventory.variances.approve.branch","inventory.view.branch","inventory.warehouse.organisation","invoices.void.branch","medical_certificates.issue.own","medical_certificates.print.branch","medical_certificates.view.branch","medical_certificates.view.own","medicines.manage.organisation","outstanding.approve.branch","outstanding.request.branch","outstanding.view.branch","panel.claim_payments.reverse.branch","panel.claims.adjustments.confirm.branch","panel.claims.adjustments.request.branch","panel.claims.clinical_filters.branch","panel.claims.manage.branch","panel.claims.patient_identity.view.branch","panel.invoices.export.branch","panel.prices.approve.organisation","panel.prices.propose.organisation","panel.remittances.record.branch","panel.work.view.branch","panels.manage.organisation","patients.create.organisation","patients.history.view.organisation","patients.identifiers.manage.organisation","patients.merge.approve.organisation","patients.merge.propose.organisation","patients.search.organisation","patients.update.organisation","patients.view.organisation","payment_methods.manage.organisation","payments.add.branch","payments.cash_closing.approve.branch","payments.cash_closing.start_date.manage.branch","payments.cash_closing.view.branch","payments.reconcile.branch","payments.refunds.approve.branch","payments.refunds.record.branch","payments.reverse.branch","prices.publish.organisation","pricing.references.manage.organisation","problems.update.own","problems.view.own","profile.view.own","public_checkin_links.manage.branch","public_checkin_links.manage.organisation","public_intakes.review.branch","queue.call.branch","queue.call.own","queue.call_hold.clear.branch","queue.call_hold.override.own","queue.call_hold.set.branch","queue.display.branch","queue.enter.branch","queue.room.select.own","queue.treatment_call.branch","queue.treatment_progress.set.branch","queue.treatment_progress.set.own","queue.view.branch","queue.view.own","queue_display.manage.branch","queue_display.manage.organisation","referrals.issue.own","referrals.print.own","referrals.view.own","reports.daily_summary.export.branch","reports.daily_summary.view.branch","reports.panel_summary.export.branch","reports.panel_summary.view.branch","reports.patient_billing.export.branch","reports.patient_billing.view.branch","reports.payments.export.organisation","reports.sales.export.organisation","reports.stock_movement.export.branch","reports.stock_movement.view.branch","reports.transactions.export.branch","reports.transactions.view.branch","sales_targets.manage.organisation","sales_targets.view.own","services.confirm.own","staff.manage.organisation","staff.view.branch","staff.view.organisation","staff.view.own","system_events.view.organisation","treatment_plans.create.own","treatment_plans.send_to_dispensary.own","treatment_plans.update.own","treatment_plans.view.own","treatment_room.record.branch","treatment_room.view.branch","triage.guideline.manage.organisation","visits.cancel.branch","visits.complete.branch","visits.create.branch","visits.history.view.branch","visits.triage.record.branch","visits.update.branch","visits.view.branch","website.assets.manage.organisation","website.careers.manage.organisation","website.content.manage.organisation","website.content.view.organisation","website.doctor_profiles.manage.organisation","website.releases.approve.organisation","website.releases.prepare.organisation"];
+const PERM_OF = {"director":[0,1,2,3,4,5,6,7,17,18,19,20,21,22,23,26,27,28,29,31,34,35,37,38,39,40,41,42,43,44,45,46,47,51,52,54,62,67,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,98,99,100,101,102,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,120,121,122,123,124,125,126,128,129,132,133,135,136,140,142,144,146,152,153,154,161,162,164,165,166,167,168,169,170,171,172,175,176,177,178,179,180,181,182,183,184,185,187,188,190,191,195,198,200,201,202,208,213,216,220,221,222,223,224,225,226,227,228,229,230,231,232,235,237,238,239,246,247,249,250,252,253,254,255,256,257,258,259,260],"resident_doctor":[9,10,11,12,14,16,33,36,48,49,50,54,55,58,66,68,69,70,71,75,76,82,84,88,93,99,101,108,111,114,115,118,157,158,160,182,184,196,197,198,203,205,209,212,214,217,218,219,233,234,236,238,240,241,242,243,250,253],"ca":[8,13,15,18,22,23,24,25,27,29,30,32,33,36,45,52,53,54,56,59,60,61,63,64,65,75,76,82,84,88,93,99,101,108,111,114,115,118,131,139,147,150,151,154,158,159,163,164,177,181,182,183,184,186,190,198,201,204,206,208,211,213,236,238,245,247,248,249,250,251,252,253],"ca_supervisor":[6,7,8,13,15,18,19,20,22,23,24,25,27,28,29,30,32,33,36,40,42,45,46,52,53,54,56,57,59,60,61,62,63,64,65,75,76,82,84,88,93,99,101,108,111,114,115,118,119,120,122,123,126,127,128,130,131,134,135,136,137,138,139,140,141,143,145,147,148,149,150,151,153,154,155,158,159,161,162,163,164,177,178,179,180,181,182,183,184,186,187,190,192,194,195,198,199,201,202,204,206,208,210,211,213,215,236,238,244,245,247,248,249,250,251,252,253],"panel_officer":[17,23,26,31,34,37,39,52,53,54,75,76,82,84,88,93,99,101,108,111,114,115,118,166,167,168,169,170,171,173,174,175,176,198,222,223,237,238],"finance_officer":[6,7,17,18,19,20,22,23,26,27,28,29,31,34,37,39,52,53,54,72,75,76,81,82,84,88,89,93,95,99,101,108,111,114,115,117,118,120,121,122,123,124,125,126,129,130,132,135,140,142,143,144,146,153,154,156,162,163,164,165,166,167,168,169,170,171,172,174,176,185,186,187,188,190,191,192,193,194,195,198,220,221,222,223,224,225,226,227,228,229,230,231,232,237,238],"administrator":[3,6,34,37,38,39,40,42,43,44,45,46,47,54,75,76,82,84,88,93,99,101,108,111,114,115,118,136,137,146,154,161,176,185,194,195,198,200,216,220,221,226,227,228,229,237,238,254,256,257,260],"branch_manager":[31,32,33,36,54,75,76,82,84,88,93,99,101,108,111,114,115,118,154,164,187,189,198,213,220,221,222,223,226,227,228,229,236,238,250,253],"account_assistant":[17,34,37,54,75,76,82,84,88,93,99,101,108,111,114,115,118,124,143,154,198,221,223,229,237,238],"store_admin":[34,37,54,75,76,82,84,88,93,99,101,108,111,114,115,118,124,130,131,134,138,140,141,148,149,154,155,198,236,238],"business_development":[34,37,54,75,76,82,84,88,93,99,101,108,111,114,115,118,198,237,238],"marketing":[34,37,54,75,76,82,84,88,93,99,101,108,111,114,115,118,198,237,238,254,256,257,260],"hr_manager":[1,17,34,37,47,54,73,74,75,76,78,79,80,82,83,84,85,86,87,88,89,90,91,92,93,94,96,98,99,100,101,102,104,106,107,108,109,110,111,113,114,115,116,118,198,235,237,238,246,254,255,257,258],"technical_admin":[0,1,3,17,34,35,37,54,75,76,82,84,88,93,99,101,108,111,114,115,118,198,235,237,238,239],"queue_display":[33,36,54,198,207,238],"locum":[33,97,103,114,198],"ma":[8,13,15,18,22,23,24,25,27,29,30,32,33,36,45,52,53,54,56,59,60,61,63,64,65,75,76,82,84,88,93,99,101,108,111,114,115,118,131,139,147,150,151,154,158,159,163,164,177,181,182,183,184,186,190,198,201,204,206,208,210,211,213,236,238,244,245,247,248,249,250,251,252,253]};
+// Finance work (owner, 27 Nov 2026): the Account Executive role and the Finance work page for the four finance roles and the Director
+ACCESS.boards.account_executive = ACCESS.boards.account_assistant.filter(b => b !== "Me").concat(["Reports", "FinanceTasks"]).filter((b, i, a) => a.indexOf(b) === i);
+["director", "finance_officer", "account_assistant", "panel_officer"].forEach(r => { if(ACCESS.boards[r].indexOf("FinanceTasks") < 0) ACCESS.boards[r].push("FinanceTasks"); });
+PERM_OF.account_executive = PERM_OF.account_assistant.concat(["reports.daily_summary.view.branch", "reports.daily_summary.export.branch", "reports.transactions.view.branch", "reports.patient_billing.view.branch", "reports.panel_summary.view.branch", "reports.stock_movement.view.branch", "inventory.valuation.view.organisation", "payments.cash_closing.view.branch", "panel.work.view.branch", "finance.work.view.branch"].map(n => PERM_NAMES.indexOf(n)).filter(i => i >= 0)).filter((x, i, a) => a.indexOf(x) === i);
+const has = (...names) => { const r = ACC ? ACC[0] : "", mine = PERM_OF[r] || [], extra = (typeof DEMO_GRANTS !== "undefined" && DEMO_GRANTS[r]) || []; return names.some(n => n.split("&").every(x => mine.indexOf(PERM_NAMES.indexOf(x)) >= 0 || extra.indexOf(x) >= 0)); };
+// buttons that change something need the same permission KPOne asks for. [page pattern, button label pattern, permissions (any one)]
+const ACTIONS = [
+  // Front desk (module 2)
+  [/^(Registration|RegisterVisit|PatientCreate|MyQueue|EmergencyAlert)$/, /^(Call in|Call next)/, ["queue.call.own", "queue.call.branch"]],
+  [/^(Registration|RegisterVisit|PatientCreate)$/, /^(Send to waiting|Register and send to triage|Not ready to call)/, ["queue.enter.branch"]],
+  [/^(Registration|RegisterVisit|PatientCreate)$/, /^(Accept ·|Reject$|Correct$|Review$|Reviewing$|Keep saved|Use new|.*Confirm$)/, ["public_intakes.review.branch"]],
+  [/^(Registration|RegisterVisit|PatientCreate)$/, /^Take payment/, ["payments.add.branch"]],
+  [/^(Registration|RegisterVisit|PatientCreate)$/, /^(Result received|Told the patient)/, ["visits.update.branch"]],
+  [/^(Registration|RegisterVisit|PatientCreate)$/, /\(doctor only\)/, ["encounters.update.own"]],
+  [/^(RegisterVisit)$/, /^(Create patient and register visit)/, ["patients.create.organisation"]],
+  [/^(PatientCreate)$/, /^Create patient/, ["patients.create.organisation"]],
+  [/^(PatientEdit)$/, /^Save changes/, ["patients.update.organisation"]],
+  [/^(VisitDetails|VisitEdit)$/, /^(Cancel visit|Confirm cancellation)/, ["visits.cancel.branch"]],
+  [/^(VisitEdit)$/, /^Save Visit/, ["visits.update.branch"]],
+  [/^(MyQueue|EmergencyAlert)$/, /^(My room today|Mark step done)/, ["queue.room.select.own", "queue.treatment_progress.set.own", "queue.treatment_progress.set.branch"]],
+  [/^(Triage)$/, /^(Record done|Enter result|Receive patient|Call to treatment room)/, ["visits.triage.record.branch", "treatment_room.record.branch"]],
+  // Consultation (module 3): only the attending doctor issues, replaces or voids a document; CA, MA and CA Supervisor open and print issued copies
+  [/^MC$/, /^(Issue MC|Replace|Void|Dates corrected|Details corrected|Entered in error|Patient request)/, ["medical_certificates.issue.own"]],
+  [/^AttendanceLetter$/, /^(Issue attendance confirmation|Replace|Void)/, ["attendance_documents.issue.own"]],
+  [/^ReferralLetter$/, /^(Replace|Void|Void referral)/, ["referrals.issue.own"]],
+  // Dispensary (module 4): CA, MA and CA Supervisor work a case; the Doctor and the Director only look. A return is checked by a CA Supervisor.
+  [/^(PharmacyCase|DrugLabel)$/, /^(\+ Add medicine|\+ Add service|Batch for|Keep it|Remove)/, ["dispensary.update.branch"]],
+  [/^(PharmacyCase|DrugLabel)$/, /^Complete dispensing/, ["dispensary.complete.branch"]],
+  [/^(PharmacyCase|DrugLabel)$/, /^Return to doctor/, ["dispensary.return_to_doctor.branch"]],
+  [/^(PharmacyCase|DrugLabel)$/, /^Panggil semula/, ["dispensary.view.branch"]],
+  [/^DrugLabel$/, /^Print current labels/, ["dispensary.labels.print.branch"]],
+  [/^(Pharmacy|PharmacyCompleted)$/, /^(Record a return|Record return)/, ["dispensary.update.branch"]],
+  [/^(Pharmacy|PharmacyCompleted)$/, /^(Dispose|Quarantine|Refuse)$/, ["inventory.variances.approve.branch&dispensary.view.branch"]],
+  [/^(Pharmacy|PharmacyCompleted)$/, /^Save check/, ["dispensary.doctor_check.own", "dispensary.doctor_check.override.branch", "inventory.variances.approve.branch&dispensary.view.branch"]],
+  [/^DispensarySettings$/, /^(Turn off|Turn on)/, ["dispensary.settings.manage.branch"]],
+  // Billing (module 5), from BillingPermissions. Branch Manager and Panel Officer only look; the Doctor has the Invoice view only.
+  [/^(Billing|PatientBilling|InvoiceView|FamilyBill)$/, /^(Take payment|Take RM|Collect$|\+ Add payment|Record payment|Open Billing to take payment)/, ["payments.add.branch"]],
+  [/^(Billing|PatientBilling|InvoiceView|FamilyBill)$/, /^(Add adjustment|Add discount)/, ["billing.adjustments.add.branch"]],
+  [/^(Billing|PatientBilling|InvoiceView|FamilyBill)$/, /^(Bill to$|Save Bill to|Change$)/, ["billing.bill_to.manage.branch"]],
+  [/^(Billing|PatientBilling|InvoiceView|FamilyBill)$/, /^(\+ )?Add note/, ["billing.notes.add.branch"]],
+  [/^(Billing|PatientBilling|InvoiceView|FamilyBill)$/, /^(Print invoice|Print receipt|Reprint)/, ["billing.print.branch"]],
+  [/^(Billing|PatientBilling|InvoiceView|FamilyBill)$/, /^(Panel or pay later|Propose for approval)/, ["coverage.propose.branch", "outstanding.request.branch"]],
+  [/^(Billing|PatientBilling|InvoiceView|FamilyBill)$/, /^Approve share/, ["coverage.approve.branch", "outstanding.approve.branch"]],
+  [/^(Billing)$/, /^(Count cash|Submit count|Record close|Record terminal close)/, ["payments.reconcile.branch"]],
+  [/^(FamilyBill)$/, /^(Remove from family bill|Remove$)/, ["billing.build.branch"]],
+  // row-detail actions on the Billing tabs: a second person approves; refunds and reversals have their own permissions
+  [/^Billing$/, /^(Approve$|Return for recount)/, ["payments.cash_closing.approve.branch"]],
+  [/^Billing$/, /^Approve refund/, ["payments.refunds.approve.branch"]],
+  [/^Billing$/, /^(Record refund|Reverse and refund)/, ["payments.refunds.record.branch"]],
+  [/^Billing$/, /^Reverse receipt/, ["payments.reverse.branch"]],
+  [/^Billing$/, /^Void invoice/, ["invoices.void.branch"]],
+  // Panel (module 6): the Panel Officer claims and records payments; Finance or the Director corrects a payment and approves price changes
+  [/^(Panel|PanelResponsibility|CreateClaim|ClaimPack|CorrectPanelPayment|PanelPriceChanges)$/, /^(Record payment|Use these in the split|Fill oldest first|Remove statement file)/, ["panel.remittances.record.branch"]],
+  [/^(Panel|PanelResponsibility|CreateClaim|ClaimPack|CorrectPanelPayment|PanelPriceChanges)$/, /^(Correct this payment|Reverse payment)/, ["panel.claim_payments.reverse.branch"]],
+  [/^(Panel|PanelResponsibility|CreateClaim|ClaimPack|CorrectPanelPayment|PanelPriceChanges)$/, /^(Create claim|New claim|Create claims for|Create panel claim|Record answer|Record decision|Print pack|Print claim pack|\+ Upload photo)/, ["panel.claims.manage.branch"]],
+  [/^PanelPriceChanges$/, /^(Send for approval|Withdraw)/, ["panel.prices.propose.organisation"]],
+  [/^PanelPriceChanges$/, /^(Approve|Reject)\b/, ["panel.prices.approve.organisation"]],
+  [/^PanelResponsibility$/, /^(Approve|Reject|Keep it)/, ["coverage.approve.branch"]],
+  [/^(CheckoutSettings|ClaimMessageTemplate)$/, /^(\+ Add panel|Save$|Archive|Reset to the saved message)/, ["panels.manage.organisation"]],
+  // Inventory (module 7): the Stock page shows to every stock role, but each button needs its own backend permission (fourth item: which tab)
+  [/^Stock$/, /^HQ$/, ["inventory.warehouse.organisation", "inventory.purchase_orders.approve.organisation"]],
+  [/^Stock$/, /^(Controlled register|Register of one medicine)/, ["inventory.controlled_register.view.branch"]],
+  [/^Stock$/, /^(New stock count|Count$|Start count|Count this stock|Recount|Enter count|Submit count|Write off|Write off stock|Write off expired stock)/, ["inventory.stocktake.branch"]],
+  [/^Stock$/, /^(New purchase request|New request)/, ["inventory.purchase_requests.create.branch"]],
+  [/^Stock$/, /^(Add to PO|Make PO|Create purchase order)/, ["inventory.purchase_orders.create.organisation"]],
+  [/^Stock$/, /^(Edit SKUs?|Withdraw|Stop using pack conversion)/, ["inventory.references.manage.organisation"]],
+  [/^Stock$/, /^(Set preferred supplier|Add row|Edit$)/, ["inventory.suppliers.manage.organisation"], /^(low|sprice)$/],
+  [/^Stock$/, /^(Request transfer|Send request|Request these)/, ["inventory.stock_requests.create.branch"]],
+  [/^Stock$/, /^(Receive|Confirm receipt|Record short)/, ["inventory.transfers.receive.branch"], /^transfer$/],
+  [/^Stock$/, /^(Receive|Receive delivery|Check in|Enter lots|Post receipt|\+ Split into another lot)/, ["inventory.receiving.branch"], /^(ordered|arrived|po|recv)$/],
+  [/^Stock$/, /^(Approve|Approve order|Approve \(Director\)|Return$)/, ["inventory.purchase_orders.approve.organisation"], /^po$/],
+  [/^Stock$/, /^(Place on hold|Place safety hold|Hold or release|Place holds)/, ["inventory.batch_holds.place.branch"], /^(arrived|counts|forms|diffs|returns|holds)$/],
+  [/^Stock$/, /^Release hold/, ["inventory.batch_holds.release.branch"]],
+  [/^Stock$/, /^Move to another location/, ["inventory.transfer.branch"]],
+  [/^Stock$/, /^(Supplier return|Return to supplier|Send for approval|Dispatch|Dispatch to supplier)/, ["inventory.supplier_returns.request.branch"], /^(expiry|sret|recalls)$/],
+  [/^Stock$/, /^Approve$/, ["inventory.supplier_returns.approve.branch"], /^sret$/],
+  [/^Stock$/, /^(Approve|Reject)$/, ["ai_proposals.view.branch"], /^hana$/],
+  [/^Stock$/, /^(Send$|Change quantity|Prepare and dispatch|Dispatch$)/, ["inventory.transfers.dispatch.branch"], /^(spare|requests|sent)$/],
+  [/^Stock$/, /^Resolve/, ["inventory.variances.approve.branch"], /^diffs$/],
+  [/^Stock$/, /^(Approve|Approve write-off|Return)$/, ["inventory.variances.approve.branch"], /^wo$/],
+  [/^Stock$/, /^(Record invoice|Paid in Bukku)/, ["inventory.supplier_invoices.record.branch"], /^sinv$/],
+  [/^Stock$/, /^(Accept|Reject)$/, ["inventory.supplier_invoices.approve.branch"], /^sinv$/],
+  [/^Stock$/, /^(Start recall|Place holds)/, ["inventory.recalls.manage.organisation"], /^recalls$/],
+  [/^Stock$/, /^Lift recall/, ["inventory.recalls.lift.organisation"]],
+  [/^Stock$/, /^(Record check|Add reason)/, ["inventory.controlled_register.check.branch"], /^(cdreg|cdledger)$/],
+  [/^Stock$/, /^Record and take out of stock/, ["inventory.usage.record.branch"]],
+  [/^Stock$/, /^Reverse$/, ["inventory.variances.approve.branch"], /^tusage$/],
+  [/^Stock$/, /^(Check|Refuse)$/, ["inventory.pack_conversions.verify.organisation"], /^packs$/],
+  [/^InvPurchaseRequest$/, /^(Save draft|Send request)/, ["inventory.purchase_requests.create.branch"]],
+  [/^InvCreatePO$/, /^(Save draft|Send for approval)/, ["inventory.purchase_orders.create.organisation"]],
+  [/^InvRfq$/, /^(Record RFQ|Turn chosen quote)/, ["inventory.purchase_orders.create.organisation"]],
+  [/^InvPoApprove$/, /^(Approve order|Return to preparer)/, ["inventory.purchase_orders.approve.organisation"]],
+  [/^InvReceive$/, /^Post receipt/, ["inventory.receiving.branch"]],
+  [/^InvSupplierBill$/, /^(Record bill|Mark paid in Bukku)/, ["inventory.supplier_invoices.record.branch"]],
+  [/^InvSupplierBill$/, /^Accept bill/, ["inventory.supplier_invoices.approve.branch"]],
+  [/^InvBranchRequest$/, /^Send request/, ["inventory.stock_requests.create.branch"]],
+  [/^InvDispatch$/, /^Dispatch transfer/, ["inventory.transfers.dispatch.branch"]],
+  [/^InvReceiveTransfer$/, /^Confirm receipt/, ["inventory.transfers.receive.branch"]],
+  [/^OpeningImport$/, /^(Check file|Choose the fixed file)/, ["inventory.opening_balance.branch"]],
+  [/^SkuEdit$/, /^(Item active|SKU active|Save)/, ["inventory.references.manage.organisation"]],
+  // Website drafts (module 11): nothing is public; who may edit depends on the kind of content
+  [/^WebsiteDoctors$/, /^(\+ New|Save draft|Archive|Restore)/, ["website.doctor_profiles.manage.organisation"]],
+  [/^WebsiteCareers$/, /^(\+ Add|Save draft|Archive|Restore|×|↑|↓)/, ["website.careers.manage.organisation"]],
+  [/^(WebsiteServices|WebsitePromotions|WebsiteFaqs|WebsiteLittleShield|WebsiteBranches)$/, /^(\+ Add|\+ Add contact block|Remove block|Save draft|Archive|Restore|×|↑|↓)/, ["website.content.manage.organisation"]],
+  [/^WebsiteMedia$/, /^(Upload private image|Hide)/, ["website.assets.manage.organisation"]],
+  [/^WebsiteReleases$/, /^(Prepare release|Prepare output plan)/, ["website.releases.prepare.organisation"]],
+  [/^WebsiteReleases$/, /^(Approve exact contents|Refuse|Withdraw)/, ["website.releases.approve.organisation"]],
+  // Settings and Admin (module 10)
+  [/^(Admin|AccessControl)$/, /^(Add staff|Create staff|Save changes|Activate|Deactivate|Add branch assignment|Edit dates|Add assignment)/, ["staff.manage.organisation"], /^(inbox|approve|decided|staff|assign)$/],
+  [/^(Admin|AccessControl)$/, /^Change roles/, ["access.manage.organisation"]],
+  [/^(Admin|AccessControl)$/, /^Edit in Business details/, ["business_details.manage.organisation", "branches.manage.organisation"]],
+  [/^(Admin|AccessControl)$/, /^Approve merge/, ["patients.merge.approve.organisation"]],
+  [/^(Admin|AccessControl)$/, /^(Propose merge|Propose unmerge|Withdraw)/, ["patients.merge.propose.organisation"], /^(merge|mergedone)$/],
+  [/^(Admin|AccessControl)$/, /^Reject/, ["patients.merge.approve.organisation"], /^merge$/],
+  [/^(Admin|AccessControl)$/, /^(Renew|Save licence)/, ["compliance.licences.manage.organisation"]],
+  [/^(Admin|AccessControl)$/, /^(Disable|Enable) /, ["ai_agents.manage.organisation"]],
+  [/^(Admin|AccessControl)$/, /^Disconnect/, ["ai_connector.use.organisation"]],
+  [/^Settings$/, /^(Change logo|Save)$/, ["business_details.manage.organisation"]],
+  [/^Pricing$/, /^Publish price/, ["prices.publish.organisation"]],
+  [/^Pricing$/, /^(\+ New price book|New charge)/, ["pricing.references.manage.organisation"]],
+  [/^ClinicianCredentials$/, /^Save credentials/, ["clinician_credentials.manage.organisation"]],
+  [/^(McTemplates|RegistrationSettings|ConsultationSettings|MedicineDetails|Suppliers)$/, /^(Save|Save diagnosis|Save changes|Rename|Add new|Add new seller|\+ Add contact|\+ Add more diagnosis|Remove)$/, ["catalogue.settings.manage.organisation"]],
+  [/^QueueDisplaySettings$/, /^(\+ Add room|\+ Upload poster|Remove|Save screen content)/, ["queue_display.manage.organisation", "queue_display.manage.branch"]],
+  [/^QrLinks$/, /^(Create branch link|Revoke link|Rotate link)/, ["public_checkin_links.manage.organisation", "public_checkin_links.manage.branch"]],
+  [/^TriageGuideline$/, /^(Enter a new version|Discard draft|Approve|Send)/, ["triage.guideline.manage.organisation"]],
+  [/^MedicineCatalogue$/, /^(Add medicine|Save medicine|\+ Add group|\+ Add name)/, ["medicines.manage.organisation"]],
+  [/^ServiceCatalogue$/, /^(Add service|Save service)/, ["clinical_services.manage.organisation"]],
+  [/^PaymentMethods$/, /^(\+ Add payment method|Save classification)/, ["payment_methods.manage.organisation"]],
+  [/^ApprovalLimits$/, /^(Save threshold|Clear limit)/, ["billing.approval_limits.manage.organisation"]],
+  // Reports (module 9): seeing a report and downloading it are separate permissions
+  [/^Reports$/, /^Download CSV/, ["reports.daily_summary.export.branch"], /^(daily|adaily)$/],
+  [/^Reports$/, /^Download CSV/, ["reports.transactions.export.branch"], /^tx$/],
+  [/^Reports$/, /^Download CSV/, ["reports.patient_billing.export.branch"], /^bd$/],
+  [/^Reports$/, /^Download CSV/, ["reports.panel_summary.export.branch"], /^(ps|aps)$/],
+  [/^Reports$/, /^Download CSV/, ["panel.invoices.export.branch"], /^pi$/],
+  [/^Reports$/, /^Download CSV/, ["reports.stock_movement.export.branch"], /^(sm|asm)$/],
+  [/^Reports$/, /^Download/, ["inventory.valuation.view.organisation"], /^(sv|svmargin|svloss|asv)$/],
+  [/^Reports$/, /^Record Panel payment/, ["panel.remittances.record.branch"]],
+  [/^Reports$/, /^Correct a Panel payment/, ["panel.claim_payments.reverse.branch"]],
+  // HR (module 8): the header buttons of the team view
+  [/^(HR|Payslip)$/, /^Plan next week/, ["hr.roster.manage.organisation"]],
+  [/^(HR|Payslip)$/, /^Send for approval/, ["hr.roster.manage.organisation", "hr.payroll.prepare.organisation"]],
+  [/^(HR|Payslip)$/, /^November payroll/, ["hr.payroll.prepare.organisation"]],
+  [/^(HR|Payslip)$/, /^Needs attention/, ["hr.records.view.organisation", "hr.credentials.manage.organisation"]],
+  // row-detail actions on the Queue and Triage boards
+  [/^(MyQueue|EmergencyAlert)$/, /^(Set not ready|Clear not-ready)/, ["queue.call_hold.set.branch", "queue.call_hold.clear.branch"]],
+  [/^(MyQueue|EmergencyAlert|Triage)$/, /^Call to Treatment Room/i, ["queue.treatment_call.branch"]],
+  [/^(MyQueue|EmergencyAlert)$/, /^Panggil semula/, ["queue.call.own", "queue.call.branch"]],
+  [/^Triage$/, /^(Complete → Billing|Not successful)/, ["treatment_room.record.branch", "visits.triage.record.branch"]],
+];
+function curTab(){ const i = INST["root:" + ROUTE], s = (i && i.state) || {}, G = TAB_GUARD[ROUTE]; if(G){ const v = G.views[s.view] ? s.view : G.def; return s.tab || G.views[v][0]; } return s.tab || (s.view === "hq" ? "requests" : "hand"); }
+function actionRule(b){ const pg = ROUTE || "", clean = s => (s || "").trim().replace(/\s+/g, " "), a = clean(b.getAttribute("aria-label")), x = clean(b.textContent); for(const [pp, lp, perms, tp] of ACTIONS){ if(pp.test(pg) && (lp.test(x) || (a && lp.test(a)) || lp.test(clean(a + " " + x))) && (!tp || tp.test(curTab()))) return perms; } return null; }
+// design notes (never a real page): links to them are not shown at all
+const NOTES = ["BillingMap", "DailySummaryOld", "InvLanes", "InvMyWork", "InvTimeline", "InventoryFlow", "JourneyMap", "WfConsultation", "WfPharmacy", "WfQueueBoard", "WfRegisterVisit"];
+// when a role cannot open a page, the page that role really gets in KPOne, if there is one
+const FALLBACK = {Billing: ["InvoiceView"], Consultation: ["PreviousConsultation", "VisitDetails"], Pharmacy: ["Registration"]};
+// a popup drawn over a page the role cannot open is shown over the page that role really comes from
+const BG_SWAP = {Consultation: "VisitDetails", Panel: "Billing"};
+// the Panel claims page needs panel.claims.manage (Panel Officer, Finance Manager, Director); CA, MA and CA Supervisor only decide a Panel share, from Billing
+["ca", "ma", "ca_supervisor"].forEach(r => { ACCESS.boards[r] = ACCESS.boards[r].filter(b => b !== "Panel"); });
+// a replaced page opens the matching tab of the page that took its place
+const TAB_OF = {PatientDirectory: {tab: "patients"}, QrCheckins: {tab: "qr"}, RegFollowUp: {tab: "followup"}, RegToday: {tab: "board"}, DoctorChecks: {tab: "docchk"}, ReturnsToCheck: {tab: "returns"}, BillsToCollect: {tab: "collect"}, CashClosing: {tab: "close"}, TerminalCheck: {tab: "terminal"}, ManagePayments: {tab: "receipts"}, VisitHistory: {tab: "history"}, PanelClaims: {tab: "sub"}, ClaimsFollowUp: {tab: "follow"}, PanelPayments: {tab: "pay"}, BatchHolds: {tab: "holds", view: "branch"}, ControlledRegister: {tab: "cdreg", view: "branch"}, PurchaseOrders: {tab: "po", view: "branch"}, Recalls: {tab: "recalls", view: "branch"}, Receiving: {tab: "recv", view: "branch"}, ReorderSuggestions: {tab: "low", view: "branch"}, StockCount: {tab: "counts", view: "branch"}, StockHealth: {tab: "health", view: "branch"}, StockOtherBranches: {tab: "spare", view: "branch"}, SupplierInvoices: {tab: "sinv", view: "branch"}, SupplierPriceList: {tab: "sprice", view: "branch"}, SupplierReturns: {tab: "sret", view: "branch"}, Transfers: {tab: "transfer", view: "branch"}, TreatmentUsage: {tab: "tusage", view: "branch"}, WriteOff: {tab: "wo", view: "branch"}, StockExpiry: {tab: "expiry", view: "branch"}, StockOnHand: {tab: "hand", view: "branch"}};
+Object.assign(TAB_OF, {TransactionDetail: {view: "branch", tab: "tx"}, BillingDetail: {view: "branch", tab: "bd"}, PanelSummary: {view: "branch", tab: "ps"}, PanelInvoices: {view: "branch", tab: "pi"}, StockMovement: {view: "branch", tab: "sm"}, StockValue: {view: "branch", tab: "sv"}, RepDaily: {view: "branch", tab: "daily"}, MedicineSales: {view: "branch", tab: "medsales"}, HqView: {view: "all", tab: "alive"}});
+Object.assign(TAB_OF, {AllAgents: {tab: "agents"}, Approvals: {tab: "inbox"}, AuditLog: {tab: "audit"}, Branches: {tab: "branches"}, FollowUp: {tab: "inbox"}, PatientMerge: {tab: "merge"}, Staff: {tab: "staff"}, Compliance: () => ({tab: has("compliance.licences.manage.organisation") ? "licences" : "fridge"})});
+ACCESS.redirect.ConnectedApps = "Admin"; TAB_OF.ConnectedApps = {tab: "apps"};
+// one approvals inbox (owner, 27 Nov 2026): Approvals opens its own page; the old Admin approval tabs are retired
+ACCESS.redirect.Approvals = "ApprovalCenter"; delete TAB_OF.Approvals;
+Object.keys(ACCESS.boards).forEach(r => { if(r !== "queue_display" && ACCESS.boards[r].indexOf("ApprovalCenter") < 0) ACCESS.boards[r].push("ApprovalCenter"); });
+ACCESS.redirect.RepDaily = "Reports"; ACCESS.redirect.MedicineSales = "Reports";
+ACCESS.redirect.StockExpiry = "Stock"; ACCESS.redirect.StockOnHand = "Stock";
+// a tab that needs more than the page does
+const TAB_PERM = Object.assign({ControlledRegister: "inventory.controlled_register.view.branch"}, {"Payroll":["hr.payroll.prepare.organisation"],"Discipline":["hr.discipline.manage.organisation"],"JobApplications":["hr.applications.manage.organisation"],"HrDashboard":["hr.leave.approve.organisation","hr.attendance.review.organisation","hr.overtime.approve.organisation","hr.claims.approve.organisation"],"HrRoster":["hr.roster.manage.organisation"],"OpenShifts":["hr.open_shifts.manage.organisation","hr.open_shifts.request.own"],"LocumPay":["hr.locum_pay.manage.organisation","hr.locum_pay.finance.organisation","hr.locum_pay.view.own"],"HrDecide":["hr.leave.approve.organisation","hr.attendance.review.organisation","hr.overtime.approve.organisation","hr.claims.approve.organisation"],"Leave":["hr.leave.approve.organisation","hr.attendance.review.organisation","hr.overtime.approve.organisation","hr.claims.approve.organisation","hr.leave.request.own"],"Attendance":["hr.attendance.review.organisation","hr.attendance.clock.own"],"StaffClaims":["hr.claims.pay.organisation","hr.leave.approve.organisation","hr.attendance.review.organisation","hr.overtime.approve.organisation","hr.claims.approve.organisation","hr.claims.submit.own"],"Sops":["hr.sops.manage.organisation","hr.sops.acknowledge.own"],"Memos":["hr.memos.publish.organisation","hr.memos.read.own"],"Letters":["hr.letters.issue.organisation","hr.records.view.own"],"HrMessages":["hr.messages.manage.organisation"],"Appraisals":["hr.appraisal.manage.organisation"],"Incidents":["hr.incidents.manage.organisation"],"StaffFiles":["hr.records.view.organisation","staff.view.own","staff.view.branch","staff.view.organisation"],"Credentials":["hr.credentials.manage.organisation"]});
+TAB_PERM.ConnectedApps = ["ai_connector.use.organisation"];
+Object.assign(TAB_PERM, {"TransactionDetail":["reports.transactions.view.branch"],"BillingDetail":["reports.patient_billing.view.branch"],"PanelSummary":["reports.panel_summary.view.branch"],"PanelInvoices":["panel.invoices.export.branch"],"StockMovement":["reports.stock_movement.view.branch"],"StockValue":["inventory.valuation.view.organisation"],"RepDaily":["reports.daily_summary.view.branch"],"MedicineSales":["inventory.medicine_sales.view.organisation"],"HqView":["insights.overview.view.organisation","reports.daily_summary.view.branch&branch_context.switch.organisation","reports.panel_summary.view.branch&branch_context.switch.organisation","reports.stock_movement.view.branch&branch_context.switch.organisation"]});
+Object.assign(TAB_PERM, {"AllAgents":["ai_agents.view.organisation"],"AuditLog":["audit.view.organisation"],"Branches":["branches.view.branch","branches.view.organisation"],"PatientMerge":["patients.merge.propose.organisation","patients.merge.approve.organisation"],"Staff":["staff.view.own","staff.view.branch","staff.view.organisation"],"Compliance":["compliance.licences.manage.organisation","compliance.fridge.manage.organisation","compliance.fridge.record.branch","compliance.fridge.review.branch"]});
+// HR (module 8): one page, two views. "HR team" is for the people who manage HR; "My HR" is every staff member's own records. Each tab needs its own permission.
+const TAB_GUARD = {"HR":{"views":{"team":["decide","corr","ot","decided","roster","open","minstaff","att","today","month","staff","cred","payroll","locum","locumrates","claimpay","claimmonth","sops","memos","letters","hrmsg","appraisals","incidents","discipline","jobs","leaveset","attset","claimset","credset","lettertpl","msgset","apprcrit","jobset"],"me":["myleave","myatt","myclaims","mysops","mymemos","myletters","mylocum","mydir"]},"perms":{"decide":["hr.leave.approve.organisation","hr.attendance.review.organisation","hr.overtime.approve.organisation","hr.claims.approve.organisation"],"corr":["hr.attendance.review.organisation"],"ot":["hr.overtime.approve.organisation"],"decided":["hr.leave.approve.organisation","hr.attendance.review.organisation"],"roster":["hr.roster.manage.organisation"],"open":["hr.open_shifts.manage.organisation"],"minstaff":["hr.roster.manage.organisation"],"att":["hr.attendance.review.organisation"],"today":["hr.attendance.review.organisation"],"month":["hr.attendance.review.organisation"],"staff":["hr.records.view.organisation"],"cred":["hr.credentials.manage.organisation"],"payroll":["hr.payroll.prepare.organisation"],"locum":["hr.locum_pay.manage.organisation","hr.locum_pay.finance.organisation"],"locumrates":["hr.locum_pay.manage.organisation"],"claimpay":["hr.claims.pay.organisation"],"claimmonth":["hr.claims.pay.organisation","hr.claims.approve.organisation"],"sops":["hr.sops.manage.organisation"],"memos":["hr.memos.publish.organisation"],"letters":["hr.letters.issue.organisation"],"hrmsg":["hr.messages.manage.organisation"],"appraisals":["hr.appraisal.manage.organisation"],"incidents":["hr.incidents.manage.organisation"],"discipline":["hr.discipline.manage.organisation"],"jobs":["hr.applications.manage.organisation"],"leaveset":["hr.leave.manage.organisation"],"attset":["hr.attendance.review.organisation"],"claimset":["hr.claims.manage.organisation"],"credset":["hr.credentials.manage.organisation"],"lettertpl":["hr.letters.issue.organisation"],"msgset":["hr.messages.manage.organisation"],"apprcrit":["hr.appraisal.manage.organisation"],"jobset":["hr.applications.manage.organisation"],"myleave":["hr.leave.request.own"],"myatt":["hr.attendance.clock.own"],"myclaims":["hr.claims.submit.own"],"mysops":["hr.sops.acknowledge.own"],"mymemos":["hr.memos.read.own"],"myletters":["hr.records.view.own"],"mylocum":["hr.locum_pay.view.own"],"mydir":["staff.view.own","staff.view.branch","staff.view.organisation"]}}};
+TAB_GUARD.HR.def = "team";
+TAB_GUARD.HR.views.me = ["myleave", "myatt", "myclaims", "myroster", "mysops", "mymemos", "myletters", "myappr", "myinc", "mycred", "mylocum", "mydir"];
+Object.assign(TAB_GUARD.HR.perms, {myroster: ["hr.roster.view.own"], myappr: ["hr.appraisal.view.own"], myinc: ["hr.incidents.report.own"], mycred: ["hr.credentials.view.own"]});
+// Reports (module 9): every report tab has its own view permission; "All branches" is for organisation-wide roles
+TAB_GUARD.Reports = {"def":"branch","views":{"branch":["daily","tx","bd","ps","pi","sm","sv","svmargin","svloss","medsales"],"all":["alive","afeed","adaily","aps","asm","asv"]},"perms":{"daily":["reports.daily_summary.view.branch"],"tx":["reports.transactions.view.branch"],"bd":["reports.patient_billing.view.branch"],"ps":["reports.panel_summary.view.branch"],"pi":["panel.invoices.export.branch"],"sm":["reports.stock_movement.view.branch"],"sv":["inventory.valuation.view.organisation"],"svmargin":["inventory.valuation.view.organisation"],"svloss":["inventory.valuation.view.organisation"],"medsales":["inventory.medicine_sales.view.organisation"],"alive":["insights.overview.view.organisation"],"afeed":["insights.overview.view.organisation"],"adaily":["reports.daily_summary.view.branch&branch_context.switch.organisation"],"aps":["reports.panel_summary.view.branch&branch_context.switch.organisation"],"asm":["reports.stock_movement.view.branch&branch_context.switch.organisation"],"asv":["inventory.valuation.view.organisation"]}};
+// Admin (module 10): one page; each section follows its own backend permission
+TAB_GUARD.Admin = {"def":"main","views":{"main":["inbox","approve","decided","staff","assign","branches","rooms","audit","merge","mergedone","licences","fridge","compother","agents","runs","runstoday","apps"]},"perms":{"inbox":["dashboard.view.own"],"approve":["dashboard.view.own"],"decided":["dashboard.view.own"],"staff":["staff.view.own","staff.view.branch","staff.view.organisation"],"assign":["staff.manage.organisation"],"branches":["branches.view.branch","branches.view.organisation"],"rooms":["queue_display.manage.organisation","queue_display.manage.branch"],"audit":["audit.view.organisation"],"merge":["patients.merge.propose.organisation","patients.merge.approve.organisation"],"mergedone":["patients.merge.propose.organisation","patients.merge.approve.organisation"],"licences":["compliance.licences.manage.organisation"],"fridge":["compliance.fridge.manage.organisation","compliance.fridge.record.branch","compliance.fridge.review.branch"],"compother":["compliance.licences.manage.organisation","compliance.fridge.manage.organisation","compliance.fridge.record.branch","compliance.fridge.review.branch"],"agents":["ai_agents.view.organisation"],"runs":["ai_agents.view.organisation"],"runstoday":["ai_agents.view.organisation"],"apps":["ai_connector.use.organisation"]}};
+["inbox", "approve", "decided"].forEach(k => { TAB_GUARD.Admin.perms[k] = ["approvals.moved.to.inbox"]; });
+function guardFix(clicked){
+  const G = TAB_GUARD[ROUTE], i = INST["root:" + ROUTE]; if(!G || !i || !ACC) return;
+  const ok = k => has(...G.perms[k]); const s = i.state || {};
+  let view = s.view || G.def; if(!G.views[view]) view = G.def; if(!G.views[view].some(ok)) view = Object.keys(G.views).find(v => G.views[v].some(ok)) || view;
+  let tab = s.tab && G.views[view].indexOf(s.tab) >= 0 ? s.tab : G.views[view][0];
+  if(!ok(tab)) tab = G.views[view].find(ok) || tab;
+  if(view !== (s.view || G.def) || tab !== (s.tab || G.views[view][0])){ const moved = (!!s.tab && tab !== s.tab) || (!!s.view && view !== s.view); i.setState({view, tab, sel: {}, open: null}); if(clicked && moved) msg("Not for your role: " + ACC[2] + " cannot open that part of HR in KPOne."); }
+}
+ACCESS.redirect.HrRoster = "HR"; ACCESS.redirect.HrDecide = "HR";
+// where an old HR page lands: the team tab for those who manage it, the staff member's own tab otherwise
+const HR_TAB = {Leave: ["decide", "myleave"], Attendance: ["att", "myatt"], StaffClaims: ["decide", "claimpay", "myclaims"], Sops: ["sops", "mysops"], Memos: ["memos", "mymemos"], Letters: ["letters", "myletters"], LocumPay: ["locum", "mylocum"], StaffFiles: ["staff", "mydir"], Credentials: ["cred", "mydir"], Appraisals: ["appraisals", "myleave"], Incidents: ["incidents", "myleave"], Discipline: ["discipline", "myleave"], HrDashboard: ["decide", "myleave"], HrMessages: ["hrmsg", "mymemos"], JobApplications: ["jobs", "myleave"], OpenShifts: ["open", "mylocum"], Payroll: ["payroll", "myleave"], HrRoster: ["roster", "myleave"], HrDecide: ["decide", "myleave"]};
+Object.assign(HR_TAB, {HrRoster: ["roster", "myroster"], OpenShifts: ["open", "myroster"], Appraisals: ["appraisals", "myappr"], Incidents: ["incidents", "myinc"], Credentials: ["cred", "mycred"]});
+["HrRoster", "Appraisals", "Incidents", "Credentials"].forEach(k => { delete TAB_PERM[k]; });
+Object.keys(HR_TAB).forEach(k => { TAB_OF[k] = () => { const G = TAB_GUARD.HR, a = HR_TAB[k], tm = a.slice(0, -1).find(x => has(...G.perms[x])); return tm ? {view: "team", tab: tm} : {view: "me", tab: a[a.length - 1]}; }; });
+ACCESS.redirect.RegFollowUp = "Registration"; ACCESS.redirect.RegToday = "Registration";
+const PENDING = {};
+// what a link should do for the signed-in role: "go" (maybe to another page), "hide" (an action the role does not have), or "inert" (text stays, no link)
+function linkFor(board, pill){
+  if(!ACC) return {how: "go", to: board};
+  if(NOTES.indexOf(board) >= 0) return {how: "hide"};
+  const to = resolve(board);
+  if(mayOpen(ACC[0], to) && (!TAB_PERM[board] || has(...[].concat(TAB_PERM[board])))) return {how: "go", to: board};
+  const alt = (FALLBACK[to] || []).find(a => a !== ROUTE && mayOpen(ACC[0], a)); if(alt) return {how: "go", to: alt};
+  return {how: pill ? "hide" : "inert"};
+}
+// ---------- owner decisions, 24 Nov 2026 (answers relayed by the coordinator, then confirmed by the owner in the build session) ----------
+// 1. The Doctor opens Triage and Billing read only (backend view still being built): shown as a proposal.
+// 5. The Finance Manager and the Director print invoices and receipts (backend grant on its way).
+const DEMO_BOARDS = {resident_doctor: ["Triage", "Billing", "PatientBilling"]};
+const DEMO_GRANTS = {finance_officer: ["billing.print.branch"], director: ["billing.print.branch", "ai_chat.use.organisation", "ai_chat.history.view.organisation"]};
+const AHEAD = {resident_doctor: {Triage: 1, Billing: 1, PatientBilling: 1, TreatmentRoom: 1}};
+Object.keys(DEMO_BOARDS).forEach(r => { DEMO_BOARDS[r].forEach(b => { if(ACCESS.boards[r].indexOf(b) < 0) ACCESS.boards[r].push(b); }); });
+// 2. Void invoice on Billing for whoever holds invoices.void.branch; 3. four more My HR tabs; 6 and 7. overviews
+const MYHR_TABS = [{"key":"myroster","label":"My roster","count":false,"grid":"minmax(220px,1.8fr) minmax(140px,1fr) minmax(130px,1fr)","cols":["DAY","SHIFT","WHERE"],"note":"Your own approved shifts only. A change comes from HR; the roster shows \"On leave\" for a day of approved leave.","action":null},{"key":"myappr","label":"My appraisal","count":false,"grid":"minmax(220px,1.8fr) minmax(140px,1fr) minmax(130px,1fr)","cols":["CYCLE","STEP","STATUS"],"note":"Your own appraisal only. You add your comment; your manager signs it off.","action":{"label":"Open","dark":false,"done":"your appraisal opened (demo). Add your comment, then your manager signs it off."}},{"key":"myinc","label":"My incident reports","count":false,"grid":"minmax(220px,1.8fr) minmax(140px,1fr) minmax(130px,1fr)","cols":["REPORT","WHEN","STATUS"],"note":"Reports you sent. Anyone can report an incident; HR and the Director follow it up. No patient name goes in the title.","form":{"title":"Report an incident","fields":[{"label":"What happened (no patient name)","type":"textarea"},{"label":"When","type":"date"},{"label":"Where","type":"select","options":["Front counter","Consultation room","Treatment room","Dispensary","Store room"]}],"submit":{"label":"Send report","done":"incident report sent (demo). HR and the Director see it; you can follow its status here."}},"action":{"label":"Open","dark":false,"done":"your report opened (demo)."}},{"key":"mycred","label":"My credentials","count":false,"grid":"minmax(220px,1.8fr) minmax(140px,1fr) minmax(130px,1fr)","cols":["CREDENTIAL","EXPIRES","STATUS"],"note":"Your own records, read only. The reference stays masked until you press Show, and the view is recorded.","action":{"label":"Show reference","dark":false,"done":"reference shown; the view is recorded (demo)."}}];
+const MYHR_ROWS = [{"tab":"myroster","cells":[{"v":"Mon 23 Nov","sub":"today"},"08:00–17:00","Cheras"]},{"tab":"myroster","cells":[{"v":"Tue 24 Nov","sub":""},"08:00–17:00","Cheras"]},{"tab":"myroster","cells":[{"v":"Wed 25 Nov","sub":""},"08:00–17:00","Cheras"]},{"tab":"myroster","cells":[{"v":"Thu 26 Nov","sub":""},"On leave","—"]},{"tab":"myroster","cells":[{"v":"Fri 27 Nov","sub":""},"On leave","—"]},{"tab":"myroster","cells":[{"v":"Sat 28 Nov","sub":""},"Off","—"]},{"tab":"myappr","cells":[{"v":"2026 yearly appraisal","sub":"opened 2 Nov"},"Your comment",{"v":"To do","zone":"yellow"}]},{"tab":"myappr","cells":[{"v":"2025 yearly appraisal","sub":""},"Signed off","Closed"]},{"tab":"myinc","cells":[{"v":"IR-0019 · Wet floor at the counter","sub":"you"},"12 Nov","Action in progress"]},{"tab":"myinc","cells":[{"v":"IR-0011 · Label printer jam","sub":"you"},"3 Oct","Closed"]},{"tab":"mycred","cells":[{"v":"Basic life support","sub":"certificate on file"},"30 Jun 2027","Valid"]},{"tab":"mycred","cells":[{"v":"Annual health screening","sub":"done or not done only"},"14 Jan 2027",{"v":"Due in 60 days","zone":"yellow"}]}];
+window.KPD_X = {
+  billing(C){ if(!has("invoices.void.branch")) return C; C.rows.forEach(r => { if(r.tab !== "history") return; const inv = (r.cells[3] && (r.cells[3].v || r.cells[3])) || "this invoice"; r.extra = (r.extra || []).concat([["Void invoice", "choose a void reason first; nothing is changed without one. Then: \"Void " + inv + "? The invoice keeps its number and is marked void; its receipts are reversed separately.\" Go back / Void invoice (demo)."]]); }); return C; },
+  admin(C){ const OLD = ["inbox", "approve", "decided"]; C.tabs = (C.tabs || []).filter(x => OLD.indexOf(x.key) < 0); C.rows = C.rows.filter(r => OLD.indexOf(r.tab) < 0); C.groups = (C.groups || []).filter(g => g[0] !== "To approve"); if(C.related && !C.related.some(x => x[2] === "Approvals.dc.html")) C.related = [["Approvals", "every approval in one inbox", "Approvals.dc.html"]].concat(C.related); C.rows.forEach(r => { if(r.tab === "apps" && r.more && !r.more.some(m => m[0] === "Tools")) r.more = r.more.concat([["Tools", "11 read-only tools (totals only) plus save_answer, which saves Claude\u2019s answer back into Ask KPOne"], ["Who", "Director only"]]); }); return C; },
+  hr(C){ const me = (C.views || []).find(v => v.key === "me"); if(!me || me.tabs.some(x => x.key === "myroster")) return C; me.tabs = me.tabs.concat(MYHR_TABS); me.rows = me.rows.concat(MYHR_ROWS); me.groups = [["My records", ["myleave", "myatt", "myclaims", "myroster"]], ["To read", ["mysops", "mymemos", "myletters"]], ["More", ["myappr", "myinc", "mycred", "mylocum", "mydir"]]]; return C; }
+};
+const homeOf = r => HOME[r] || "Me";
+const mayOpen = (r, b) => ACCESS.public.indexOf(b) >= 0 || (ACCESS.boards[r] || []).indexOf(b) >= 0;
+// a page the design replaced with a tab, or a design note, opens the page that took its place
+function resolve(name){ let n = name, hops = 0; while(ACCESS.redirect[n] && hops++ < 4) n = ACCESS.redirect[n] === "HOME" ? homeOf(ACC ? ACC[0] : "") : ACCESS.redirect[n]; return n; }
+window.KPD_ACCESS = {tab: () => curTab(), tabbed: n => !!TAB_OF[n], resolve: n => resolve(n), mayOpen: (b) => !ACC || mayOpen(ACC[0], b), canGo: b => !ACC || (mayOpen(ACC[0], resolve(b)) && (!TAB_PERM[b] || has(...[].concat(TAB_PERM[b])))), home: () => homeOf(ACC ? ACC[0] : "")};
+const SUP_OV = {"ov":{"title":"Clinic overview","scope":"All branches","cards":[["141","Patients today","Cheras 48 · Sg Besi 46 · Puchong 47",""],["RM 7,289.40","Collected today so far (money received)","Cheras RM 3,450.90 · Sg Besi RM 1,620.20 · Puchong RM 2,218.30",""],["RM 172,300","Sales this month (invoices, incl. Panel share)","Cheras RM 61,280 · Sg Besi RM 55,900 · Puchong RM 55,120",""],["RM 17.50 short","Cash differences this month","Cheras · 2 days · you count or approve cash closings","warn"]],"note":"All branches (owner, 24 Nov). Totals only: no targets, claims or cost.","link":null}};
+const OFFICE_OV = {"title":"Clinic totals","scope":"All branches · aggregate figures only","href":"Reports.dc.html","cards":[["141","Patients today","Cheras 48 · Sg Besi 46 · Puchong 47",""],["RM 7,289.40","Collected today so far (money received)","Cheras RM 3,450.90 · Sg Besi RM 1,620.20 · Puchong RM 2,218.30",""],["RM 172,300","Sales this month (invoices, incl. Panel share)","Cheras RM 61,280 · Sg Besi RM 55,900 · Puchong RM 55,120",""]],"split":[["Cheras",61280],["Sg Besi",55900],["Puchong",55120]],"note":"Aggregate Insights (owner, 24 Nov): totals only, no patient names, no targets, claims, cash or cost."};
+["technical_admin", "marketing", "business_development"].forEach(r => { OFFICE[r].ov = OFFICE_OV; });
+OFFICE.locum.ovNone = "Not shown for a locum: you see your own shifts and statements only.";
+function setMe(){ const r = ACC ? ACC[0] : ""; const o = OFFICE[r]; window.KPD_SUP = r === "ca_supervisor" ? SUP_OV : {}; window.KPD_ADS = ({director: "dir", ca_supervisor: "sup", finance_officer: "fin", administrator: "adm"})[r] || "dir"; window.KPD_ME = {key: ME_KEY[r] || "", r: o ? Object.assign({who: ACC[1], label: ACC[2]}, r === "locum" ? {ovNone: "Not shown for a locum: you see your own shifts and statements only."} : {}) : {}}; window.KPD_OFFICE = o || {}; }
+const ls = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const esc = v => String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ini = n => n.replace(/^Dr\.?\s+/,"").split(/\s+/).map(w=>w[0]).join("").slice(0,2).toUpperCase();
+document.documentElement.setAttribute("data-theme","light");
+const root = document.getElementById("kp-root");
+let ACC = null, DB = null, SAVED = {};
+
+// ---------- tiny runtime for the clean-look component files ----------
+const COMP = {}, LOADING = {}; let TOUCHED = 0;
+const SKIP_SAVE = new Set(["toast","toastNext","tn","cf","kpAskOn","tab","view"]);
+const NO_SAVE_COMP = new Set(["Sidebar"]);
+class DCLogic {
+  constructor(){ this.props = {}; this.state = {}; }
+  setState(o){ TOUCHED++; this.state = Object.assign({}, this.state || {}, o || {}); schedule(); persist(this); }
+}
+function parseFile(name, text){
+  const doc = new DOMParser().parseFromString("<!doctype html><html><body></body></html>", "text/html");
+  const xs = text.indexOf("<x-dc>"), xe = text.lastIndexOf("</x-dc>");
+  let inner = text.slice(xs + 6, xe);
+  const hs = inner.indexOf("<helmet>"), he = inner.indexOf("</helmet>");
+  let helmet = "";
+  if(hs >= 0 && he > hs){ helmet = inner.slice(hs + 8, he); inner = inner.slice(0, hs) + inner.slice(he + 9); }
+  // keep loop and condition blocks intact inside tables by parsing them as <template>
+  if(name === "Sidebar") inner = inner.replace(/<button type="button" class="kp-rolebtn"[\s\S]*?<\/button>/g, "").replace(/<button type="button" onClick="\{\{openMenu\}\}"[^>]*>Switch role<\/button>/g, "");
+  inner = inner.replace(/<sc-(for|if)\b/g, '<template data-sc="$1"').replace(/<\/sc-(for|if)>/g, "</template>");
+  const tpl = doc.createElement("template"); tpl.innerHTML = inner;
+  const sm = text.match(/<script type="text\/x-dc"[^>]*data-props='([^']*)'[^>]*>([\s\S]*?)<\/script>/) || text.match(/<script type="text\/x-dc"[^>]*>([\s\S]*?)<\/script>/);
+  let defaults = {}, code = "";
+  if(sm && sm.length === 3){ try{ const dp = JSON.parse(sm[1]); Object.keys(dp).forEach(k=>{ if(k[0] !== "$" && dp[k] && "default" in dp[k]) defaults[k] = dp[k].default; }); }catch(e){} code = sm[2]; }
+  else if(sm){ code = sm[1]; }
+  if(name === "Sidebar") code = code.replace("const ROLE_BLOCK = false;", "const ROLE_BLOCK = true;")
+    .replace(/const ROLE_BOARDS = \{.*\};/, () => "const ROLE_BOARDS = " + JSON.stringify(ACCESS.boards) + ";")
+    .replace("if (!Object.prototype.hasOwnProperty.call(PAGE_TITLES, b)) return true;", "return window.KPD_ACCESS.canGo(b);")
+    .replace("href: href || '#', style: on ? kidOn : kidOff", "href: KR(href) || '#', style: on ? kidOn : kidOff")
+    .replace("const s = { label, href: o.href || '#',", "const s = { label, href: KR(o.href) || '#',")
+    .replace("addHref: o.addHref || o.href || '#'", "addHref: KR(o.addHref || o.href) || '#'")
+    .replace(/sec\('Users', 'Visits today', \{.*\}\),/, m => m.replace(/'Registration\.dc\.html'/g, "'RegToday.dc.html'"))
+    .replace("sec('Inbox', 'QR check-ins', { href: 'Registration.dc.html'", "sec('Inbox', 'QR check-ins', { href: 'QrCheckins.dc.html'")
+    .replace("sec('Doc', 'Patients', { href: 'Patient.dc.html'", "sec('Doc', 'Patients', { href: 'PatientDirectory.dc.html'")
+    .replace("kid('Directory', null, false, false, 'Registration.dc.html')", "kid('Directory', null, false, false, 'PatientDirectory.dc.html')")
+    .replace(/kid\('([^']+)',([^)]*?)'Stock\.dc\.html'/g, (m, l, mid) => { const K = {"Low stock and reorder": "ReorderSuggestions", "Transfers": "Transfers", "Expiring and held": "StockExpiry", "Write-off": "WriteOff", "Purchase orders": "PurchaseOrders", "Supplier invoices": "SupplierInvoices", "Supplier returns": "SupplierReturns", "Supplier prices": "SupplierPriceList", "Recalls": "Recalls", "Controlled drugs": "ControlledRegister", "Treatment room usage": "TreatmentUsage", "Stock health": "StockHealth", "On hand": "StockOnHand"}; return K[l] ? "kid('" + l + "'," + mid + "'" + K[l] + ".dc.html'" : m; })
+    .replace(/(sec\('[A-Za-z]+', '([^']+)', \{ href: )'Stock\.dc\.html'/g, (m, pre, l) => { const S = {"Stock count": "StockCount", "Receiving": "Receiving", "Purchasing": "PurchaseOrders", "Safety": "Recalls", "Inventory reports": "StockHealth", "Inventory": "StockOnHand"}; return S[l] ? pre + "'" + S[l] + ".dc.html'" : m; })
+    .replace(/kid\('([^']+)',([^)]*?)'HR\.dc\.html'/g, (m, l, mid) => { const K = {"To decide": "HrDecide", "Roster this week": "HrRoster", "Open shifts": "OpenShifts", "Attendance today": "Attendance", "Credentials": "Credentials", "Payroll": "Payroll", "Locum pay": "LocumPay", "SOPs": "Sops", "Memos": "Memos", "Letters": "Letters", "Appraisals": "Appraisals", "Incidents": "Incidents", "Discipline": "Discipline", "Job applications": "JobApplications", "Messages": "HrMessages"}; return K[l] ? "kid('" + l + "'," + mid + "'" + K[l] + ".dc.html'" : m; })
+    .replace(/(sec\('[A-Za-z]+', '([^']+)', \{ href: )'HR\.dc\.html'/g, (m, pre, l) => { const S = {"Staff files": "StaffFiles", "Pay": "Payroll", "Documents": "Sops", "People": "Appraisals", "Updates": "Memos"}; return S[l] ? pre + "'" + S[l] + ".dc.html'" : m; })
+    .replace(/kid\('([^']+)',([^)]*?)'Reports\.dc\.html'/g, (m, l, mid) => { const K = {"Daily summary": "RepDaily", "Transactions": "TransactionDetail", "Billing detail": "BillingDetail", "Panel summary": "PanelSummary", "Panel invoices": "PanelInvoices", "Stock movement": "StockMovement", "Stock value": "StockValue"}; return K[l] ? "kid('" + l + "'," + mid + "'" + K[l] + ".dc.html'" : m; })
+    .replace(/(sec\('[A-Za-z]+', '([^']+)', \{ href: )'Reports\.dc\.html'/g, (m, pre, l) => { const S = {"All branches": "HqView", "Reports": "RepDaily"}; return S[l] ? pre + "'" + S[l] + ".dc.html'" : m; })
+    .replace("sec('Box', 'Stock health', { href: 'Stock.dc.html' })", "sec('Box', 'Stock health', { href: 'StockHealth.dc.html' })")
+    .replace(/kid\('([^']+)',([^)]*?)'Admin\.dc\.html'/g, (m, l, mid) => { const K = {"To approve": "Approvals", "People and access": "Staff", "Records": "AuditLog", "Clinic": "Compliance", "Stock suggestions": "Approvals", "Leave": "Approvals", "Payroll": "Approvals", "Medical certificates": "Approvals"}; return K[l] ? "kid('" + l + "'," + mid + "'" + K[l] + ".dc.html'" : m; })
+    .replace(/(sec\('[A-Za-z]+', '([^']+)', \{ href: )'Admin\.dc\.html'/g, (m, pre, l) => { const S = {"Approvals": "Approvals", "Admin": "Approvals"}; return S[l] ? pre + "'" + S[l] + ".dc.html'" : m; })
+    .replace(/sec\('Inbox', 'Approvals', \{ href: 'Approvals\.dc\.html', count: '4', hot: true, kids: \[[^\]]*\] \}\)/, "sec('Inbox', 'Approvals', { href: 'Approvals.dc.html', count: (window.KPD_AP && window.KPD_AP.count()) ? String(window.KPD_AP.count()) : null, hot: true })")
+    .replace("kid('Follow up', '2', false, true, 'Panel.dc.html')", "kid('Follow up', '2', false, true, 'ClaimsFollowUp.dc.html')")
+    .replace("kid('Waiting for payment', '2', false, false, 'Panel.dc.html')", "kid('Waiting for payment', '2', false, false, 'PanelPayments.dc.html')")
+    .replace("sec('Clock', 'Cash closing', { href: 'Billing.dc.html' })", "sec('Clock', 'Cash closing', { href: 'CashClosing.dc.html' })")
+    .replace("sec('Doc', 'Terminal check', { href: 'Billing.dc.html' })", "sec('Doc', 'Terminal check', { href: 'TerminalCheck.dc.html' })")
+    .replace("kid('Bills to collect', '4', false, false, 'Billing.dc.html')", "kid('Bills to collect', '4', false, false, 'BillsToCollect.dc.html')")
+    .replace("kid('Completed', '61', false, false, 'Billing.dc.html')", "kid('Completed', '61', false, false, 'VisitHistory.dc.html')")
+    .replace("sec('Inbox', 'Returns to check', { href: 'Pharmacy.dc.html'", "sec('Inbox', 'Returns to check', { href: 'ReturnsToCheck.dc.html'")
+    .replace("sec('Clock', 'Follow-up', { href: 'Registration.dc.html'", "sec('Clock', 'Follow-up', { href: 'RegFollowUp.dc.html'")
+    .replace("sec('Chart', c.role === 'director' ? 'Overview' : 'My home', { on: on('today', true), href: c.role === 'director' ? 'Modern.dc.html' : 'Me.dc.html' }),", m => m + " sec('Doc', 'Finance work', { href: 'FinanceTasks.dc.html' }),")
+    .replace("sec('Users', 'My profile', { href: 'ProfileSettings.dc.html' })", "sec('Doc', 'Website drafts', { href: 'WebsiteDoctors.dc.html', kids: [kid('Doctors', null, false, false, 'WebsiteDoctors.dc.html'), kid('Services', null, false, false, 'WebsiteServices.dc.html'), kid('Branches', null, false, false, 'WebsiteBranches.dc.html'), kid('Careers', null, false, false, 'WebsiteCareers.dc.html'), kid('Promotions', null, false, false, 'WebsitePromotions.dc.html'), kid('FAQs', null, false, false, 'WebsiteFaqs.dc.html'), kid('Little Shield', null, false, false, 'WebsiteLittleShield.dc.html'), kid('Media', null, false, false, 'WebsiteMedia.dc.html'), kid('Releases', null, false, false, 'WebsiteReleases.dc.html')] }), sec('Users', 'My profile', { href: 'ProfileSettings.dc.html' })")
+    .replace("class Component extends DCLogic {", "const KR = h => { const m = String(h || '').match(/^([A-Za-z0-9]+)\\.dc\\.html$/); return m && !window.KPD_ACCESS.tabbed(m[1]) ? window.KPD_ACCESS.resolve(m[1]) + '.dc.html' : h; };\nclass Component extends DCLogic {")
+    .replace(/const ROLE_HOME = \{.*\};/, () => "const ROLE_HOME = " + JSON.stringify(Object.fromEntries(Object.keys(ACCESS.boards).map(r => [r, homeOf(r)]))) + ";");
+  // the overview follows the signed-in account, never a saved or remembered choice
+  if(name === "Me") code = code.replace("const k = st.role || MAP[stored] || 'doctor';", "const k = (window.KPD_ME && window.KPD_ME.key) || MAP[stored] || 'doctor';").replace("const r = R[k];", "const r = Object.assign({}, R[k], (window.KPD_ME && window.KPD_ME.r) || {});");
+  // the Director has no medical-certificate page in KPOne; the card opens the approvals list instead
+  if(name === "Modern" || name === "DirectorHome") code = code.replace("link: 'MC.dc.html'", "link: 'Admin.dc.html'");
+  if(name === "Admin") code = code.replace(/const C0 = (\{[^\n]*\});/, "const C0 = window.KPD_X.admin($1);");
+  // the agent daily summary follows the signed-in account (it had a "viewing as" picker)
+  if(name === "AgentDailySummary") code = code.replace("const role = (this.state && this.state.role) || 'dir';", "const role = window.KPD_ADS || 'dir';");
+  if(name === "Billing") code = code.replace(/const C0 = (\{[^\n]*\});/, "const C0 = window.KPD_X.billing($1);");
+  if(name === "HR") code = code.replace(/const C0 = (\{[^\n]*\});/, "const C0 = window.KPD_X.hr($1);");
+  if(name === "HomeSup") code = code.replace(/const CFG = (\{.*\});/, (m, j) => "const CFG = Object.assign(" + j + ", window.KPD_SUP || {});");
+  if(name === "HomeOffice") code = code.replace(/const CFG = (\{.*\});/, (m, j) => "const CFG = Object.assign(" + j + ", window.KPD_OFFICE || {});");
+  if(/const SPEC = /.test(code)) code = code.replace("hasRoles: !!SPEC.roles,", "hasRoles: false,").replace("const up = { tried: [] };", "if (window.KPD) { const r = window.KPD.act(SPEC, a); if (r && r.error) { toast(r.error); return; } if (r && r.msg) a = Object.assign({}, a, { done: r.msg }); } const up = { tried: [] };");
+  if(name === "Stock") code = code.replace(/const C0 = (\{[^\n]*\});/, "const C0 = (window.KPD ? window.KPD.stock : (x => x))($1);");
+  let Klass = null;
+  try{ Klass = new Function("DCLogic", code + "\n;return Component;")(DCLogic); }catch(e){ console.error("Component " + name + " failed to load", e); Klass = class extends DCLogic { renderVals(){ return {}; } }; }
+  let styleEl = null;
+  if(helmet.trim()){
+    const holder = document.createElement("div"); holder.innerHTML = helmet;
+    holder.querySelectorAll("link[href^='https://fonts.googleapis.com']").forEach(l=>{ if(!document.querySelector('link[href="' + l.getAttribute("href") + '"]')){ const n = document.createElement("link"); n.rel = "stylesheet"; n.href = l.getAttribute("href"); document.head.appendChild(n); } });
+    const css = Array.from(holder.querySelectorAll("style")).map(s=>s.textContent).join("\n");
+    if(css){ styleEl = document.createElement("style"); styleEl.dataset.comp = name; styleEl.media = "not all"; styleEl.textContent = css; document.head.appendChild(styleEl); }
+  }
+  COMP[name] = {tpl, Klass, defaults, styleEl};
+}
+function load(name){
+  if(COMP[name]) return Promise.resolve(COMP[name]);
+  if(!LOADING[name]) LOADING[name] = fetch("project/" + name + ".dc.html").then(r=>{ if(!r.ok) throw new Error(name + " not found"); return r.text(); }).then(t=>{ parseFile(name, t); return COMP[name]; });
+  return LOADING[name];
+}
+// find every component a template imports, so we can load them before rendering
+function importsOf(name){ const out = new Set(); const walk = n => { n.childNodes && n.childNodes.forEach(c=>{ if(c.nodeType===1){ if(c.tagName==="DC-IMPORT") out.add(c.getAttribute("name")); if(c.tagName==="TEMPLATE") walk(c.content); walk(c); } }); }; walk(COMP[name].tpl.content); return out; }
+async function loadDeep(name, seen){ seen = seen || new Set(); if(seen.has(name)) return; seen.add(name); await load(name); for(const n of importsOf(name)){ await loadDeep(n, seen); if(BG_SWAP[n]) await loadDeep(BG_SWAP[n], seen); } }
+
+const HOLE = /\{\{\s*([^}]+?)\s*\}\}/g;
+function look(path, scope){
+  if(path === "true") return true; if(path === "false") return false;
+  const parts = path.split("."); let v;
+  for(let i = scope.length - 1; i >= 0; i--){ if(scope[i] && Object.prototype.hasOwnProperty.call(scope[i], parts[0])){ v = scope[i][parts[0]]; break; } }
+  for(let i = 1; i < parts.length && v != null; i++) v = v[parts[i]];
+  return v;
+}
+const single = s => { const m = s.match(/^\s*\{\{\s*([^}]+?)\s*\}\}\s*$/); return m ? m[1] : null; };
+const str = (s, scope) => s.replace(HOLE, (_, p) => { const v = look(p, scope); return v == null || v === false ? "" : String(v); });
+const EVT = {onClick:"click",onInput:"input",onChange:"change",onSubmit:"submit",onMouseEnter:"mouseenter",onMouseLeave:"mouseleave",onFocus:"focusin",onBlur:"focusout",onKeyDown:"keydown"};
+const SVGNS = "http://www.w3.org/2000/svg";
+const INST = {}; const POPROLE = {director:"dir",finance_officer:"fin",store_admin:"sa",account_assistant:"aa",ca_supervisor:"sa"}; let ACTIVE = new Set(), seq = {};
+
+function instance(name, key, props){
+  const C = COMP[name]; if(!C) return null;
+  let inst = INST[key];
+  if(!inst || inst.__name !== name){ inst = new C.Klass(); inst.__name = name; inst.__key = key; inst.state = Object.assign({}, inst.state || {}, SAVED[name] || {}); if(PENDING[name] && key === "root:" + name){ Object.assign(inst.state, PENDING[name]); delete PENDING[name]; }
+    if(name === "Stock" && ACC && ACC[0] === "store_admin" && key === "root:Stock" && !inst.state.view) inst.state.view = "hq";
+    if(name === "Me") delete inst.state.role; else if(ACC && POPROLE[ACC[0]]) inst.state.role = POPROLE[ACC[0]]; INST[key] = inst; }
+  inst.props = Object.assign({}, C.defaults, props);
+  return inst;
+}
+function renderComp(name, key, props, svg){
+  const inst = instance(name, key, props); if(!inst) return document.createComment("missing " + name);
+  ACTIVE.add(name);
+  let vals = {};
+  try{ vals = inst.renderVals ? (inst.renderVals() || {}) : {}; }catch(e){ console.error("renderVals " + name, e); vals = {}; }
+  const frag = document.createDocumentFragment();
+  renderKids(COMP[name].tpl.content, [vals], frag, key, svg);
+  return frag;
+}
+function renderKids(src, scope, out, key, svg){ src.childNodes.forEach(n => renderNode(n, scope, out, key, svg)); }
+function renderNode(n, scope, out, key, svg){
+  if(n.nodeType === 3){ out.appendChild(document.createTextNode(n.nodeValue.indexOf("{{") >= 0 ? str(n.nodeValue, scope) : n.nodeValue)); return; }
+  if(n.nodeType !== 1) return;
+  const tag = n.tagName;
+  if(tag === "TEMPLATE" && n.dataset.sc){
+    if(n.dataset.sc === "if"){ const p = single(n.getAttribute("value") || ""); if(p ? look(p, scope) : false) renderKids(n.content, scope, out, key, svg); return; }
+    const p = single(n.getAttribute("list") || ""); const list = p ? look(p, scope) : null; const as = n.getAttribute("as") || "item";
+    if(Array.isArray(list)) list.forEach((item, i) => renderKids(n.content, scope.concat([{[as]: item, [as + "Index"]: i}]), out, key + "." + i, svg));
+    return;
+  }
+  if(tag === "DC-IMPORT"){
+    let name = n.getAttribute("name"); const props = {};
+    if(ACC && BG_SWAP[name] && COMP[BG_SWAP[name]] && !mayOpen(ACC[0], name) && !(FALLBACK[name] || []).some(a => a === ROUTE) && mayOpen(ACC[0], BG_SWAP[name])) name = BG_SWAP[name];
+    Array.from(n.attributes).forEach(a => { if(a.name === "name" || a.name.indexOf("hint-") === 0) return; const p = single(a.value); const v = p ? look(p, scope) : str(a.value, scope); props[a.name] = v; props[a.name.replace(/-([a-z])/g, (_, c) => c.toUpperCase())] = v; });
+    if(name === "Sidebar" && ACC){ if(ROUTE) props.page = ROUTE + ".dc.html"; props.branch = branchNow(); props["user-name"] = props.userName = ACC[1]; props["user-role"] = props.userRole = ACC[2]; props["user-ini"] = props.userIni = ini(ACC[1]); }
+    const ck = key + ">" + name + "#" + ((seq[key + name] = (seq[key + name] || 0) + 1));
+    const host = document.createElement("dc-host"); host.style.display = "contents";
+    host.appendChild(renderComp(name, ck, props, svg));
+    out.appendChild(host); return;
+  }
+  const isSvg = svg || tag.toLowerCase() === "svg";
+  const el = isSvg ? document.createElementNS(SVGNS, n.localName) : document.createElement(n.localName);
+  let valueProp = null;
+  Array.from(n.attributes).forEach(a => {
+    const nm = a.name;
+    if(nm.indexOf("hint-") === 0) return;
+    const p = single(a.value);
+    const ev = Object.keys(EVT).find(k => k.toLowerCase() === nm);
+    if(ev){ const fn = p ? look(p, scope) : null; if(typeof fn === "function") el.addEventListener(EVT[ev], e => { if(EVT[ev] === "submit") e.preventDefault(); if(EVT[ev] === "click"){ if(e.__kpdRefused) return; e.__kpdHandled = true; } try{ fn(e); }catch(err){ console.error(err); } }); return; }
+    let v = p ? look(p, scope) : (a.value.indexOf("{{") >= 0 ? str(a.value, scope) : a.value);
+    if(nm === "value" && !isSvg){ valueProp = v == null ? "" : String(v); }
+    if(v === false || v == null){ if(nm.indexOf("aria-") === 0 && v === false) el.setAttribute(nm, "false"); return; }
+    if(v === true) v = nm.indexOf("aria-") === 0 ? "true" : "";
+    try{ el.setAttribute(nm, String(v)); }catch(e){}
+  });
+  if(tag === "A" && ACC){
+    const m = (el.getAttribute("href") || "").match(/^(?:\.\/)?(?:project\/)?([A-Za-z0-9]+)\.dc\.html(?:#.*)?$/);
+    if(m){
+      const st = el.getAttribute("style") || "";
+      const L = linkFor(m[1], /border-radius:\s*980px/.test(st) || /text-decoration:\s*underline/.test(st) || /→\s*$/.test(n.textContent || ""));
+      if(L.how === "hide") return;
+      if(L.how === "inert"){ el.removeAttribute("href"); el.setAttribute("aria-disabled", "true"); el.setAttribute("title", "Not for your role"); el.style.cursor = "default"; }
+      else if(L.to !== m[1]) el.setAttribute("href", L.to + ".dc.html");
+    }
+  }
+  renderKids(n, scope, el, key, isSvg && tag.toLowerCase() !== "foreignobject");
+  if(valueProp != null){ try{ el.value = valueProp; }catch(e){} }
+  out.appendChild(el);
+}
+
+// ---------- entrance animations play once per arrival (owner, 25 Nov) ----------
+// The page is rebuilt on every small change (a hover over the sidebar, a click), and a rebuilt element would start its CSS animation again.
+// So each animation remembers when it first started on this page and is put back at that point after a rebuild: one that has finished stays
+// finished, one that is running carries on. Leaving the page forgets them, so coming back plays the entrance again.
+let ANIM = {};
+function settleAnimations(){
+  if(!document.getAnimations) return;
+  let list; try{ list = document.getAnimations(); }catch(e){ return; }
+  const now = performance.now(), seen = {}, count = {};
+  if(ANIM.t0 == null) ANIM.t0 = now;
+  list.forEach(a => {
+    const name = a.animationName, el = a.effect && a.effect.target; if(!name || !el || !root.contains(el)) return;
+    // A pop-up that opens later keeps its own entrance; everything else on the page counts from the moment of arrival.
+    if(!el.closest('[role="dialog"],[role="alertdialog"],[aria-modal="true"]')){ try{ a.currentTime = now - ANIM.t0; }catch(e){} return; }
+    const key = "d:" + name + "#" + (count[name] = (count[name] || 0) + 1); seen[key] = 1;
+    if(ANIM[key] == null){ ANIM[key] = now; return; }
+    try{ a.currentTime = now - ANIM[key]; }catch(e){}
+  });
+  Object.keys(ANIM).forEach(k => { if(k !== "t0" && !seen[k]) delete ANIM[k]; });
+}
+
+// ---------- page rendering, routing, focus and scroll keeping ----------
+let ROUTE = null, pending = false, NAVN = 0;
+function schedule(){ if(pending) return; pending = true; requestAnimationFrame(()=>{ pending = false; paint(); }); }
+function pathOf(node){ const p = []; while(node && node !== root){ const par = node.parentNode; if(!par) return null; p.unshift(Array.prototype.indexOf.call(par.childNodes, node)); node = par; } return node === root ? p : null; }
+function byPath(p){ let n = root; for(const i of p){ if(!n || !n.childNodes[i]) return null; n = n.childNodes[i]; } return n; }
+function paint(){
+  if(!ACC || !ROUTE || !COMP[ROUTE]) return;
+  const ae = document.activeElement; let focusPath = null, selS = null, selE = null;
+  if(ae && root.contains(ae)){ focusPath = pathOf(ae); try{ selS = ae.selectionStart; selE = ae.selectionEnd; }catch(e){} }
+  const scrolls = []; root.querySelectorAll("*").forEach(el => { if(el.scrollTop > 0 || el.scrollLeft > 0){ const p = pathOf(el); if(p) scrolls.push([p, el.scrollTop, el.scrollLeft]); } });
+  const winY = window.scrollY;
+  ACTIVE = new Set(); seq = {};
+  const frag = renderComp(ROUTE, "root:" + ROUTE, {}, false);
+  root.replaceChildren(frag);
+  Object.keys(COMP).forEach(k => { const s = COMP[k].styleEl; if(s) s.media = ACTIVE.has(k) ? "all" : "not all"; });
+  settleAnimations();
+  scrolls.forEach(([p, t, l]) => { const el = byPath(p); if(el){ el.scrollTop = t; el.scrollLeft = l; } });
+  window.scrollTo(0, winY);
+  if(focusPath){ const el = byPath(focusPath); if(el && el.focus){ try{ el.focus({preventScroll:true}); if(selS != null && el.setSelectionRange) el.setSelectionRange(selS, selE); }catch(e){} } }
+  chip();
+}
+async function go(name, push){
+  if(!name) return;
+  NAVN++;
+  const asked = name; name = resolve(name);
+  if(TAB_PERM[asked] && !has(...[].concat(TAB_PERM[asked]))){ msg("Not for your role: " + ACC[2] + " cannot open that page in KPOne."); name = ROUTE && mayOpen(ACC[0], ROUTE) ? ROUTE : homeOf(ACC[0]); history.replaceState(null, "", "#" + name); }
+  else if(TAB_OF[asked]){ const k = "root:" + name, tv = typeof TAB_OF[asked] === "function" ? TAB_OF[asked]() : TAB_OF[asked]; if(INST[k]) INST[k].state = Object.assign({}, INST[k].state || {}, tv); else PENDING[name] = tv; }
+  if(asked !== name && location.hash === "#" + asked) history.replaceState(null, "", "#" + name);
+  if(ACC && !mayOpen(ACC[0], name)){ msg("Not for your role: " + ACC[2] + " cannot open that page in KPOne."); name = ROUTE && mayOpen(ACC[0], ROUTE) ? ROUTE : homeOf(ACC[0]); if(location.hash !== "#" + name) history.replaceState(null, "", "#" + name); }
+  try{ await loadDeep(name); }catch(e){ msg("That page is not in the clean look yet."); return; }
+  if(ROUTE !== name){ ROUTE = name; ANIM = {}; window.scrollTo(0, 0); }
+  if(push !== false && location.hash !== "#" + name) location.hash = name;
+  paint(); guardFix(false);
+}
+document.addEventListener("click", e => {
+  const a = e.target.closest && e.target.closest("a[href]"); if(!a || !root.contains(a)) return;
+  const href = a.getAttribute("href") || "";
+  const m = href.match(/^(?:\.\/)?(?:project\/)?([A-Za-z0-9]+)\.dc\.html(?:#.*)?$/);
+  if(m){ e.preventDefault(); go(m[1]); return; }
+  if(href === "#" || href === ""){ e.preventDefault(); }
+}, true);
+window.addEventListener("hashchange", () => { const h = location.hash.replace("#", ""); if(ACC && h && h !== ROUTE && /^[A-Za-z0-9]+$/.test(h)) go(h, false); });
+
+// ---------- saving what people do (shared, per page) ----------
+const timers = {};
+function persist(inst){
+  const name = inst.__name; if(!DB || !name || NO_SAVE_COMP.has(name)) return;
+  clearTimeout(timers[name]);
+  timers[name] = setTimeout(() => {
+    const out = {};
+    Object.keys(inst.state || {}).forEach(k => { if(SKIP_SAVE.has(k) || (name === "Me" && k === "role")) return; const v = inst.state[k]; if(typeof v === "function") return; try{ JSON.stringify(v); out[k] = v; }catch(e){} });
+    let body; try{ body = JSON.parse(JSON.stringify(out)); }catch(e){ return; }
+    SAVED[name] = body;
+    DB.doc("state/" + name).set({state: body, by: ACC ? ACC[0] : "", at: new Date().toISOString()}).then(()=>flash()).catch(()=>{});
+  }, 500);
+}
+let flashT = null, savedAt = "";
+function flash(){ savedAt = "Saved"; chip(); clearTimeout(flashT); flashT = setTimeout(()=>{ savedAt = ""; chip(); }, 1500); }
+
+// ---------- no silent buttons: a press is refused (role), answered (nothing to change) or flagged (not wired in the design) ----------
+const labelOf = b => ((b.getAttribute("aria-label") || "") + " " + (b.textContent || "")).trim().replace(/\s+/g, " ");
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("button, a, [role=tab], [role=radio]"); if(!b || !root.contains(b) || !ACC) return;
+  e.__kpd0 = [TOUCHED, MSGN, NAVN, root.innerHTML];
+  const perms = actionRule(b);
+  if(perms && !has(...perms)){ e.__kpdRefused = true; e.preventDefault(); msg("Not for your role: " + ACC[2] + " cannot do this in KPOne."); }
+}, true);
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("button"); if(!b || !root.contains(b) || !ACC || e.__kpdRefused) return;
+  if(TAB_GUARD[ROUTE]) setTimeout(() => guardFix(true), 0);
+  const z = e.__kpd0 || [TOUCHED, MSGN, NAVN], before = z[0], h = location.hash, m0 = z[1], n0 = z[2];
+  setTimeout(() => {
+    if(location.hash !== h || MSGN !== m0 || NAVN !== n0) return;
+    if(TOUCHED !== before && (z[3] == null || root.innerHTML !== z[3])) return;
+    if(b.matches("[aria-pressed=true],[aria-selected=true],[aria-checked=true]")) return;
+    msg(e.__kpdHandled ? "Nothing to change here right now." : "This button is drawn in the design but is not connected yet.");
+  }, 250);
+});
+
+// ---------- branch switcher and menu search in the sidebar (the design draws them; the demo makes them answer) ----------
+const ORG_WIDE = ["director","panel_officer","finance_officer","account_executive","account_assistant","hr_manager","administrator","technical_admin","business_development","marketing","store_admin"];
+const BRANCHES = ["All branches","Cheras","Puchong","Sg Besi"];
+let BRANCH = null;
+function branchNow(){ if(!ACC) return "Cheras"; if(BRANCH) return BRANCH; return ACC[0] === "store_admin" ? "Central store (HQ)" : (ORG_WIDE.indexOf(ACC[0]) >= 0 ? "All branches" : "Cheras"); }
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("button"); if(!b || !root.contains(b) || !ACC) return;
+  const first = b.querySelector("span span");
+  if(first && first.textContent.trim() === "Branch"){
+    if(ORG_WIDE.indexOf(ACC[0]) < 0){ msg(ACC[1] + " is assigned to Cheras only, so there is no other branch to switch to."); return; }
+    const list = ACC[0] === "store_admin" ? ["Central store (HQ)"].concat(BRANCHES.slice(1)) : BRANCHES;
+    BRANCH = list[(list.indexOf(branchNow()) + 1) % list.length]; msg("Now viewing: " + BRANCH + ". The sample figures on the pages stay the same in this demo."); schedule(); return;
+  }
+  if((b.getAttribute("aria-label") || "").indexOf("Search ") === 0 && b.closest("dc-host")){ msg("Menu search is a proposal: it is drawn in the design but not built in KPOne yet."); }
+});
+
+// ---------- One approvals inbox (owner, 27 Nov 2026): every approval in one place, per person ----------
+// Rules: one approver per step; the maker never approves their own request (checked by person, not by role);
+// the same person never approves two steps of one request; returning a request needs a reason; every decision is kept.
+const AP_STEP = {
+  branch: ["CA Supervisor or Branch Manager", ["ca_supervisor", "branch_manager"]],
+  fin: ["Finance Manager", ["finance_officer", "director"]],
+  dir: ["Director", ["director"]],
+  hr: ["HR Manager", ["hr_manager", "director"]],
+  store: ["CA Supervisor or Store Admin", ["ca_supervisor", "store_admin"]],
+  merge: ["CA Supervisor or Director", ["ca_supervisor", "director"]],
+  stock: ["CA Supervisor or Finance Manager", ["ca_supervisor", "finance_officer", "director"]],
+  disc: ["CA Supervisor or Finance Manager", ["ca_supervisor", "finance_officer", "director"]]
+};
+// [id, area, type, title, detail, branch, amount, maker key, maker name, waiting since, steps, link page, note]
+const AP_ITEMS = [
+  ["AP-0301", "Money", "Cash closing", "Cash closing · 26 Nov", "Counted RM 3,448.90 · expected RM 3,450.90 · RM 2.00 short · \"one RM 2 note missing from the float\"", "Cheras", 200, "ca", "Aina R.", "20 h", ["branch", "fin"], "CashClosing", "A difference always goes to the Finance Manager after the branch approves."],
+  ["AP-0302", "Money", "Cash closing", "Cash closing · 26 Nov", "Counted RM 1,620.20 · matches", "Cheras", 0, "ma", "Hafiz", "20 h", ["branch"], "CashClosing", ""],
+  ["AP-0303", "Money", "Refund", "Refund · INV/CHR/2026/001298", "RM 48.50 back to card · \"nebuliser charged twice\"", "Cheras", 4850, "ca", "Aina R.", "3 h", ["fin"], "ManagePayments", "Back to the original method only."],
+  ["AP-0304", "Money", "Refund", "Refund · INV/CHR/2026/001276", "RM 620.00 back to DuitNow QR · \"health screening package cancelled\"", "Cheras", 62000, "ca", "Aina R.", "1 d", ["fin", "dir"], "ManagePayments", "Above the RM 500.00 refund limit, so the Director decides last. Limit: TO CONFIRM, ADLY."],
+  ["AP-0305", "Money", "Void invoice", "Void · INV/CHR/2026/001312", "RM 85.00 · \"wrong patient selected at the counter\" · day still open", "Cheras", 8500, "ma", "Hafiz", "2 h", ["fin"], "Billing", "The invoice keeps its number and is marked void; its receipt is reversed separately."],
+  ["AP-0306", "Money", "Discount above limit", "Discount · INV/CHR/2026/001320", "RM 30.00 off a RM 120.00 bill · \"staff family\" · branch limit RM 20.00", "Cheras", 3000, "ca", "Aina R.", "40 min", ["disc"], "Billing", "Branch discount limit: TO CONFIRM, ADLY."],
+  ["AP-0307", "Money", "Pay later", "Pay later · INV/CHR/2026/001318", "RM 96.00 · company pays at month end", "Cheras", 9600, "ca", "Aina R.", "1 h", ["fin"], "Billing", "TO CONFIRM, ADLY: the clinic has no pay-later policy yet. Shown so the flow can be judged."],
+  ["AP-0308", "Panel", "Panel price change", "AIA · consultation price", "RM 35.00 to RM 40.00 from 1 Dec 2026 · agreement ref AIA/2026/118", "All branches", 4000, "panel_officer", "Priya", "1 d", ["fin"], "PanelPriceChanges", ""],
+  ["AP-0309", "Panel", "Panel payment correction", "PMCare payment · 18 Nov", "RM 165.50 split to the wrong 3 claims · reverse and split again", "All branches", 16550, "panel_officer", "Priya", "6 h", ["fin"], "CorrectPanelPayment", ""],
+  ["AP-0310", "Stock", "Purchase order", "PO-0108 · 6 items", "RM 3,210.00 · central store · quotes from 2 suppliers attached", "Central store", 321000, "store_admin", "Rizal", "5 h", ["fin"], "InvPoApprove", ""],
+  ["AP-0311", "Stock", "Purchase order", "PO-0109 · 3 items", "RM 1,480.00 · central store · urgent vaccine order", "Central store", 148000, "finance_officer", "Mei Lin", "2 h", ["dir"], "InvPoApprove", "Prepared by the Finance Manager, so the Director approves."],
+  ["AP-0312", "Money", "Supplier bill", "BILL-0061 · supplier invoice SI-55120", "RM 3,210.00 · order, delivery and bill match", "Central store", 321000, "account_assistant", "Haslinda O.", "1 d", ["fin"], "InvSupplierBill", ""],
+  ["AP-0313", "Money", "Supplier bill", "BILL-0062 · supplier invoice KL-7702", "RM 1,062.00 · bill is RM 12.00 more than the delivery", "Central store", 106200, "account_executive", "Farid H.", "3 h", ["fin"], "InvSupplierBill", "A bill that does not match is returned unless the difference is explained."],
+  ["AP-0314", "Stock", "Write-off", "Write-off · 3 expired batches", "RM 214.40 at cost · found in the monthly count", "Cheras", 21440, "ca_supervisor", "Siti", "1 d", ["fin"], "WriteOff", "Prepared by the CA Supervisor, so the Finance Manager approves."],
+  ["AP-0315", "Stock", "Transfer difference", "TR-0042 · Loratadine 10 mg", "20 tablets short on arrival · RM 6.40 at cost", "Cheras", 640, "ca", "Aina R.", "2 d", ["stock"], "Transfers", ""],
+  ["AP-0316", "Stock", "Stock suggestion", "Restock · Paracetamol 500 mg · 1,000 tab", "Hana (AI agent) · open order warning", "Cheras", null, "ai", "Hana (AI agent)", "5 h", ["store"], "ReorderSuggestions", ""],
+  ["AP-0317", "Patients", "Patient merge", "Merge KP-004211 into KP-005873", "Same IC on two records · visits 6 and 2", "All branches", null, "administrator", "Rosli A.", "2 d", ["merge"], "PatientMerge", ""],
+  ["AP-0318", "HR", "Leave", "Annual leave · Aina R. (CA)", "24–25 Dec · 2 days", "Cheras", null, "ca", "Aina R.", "1 d", ["hr"], "Leave", ""],
+  ["AP-0319", "HR", "Overtime", "Overtime · Hafiz (MA) · 1 h 30 min", "Session on 25 Nov", "Cheras", null, "ma", "Hafiz", "3 d", ["hr"], "Attendance", ""],
+  ["AP-0320", "HR", "Staff claim", "Staff claim · SC-0045 · RM 86.40", "Mei Lin (Finance Manager) · parking and toll for a bank visit", "All branches", 8640, "finance_officer", "Mei Lin", "4 h", ["dir"], "StaffClaims", "The Finance Manager's own claim goes to the Director."]
+];
+// decisions already made before the demo window: [id, area, type, title, branch, amount, maker, decided by, when, outcome, note]
+const AP_DONE = [
+  ["AP-0291", "Money", "Cash closing", "Cash closing · 25 Nov", "Cheras", 0, "Aina R.", "Siti", "26 Nov, 9:10 am", "Approved", ""],
+  ["AP-0292", "Money", "Refund", "Refund · INV/CHR/2026/001240", "Cheras", 2500, "Aina R.", "Mei Lin", "25 Nov, 4:02 pm", "Approved", ""],
+  ["AP-0293", "Stock", "Purchase order", "PO-0106 · 4 items", "Central store", 98000, "Rizal", "Mei Lin", "25 Nov, 11:30 am", "Returned", "Quote from a second supplier missing."],
+  ["AP-0294", "HR", "Staff claim", "Staff claim · SC-0040 · RM 120.00", "Sg Besi", 12000, "Kamal", "Nora K.", "24 Nov, 3:15 pm", "Returned", "Over the category limit."],
+  ["AP-0295", "Panel", "Panel price change", "Medkad · ECG price", "All branches", 3500, "Priya", "Mei Lin", "24 Nov, 10:05 am", "Approved", ""]
+];
+const KPD_AP = window.KPD_AP = (function(){
+  const st = () => { const i = INST["root:ApprovalCenter"]; return (i && i.state && i.state.ap) || (SAVED.ApprovalCenter && SAVED.ApprovalCenter.ap) || {}; };
+  const myBranch = () => ACC && ORG_WIDE.indexOf(ACC[0]) < 0 ? (ACC[3] || "Cheras") : null;
+  const rm = c => c == null ? "" : "RM " + (c / 100).toLocaleString("en-MY", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  function state(it, S){
+    const d = (S || st())[it[0]] || {steps: []};
+    const steps = it[10].map((k, i) => ({k, label: AP_STEP[k][0], roles: AP_STEP[k][1], dec: d.steps[i] || null}));
+    const returned = steps.find(s => s.dec && s.dec.outcome === "Returned");
+    const cur = steps.findIndex(s => !s.dec);
+    const status = returned ? "Returned" : cur < 0 ? "Approved" : "Waiting";
+    return {steps, cur, status, withdrawn: !!d.withdrawn};
+  }
+  function canAct(it, S){
+    if(!ACC) return false;
+    const s = state(it, S); if(s.status !== "Waiting" || s.withdrawn) return false;
+    if(it[7] === ACC[0]) return false;                                   // never your own request
+    if(s.steps.some(x => x.dec && x.dec.key === ACC[0])) return false;     // never two steps of one request
+    if(s.steps[s.cur].roles.indexOf(ACC[0]) < 0) return false;
+    const b = myBranch(); if(b && it[5] !== b) return false;               // branch roles see their branch only
+    return true;
+  }
+  const toApprove = S => AP_ITEMS.filter(it => canAct(it, S));
+  const mine = S => AP_ITEMS.filter(it => ACC && it[7] === ACC[0]);
+  return {items: AP_ITEMS, done: AP_DONE, state, canAct, toApprove, mine, rm, count: () => toApprove().length, me: () => ACC ? {key: ACC[0], name: ACC[1], title: ACC[2]} : null};
+})();
+
+// ---------- Ask KPOne (owner decision 24 Nov): the drawer KPOne has on main since CHAT-1 / CHAT-2, for the Director only ----------
+// Wording follows AskKponeDrawer.vue and AskClaudePanel.vue. Nothing here calls Claude or any AI service: the answers are fixed, fictional figures.
+const ASK_EX = ["How many patients were registered today, including the unfinished ones?", "What were yesterday\u2019s sales and receipts?", "Which Panel claims are overdue?"];
+const ASK = {open: false, path: "claude", q: "", phase: "idle", answer: "", at: "", t: null};
+const mayAsk = () => !!ACC && has("ai_chat.use.organisation");
+function askAnswer(q){
+  const s = q.toLowerCase();
+  if(/patient|register|visit/.test(s)) return "141 patients were registered today across the three branches: Cheras 48, Sg Besi 46 and Puchong 47. 9 of those visits are not finished yet (4 waiting, 3 with a doctor, 2 at the dispensary).";
+  if(/sale|receipt|money|collect|revenue/.test(s)) return "Yesterday the clinic invoiced RM 7,105.60 and received RM 6,890.20: Cheras RM 3,310.40, Sg Besi RM 1,540.80 and Puchong RM 2,039.00. RM 215.40 is Panel or pay-later money still due.";
+  if(/panel|claim|overdue/.test(s)) return "3 Panel claims are overdue, RM 1,284.00 in all: AIA 2 claims (RM 912.00, oldest 41 days) and PMCare 1 claim (RM 372.00, 36 days). 2 more fall due this week.";
+  if(/stock|medicine|expir|reorder/.test(s)) return "9 central-store items are at or below their reorder level, and 3 batches at Cheras expire within 60 days. Quantities only; cost is not shown here.";
+  return "From today\u2019s reports: 141 patients across the three branches, RM 7,289.40 collected so far, and RM 172,300 invoiced this month. Ask about patients, sales and receipts, Panel claims or stock for more.";
+}
+function askRender(){
+  let d = document.getElementById("kpd-ask");
+  if(!ASK.open || !mayAsk()){ if(d) d.remove(); return; }
+  if(!d){ d = document.createElement("aside"); d.id = "kpd-ask"; d.className = "kpd-ask"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Ask KPOne"); document.body.appendChild(d); }
+  const claude = ASK.path === "claude";
+  let body = "";
+  if(!claude){
+    body = '<div class="card"><b>Ask KPOne is switched off.</b><p>The chatbox that answers on this page is off by default on the server. When it is switched on, questions count towards the monthly AI limit.</p></div>';
+  } else if(ASK.phase === "idle" || ASK.phase === "cancelled"){
+    body = (ASK.phase === "cancelled" ? '<p>Cancelled.</p>' : '') + '<p>Your question opens in your own Claude, which answers using the KPOne connector and saves the answer here. Try one of these:</p>' +
+      ASK_EX.map((x, i) => '<button type="button" class="ex" data-ask="ex" data-i="' + i + '">' + esc(x) + '</button>').join("") +
+      '<label for="kpd-ask-q" style="position:absolute;left:-9999px">Your question</label><textarea id="kpd-ask-q" placeholder="Ask about your branches">' + esc(ASK.q) + '</textarea>' +
+      '<button type="button" class="btn pri" data-ask="send">Open in Claude desktop</button><button type="button" class="btn" data-ask="copy">Copy the question and open Claude</button>';
+  } else if(ASK.phase === "waiting"){
+    body = '<div class="card"><b>' + esc(ASK.q) + '</b></div><div class="card"><b>Waiting for Claude</b><ol><li>Open Claude with your question filled in.</li><li>Press Enter in Claude.</li><li>The answer appears here when Claude saves it.</li></ol><p>Waits up to 10 minutes.</p></div><button type="button" class="btn" data-ask="cancel">Cancel</button>';
+  } else {
+    body = '<div class="card"><b>' + esc(ASK.q) + '</b></div><div class="card"><span>' + esc(ASK.answer) + '</span><p>Claude · ' + esc(ASK.at) + '</p><span class="tag">Demo: fictional figures, no AI service was called</span></div><button type="button" class="btn pri" data-ask="again">Ask again</button>';
+  }
+  d.innerHTML = '<header><div style="display:flex;align-items:center;gap:8px"><h2>Ask KPOne</h2><button type="button" class="x" data-ask="close" aria-label="Close Ask KPOne">×</button></div>' +
+    '<p>' + (claude ? 'Ask about your branches. Your own Claude answers using KPOne\u2019s reports.' : 'Ask about your branches. Answers come from KPOne\u2019s reports.') + '</p>' +
+    '<div class="seg" role="group" aria-label="How to ask"><button type="button" data-ask="path" data-p="claude" aria-pressed="' + claude + '">Ask through Claude</button><button type="button" data-ask="path" data-p="api" aria-pressed="' + !claude + '">Ask here</button></div></header>' +
+    '<div class="body">' + body + '</div>' +
+    '<div style="padding:12px 20px 68px;border-top:1px solid rgba(0,0,0,0.08)"><button type="button" class="btn" data-ask="apps" style="width:100%">Connected apps</button></div>';
+}
+function askOpen(q){ if(!mayAsk()){ msg("Search is a proposal: it is drawn in the design but not built in KPOne yet."); return; } ASK.open = true; if(q){ ASK.q = q; ASK.phase = "idle"; } askRender(); const ta = document.getElementById("kpd-ask-q"); if(ta) ta.focus(); }
+function askSend(){ const ta = document.getElementById("kpd-ask-q"); if(ta) ASK.q = ta.value.trim(); if(!ASK.q){ msg("Type a question first, or pick one of the examples."); return false; } ASK.phase = "waiting"; askRender(); clearTimeout(ASK.t); ASK.t = setTimeout(() => { if(ASK.phase !== "waiting") return; ASK.answer = askAnswer(ASK.q); ASK.at = new Date().toLocaleString("en-GB", {day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit", hour12: true}); ASK.phase = "answered"; askRender(); }, 2200); return true; }
+document.addEventListener("click", e => {
+  const b = e.target.closest && e.target.closest("[data-ask]"); if(!b) return;
+  const a = b.dataset.ask;
+  if(a === "open") askOpen("");
+  if(a === "close"){ ASK.open = false; askRender(); }
+  if(a === "path"){ ASK.path = b.dataset.p; askRender(); }
+  if(a === "ex"){ ASK.q = ASK_EX[+b.dataset.i]; askRender(); const ta = document.getElementById("kpd-ask-q"); if(ta) ta.focus(); }
+  if(a === "send") askSend();
+  if(a === "copy"){ if(askSend()) msg("Copied. Paste it in Claude and press Enter. (Demo: nothing is sent.)"); }
+  if(a === "cancel"){ clearTimeout(ASK.t); ASK.phase = "cancelled"; askRender(); }
+  if(a === "again"){ ASK.phase = "idle"; ASK.q = ""; askRender(); }
+  if(a === "apps"){ ASK.open = false; askRender(); go("ConnectedApps"); }
+});
+// the "Search or ask KPOne…" box the design draws on the overviews: Enter opens Ask KPOne for the Director
+document.addEventListener("keydown", e => {
+  if(e.key !== "Enter" || !ACC) return; const i = e.target; if(!i || i.tagName !== "INPUT" || !root.contains(i) || !/ask KPOne/i.test(i.getAttribute("placeholder") || "")) return;
+  e.preventDefault(); askOpen(i.value.trim());
+});
+
+// ---------- sign in / out ----------
+function setRole(key){ ls.set("kp-role", key); window.__kpRole = key; try{ window.dispatchEvent(new Event("kp-role-change")); }catch(e){} }
+let guard = false;
+window.addEventListener("kp-role-change", () => { if(guard || !ACC) return; if(ls.get("kp-role") !== ACC[0] || window.__kpRole !== ACC[0]){ guard = true; setRole(ACC[0]); guard = false; msg("Each account keeps its own role. Sign out to use another account."); schedule(); } });
+function chip(){
+  let c = document.getElementById("kpd-chip");
+  if(!ACC){ if(c) c.remove(); return; }
+  if(!c){ c = document.createElement("div"); c.id = "kpd-chip"; c.className = "kpd-chip"; document.body.appendChild(c); }
+  c.innerHTML = '<span>' + esc(ACC[1]) + ' · ' + esc(ACC[2]) + (ACC && AHEAD[ACC[0]] && AHEAD[ACC[0]][ROUTE] ? ' · Proposal: read only, backend being built' : '') + (DB ? '' : ' · not saving') + (savedAt ? ' · <span class="kpd-save">' + savedAt + '</span>' : '') + '</span>' + (mayAsk() ? '<button type="button" data-ask="open">Ask KPOne</button>' : '') + '<button type="button" data-kpd="reset">Reset demo</button><button type="button" data-kpd="out">Sign out</button>';
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest && e.target.closest("[data-kpd]"); if(!b) return;
+  if(b.dataset.kpd === "out"){ ASK.open = false; ASK.phase = "idle"; ASK.q = ""; askRender(); BRANCH = null; ls.set("kpd-acc", null); ACC = null; ROUTE = null; Object.keys(INST).forEach(k=>delete INST[k]); showLogin(); }
+  if(b.dataset.kpd === "reset"){
+    if(b.dataset.sure !== "1"){ b.dataset.sure = "1"; b.textContent = "Press again to reset for everyone"; setTimeout(()=>{ b.dataset.sure = ""; b.textContent = "Reset demo"; }, 4000); return; }
+    if(DB){ try{ const snap = await DB.collection("state").get(); for(const d of snap.docs) await DB.doc("state/" + d.id).delete(); }catch(err){} }
+    SAVED = {}; Object.keys(INST).forEach(k=>delete INST[k]); msg("Demo data reset to the starting state."); paint();
+  }
+  if(b.dataset.kpd === "in"){ const a = ACCOUNTS.find(x=>x[0] === b.dataset.k); ACC = a; ls.set("kpd-acc", a[0]); setRole(a[0]); setMe(); Object.keys(INST).forEach(k=>delete INST[k]); go(homeOf(a[0])); }
+});
+function showLogin(){
+  const groups = {}; ACCOUNTS.forEach(a => (groups[a[3]] = groups[a[3]] || []).push(a));
+  let h = '<div class="kpd-login"><div class="kpd-box"><div><p style="font-size:13px">Demo sign-in · fictional accounts</p><h1>KPOne</h1><p style="margin-top:6px">Choose who you are. Each account opens the clean look with that role\'s menus and access. What you enter is saved and shared with everyone who opens this link.</p></div>';
+  Object.keys(groups).forEach(g => { h += '<h2 class="kpd-h2">' + esc(g) + '</h2><div class="kpd-grid">' + groups[g].map(a => '<button type="button" class="kpd-user" data-kpd="in" data-k="' + a[0] + '"><span class="kpd-av">' + esc(ini(a[1])) + '</span><span><b>' + esc(a[1]) + '</b><span>' + esc(a[2]) + '</span></span></button>').join("") + '</div>'; });
+  root.innerHTML = h + '</div></div>'; chip();
+}
+let msgT = null, MSGN = 0;
+function msg(t){ MSGN++; let m = document.getElementById("kpd-msg"); if(!m){ m = document.createElement("div"); m.id = "kpd-msg"; m.className = "kpd-msg"; m.setAttribute("role","status"); document.body.appendChild(m); } m.textContent = t; clearTimeout(msgT); msgT = setTimeout(()=>m.remove(), 3000); }
+
+// ---------- shared inventory data behind the clean-look pages ----------
+const KPD = window.KPD = (function(){
+  const D = {skus:{}, batches:{}, docs:{}, moves:{}, sups:{}};
+  let db = null;
+  const BR = {CHR:"Cheras", SGB:"Sg Besi", PCG:"Puchong", HQ:"Central store (HQ)"};
+  const me = () => ACC ? ACC[0] : "";
+  const myBranch = () => ACC && ACC[3] === "Central store (HQ)" ? "HQ" : "CHR";
+  const now = () => new Date().toISOString();
+  const uid = p => p + "-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const num = v => { const n = parseFloat(String(v == null ? "" : v).replace(/,/g, "")); return isNaN(n) ? 0 : n; };
+  const daysTo = iso => Math.round((new Date(iso) - new Date()) / 86400000);
+  const mmyy = iso => { const d = new Date(iso); return String(d.getMonth() + 1).padStart(2, "0") + "/" + d.getFullYear(); };
+  const roleName = r => (ACCOUNTS.find(a => a[0] === r) || [r, r, r])[2];
+  const skuByText = t => { t = String(t || "").toLowerCase(); let best = null; Object.values(D.skus).forEach(s => { const n = s.name.toLowerCase(); if(t.indexOf(n) === 0 && (!best || n.length > best.name.length)) best = s; }); return best; };
+  const docs = t => Object.values(D.docs).filter(d => d.type === t).sort((a, b) => (a.created || "").localeCompare(b.created || ""));
+  const nextNo = (p, t) => { const n = docs(t).map(d => parseInt((d.no || "").split("-").pop(), 10) || 0); return p + "-" + String((n.length ? Math.max(...n) : 100) + 1).padStart(4, "0"); };
+  const hist = (d, what) => (d.hist || []).concat([{at: now(), by: me(), what}]);
+  function connect(dbi){
+    db = dbi; if(!db) return;
+    Object.keys(D).forEach(c => db.collection(c).onSnapshot(snap => { const o = {}; snap.docs.forEach(x => { o[x.id] = Object.assign({id: x.id}, x.data()); }); D[c] = o; schedule(); }, () => {}));
+  }
+  const put = (c, id, b) => db ? db.doc(c + "/" + id).set(b) : Promise.resolve();
+  const upd = (c, id, b) => db ? db.doc(c + "/" + id).update(b) : Promise.resolve();
+  async function moveStock(bid, delta, kind, ref){ const b = D.batches[bid]; if(!b) return; await upd("batches", bid, {qty: b.qty + delta}); const id = uid("mv"); await put("moves", id, {id, at: now(), by: me(), sku: b.sku, batch: b.batchNo, branch: b.branch, loc: b.loc, delta, kind, ref: ref || ""}); }
+  async function addStock(branch, loc, skuId, batchNo, expiry, qty, kind, ref, held){
+    const f = Object.values(D.batches).find(x => x.branch === branch && x.loc === loc && x.sku === skuId && x.batchNo === batchNo);
+    if(f){ await moveStock(f.id, qty, kind, ref); if(held) await upd("batches", f.id, {held}); return; }
+    const id = uid("bt"); await put("batches", id, {id, sku: skuId, batchNo, expiry, branch, loc, qty, held: held || null});
+    const mid = uid("mv"); await put("moves", mid, {id: mid, at: now(), by: me(), sku: skuId, batch: batchNo, branch, loc, delta: qty, kind, ref: ref || ""});
+  }
+  // read the open popup's tables and fields straight from the screen
+  function dialog(){ return document.querySelector("#kp-root .kp-glass") || document.querySelector("#kp-root [role=dialog]"); }
+  function tableRows(i){ const dl = dialog(); if(!dl) return []; const t = dl.querySelectorAll("table")[i || 0]; if(!t) return []; return Array.from(t.querySelectorAll("tbody tr")).map(tr => Array.from(tr.children).map(td => { const inp = td.querySelector("input,select,textarea"); return inp ? inp.value : td.textContent.trim(); })); }
+  function fields(){ const dl = dialog(); const o = {}; if(!dl) return o; dl.querySelectorAll("label").forEach(l => { const inp = l.querySelector("input,select,textarea"); const k = (l.firstChild && l.firstChild.textContent || l.textContent).trim(); if(inp) o[k] = inp.value; }); return o; }
+  const fifo = (branch, skuId) => Object.values(D.batches).filter(x => x.branch === branch && x.sku === skuId && x.qty > 0 && !x.held && daysTo(x.expiry) > 0).sort((a, b) => a.expiry.localeCompare(b.expiry));
+  const fire = p => { p.catch(e => console.error(e)); };
+  const can = r => (window.KPD_ROLES[r] || []).indexOf(me()) >= 0;
+
+  function act(SPEC, a){
+    if(!db) return null;
+    const t = SPEC.title, L = a.label;
+    try{
+    if(L === "Send request" && /purchase request/i.test(t)){
+      const lines = tableRows(0).map(r => ({sku: (skuByText(r[0]) || {}).id, qty: num(r[2])})).filter(l => l.sku && l.qty > 0);
+      if(!lines.length) return {error: "Add at least one item with a quantity."};
+      const id = uid("pr"), no = nextNo("PR", "pr");
+      fire(put("docs", id, {id, no, type: "pr", status: "sent", branch: myBranch(), by: me(), created: now(), lines, title: lines.length + " items", hist: [{at: now(), by: me(), what: "Purchase request sent."}]}));
+      return {msg: no + " sent to HQ. It shows on Inventory › Purchasing › Purchase requests."};
+    }
+    if(/purchase order/i.test(t) && (L === "Send for approval" || L === "Save draft")){
+      const lines = tableRows(0).map(r => { const s = skuByText(r[0]); const per = num(String(r[3]).split(" ")[0]) / Math.max(1, num(r[2]) || 1); return {sku: s && s.id, qty: Math.round(num(r[2]) * (per || 1)), cost: Math.round(num(r[4]) * 100)}; }).filter(l => l.sku && l.qty > 0);
+      if(!lines.length) return {error: "Add at least one line."};
+      const sup = Object.values(D.sups)[0] || {id: "sp-1"};
+      const id = uid("po"), no = nextNo("PO", "po");
+      fire(put("docs", id, {id, no, type: "po", status: L === "Save draft" ? "draft" : "pending", branch: "HQ", sup: sup.id, by: me(), created: now(), lines, title: lines.length + " items", hist: [{at: now(), by: me(), what: L === "Save draft" ? "Draft saved." : "Sent for approval."}]}));
+      return {msg: no + (L === "Save draft" ? " saved as a draft." : " sent for approval. A Director or Finance Manager who did not prepare it approves.")};
+    }
+    if(L === "Approve order" || L === "Return to preparer"){
+      if(!can("approvePO")) return {error: roleName(me()) + " cannot approve purchase orders."};
+      const po = docs("po").find(d => d.status === "pending" && d.by !== me()) ; const own = docs("po").find(d => d.status === "pending" && d.by === me());
+      if(!po) return {error: own ? "You prepared the only order waiting. Someone else approves it." : "No purchase order is waiting for approval."};
+      fire(upd("docs", po.id, {status: L === "Approve order" ? "approved" : "draft", approvedBy: me(), hist: hist(po, L === "Approve order" ? "Approved." : "Returned to the preparer.")}));
+      return {msg: po.no + (L === "Approve order" ? " approved. HQ can now receive it." : " returned to the preparer.")};
+    }
+    if(L === "Post receipt"){
+      if(!can("receive")) return {error: roleName(me()) + " cannot receive deliveries."};
+      const f = fields(); const ref = Object.keys(f).filter(k => /delivery reference/i.test(k)).map(k => f[k])[0];
+      if(!ref || !ref.trim()) return {error: "Enter the supplier delivery reference."};
+      const rows = tableRows(0).map(r => ({sku: (skuByText(r[0]) || {}).id, batch: r[1], exp: r[2], acc: num(r[3]), q: num(r[4]), rej: num(r[5])})).filter(r => r.sku);
+      for(const r of rows){ if((r.acc + r.q) > 0 && !String(r.batch).trim()) return {error: "Enter the batch for every lot."}; if((r.acc + r.q) > 0 && !r.exp) return {error: "Enter the real expiry date printed on the box."}; if((r.acc + r.q) > 0 && daysTo(r.exp) <= 0) return {error: "An expiry date has passed. Reject that lot instead."}; }
+      const br = myBranch() === "HQ" ? "HQ" : "CHR", loc = br === "HQ" ? "Central store" : "Store room";
+      const po = docs("po").find(d => d.status === "approved" || d.status === "partial");
+      const id = uid("rc"), no = nextNo("RC", "rcv"), exc = rows.some(r => r.q > 0 || r.rej > 0);
+      fire((async () => { for(const r of rows){ if(r.acc > 0) await addStock(br, loc, r.sku, String(r.batch).trim(), r.exp, r.acc, "Purchase receipt", no); if(r.q > 0) await addStock(br, loc, r.sku, String(r.batch).trim() + "-Q", r.exp, r.q, "Purchase receipt (quarantine)", no, {by: me(), at: now(), reason: "Quarantined on receipt"}); }
+        await put("docs", id, {id, no, type: "rcv", status: exc ? "exception" : "posted", branch: br, po: po ? po.id : null, ref: ref.trim(), by: me(), created: now(), lots: rows, title: "Delivery " + ref.trim(), hist: [{at: now(), by: me(), what: "Received " + ref.trim() + "."}]});
+        if(po) await upd("docs", po.id, {status: "received", hist: hist(po, "Receipt " + no + " posted.")}); })());
+      return {msg: no + " posted. Accepted stock is on hand now" + (exc ? "; quarantined lots are held and the rejected ones wait for someone else to approve." : ".")};
+    }
+    if(L === "Record bill"){
+      if(!can("recordBill")) return {error: roleName(me()) + " cannot record supplier bills."};
+      const f = fields(); const invno = f["Invoice number"] || ""; const amt = Math.round(num(f["Total on the bill (RM)"]) * 100);
+      if(!invno.trim()) return {error: "Enter the invoice number."};
+      const po = docs("po").find(d => d.status === "received" && !d.billId);
+      const id = uid("bl"), no = nextNo("BILL", "bill");
+      fire((async () => { await put("docs", id, {id, no, type: "bill", status: "recorded", branch: "HQ", po: po ? po.id : null, ref: invno.trim(), amount: amt, by: me(), created: now(), title: "Bill " + invno.trim(), hist: [{at: now(), by: me(), what: "Bill recorded."}]}); if(po) await upd("docs", po.id, {billId: id}); })());
+      return {msg: no + " recorded. A Finance Manager who did not record it accepts it."};
+    }
+    if(L === "Accept bill" || L === "Mark paid in Bukku"){
+      if(!can(L === "Accept bill" ? "acceptBill" : "recordBill")) return {error: roleName(me()) + " cannot do this."};
+      const want = L === "Accept bill" ? "recorded" : "accepted";
+      const bl = docs("bill").find(d => d.status === want && (L !== "Accept bill" || d.by !== me()));
+      if(!bl) return {error: L === "Accept bill" ? "No bill recorded by someone else is waiting." : "No accepted bill is waiting for the Bukku note."};
+      fire(upd("docs", bl.id, {status: L === "Accept bill" ? "accepted" : "paid", hist: hist(bl, L === "Accept bill" ? "Accepted." : "Paid in Bukku noted.")}));
+      return {msg: bl.no + (L === "Accept bill" ? " accepted." : " marked paid in Bukku. KPOne pays nothing.")};
+    }
+    if(L === "Send request" && /central store|request from/i.test(t)){
+      const lines = tableRows(0).map(r => ({sku: (skuByText(r[0]) || {}).id, qty: num(r[2])})).filter(l => l.sku && l.qty > 0);
+      if(!lines.length) return {error: "Add at least one item with a quantity."};
+      const id = uid("tr"), no = nextNo("TR", "tr");
+      fire(put("docs", id, {id, no, type: "tr", status: "requested", from: "HQ", to: myBranch() === "HQ" ? "CHR" : myBranch(), branch: myBranch(), by: me(), created: now(), lines, title: lines.length + " items from the central store", hist: [{at: now(), by: me(), what: "Request sent to the central store."}]}));
+      return {msg: no + " sent to the central store."};
+    }
+    if(L === "Dispatch transfer"){
+      if(!can("dispatch")) return {error: roleName(me()) + " cannot dispatch transfers."};
+      const tr = docs("tr").find(d => (d.status === "requested" || d.status === "approved") && d.from === "HQ");
+      if(!tr) return {error: "No request is waiting to be packed."};
+      const sent = []; for(const l of tr.lines){ let left = l.qty; for(const b of fifo("HQ", l.sku)){ if(left <= 0) break; const q = Math.min(left, b.qty); sent.push({sku: l.sku, qty: l.qty, sent: q, batchNo: b.batchNo, expiry: b.expiry, bid: b.id}); left -= q; } if(left > 0) return {error: "Not enough usable stock at HQ for " + D.skus[l.sku].name + "."}; }
+      fire((async () => { for(const s of sent) await moveStock(s.bid, -s.sent, "Transfer out", tr.no); await upd("docs", tr.id, {status: "dispatched", lines: sent.map(s => ({sku: s.sku, qty: s.qty, sent: s.sent, batchNo: s.batchNo, expiry: s.expiry})), hist: hist(tr, "Packed and dispatched.")}); })());
+      return {msg: tr.no + " dispatched. Stock left the central store."};
+    }
+    if(L === "Confirm receipt"){
+      const tr = docs("tr").find(d => d.status === "dispatched");
+      if(!tr) return {error: "No transfer is on its way."};
+      const rows = tableRows(0); let diff = false;
+      const lines = tr.lines.map((l, i) => { const r = rows[i] || []; const acc = rows[i] ? num(r[2]) : l.sent; if(acc < l.sent) diff = true; return Object.assign({}, l, {got: acc, short: l.sent - acc}); });
+      fire((async () => { for(const l of lines) if(l.got > 0) await addStock(tr.to, "Store room", l.sku, l.batchNo, l.expiry, l.got, "Transfer in", tr.no); await upd("docs", tr.id, {status: diff ? "difference" : "done", lines, receivedBy: me(), hist: hist(tr, diff ? "Received with a difference." : "Received in full.")}); })());
+      return {msg: tr.no + (diff ? " received. The difference waits for someone who did not receive it." : " received in full. It is on hand now.")};
+    }
+    if(L === "Report"){
+      const f = fields(); const s = skuByText(f["Item or batch"] || "");
+      const id = uid("df"), no = nextNo("DIF", "diff");
+      fire(put("docs", id, {id, no, type: "diff", status: "reported", branch: myBranch(), sku: s ? s.id : null, shelf: num(f["What you counted (optional)"]), by: me(), created: now(), title: (s ? s.name : "Item") + " difference", hist: [{at: now(), by: me(), what: "Difference reported. Nothing changed yet."}]}));
+      return {msg: no + " reported. Nothing changes until a supervisor counts."};
+    }
+    }catch(e){ console.error(e); return null; }
+    return null;
+  }
+
+  // the Inventory page's tabs, filled from the shared data
+  const STATUS = {sent:"Waiting for HQ",draft:"Draft",pending:"Waiting approval",approved:"Approved",partial:"Partly received",received:"Received",rejected:"Rejected",converted:"Ordered",exception:"Exception waiting",posted:"Posted",recorded:"Waiting acceptance",accepted:"Accepted",paid:"Paid in Bukku",requested:"Waiting approval",dispatched:"In transit",difference:"Difference waiting",done:"Done",reported:"Waiting check"};
+  function stock(C0){
+    if(!db || !Object.keys(D.skus).length) return C0;
+    const br = myBranch(); const tpl = {}; C0.rows.forEach(r => { if(!tpl[r.tab]) tpl[r.tab] = r; });
+    const keep = r => ["hand","low","expiry","holds","preq","po","transfer","sinv"].indexOf(r.tab) < 0;
+    const rows = C0.rows.filter(keep);
+    const mk = (tab, cells, more) => Object.assign({}, tpl[tab] || {}, {tab, cells, more: more || (tpl[tab] && tpl[tab].more) || []});
+    const here = Object.values(D.batches).filter(b => b.branch === br && b.qty > 0);
+    Object.values(D.skus).forEach(s => {
+      const bs = here.filter(b => b.sku === s.id).sort((a, b) => a.expiry.localeCompare(b.expiry)); if(!bs.length) return;
+      const usable = bs.filter(b => !b.held && daysTo(b.expiry) > 0).reduce((t, b) => t + b.qty, 0);
+      rows.push(mk("hand", [{v: s.name, sub: s.form + " · " + bs[0].loc}, usable + " " + s.unit, mmyy(bs[0].expiry) + " (" + bs[0].batchNo + ")", bs[0].loc], [["Batches · use first at the top", bs.map(b => "Batch " + b.batchNo + " · " + b.loc + " · " + b.qty + " · exp " + mmyy(b.expiry) + (b.held ? " · HELD" : "")).join(" · ")], ["Reorder at", String((s.reorder || {})[br] || "—")]]));
+      const lv = (s.reorder || {})[br]; if(lv != null && usable < lv) rows.push(mk("low", [{v: s.name, sub: s.form}, usable + " " + s.unit, String(lv), String(lv * 2 - usable)]));
+      bs.filter(b => b.held || daysTo(b.expiry) <= 90).forEach(b => rows.push(mk("expiry", [{v: s.name, sub: b.held ? "Held" : daysTo(b.expiry) <= 0 ? "Expired" : "Expiring soon"}, b.qty + " " + s.unit, b.batchNo + " · " + new Date(b.expiry).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}), {v: b.held ? "Held: " + b.held.reason : daysTo(b.expiry) <= 0 ? "Expired" : "Use first · " + daysTo(b.expiry) + " days", urgent: !!b.held || daysTo(b.expiry) <= 30}])));
+      bs.filter(b => b.held).forEach(b => rows.push(mk("holds", [{v: s.name + " · " + b.batchNo, sub: BR[b.branch]}, mmyy(b.expiry), b.loc, {v: b.held.reason, urgent: true}])));
+    });
+    const nm = id => (D.skus[id] || {name: "Item"}).name;
+    docs("pr").reverse().forEach(d => rows.push(mk("preq", [{v: d.no, sub: BR[d.branch]}, roleName(d.by), d.lines.map(l => nm(l.sku) + " × " + l.qty).join(", "), STATUS[d.status] || d.status])));
+    docs("po").reverse().forEach(d => rows.push(mk("po", [{v: d.no, sub: BR[d.branch]}, (D.sups[d.sup] || {name: "Supplier"}).name, d.lines.length + " lines", STATUS[d.status] || d.status])));
+    docs("tr").reverse().forEach(d => d.lines.forEach(l => rows.push(mk("transfer", [{v: nm(l.sku), sub: d.no}, String(l.sent || l.qty), BR[d.from] + " → " + BR[d.to], STATUS[d.status] || d.status]))));
+    docs("bill").reverse().forEach(d => rows.push(mk("sinv", [{v: d.no, sub: d.ref}, (D.docs[d.po] || {}).no || "—", "RM " + (d.amount / 100).toLocaleString("en-MY", {minimumFractionDigits: 2, maximumFractionDigits: 2}), STATUS[d.status] || d.status])));
+    return Object.assign({}, C0, {rows});
+  }
+  return {connect, act, stock, data: D};
+})();
+window.KPD_ROLES = {
+  approvePO: ["director","finance_officer"],
+  receive: ["ca_supervisor","store_admin"],
+  recordBill: ["ca_supervisor","finance_officer","account_assistant"],
+  acceptBill: ["director","finance_officer"],
+  dispatch: ["ca_supervisor","store_admin"]
+};
+
+// ---------- boot ----------
+async function boot(){
+  try{ DB = window.claude && window.claude.use ? await window.claude.use("db") : null; }catch(e){ DB = null; }
+  KPD.connect(DB);
+  if(DB){ try{ const snap = await DB.collection("state").get(); snap.docs.forEach(d => { const v = d.data(); if(v && v.state) SAVED[d.id] = v.state; }); }catch(e){} }
+  const k = ls.get("kpd-acc"); ACC = ACCOUNTS.find(a => a[0] === k) || null;
+  if(ACC){ setRole(ACC[0]); setMe(); const h = location.hash.replace("#", ""); await go(/^[A-Za-z0-9]+$/.test(h) ? h : homeOf(ACC[0]), false); }
+  else showLogin();
+}
+boot();
+})();
+</script>
+
+</body></html>

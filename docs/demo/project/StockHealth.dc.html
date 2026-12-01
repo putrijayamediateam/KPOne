@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stock health</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:340px !important}
+  .kp-work.kp-3>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-hide-narrow{display:none !important}
+}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="StockHealth.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Siti" user-role="CA Supervisor" user-ini="SI" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; flex-wrap: wrap; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <a href="Stock.dc.html" style="font-size: 13px; color: #6e6e73; min-height: 32px; display: inline-flex; align-items: center">Inventory</a><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Stock health</div>
+      <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #1d7a3a; background: #e9f8ee; border: 1px solid #c9ecd5; border-radius: 980px; padding: 3px 10px">Built · real page on main</span>
+
+      <button type="button" data-primary="1" onClick="{{primaryClick}}" style="margin-left: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 40px; font: inherit; font-weight: 600; cursor: pointer">{{primaryLabel}}</button>
+    </header>
+
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 12px">
+        <div role="group" aria-label="Stock health summary" style="display: flex; gap: 10px; flex-wrap: wrap"><sc-for list="{{strip}}" as="s" hint-placeholder-count="3"><button type="button" aria-pressed="{{s.sel}}" onClick="{{s.go}}" style="{{s.style}}"><span style="font-size: 18px; font-weight: 600">{{s.v}}</span><span style="font-size: 12.5px; color: #6e6e73; text-align: left">{{s.k}}</span></button></sc-for></div>
+        <section style="flex: 1; min-height: 0; overflow: auto; {{cardS}} padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 8px; flex-wrap: wrap"><h1 style="margin: 0; font-size: 17px; font-weight: 600">Stock health</h1><span style="font-size: 12.5px; color: #86868b">{{filterNote}}</span>
+            <span style="margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap"><span style="font-size: 12.5px; color: #6e6e73">Period</span><sc-for list="{{periods}}" as="p" hint-placeholder-count="3"><button type="button" aria-pressed="{{p.sel}}" onClick="{{p.go}}" style="{{p.style}}">{{p.label}}</button></sc-for></span></div>
+          <div style="display: grid; grid-template-columns: minmax(200px,2fr) 90px 130px 90px minmax(140px,1fr); gap: 12px; padding: 0 10px 6px; font-size: 11.5px; font-weight: 600; color: #86868b; letter-spacing: 0.04em"><span>SKU AND LOCATION</span><span style="text-align: right">USED</span><span style="text-align: right">DAYS ON HAND</span><span style="text-align: right">TURNOVER</span><span>EXPIRY LOSS</span></div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="11">
+            <div style="border-bottom: 1px solid #f5f5f7">
+              <button type="button" onClick="{{r.expand}}" aria-expanded="{{r.open}}" style="width: 100%; display: grid; grid-template-columns: minmax(200px,2fr) 90px 130px 90px minmax(140px,1fr); gap: 12px; align-items: center; padding: 6px 10px; min-height: 48px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; font-variant-numeric: tabular-nums">
+                <span style="min-width: 0"><span style="display: block; font-weight: 500">{{r.item}}</span><span style="font-size: 12px; color: #86868b">{{r.sku}} · {{r.loc}} · on hand {{r.oh}}</span></span>
+                <span style="text-align: right">{{r.used}}</span>
+                <span style="{{r.dohS}}">{{r.doh}}</span>
+                <span style="text-align: right">{{r.turn}}</span>
+                <span style="{{r.lossS}}">{{r.loss}}</span>
+              </button>
+              <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px; flex-wrap: wrap; padding: 0 10px 12px"><a href="Stock.dc.html" style="{{b2}}">Count this stock</a><a href="Stock.dc.html" style="{{b2}}">Write off expired stock</a><a href="Stock.dc.html" style="{{b2}}">Can another branch use it?</a></div></sc-if>
+            </div>
+          </sc-for>
+          <p style="margin: 8px 10px 0; font-size: 12px; color: #86868b">Showing {{shownCount}} of 11 · longest on hand first; stock with no use in the period comes first of all.</p>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">What the columns mean</h2>
+          <span style="font-size: 12.5px; color: #4a4a52"><strong>Used</strong> is what was dispensed or used in a treatment room in the period.</span>
+          <span style="font-size: 12.5px; color: #4a4a52"><strong>Days on hand</strong> is the usable stock now ÷ the average use a day.</span>
+          <span style="font-size: 12.5px; color: #4a4a52"><strong>Turnover</strong> is used ÷ the average stock held.</span>
+          <span style="font-size: 12.5px; color: #4a4a52"><strong>Expiry loss</strong> is the stock written off as expired ÷ (used + all write-offs).</span>
+          <span style="font-size: 12px; color: #8a5a00; background: #fff4dc; border-radius: 12px; padding: 8px 10px">No money figures: stock value waits for the clinic's cost policy. Quantities only.</span>
+        </section>
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Related</h2>
+          <a href="Stock.dc.html" style="{{b2}}">Reorder suggestions</a>
+          <a href="Reports.dc.html" style="{{b2}}">Stock movement report</a>
+        </section>
+      </aside>
+    </div>
+
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 12px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span><sc-if value="{{toastNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="flex: none; color: #ffc7da; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">Next: {{toastLabel}} →</a></sc-if></div></sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.34); display: flex; align-items: center; justify-content: center; padding: 16px">
+    <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" style="width: 440px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 12px">
+      <h2 id="kp-cf-title" style="margin: 0; font-size: 17px; font-weight: 600">{{cfTitle}}</h2>
+      <p style="margin: 0; color: #4a4a52">{{cfBody}}</p>
+      <sc-if value="{{cfHasReasons}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Reason (required)</span><sc-for list="{{cfReasons}}" as="cr" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{cr.checked}}" onClick="{{cr.pick}}" style="{{cr.style}}"><span aria-hidden="true" style="{{cr.dot}}"></span>{{cr.label}}</button></sc-for><sc-if value="{{cfNeed}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #007aff">Pick a reason to continue.</span></sc-if></div></sc-if>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{cfCancel}}" style="{{b2}}">Cancel</button><button type="button" onClick="{{cfOk}}" style="{{cfOkStyle}}">{{cfOkLabel}}</button></div>
+    </div></div></sc-if>
+  <div style="display: none" aria-hidden="true"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);';
+    const TONE = { w: ['#fff4dc', '#8a5a00'], d: ['#f5f5f7', '#d70015'], ok: ['#e9f8ee', '#1d7a3a'], i: ['#e8f0fe', '#1a4fa8'], n: ['#f5f5f7', '#6e6e73'], q: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const b2 = 'border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:#f2f2f5;color:#1d1d1f;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;';
+    const b2off = b2 + 'opacity:0.45;cursor:not-allowed;';
+    const tab = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:38px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const rowS = sel => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;background:' + (sel ? '#f5f5f7;box-shadow:inset 3px 0 0 ' + accent + ',0 0 0 1px rgba(0,0,0,0.06);' : 'transparent;');
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const tickBtn = 'flex:none;border:0;background:transparent;padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    const toast = (msg, next, label) => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg: 'Done (demo): ' + msg, next: next || null, label: label || '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+      if (next) setTimeout(() => { try { const a = document.querySelector('a[data-auto-next="' + next + '"]'); if (a) a.click(); } catch (e) {} }, 1200);
+    };
+    const info = msg => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg, next: null, label: '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+    };
+    const confirmIt = o => this.setState({ cf: o, cfPick: null, cfTried: false });
+    const cf = S.cf || null;
+    const cfReasonList = cf && cf.reasons ? cf.reasons : [];
+    const COMMON = {
+      accent, b2,
+      toastOn: !!S.toast, toastMsg: S.toast ? S.toast.msg : '', toastNext: !!(S.toast && S.toast.next), toastHref: (S.toast && S.toast.next) || 'Stock.dc.html', toastLabel: (S.toast && S.toast.label) || '',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfOkLabel: cf ? cf.ok : '',
+      cfHasReasons: cfReasonList.length > 0, cfNeed: !!(S.cfTried && !S.cfPick),
+      cfReasons: cfReasonList.map(r => ({ label: r, checked: String(S.cfPick === r), pick: () => this.setState({ cfPick: r }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;' + (S.cfPick === r ? 'background:#f5f5f7;box-shadow:inset 0 0 0 1.5px #1d1d1f;font-weight:600;' : 'background:#fafafb;'), dot: 'flex:none;width:14px;height:14px;border-radius:50%;' + (S.cfPick === r ? 'background:#1d1d1f;box-shadow:inset 0 0 0 3px #ffffff,0 0 0 1.5px #1d1d1f;' : 'box-shadow:inset 0 0 0 1.5px #b4b4bc;') })),
+      cfCancel: () => this.setState({ cf: null, cfPick: null, cfTried: false }),
+      cfOk: () => { if (!cf) return; if (cfReasonList.length && !S.cfPick) { this.setState({ cfTried: true }); return; } const pick = S.cfPick; this.setState({ cf: null, cfPick: null, cfTried: false }); cf.run(pick); },
+      cfOkStyle: 'border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:980px;padding:0 18px;min-height:40px;color:#ffffff;background:' + (cf && cf.danger ? '#b3123f' : '#1d1d1f') + ';'
+    };
+
+    const per = S.per || 90;
+    const flt = S.flt || null;
+    const k = per / 90;
+    const R = [
+      ['Diclofenac gel 1%', 'DG-1PC', 'Dispensary', '24 tube', 0, null, null, 0, 'nouse'],
+      ['Phenobarbital 30 mg tablet', 'PHB-030', 'Store room', '120 tablet', 0, null, null, 0, 'nouse'],
+      ['Ranitidine 150 mg tablet', 'RAN-150', 'Store room', '300 tablet', 12, 2250, 0.1, 40, 'slow'],
+      ['Omeprazole 20 mg capsule', 'OMP-020', 'Store room', '200 capsule', 90, 200, 0.9, 0, 'slow'],
+      ['Cetirizine 10 mg tablet', 'CET-010', 'Dispensary', '218 tablet', 370, 53, 2.1, 6, 'exp'],
+      ['Normal saline 500 ml', 'NS-500', 'Treatment room', '26 bottle', 190, 12, 4.4, 0, ''],
+      ['Metformin 500 mg tablet', 'MET-500', 'Dispensary', '460 tablet', 2880, 14, 6.2, 0, ''],
+      ['Amoxicillin 250 mg capsule', 'AMX-250', 'Dispensary', '0 capsule', 2016, 0, 8.1, 3, 'exp'],
+      ['Paracetamol 500 mg tablet', 'PCM-500', 'Dispensary', '620 tablet', 10620, 5, 12.5, 0, ''],
+      ['Salbutamol inhaler 100 mcg', 'SAL-100', 'Dispensary', '3 inhaler', 81, 3, 7.8, 0, ''],
+      ['Gauze swab 10 x 10', 'GZ-1010', 'Treatment room', '12 pack', 270, 4, 9.0, 1, 'exp']
+    ];
+    const shown = R.filter(r => !flt || (flt === 'nouse' ? r[8] === 'nouse' : flt === 'slow' ? (r[5] != null && r[5] > 120) || r[8] === 'nouse' : r[7] > 0));
+    const openK = S.open || null;
+    const rows = shown.map(r => {
+      const used = Math.round(r[4] * k);
+      const open = openK === r[1];
+      const doh = r[5] == null ? 'No use in this period' : r[3].startsWith('0 ') ? 'No usable stock' : r[5] > 365 ? 'More than 1 year' : r[5] + (r[5] === 1 ? ' day' : ' days');
+      return { item: r[0], sku: r[1], loc: r[2], oh: r[3], used: used ? String(used) : 'No use', doh, dohS: 'text-align:right;' + (r[5] == null || r[5] > 120 ? 'color:#8a5a00;font-weight:600;' : ''), turn: r[6] == null ? '—' : r[6] + ' times', loss: r[7] ? r[7] + '% · expired' : r[4] ? '0%' : 'No use or write-offs', lossS: r[7] ? chip('d') : 'color:#6e6e73;font-size:12.5px;', open, expand: () => this.setState({ open: open ? null : r[1] }) };
+    });
+    const sBtn = (key, v, kk) => ({ v, k: kk, sel: String(flt === key), go: () => this.setState({ flt: flt === key ? null : key }), style: 'flex:1 1 180px;display:flex;align-items:baseline;gap:8px;border:0;cursor:pointer;font:inherit;color:#1d1d1f;min-height:44px;border-radius:14px;padding:10px 16px;background:#ffffff;box-shadow:' + (flt === key ? '0 0 0 2px #1d1d1f' : '0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)') + ';' });
+    return {
+      ...COMMON,
+      primaryLabel: flt ? 'Show all stock' : 'Show slow-moving stock', primaryClick: () => this.setState({ flt: flt ? null : 'slow' }),
+      cardS: card, rows, shownCount: String(shown.length),
+      strip: [sBtn('nouse', '2', 'with stock but no use in the period'), sBtn('slow', '4', 'with more than 120 days on hand'), sBtn('exp', '3', 'with stock lost to expiry')],
+      filterNote: flt ? 'Filtered · press the card again to show all' : 'Cheras · quantities only · last ' + per + ' days',
+      periods: [30, 60, 90].map(p => ({ label: 'Last ' + p + ' days', sel: String(per === p), go: () => this.setState({ per: p }), style: tab(per === p) }))
+    };
+
+  }
+}
+</script>
+</body>
+</html>

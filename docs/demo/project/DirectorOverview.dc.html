@@ -1,0 +1,722 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Director overview</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.kpdo-card{transition:transform .18s ease, box-shadow .18s ease}
+.kpdo-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04)}
+.kpdo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:stretch}
+.kpdo-s2{grid-column:span 2}
+.kpdo-full{grid-column:1 / -1}
+@media (max-width: 1100px){.kpdo-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width: 640px){.kpdo-grid{grid-template-columns:minmax(0,1fr)}.kpdo-s2{grid-column:auto}}
+.kpdo-seg button:focus-visible,.kpdo-det:focus-visible,.kpdo-bc:focus-visible,#kpdo-insights button:focus-visible,#kpdo-insights input:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.kpdo-card,.kpdo-card:hover{transition:none;transform:none}.kpdo-fold,#kpdo-drill,.kpdo-seg button,[style*="transition"]{transition:none !important}}
+</style>
+</helmet>
+<div style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1d1d1f; font-size: 14px; line-height: 1.45; min-width: 0">
+<section aria-labelledby="kpdo-h" style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+
+  <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+    <div style="flex: 1 1 260px; min-width: 0">
+      <sc-if value="{{hasGreet}}" hint-placeholder-val="{{ true }}"><h1 id="kpdo-h" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em">{{greetLine}}</h1></sc-if>
+      <sc-if value="{{noGreet}}" hint-placeholder-val="{{ false }}"><h2 id="kpdo-h" style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.015em">Clinic overview</h2></sc-if>
+      <p style="margin: 3px 0 0; font-size: 12.5px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px"></span>{{stamp}}</p>
+    </div>
+    <div role="group" aria-label="Branch" class="kpdo-seg" style="display: inline-flex; flex-wrap: wrap; gap: 2px; background: #ffffff; border-radius: 980px; padding: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)">
+      <sc-for list="{{brSeg}}" as="sg" hint-placeholder-count="4"><button type="button" aria-pressed="{{sg.on}}" onClick="{{sg.pick}}" style="{{sg.s}}">{{sg.label}}</button></sc-for>
+    </div>
+    <div role="group" aria-label="Period" class="kpdo-seg" style="display: inline-flex; gap: 2px; background: #ffffff; border-radius: 980px; padding: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)">
+      <sc-for list="{{perSeg}}" as="pg" hint-placeholder-count="3"><button type="button" aria-pressed="{{pg.on}}" onClick="{{pg.pick}}" style="{{pg.s}}">{{pg.label}}</button></sc-for>
+    </div>
+    <a href="Reports.dc.html" style="display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 980px; background: #ffffff; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)">Reports →</a>
+  </div>
+  <p role="status" aria-live="polite" style="margin: -6px 0 0; font-size: 13px; color: #3a3a3c">{{scopeLine}}</p>
+
+  <div class="kpdo-grid">
+
+    <section class="kpdo-card kpdo-s2" aria-labelledby="kpdo-money" style="position: relative; overflow: hidden; border-radius: 14px; padding: 24px 26px 20px; color: #ffffff; background: radial-gradient(120% 140% at 0% 0%, #5ac8fa 0%, #007aff 38%, #0062cc 100%); box-shadow: 0 18px 40px rgba(0,98,204,0.22); display: flex; flex-direction: column; gap: 4px; min-width: 0">
+      <div aria-hidden="true" style="position: absolute; right: -60px; top: -80px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.28), rgba(255,255,255,0) 70%)"></div>
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h3 id="kpdo-money" style="margin: 0; font-size: 15px; font-weight: 600; opacity: 0.92">{{mTitle}}</h3><span style="{{mChipS}}">{{mChip}}</span></div>
+      <div style="font-size: 56px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; font-variant-numeric: tabular-nums; white-space: nowrap">{{mValue}}</div>
+      <div style="font-size: 13px; opacity: 0.88; font-variant-numeric: tabular-nums">{{mCmp}}</div>
+      <div style="display: flex; gap: 22px; flex-wrap: wrap; margin-top: 8px">
+        <sc-for list="{{mMini}}" as="mm" hint-placeholder-count="2"><div><div style="font-size: 24px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; font-variant-numeric: tabular-nums">{{mm.v}}</div><div style="font-size: 12.5px; opacity: 0.85; margin-top: 3px">{{mm.k}}</div></div></sc-for>
+      </div>
+      <div style="position: relative; margin-top: 10px">
+        <svg role="img" aria-label="{{mChartLabel}}" viewBox="0 0 600 120" preserveAspectRatio="none" style="display: block; width: 100%; height: 110px; overflow: visible">
+          <defs><linearGradient id="kpdo-hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0.42"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient></defs>
+          <path d="{{mArea}}" fill="url(#kpdo-hg)"/>
+          <path d="{{mCmpLine}}" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="4 5" vector-effect="non-scaling-stroke"/>
+          <path d="{{mLine}}" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+        </svg>
+        <span aria-hidden="true" style="{{mDotS}}"></span>
+        <div aria-hidden="true" style="position: absolute; inset: 0; display: flex"><sc-for list="{{mHits}}" as="ht" hint-placeholder-count="6"><span title="{{ht.t}}" style="flex: 1; min-width: 0"></span></sc-for></div>
+      </div>
+      <div style="display: flex; justify-content: space-between; font-size: 11px; opacity: 0.8"><span>{{ax0}}</span><span>{{ax1}}</span><span>{{ax2}}</span></div>
+      <div style="display: flex; gap: 14px; font-size: 11.5px; opacity: 0.85; flex-wrap: wrap"><span><span aria-hidden="true" style="display: inline-block; width: 14px; height: 0; border-top: 2.5px solid #ffffff; vertical-align: 3px; margin-right: 6px"></span>{{legNow}}</span><span><span aria-hidden="true" style="display: inline-block; width: 14px; height: 0; border-top: 2px dashed rgba(255,255,255,0.7); vertical-align: 3px; margin-right: 6px"></span>{{legCmp}}</span></div>
+      <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center">
+        <a href="Reports.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: rgba(255,255,255,0.18); font-size: 13px; font-weight: 600">Daily summary →</a>
+        <a href="Billing.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: rgba(255,255,255,0.18); font-size: 13px; font-weight: 600">Cash closing →</a>
+        <a href="Registration.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: rgba(255,255,255,0.18); font-size: 13px; font-weight: 600">Registration board →</a>
+        <a href="MyQueue.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: rgba(255,255,255,0.18); font-size: 13px; font-weight: 600">Queue board →</a>
+        <button type="button" class="kpdo-det" aria-expanded="{{dm.exp}}" aria-controls="kpdo-dm" onClick="{{dm.tog}}" style="margin-left: auto; border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 14px; border-radius: 980px; background: rgba(255,255,255,0.92); color: #0062cc">{{dm.label}}</button>
+      </div>
+      <div id="kpdo-dm" class="kpdo-fold" aria-hidden="{{dm.hid}}" style="{{dm.s}}">
+        <div style="display: flex; flex-direction: column; gap: 4px; padding-top: 12px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.25)">
+          <sc-for list="{{mDet}}" as="d" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 10px; font-size: 12.5px"><span style="opacity: 0.88">{{d.k}}</span><span style="font-variant-numeric: tabular-nums; font-weight: 600">{{d.v}}</span></div></sc-for>
+          <sc-if value="{{hasD7}}" hint-placeholder-val="{{ true }}"><div style="margin-top: 8px"><div style="font-size: 12px; opacity: 0.88; margin-bottom: 4px">{{d7Title}}</div><div role="img" aria-label="{{d7Label}}" style="display: flex; align-items: flex-end; gap: 6px; height: 64px"><sc-for list="{{d7}}" as="c" hint-placeholder-count="7"><div style="flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 3px"><div title="{{c.t}}" style="{{c.s}}"></div><span style="font-size: 10.5px; opacity: 0.8">{{c.d}}</span></div></sc-for></div></div></sc-if>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpdo-card" aria-labelledby="kpdo-pt" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><h3 id="kpdo-pt" style="margin: 0; font-size: 14px; font-weight: 600; color: #3a3a3c">{{pTitle}}</h3><span style="{{pChipS}}">{{pChip}}</span></div>
+      <div style="font-size: 46px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; font-variant-numeric: tabular-nums">{{pValue}}</div>
+      <div style="font-size: 12.5px; color: #6e6e73; font-variant-numeric: tabular-nums">{{pCmp}}</div>
+      <div style="margin-top: 6px; display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px"><span style="color: #3a3a3c">{{busyLabel}}</span><b style="font-weight: 600; font-variant-numeric: tabular-nums">{{busyValue}}</b></div>
+        <div aria-hidden="true" style="height: 8px; border-radius: 980px; background: #ececf0; overflow: hidden"><div style="{{busyBarS}}"></div></div>
+        <span style="font-size: 12px; color: #6e6e73">{{busyNote}}</span>
+      </div>
+      <div style="margin-top: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+        <button type="button" class="kpdo-det" aria-expanded="{{dp.exp}}" aria-controls="kpdo-dp" onClick="{{dp.tog}}" style="{{detBtnS}}">{{dp.label}}</button>
+      </div>
+      <div id="kpdo-dp" class="kpdo-fold" aria-hidden="{{dp.hid}}" style="{{dp.s}}">
+        <div style="display: flex; flex-direction: column; gap: 3px; padding-top: 10px; border-top: 1px solid #f2f2f5"><sc-for list="{{pDet}}" as="d" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #6e6e73"><span>{{d.k}}</span><span style="font-variant-numeric: tabular-nums; color: #1d1d1f; font-weight: 500">{{d.v}}</span></div></sc-for></div>
+      </div>
+    </section>
+
+    <section class="kpdo-card" aria-labelledby="kpdo-tg" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0">
+      <h3 id="kpdo-tg" style="margin: 0; font-size: 14px; font-weight: 600; color: #3a3a3c">{{tTitle}}</h3>
+      <div style="display: flex; align-items: center; gap: 14px">
+        <svg role="img" aria-label="{{tRingLabel}}" viewBox="0 0 120 120" style="flex: none; width: 104px; height: 104px">
+          <defs><linearGradient id="kpdo-rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0062cc"/></linearGradient></defs>
+          <circle cx="60" cy="60" r="48" fill="none" stroke="#f0f0f3" stroke-width="12"/>
+          <circle cx="60" cy="60" r="48" fill="none" stroke="url(#kpdo-rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{tDash}}" transform="rotate(-90 60 60)"/>
+          <text x="60" y="66" text-anchor="middle" font-size="24" font-weight="700" fill="#1d1d1f" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">{{tPctText}}</text>
+        </svg>
+        <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+          <span style="font-size: 26px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; white-space: nowrap">{{tValue}}</span>
+          <span style="font-size: 12.5px; color: #6e6e73; font-variant-numeric: tabular-nums">{{tGoal}}</span>
+        </div>
+      </div>
+      <span style="{{tPaceS}}">{{tPace}}</span>
+      <div style="margin-top: auto"><button type="button" class="kpdo-det" aria-expanded="{{dt.exp}}" aria-controls="kpdo-dt" onClick="{{dt.tog}}" style="{{detBtnS}}">{{dt.label}}</button></div>
+      <div id="kpdo-dt" class="kpdo-fold" aria-hidden="{{dt.hid}}" style="{{dt.s}}">
+        <div style="display: flex; flex-direction: column; gap: 3px; padding-top: 10px; border-top: 1px solid #f2f2f5"><sc-for list="{{tDet}}" as="d" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #6e6e73"><span>{{d.k}}</span><span style="font-variant-numeric: tabular-nums; color: #1d1d1f; font-weight: 500">{{d.v}}</span></div></sc-for></div>
+      </div>
+    </section>
+
+    <section class="kpdo-card kpdo-s2" aria-labelledby="kpdo-ret" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h3 id="kpdo-ret" style="margin: 0; font-size: 16px; font-weight: 600">{{rTitle}}</h3><span style="font-size: 12.5px; color: #6e6e73">{{rSub}}</span></div>
+      <div style="display: flex; gap: 22px; align-items: center; flex-wrap: wrap">
+        <svg role="img" aria-label="{{rRingLabel}}" viewBox="0 0 120 120" style="flex: none; width: 120px; height: 120px">
+          <circle cx="60" cy="60" r="48" fill="none" stroke="#d6e8ff" stroke-width="14"/>
+          <circle cx="60" cy="60" r="48" fill="none" stroke="#007aff" stroke-width="14" stroke-dasharray="{{rDash}}" transform="rotate(-90 60 60)"/>
+          <text x="60" y="60" text-anchor="middle" font-size="25" font-weight="700" fill="#1d1d1f" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">{{rPctText}}</text>
+          <text x="60" y="77" text-anchor="middle" font-size="10.5" fill="#6e6e73" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">returning</text>
+        </svg>
+        <div style="display: flex; gap: 26px; flex-wrap: wrap">
+          <div><div style="font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums">{{rRet}}</div><div style="font-size: 12.5px; color: #6e6e73; margin-top: 4px"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #007aff; margin-right: 6px"></span>Returning patients</div></div>
+          <div><div style="font-size: 32px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums">{{rNew}}</div><div style="font-size: 12.5px; color: #6e6e73; margin-top: 4px"><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9ec9ff; margin-right: 6px"></span>New patients</div></div>
+        </div>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 10px">
+        <sc-for list="{{rRows}}" as="rr" hint-placeholder-count="3">
+          <div style="display: grid; grid-template-columns: minmax(84px, 120px) minmax(0, 1fr) auto; gap: 12px; align-items: center">
+            <span style="{{rr.nameS}}">{{rr.name}}</span>
+            <div title="{{rr.t}}" style="height: 12px; border-radius: 980px; background: #f2f2f5; overflow: hidden"><div style="{{rr.wrapS}}"><span style="{{rr.retS}}"></span><span style="{{rr.newS}}"></span></div></div>
+            <span style="font-size: 12.5px; color: #3a3a3c; font-variant-numeric: tabular-nums; white-space: nowrap">{{rr.v}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <span style="font-size: 12px; color: #6e6e73">{{rNote}}</span>
+    </section>
+
+    <section class="kpdo-card kpdo-s2" aria-labelledby="kpdo-pn" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h3 id="kpdo-pn" style="margin: 0; font-size: 16px; font-weight: 600">Still to come from Panels</h3><span style="font-size: 12.5px; color: #6e6e73">Right now · not changed by Day, Month or Year</span></div>
+      <div style="font-size: 40px; font-weight: 700; letter-spacing: -0.035em; line-height: 1.05; font-variant-numeric: tabular-nums">{{nValue}}</div>
+      <div role="img" aria-label="{{nBarLabel}}" style="display: flex; height: 14px; border-radius: 980px; overflow: hidden; background: #f2f2f5"><span style="{{nClaimS}}"></span><span style="{{nUnclS}}"></span></div>
+      <div style="display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: #3a3a3c">
+        <span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #007aff; margin-right: 6px"></span>Panel claims open <b style="font-weight: 600; font-variant-numeric: tabular-nums">{{nClaims}}</b></span>
+        <span><span aria-hidden="true" style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #9ec9ff; margin-right: 6px"></span>Not yet claimed <b style="font-weight: 600; font-variant-numeric: tabular-nums">{{nUncl}}</b></span>
+      </div>
+      <span style="{{nAgedS}}">{{nAged}}</span>
+      <div style="margin-top: auto; display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+        <a href="Panel.dc.html" style="font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Panel claims →</a>
+        <a href="Reports.dc.html" style="font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Panel summary →</a>
+        <button type="button" class="kpdo-det" aria-expanded="{{dn.exp}}" aria-controls="kpdo-dn" onClick="{{dn.tog}}" style="{{detBtnS}}margin-left: auto;">{{dn.label}}</button>
+      </div>
+      <div id="kpdo-dn" class="kpdo-fold" aria-hidden="{{dn.hid}}" style="{{dn.s}}">
+        <div style="display: flex; flex-direction: column; gap: 3px; padding-top: 10px; border-top: 1px solid #f2f2f5"><sc-for list="{{nDet}}" as="d" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: #6e6e73"><span>{{d.k}}</span><span style="font-variant-numeric: tabular-nums; color: #1d1d1f; font-weight: 500">{{d.v}}</span></div></sc-for></div>
+      </div>
+    </section>
+
+    <sc-if value="{{showBy}}" hint-placeholder-val="{{ true }}">
+    <section class="kpdo-full" aria-labelledby="kpdo-by" style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h3 id="kpdo-by" style="margin: 0; font-size: 16px; font-weight: 600">By branch</h3><span style="font-size: 12.5px; color: #6e6e73">Each branch is measured on its own. Press a branch to see only that branch.</span></div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px">
+        <sc-for list="{{byCards}}" as="bc" hint-placeholder-count="3">
+          <button type="button" class="kpdo-card kpdo-bc" aria-label="Show {{bc.name}} only" onClick="{{bc.pick}}" style="{{bc.s}}">
+            <span style="display: flex; align-items: center; gap: 8px"><span style="font-size: 15px; font-weight: 600">{{bc.name}}</span><span style="{{bc.dayS}}">{{bc.day}}</span></span>
+            <span style="font-size: 12px; color: #6e6e73; margin-top: 6px">{{bc.moneyK}}</span>
+            <span style="font-size: 28px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums">{{bc.money}}</span>
+            <span style="font-size: 12.5px; color: #3a3a3c; font-variant-numeric: tabular-nums">{{bc.pt}}</span>
+            <span aria-hidden="true" style="display: block; height: 6px; border-radius: 980px; background: #ececf0; overflow: hidden; margin-top: 8px"><span style="{{bc.barS}}"></span></span>
+            <span style="font-size: 12px; color: #6e6e73; font-variant-numeric: tabular-nums">{{bc.tgt}}</span>
+            <span style="{{bc.paceS}}">{{bc.pace}}</span>
+            <span style="font-size: 12.5px; font-weight: 600; color: #0062cc; margin-top: 4px">Details →</span>
+          </button>
+        </sc-for>
+      </div>
+    </section>
+    </sc-if>
+
+    <section class="kpdo-full" aria-labelledby="kpdo-dec" style="display: flex; flex-direction: column; gap: 12px; min-width: 0">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h3 id="kpdo-dec" style="margin: 0; font-size: 16px; font-weight: 600">Decisions and stock</h3><span style="font-size: 12.5px; color: #6e6e73">Whole clinic and central store · not changed by the switches</span></div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px">
+        <sc-for list="{{ovDec}}" as="dk" hint-placeholder-count="5">
+          <a href="{{dk.href}}" class="kpdo-card" style="background: #ffffff; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 4px; min-width: 0; color: inherit; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04)">
+            <span style="font-size: 12px; font-weight: 500; color: #6e6e73">{{dk.label}}</span>
+            <span style="{{dk.vS}}">{{dk.v}}</span>
+            <span style="font-size: 12px; color: #6e6e73">{{dk.sub}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </section>
+
+    <section id="kpdo-insights" class="kpdo-full" aria-labelledby="kpdo-ins" style="background: #ffffff; border-radius: 14px; padding: 20px 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0">
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1 1 260px; min-width: 0">
+          <h3 id="kpdo-ins" style="margin: 0; font-size: 16px; font-weight: 600">More detail (Insights)</h3>
+          <p style="margin: 2px 0 0; font-size: 12.5px; color: #6e6e73">{{insSub}}</p>
+        </div>
+        <button type="button" class="kpdo-det" aria-expanded="{{di.exp}}" aria-controls="kpdo-di" onClick="{{di.tog}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 40px; padding: 0 16px; border-radius: 980px; background: #007aff; color: #ffffff">{{di.label}}</button>
+      </div>
+      <div id="kpdo-di" class="kpdo-fold" aria-hidden="{{di.hid}}" style="{{di.s}}">
+        <div style="display: flex; flex-direction: column; gap: 14px; padding: 4px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <div role="tablist" aria-label="Insights reports" class="kpdo-seg" style="display: inline-flex; flex-wrap: wrap; gap: 2px; background: #f5f5f7; border-radius: 980px; padding: 3px">
+              <sc-for list="{{insTabs}}" as="it" hint-placeholder-count="5"><button type="button" role="tab" aria-selected="{{it.on}}" onClick="{{it.pick}}" style="{{it.s}}">{{it.label}}</button></sc-for>
+            </div>
+            <sc-if value="{{showDoc}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="Doctor" class="kpdo-seg" style="display: inline-flex; flex-wrap: wrap; gap: 2px; background: #f5f5f7; border-radius: 980px; padding: 3px">
+              <sc-for list="{{docSeg}}" as="dg" hint-placeholder-count="3"><button type="button" aria-pressed="{{dg.on}}" onClick="{{dg.pick}}" style="{{dg.s}}">{{dg.label}}</button></sc-for>
+            </div></sc-if>
+          </div>
+          <p style="margin: 0; font-size: 12.5px; color: #3a3a3c">{{insScope}}</p>
+
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px">
+            <sc-for list="{{insHead}}" as="ih" hint-placeholder-count="4">
+              <button type="button" aria-expanded="{{ih.exp}}" aria-controls="kpdo-drill" onClick="{{ih.tog}}" style="{{ih.s}}">
+                <span style="font-size: 12px; font-weight: 500; color: {{ih.kc}}">{{ih.k}}</span>
+                <span style="font-size: 24px; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; white-space: nowrap">{{ih.v}}</span>
+                <span style="{{ih.dS}}">{{ih.d}}</span>
+                <span style="font-size: 11.5px; font-weight: 600; color: {{ih.kc}}; margin-top: 2px">{{ih.hint}}</span>
+              </button>
+            </sc-for>
+          </div>
+          <div id="kpdo-drill" aria-hidden="{{drill.hid}}" style="{{drill.s}}">
+            <div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px">
+              <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><b style="font-size: 14px; font-weight: 600">{{drill.title}}</b><span style="font-size: 12.5px; color: #6e6e73">{{drill.note}}</span></div>
+              <sc-for list="{{drill.rows}}" as="dr" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: minmax(90px, 130px) minmax(0, 1fr) auto; gap: 12px; align-items: center"><span style="font-size: 13px; font-weight: 500">{{dr.k}}</span><span aria-hidden="true" style="height: 8px; border-radius: 980px; background: #e6e6ec; overflow: hidden"><span style="{{dr.barS}}"></span></span><span style="font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap">{{dr.v}} <span style="{{dr.chipS}}">{{dr.chip}}</span></span></div></sc-for>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 14px; flex-wrap: wrap">
+            <div style="flex: 2 1 420px; min-width: 0; background: #fafafb; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><b style="font-size: 14px; font-weight: 600">{{trTitle}}</b>
+                <span style="margin-left: auto; display: flex; gap: 12px; font-size: 12px; color: #6e6e73"><span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #007aff"></span>{{trNow}}</span><span style="display: flex; align-items: center; gap: 6px"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: #cfd8e6"></span>{{trPrev}}</span></span></div>
+              <div role="img" aria-label="{{trAlt}}" style="height: 170px; display: flex; align-items: flex-end; gap: 4px; padding: 6px 2px 0; border-bottom: 1px solid #e6e6ea">
+                <sc-for list="{{trBars}}" as="tb" hint-placeholder-count="12"><div title="{{tb.t}}" style="flex: 1; min-width: 0; display: flex; align-items: flex-end; gap: 2px; height: 100%"><span style="{{tb.prev}}"></span><span style="{{tb.cur}}"></span></div></sc-for>
+              </div>
+              <div style="display: flex; gap: 4px; padding: 0 2px; font-size: 10.5px; color: #86868b"><sc-for list="{{trBars}}" as="tb" hint-placeholder-count="12"><span style="flex: 1; min-width: 0; text-align: center; overflow: hidden; white-space: nowrap">{{tb.lab}}</span></sc-for></div>
+            </div>
+            <div style="flex: 1 1 260px; min-width: 0; background: #fafafb; border-radius: 14px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+              <b style="font-size: 14px; font-weight: 600">{{spTitle}}</b>
+              <sc-for list="{{spRows}}" as="sp" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 5px"><span style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span>{{sp.k}}</span><b style="font-weight: 600; font-variant-numeric: tabular-nums">{{sp.v}}</b></span><span aria-hidden="true" style="height: 8px; border-radius: 980px; background: #e6e6ec; overflow: hidden; display: block"><span style="{{sp.barS}}"></span></span></div></sc-for>
+              <span style="font-size: 11.5px; color: #86868b; margin-top: auto">{{spNote}}</span>
+            </div>
+          </div>
+
+          <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: flex-start">
+            <div style="flex: 2 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+                <b style="font-size: 14px; font-weight: 600">{{rkTitle}}</b>
+                <sc-if value="{{hasRkSeg}}" hint-placeholder-val="{{ true }}"><div role="group" aria-label="Ranking" class="kpdo-seg" style="display: inline-flex; gap: 2px; background: #f5f5f7; border-radius: 980px; padding: 3px"><sc-for list="{{rkSeg}}" as="rs" hint-placeholder-count="2"><button type="button" aria-pressed="{{rs.on}}" onClick="{{rs.pick}}" style="{{rs.s}}">{{rs.label}}</button></sc-for></div></sc-if>
+                <input aria-label="Search ranking" placeholder="Search ranking" value="{{rkQ}}" onInput="{{onRkQ}}" style="margin-left: auto; min-height: 40px; padding: 0 14px; border: 0; border-radius: 980px; background: #f5f5f7; color: #1d1d1f; font: inherit; font-size: 13px; min-width: 180px; outline: none">
+              </div>
+              <div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px">
+                <thead><tr><sc-for list="{{rkCols}}" as="rc" hint-placeholder-count="5"><th scope="col" style="{{rc.s}}">{{rc.label}}</th></sc-for></tr></thead>
+                <tbody><sc-for list="{{rkRows}}" as="rw" hint-placeholder-count="5"><tr style="{{rw.s}}"><td style="width: 30px; padding: 0 8px; height: 44px; color: #86868b">{{rw.n}}</td><th scope="row" style="text-align: left; font-weight: 500; padding: 0 8px; white-space: nowrap">{{rw.k}}</th><sc-for list="{{rw.vals}}" as="rv" hint-placeholder-count="3"><td style="text-align: right; padding: 0 8px; white-space: nowrap; color: #3a3a3c">{{rv}}</td></sc-for></tr></sc-for></tbody>
+              </table></div>
+              <span style="{{rkEmptyS}}">No rows match your search.</span>
+            </div>
+            <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+              <div style="background: #fafafb; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px">
+                <b style="font-size: 14px; font-weight: 600; margin-bottom: 4px">{{sdTitle}}</b>
+                <sc-for list="{{sdRows}}" as="sd" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid #ececf0"><span style="font-size: 13px; color: #3a3a3c">{{sd.k}}</span><span style="text-align: right"><b style="display: block; font-weight: 600; font-variant-numeric: tabular-nums">{{sd.v}}</b><span style="{{sd.dS}}">{{sd.d}}</span></span></div></sc-for>
+                <sc-if value="{{costNote}}" hint-placeholder-val="{{ false }}"><span style="margin-top: 8px; font-size: 12px; font-weight: 600; color: #8a5a00; background: #fff4dc; border-radius: 12px; padding: 8px 10px">Stock cost: Director, Finance Manager and Store Admin only. Management figure; cost policy to be confirmed by the clinic's accountant.</span></sc-if>
+              </div>
+              <div style="background: #fafafb; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px">
+                <b style="font-size: 14px; font-weight: 600">Downloads</b>
+                <sc-for list="{{dls}}" as="dl" hint-placeholder-count="2"><button type="button" onClick="{{dl.go}}" style="border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 14px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; text-align: left; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)"><span>{{dl.t}}</span><span aria-hidden="true" style="color: #86868b">↓</span></button></sc-for>
+                <span style="font-size: 11.5px; color: #86868b">{{dlNote}}</span>
+                <span role="status" aria-live="polite" style="{{dlMsgS}}">{{dlMsg}}</span>
+              </div>
+              <div style="background: #fafafb; border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+                <b style="font-size: 14px; font-weight: 600">How this part counts</b>
+                <sc-for list="{{how}}" as="hw" hint-placeholder-count="2"><span style="font-size: 12.5px; color: #3a3a3c">{{hw}}</span></sc-for>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="kpdo-full" aria-label="How these numbers are counted" style="display: flex; flex-direction: column; gap: 8px; min-width: 0">
+      <button type="button" class="kpdo-det" aria-expanded="{{dh.exp}}" aria-controls="kpdo-dh" onClick="{{dh.tog}}" style="align-self: flex-start; border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #ffffff; color: #3a3a3c; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)">{{dh.label}}</button>
+      <div id="kpdo-dh" class="kpdo-fold" aria-hidden="{{dh.hid}}" style="{{dh.s}}">
+        <div style="display: flex; flex-direction: column; gap: 6px; padding: 4px 2px">
+          <sc-for list="{{ovNotes}}" as="fn" hint-placeholder-count="4"><p style="margin: 0; font-size: 12px; color: #6e6e73"><b style="color: #3a3a3c; font-weight: 600">{{fn.k}}</b> {{fn.v}}</p></sc-for>
+          <p style="margin: 4px 0 0; font-size: 12px; color: #6e6e73; display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap"><span style="flex: none; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; color: #6e6e73; border: 1px dashed #86868b; border-radius: 6px; padding: 1px 6px">TO CONFIRM</span><span style="flex: 1; min-width: 0">{{ovConfirm}}</span></p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</section>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"greet":{"editor":null,"default":""},"replay":{"editor":null,"default":""},"$preview":{"width":1180,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    /* Director overview: one dashboard, shared by Today > Overview (Modern) and the Director's Me home.
+       Synthetic figures, Fri 20 Nov 2026 10:15, day 20 of 30 (11 days left, today included). Branches add up to Overall. */
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const KEYS = ['CHR', 'SGB', 'PCG'];
+    const BR = KEYS.indexOf(st.br) >= 0 ? st.br : 'ALL';
+    const PER = ['day', 'month', 'year'].indexOf(st.per) >= 0 ? st.per : 'day';
+    const TAB = ['sales', 'clinic', 'pay', 'stock', 'pat'].indexOf(st.tab) >= 0 ? st.tab : 'sales';
+    const det = st.det || {};
+    const sel = BR === 'ALL' ? KEYS : [BR];
+    const one = BR === 'ALL' ? null : BR;
+
+    /* ---------- formatting ---------- */
+    const n0 = n => Math.round(n).toLocaleString('en-MY');
+    const RM = n => 'RM ' + n0(Math.abs(n));
+    const RM2 = n => 'RM ' + Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const m2 = n => Math.abs(n).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const pctOf = (a, b) => b ? Math.round(a * 100 / b) : 0;
+    const delta = (a, b) => { if (!b) return ''; const d = Math.round((a - b) * 100 / b); return (d > 0 ? '+' : d < 0 ? '−' : '±') + Math.abs(d) + '%'; };
+    const diffWord = n => n === 0 ? 'Matches' : RM2(n) + (n < 0 ? ' short' : ' over');
+    const warnC = '#8a5a00';
+
+    /* ---------- data ---------- */
+    const DOM = 20, DIM = 30, LEFT = DIM - DOM + 1, YDAYS = 324;
+    const B = {
+      CHR: { name: 'Cheras', usual: 60, inQ: 8, waitNow: 5, yNet: 4310, yPt: 102, claims: 6480, aged: 3, unclaimed: 5820.5, owed: 1146.4, owedN: 13, stockVal: 34880, low: 7, cashDay: 860, ncDay: 1280,
+        d7: [3980, 2240, 4520, 4180, 4050, 4310, 2140], panels: [2720, 1860, 1330, 570],
+        docs: [['Dr. Farah N.', 0.50, 0.51, 16, 10], ['Dr. Amir', 0.43, 0.42, 19, 12]],
+        p: { day: { money: 2140, cmp: 1960, pt: 38, cmpPt: 35, ret: 27, sales: 2460, cmpSales: 2250, wait: 17, serve: 11, urgent: 2, diff: null, diffDays: 0, waste: 6 },
+             month: { money: 52640, cmp: 49800, pt: 1180, cmpPt: 1120, ret: 812, sales: 58420, cmpSales: 55100, self: 42180, panel: 16240, target: 80000, wait: 18, serve: 11, urgent: 71, diff: -17.5, diffDays: 2, waste: 134 },
+             year: { monthly: [71200, 68400, 74900, 70300, 76800, 73500, 77900, 79200, 75600, 78400], cmp: 742100, pt: 17320, cmpPt: 16100, ret: 10740, sales: 886700, cmpSales: 842000, target: 960000, wait: 19, serve: 11, urgent: 1040, diff: -46.5, diffDays: 9, waste: 1780 } } },
+      SGB: { name: 'Sg Besi', usual: 45, inQ: 7, waitNow: 5, yNet: 3260, yPt: 78, claims: 4210, aged: 1, unclaimed: 3960, owed: 312, owedN: 4, stockVal: 22226, low: 4, cashDay: 620, ncDay: 900,
+        d7: [3120, 1860, 3540, 3300, 3190, 3260, 1520], panels: [1540, 1290, 980, 400],
+        docs: [['Dr. Wong', 0.92, 0.92, 15, 10]],
+        p: { day: { money: 1520, cmp: 1600, pt: 27, cmpPt: 28, ret: 18, sales: 1780, cmpSales: 1840, wait: 12, serve: 10, urgent: 2, diff: null, diffDays: 0, waste: 4 },
+             month: { money: 46180, cmp: 47300, pt: 1005, cmpPt: 1010, ret: 664, sales: 51360, cmpSales: 52100, self: 37900, panel: 13460, target: 80000, wait: 15, serve: 10, urgent: 60, diff: 5, diffDays: 1, waste: 75 },
+             year: { monthly: [62100, 59800, 64300, 61200, 66500, 63900, 67200, 68800, 65400, 67900], cmp: 668900, pt: 14860, cmpPt: 14300, ret: 9020, sales: 769500, cmpSales: 741000, target: 960000, wait: 16, serve: 10, urgent: 890, diff: 12, diffDays: 3, waste: 1010 } } },
+      PCG: { name: 'Puchong', usual: 35, inQ: 5, waitNow: 3, yNet: 2980, yPt: 71, claims: 3930, aged: 4, unclaimed: 3350, owed: 488.5, owedN: 6, stockVal: 27104, low: 6, cashDay: 460, ncDay: 700,
+        d7: [2870, 1640, 3310, 3050, 2940, 2980, 1160], panels: [1420, 1150, 960, 400],
+        docs: [['Dr. Lim', 0.93, 0.93, 13, 12]],
+        p: { day: { money: 1160, cmp: 1030, pt: 21, cmpPt: 19, ret: 15, sales: 1350, cmpSales: 1190, wait: 9, serve: 12, urgent: 1, diff: null, diffDays: 0, waste: 3 },
+             month: { money: 44930, cmp: 42100, pt: 962, cmpPt: 930, ret: 655, sales: 49870, cmpSales: 47200, self: 36610, panel: 13260, target: 80000, wait: 13, serve: 12, urgent: 58, diff: -2, diffDays: 1, waste: 103 },
+             year: { monthly: [58900, 57200, 61800, 59400, 63700, 61100, 64900, 66200, 62800, 65300], cmp: 640500, pt: 14110, cmpPt: 13600, ret: 8630, sales: 739500, cmpSales: 702000, target: 960000, wait: 14, serve: 12, urgent: 850, diff: -8.5, diffDays: 4, waste: 960 } } }
+    };
+    const PANELS = ['AIA (TPA)', 'PMCare', 'Medkad', 'Syarikat Contoh Sdn Bhd'];
+    const PSHARE = [0.38, 0.28, 0.22, 0.12];
+    const ITEMS = [['Consultation (general)', 0.33, 30], ['Paracetamol 500 mg', 0.06, 2], ['Amoxicillin 250 mg', 0.05, 4], ['Nebuliser treatment', 0.04, 30], ['Wound dressing', 0.04, 30], ['Cetirizine 10 mg', 0.03, 3]];
+    const LOW = [['Salbutamol inhaler', 4, 12, 'CHR'], ['Amoxicillin 250 mg', 60, 200, 'PCG'], ['Normal saline 500 ml', 8, 20, 'SGB'], ['Gauze swab 10 x 10', 30, 100, 'CHR'], ['Cetirizine 10 mg', 40, 120, 'PCG']];
+    const AGES = [['Under 12', 0.14], ['12 to 17', 0.06], ['18 to 39', 0.40], ['40 to 59', 0.26], ['60 and over', 0.13], ['Unavailable (no date of birth)', 0.01]];
+    /* split n into integer parts by shares, last part takes the remainder so the parts add up exactly */
+    const parts = (n, shares) => { let acc = 0; return shares.map((s, i) => { if (i === shares.length - 1) return n - acc; const v = Math.round(n * s); acc += v; return v; }); };
+    const spread = (total, w) => { const sw = w.reduce((a, b) => a + b, 0); return parts(total, w.map(x => x / sw)); };
+    KEYS.forEach(k => {
+      const d = B[k], y = d.p.year, m = d.p.month, dy = d.p.day;
+      y.money = y.monthly.reduce((a, b) => a + b, 0) + m.money;
+      [dy, y].forEach(o => { o.panel = Math.round(o.sales * 0.278); o.self = o.sales - o.panel; });
+      dy.target = Math.max(0, Math.ceil((m.target - m.sales) / LEFT));
+      const done = m.sales - dy.sales;
+      m.proj = Math.round((done + (done / (DOM - 1)) * LEFT) / 10) * 10;
+      y.proj = Math.round(y.sales * 365 / YDAYS / 10) * 10;
+      dy.proj = dy.sales;
+      d.outst = d.claims + d.unclaimed;
+      /* money increments that make up each period (they add up to the period total) */
+      const WD = [0.55, 1.1, 1.0, 1.0, 1.0, 1.0, 0.95];
+      d.inc = {
+        day: spread(dy.money, [0.6, 0.8, 1, 1.1, 1.2, 1.2, 1.3, 1.3, 0.9]),
+        month: spread(m.money - d.d7.reduce((a, b) => a + b, 0), Array.from({ length: 13 }, (_, i) => WD[i % 7])).concat(d.d7),
+        year: y.monthly.concat([m.money])
+      };
+      d.cinc = {
+        day: spread(dy.cmp, [0.7, 0.8, 1.05, 1.1, 1.15, 1.2, 1.25, 1.25, 0.95]),
+        month: spread(m.cmp, Array.from({ length: 20 }, (_, i) => WD[(i + 4) % 7])),
+        year: spread(y.cmp, y.monthly.concat([m.money]))
+      };
+    });
+    const P = per => sel.map(k => B[k].p[per]);
+    const S = (per, f) => P(per).reduce((a, o) => a + f(o), 0);
+    const SB = f => sel.reduce((a, k) => a + f(B[k]), 0);
+    const sumArr = arrs => arrs[0].map((_, i) => arrs.reduce((a, r) => a + r[i], 0));
+    const cum = a => { let s = 0; return [0].concat(a.map(v => (s += v))); };
+
+    /* ---------- current scope figures ---------- */
+    const W = { day: 'today', month: 'this month', year: 'this year' }[PER];
+    const CMPW = { day: 'same time yesterday', month: 'same point last month', year: 'same point last year' }[PER];
+    const cur = {
+      money: S(PER, o => o.money), cmp: S(PER, o => o.cmp), pt: S(PER, o => o.pt), cmpPt: S(PER, o => o.cmpPt), ret: S(PER, o => o.ret),
+      sales: S(PER, o => o.sales), cmpSales: S(PER, o => o.cmpSales), goal: S(PER, o => o.target), proj: S(PER, o => o.proj),
+      self: S(PER, o => o.self), panel: S(PER, o => o.panel), urgent: S(PER, o => o.urgent), waste: S(PER, o => o.waste)
+    };
+    cur.newp = cur.pt - cur.ret;
+    const wavg = f => Math.round(S(PER, o => f(o) * o.pt) / Math.max(1, cur.pt));
+    cur.wait = wavg(o => o.wait); cur.serve = wavg(o => o.serve); cur.inClinic = cur.wait + cur.serve + 13;
+    const usual = SB(d => d.usual), claims = SB(d => d.claims), uncl = SB(d => d.unclaimed), outst = claims + uncl, aged = SB(d => d.aged);
+    const inc = sumArr(sel.map(k => B[k].inc[PER])), cinc = sumArr(sel.map(k => B[k].cinc[PER]));
+    const series = cum(inc), cseries = cum(cinc);
+    const ringPct = cur.goal ? cur.sales / cur.goal * 100 : 0;
+    const ymax = Math.max(series[series.length - 1], cseries[cseries.length - 1]) * 1.08;
+
+    /* ---------- doctor filter (Insights part only) ---------- */
+    const docsIn = sel.reduce((a, k) => a.concat(B[k].docs.map(d => ({ k, name: d[0], ptS: d[1], salesS: d[2], wait: d[3], serve: d[4] }))), []);
+    const DOC = docsIn.some(d => d.name === st.doc) ? st.doc : '';
+    const docO = DOC ? docsIn.find(d => d.name === DOC) : null;
+    const docShift = PER === 'day' ? -1 : PER === 'year' ? 1 : 0;
+
+    /* ---------- animation: one tween drives every number, bar, ring and line ---------- */
+    const T = {
+      money: cur.money, cmp: cur.cmp, pt: cur.pt, ret: cur.ret, newp: cur.newp, sales: cur.sales, goal: cur.goal, ring: Math.min(100, ringPct),
+      retPct: pctOf(cur.ret, cur.pt), outst, claims, uncl, busy: PER === 'day' ? Math.min(100, cur.pt * 100 / usual) : 0,
+      series, cseries, ymax,
+      bMoney: KEYS.map(k => B[k].p[PER].money), bPt: KEYS.map(k => B[k].p[PER].pt), bPct: KEYS.map(k => { const o = B[k].p[PER]; return o.target ? Math.min(100, o.sales * 100 / o.target) : 0; }),
+      rRet: KEYS.map(k => B[k].p[PER].ret), rNew: KEYS.map(k => B[k].p[PER].pt - B[k].p[PER].ret)
+    };
+    const ease = p => 1 - Math.pow(1 - p, 3);
+    const resample = (a, n) => { if (!Array.isArray(a) || !a.length) return new Array(n).fill(0); if (a.length === n) return a; return Array.from({ length: n }, (_, i) => { const x = n === 1 ? 0 : i * (a.length - 1) / (n - 1); const j = Math.floor(x), f = x - j; const b = a[Math.min(j + 1, a.length - 1)]; return a[j] + (b - a[j]) * f; }); };
+    const zero = o => { const z = {}; Object.keys(o).forEach(k => { z[k] = Array.isArray(o[k]) ? o[k].map(() => 0) : 0; }); z.ymax = o.ymax; return z; };
+    const WIN = typeof window !== 'undefined' ? window : null;
+    let reduce = false; try { reduce = !!(WIN && WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+    const rafFn = WIN && typeof WIN.requestAnimationFrame === 'function' ? WIN.requestAnimationFrame.bind(WIN) : null;
+    const canAnim = !!rafFn && !reduce;
+    const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const DUR = 950;
+    const replay = String(this.props.replay ?? '');
+    const akey = BR + '|' + PER;
+    if (this._rp !== replay) { this._rp = replay; this._ak = null; this._shown = null; }
+    if (this._ak !== akey) { this._af = this._shown || zero(T); this._ak = akey; this._at0 = now(); }
+    const prog = canAnim ? Math.min(1, Math.max(0, (now() - this._at0) / DUR)) : 1;
+    const e = ease(prog);
+    const V = {};
+    Object.keys(T).forEach(k => {
+      const to = T[k], fr = this._af ? this._af[k] : 0;
+      if (prog >= 1) V[k] = to;
+      else if (Array.isArray(to)) { const f = resample(fr, to.length); V[k] = to.map((v, i) => f[i] + (v - f[i]) * e); }
+      else V[k] = (typeof fr === 'number' ? fr : 0) + (to - (typeof fr === 'number' ? fr : 0)) * e;
+    });
+    this._shown = V;
+    if (prog < 1 && canAnim && !this._raf) {
+      this._raf = true;
+      rafFn(() => { this._raf = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); });
+      if (!this._safe) { this._safe = true; setTimeout(() => { this._safe = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }, DUR + 200); }
+    }
+
+    /* ---------- controls ---------- */
+    const segS = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:600;border-radius:980px;padding:0 14px;min-height:36px;transition:background-color 200ms ease,color 200ms ease;' + (on ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : 'background:transparent;color:#3a3a3c;');
+    const fold = (key, open, label, maxH) => {
+      const o = det[key] === undefined ? !!open : !!det[key];
+      return { exp: String(o), hid: String(!o), label: o ? label[1] : label[0], tog: () => set({ det: Object.assign({}, det, { [key]: !o }) }),
+        s: 'overflow:hidden;max-height:' + (o ? (maxH || 900) + 'px' : '0px') + ';opacity:' + (o ? '1' : '0') + ';visibility:' + (o ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,visibility 0s linear ' + (o ? '0s' : '420ms') + ';', open: o };
+    };
+    const detBtnS = 'border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;min-height:32px;padding:0 12px;border-radius:980px;background:#f5f5f7;color:#3a3a3c;';
+    const chipS = (good, onDark) => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;' + (onDark ? 'background:rgba(255,255,255,0.22);color:#ffffff;' : good ? 'background:#e9f8ee;color:#1d7a3a;' : 'background:#fff4dc;color:#8a5a00;');
+    const scopeName = one ? B[one].name : 'Overall (all three branches)';
+    const perText = { day: 'today, Fri 20 Nov up to 10:15', month: 'this month, 1 to 20 Nov', year: 'this year, 1 Jan to 20 Nov' }[PER];
+
+    /* ---------- hero: money in ---------- */
+    const xy = (arr, i) => [i * 600 / Math.max(1, arr.length - 1), 116 - (arr[i] / Math.max(1, V.ymax)) * 108];
+    const line = arr => arr.map((_, i) => { const p = xy(arr, i); return (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join(' ');
+    const lastP = xy(V.series, V.series.length - 1);
+    const AX = { day: ['8 am', '9 am', '10:15 now'], month: ['1 Nov', '10 Nov', '20 Nov today'], year: ['Jan', 'Jun', 'Nov so far'] }[PER];
+    const slotLab = i => PER === 'day' ? ['8:15', '8:30', '8:45', '9:00', '9:15', '9:30', '9:45', '10:00', '10:15'][i] : PER === 'month' ? 'end of ' + (i + 1) + ' Nov' : 'end of ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov (so far)'][i];
+    const cashP = PER === 'day' ? SB(d => d.cashDay) : Math.round(cur.money * 0.4);
+    const d7s = sumArr(sel.map(k => B[k].d7));
+    const d7max = Math.max(...d7s);
+    const dm = fold('m', false, ['Details', 'Hide details'], 520);
+    const mDet = [];
+    if (!one) KEYS.forEach(k => mDet.push({ k: B[k].name, v: RM(B[k].p[PER].money) }));
+    mDet.push({ k: 'Card and other non-cash', v: RM(cur.money - cashP) }, { k: 'Cash', v: RM(cashP) });
+    if (PER === 'day') mDet.push({ k: 'Yesterday (full day)', v: RM(SB(d => d.yNet)) + ' · ' + SB(d => d.yPt) + ' patients' });
+    const diffDays = S(PER, o => o.diffDays), diffSum = S(PER, o => o.diff || 0);
+    mDet.push({ k: 'Cash differences ' + W, v: PER === 'day' ? 'Counted at closing tonight' : diffWord(diffSum) + (diffDays ? ' · ' + diffDays + ' days' : '') });
+
+    /* ---------- target ---------- */
+    const tTitle = { day: 'Today vs daily need', month: 'This month vs target', year: 'This year vs target' }[PER];
+    const gap = cur.proj - cur.goal;
+    const tPace = PER === 'day' ? (cur.goal > cur.sales ? RM(cur.goal - cur.sales) + ' more sales needed today to stay on target' : 'Daily need reached')
+      : 'At this pace: ' + RM(cur.proj) + ' by ' + (PER === 'month' ? '30 Nov' : '31 Dec') + ', ' + (gap < 0 ? RM(-gap) + ' short of target' : RM(gap) + ' above target');
+    const tWarn = PER === 'day' ? cur.goal > cur.sales : gap < 0;
+    const dt = fold('t', false, ['Details', 'Hide details'], 420);
+    const tDet = [];
+    if (PER !== 'day') tDet.push({ k: 'Sales needed per day for the month target', v: RM(S('day', o => o.target)) });
+    else tDet.push({ k: 'This month so far', v: RM(S('month', o => o.sales)) + ' of ' + RM(S('month', o => o.target)) });
+    tDet.push({ k: 'Self-pay', v: RM(cur.self) }, { k: 'Panel share', v: RM(cur.panel) }, { k: 'Money in ' + W + ' (for comparison)', v: RM(cur.money) });
+    if (!one) KEYS.forEach(k => { const o = B[k].p[PER]; tDet.push({ k: B[k].name, v: pctOf(o.sales, o.target) + '% of ' + RM(o.target) }); });
+
+    /* ---------- patients ---------- */
+    const dp = fold('p', false, ['Details', 'Hide details'], 380);
+    const pDet = [];
+    if (!one) KEYS.forEach(k => pDet.push({ k: B[k].name, v: n0(B[k].p[PER].pt) }));
+    if (PER === 'day') pDet.push({ k: 'In the clinic now', v: n0(SB(d => d.inQ)) }, { k: 'Waiting now', v: n0(SB(d => d.waitNow)) }, { k: 'Yesterday (full day)', v: n0(SB(d => d.yPt)) });
+    pDet.push({ k: 'Average wait ' + W, v: cur.wait + ' min' }, { k: 'Average sales per patient', v: RM2(cur.sales / Math.max(1, cur.pt)) });
+
+    /* ---------- returning ---------- */
+    const rMax = Math.max(...KEYS.map(k => B[k].p[PER].pt));
+    const rRowsSrc = one ? [one] : KEYS;
+    const rRows = rRowsSrc.map(k => { const i = KEYS.indexOf(k); const r = V.rRet[i], nw = V.rNew[i], tot = r + nw; const w = one ? 100 : tot / rMax * 100;
+      return { name: B[k].name, nameS: 'font-size:13px;font-weight:500;', t: B[k].name + ': ' + n0(T.rRet[i]) + ' returning, ' + n0(T.rNew[i]) + ' new',
+        wrapS: 'display:flex;height:100%;width:' + w.toFixed(1) + '%;', retS: 'display:block;height:100%;background:#007aff;width:' + (tot ? r / tot * 100 : 0).toFixed(1) + '%;', newS: 'display:block;height:100%;background:#9ec9ff;flex:1;',
+        v: n0(r) + ' returning · ' + n0(nw) + ' new · ' + pctOf(T.rRet[i], T.rRet[i] + T.rNew[i]) + '%' }; });
+    const allRet = KEYS.reduce((a, k) => a + B[k].p[PER].ret, 0), allPt = KEYS.reduce((a, k) => a + B[k].p[PER].pt, 0);
+    const RC = 2 * Math.PI * 48;
+
+    /* ---------- by branch ---------- */
+    const dayChip = 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;background:#e9f8ee;color:#1d7a3a;white-space:nowrap;';
+    const byCards = KEYS.map((k, i) => { const o = B[k].p[PER]; const g = o.proj - o.target; const behind = PER === 'day' ? o.target > o.sales : g < 0;
+      return { name: B[k].name, day: 'Open today', dayS: dayChip, moneyK: 'Money in ' + W, money: RM(V.bMoney[i]), pt: n0(V.bPt[i]) + ' patients · ' + pctOf(o.ret, o.pt) + '% returning',
+        barS: 'display:block;height:100%;border-radius:980px;background:#007aff;width:' + V.bPct[i].toFixed(1) + '%;',
+        tgt: PER === 'day' ? 'Sales today ' + RM(o.sales) + ' of ' + RM(o.target) + ' needed' : 'Sales ' + RM(o.sales) + ' · ' + pctOf(o.sales, o.target) + '% of ' + RM(o.target),
+        pace: PER === 'day' ? (behind ? RM(o.target - o.sales) + ' more needed today' : 'Daily need reached') : behind ? 'Behind target pace by ' + RM(-g) : 'On track for target',
+        paceS: 'font-size:12px;margin-top:4px;color:' + (behind ? warnC + ';font-weight:600;' : '#1d7a3a;'), pick: () => set({ br: k }),
+        s: 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;padding:18px 20px;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);min-height:44px;' }; });
+
+    /* ---------- Insights part (was the Insights page) ---------- */
+    const di = fold('i', false, ['Show more detail', 'Hide more detail'], 2600);
+    const dScale = docO ? docO.salesS : 1, pScale = docO ? docO.ptS : 1;
+    const scopeSales = docO ? Math.round(B[docO.k].p[PER].sales * dScale) : cur.sales;
+    const scopeCmpSales = docO ? Math.round(B[docO.k].p[PER].cmpSales * dScale) : cur.cmpSales;
+    const scopePt = docO ? Math.round(B[docO.k].p[PER].pt * pScale) : cur.pt;
+    const scopeCmpPt = docO ? Math.round(B[docO.k].p[PER].cmpPt * pScale) : cur.cmpPt;
+    const scopeRet = docO ? Math.round(B[docO.k].p[PER].ret * pScale) : cur.ret;
+    const disc = Math.round(scopeSales * 0.031), sur = Math.round(scopeSales * 0.003), gross = scopeSales + disc - sur;
+    const retSales = Math.round(scopeSales * scopeRet / Math.max(1, scopePt)), newSales = scopeSales - retSales;
+    const urgent = docO ? Math.round(B[docO.k].p[PER].urgent * pScale) : cur.urgent;
+    const sWait = docO ? docO.wait + docShift : cur.wait, sServe = docO ? docO.serve : cur.serve, sIn = sWait + sServe + 13;
+    const cogs = Math.round(cur.sales * 0.187), units = Math.round(cur.sales / 10);
+    const methods = (() => { const cash = cashP, nc = cur.money - cashP; const pp = parts(nc, [0.5, 0.33, 0.17]); return [['Cash', cash], ['Card', pp[0]], ['DuitNow QR', pp[1]], ["Touch 'n Go eWallet", pp[2]]]; })();
+    /* trend bars: increments grouped (day by hour) and scaled to the measure */
+    const group = a => PER === 'day' ? [a.slice(0, 4).reduce((x, y) => x + y, 0), a.slice(4, 8).reduce((x, y) => x + y, 0), a[8]] : a;
+    const LABS = { day: ['8 am', '9 am', '10 am (so far)'], month: Array.from({ length: 20 }, (_, i) => String(i + 1)), year: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'] }[PER];
+    const shapeNow = group(inc), shapePrev = group(cinc);
+    const sumN = shapeNow.reduce((a, b) => a + b, 0) || 1, sumP = shapePrev.reduce((a, b) => a + b, 0) || 1;
+    const PREVW = { day: 'Same time last Friday', month: 'Same days last month', year: 'Last year' }[PER];
+    const mkTrend = (title, totNow, totPrev, fmt) => {
+      const a = shapeNow.map(v => v / sumN * totNow), b = shapePrev.map(v => v / sumP * totPrev); const mx = Math.max(...a, ...b, 1);
+      return { trTitle: title, trNow: 'This period', trPrev: PREVW, trAlt: title + ', ' + scopeName + ', ' + W + ' against ' + PREVW.toLowerCase() + '. ' + LABS.map((l, i) => l + ': ' + fmt(a[i])).join(', '),
+        trBars: LABS.map((lab, i) => ({ lab: PER === 'month' && i % 3 !== 0 && i !== 19 ? '' : lab, t: lab + ': ' + fmt(a[i]) + ' (before: ' + fmt(b[i]) + ')',
+          cur: 'flex:1;border-radius:5px 5px 2px 2px;background:#007aff;height:' + (a[i] / mx * 100 * e).toFixed(1) + '%;transition:height 120ms linear;',
+          prev: 'flex:1;border-radius:5px 5px 2px 2px;background:#cfd8e6;height:' + (b[i] / mx * 100 * e).toFixed(1) + '%;' })) };
+    };
+    /* the trend bars use their own grow-in on tab, doctor or switch change */
+    const ikey = akey + '|' + TAB + '|' + DOC;
+    if (this._ik !== ikey) { this._ik = ikey; this._it0 = now(); }
+    const iprog = canAnim ? Math.min(1, Math.max(0, (now() - this._it0) / DUR)) : 1;
+    if (iprog < 1 && canAnim && !this._raf) { this._raf = true; rafFn(() => { this._raf = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }); if (!this._safe) { this._safe = true; setTimeout(() => { this._safe = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }, DUR + 200); } }
+    const ie = ease(iprog);
+    const iv = (n) => n * ie;
+    const splitRows = (rows, color) => { const t = rows.reduce((a, r) => a + r[2], 0) || 1; return rows.map(([k, v, n]) => ({ k, v, barS: 'display:block;height:100%;border-radius:980px;background:' + (color || '#007aff') + ';width:' + (n / t * 100 * ie).toFixed(1) + '%;' })); };
+    const dd = (t, up) => ({ d: t, dS: 'font-size:11.5px;font-weight:600;' + (up === null ? 'color:#86868b;' : up ? 'color:#1d7a3a;' : 'color:#d70015;') });
+    const colH = (label, left) => ({ label, s: 'font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.03em;padding:0 8px 8px;white-space:nowrap;text-align:' + (left ? 'left' : 'right') + ';border-bottom:1px solid #e6e6ea;' });
+    const DRILL = st.drill || '';
+    const HEADS = [];
+    const head = (id, k, v, d, up, rowsFor, unit) => HEADS.push({ id, k, v, d, up, rowsFor, unit });
+    let ins;
+    const dch = (a, b) => b ? delta(a, b) + ' vs ' + CMPW : '';
+    const RKS = st.rk === 'items' ? 'items' : 'docs';
+    if (TAB === 'sales') {
+      head('s1', 'Net invoice sales', RM(iv(scopeSales)), dch(scopeSales, scopeCmpSales), scopeSales >= scopeCmpSales, k => B[k].p[PER].sales, RM);
+      head('s2', 'Gross item sales', RM(iv(gross)), 'before discounts', null, k => { const s = B[k].p[PER].sales; return s + Math.round(s * 0.031) - Math.round(s * 0.003); }, RM);
+      head('s3', 'Discounts less surcharges', RM(iv(disc - sur)), 'taken off gross', null, k => { const s = B[k].p[PER].sales; return Math.round(s * 0.031) - Math.round(s * 0.003); }, RM);
+      head('s4', 'Sales per patient', RM2(scopeSales / Math.max(1, scopePt)), scopePt + ' patients', null, k => B[k].p[PER].sales / B[k].p[PER].pt, RM2);
+      const docRows = [];
+      sel.forEach(k => { const o = B[k].p[PER]; const ds = B[k].docs; const sp = parts(o.sales, ds.map(d => d[2]).concat([1 - ds.reduce((a, d) => a + d[2], 0)])); const pp = parts(o.pt, ds.map(d => d[1]).concat([1 - ds.reduce((a, d) => a + d[1], 0)]));
+        ds.forEach((d, j) => docRows.push([d[0] + (one ? '' : ' · ' + B[k].name), [n0(pp[j]), m2(sp[j]), m2(sp[j] / pp[j])], sp[j], d[0]]));
+        docRows.push(['OTC (no doctor)' + (one ? '' : ' · ' + B[k].name), [n0(pp[ds.length]), m2(sp[ds.length]), m2(sp[ds.length] / pp[ds.length])], sp[ds.length], '']); });
+      docRows.sort((a, b) => b[2] - a[2]);
+      const itemRows = ITEMS.map(([nm, sh, price]) => [nm, [n0(gross * sh / price), m2(gross * sh), Math.round(sh * 100) + '%'], 0, '']);
+      ins = Object.assign(mkTrend('Net invoice sales ' + (PER === 'day' ? 'by hour' : PER === 'month' ? 'by day' : 'by month'), scopeSales, scopeCmpSales, RM), {
+        spTitle: 'Self-pay and Panel', spRows: splitRows(docO ? [['Self-pay', RM(Math.round(scopeSales * cur.self / Math.max(1, cur.sales))), cur.self], ['Panel share', RM(scopeSales - Math.round(scopeSales * cur.self / Math.max(1, cur.sales))), cur.panel]] : [['Self-pay', RM(cur.self), cur.self], ['Panel share', RM(cur.panel), cur.panel]]), spNote: 'OTC is counted in Self-pay. Net of discounts and surcharges.',
+        hasRkSeg: true, rkSeg: [['docs', 'Doctors'], ['items', 'Items']].map(([k, l]) => ({ label: l, on: String(RKS === k), pick: () => set({ rk: k, rq: '' }), s: segS(RKS === k) })),
+        rkTitle: RKS === 'docs' ? 'Doctors · net invoice sales' : 'Item ranking (gross)',
+        rkCols: RKS === 'docs' ? [colH('#', true), colH('Doctor', true), colH('Patients'), colH('Net sales (RM)'), colH('Per patient (RM)')] : [colH('#', true), colH('Item', true), colH('Units sold'), colH('Gross sales (RM)'), colH('Share')],
+        rkSrc: RKS === 'docs' ? docRows : itemRows,
+        sdTitle: 'Gross to net', sdRows: [Object.assign({ k: 'Gross item sales', v: RM(gross) }, dd('', null)), Object.assign({ k: 'Discounts', v: '− ' + RM(disc) }, dd('', null)), Object.assign({ k: 'Surcharges', v: '+ ' + RM(sur) }, dd('', null)), Object.assign({ k: 'Net invoice sales', v: RM(scopeSales) }, dd(delta(scopeSales, scopeCmpSales), scopeSales >= scopeCmpSales)), Object.assign({ k: 'Returning patients’ sales', v: RM(retSales) }, dd(pctOf(retSales, scopeSales) + '%', null)), Object.assign({ k: 'New patients’ sales', v: RM(newSales) }, dd(pctOf(newSales, scopeSales) + '%', null))],
+        dlList: ['Sales summary CSV', 'Daily net sales CSV'], dlNote: 'Aggregates only. Each download is recorded (filters and row count only).',
+        how: ['Sales are finalised invoices after adjustments, by invoice date in branch time. Item rankings stay gross, before adjustments.', 'Day compares with the same time yesterday; the bars compare with the same time last Friday.'] });
+    } else if (TAB === 'clinic') {
+      head('c1', 'Visits', n0(iv(scopePt)), dch(scopePt, scopeCmpPt), scopePt >= scopeCmpPt, k => B[k].p[PER].pt, n0);
+      head('c2', 'Urgent visits', n0(iv(urgent)), pctOf(urgent, scopePt) + '% of visits', null, k => B[k].p[PER].urgent, n0);
+      head('c3', 'Average wait', sWait + ' min', 'registration to Call In', null, k => B[k].p[PER].wait, v => v + ' min');
+      head('c4', 'Time in the clinic', sIn + ' min', 'arrival to leaving', null, k => B[k].p[PER].wait + B[k].p[PER].serve + 13, v => v + ' min');
+      const rows = [];
+      sel.forEach(k => { const o = B[k].p[PER]; const ds = B[k].docs; const pp = parts(o.pt, ds.map(d => d[1]).concat([1 - ds.reduce((a, d) => a + d[1], 0)]));
+        ds.forEach((d, j) => rows.push([d[0] + (one ? '' : ' · ' + B[k].name), [n0(pp[j]), (d[3] + docShift) + ' min', d[4] + ' min'], pp[j], d[0]])); });
+      rows.sort((a, b) => b[2] - a[2]);
+      ins = Object.assign(mkTrend('Patient visits ' + (PER === 'day' ? 'by hour' : PER === 'month' ? 'by day' : 'by month'), scopePt, scopeCmpPt, v => n0(v)), {
+        spTitle: 'Visit types', spRows: splitRows([['Normal visits', n0(scopePt - urgent), scopePt - urgent], ['Urgent visits', n0(urgent), urgent]]), spNote: 'Appointments are not in KPOne.',
+        hasRkSeg: false, rkSeg: [], rkTitle: 'Doctors · average times', rkCols: [colH('#', true), colH('Doctor', true), colH('Visits'), colH('Waiting'), colH('Serving')], rkSrc: rows,
+        sdTitle: 'Clinic time averages', sdRows: [Object.assign({ k: 'Average waiting time', v: sWait + ' min' }, dd('registration to Call In', null)), Object.assign({ k: 'Average serving time', v: sServe + ' min' }, dd('Call In to done', null)), Object.assign({ k: 'Average time in the clinic', v: sIn + ' min' }, dd('arrival to leaving', null))].concat(PER === 'day' && !docO ? [Object.assign({ k: 'Waiting now', v: n0(SB(d => d.waitNow)) }, dd('right now', null))] : []),
+        dlList: [], dlNote: 'No download for this part.', how: ['Waiting is from registration to Call In; serving is from Call In to completion. Held time counts inside serving.', 'Averages are per visit; Overall is weighted by visits.'] });
+    } else if (TAB === 'pay') {
+      const owed = SB(d => d.owed), owedN = SB(d => d.owedN);
+      head('y1', 'Payments received', RM(iv(cur.money)), dch(cur.money, cur.cmp), cur.money >= cur.cmp, k => B[k].p[PER].money, RM);
+      head('y2', 'Panel claims open', RM(iv(claims)), 'right now', null, k => B[k].claims, RM);
+      head('y3', 'Pay later still owed', RM2(owed), 'right now', null, k => B[k].owed, RM2);
+      head('y4', 'Bills still owed', n0(owedN), 'pay-later bills, right now', null, k => B[k].owedN, n0);
+      const pan = PANELS.map((nm, i) => { const outP = sel.reduce((a, k) => a + B[k].panels[i], 0); const appr = Math.round(cur.panel * PSHARE[i]); return [nm, [m2(appr), m2(Math.round(appr * 0.82)), m2(outP)], outP, '']; });
+      ins = Object.assign(mkTrend('Money received ' + (PER === 'day' ? 'by hour' : PER === 'month' ? 'by day' : 'by month'), cur.money, cur.cmp, RM), {
+        spTitle: 'Payment method', spRows: splitRows(methods.map(([k, v]) => [k, RM(v), v])), spNote: 'Receipts by receipt date, after reversals.',
+        hasRkSeg: false, rkSeg: [], rkTitle: 'Panels', rkCols: [colH('#', true), colH('Panel', true), colH('Approved ' + W + ' (RM)'), colH('Accepted (RM)'), colH('Claims open now (RM)')], rkSrc: pan,
+        sdTitle: 'Panel claims ' + W, sdRows: [Object.assign({ k: 'Claim packs', v: n0(cur.panel / 52) }, dd('', null)), Object.assign({ k: 'Accepted by Panels', v: RM(Math.round(cur.panel * 0.82)) }, dd('', null)), Object.assign({ k: 'Panel payments received', v: RM(Math.round(cur.panel * 0.7)) }, dd('', null))],
+        dlList: ['Daily receipts by payment method CSV'], dlNote: 'Aggregates only. Each download is recorded (filters and row count only).', how: ['Money received uses the same receipt record as terminal reconciliation.', 'Panel claims and pay later are right now, whatever the period.'] });
+    } else if (TAB === 'stock') {
+      const sv = SB(d => d.stockVal), low = SB(d => d.low);
+      head('k1', 'Stock value at cost', RM(iv(sv)), 'right now', null, k => B[k].stockVal, RM);
+      head('k2', 'Cost of stock sold', RM(iv(cogs)), W, null, k => Math.round(B[k].p[PER].sales * 0.187), RM);
+      head('k3', 'Branch low-stock items', n0(low), 'right now', null, k => B[k].low, n0);
+      head('k4', 'Recorded wastage', RM(cur.waste), W + ', at cost', null, k => B[k].p[PER].waste, RM);
+      const wp = parts(cur.waste, [0.63, 0.23, 0.14]);
+      const lowRows = LOW.filter(r => sel.indexOf(r[3]) >= 0).map(r => [r[0], [n0(r[1]), n0(r[2]), B[r[3]].name], 0, '']);
+      ins = Object.assign(mkTrend('Units dispensed ' + (PER === 'day' ? 'by hour' : PER === 'month' ? 'by day' : 'by month'), units, Math.round(cur.cmpSales / 10), v => n0(v) + ' units'), {
+        spTitle: 'Wastage by kind', spRows: splitRows([['Expired write-off', RM(wp[0]), wp[0]], ['Treatment-room waste', RM(wp[1]), wp[1]], ['Damaged', RM(wp[2]), wp[2]]]), spNote: 'Treatment-room waste is shown as its own line.',
+        hasRkSeg: false, rkSeg: [], rkTitle: 'Lowest stock against reorder level', rkCols: [colH('#', true), colH('Item', true), colH('On hand'), colH('Reorder level'), colH('Branch')], rkSrc: lowRows,
+        sdTitle: 'Stock value by branch', sdRows: KEYS.filter(k => sel.indexOf(k) >= 0).map(k => Object.assign({ k: B[k].name, v: RM(B[k].stockVal) }, dd('Management figure', null))),
+        dlList: [], dlNote: 'No download for this part.', how: ['Units are each SKU\'s verified stock unit. Returned stock in a patient returns location is never counted as usable.', 'Branch low-stock items are the branch dispensaries; the central store count is under Decisions and stock.'] });
+    } else {
+      head('t1', 'Patients', n0(iv(scopePt)), dch(scopePt, scopeCmpPt), scopePt >= scopeCmpPt, k => B[k].p[PER].pt, n0);
+      head('t2', 'New patients', n0(iv(scopePt - scopeRet)), pctOf(scopePt - scopeRet, scopePt) + '% of patients', null, k => B[k].p[PER].pt - B[k].p[PER].ret, n0);
+      head('t3', 'Returning patients', n0(iv(scopeRet)), pctOf(scopeRet, scopePt) + '% of patients', null, k => B[k].p[PER].ret, n0);
+      head('t4', 'Sales per patient', RM2(scopeSales / Math.max(1, scopePt)), 'net invoice sales', null, k => B[k].p[PER].sales / B[k].p[PER].pt, RM2);
+      const ag = parts(scopePt, AGES.map(a => a[1]));
+      ins = Object.assign(mkTrend('Patients ' + (PER === 'day' ? 'by hour' : PER === 'month' ? 'by day' : 'by month'), scopePt, scopeCmpPt, v => n0(v)), {
+        spTitle: 'Patient age groups', spRows: splitRows(AGES.map((a, i) => [a[0], n0(ag[i]), ag[i]])), spNote: 'Counts only. Patients without a date of birth are shown as Unavailable.',
+        hasRkSeg: false, rkSeg: [], rkTitle: 'Patients by branch', rkCols: [colH('#', true), colH('Branch', true), colH('Patients'), colH('New'), colH('Returning')],
+        rkSrc: sel.map(k => { const o = B[k].p[PER]; return [B[k].name, [n0(o.pt), n0(o.pt - o.ret), n0(o.ret)], o.pt, '']; }),
+        sdTitle: 'New and returning sales', sdRows: [Object.assign({ k: 'New patients’ sales', v: RM(newSales) }, dd(pctOf(newSales, scopeSales) + '% of sales', null)), Object.assign({ k: 'Returning patients’ sales', v: RM(retSales) }, dd(pctOf(retSales, scopeSales) + '% of sales', null))],
+        dlList: [], dlNote: 'No download for this part.', how: ['Counts only. No patient list or patient-level ranking.', 'A merged record may count once in each record before the merge date.'] });
+    }
+    const rq = String(st.rq || '');
+    const rkFilt = ins.rkSrc.filter(r => !rq || r[0].toLowerCase().indexOf(rq.toLowerCase()) >= 0);
+    const drillH = HEADS.find(h => h.id === DRILL) || null;
+    const drillRows = drillH ? (() => { const vals = KEYS.map(k => drillH.rowsFor(k)); const mx = Math.max(...vals, 1); const srt = [...vals].sort((a, b) => b - a);
+      return KEYS.map((k, i) => ({ k: B[k].name, v: drillH.unit(vals[i]), barS: 'display:block;height:100%;border-radius:980px;background:' + (sel.indexOf(k) >= 0 ? '#007aff' : '#b9c3d3') + ';width:' + (vals[i] / mx * 100).toFixed(1) + '%;', chip: vals[i] === srt[0] ? 'Highest' : vals[i] === srt[2] ? 'Lowest' : 'Middle', chipS: 'display:inline-flex;font-size:11px;font-weight:600;border-radius:980px;padding:1px 8px;margin-left:6px;background:#f5f5f7;color:#6e6e73;' })); })() : [];
+    const tabsI = [['sales', 'Sales'], ['clinic', 'Clinic time'], ['pay', 'Payments'], ['stock', 'Inventory'], ['pat', 'Patients']];
+    const showDoc = TAB === 'sales' || TAB === 'clinic' || TAB === 'pat';
+
+    /* ---------- notes ---------- */
+    const ovNotes = [
+      { k: 'Day, Month, Year:', v: 'Day is today up to 10:15. Month is 1 to 20 November. Year is 1 January to 20 November. The comparison is the same point of the day, month or year before. Overall, Cheras, Sg Besi and Puchong change every figure except Decisions and stock.' },
+      { k: 'Money in (Collected):', v: 'Cash plus Non-cash receipts by receipt date, after reversals (the Daily summary Total received). Refunds paid out are listed beside it in the Daily summary, not taken off. Panel coverage is not money received; it shows under Still to come from Panels.' },
+      { k: 'Same time yesterday:', v: 'what was collected, or how many patients had arrived, up to this time yesterday.' },
+      { k: 'Sales (invoices, incl. Panel share):', v: 'what targets are measured on. Finalised invoice totals after adjustments, including the share a Panel will pay, by invoice date. Month at this pace: sales on the days before today, divided by those days, carried to the end of the month. Needed per day: month target less sales this month, divided by the days left including today. The year target is twelve sample monthly targets.' },
+      { k: 'Returning and new patients:', v: 'each patient is counted once per branch in the period. New means their first ever visit to Klinik Putrijaya; returning means they came before. A patient seen at two branches counts at each, so the branches add up to Overall. Returning plus new always equals patients.' },
+      { k: 'Panel claims open:', v: 'claims submitted to a Panel and not yet paid. Still to come from Panels (Panel outstanding): claims open plus approved Panel invoices not yet claimed, so it is always the larger figure.' },
+      { k: 'Cash differences:', v: 'counted less expected cash on cash closings in the period.' },
+      { k: 'Stock at cost:', v: 'from supplier receipts; shown to the Director, Finance Manager and Store Admin only (owner, 23 Nov). Management figure; cost policy to be confirmed by the clinic\'s accountant.' },
+      { k: 'More detail (Insights):', v: 'the former Insights page, with the same switches. Aggregates only, no patient names. The doctor filter changes only that part.' }
+    ];
+
+    return {
+      accent,
+      hasGreet: !!this.props.greet, noGreet: !this.props.greet, greetLine: 'Good morning, ' + (this.props.greet || ''),
+      stamp: 'Live · Friday, 20 November · updated 10:15 · Director and Finance Manager; Account Assistant view only',
+      brSeg: [['ALL', 'Overall'], ['CHR', 'Cheras'], ['SGB', 'Sg Besi'], ['PCG', 'Puchong']].map(([k, label]) => ({ label, on: String(BR === k), pick: () => set({ br: k, drill: '' }), s: segS(BR === k) })),
+      perSeg: [['day', 'Day'], ['month', 'Month'], ['year', 'Year']].map(([k, label]) => ({ label, on: String(PER === k), pick: () => set({ per: k }), s: segS(PER === k) })),
+      scopeLine: 'Showing ' + scopeName + ', ' + perText + '.',
+      /* hero */
+      mTitle: 'Money in ' + W, mValue: RM(V.money), mChip: delta(cur.money, cur.cmp), mChipS: chipS(true, true),
+      mCmp: CMPW.charAt(0).toUpperCase() + CMPW.slice(1) + ': ' + RM(cur.cmp),
+      mMini: PER === 'day' ? [{ v: n0(SB(d => d.waitNow)), k: 'waiting now' }, { v: cur.wait + ' min', k: 'average wait' }] : [{ v: RM(cur.money / (PER === 'month' ? DOM : YDAYS)), k: 'a day on average' }, { v: cur.wait + ' min', k: 'average wait' }],
+      mArea: line(V.series) + ' L600 120 L0 120 Z', mLine: line(V.series), mCmpLine: line(V.cseries.map(v => v)),
+      mDotS: 'position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#ffffff;box-shadow:0 0 0 4px rgba(255,255,255,0.25);left:' + (lastP[0] / 6).toFixed(2) + '%;top:' + (lastP[1] / 120 * 110).toFixed(1) + 'px;',
+      mHits: inc.map((_, i) => ({ t: 'By ' + slotLab(i) + ': ' + RM(series[i + 1]) + ' (' + CMPW + ': ' + RM(cseries[i + 1]) + ')' })),
+      mChartLabel: 'Money in ' + W + ', building up to ' + RM(cur.money) + ', against ' + RM(cur.cmp) + ' ' + CMPW,
+      ax0: AX[0], ax1: AX[1], ax2: AX[2], legNow: 'This ' + (PER === 'day' ? 'day' : PER === 'month' ? 'month' : 'year'), legCmp: CMPW.charAt(0).toUpperCase() + CMPW.slice(1),
+      dm, mDet, hasD7: PER === 'day', d7Title: 'Collected, last 7 days (today is the dark bar, still counting)',
+      d7: ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((dn, i) => ({ d: dn, t: dn + ': ' + RM(d7s[i]) + (i === 6 ? ' (so far)' : ''), s: 'width:100%;border-radius:4px;background:' + (i === 6 ? '#ffffff' : 'rgba(255,255,255,0.45)') + ';height:' + Math.max(3, Math.round(d7s[i] * 44 / d7max * e)) + 'px;' })),
+      d7Label: 'Collected per day, last 7 days, ' + scopeName + ': ' + ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((dn, i) => dn + ' ' + RM(d7s[i])).join(', '),
+      /* patients */
+      pTitle: 'Patients ' + W, pValue: n0(V.pt), pChip: delta(cur.pt, cur.cmpPt), pChipS: chipS(cur.pt >= cur.cmpPt), pCmp: CMPW.charAt(0).toUpperCase() + CMPW.slice(1) + ': ' + n0(cur.cmpPt),
+      busyLabel: PER === 'day' ? 'Busy-ness' : 'Patients a day on average', busyValue: PER === 'day' ? Math.round(V.busy) + '%' : n0(cur.pt / (PER === 'month' ? DOM : YDAYS)),
+      busyBarS: 'height:100%;border-radius:980px;background:linear-gradient(90deg,#5ac8fa,#0062cc);width:' + (PER === 'day' ? V.busy : Math.min(100, cur.pt / (PER === 'month' ? DOM : YDAYS) / usual * 100 * e)).toFixed(1) + '%;',
+      busyNote: PER === 'day' ? 'So far, of a usual Friday (' + usual + ' patients)' : 'A usual Friday is ' + usual + ' patients',
+      dp, pDet,
+      /* target */
+      tTitle, tValue: RM(V.sales), tGoal: (PER === 'day' ? 'sales today, of ' : 'sales, of ') + RM(cur.goal) + (PER === 'day' ? ' needed' : ' target'),
+      tDash: (V.ring / 100 * RC).toFixed(1) + ' ' + RC.toFixed(1), tPctText: Math.round(V.ring) + '%', tRingLabel: Math.round(ringPct) + ' percent of ' + (PER === 'day' ? 'the daily need' : 'the target'),
+      tPace, tPaceS: 'font-size:12.5px;font-weight:600;color:' + (tWarn ? warnC : '#1d7a3a') + ';', dt, tDet, detBtnS,
+      /* returning */
+      rTitle: 'Returning and new patients ' + W, rSub: one ? B[one].name + ' · clinic overall ' + pctOf(allRet, allPt) + '% returning' : 'All branches · each branch below',
+      rDash: (V.retPct / 100 * RC).toFixed(1) + ' ' + RC.toFixed(1), rPctText: Math.round(V.retPct) + '%', rRingLabel: pctOf(cur.ret, cur.pt) + ' percent returning: ' + n0(cur.ret) + ' returning and ' + n0(cur.newp) + ' new of ' + n0(cur.pt) + ' patients',
+      rRet: n0(V.ret), rNew: n0(V.newp), rRows, rNote: 'Returning: came to Klinik Putrijaya before. New: first ever visit. Hover a bar for the numbers.',
+      /* panels */
+      nValue: RM2(V.outst), nClaims: RM(claims), nUncl: RM2(uncl),
+      nClaimS: 'display:block;height:100%;background:#007aff;width:' + (V.claims / Math.max(1, outst) * 100 * e).toFixed(1) + '%;', nUnclS: 'display:block;height:100%;background:#9ec9ff;width:' + (V.uncl / Math.max(1, outst) * 100 * e).toFixed(1) + '%;',
+      nBarLabel: 'Panel claims open ' + RM(claims) + ' and not yet claimed ' + RM2(uncl),
+      nAged: aged ? aged + ' claims over 30 days' : 'None over 30 days', nAgedS: 'font-size:12.5px;font-weight:600;color:' + (aged ? warnC : '#1d7a3a') + ';',
+      dn: fold('n', false, ['Details', 'Hide details'], 360), nDet: (one ? [one] : KEYS).map(k => ({ k: B[k].name, v: 'open ' + RM(B[k].claims) + ' · not claimed ' + RM2(B[k].unclaimed) + ' · ' + B[k].aged + ' over 30 days' })),
+      /* by branch, decisions */
+      showBy: !one, byCards,
+      ovDec: [
+        { label: 'Approvals waiting for you', v: '4', vS: 'font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;color:#0062cc;', sub: 'Open to decide', href: 'Admin.dc.html' },
+        { label: 'Purchase orders to approve', v: RM(5820), vS: 'font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;', sub: '2 orders · prepared by Store Admin', href: 'Stock.dc.html' },
+        { label: 'Central store items at or below reorder level', v: '9', vS: 'font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;', sub: 'Central store, Cheras', href: 'Stock.dc.html' },
+        { label: 'Stock expiring within 60 days', v: RM(640), vS: 'font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;', sub: 'Value at cost · 6 batches', href: 'Stock.dc.html' },
+        { label: 'Transfer differences open', v: RM2(86.4), vS: 'font-size:24px;font-weight:600;font-variant-numeric:tabular-nums;', sub: 'Open cases: 2 · at cost', href: 'Stock.dc.html' }
+      ],
+      /* Insights */
+      di, insSub: 'Sales, clinic time, payments, stock and patients, with rankings and downloads. ' + (di.open ? 'Aggregates only, no patient names.' : 'Closed to keep the page simple.'),
+      insTabs: tabsI.map(([k, l]) => ({ label: l, on: String(TAB === k), pick: () => set({ tab: k, drill: '', rq: '' }), s: segS(TAB === k) })),
+      showDoc, docSeg: [{ label: 'All doctors', on: String(!DOC), pick: () => set({ doc: '' }), s: segS(!DOC) }].concat(docsIn.map(d => ({ label: d.name + (one ? '' : ' · ' + B[d.k].name), on: String(DOC === d.name), pick: () => set({ doc: d.name }), s: segS(DOC === d.name) }))),
+      insScope: 'Showing ' + scopeName + ', ' + perText + (showDoc ? ', ' + (DOC ? DOC : 'all doctors') : ', all doctors (not split by doctor)') + ' · Press a figure to compare branches.',
+      insHead: HEADS.map(h => { const o = DRILL === h.id; return { k: h.k, v: h.v, d: h.d, dS: 'font-size:11.5px;font-weight:600;' + (h.up === null || h.up === undefined ? 'color:#86868b;' : h.up ? 'color:#1d7a3a;' : 'color:#d70015;'), exp: String(o), kc: '#6e6e73', hint: o ? 'Hide branches' : 'Compare branches', tog: () => set({ drill: o ? '' : h.id }), s: 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;padding:14px 16px;border-radius:14px;background:' + (o ? 'rgba(0,122,255,0.08)' : '#f5f5f7') + ';min-height:44px;transition:background-color 200ms ease;' }; }),
+      drill: { hid: String(!drillH), title: drillH ? drillH.k + ' by branch' : '', note: drillH ? (one ? B[one].name + ' is highlighted · ' : '') + W : '', rows: drillRows,
+        s: 'background:#fafafb;border-radius:14px;overflow:hidden;max-height:' + (drillH ? '260px' : '0px') + ';opacity:' + (drillH ? '1' : '0') + ';visibility:' + (drillH ? 'visible' : 'hidden') + ';margin-top:' + (drillH ? '0' : '-14px') + ';transition:max-height 380ms cubic-bezier(.22,.8,.24,1),opacity 240ms ease,margin-top 380ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (drillH ? '0s' : '380ms') + ';' },
+      trTitle: ins.trTitle, trNow: ins.trNow, trPrev: ins.trPrev, trAlt: ins.trAlt, trBars: ins.trBars,
+      spTitle: ins.spTitle, spRows: ins.spRows, spNote: ins.spNote,
+      rkTitle: ins.rkTitle, hasRkSeg: ins.hasRkSeg, rkSeg: ins.rkSeg, rkCols: ins.rkCols, rkQ: rq,
+      onRkQ: ev => set({ rq: ev && ev.target ? ev.target.value : '' }),
+      rkRows: rkFilt.map((r, i) => ({ n: String(i + 1), k: r[0], vals: r[1], s: 'border-bottom:1px solid #f2f2f5;' + (DOC && r[3] === DOC ? 'background:rgba(0,122,255,0.08);' : '') })),
+      rkEmptyS: rkFilt.length ? 'display:none;' : 'font-size:12.5px;color:#6e6e73;padding:8px;',
+      sdTitle: ins.sdTitle, sdRows: ins.sdRows, costNote: TAB === 'stock',
+      dls: ins.dlList.map(t => ({ t, go: () => set({ dlMsg: t + ' downloaded (demo) for ' + scopeName + ', ' + W + '. The download is recorded (filters and row count only).' }) })),
+      dlNote: ins.dlNote, dlMsg: st.dlMsg || '', dlMsgS: st.dlMsg ? 'font-size:12px;color:#1d7a3a;font-weight:600;' : 'display:none;',
+      how: ins.how,
+      dh: fold('h', false, ['How these numbers are counted', 'Hide how these numbers are counted'], 900), ovNotes,
+      ovConfirm: 'Branch targets (RM 80,000 a month each, RM 960,000 a year) are samples. Confirm the real targets, the 30-day claim age, how returning patients should be counted, and which numbers the Director wants.'
+    };
+  }
+}
+
+</script>
+</body>
+</html>

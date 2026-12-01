@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Careers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;max-height:none !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-grid2{grid-template-columns:1fr !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f4f4f6}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #0a56d1;outline-offset:2px}
+</style>
+</helmet>
+<div style="min-height: 100vh; background: #f4f4f6; color: #111114; font-family: Geist, Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; overflow-y: auto">
+  <div style="padding: 18px 24px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+    <span style="font-size: 13px; color: #6b6b73">Public careers pages · /careers</span><span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 2px 9px; background: #e9f8ee; color: #1d7a3a; border: 1px solid #c8ecd3">Built, turned off by default</span>
+    <span style="margin-left: auto; display: flex; gap: 6px; align-items: center; padding: 4px; border-radius: 999px; background: #ececf0" role="group" aria-label="Which page"><sc-for list="{{states}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.s}}">{{t.label}}</button></sc-for></span>
+  </div>
+  <div style="display: flex; justify-content: center; padding: 20px 16px 48px">
+    <section style="width: 100%; max-width: 560px; background: #ffffff; border-radius: 26px; overflow: hidden; box-shadow: 0 1px 2px rgba(17,17,26,0.05), 0 0 0 1px rgba(17,17,26,0.04)">
+      <div aria-hidden="true" style="height: 6px; background: #c2185b"></div>
+      <div style="padding: 24px 26px; display: flex; flex-direction: column; gap: 18px">
+        <header style="display: flex; align-items: center; gap: 12px"><span aria-hidden="true" style="width: 42px; height: 42px; border-radius: 12px; background: #fde7ef; color: #c2185b; display: flex; align-items: center; justify-content: center; font-weight: 700">KP</span><div><p style="margin: 0; font-size: 12.5px; color: #6b6b73">Klinik Putrijaya</p><h1 style="margin: 0; font-size: 20px; font-weight: 600">{{h1}}</h1></div></header>
+
+        <div style="{{applyS}}">
+          <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; color: #6b6b73">Step {{step}} of 3</span><div aria-hidden="true" style="height: 6px; border-radius: 999px; background: #f1f1f4; overflow: hidden"><div style="{{barS}}"></div></div></div>
+          <div role="alert" style="{{errS}}"><p style="margin: 0; font-weight: 600">Please check these answers.</p><p style="margin: 2px 0 0">{{err}}</p></div>
+          <div style="{{s1S}}">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">You and the position</h2>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Position *</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{positions}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Full name *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114">Nadia Firdaus</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Phone number *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114">012-334 7781</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Email *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114">nadia.f@example.test</span></div>
+          </div>
+          <div style="{{s2S}}">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">About you</h2>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Preferred branch *</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{branches}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Earliest start date *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114; max-width: 200px">04/01/2027</span><span style="font-size: 12px; color: #8a8a93">From today, within a year.</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Highest education *</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{edus}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Years of relevant work *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114; max-width: 120px">3</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Languages you speak *</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{langs}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+            <div style="{{locumS}}"><h3 style="margin: 0; font-size: 15px; font-weight: 600">Your availability</h3><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Days and times you are usually free *</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114; min-height: 64px">Weekends, and weekday evenings after 6 pm</span></div><span style="font-size: 12.5px; color: #6b6b73">HR checks your MMC registration and APC with you at the interview.</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Short message (optional)</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114; min-height: 64px; color: #8a8a93">Up to 1,000 characters. Please do not include your IC number or health details.</span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a40">Your CV (PDF) *</span><span style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><button type="button" onClick="{{chooseCv}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap">{{cvBtn}}</button><span style="font-size: 13px; color: #6b6b73">{{cvName}}</span></span><span style="font-size: 12px; color: #8a8a93">One PDF file, up to 5 MB.</span></div>
+          </div>
+          <div style="{{s3S}}">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Privacy notice</h2>
+            <p style="margin: 0; font-size: 13.5px">Klinik Putrijaya uses what you send here only to consider your application for this position, and may email you about it. Only the clinic's HR team can see it. It is never used for marketing. Your details and CV are deleted after the period the clinic sets.</p>
+            <p style="margin: 0; font-size: 12px; color: #8a8a93">Notice version: applications-draft-v1 (draft, to be approved before use)</p>
+            <button type="button" role="checkbox" aria-checked="{{agree}}" onClick="{{toggleAgree}}" style="display: flex; align-items: flex-start; gap: 10px; border: 0; background: transparent; font: inherit; text-align: left; min-height: 44px; padding: 0; cursor: pointer"><span style="{{agreeBox}}">✓</span><span>I have read the privacy notice and agree *</span></button>
+            <button type="button" role="checkbox" aria-checked="{{pool}}" onClick="{{togglePool}}" style="display: flex; align-items: flex-start; gap: 10px; border: 0; background: transparent; font: inherit; text-align: left; min-height: 44px; padding: 0; cursor: pointer"><span style="{{poolBox}}">✓</span><span><b style="font-weight: 600">Optional:</b> keep my details for future openings. Whatever the result of this application, the clinic may contact me about another position of the same kind, for a period it sets. I can remove myself at any time.</span></button>
+          </div>
+          <div style="display: flex; justify-content: space-between; gap: 8px">
+            <button type="button" onClick="{{back}}" style="{{backS}}">Back</button>
+            <button type="button" onClick="{{next}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #111114; color: #ffffff; border-radius: 999px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; margin-left: auto">{{nextLabel}}</button>
+          </div>
+        </div>
+
+        <div style="{{thanksS}}">
+          <p style="margin: 0">We have your application. If you are shortlisted, the clinic will email you.</p>
+          <div style="border-radius: 16px; background: #f8f8fa; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+            <h2 style="margin: 0; font-size: 14px; font-weight: 600">Your private link</h2>
+            <span style="font-size: 12.5px; color: #6b6b73">Save this link to follow your application. It is shown only once.</span>
+            <span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114; font-family: ui-monospace, monospace; font-size: 12.5px; word-break: break-all">https://klinikputrijaya.test/careers/status#k7Qp…demo</span>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center"><button type="button" onClick="{{copy}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #111114; color: #ffffff; border-radius: 999px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Copy link</button><button type="button" onClick="{{openStatus}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap">Open it now</button><span style="{{copiedS}}">Copied.</span></div>
+          </div>
+          <button type="button" onClick="{{again}}" style="display: inline-flex; align-items: center; min-height: 44px; border: 0; background: transparent; padding: 0 4px; font: inherit; font-weight: 600; color: #c2185b; cursor: pointer; align-self: flex-start">Apply for another position</button>
+        </div>
+
+        <div style="{{statusS}}">
+          <div style="display: flex; flex-direction: column">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f1f1f4"><span style="color: #6b6b73">Position</span><span style="font-weight: 500">{{posLabel}}</span></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f1f1f4"><span style="color: #6b6b73">Sent on</span><span style="font-weight: 500">20/11/2026</span></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f1f1f4"><span style="color: #6b6b73">Reference</span><span style="font-weight: 500; font-family: ui-monospace, monospace">APP-2026-0187</span></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f1f1f4; border-bottom: 0"><span style="color: #6b6b73">Where it is now</span><span style="{{stageChip}}">{{stage}}</span></div>
+          </div>
+          <section style="{{pickS}}">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Choose your interview times</h2>
+            <span style="font-size: 13px; color: #3a3a40">Tick three one-hour times that suit you, at Klinik Putrijaya Cheras. The clinic picks one. Choose by the end of 27/11/2026. After that, the application closes.</span>
+            <span style="font-size: 12px; color: #8a8a93">Malaysia time</span>
+            <sc-for list="{{days}}" as="d" hint-placeholder-count="2">
+              <div style="border-radius: 14px; box-shadow: 0 0 0 1px #ececf0; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px"><span style="font-weight: 600">{{d.label}} <span style="font-weight: 400; color: #6b6b73">{{d.chosen}}</span></span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{d.slots}}" as="t" hint-placeholder-count="4"><button type="button" role="checkbox" aria-checked="{{t.on}}" onClick="{{t.tog}}" style="{{t.s}}">{{t.label}}</button></sc-for></div></div>
+            </sc-for>
+            <div style="{{choicesS}}"><h3 style="margin: 0; font-size: 14px; font-weight: 600">Your choices</h3><sc-for list="{{choices}}" as="c" hint-placeholder-count="2"><div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f1f1f4"><span>{{c.label}}</span><button type="button" onClick="{{c.remove}}" aria-label="{{c.aria}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f4f4f6; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Remove</button></div></sc-for></div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span role="status" style="font-size: 13px; color: #6b6b73">{{count}}</span><button type="button" onClick="{{sendPicks}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap; margin-left: auto">{{sendLabel}}</button></div>
+          </section>
+          <section style="display: flex; flex-direction: column; gap: 6px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Messages from the clinic</h2>
+            <sc-for list="{{msgs}}" as="m" hint-placeholder-count="1"><div style="border-radius: 14px; background: #f8f8fa; padding: 10px 12px"><div style="font-size: 12px; color: #8a8a93">{{m.at}}</div><div style="font-weight: 600">{{m.subject}}</div><div style="font-size: 13px">{{m.body}}</div></div></sc-for>
+          </section>
+          <section style="{{poolS}}"><h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Talent pool</h2><span style="font-size: 13px">{{poolText}}</span><button type="button" onClick="{{leavePool}}" style="{{leavePoolS}}">Remove me from the talent pool</button></section>
+          <section style="display: flex; flex-direction: column; gap: 8px; padding-top: 6px; border-top: 1px solid #f1f1f4">
+            <span style="font-size: 13px; color: #3a3a40">Tell us you are no longer applying. We keep your application until the period ends.</span>
+            <button type="button" onClick="{{withdraw}}" style="{{withdrawS}}">Withdraw my application</button>
+            <span style="font-size: 13px; color: #3a3a40">Remove your application and the details you sent us, now.</span>
+            <button type="button" onClick="{{erase}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #fde7ef; color: #a3134d; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; align-self: flex-start">Delete my application</button>
+          </section>
+        </div>
+
+        <div style="{{deletedS}}">
+          <p style="margin: 0">Your application and its details have been deleted.</p>
+          <button type="button" onClick="{{again}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #111114; color: #ffffff; border-radius: 999px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; align-self: flex-start">Apply for a job</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-CareersPublic" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 22px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(17,17,26,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6b6b73">{{wConfNote}}</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f4f4f6; color: #111114; border-radius: 999px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfNoLabel}}</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #fde7ef; color: #a3134d; border-radius: 999px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#c2185b","options":["#c2185b","#111114","#0a66d8"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: 'Done (demo): ' + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-CareersPublic'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _pill(on) { return 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:999px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:#e6e6ec;color:#111114;font-weight:600;box-shadow:inset 0 0 0 1px rgba(17,17,20,0.2);' : 'background:#f4f4f6;color:#3a3a40;'); }
+  _tab(on) { return 'display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:14px;border-radius:999px;padding:0 16px;min-height:44px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#111114;font-weight:600;box-shadow:0 1px 2px rgba(17,17,26,0.08),0 0 0 1px rgba(17,17,26,0.08);' : 'background:transparent;color:#6b6b73;'); }
+  _chip(t) { return 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#fde7ef;color:#a3134d;', mute: 'background:#f4f4f6;color:#6b6b73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute']; }
+  _tick(on) { return 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;' + (on ? 'background:#111114;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c4c4cc;color:transparent;'); }
+  _show(on, disp) { return on ? 'display:' + (disp || 'flex') + ';' : 'display:none;'; }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#111114;color:#ffffff;border-radius:16px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(17,17,26,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#ffd1e3;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(17,17,20,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm', wConfNote: 'Demo only. Nothing is saved.', wConfNoLabel: 'Cancel',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+
+  renderVals() {
+    const accent = this.props.accent ?? '#c2185b';
+    const s = this.state || {};
+    const view = s.view || 'apply';
+    const step = s.step || 1;
+    const pos = s.pos || 'ca';
+    const POS = { ca: 'Clinic Assistant · Cheras', locum: 'Locum doctor · Any branch', intern: 'Internship · Puchong' };
+    const one = (k, d, opts) => opts.map(o => ({ label: o, on: String((s[k] || d) === o), s: this._pill((s[k] || d) === o), pick: () => this._set({ [k]: o, err: '' }) }));
+    const langs = s.langs || ['Bahasa Melayu', 'English'];
+    const cv = !!s.cv; const agree = !!s.agree; const pool = s.pool !== undefined ? s.pool : true;
+    const box = on => on ? 'display:flex;flex-direction:column;gap:14px;' : 'display:none;';
+    const DAYS = [['Mon 23/11/2026', ['10:00', '11:00', '14:00', '15:00']], ['Tue 24/11/2026', ['10:00', '11:00', '14:00', '15:00']]];
+    const chosen = s.chosen || [];
+    const sent = !!s.sent; const withdrawn = !!s.withdrawn; const left = !!s.left;
+    const err1 = step === 2 && !langs.length ? 'Choose at least one language.' : step === 2 && !cv ? 'Add your CV as a PDF.' : step === 3 && !agree ? 'Tick that you have read the privacy notice.' : '';
+    const stage = withdrawn ? ['Withdrawn', 'mute'] : sent ? ['Interview times sent', 'info'] : ['Shortlisted: choose interview times', 'warn'];
+    const msgs = [{ at: '20/11/2026', subject: 'Application received', body: 'Thank you. HR will review your application within two weeks.' }, { at: '20/11/2026', subject: 'You are shortlisted', body: 'Please choose three interview times on this page.' }];
+    if (sent) msgs.push({ at: '20/11/2026', subject: 'Times received', body: 'We will confirm one of your three times by email.' });
+    return {
+      ...this._wVals(), accent,
+      states: [['apply', 'Apply'], ['thanks', 'Thanks'], ['status', 'Status']].map(([v, l]) => ({ label: l, on: String(view === v || (v === 'status' && view === 'deleted')), s: this._tab(view === v || (v === 'status' && view === 'deleted')), pick: () => this._set({ view: v }) })),
+      h1: view === 'apply' ? 'Apply for a job' : view === 'thanks' ? 'Thank you for applying' : 'Your application',
+      applyS: box(view === 'apply'), thanksS: box(view === 'thanks'), statusS: box(view === 'status'), deletedS: box(view === 'deleted'),
+      step: String(step), barS: 'height:100%;border-radius:999px;background:#c2185b;width:' + Math.round(step / 3 * 100) + '%;transition:width 300ms ease;',
+      err: s.err || '', errS: s.err ? 'display:block;padding:10px 14px;border-radius:14px;background:#fde7ef;color:#8e0f44;font-size:13px;' : 'display:none;',
+      s1S: box(step === 1), s2S: box(step === 2), s3S: box(step === 3),
+      positions: Object.keys(POS).map(k => ({ label: POS[k], on: String(pos === k), s: this._pill(pos === k), pick: () => this._set({ pos: k, err: '' }) })),
+      branches: one('br', 'Cheras', ['Any branch', 'Cheras', 'Sg Besi', 'Puchong']),
+      edus: one('edu', 'Diploma', ['SPM', 'Diploma', 'Degree', 'Other']),
+      langs: ['Bahasa Melayu', 'English', 'Mandarin', 'Tamil'].map(l => { const on = langs.indexOf(l) >= 0; return { label: l, on: String(on), s: this._pill(on), pick: () => this._set({ langs: on ? langs.filter(x => x !== l) : langs.concat([l]), err: '' }) }; }),
+      locumS: pos === 'locum' ? 'display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:14px;background:#fafafb;' : 'display:none;',
+      chooseCv: () => this._set({ cv: !cv, err: '' }), cvBtn: cv ? 'Replace PDF' : 'Choose PDF', cvName: cv ? 'Nadia-Firdaus-CV.pdf · 412 KB' : 'No file chosen',
+      agree: String(agree), agreeBox: this._tick(agree), toggleAgree: () => this._set({ agree: !agree, err: '' }),
+      pool: String(pool), poolBox: this._tick(pool), togglePool: () => this._set({ pool: !pool }),
+      back: () => step > 1 ? this._set({ step: step - 1, err: '' }) : this._demo('this is the first step')(),
+      backS: step > 1 ? 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap' : 'visibility:hidden;display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap',
+      nextLabel: step < 3 ? 'Next' : 'Send application',
+      next: err1 ? () => this._set({ err: err1 }) : step < 3 ? () => this._set({ step: step + 1, err: '' }) : this._demo('application sent; save your private link', '', '', { view: 'thanks', step: 1 }),
+      copy: this._demo('private link copied', '', '', { copied: true }), copiedS: s.copied ? 'font-size:13px;color:#1d7a3a;font-weight:600;' : 'display:none;',
+      openStatus: () => this._set({ view: 'status' }),
+      again: () => this.setState({ view: 'apply' }),
+      posLabel: POS[pos], stage: stage[0], stageChip: this._chip(stage[1]),
+      pickS: !sent && !withdrawn ? 'display:flex;flex-direction:column;gap:10px;' : 'display:none;',
+      days: DAYS.map(([d, slots]) => { const n = slots.filter(t => chosen.indexOf(d + ' ' + t) >= 0).length; return { label: d, chosen: n ? '· ' + n + ' chosen / dipilih' : '',
+        slots: slots.map(t => { const id = d + ' ' + t; const on = chosen.indexOf(id) >= 0; const full = !on && chosen.length >= 3; return { label: t + '–' + (+t.slice(0, 2) + 1) + ':00', on: String(on),
+          s: this._pill(on) + (full ? 'opacity:0.45;' : ''), tog: () => on ? this._set({ chosen: chosen.filter(x => x !== id) }) : full ? this._demo('you have chosen 3; remove one first')() : this._set({ chosen: chosen.concat([id]) }) }; }) }; }),
+      choicesS: chosen.length ? 'display:flex;flex-direction:column;gap:4px;' : 'display:none;',
+      choices: chosen.map(c => ({ label: c, aria: 'Remove ' + c, remove: () => this._set({ chosen: chosen.filter(x => x !== c) }) })),
+      count: chosen.length + ' of 3 chosen / ' + chosen.length + ' daripada 3 dipilih',
+      sendLabel: chosen.length === 3 ? 'Send my three times' : 'Choose 3 times',
+      sendPicks: chosen.length === 3 ? this._demo('your three interview times were sent to the clinic', '', '', { sent: true }) : this._demo('choose exactly three times first'),
+      msgs,
+      poolS: pool ? 'display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:#fafafb;' : 'display:none;',
+      poolText: left ? 'You are not in the talent pool. The clinic will not contact you about other positions.' : 'You asked the clinic to keep your details for future openings of the same kind.',
+      leavePoolS: left ? 'display:none;' : 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f4f4f6; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap;align-self:flex-start;',
+      leavePool: this._ask('Leave the talent pool? You cannot join it again from this application.', 'Remove me', this._demo('removed from the talent pool', '', '', { left: true })),
+      withdrawS: withdrawn ? 'display:none;' : 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap;align-self:flex-start;',
+      withdraw: this._ask('Withdraw your application? This cannot be undone.', 'Withdraw', this._demo('application withdrawn', '', '', { withdrawn: true })),
+      erase: this._ask('Delete your application? Your details and CV are removed now.', 'Delete', this._demo('application and its details deleted', '', '', { view: 'deleted' }))
+    };
+  }
+
+}
+</script>
+</body>
+</html>

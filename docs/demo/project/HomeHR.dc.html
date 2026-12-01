@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>HR manager home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.kphr-card{transition:transform .18s ease, box-shadow .18s ease}
+.kphr-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04)}
+.kphr-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.kphr-s2{grid-column:span 2}
+.kphr-full{grid-column:1 / -1}
+.kphr-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+@media (max-width: 900px){.kphr-grid{grid-template-columns:minmax(0,1fr)}.kphr-s2{grid-column:auto}}
+@keyframes kphrIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes kphrFold{0%{opacity:1;max-height:120px}35%{opacity:0;transform:translateX(16px);max-height:120px}100%{opacity:0;transform:translateX(16px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-8px}}
+@keyframes kphrPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes kphrDraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes kphrPulseO{0%{box-shadow:0 0 0 0 rgba(255,159,10,0.45)}70%{box-shadow:0 0 0 8px rgba(255,159,10,0)}100%{box-shadow:0 0 0 0 rgba(255,159,10,0)}}
+@keyframes kphrPulseG{0%{box-shadow:0 0 0 0 rgba(52,199,89,0.4)}70%{box-shadow:0 0 0 8px rgba(52,199,89,0)}100%{box-shadow:0 0 0 0 rgba(52,199,89,0)}}
+@keyframes kphrPulseB{0%{box-shadow:0 0 0 0 rgba(0,122,255,0.4)}70%{box-shadow:0 0 0 8px rgba(0,122,255,0)}100%{box-shadow:0 0 0 0 rgba(0,122,255,0)}}
+@keyframes kphrPulseR{0%{box-shadow:0 0 0 0 rgba(255,59,48,0.45)}70%{box-shadow:0 0 0 8px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}
+@keyframes kphrToast{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.kphr-in{animation:kphrIn 560ms cubic-bezier(.22,.8,.24,1) backwards}
+.kphr-row{transition:transform 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.kphr-row:hover{transform:translateY(-1px);background:#ffffff !important;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kphr-tile{transition:transform 200ms ease,box-shadow 200ms ease}
+.kphr-tile:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kphr-tick{display:inline-flex;align-items:center;justify-content:center;animation:kphrPop 420ms cubic-bezier(.22,.8,.24,1) backwards}
+.kphr-tick path{stroke-dasharray:24;animation:kphrDraw 360ms ease-out 180ms backwards}
+.kphr-pill{transition:background-color 260ms ease,color 260ms ease,box-shadow 260ms ease,transform 160ms ease}
+.kphr-pill:active{transform:scale(0.97)}
+.kphr-chk{transition:background-color 220ms ease,box-shadow 220ms ease,transform 160ms ease}
+.kphr-chk:hover{transform:scale(1.06)}
+#kphr-root a{color:inherit;text-decoration:none}
+#kphr-root button:focus-visible,#kphr-root a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.kphr-in,.kphr-tick,.kphr-tick path,[style*="animation:"]{animation:none !important}.kphr-card,.kphr-card:hover,.kphr-row,.kphr-row:hover,.kphr-tile,.kphr-tile:hover,.kphr-pill,.kphr-chk,.kphr-chk:hover,[style*="transition"]{transition:none !important;transform:none !important}}
+</style>
+</helmet>
+<div id="kphr-root" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1d1d1f; font-size: 14px; line-height: 1.45; min-width: 0">
+<div class="kphr-grid">
+
+  <section class="kphr-card kphr-in kphr-s2" aria-labelledby="kphr-h" style="position: relative; overflow: hidden; border-radius: 14px; padding: 24px 26px 22px; background: linear-gradient(135deg, #ffffff 0%, #ffffff 45%, #eef5ff 100%); box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 14px; min-width: 0">
+    <div aria-hidden="true" style="position: absolute; right: -70px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(0,122,255,0.10), rgba(0,122,255,0) 70%)"></div>
+    <div style="position: relative; display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 260px; min-width: 0">
+        <h1 id="kphr-h" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em">{{greet}}</h1>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: kphrPulseG 2.4s ease-out infinite"></span>{{dateLine}}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+        <button type="button" class="kphr-pill" aria-describedby="kphr-clk-note" onClick="{{clk.press}}" aria-disabled="{{clk.disabled}}" style="{{clk.s}}"><span aria-hidden="true" style="{{clk.dotS}}"></span>{{clk.label}}</button>
+        <span id="kphr-clk-note" style="font-size: 11.5px; color: #6e6e73">{{clk.note}}</span>
+        <sc-if value="{{clk.canReset}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{clk.reset}}" style="border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: #f5f5f7; color: #3a3a3c">Mock-up: start the day again</button></sc-if>
+      </div>
+    </div>
+    <sc-if value="{{clk.confirming}}" hint-placeholder-val="{{ false }}">
+      <div role="alertdialog" aria-labelledby="kphr-cf" style="position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: #fff8e6; box-shadow: inset 0 0 0 1px rgba(138,90,0,0.18); animation: kphrIn 300ms cubic-bezier(.22,.8,.24,1)">
+        <span id="kphr-cf" style="flex: 1 1 220px; font-size: 13px; color: #5c3d00">{{clk.cfText}}</span>
+        <button type="button" onClick="{{clk.cancel}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 14px; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f">Cancel</button>
+        <button type="button" onClick="{{clk.confirm}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 16px; border-radius: 980px; background: #1d1d1f; color: #ffffff">Clock out</button>
+      </div>
+    </sc-if>
+    <div style="position: relative; display: flex; gap: 26px; flex-wrap: wrap">
+      <sc-for list="{{shiftFacts}}" as="f" hint-placeholder-count="4"><div style="min-width: 0"><div style="font-size: 12px; color: #6e6e73">{{f.k}}</div><div style="{{f.vS}}">{{f.v}}</div></div></sc-for>
+    </div>
+    <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+      <div role="progressbar" aria-label="{{shiftBarLabel}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{shiftPct}}" style="height: 8px; border-radius: 980px; background: rgba(0,0,0,0.06); overflow: hidden"><div style="{{shiftBarS}}"></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #6e6e73; font-variant-numeric: tabular-nums"><span>09:00</span><span>{{shiftMid}}</span><span>18:00</span></div>
+    </div>
+    <div style="position: relative; display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{links}}" as="q" hint-placeholder-count="3"><a href="{{q.href}}" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #ffffff; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)">{{q.label}} →</a></sc-for>
+    </div>
+  </section>
+
+  <section class="kphr-card kphr-in" aria-labelledby="kphr-rt" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 80ms">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <svg role="img" aria-label="{{ringLabel}}" viewBox="0 0 84 84" style="flex: none; width: 84px; height: 84px">
+        <defs><linearGradient id="kphr-rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0062cc"/></linearGradient></defs>
+        <circle cx="42" cy="42" r="34" fill="none" stroke="#f0f0f3" stroke-width="9"/>
+        <circle cx="42" cy="42" r="34" fill="none" stroke="{{ringStroke}}" stroke-width="9" stroke-linecap="round" stroke-dasharray="{{ringDash}}" transform="rotate(-90 42 42)" style="transition: stroke-dasharray 600ms cubic-bezier(.22,.8,.24,1), stroke 300ms ease"/>
+        <text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="#1d1d1f" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">{{ringCount}}</text>
+      </svg>
+      <div style="min-width: 0">
+        <h2 id="kphr-rt" style="margin: 0; font-size: 16px; font-weight: 600">{{ringTitle}}</h2>
+        <p role="status" aria-live="polite" style="margin: 2px 0 0; font-size: 12.5px; color: #6e6e73">{{ringSub}}</p>
+      </div>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 1px solid #f2f2f5">
+      <div style="display: flex; align-items: baseline; gap: 8px; min-height: 32px"><h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #3a3a3c">{{sideTitle}}</h3><sc-if value="{{hasSideNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #6e6e73">{{sideNote}}</span></sc-if></div>
+      <sc-for list="{{side}}" as="s" hint-placeholder-count="2">
+        <div style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #f2f2f5">
+          <span aria-hidden="true" style="{{s.dotS}}"></span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500">{{s.k}}</span><span style="font-size: 12.5px; color: #6e6e73">{{s.v}}</span></span>
+          <sc-if value="{{s.hasChip}}" hint-placeholder-val="{{ false }}"><span style="{{s.chipS}}">{{s.chip}}</span></sc-if>
+          <a href="{{s.href}}" style="flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(0,0,0,0.07); font-size: 12.5px; font-weight: 600">{{s.btn}}</a>
+        </div>
+      </sc-for>
+    </div>
+  </section>
+
+  <section class="kphr-card kphr-in kphr-full" aria-labelledby="kphr-gl" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 160ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kphr-gl" style="margin: 0; font-size: 16px; font-weight: 600">{{tilesTitle}}</h2>
+      <span style="font-size: 12.5px; color: #6e6e73">{{tilesNote}}</span>
+      <sc-if value="{{hasTilesLink}}" hint-placeholder-val="{{ false }}"><a href="{{tilesHref}}" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">{{tilesLink}}</a></sc-if>
+    </div>
+    <div class="kphr-tiles">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+        <sc-if value="{{t.isLink}}" hint-placeholder-val="{{ true }}"><a href="{{t.href}}" class="kphr-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </a></sc-if>
+        <sc-if value="{{t.notLink}}" hint-placeholder-val="{{ false }}"><div class="kphr-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </div></sc-if>
+      </sc-for>
+    </div>
+  </section>
+
+  <section class="kphr-card kphr-in kphr-s2" aria-labelledby="kphr-nx" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 240ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kphr-nx" style="margin: 0; font-size: 16px; font-weight: 600">{{nxTitle}}</h2>
+      <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 980px; background: rgba(0,122,255,0.08); color: #0062cc; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">{{nxCount}}</span>
+      <span style="font-size: 12.5px; color: #6e6e73">{{nxNote}}</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{next}}" as="n" hint-placeholder-count="3">
+        <div class="kphr-row" style="{{n.rowS}}">
+          <span aria-hidden="true" style="{{n.tagS}}">{{n.tag}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+            <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.title}}</span><span style="{{n.chipS}}">{{n.chip}}</span></span>
+            <span style="font-size: 12.5px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.sub}}</span>
+          </span>
+          <a href="{{n.href}}" style="{{n.btnS}}">{{n.btn}}</a>
+          <button type="button" class="kphr-chk" aria-label="{{n.doneAria}}" title="Mark done" onClick="{{n.done}}" style="{{n.chkS}}"><sc-if value="{{n.isDone}}" hint-placeholder-val="{{ false }}"><span class="kphr-tick"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></sc-if><sc-if value="{{n.notDone}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#86868b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></button>
+        </div>
+      </sc-for>
+    </div>
+    <p style="{{nxEmptyS}}">All clear for now. New items show here as they arrive.</p>
+    <span style="font-size: 11.5px; color: #86868b">The button opens the right desk. In KPOne a row clears by itself once the work is saved there; the tick here is for the mock-up.</span>
+  </section>
+
+  <section class="kphr-card kphr-in" aria-labelledby="kphr-wk" style="background: #ffffff; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 300ms">
+    <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kphr-wk" style="margin: 0; font-size: 16px; font-weight: 600">My week</h2><span style="font-size: 12.5px; color: #6e6e73">{{wkHours}}</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Roster →</a></div>
+    <div role="list" aria-label="Approved shifts this week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+      <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+        <div role="listitem" aria-label="{{d.aria}}" title="{{d.aria}}" style="{{d.s}}">
+          <span style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; opacity: 0.8">{{d.dow}}</span>
+          <span style="font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.dn}}</span>
+          <span aria-hidden="true" style="{{d.barS}}"></span>
+          <span style="display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.85"><span>{{d.t1}}</span><span>{{d.t2}}</span></span>
+        </div>
+      </sc-for>
+    </div>
+    <span style="font-size: 11.5px; color: #86868b">Your approved roster from KPOne HR.</span>
+  </section>
+
+  <section class="kphr-card kphr-in kphr-full" aria-labelledby="kphr-ov" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 360ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kphr-ov" style="margin: 0; font-size: 16px; font-weight: 600">{{ovTitle}}</h2>
+      <span style="font-size: 12.5px; color: #6e6e73">{{ovScope}}</span>
+      <sc-if value="{{hasOv}}" hint-placeholder-val="{{ false }}"><a href="{{ovHref}}" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Reports →</a></sc-if>
+    </div>
+    <sc-if value="{{hasOv}}" hint-placeholder-val="{{ false }}">
+      <div class="kphr-tiles">
+        <sc-for list="{{ov}}" as="o" hint-placeholder-count="4">
+          <sc-if value="{{o.isLink}}" hint-placeholder-val="{{ false }}"><a href="{{o.href}}" class="kphr-tile" style="{{o.s}}"><span style="font-size: 12px; font-weight: 500; color: #6e6e73">{{o.l}}</span><span style="font-size: 24px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{o.v}}</span><span style="font-size: 12px; color: #6e6e73; font-variant-numeric: tabular-nums">{{o.sub}}</span></a></sc-if>
+          <sc-if value="{{o.notLink}}" hint-placeholder-val="{{ true }}"><div class="kphr-tile" style="{{o.s}}"><span style="font-size: 12px; font-weight: 500; color: #6e6e73">{{o.l}}</span><span style="font-size: 24px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{o.v}}</span><span style="font-size: 12px; color: #6e6e73; font-variant-numeric: tabular-nums">{{o.sub}}</span></div></sc-if>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px">
+        <h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #3a3a3c">Sales this month by branch</h3>
+        <sc-for list="{{split}}" as="b" hint-placeholder-count="3">
+          <div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>{{b.k}}</span><span style="font-variant-numeric: tabular-nums; font-weight: 600">{{b.v}}</span></div><div aria-hidden="true" style="height: 8px; border-radius: 980px; background: rgba(0,0,0,0.07); overflow: hidden"><div style="{{b.barS}}"></div></div></div>
+        </sc-for>
+      </div>
+    </sc-if>
+    <p style="margin: 0; font-size: 12px; color: #6e6e73">{{ovNote}}</p>
+  </section>
+
+</div>
+<div role="status" aria-live="polite" style="{{toastWrapS}}">
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><span class="kphr-tick" style="width: 20px; height: 20px; border-radius: 50%; background: #34c759"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>{{toastMsg}}</span><sc-if value="{{toastCanUndo}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toastUndo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(255,255,255,0.16); color: #ffffff">Undo</button></sc-if></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"replay":{"editor":null,"default":""},"$preview":{"width":1180,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    /* Synthetic snapshot: Monday 23 Nov 2026, 10:42. Content is this role's profile from the Me page (build_home.py),
+       restyled like HomeCA. Uses only delivered or authorised KPOne features: KPOne HR (roster HR-1, attendance
+       button HR-3a with server time only, leave, overtime, credentials, SOPs HR-5c, staff claims HR-6, payroll setup),
+       Settings, Reports and Stock. Fun is presentation only. */
+    const CFG = {"title": "HR manager home", "pfx": "kphr", "greet": "Good morning, Nora", "roleLine": "HR manager · All branches · HR", "clkBranch": "Cheras", "links": [["HR desk", "HR.dc.html"], ["Roster planner", "HR.dc.html"], ["My attendance", "HR.dc.html"]], "tilesTitle": "HR at a glance", "tilesNote": "All branches · people figures only, no branch money", "tilesHref": "HR.dc.html", "tilesLink": "Open HR desk →", "tiles": [["Leave requests", "4", "1 starts tomorrow", "#ff9f0a", true, "HR.dc.html", "warn"], ["Attendance flags", "3", "late or no clock-out", "#ff9f0a", false, "HR.dc.html", ""], ["Roster gaps next week", "2", "Puchong Sat", "#ff3b30", false, "HR.dc.html", ""], ["Credentials expiring", "5", "within 60 days", "#007aff", false, "HR.dc.html", ""]], "ringTitle": "Decided today", "ringNoun": "decided", "ringAll": "All decided. Nice work.", "nxTitle": "To decide", "nxNote": "Oldest first · you never decide your own requests", "next": [["lv", "LV", ["#e8f0fe", "#1a4fa0"], "Leave · Hafiz", "2 days annual", "2 days", "mute", "Review", "HR.dc.html"], ["ot", "OT", ["#f4ecfb", "#7a3fa8"], "Overtime · Aina R.", "1.5 h", "1.5 h", "mute", "Review", "HR.dc.html"], ["sc", "SC", ["#e9f8ee", "#1d7a3a"], "Staff claim · SC-000142", "RM 64.00", "RM 64.00", "mute", "Review", "HR.dc.html"]], "sideTitle": "Coming up", "sideNote": "Dates you set in KPOne HR", "side": [["Payroll", "November run opens 25 Nov", "Open", "HR.dc.html", "in 2 days", "#007aff"], ["APC renewal", "Dr. Amir · 18 Dec", "Open", "HR.dc.html", "in 25 days", "#ff9f0a"]], "week": [["MON", "23", "09:00–18:00", 9, true], ["TUE", "24", "09:00–18:00", 9, false], ["WED", "25", "09:00–18:00", 9, false], ["THU", "26", "09:00–18:00", 9, false], ["FRI", "27", "09:00–18:00", 9, false], ["SAT", "28", "Off", 0, false], ["SUN", "29", "Off", 0, false]], "ov": null, "ovNone": "No branch money overview. HR figures are on the HR dashboard."};
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const NOW = '10:42';
+
+    /* ---------- one tween for count-ups, rings and growing bars ---------- */
+    const WIN = typeof window !== 'undefined' ? window : null;
+    let reduce = false; try { reduce = !!(WIN && WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+    const rafFn = WIN && typeof WIN.requestAnimationFrame === 'function' ? WIN.requestAnimationFrame.bind(WIN) : null;
+    const replay = String(this.props.replay ?? '');
+    const canAnim = !!rafFn && !reduce && replay !== 'off';
+    const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const DUR = 1000;
+    if (this._rp !== replay) { this._rp = replay; this._t0 = now(); }
+    const prog = canAnim ? Math.min(1, Math.max(0, (now() - this._t0 - 150) / DUR)) : 1;
+    if (prog < 1 && canAnim && !this._raf) {
+      this._raf = true;
+      rafFn(() => { this._raf = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); });
+      if (!this._safe) { this._safe = true; setTimeout(() => { this._safe = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }, DUR + 300); }
+    }
+    const e = 1 - Math.pow(1 - prog, 3);
+    /* count up the number inside a label such as "RM 7,289.40" or "141", keeping prefix, suffix and decimals */
+    const cuStr = s => {
+      const m = String(s).match(/^(\D*)([\d,]+(?:\.(\d+))?)(.*)$/);
+      if (!m) return s;
+      const dec = m[3] ? m[3].length : 0;
+      const n = parseFloat(m[2].replace(/,/g, '')) * e;
+      return m[1] + n.toLocaleString('en-MY', { minimumFractionDigits: dec, maximumFractionDigits: dec }) + m[4];
+    };
+
+    /* ---------- toast ---------- */
+    const toast = (msg, undo) => {
+      const seq = ((this.state || {}).toastSeq || 0) + 1;
+      set({ toast: { msg, undo: undo || null }, toastSeq: seq });
+      setTimeout(() => { if (((this.state || {}).toastSeq || 0) === seq) set({ toast: null }); }, 4200);
+    };
+    const T = st.toast || null;
+
+    /* ---------- greeting, shift and attendance button (HR-3a) ---------- */
+    const clk = st.clk || 'in';
+    const inAt = st.inAt || '08:54';
+    const outAt = st.outAt || '';
+    const confirming = !!st.cfOut && clk === 'in';
+    const pillBase = 'display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 20px;border-radius:980px;';
+    const CLK = {
+      out: { label: 'Clock in', s: pillBase + 'background:' + accent + ';color:#ffffff;box-shadow:0 6px 16px rgba(0,122,255,0.28);', dot: '#ffffff', note: 'Records the server time for ' + CFG.clkBranch, pulse: false },
+      in: { label: 'Clock out', s: pillBase + 'background:#e9f8ee;color:#1d7a3a;box-shadow:inset 0 0 0 1px rgba(29,122,58,0.18);', dot: '#34c759', note: 'Clocked in at ' + inAt + ' · server time', pulse: true },
+      done: { label: 'Done for today', s: pillBase + 'cursor:default;background:#f5f5f7;color:#6e6e73;', dot: '#86868b', note: 'In ' + inAt + ' · out ' + outAt, pulse: false }
+    }[clk];
+    const press = () => {
+      if (clk === 'out') { set({ clk: 'in', inAt: NOW, cfOut: false }); toast('Clocked in at ' + NOW + ' (server time).'); }
+      else if (clk === 'in') { set({ cfOut: true }); }
+    };
+    const workedMin = clk === 'in' ? (10 * 60 + 42) - (parseInt(inAt, 10) * 60 + parseInt(inAt.slice(3), 10)) : 0;
+    const hm = m => Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+    const onTime = inAt <= '09:00';
+    const shiftPct = 19;
+    const facts = [
+      ['Shift today', '09:00 – 18:00'],
+      ['Where', CFG.roleLine.split(' · ').slice(1).join(' · ')],
+      clk === 'out' ? ['Attendance', 'Not clocked in'] : clk === 'done' ? ['Attendance', 'In ' + inAt + ' · out ' + outAt] : ['Clocked in', inAt + (onTime ? ' · on time' : '')],
+      clk === 'in' ? ['So far today', hm(Math.max(0, workedMin))] : ['Shift ends', '18:00']
+    ];
+
+    /* ---------- next things with tick-and-fold ---------- */
+    const TONES = { ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#c4001a;', mute: 'background:#f5f5f7;color:#3a3a3c;' };
+    const nd = st.nd || {};
+    const NX = CFG.next;
+    const doneN = NX.filter(n => nd[n[0]]).length;
+    const left = NX.length - doneN;
+    const markDone = (id, label) => {
+      const cur = (this.state || {}).nd || {};
+      if (cur[id]) return;
+      const nx = Object.assign({}, cur, { [id]: true });
+      set({ nd: nx });
+      toast('Done: ' + label, () => { const b = Object.assign({}, (this.state || {}).nd || {}); delete b[id]; set({ nd: b }); });
+    };
+    const next = NX.map((n, i) => {
+      const d = !!nd[n[0]];
+      return {
+        tag: n[1], title: n[3], sub: n[4], chip: n[5], btn: n[7], href: n[8], isDone: d, notDone: !d,
+        doneAria: 'Mark done: ' + n[3],
+        done: () => markDone(n[0], n[3]),
+        tagS: 'flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:' + n[2][0] + ';color:' + n[2][1] + ';',
+        chipS: 'flex:none;display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;' + (TONES[n[6]] || TONES.mute) + (n[6] === 'warn' && !d ? 'animation:kphrPulseO 2.4s ease-out infinite;' : ''),
+        btnS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:96px;min-height:36px;padding:0 14px;border-radius:980px;font-size:13px;font-weight:600;white-space:nowrap;background:' + accent + ';color:#ffffff;',
+        chkS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:0;padding:0;cursor:pointer;' + (d ? 'background:#34c759;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #d2d2d7;'),
+        rowS: 'display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#f7f7f9;overflow:hidden;' + (d ? 'animation:kphrFold 520ms cubic-bezier(.22,.8,.24,1) 900ms forwards;' : 'animation:kphrIn 520ms cubic-bezier(.22,.8,.24,1) ' + (300 + i * 70) + 'ms backwards;')
+      };
+    });
+    const RC = 2 * Math.PI * 34;
+    const ringPct = NX.length ? doneN / NX.length : 1;
+
+    /* ---------- side list (coming up / shortcuts) ---------- */
+    const side = CFG.side.map(s => ({ k: s[0], v: s[1], btn: s[2], href: s[3], chip: s[4], hasChip: !!s[4],
+      chipS: 'flex:none;display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;font-variant-numeric:tabular-nums;background:rgba(0,122,255,0.08);color:#0062cc;',
+      dotS: 'flex:none;width:8px;height:8px;border-radius:50%;background:' + s[5] + ';box-shadow:0 0 0 4px ' + s[5] + '1f;' }));
+
+    /* ---------- tiles ---------- */
+    const PULSE = { '#ff9f0a': 'kphrPulseO', '#34c759': 'kphrPulseG', '#007aff': 'kphrPulseB', '#ff3b30': 'kphrPulseR' };
+    const dot = (c, pulse) => 'width:9px;height:9px;border-radius:50%;flex:none;background:' + c + ';' + (pulse && PULSE[c] ? 'animation:' + PULSE[c] + ' 2.4s ease-out infinite;' : 'box-shadow:0 0 0 4px ' + c + '22;');
+    const tileS = (warn, i) => 'display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px;border-radius:14px;color:inherit;background:' + (warn ? '#fffaf0' : '#f7f7f9') + ';' + (warn ? 'box-shadow:inset 0 0 0 1px rgba(255,159,10,0.25);' : '') + 'animation:kphrIn 520ms cubic-bezier(.22,.8,.24,1) ' + (220 + i * 70) + 'ms backwards;';
+    const tiles = CFG.tiles.map((t, i) => ({
+      k: t[0], v: cuStr(t[1]), sub: t[2], href: t[5] || '#', isLink: !!t[5], notLink: !t[5], aria: t[0] + ': ' + t[1] + ', ' + t[2],
+      dotS: dot(t[3], t[4]),
+      subS: 'font-size:12px;font-variant-numeric:tabular-nums;' + (t[6] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: tileS(t[6] === 'warn', i)
+    }));
+
+    /* ---------- my week (approved roster) ---------- */
+    const WK = CFG.week;
+    const week = WK.map((d, i) => ({
+      dow: d[0], dn: d[1], t1: d[3] ? d[2].split('–')[0] : d[2], t2: d[3] ? d[2].split('–')[1] : ' ', aria: (d[4] ? 'Today, ' : '') + d[0] + ' ' + d[1] + ' Nov: ' + d[2],
+      s: 'display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;min-width:0;' + (d[4] ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : d[3] ? 'background:#f7f7f9;color:#1d1d1f;' : 'background:transparent;color:#86868b;') + 'animation:kphrIn 420ms cubic-bezier(.22,.8,.24,1) ' + (360 + i * 45) + 'ms backwards;',
+      barS: 'display:block;width:70%;height:4px;border-radius:980px;background:' + (d[3] ? (d[4] ? accent : '#c7d9f5') : 'transparent') + ';transform-origin:left center;transform:scaleX(' + (d[3] ? (0.2 + 0.8 * e).toFixed(3) : 1) + ');'
+    }));
+    const hours = WK.reduce((a, d) => a + d[3], 0);
+
+    /* ---------- money overview (only where the role has one) ---------- */
+    const OV = CFG.ov;
+    const ov = OV ? OV.cards.map((c, i) => ({ v: cuStr(c[0]), l: c[1], sub: c[2], href: c[3] || '#', isLink: !!c[3], notLink: !c[3], s: tileS(false, i) })) : [];
+    const maxSplit = OV ? Math.max.apply(null, OV.split.map(b => b[1])) : 1;
+    const split = OV ? OV.split.map(b => ({ k: b[0], v: cuStr('RM ' + b[1].toLocaleString('en-MY')), barS: 'height:100%;border-radius:980px;background:' + accent + ';width:' + (b[1] / maxSplit * 100 * e).toFixed(1) + '%;' })) : [];
+
+    return {
+      greet: CFG.greet,
+      dateLine: 'Monday, 23 Nov 2026 · ' + NOW + ' · ' + CFG.roleLine,
+      clk: {
+        label: CLK.label, s: CLK.s, note: CLK.note, disabled: String(clk === 'done'),
+        dotS: 'width:8px;height:8px;border-radius:50%;background:' + CLK.dot + ';' + (CLK.pulse ? 'animation:kphrPulseG 2.4s ease-out infinite;' : ''),
+        press, confirming, cfText: 'Clock out at ' + NOW + '? Your shift ends at 18:00. KPOne keeps both presses; a correction goes to someone else to decide.',
+        cancel: () => set({ cfOut: false }),
+        canReset: clk === 'done', reset: () => set({ clk: 'out', inAt: '', outAt: '', cfOut: false }),
+        confirm: () => { set({ clk: 'done', outAt: NOW, cfOut: false }); toast('Clocked out at ' + NOW + '. Done for today.', () => set({ clk: 'in', outAt: '' })); }
+      },
+      shiftFacts: facts.map((f, i) => ({ k: f[0], v: f[1], vS: 'font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;' + (i === 2 && clk === 'in' && onTime ? 'color:#1d7a3a;' : '') })),
+      shiftPct: String(shiftPct), shiftMid: 'now ' + NOW + ' · ' + hm(18 * 60 - (10 * 60 + 42)) + ' left',
+      shiftBarLabel: 'Shift progress: ' + shiftPct + '% of 09:00 to 18:00',
+      shiftBarS: 'height:100%;border-radius:980px;background:linear-gradient(90deg,#5ac8fa,' + accent + ');width:' + (shiftPct * e).toFixed(1) + '%;',
+      links: CFG.links.map(l => ({ label: l[0], href: l[1] })),
+      ringTitle: CFG.ringTitle,
+      ringLabel: CFG.ringTitle + ': ' + doneN + ' of ' + NX.length + ' ' + CFG.ringNoun,
+      ringStroke: left === 0 ? '#34c759' : 'url(#kphr-rg)',
+      ringDash: (RC * Math.max(ringPct, 0.0001) * (doneN ? 1 : e)).toFixed(1) + ' ' + RC.toFixed(1),
+      ringCount: doneN + '/' + NX.length,
+      ringSub: left === 0 ? CFG.ringAll : left + ' left · next: ' + (NX.find(n => !nd[n[0]]) || [0, 0, 0, ''])[3],
+      sideTitle: CFG.sideTitle, sideNote: CFG.sideNote, hasSideNote: !!CFG.sideNote, side,
+      tilesTitle: CFG.tilesTitle, tilesNote: CFG.tilesNote, hasTilesLink: !!CFG.tilesHref, tilesHref: CFG.tilesHref || '#', tilesLink: CFG.tilesLink, tiles,
+      nxTitle: CFG.nxTitle, nxNote: CFG.nxNote, nxCount: String(left), next,
+      nxEmptyS: left === 0 ? 'margin:0;font-size:13px;color:#6e6e73;text-align:center;padding:18px 0;animation:kphrIn 500ms ease 1400ms backwards;' : 'display:none;',
+      wkHours: hours + ' h planned this week', week,
+      hasOv: !!OV, ovTitle: OV ? OV.title : 'Branch money', ovScope: OV ? OV.scope : 'Not shown for this role', ovHref: OV ? OV.href : '#',
+      ov, split, ovNote: OV ? OV.note : CFG.ovNone,
+      hasToast: !!T, toastMsg: T ? T.msg : '', toastCanUndo: !!(T && T.undo), toastUndo: () => { if (T && T.undo) { T.undo(); set({ toast: null }); } },
+      toastWrapS: T ? 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:980px;background:rgba(29,29,31,0.94);color:#ffffff;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,0.22);animation:kphrToast 320ms cubic-bezier(.22,.8,.24,1);max-width:calc(100vw - 32px);' : 'position:fixed;left:-9999px;'
+    };
+  }
+}
+</script>
+</body>
+</html>

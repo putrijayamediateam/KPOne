@@ -188,8 +188,8 @@ final class BarcodeScanTest extends VisitTestCase
         DB::table('inventory_skus')->where('id', $sku->id)->update(['is_active' => false]);
         $result = app(InventoryCodeLookupService::class)->find($this->staff('ca'), ['code' => '6666666666666']);
         $this->assertSame(['found', false], [$result['status'], $result['sku']['active']]);
-        $supervisor = $this->staff('ca_supervisor');
-        $this->actingAs($supervisor)->post(route('medicines.store'), [
+        $editor = $this->staff('administrator'); // Roles review (30 Nov 2026): the catalogue editor.
+        $this->actingAs($editor)->post(route('medicines.store'), [
             'code' => 'SYN-SCAN-MED', 'display_name' => 'Synthetic scan medicine', 'generic_name' => 'Synthetic scan ingredient', 'category' => 'Synthetic category',
             'order_unit' => 'tablet', 'expected_branch_id' => $this->branch->id,
             'sku' => ['sku_code' => 'SYN-SCAN-MED-SKU', 'barcode' => '6666666666666', 'pack_size' => '1', 'purchase_unit' => 'tablet', 'stock_unit' => 'tablet', 'dispensing_unit' => 'tablet', 'unit_conversion' => '1'],

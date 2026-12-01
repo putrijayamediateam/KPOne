@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Waiting-room TV</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+@keyframes kp-ticker{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.kp-ticker{display:inline-block;white-space:nowrap;animation:kp-ticker 28s linear infinite}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}.kp-ticker{animation:none}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 1000px; overflow: auto; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 28px 24px; box-sizing: border-box">
+
+  <!-- Board controls (designer notes) -->
+  <div style="{{ctrlRow}}">
+    <h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Waiting-room TV</h1>
+    <span style="font-size: 12.5px; color: #6e6e73">1920 × 1080 TV shown at 70% · signed in as the Cheras TV account · no patient data except in the name modes</span><span style="display: inline-block; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #f5f3ff; color: #6d28d9; box-shadow: inset 0 0 0 1px #ddd6fe; white-space: nowrap">Proposal: needs owner approval · on-screen text in Bahasa Melayu</span><span style="font-size: 12px; color: #6e6e73">KPOne's real TV shows English today (PR #62, owner decision); Malay would reverse that.</span>
+    <div style="margin-left: auto; display: inline-flex; background: #e9e9ee; border-radius: 980px; padding: 4px">
+      <sc-for list="{{phaseTabs}}" as="p" hint-placeholder-count="3"><button type="button" aria-pressed="{{p.pressed}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for>
+    </div>
+    <div style="display: inline-flex; background: #e9e9ee; border-radius: 980px; padding: 4px">
+      <sc-for list="{{modeTabs}}" as="m" hint-placeholder-count="3"><button type="button" aria-pressed="{{m.pressed}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button></sc-for>
+    </div>
+  </div>
+
+  <!-- TV frame -->
+  <div style="flex: none; width: 1344px; height: 756px; border-radius: 14px; background: #1d1d1f; padding: 10px; box-sizing: content-box; box-shadow: 0 30px 60px rgba(0,0,0,0.18)">
+    <div style="position: relative; width: 1344px; height: 756px; overflow: hidden; border-radius: 14px">
+      <div lang="ms" style="{{tvRoot}}">
+
+        <header style="{{tvHead}}">
+          <span style="width: 64px; height: 64px; border-radius: 14px; background: #007aff; color: #ffffff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px">KP</span>
+          <span><span style="display: block; font-size: 32px; font-weight: 700; letter-spacing: -0.02em">Klinik Putrijaya</span><span style="{{tvMuted}}">Cheras</span></span>
+          <span style="margin-left: auto; text-align: right"><span style="display: block; font-size: 48px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">10:42</span><span style="{{tvMuted}}">Jumaat, 20 November 2026</span></span>
+          <button type="button" onClick="{{toggleDark}}" aria-pressed="{{darkOn}}" style="{{tvSecBtn}}">{{darkLabel}}</button>
+          <button type="button" onClick="{{toggleFull}}" aria-pressed="{{fullOn}}" style="{{tvPrimBtn}}">{{fullLabel}}</button>
+        </header>
+
+        <div style="flex: 1; min-height: 0; display: flex; gap: 32px; padding: 32px 48px">
+          <div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 32px">
+            <!-- Current call: the one gradient element -->
+            <section style="position: relative; overflow: hidden; border-radius: 40px; padding: 40px 48px; color: #ffffff; background: radial-gradient(120% 140% at 0% 0%, #5ac8fa 0%, #007aff 45%, #0062cc 100%); display: flex; flex-direction: column; gap: 14px">
+              <div aria-hidden="true" style="position: absolute; right: -80px; top: -90px; width: 320px; height: 320px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.25), rgba(255,255,255,0) 70%)"></div>
+              <div style="display: flex; align-items: center; gap: 16px"><span style="font-size: 30px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.92">{{heading}}</span><span style="{{recallStyle}}">Panggilan semula</span></div>
+              <div style="display: flex; align-items: baseline; gap: 28px; flex-wrap: wrap"><span style="{{callStyle}}">{{callText}}</span><span style="{{nameStyle}}">{{callName}}</span></div>
+              <span style="font-size: 44px; font-weight: 600">→ Bilik Konsultasi 2</span>
+            </section>
+
+            <!-- Poster -->
+            <section style="flex: 1; min-height: 0; border-radius: 40px; background: #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,0.05); display: flex; overflow: hidden">
+              <div style="{{tvPoster}}">
+                <span style="font-size: 20px; font-weight: 600; color: #c00013; letter-spacing: 0.04em">POSTER 2 DARIPADA 4</span>
+                <span style="font-size: 52px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1">Musim selesema:<br>dapatkan vaksin di kaunter</span>
+                <span style="font-size: 22px; color: #6e6e73">Contoh poster · dimuat naik oleh cawangan</span>
+              </div>
+              <div style="flex: 0 0 520px; background: #007aff; color: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px">
+                <span aria-hidden="true" style="width: 96px; height: 96px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 40px">▶</span>
+                <span style="font-size: 20px; opacity: 0.8">Video klinik · tanpa bunyi, berulang</span>
+              </div>
+            </section>
+          </div>
+
+          <!-- Recent calls -->
+          <aside style="{{tvAside}}">
+            <h2 style="margin: 0 12px 10px; font-size: 30px; font-weight: 600">Panggilan terdahulu</h2>
+            <div style="display: flex; gap: 16px; padding: 0 16px 8px; font-size: 18px; font-weight: 600; color: #86868b; letter-spacing: 0.04em">
+              <span style="flex: 1">{{colLabel}}</span><span style="flex: 0 0 230px">BILIK</span><span style="flex: 0 0 90px; text-align: right">MASA</span>
+            </div>
+            <sc-for list="{{recent}}" as="r" hint-placeholder-count="7">
+              <div style="{{tvRow}}">
+                <span style="flex: 1; min-width: 0; font-size: 38px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.label}}</span>
+                <span style="flex: 0 0 230px; font-size: 22px; opacity: 0.8">{{r.room}}</span>
+                <span style="flex: 0 0 90px; text-align: right; font-size: 22px; color: #6e6e73; font-variant-numeric: tabular-nums">{{r.time}}</span>
+              </div>
+            </sc-for>
+          </aside>
+        </div>
+
+        <footer style="flex: none; overflow: hidden; background: #007aff; color: #ffffff; padding: 18px 0">
+          <span class="kp-ticker" style="font-size: 30px; font-weight: 600">Dibuka setiap hari, 8 pagi hingga 10 malam · Sila sediakan kad pengenalan di kaunter · Pelitup muka disediakan di pintu masuk · Dibuka setiap hari, 8 pagi hingga 10 malam · Sila sediakan kad pengenalan di kaunter · Pelitup muka disediakan di pintu masuk · </span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <div style="{{notesRow}}">
+    <span style="background: #ffffff; border-radius: 980px; padding: 6px 12px; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)">"Panggilan terakhir" (Last called) after 15 minutes, timed from server time</span>
+    <span style="background: #ffffff; border-radius: 980px; padding: 6px 12px; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)">Chime, then the spoken call in Malay or English</span>
+    <span style="background: #ffffff; border-radius: 980px; padding: 6px 12px; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)">One row per patient, service and room</span>
+    <span style="background: #fff4dc; color: #8a5a00; border-radius: 980px; padding: 6px 12px">Name modes need the privacy review before go-live</span>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{formOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 85; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="dialog" aria-modal="true" aria-label="{{formTitle}}" style="width: 480px; max-width: 100%; max-height: calc(100vh - 48px); overflow: auto; background: #ffffff; border-radius: 14px; padding: 22px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 12px"><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{formTitle}}</h2><sc-if value="{{formProposal}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #f5f3ff; color: #6d28d9; box-shadow: inset 0 0 0 1px #ddd6fe">Proposal: needs owner approval</span></sc-if></div><sc-for list="{{formFields}}" as="ff" hint-placeholder-count="3"><label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{ff.k}}</span><span style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px #e6e6ea">{{ff.v}}</span></label></sc-for><span style="font-size: 12px; color: #86868b">{{formNote}}</span><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{formNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Cancel</button><button type="button" onClick="{{formYes}}" style="border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{formLabel}}</button></div></div></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpForm(title, fields, label, fn, note, proposal) { this.setState({ kpForm: { title, fields, label, fn, note: note || 'Demo form: values are fictional and prefilled.', proposal: !!proposal } }); }
+  kpFormUi() {
+    const fm = (this.state || {}).kpForm;
+    return {
+      formOn: !!fm, formTitle: fm ? fm.title : '', formLabel: fm ? fm.label : '', formNote: fm ? fm.note : '', formProposal: !!(fm && fm.proposal),
+      formFields: fm ? fm.fields.map(([k, v]) => ({ k, v })) : [],
+      formNo: () => this.setState({ kpForm: null }),
+      formYes: () => { const f = fm && fm.fn; this.setState({ kpForm: null }); if (f) f(); }
+    };
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const phase = st.phase || 'now';
+    const mode = st.mode || 'number';
+    const seg = on => 'border:0;border-radius:980px;padding:8px 14px;min-height:36px;font:inherit;font-size:13px;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;');
+    const phaseTabs = [['now', 'Now calling'], ['recall', 'Recall'], ['last', 'Last called']].map(([k, label]) => ({ label, pressed: String(phase === k), pick: () => this.setState({ phase: k }), style: seg(phase === k) }));
+    const modeTabs = [['number', 'Number'], ['short', 'Short name'], ['full', 'Full name']].map(([k, label]) => ({ label, pressed: String(mode === k), pick: () => this.setState({ mode: k }), style: seg(mode === k) }));
+    const rows = [['A-015', 'Rajesh Kumar', 'Rajesh a/l Kumar', 'Bilik Rawatan', '10:36'], ['B-004', 'Wong Kah', 'Wong Kah Yan', 'Farmasi', '10:33'], ['A-010', 'Kavitha Raman', 'Kavitha d/o Raman', 'Farmasi', '10:30'], ['A-011', 'Mohd Faizal', 'Mohd Faizal bin Hassan', 'Bilik Konsultasi 1', '10:21'], ['A-015', 'Rajesh Kumar', 'Rajesh a/l Kumar', 'Bilik Konsultasi 1', '10:15'], ['A-010', 'Kavitha Raman', 'Kavitha d/o Raman', 'Bilik Konsultasi 2', '10:05']];
+    const dark = !!st.dark, full = !!st.full;
+    const C = dark ? { bg: '#1d1d1f', fg: '#f5f5f7', card: '#1d1d22', row: '#26262c', muted: '#a1a1aa', poster: '#3a1626', sec: '#2c2c33' } : { bg: '#fbf7f9', fg: '#1d1d1f', card: '#ffffff', row: '#f8f8fa', muted: '#6e6e73', poster: '#f5f5f7', sec: '#e9e9ee' };
+    const label = r => mode === 'number' ? r[0] : mode === 'short' ? r[0] + ' · ' + r[1] : r[2];
+    return { ...this.kpUi(), ...this.kpFormUi(),
+      accent, phaseTabs, modeTabs,
+      heading: phase === 'last' ? 'Panggilan terakhir' : 'Sedang dipanggil',
+      tvRoot: 'position:absolute;left:0;top:0;width:1920px;height:1080px;transform:scale(0.7);transform-origin:0 0;display:flex;flex-direction:column;background:' + C.bg + ';color:' + C.fg + ';',
+      tvHead: 'flex:none;display:flex;align-items:center;gap:24px;padding:28px 48px;background:' + C.card + ';box-shadow:0 1px 0 rgba(0,0,0,0.06);',
+      tvMuted: 'font-size:22px;color:' + C.muted + ';',
+      tvPoster: 'flex:1;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:40px 48px;background:' + C.poster + ';color:' + C.fg + ';',
+      tvAside: 'flex:0 0 620px;min-width:0;border-radius:40px;padding:32px 28px;box-shadow:0 0 0 1px rgba(0,0,0,0.05);display:flex;flex-direction:column;gap:6px;background:' + C.card + ';',
+      tvRow: 'display:flex;align-items:center;gap:16px;padding:0 16px;min-height:76px;border-radius:14px;background:' + C.row + ';',
+      tvSecBtn: 'border:0;border-radius:980px;padding:0 22px;min-height:52px;font:inherit;font-size:18px;font-weight:600;cursor:pointer;background:' + C.sec + ';color:' + C.fg + ';',
+      tvPrimBtn: 'border:0;border-radius:980px;padding:0 22px;min-height:52px;font:inherit;font-size:18px;font-weight:600;cursor:pointer;background:' + (dark ? '#ffffff' : '#1d1d1f') + ';color:' + (dark ? '#1d1d1f' : '#ffffff') + ';',
+      darkOn: String(dark), darkLabel: dark ? 'Mod cerah' : 'Mod gelap', toggleDark: () => this.setState({ dark: !dark }),
+      fullOn: String(full), fullLabel: full ? 'Keluar skrin penuh' : 'Skrin penuh', toggleFull: () => this.setState({ full: !full }),
+      ctrlRow: full ? 'display:none;' : 'width:1344px;max-width:100%;display:flex;align-items:center;gap:12px;flex-wrap:wrap;',
+      notesRow: full ? 'display:none;' : 'width:1344px;max-width:100%;display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:#6e6e73;',
+      recallStyle: phase === 'recall' ? 'font-size:20px;font-weight:600;background:rgba(255,255,255,0.22);border-radius:980px;padding:4px 16px;' : 'display:none;',
+      callText: mode === 'full' ? 'Ahmad Ismail' : 'A-012',
+      callStyle: "font-weight:700;letter-spacing:-0.04em;line-height:1;font-size:" + (mode === "full" ? "104px" : "168px") + ";",
+      callName: mode === 'short' ? '· Ahmad Ismail' : '',
+      nameStyle: mode === 'short' ? 'font-size:72px;font-weight:600;letter-spacing:-0.02em;' : 'display:none;',
+      colLabel: mode === 'full' ? 'NAMA' : 'NOMBOR',
+      recent: rows.map(r => ({ label: label(r), room: r[3], time: r[4] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

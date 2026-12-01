@@ -64,16 +64,19 @@ class KPOneInventoryWalkSeeder extends KPOneDemoSetupSeeder
             ?? throw new LogicException('Run KPOneDemoSetupSeeder first: the CHERAS demo dispensary is missing.');
         $this->requireUser(self::SECOND_SUPERVISOR_EMAIL);
 
-        // CA Supervisor: the store, the controlled medicine and its stock, and the second Paracetamol batch.
+        // Director (roles review, owner 30 Nov 2026): the controlled medicine in the catalogue and its controlled flag.
+        $director = $this->actAs('demo.director@kpone.test');
+        $controlledSku = $this->ensureMedicine($director, $branch, self::CONTROLLED);
+        $this->ensureControlled($director, $organisation);
+
+        // CA Supervisor: the store, the controlled medicine's stock, and the second Paracetamol batch.
         $supervisor = $this->actAs('demo.ca_supervisor@kpone.test');
         $store = $this->ensureStore($supervisor, $branch);
-        $controlledSku = $this->ensureMedicine($supervisor, $branch, self::CONTROLLED);
         $this->ensureUnitVerified($supervisor, $branch, $controlledSku);
         $openings = [
             $this->ensureOpening($supervisor, $branch, $dispensary, $controlledSku, 'DEMO-C001', 20, self::CONTROLLED_QUANTITY),
             $this->ensureOpening($supervisor, $branch, $store, $this->sku($organisation, 'DEMO-PARA500'), self::SECOND_BATCH, 8, self::SECOND_BATCH_QUANTITY),
         ];
-        $this->ensureControlled($supervisor, $organisation);
 
         // A second CA Supervisor signs off both openings (STK-1: never the recorder).
         $verifier = $this->actAs(self::SECOND_SUPERVISOR_EMAIL);
@@ -85,15 +88,15 @@ class KPOneInventoryWalkSeeder extends KPOneDemoSetupSeeder
         $finance = $this->actAs('demo.finance_officer@kpone.test');
         $suppliers = array_map(fn (string $name): InventorySupplier => $this->ensureSupplier($finance, $branch, $name), self::SUPPLIERS);
 
-        // CA Supervisor raises and submits the order; the Finance Officer approves it (STK-19: never the raiser).
-        $supervisor = $this->actAs('demo.ca_supervisor@kpone.test');
-        $order = $this->ensureOrder($supervisor, $branch, $organisation, $suppliers[0], $store);
+        // The Finance Officer raises and submits the order (no longer the CA Supervisor, roles review 30 Nov 2026); the
+        // Director approves it (STK-19: never the raiser).
+        $order = $this->ensureOrder($finance, $branch, $organisation, $suppliers[0], $store);
         if ($order->status === PurchaseOrder::STATUS_DRAFT) {
-            $order = app(ProcurementService::class)->submit($supervisor, $order, ['expected_branch_id' => $branch->id, 'lock_version' => $order->lock_version]);
+            $order = app(ProcurementService::class)->submit($finance, $order, ['expected_branch_id' => $branch->id, 'lock_version' => $order->lock_version]);
         }
         if ($order->status === PurchaseOrder::STATUS_SUBMITTED) {
-            $finance = $this->actAs('demo.finance_officer@kpone.test');
-            app(ProcurementService::class)->approve($finance, $order, ['expected_branch_id' => $branch->id, 'lock_version' => $order->lock_version]);
+            $director = $this->actAs('demo.director@kpone.test');
+            app(ProcurementService::class)->approve($director, $order, ['expected_branch_id' => $branch->id, 'lock_version' => $order->lock_version]);
         }
         $this->actAs();
     }

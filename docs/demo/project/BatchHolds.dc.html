@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Batch safety holds</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:340px !important}
+  .kp-work.kp-3>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-hide-narrow{display:none !important}
+}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+button:focus-visible,a:focus-visible{outline:2px solid #0a56d1;outline-offset:2px}
+body{margin:0;background:#f4f4f6}
+a{color:inherit;text-decoration:none}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f4f4f6; color: #111114; font-family: Geist, Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f4f4f6"><dc-import name="Sidebar" page="BatchHolds.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Siti" user-role="CA Supervisor" user-ini="SI" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; flex-wrap: wrap; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(17,17,20,0.05)">
+      <a href="Stock.dc.html" style="font-size: 13px; color: #6b6b73; min-height: 32px; display: inline-flex; align-items: center">Inventory</a><span aria-hidden="true" style="color: #c4c4cc">/</span><div style="font-size: 13px; font-weight: 600">Batch safety holds</div>
+      <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #1d7a3a; background: #e9f8ee; border: 1px solid #c9ecd5; border-radius: 999px; padding: 3px 10px">Built · real page on main</span>
+      <span role="group" aria-label="Demo: switch person" style="display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; font-size: 12px; color: #6b6b73">Demo, act as:<sc-for list="{{people}}" as="pp" hint-placeholder-count="2"><button type="button" aria-pressed="{{pp.sel}}" onClick="{{pp.go}}" style="{{pp.style}}">{{pp.label}}</button></sc-for></span>
+      <button type="button" data-primary="1" onClick="{{primaryClick}}" style="margin-left: auto; border: 0; background: #111114; color: #ffffff; border-radius: 999px; padding: 0 20px; min-height: 40px; font: inherit; font-weight: 600; cursor: pointer">{{primaryLabel}}</button>
+    </header>
+
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; {{cardS}} padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+        <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 4px; flex-wrap: wrap"><h1 style="margin: 0; font-size: 17px; font-weight: 600">Batch safety holds</h1><span style="font-size: 12.5px; color: #8a8a93">Cheras · 25 per page</span>
+          <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{filters}}" as="f" hint-placeholder-count="2"><button type="button" aria-pressed="{{f.sel}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}}</button></sc-for></span></div>
+        <p style="margin: 0 6px 10px; font-size: 12.5px; color: #6b6b73">Held stock cannot be allocated or dispensed. Placing or releasing a hold changes no quantity and creates no movement. A different authorised person must release the hold.</p>
+        <div style="display: flex; gap: 8px; margin: 0 6px 10px; flex-wrap: wrap"><input type="search" aria-label="Search SKU or batch" placeholder="Search SKU or batch" style="flex: 1 1 240px; min-height: 44px; border: 0; border-radius: 14px; padding: 0 14px; background: #f4f4f6"><button type="button" onClick="{{search}}" style="{{b2}}">Search</button></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="9">
+          <div style="{{r.row}}">
+            <button type="button" onClick="{{r.select}}" aria-pressed="{{r.sel}}" style="flex: 1 1 260px; min-width: 0; min-height: 44px; border: 0; background: transparent; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 0"><span style="display: block; font-weight: 500">{{r.item}} · batch {{r.batch}}</span><span style="font-size: 12px; color: #8a8a93">Expiry: {{r.exp}} · Status: {{r.status}} · {{r.loc}}</span></button>
+            <span style="{{r.holdS}}">{{r.hold}}</span>
+            <sc-if value="{{r.canPlace}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{r.place}}" style="{{b2}}">Place safety hold</button></sc-if>
+            <sc-if value="{{r.canRelease}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.release}}" style="{{b2}}">Release hold</button></sc-if>
+            <sc-if value="{{r.blocked}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{r.why}}" aria-disabled="true" style="{{b2off}}">Release hold</button></sc-if>
+          </div>
+        </sc-for>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; margin: 10px 6px 0"><button type="button" onClick="{{prev}}" style="{{b2}}">Previous</button><span style="align-self: center; font-size: 12.5px; color: #6b6b73">Page 1 of 1</span><button type="button" onClick="{{next}}" style="{{b2}}">Next</button></div>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 310px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Selected batch</h2>
+          <span style="font-weight: 500">{{selTitle}}</span>
+          <span style="{{selHoldS}}">{{selHold}}</span>
+          <span style="font-size: 12.5px; color: #4a4a52">{{selHistory}}</span>
+          <span style="font-size: 12px; color: #8a8a93">Press the button at the top to act on the selected batch.</span>
+        </section>
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Who can do what</h2>
+          <span style="font-size: 12.5px; color: #4a4a52">Place: CA Supervisor, Finance Manager or Director. Release: Finance Manager or Director, never the person who placed the hold.</span>
+          <span style="font-size: 12px; color: #8a8a93">No disposal, patient tracing or notifications. A recall across every branch is a different page.</span>
+          <a href="Recalls.dc.html" style="{{b2}}">Recalls (every branch)</a>
+          <a href="WriteOff.dc.html" style="{{b2}}">Write off stock</a>
+        </section>
+      </aside>
+    </div>
+
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 16px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(17,17,20,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span><sc-if value="{{toastNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="flex: none; color: #ffc7da; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">Next: {{toastLabel}} →</a></sc-if></div></sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 60; background: rgba(17,17,20,0.34); display: flex; align-items: center; justify-content: center; padding: 16px">
+    <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" style="width: 440px; max-width: 100%; background: #ffffff; border-radius: 24px; padding: 22px; box-shadow: 0 24px 60px rgba(17,17,20,0.3); display: flex; flex-direction: column; gap: 12px">
+      <h2 id="kp-cf-title" style="margin: 0; font-size: 17px; font-weight: 600">{{cfTitle}}</h2>
+      <p style="margin: 0; color: #4a4a52">{{cfBody}}</p>
+      <sc-if value="{{cfHasReasons}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600; color: #6b6b73">Reason (required)</span><sc-for list="{{cfReasons}}" as="cr" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{cr.checked}}" onClick="{{cr.pick}}" style="{{cr.style}}"><span aria-hidden="true" style="{{cr.dot}}"></span>{{cr.label}}</button></sc-for><sc-if value="{{cfNeed}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #c2185b">Pick a reason to continue.</span></sc-if></div></sc-if>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{cfCancel}}" style="{{b2}}">Cancel</button><button type="button" onClick="{{cfOk}}" style="{{cfOkStyle}}">{{cfOkLabel}}</button></div>
+    </div></div></sc-if>
+  <div style="display: none" aria-hidden="true"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#c2185b","options":["#c2185b","#111114","#0a66d8"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#c2185b';
+    const S = this.state || {};
+    const card = 'background:#ffffff;border-radius:26px;box-shadow:0 1px 2px rgba(17,17,26,0.05),0 0 0 1px rgba(17,17,26,0.04);';
+    const TONE = { w: ['#fff4dc', '#8a5a00'], d: ['#fde7ef', '#c2185b'], ok: ['#e9f8ee', '#1d7a3a'], i: ['#e8f0fe', '#1a4fa8'], n: ['#f4f4f6', '#6b6b73'], q: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const b2 = 'border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:999px;padding:0 16px;min-height:40px;background:#f1f1f4;color:#111114;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;';
+    const b2off = b2 + 'opacity:0.45;cursor:not-allowed;';
+    const tab = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:999px;padding:0 14px;min-height:38px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#111114;font-weight:600;box-shadow:inset 0 0 0 1.5px #111114;' : 'background:#f4f4f6;color:#3a3a40;');
+    const rowS = sel => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;background:' + (sel ? '#f4f4f6;box-shadow:inset 3px 0 0 ' + accent + ',0 0 0 1px rgba(17,17,26,0.06);' : 'transparent;');
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#111114;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c4c4cc;color:transparent;');
+    const tickBtn = 'flex:none;border:0;background:transparent;padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    const toast = (msg, next, label) => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg: 'Done (demo): ' + msg, next: next || null, label: label || '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+      if (next) setTimeout(() => { try { const a = document.querySelector('a[data-auto-next="' + next + '"]'); if (a) a.click(); } catch (e) {} }, 1200);
+    };
+    const info = msg => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg, next: null, label: '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+    };
+    const confirmIt = o => this.setState({ cf: o, cfPick: null, cfTried: false });
+    const cf = S.cf || null;
+    const cfReasonList = cf && cf.reasons ? cf.reasons : [];
+    const COMMON = {
+      accent, b2,
+      toastOn: !!S.toast, toastMsg: S.toast ? S.toast.msg : '', toastNext: !!(S.toast && S.toast.next), toastHref: (S.toast && S.toast.next) || 'Stock.dc.html', toastLabel: (S.toast && S.toast.label) || '',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfOkLabel: cf ? cf.ok : '',
+      cfHasReasons: cfReasonList.length > 0, cfNeed: !!(S.cfTried && !S.cfPick),
+      cfReasons: cfReasonList.map(r => ({ label: r, checked: String(S.cfPick === r), pick: () => this.setState({ cfPick: r }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;' + (S.cfPick === r ? 'background:#f4f4f6;box-shadow:inset 0 0 0 1.5px #111114;font-weight:600;' : 'background:#fafafb;'), dot: 'flex:none;width:14px;height:14px;border-radius:50%;' + (S.cfPick === r ? 'background:#111114;box-shadow:inset 0 0 0 3px #ffffff,0 0 0 1.5px #111114;' : 'box-shadow:inset 0 0 0 1.5px #b4b4bc;') })),
+      cfCancel: () => this.setState({ cf: null, cfPick: null, cfTried: false }),
+      cfOk: () => { if (!cf) return; if (cfReasonList.length && !S.cfPick) { this.setState({ cfTried: true }); return; } const pick = S.cfPick; this.setState({ cf: null, cfPick: null, cfTried: false }); cf.run(pick); },
+      cfOkStyle: 'border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:999px;padding:0 18px;min-height:40px;color:#ffffff;background:' + (cf && cf.danger ? '#b3123f' : '#111114') + ';'
+    };
+
+    const me = S.me || 'Siti';
+    const canReleaseRole = me !== 'Siti';
+    const flt = S.flt || 'all';
+    const B = [
+      ['b1', 'Amoxicillin 250 mg capsule', 'AM-2207', '03/2027', 'Available', 'Dispensary', null, null],
+      ['b2', 'Normal saline 500 ml', 'NS-1102', '02/2027', 'Available', 'Treatment room', 'suspected quality issue', 'Siti'],
+      ['b3', 'Cetirizine 10 mg tablet', 'CE-0931', '01/2027', 'Available', 'Dispensary', 'damaged', 'Mei Lin'],
+      ['b4', 'Paracetamol 500 mg tablet', 'PC-0412', '12/2026', 'Available', 'Dispensary', null, null],
+      ['b5', 'Omeprazole 20 mg capsule', 'OM-3301', '04/2027', 'Available', 'Store room', null, null],
+      ['b6', 'Metformin 500 mg tablet', 'MF-5120', '09/2027', 'Available', 'Dispensary', null, null],
+      ['b7', 'Salbutamol inhaler 100 mcg', 'SB-0310', '06/2027', 'Available', 'Dispensary', 'recall', 'Siti'],
+      ['b8', 'Loratadine 10 mg tablet', 'LO-1180', '08/2027', 'Available', 'Dispensary', null, null],
+      ['b9', 'Ibuprofen 400 mg tablet', 'IB-4410', '10/2027', 'Available', 'Store room', null, null]
+    ];
+    const changes = S.changes || {};
+    const all = B.map(b => changes[b[0]] !== undefined ? b.slice(0, 6).concat(changes[b[0]]) : b);
+    const shown = all.filter(b => flt === 'all' || !!b[6]);
+    const selK = S.sel || 'b1';
+    const sel = all.find(b => b[0] === selK) || all[0];
+    const placeIt = b => confirmIt({ title: 'Place safety hold', body: b[1] + ' · batch ' + b[2] + ' at Cheras. No stock quantity will change.', ok: 'Place hold', reasons: ['Suspected quality issue', 'Recall', 'Damaged', 'Other safety'], run: pick => { this.setState({ changes: Object.assign({}, changes, { [b[0]]: [pick.toLowerCase(), me] }), sel: b[0] }); toast('safety hold placed on batch ' + b[2] + ' (' + pick + '). It cannot be dispensed until another person releases it.'); } });
+    const releaseIt = b => confirmIt({ title: 'Release hold', body: b[1] + ' · batch ' + b[2] + '. No stock quantity will change.', ok: 'Release hold', reasons: ['Cleared by supplier', 'Inspection passed', 'Other approved'], run: pick => { this.setState({ changes: Object.assign({}, changes, { [b[0]]: [null, null] }), sel: b[0] }); toast('hold on batch ' + b[2] + ' released by ' + me + ' (' + pick + ').'); } });
+    const whyNot = b => () => info(!canReleaseRole ? 'A CA Supervisor cannot release holds. A Finance Manager or Director who did not place it must release it.' : 'You placed this hold, so a different authorised person must release it.');
+    const rows = shown.map(b => {
+      const held = !!b[6]; const mine = b[7] === me;
+      return { item: b[1], batch: b[2], exp: b[3], status: b[4], loc: b[5], hold: held ? 'Held: ' + b[6] + ' · by ' + b[7] : 'No active branch hold', holdS: chip(held ? 'w' : 'n'),
+        canPlace: !held, canRelease: held && canReleaseRole && !mine, blocked: held && (!canReleaseRole || mine),
+        place: () => placeIt(b), release: () => releaseIt(b), why: whyNot(b), sel: String(b[0] === sel[0]), select: () => this.setState({ sel: b[0] }),
+        row: 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:4px 10px;min-height:52px;border-radius:14px;' + (b[0] === sel[0] ? 'background:#f4f4f6;box-shadow:inset 3px 0 0 ' + accent + ',0 0 0 1px rgba(17,17,26,0.06);' : 'border-bottom:1px solid #f4f4f6;') };
+    });
+    const selHeld = !!sel[6];
+    const primary = !selHeld ? ['Place safety hold', () => placeIt(sel)] : ['Release hold', () => (canReleaseRole && sel[7] !== me ? releaseIt(sel) : whyNot(sel)())];
+    return {
+      ...COMMON,
+      primaryLabel: primary[0], primaryClick: primary[1],
+      cardS: card, b2off, rows,
+      people: [['Siti', 'Siti (CA Supervisor)'], ['Mei Lin', 'Mei Lin (Finance Manager)']].map(([k, label]) => ({ label, sel: String(me === k), go: () => this.setState({ me: k }), style: tab(me === k) + 'min-height:32px;font-size:12px;' })),
+      filters: [['all', 'All batches · ' + all.length], ['held', 'Held · ' + all.filter(b => b[6]).length]].map(([k, label]) => ({ label, sel: String(flt === k), go: () => this.setState({ flt: k }), style: tab(flt === k) })),
+      search: () => info('Search applied (demo). Search includes batches beyond this page.'),
+      prev: () => info('Already on the first page.'), next: () => info('Already on the last page.'),
+      selTitle: sel[1] + ' · batch ' + sel[2], selHold: selHeld ? 'Held: ' + sel[6] : 'No active branch hold', selHoldS: chip(selHeld ? 'w' : 'n'),
+      selHistory: selHeld ? 'Placed by ' + sel[7] + '. ' + (sel[7] === me ? 'You placed it, so someone else releases it.' : canReleaseRole ? 'You may release it.' : 'A Finance Manager or Director releases it.') : 'Expiry ' + sel[3] + ' · ' + sel[5] + '. Dispensing uses this batch normally.'
+    };
+
+  }
+}
+</script>
+</body>
+</html>

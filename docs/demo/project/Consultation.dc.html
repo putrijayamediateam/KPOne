@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Consultation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important;flex:1 1 100% !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid,.kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-head{flex-wrap:wrap}
+}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.kp-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 28px;background:rgba(244,244,246,0.78);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid rgba(0,0,0,0.05)}
+.crumb{font-size:13px;color:#6e6e73}.crumb-b{font-size:13px;font-weight:600}.sep{color:#c7c7cc}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.015em}
+.h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em}
+.muted{font-size:12.5px;color:#6e6e73}
+.lbl{font-size:12px;font-weight:600;color:#86868b;letter-spacing:0.03em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-w{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#ffffff;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,0.06),0 0 0 1px rgba(0,0,0,0.06)}
+.btn-p{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#007aff;color:#ffffff;border-radius:980px;padding:0 20px;min-height:48px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-d{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#d70015;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:focus-visible,.btn-w:focus-visible,.btn-p:focus-visible,.btn-d:focus-visible,.rowbtn:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+.tag-p{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;line-height:1.4}
+.tag-b{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#eef4ff;color:#1a4fa0;border:1px solid #c9dafc;white-space:nowrap;line-height:1.4}
+.tag-ok{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#e9f8ee;color:#1d7a3a;border:1px solid #bfe8cc;white-space:nowrap;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.rowbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:12px;width:100%}
+.prop{border:1px dashed #ddd6fe;background:#fcfbff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.inp{box-sizing:border-box;border:0;background:#f5f5f7;border-radius:14px;min-height:44px;padding:0 14px;font:inherit;color:#1d1d1f;width:100%}
+.inp:focus{outline:2px solid #1d1d1f}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #f2f2f5;font-size:13.5px}
+.kp-toast{position:fixed;left:50%;bottom:28px;z-index:60;display:flex;align-items:center;gap:14px;background:#1d1d1f;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.28);max-width:min(560px,90vw)}
+.kp-toast a{color:#8ec5ff;font-weight:600;white-space:nowrap;text-decoration:underline}
+@keyframes kpfadeA{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes kpfadeB{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+.kp-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:20px}
+.kp-dialog{background:#ffffff;border-radius:14px;padding:22px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,0.3)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation-duration:0.01s !important}}
+.kp-left>*,.kp-right>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="Consultation.dc.html" active="consult" accent="{{accent}}" branch="Cheras" user-name="Dr. Farah N." user-role="Doctor" user-ini="FN" duty="08:00" start-collapsed="{{true}}" hint-size="100px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header data-kp-frame="record" style="flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 28px 12px; background: #f5f5f7; border-bottom: 1px solid rgba(0,0,0,0.06)">
+      <a href="MyQueue.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 28px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">‹ My queue</a>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Consultation</div>
+        <span style="font-size: 13px; color: #6e6e73">A-012 · Room 2</span><span class="chip" style="background: #e8f0fe; color: #1a4fa0">Serving · 9 min</span>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+          <div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap">
+        <button type="button" class="btn-w" onClick="{{hold}}">Hold</button>
+        <button type="button" class="btn-w" onClick="{{recall}}">Call again</button>
+        <button type="button" class="btn-p" onClick="{{complete}}" style="min-height: 44px">Complete consultation</button>
+      </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" aria-labelledby="h-pt" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <div style="position: relative; overflow: hidden; border-radius: 14px; padding: 20px; color: #ffffff; background: radial-gradient(120% 140% at 0% 0%, #5ac8fa 0%, #007aff 40%, #0062cc 100%)">
+          <div style="display: flex; align-items: center; gap: 12px">
+            <div style="width: 50px; height: 50px; border-radius: 14px; background: rgba(255,255,255,0.22); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px">AI</div>
+            <div><h1 id="h-pt" style="margin: 0; font-size: 20px; font-weight: 600">Ahmad Ismail</h1><div style="font-size: 13px; opacity: 0.88">KP-000123 · 34 y · Male · 74 kg</div></div>
+          </div>
+          <div style="display: flex; gap: 6px; margin-top: 12px; flex-wrap: wrap; font-size: 12px; font-weight: 600">
+            <span style="background: rgba(255,255,255,0.2); border-radius: 980px; padding: 3px 10px">Self-pay</span>
+            <span style="background: #ffffff; color: #1d7a3a; border-radius: 980px; padding: 3px 10px">● Green zone</span>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; background: #f5f5f7; border-radius: 12px; padding: 10px 14px; font-size: 13px; font-weight: 600">No known allergies · profile reviewed 10:03</div>
+        <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: center"><span class="lbl">VITALS</span><span class="muted">{{vitSource}}</span></div>
+          <p style="margin: 0; font-size: 12.5px; color: #6e6e73">From triage, last taken by Aina R. at 09:52. A reading you change shows (edited) until you save.</p>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+            <sc-for list="{{vitals}}" as="v" hint-placeholder-count="4"><label style="background: #f7f7f9; border-radius: 14px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span class="muted">{{v.k}} <span style="{{v.editS}}">(edited)</span></span><span style="display: flex; align-items: baseline; gap: 4px"><input value="{{v.v}}" onChange="{{v.set}}" aria-label="{{v.k}}" inputmode="decimal" style="width: 100%; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 17px; font-weight: 600; color: #1d1d1f; padding: 0; min-height: 28px"><span class="muted">{{v.u}}</span></span></label></sc-for>
+          </div>
+          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{saveVitals}}" style="{{saveVitS}}">{{saveVitLabel}}</button><span class="muted">The doctor can take or correct vitals here; the triage reading stays in the history.</span></div>
+          <p style="margin: 0; font-size: 12px; color: #6e6e73">Check: none. A reading at or past the clinic's red limit is still filled but marked "Check" (is it a typo in the note?). Triage guideline v1, signed by Dr Fatin Adilah.</p>
+        </div>
+        <div class="prop">
+          <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>BP trend</b><span class="tag-p">Proposal: needs owner approval</span></span>
+          <div role="img" aria-label="Systolic blood pressure at the last five visits: 118, 122, 126, 121, 124" style="display: flex; align-items: flex-end; gap: 8px; height: 70px">
+            <sc-for list="{{bp}}" as="b" hint-placeholder-count="5"><span style="display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1"><span style="font-size: 11px; color: #6e6e73">{{b.v}}</span><span style="{{b.bar}}"></span><span style="font-size: 11px; color: #86868b">{{b.d}}</span></span></sc-for>
+          </div>
+        </div>
+        <div class="prop">
+          <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>Family</b><span class="tag-p">Proposal: needs owner approval</span></span>
+          <span style="font-size: 13px">Daughter <b>Nur Aisyah binti Razak</b> (A-013) is waiting for you today. Father: hypertension. Mother: diabetes.</span>
+          <a href="Patient.dc.html" class="btn" style="background: #ffffff">Family record</a>
+        </div>
+        <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 6px">
+          <span class="lbl">PAST VISITS</span>
+          <div class="kv"><span>12 Oct</span><span>URTI · Dr. Amir</span></div>
+          <div class="kv"><span>3 Jul</span><span>Gastritis · Dr. Farah N.</span></div>
+          <a href="PreviousConsultation.dc.html" class="btn">Previous consultations</a>
+          <a href="Billing.dc.html" class="btn">Invoices and visit history</a>
+        </div>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" aria-labelledby="h-note" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; justify-content: space-between"><h2 id="h-note" class="h2">Clinical note</h2><span class="muted">{{savedNote}}</span></div>
+          <label for="note" style="position: absolute; left: -9999px">Clinical note</label>
+          <textarea id="note" rows="4" style="border: 0; background: #f7f7f9; border-radius: 12px; padding: 12px 14px; font: inherit; color: #1d1d1f; resize: vertical; line-height: 1.55" value="{{note}}" onChange="{{noteChange}}"></textarea>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span class="lbl">DIAGNOSIS TEMPLATES</span><span class="tag-p">Proposal: needs owner approval</span><span class="muted">One tap fills a draft note and suggests medicines. Today a preset is a name only (built).</span></span>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{templates}}" as="t" hint-placeholder-count="4"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+            <span style="font-size: 13px">Diagnosis: <b>{{dxName}}</b></span>
+          </div>
+        </section>
+
+        <section class="card" aria-labelledby="h-plan" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 id="h-plan" class="h2">Medicines</h2><span class="muted">Filled from catalogue defaults · check before saving</span><button type="button" class="btn" onClick="{{addMed}}" style="margin-left: auto">+ Add medicine</button></div>
+          <sc-for list="{{meds}}" as="m" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: #fafafb; flex-wrap: wrap">
+              <span style="flex: 1; min-width: 200px"><b>{{m.name}}</b><span class="muted" style="display: block">{{m.how}}</span></span>
+              <span class="chip" style="{{m.checkStyle}}">{{m.check}}</span>
+              <span style="font-weight: 600; font-variant-numeric: tabular-nums">{{m.qty}}</span>
+              <button type="button" class="btn" onClick="{{m.remove}}" aria-label="Remove {{m.name}}">Remove</button>
+            </div>
+          </sc-for>
+          <div class="prop" style="padding: 10px 12px"><span style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><b style="font-size: 13px">Dose check by age and weight</b><span class="tag-p">Proposal: needs owner approval</span></span><span class="muted">Warns only, never blocks. Checked for 34 y, 74 kg. For a child (for example A-013, 22 kg) it warns when a syrup dose is above the usual ml for the weight.</span></div>
+        </section>
+
+        <section class="prop" aria-labelledby="h-tests">
+          <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b id="h-tests">Tests and procedures · treatment room</b><span class="tag-p">Proposal: needs owner approval</span></span>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px"><sc-for list="{{tests}}" as="t" hint-placeholder-count="4"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+          <span class="lbl">ROUTE</span>
+          <div role="radiogroup" aria-label="Route" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px">
+            <sc-for list="{{routes}}" as="r" hint-placeholder-count="4"><button type="button" role="radio" aria-checked="{{r.on}}" onClick="{{r.pick}}" style="{{r.style}}"><b>{{r.k}}</b><span class="muted" style="display: block">{{r.d}}</span></button></sc-for>
+          </div>
+          <button type="button" class="btn" onClick="{{transfer}}" style="align-self: flex-start; background: #ffffff">Transfer to treatment room</button>
+        </section>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 290px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <span class="lbl">MY QUEUE</span>
+          <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 34px; font-weight: 700">3</span><span class="muted">waiting · next A-013 Nur Aisyah</span></div>
+          <a href="MyQueue.dc.html" class="btn">Open my queue</a>
+        </div>
+        <div class="prop">
+          <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>Show the patient</b><span class="tag-p">Proposal: needs owner approval</span></span>
+          <div style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{pics}}" as="p" hint-placeholder-count="3"><button type="button" aria-pressed="{{p.on}}" onClick="{{p.pick}}" style="{{p.style}}">{{p.label}}</button></sc-for></div>
+          <sc-if value="{{picOpen}}" hint-placeholder-val="{{ false }}"><div style="background: #ffffff; border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 6px; align-items: center"><span aria-hidden="true" style="font-size: 40px">🖼️</span><b style="font-size: 13px">{{picTitle}}</b><span class="muted">Full screen picture for the patient (placeholder)</span><button type="button" class="btn" onClick="{{closePic}}">Close picture</button></div></sc-if>
+          <button type="button" class="btn" style="background: #ffffff" aria-pressed="{{noPicOn}}" onClick="{{noPic}}">{{noPicLabel}}</button>
+        </div>
+        <div class="prop">
+          <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><b>Package prompt</b><span class="tag-p">Proposal: needs owner approval</span></span>
+          <span style="font-size: 13px">Adult health screening fits this patient (34 y, no screening on record).</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button type="button" class="btn" style="background: #ffffff" aria-pressed="{{posterOn}}" onClick="{{poster}}">{{posterLabel}}</button>
+            <button type="button" class="btn" style="background: #ffffff" aria-pressed="{{interestOn}}" onClick="{{interest}}">{{interestLabel}}</button>
+          </div>
+        </div>
+        <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <span class="lbl">DOCUMENTS</span>
+          <a href="MC.dc.html" class="btn" style="justify-content: flex-start">Medical certificate</a>
+          <a href="ReferralLetter.dc.html" class="btn" style="justify-content: flex-start">Referral letter</a>
+          <a href="AttendanceLetter.dc.html" class="btn" style="justify-content: flex-start">Attendance confirmation</a>
+        </div>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" class="kp-toast" style="{{toastStyle}}"><span>{{toastMsg}}</span><sc-if value="{{nxBilling}}" hint-placeholder-val="{{ false }}"><a href="Billing.dc.html">Next: Billing →</a></sc-if><sc-if value="{{nxTreatmentRoom}}" hint-placeholder-val="{{ false }}"><a href="Triage.dc.html">Next: Treatment room →</a></sc-if><sc-if value="{{nxMyQueue}}" hint-placeholder-val="{{ false }}"><a href="MyQueue.dc.html">Next: My queue →</a></sc-if></div>
+  </sc-if>
+  <div aria-hidden="true" style="display: none"><a data-kp-next="Billing" href="Billing.dc.html" tabindex="-1">Billing</a><a data-kp-next="TreatmentRoom" href="Triage.dc.html" tabindex="-1">TreatmentRoom</a><a data-kp-next="MyQueue" href="MyQueue.dc.html" tabindex="-1">MyQueue</a></div>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}">
+    <div class="kp-scrim">
+      <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" class="kp-dialog">
+        <h2 id="kp-cf-title" class="h2">{{cfTitle}}</h2>
+        <p style="margin: 0; font-size: 14px; color: #3a3a3c">{{cfBody}}</p>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
+          <button type="button" class="btn" onClick="{{cfCancel}}">Go back</button>
+          <button type="button" class="btn-d" style="{{cfOkStyle}}" onClick="{{cfOk}}">{{cfOkLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  kit(nexts) {
+    const self = this;
+    const s = this.state || {};
+    const done = (ev, msg, next) => {
+      let root = document;
+      try { if (ev && ev.currentTarget && ev.currentTarget.getRootNode) root = ev.currentTarget.getRootNode(); } catch (e) { root = document; }
+      const n = ((self.state && self.state.tn) || 0) + 1;
+      self.setState({ toast: msg, toastNext: next || '', tn: n });
+      if (next) {
+        setTimeout(() => {
+          const sel = 'a[data-kp-next="' + next + '"]';
+          const a = (root && root.querySelector && root.querySelector(sel)) || document.querySelector(sel);
+          if (a) a.click();
+        }, 1200);
+      }
+    };
+    const ask = (title, body, ok, fn, neutral) => { self._cfOk = fn; self.setState({ cf: { title, body, ok, neutral: !!neutral, fn } }); };
+    const holes = {
+      toastOn: !!s.toast,
+      toastMsg: 'Done (demo): ' + (s.toast || ''),
+      toastStyle: 'animation:' + (((s.tn || 0) % 2) ? 'kpfadeA' : 'kpfadeB') + ' 4.2s ease forwards;',
+      cfOn: !!s.cf,
+      cfTitle: s.cf ? s.cf.title : '',
+      cfBody: s.cf ? s.cf.body : '',
+      cfOkLabel: s.cf ? s.cf.ok : '',
+      cfOkStyle: (s.cf && s.cf.neutral) ? 'background:#007aff;color:#ffffff;' : '',
+      cfCancel: () => self.setState({ cf: null }),
+      cfOk: (ev) => { const f = (self.state && self.state.cf && self.state.cf.fn) || self._cfOk; self._cfOk = null; self.setState({ cf: null }); if (f) f(ev); }
+    };
+    (nexts || []).forEach(t => { holes['nx' + t] = s.toastNext === t; });
+    const tab = on => 'display:inline-flex;align-items:center;gap:7px;border:0;border-radius:980px;padding:0 14px;min-height:40px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:transparent;color:#3a3a3c;');
+    const pill = on => 'display:inline-flex;align-items:center;gap:6px;border:0;border-radius:980px;padding:0 14px;min-height:44px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const zone = z => ({ green: 'background:#e9f8ee;color:#1d7a3a;', yellow: 'background:#fff4dc;color:#8a5a00;', red: 'background:#f5f5f7;color:#d70015;' }[z] || 'background:#f5f5f7;color:#6e6e73;');
+    const zdot = z => 'background:' + ({ green: '#34c759', yellow: '#ff9f0a', red: '#ff3b30' }[z] || '#c7c7cc') + ';';
+    const zword = z => ({ green: 'Green', yellow: 'Yellow', red: 'Red' }[z] || 'Not triaged');
+    const tone = t => ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', hold: 'background:#f1ecfd;color:#5a32a8;' }[t] || 'background:#f5f5f7;color:#6e6e73;');
+    const av = (ini) => { const P = [['#e8f0fe', '#1a4fa0'], ['#f5f5f7', '#c00013'], ['#fff4e5', '#8a4b00'], ['#e7f6ea', '#1f6b33'], ['#f1ecfd', '#5b3fa6']]; const p = P[(ini.charCodeAt(0) + ini.charCodeAt(1)) % P.length]; return 'flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + p[0] + ';color:' + p[1] + ';'; };
+    const rowSel = on => on ? 'background:rgba(0,122,255,0.08);' : '';
+    return { done, ask, holes, s, tab, pill, zone, zdot, zword, tone, av, rowSel };
+  }
+
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "The doctor's working page for the patient being served: vitals, note, diagnoses and medicines, with today's queue on the right.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"My queue","href":"MyQueue.dc.html"},{"k":"Family record","href":"Patient.dc.html"},{"k":"Previous consultations","href":"PreviousConsultation.dc.html"},{"k":"Invoices and visit history","href":"Billing.dc.html"},{"k":"Medical certificate","href":"MC.dc.html"},{"k":"Referral letter","href":"ReferralLetter.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Medicines are filled from catalogue defaults · check before saving.","The dose check by age and weight warns only, never blocks (proposal: needs owner approval).","Today a diagnosis preset is a name only."])
+      ]
+    };
+  }
+  __kpBase() {
+    const K = this.kit(['Billing', 'TreatmentRoom', 'MyQueue']);
+    const { done, ask, s, tab, pill, zone, zdot, zword, tone, av, rowSel } = K;
+    const accent = this.props.accent ?? '#007aff';
+    const set = o => this.setState(o);
+
+    const DX = {
+      urti: { label: 'URTI', name: 'Upper respiratory tract infection (URTI)', note: 'Fever 2 days, cough and runny nose. Throat mildly red, chest clear. No shortness of breath. Advised fluids and rest.', meds: ['pcm', 'cet', 'cough'] },
+      dengue: { label: 'Dengue suspected', name: 'Fever, dengue to rule out', note: 'Fever 2 days with body ache. No bleeding signs. Dengue NS1 rapid test ordered (route B).', meds: ['pcm'] },
+      gastritis: { label: 'Gastritis', name: 'Gastritis', note: 'Epigastric pain after meals, no red flags.', meds: ['ome'] },
+      gastro: { label: 'Gastroenteritis', name: 'Acute gastroenteritis', note: 'Loose stools 3 times today, tolerating fluids.', meds: ['ors'] }
+    };
+    const MEDS = {
+      pcm: { name: 'Paracetamol 500 mg tablet', how: '2 tablets · 6-hourly when needed · 3 days', qty: '24 tab', check: 'Within usual dose for 74 kg', t: 'ok' },
+      cet: { name: 'Cetirizine 10 mg tablet', how: '1 tablet · at night · 5 days', qty: '5 tab', check: 'Within usual dose', t: 'ok' },
+      cough: { name: 'Diphenhydramine cough syrup', how: '10 ml · 8-hourly · 3 days', qty: '1 bottle', check: 'Within usual dose', t: 'ok' },
+      ome: { name: 'Omeprazole 20 mg capsule', how: '1 capsule · before breakfast · 14 days', qty: '14 cap', check: 'Within usual dose', t: 'ok' },
+      ors: { name: 'Oral rehydration salts sachet', how: '1 sachet in 200 ml water after each loose stool', qty: '6 sachet', check: 'Within usual dose', t: 'ok' },
+      vitc: { name: 'Vitamin C 500 mg tablet', how: '1 tablet · daily · 7 days', qty: '7 tab', check: 'Within usual dose', t: 'ok' }
+    };
+    const dx = s.dx || 'urti';
+    const meds = s.meds || DX[dx].meds;
+    const tests = s.tests || ['ns1'];
+    const route = s.route || 'B';
+    const T = [['ns1', 'Dengue NS1 rapid test'], ['fbc', 'Full blood count'], ['neb', 'Nebuliser'], ['ecg', 'ECG'], ['dress', 'Wound dressing']];
+    const R = [['A1', 'MA completes, then Billing'], ['A2', 'Doctor adds plan after'], ['B', 'In-clinic result, back to me with priority'], ['C', 'Outside lab, follow-up ticket']];
+    const PICS = [['fever', 'How to take fever medicine'], ['fluids', 'Drink enough fluids'], ['hands', 'Hand washing']];
+    const pic = s.pic || '';
+    return {
+      ...K.holes, accent,
+      vitals: [['bp','BP','124/80','mmHg'],['temp','Temperature','38.2','°C'],['pulse','Pulse','96','/min'],['spo2','SpO2','98','%']].map(([id,k,v0,u]) => { const ed = (s.vit || {})[id]; return { k, u, v: ed != null ? ed : v0, editS: ed != null && ed !== v0 ? 'font-weight:600;color:#8a5a00;' : 'display:none;', set: e => set({ vit: Object.assign({}, s.vit || {}, { [id]: e && e.target ? e.target.value : '' }), vitSaved: false }) }; }),
+      vitDirty: !!s.vit && !s.vitSaved, vitSource: s.vitSaved ? 'doctor · Dr. Farah N. · just now' : 'triage · Aina R. · 09:52',
+      saveVitLabel: s.vitSaved ? 'Vitals saved' : 'Save vitals',
+      saveVitS: 'border:0;border-radius:980px;min-height:36px;padding:0 14px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;' + (s.vit && !s.vitSaved ? 'background:' + accent + ';color:#ffffff;' : 'background:#f5f5f7;color:#3a3a3c;'),
+      saveVitals: (ev) => { if (!s.vit || s.vitSaved) return; set({ vitSaved: true }); done(ev, 'vitals saved by Dr. Farah N. · the triage reading stays in the history.'); },
+      bp: [['Mar', 118], ['May', 122], ['Jul', 126], ['Oct', 121], ['Today', 124]].map(([d, v]) => ({ d, v: String(v), bar: 'display:block;width:100%;max-width:26px;border-radius:6px;background:' + (d === 'Today' ? '#007aff' : '#d8cdf7') + ';height:' + (v - 100) * 1.4 + 'px;' })),
+      note: s.noteText != null ? s.noteText : DX[dx].note, noteChange: e => set({ noteText: e && e.target ? e.target.value : '' }), dxName: DX[dx].name, savedNote: s.dx ? 'Draft filled from template · edit before saving' : 'Saved 10:09',
+      templates: Object.keys(DX).map(k => ({ label: DX[k].label, on: String(dx === k), pick: () => set({ dx: k, meds: null, noteText: null }), style: pill(dx === k) })),
+      meds: meds.map(k => ({ name: MEDS[k].name, how: MEDS[k].how, qty: MEDS[k].qty, check: MEDS[k].check, checkStyle: tone(MEDS[k].t), remove: () => set({ meds: meds.filter(x => x !== k) }) })),
+      addMed: () => set({ meds: meds.indexOf('vitc') >= 0 ? meds : meds.concat(['vitc']) }),
+      tests: T.map(([k, label]) => { const on = tests.indexOf(k) >= 0; return { label: (on ? '✓ ' : '+ ') + label, on: String(on), style: pill(on), pick: () => set({ tests: on ? tests.filter(x => x !== k) : tests.concat([k]) }) }; }),
+      routes: R.map(([k, d]) => ({ k: 'Route ' + k, d, on: String(route === k), pick: () => set({ route: k }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;border-radius:12px;padding:10px 12px;min-height:56px;color:#1d1d1f;background:#ffffff;' + (route === k ? 'box-shadow:inset 0 0 0 2px #1d1d1f;' : 'box-shadow:inset 0 0 0 1px #e4e4ea;') })),
+      pics: PICS.map(([k, label]) => ({ label: (pic === k ? '✓ ' : '') + label, on: String(pic === k), pick: () => set({ pic: k, nopic: false }), style: pill(pic === k) + 'justify-content:flex-start;background:#ffffff;' })),
+      picOpen: !!pic, picTitle: (PICS.find(p => p[0] === pic) || ['', ''])[1], closePic: () => set({ pic: '' }),
+      noPicOn: String(!!s.nopic), noPicLabel: s.nopic ? '✓ No picture needed' : 'No picture needed', noPic: () => set({ nopic: !s.nopic, pic: '' }),
+      posterOn: String(!!s.poster), posterLabel: s.poster ? '✓ Poster shown' : 'Show poster', poster: () => set({ poster: !s.poster }),
+      interestOn: String(!!s.interest), interestLabel: s.interest ? '✓ Patient interested' : 'Patient interested', interest: () => set({ interest: !s.interest }),
+      hold: (ev) => done(ev, 'A-012 put on hold (1 of 3). You can call your next patient.', 'MyQueue'),
+      recall: (ev) => done(ev, 'A-012 called again · "Panggil semula" shown on the waiting-room TV.'),
+      transfer: (ev) => { if (!tests.length) { ask('Choose a test or procedure', 'Pick at least one test or procedure before the transfer.', 'OK', () => {}, true); return; } done(ev, 'A-012 transferred to the treatment room · route ' + route + ' · on hold for Hafiz (MA).', 'TreatmentRoom'); },
+      complete: (ev) => s.dx ? ask('Unsaved clinical work', 'Not saved yet: clinical note. Complete consultation never goes ahead with unsaved work. Save and continue saves it first; Go back to discard or edit it.', 'Save and continue', (e2) => done(e2, 'clinical note saved, then consultation for A-012 Ahmad Ismail completed · ' + meds.length + ' medicines sent on.', 'Billing'), true) : done(ev, 'consultation for A-012 Ahmad Ismail completed · ' + meds.length + ' medicines sent on.', 'Billing')
+    };
+
+  }
+}
+</script>
+</body>
+</html>

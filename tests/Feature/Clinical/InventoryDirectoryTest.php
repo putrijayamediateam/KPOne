@@ -315,7 +315,8 @@ class InventoryDirectoryTest extends ClinicalTestCase
         ]);
 
         $supervisor = $this->actor('ca_supervisor');
-        $medicine = app(MedicineAdministrationService::class)->create($supervisor, [
+        // Roles review (owner, 30 Nov 2026): an Administrator adds the medicine; the CA Supervisor handles the stock.
+        $medicine = app(MedicineAdministrationService::class)->create($this->actor('administrator'), [
             'code' => 'FLOW-MED', 'display_name' => 'Synthetic Friday Medicine', 'strength_text' => '500 mg',
             'dosage_form' => 'tablet', 'order_unit' => 'tablet',
         ]);
@@ -426,7 +427,8 @@ class InventoryDirectoryTest extends ClinicalTestCase
         ]);
         $mapping = null;
         if ($medicineName || $existingMedicine) {
-            $medicine = $existingMedicine ?? app(MedicineAdministrationService::class)->create($actor, [
+            // Roles review (owner, 30 Nov 2026): a CA Supervisor no longer manages medicines, so an Administrator adds it.
+            $medicine = $existingMedicine ?? app(MedicineAdministrationService::class)->create($actor->can('medicines.manage.organisation') ? $actor : $this->actor('administrator', $branch), [
                 'code' => $prefix.'-MED', 'display_name' => $medicineName, 'strength_text' => '500 mg', 'dosage_form' => 'tablet', 'order_unit' => 'tablet',
             ]);
             $mapping = $service->createMapping($actor, $medicine, $sku);

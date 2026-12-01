@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Finance manager home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.kpfn-card{transition:transform .18s ease, box-shadow .18s ease}
+.kpfn-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04)}
+.kpfn-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.kpfn-s2{grid-column:span 2}
+.kpfn-full{grid-column:1 / -1}
+.kpfn-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width: 1100px){.kpfn-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width: 900px){.kpfn-grid{grid-template-columns:minmax(0,1fr)}.kpfn-s2{grid-column:auto}}
+@media (max-width: 560px){.kpfn-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@keyframes KPfnIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes KPfnFold{0%{opacity:1;max-height:120px}35%{opacity:0;transform:translateX(16px);max-height:120px}100%{opacity:0;transform:translateX(16px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-8px}}
+@keyframes KPfnPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes KPfnDraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes KPfnPulseO{0%{box-shadow:0 0 0 0 rgba(255,159,10,0.45)}70%{box-shadow:0 0 0 8px rgba(255,159,10,0)}100%{box-shadow:0 0 0 0 rgba(255,159,10,0)}}
+@keyframes KPfnPulseG{0%{box-shadow:0 0 0 0 rgba(52,199,89,0.4)}70%{box-shadow:0 0 0 8px rgba(52,199,89,0)}100%{box-shadow:0 0 0 0 rgba(52,199,89,0)}}
+@keyframes KPfnPulseR{0%{box-shadow:0 0 0 0 rgba(255,59,48,0.45)}70%{box-shadow:0 0 0 8px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}
+@keyframes KPfnToast{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.kpfn-in{animation:KPfnIn 560ms cubic-bezier(.22,.8,.24,1) backwards}
+.kpfn-row{transition:transform 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.kpfn-row:hover{transform:translateY(-1px);background:#ffffff !important;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kpfn-tile{transition:transform 200ms ease,box-shadow 200ms ease}
+.kpfn-tile:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kpfn-tick{display:inline-flex;align-items:center;justify-content:center;animation:KPfnPop 420ms cubic-bezier(.22,.8,.24,1) backwards}
+.kpfn-tick path{stroke-dasharray:24;animation:KPfnDraw 360ms ease-out 180ms backwards}
+.kpfn-pill{transition:background-color 260ms ease,color 260ms ease,box-shadow 260ms ease,transform 160ms ease}
+.kpfn-pill:active{transform:scale(0.97)}
+.kpfn-chk{transition:background-color 220ms ease,box-shadow 220ms ease,transform 160ms ease}
+.kpfn-chk:hover{transform:scale(1.06)}
+#kpfn-root button:focus-visible,#kpfn-root a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.kpfn-in,.kpfn-tick,.kpfn-tick path,[style*="animation:"]{animation:none !important}.kpfn-card,.kpfn-card:hover,.kpfn-row,.kpfn-row:hover,.kpfn-tile,.kpfn-tile:hover,.kpfn-pill,.kpfn-chk,.kpfn-chk:hover,[style*="transition"]{transition:none !important;transform:none !important}}
+.kpfn-wrow:hover{background:#fafafb}
+.kpfn-tr{transition:background-color 160ms ease}
+.kpfn-tr:hover{background:#fafafb}
+</style>
+</helmet>
+<div id="kpfn-root" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1d1d1f; font-size: 14px; line-height: 1.45; min-width: 0">
+<div class="kpfn-grid">
+  <section class="kpfn-card kpfn-in kpfn-s2" aria-labelledby="kpfn-h" style="position: relative; overflow: hidden; border-radius: 14px; padding: 24px 26px 22px; background: linear-gradient(135deg, #ffffff 0%, #ffffff 45%, #eef5ff 100%); box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 14px; min-width: 0">
+    <div aria-hidden="true" style="position: absolute; right: -70px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(0,122,255,0.10), rgba(0,122,255,0) 70%)"></div>
+    <div style="position: relative; display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 260px; min-width: 0">
+        <h1 id="kpfn-h" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em">{{greet}}</h1>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: KPfnPulseG 2.4s ease-out infinite"></span>{{dateLine}}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+        <button type="button" class="kpfn-pill" aria-describedby="kpfn-clk-note" onClick="{{clk.press}}" aria-disabled="{{clk.disabled}}" style="{{clk.s}}"><span aria-hidden="true" style="{{clk.dotS}}"></span>{{clk.label}}</button>
+        <span id="kpfn-clk-note" style="font-size: 11.5px; color: #6e6e73">{{clk.note}}</span>
+        <sc-if value="{{clk.canReset}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{clk.reset}}" style="border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: #f5f5f7; color: #3a3a3c">Mock-up: start the day again</button></sc-if>
+      </div>
+    </div>
+    <sc-if value="{{clk.confirming}}" hint-placeholder-val="{{ false }}">
+      <div role="alertdialog" aria-labelledby="kpfn-cf" style="position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: #fff8e6; box-shadow: inset 0 0 0 1px rgba(138,90,0,0.18); animation: KPfnIn 300ms cubic-bezier(.22,.8,.24,1)">
+        <span id="kpfn-cf" style="flex: 1 1 220px; font-size: 13px; color: #5c3d00">{{clk.cfText}}</span>
+        <button type="button" onClick="{{clk.cancel}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 14px; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f">Cancel</button>
+        <button type="button" onClick="{{clk.confirm}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 16px; border-radius: 980px; background: #1d1d1f; color: #ffffff">Clock out</button>
+      </div>
+    </sc-if>
+    <div style="position: relative; display: flex; gap: 26px; flex-wrap: wrap">
+      <sc-for list="{{shiftFacts}}" as="f" hint-placeholder-count="4"><div style="min-width: 0"><div style="font-size: 12px; color: #6e6e73">{{f.k}}</div><div style="{{f.vS}}">{{f.v}}</div></div></sc-for>
+    </div>
+    <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-size: 13px; font-weight: 600">{{bar.title}}</span><span style="margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums"><b>{{bar.done}}</b> <span style="color: #6e6e73">{{bar.of}}</span></span></div>
+      <div role="progressbar" aria-label="{{bar.aria}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{bar.pct}}" style="height: 10px; border-radius: 980px; background: rgba(0,0,0,0.06); overflow: hidden"><div style="{{bar.s}}"></div></div>
+      <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: #6e6e73; font-variant-numeric: tabular-nums"><sc-for list="{{bar.marks}}" as="mk" hint-placeholder-count="3"><span style="{{mk.s}}">{{mk.t}}</span></sc-for></div>
+      <sc-if value="{{bar.hasBranches}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 4px">
+        <sc-for list="{{bar.branches}}" as="b" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><div style="display: flex; justify-content: space-between; font-size: 12px"><span style="color: #3a3a3c">{{b.k}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{b.v}}</span></div><div aria-hidden="true" style="height: 6px; border-radius: 980px; background: #ececf0; overflow: hidden"><div style="{{b.s}}"></div></div></div></sc-for>
+      </div></sc-if>
+      <sc-if value="{{bar.hasNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #6e6e73">{{bar.note}}</span></sc-if>
+    </div>
+    <div style="position: relative; display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{heroLinks}}" as="hl" hint-placeholder-count="3"><a href="{{hl.href}}" style="{{hl.s}}">{{hl.t}}</a></sc-for>
+    </div>
+  </section>
+  <section class="kpfn-card kpfn-in" aria-labelledby="kpfn-dn" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 12px; animation-delay: 80ms">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <svg role="img" aria-label="{{dn.label}}" viewBox="0 0 84 84" style="flex: none; width: 92px; height: 92px">
+        <circle cx="42" cy="42" r="34" fill="none" stroke="#f0f0f3" stroke-width="10"/>
+        <sc-for list="{{dn.segs}}" as="sg" hint-placeholder-count="6"><circle cx="42" cy="42" r="34" fill="none" stroke="{{sg.c}}" stroke-width="10" stroke-dasharray="{{sg.dash}}" stroke-dashoffset="{{sg.off}}" transform="rotate(-90 42 42)" style="{{sg.s}}"/></sc-for>
+        <text x="42" y="44" text-anchor="middle" font-size="20" font-weight="700" fill="#1d1d1f" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">{{dn.n}}</text>
+        <text x="42" y="58" text-anchor="middle" font-size="9" fill="#6e6e73" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">waiting</text>
+      </svg>
+      <div style="min-width: 0">
+        <h2 id="kpfn-dn" style="margin: 0; font-size: 16px; font-weight: 600">Waiting for you</h2>
+        <p style="margin: 2px 0 0; font-size: 12.5px; color: #6e6e73">{{dn.sub}}</p>
+      </div>
+    </div>
+    <div role="group" aria-label="Show in the list below" style="display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{dn.legend}}" as="lg" hint-placeholder-count="6"><button type="button" class="kpfn-row" aria-pressed="{{lg.pressed}}" onClick="{{lg.pick}}" style="{{lg.s}}"><span aria-hidden="true" style="{{lg.dotS}}"></span><span style="flex: 1; min-width: 0; text-align: left">{{lg.k}}</span><span style="{{lg.nS}}">{{lg.n}}</span></button></sc-for>
+    </div>
+    <span style="font-size: 11.5px; color: #86868b">Pick a kind to filter the list below. Oldest first; items you recorded go to someone else.</span>
+  </section>
+  <section class="kpfn-card kpfn-in kpfn-full" aria-labelledby="kpfn-now" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 14px; animation-delay: 160ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kpfn-now" style="margin: 0; font-size: 16px; font-weight: 600">{{tilesTitle}}</h2>
+      <span style="font-size: 12.5px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: KPfnPulseG 2.4s ease-out infinite"></span>{{tilesNote}}</span>
+    </div>
+    <div style="{{tilesGridS}}">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+        <sc-if value="{{t.hasHref}}" hint-placeholder-val="{{ true }}"><a href="{{t.href}}" class="kpfn-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="{{t.vS}}">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </a></sc-if>
+        <sc-if value="{{t.noHref}}" hint-placeholder-val="{{ false }}"><div class="kpfn-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="{{t.vS}}">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </div></sc-if>
+      </sc-for>
+    </div>
+  </section>
+  <section class="kpfn-card kpfn-in kpfn-full" aria-labelledby="kpfn-wl" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 20px 22px 8px; animation-delay: 220ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 0 0 6px"><h2 id="kpfn-wl" style="margin: 0; font-size: 16px; font-weight: 600">{{wl.title}}</h2><span style="font-size: 12.5px; color: #6e6e73">{{wl.note}}</span></div>
+    <div role="group" aria-label="Show" style="display: inline-flex; flex-wrap: wrap; gap: 2px; background: #f5f5f7; border-radius: 980px; padding: 3px; margin: 0 0 12px"><sc-for list="{{wl.filters}}" as="f" hint-placeholder-count="4"><button type="button" class="kpfn-pill" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}} <span style="{{f.nS}}">{{f.n}}</span></button></sc-for></div>
+    <div style="display: flex; flex-direction: column; gap: 16px; margin: 0 0 10px">
+      <sc-for list="{{wl.groups}}" as="g" hint-placeholder-count="3"><div role="group" aria-label="{{g.aria}}" style="{{g.s}}">
+        <div style="display: flex; align-items: center; gap: 8px; min-height: 30px; font-size: 12px; font-weight: 600; color: #6e6e73; letter-spacing: 0.02em"><span aria-hidden="true" style="{{g.dotS}}"></span><span>{{g.label}}</span><span style="display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 980px; background: #f5f5f7; color: #3a3a3c; font-size: 11.5px; font-variant-numeric: tabular-nums">{{g.n}}</span></div>
+        <sc-for list="{{g.rows}}" as="w" hint-placeholder-count="2"><div style="border-top: 1px solid rgba(0,0,0,0.07)">
+          <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(84px, 120px) 92px; gap: 12px; align-items: center; min-height: 54px">
+            <button type="button" aria-expanded="{{w.exp}}" aria-controls="{{w.pid}}" onClick="{{w.tog}}" title="{{w.full}}" class="kpfn-wrow" style="all: unset; box-sizing: border-box; cursor: pointer; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; border-radius: 10px">
+              <span aria-hidden="true" style="{{w.chev}}">›</span>
+              <span style="min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{w.title}}</span><span style="font-size: 12.5px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{w.branch}} · <span style="{{w.ageS}}">{{w.ageText}}</span></span></span>
+            </button>
+            <span style="text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{w.amt}}</span>
+            <a href="{{w.href}}" style="{{w.btnS}}">{{w.btn}}</a>
+          </div>
+          <div id="{{w.pid}}" aria-hidden="{{w.hid}}" style="{{w.foldS}}"><div style="display: flex; flex-direction: column; gap: 2px; padding: 0 0 12px 22px; font-size: 13px"><span style="font-weight: 500">{{w.k}}</span><span style="color: #3a3a3c">{{w.v}}</span><span style="font-size: 12px; color: #6e6e73">{{w.group}} · {{w.branch}} · waiting {{w.age}}</span></div></div>
+        </div></sc-for>
+      </div></sc-for>
+    </div>
+  </section>
+  <section class="kpfn-card kpfn-in kpfn-full" aria-labelledby="kpfn-ov" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 12px; animation-delay: 280ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 id="kpfn-ov" style="margin: 0; font-size: 16px; font-weight: 600">{{ovTitle}}</h2><span style="font-size: 12.5px; color: #6e6e73">{{ovScope}}</span><a href="Reports.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Reports →</a></div>
+    <div style="{{ovGridS}}">
+      <sc-for list="{{ov}}" as="o" hint-placeholder-count="6"><div class="kpfn-tile" style="{{o.s}}"><span style="font-size: 12px; font-weight: 500; color: #6e6e73">{{o.l}}</span><span style="font-size: 21px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{o.v}}</span><span style="{{o.sS}}">{{o.s2}}</span></div></sc-for>
+    </div>
+    <p style="margin: 0; font-size: 12px; color: #6e6e73">{{ovNote}}</p>
+  </section>
+<sc-for list="{{secsA}}" as="s" hint-placeholder-count="2">
+    <section class="kpfn-card kpfn-in" style="{{s.wrapS}}">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 16px; font-weight: 600">{{s.title}}</h2><span style="font-size: 12.5px; color: #6e6e73">{{s.note}}</span><span style="margin-left: auto; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{s.total}}</span></div>
+      <sc-if value="{{s.isTable}}" hint-placeholder-val="{{ true }}"><div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums">
+        <thead><tr><sc-for list="{{s.head}}" as="h" hint-placeholder-count="4"><th scope="col" style="{{h.cs}}">{{h.t}}</th></sc-for></tr></thead>
+        <tbody><sc-for list="{{s.rows}}" as="row" hint-placeholder-count="3"><tr class="kpfn-tr" style="{{row.rs}}"><sc-for list="{{row.cells}}" as="c" hint-placeholder-count="4"><td style="{{c.cs}}"><span style="{{c.st}}">{{c.t}}</span></td></sc-for></tr></sc-for></tbody>
+      </table></div></sc-if>
+      <sc-if value="{{s.isBars}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{s.bars}}" as="b" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>{{b.k}}</span><span style="font-variant-numeric: tabular-nums; font-weight: 500">{{b.v}}</span></div><div style="height: 8px; border-radius: 980px; background: rgba(0,0,0,0.07); overflow: hidden"><div style="{{b.bar}}"></div></div></div>
+      </sc-for></div></sc-if>
+      <sc-if value="{{s.hasFoot}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; color: #6e6e73">{{s.foot}}</p></sc-if>
+    </section>
+  </sc-for>
+  <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+    <section class="kpfn-card kpfn-in" aria-labelledby="kpfn-wa" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 4px; animation-delay: 320ms">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kpfn-wa" style="margin: 0 0 4px; font-size: 16px; font-weight: 600">{{watch.title}}</h2><sc-if value="{{watch.hasNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #6e6e73">{{watch.note}}</span></sc-if></div>
+      <sc-for list="{{watch.rows}}" as="m" hint-placeholder-count="3">
+        <a href="{{m.href}}" class="kpfn-row" style="display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 8px; margin: 0 -8px; border-radius: 12px; background: transparent">
+          <span aria-hidden="true" style="{{m.dotS}}"></span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.k}}</span><span style="font-size: 12px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.v}}</span></span>
+          <span style="display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(0,0,0,0.07); font-size: 12.5px; font-weight: 600">{{m.btn}}</span>
+        </a>
+      </sc-for>
+    </section>
+    <section class="kpfn-card kpfn-in" aria-labelledby="kpfn-go" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 4px; animation-delay: 360ms">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kpfn-go" style="margin: 0 0 4px; font-size: 16px; font-weight: 600">{{goto.title}}</h2><sc-if value="{{goto.hasNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #6e6e73">{{goto.note}}</span></sc-if></div>
+      <sc-for list="{{goto.rows}}" as="m" hint-placeholder-count="3">
+        <a href="{{m.href}}" class="kpfn-row" style="display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 8px; margin: 0 -8px; border-radius: 12px; background: transparent">
+          <span aria-hidden="true" style="{{m.dotS}}"></span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.k}}</span><span style="font-size: 12px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.v}}</span></span>
+          <span style="display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(0,0,0,0.07); font-size: 12.5px; font-weight: 600">{{m.btn}}</span>
+        </a>
+      </sc-for>
+    </section>
+  </div>
+<sc-for list="{{secsB}}" as="s" hint-placeholder-count="2">
+    <section class="kpfn-card kpfn-in" style="{{s.wrapS}}">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 16px; font-weight: 600">{{s.title}}</h2><span style="font-size: 12.5px; color: #6e6e73">{{s.note}}</span><span style="margin-left: auto; font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{s.total}}</span></div>
+      <sc-if value="{{s.isTable}}" hint-placeholder-val="{{ true }}"><div style="overflow-x: auto"><table style="width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums">
+        <thead><tr><sc-for list="{{s.head}}" as="h" hint-placeholder-count="4"><th scope="col" style="{{h.cs}}">{{h.t}}</th></sc-for></tr></thead>
+        <tbody><sc-for list="{{s.rows}}" as="row" hint-placeholder-count="3"><tr class="kpfn-tr" style="{{row.rs}}"><sc-for list="{{row.cells}}" as="c" hint-placeholder-count="4"><td style="{{c.cs}}"><span style="{{c.st}}">{{c.t}}</span></td></sc-for></tr></sc-for></tbody>
+      </table></div></sc-if>
+      <sc-if value="{{s.isBars}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 10px"><sc-for list="{{s.bars}}" as="b" hint-placeholder-count="4">
+        <div style="display: flex; flex-direction: column; gap: 4px"><div style="display: flex; justify-content: space-between; font-size: 12.5px"><span>{{b.k}}</span><span style="font-variant-numeric: tabular-nums; font-weight: 500">{{b.v}}</span></div><div style="height: 8px; border-radius: 980px; background: rgba(0,0,0,0.07); overflow: hidden"><div style="{{b.bar}}"></div></div></div>
+      </sc-for></div></sc-if>
+      <sc-if value="{{s.hasFoot}}" hint-placeholder-val="{{ false }}"><p style="margin: 0; font-size: 12px; color: #6e6e73">{{s.foot}}</p></sc-if>
+    </section>
+  </sc-for>
+  <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+    <section class="kpfn-card kpfn-in" aria-labelledby="kpfn-wk" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 12px; animation-delay: 360ms">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kpfn-wk" style="margin: 0; font-size: 16px; font-weight: 600">My week</h2><span style="font-size: 12.5px; color: #6e6e73">{{wkHours}}</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Roster →</a></div>
+      <div role="list" aria-label="Approved shifts this week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+        <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+          <div role="listitem" aria-label="{{d.aria}}" title="{{d.aria}}" style="{{d.s}}">
+            <span style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; opacity: 0.8">{{d.dow}}</span>
+            <span style="font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.dn}}</span>
+            <span aria-hidden="true" style="{{d.barS}}"></span>
+            <span style="display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.85"><span>{{d.t1}}</span><span>{{d.t2}}</span></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #f2f2f5">
+        <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 13px; font-weight: 600">Leave balance</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Apply →</a></div>
+        <sc-for list="{{leave}}" as="l" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span style="color: #3a3a3c">{{l.k}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{l.v}}</span></div>
+            <div aria-hidden="true" style="height: 6px; border-radius: 980px; background: #ececf0; overflow: hidden"><div style="{{l.barS}}"></div></div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+  <p class="kpfn-full" style="margin: 0; font-size: 12.5px; color: #6e6e73">{{roleNote}}</p>
+</div>
+<div role="status" aria-live="polite" style="{{toastWrapS}}">
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><span class="kpfn-tick" style="width: 20px; height: 20px; border-radius: 50%; background: #34c759"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>{{toastMsg}}</span><sc-if value="{{toastCanUndo}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toastUndo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(255,255,255,0.16); color: #ffffff">Undo</button></sc-if></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"replay":{"editor":null,"default":""},"$preview":{"width":1180,"height":2600}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const NOW = '14:14';
+    const IN_AT = '08:56'; const CLK_BRANCH = 'Cheras';
+
+    /* ---------- one tween for count-ups and growing bars ---------- */
+    const WIN = typeof window !== 'undefined' ? window : null;
+    let reduce = false; try { reduce = !!(WIN && WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+    const rafFn = WIN && typeof WIN.requestAnimationFrame === 'function' ? WIN.requestAnimationFrame.bind(WIN) : null;
+    const replay = String(this.props.replay ?? '');
+    const canAnim = !!rafFn && !reduce && replay !== 'off';
+    const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const DUR = 1000;
+    if (this._rp !== replay) { this._rp = replay; this._t0 = now(); }
+    const prog = canAnim ? Math.min(1, Math.max(0, (now() - this._t0 - 150) / DUR)) : 1;
+    if (prog < 1 && canAnim && !this._raf) {
+      this._raf = true;
+      rafFn(() => { this._raf = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); });
+      if (!this._safe) { this._safe = true; setTimeout(() => { this._safe = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }, DUR + 300); }
+    }
+    const e = 1 - Math.pow(1 - prog, 3);
+    /* count-up of the first number inside a label, keeping its commas and decimals: 'RM 7,289.40' */
+    const cs = s => String(s).replace(/\d[\d,]*(\.\d+)?/, m => { const dp = (m.split('.')[1] || '').length; const n = parseFloat(m.replace(/,/g, '')) * e; return n.toLocaleString('en-MY', { minimumFractionDigits: dp, maximumFractionDigits: dp }); });
+
+    /* ---------- toast ---------- */
+    const toast = (msg, undo) => {
+      const seq = ((this.state || {}).toastSeq || 0) + 1;
+      set({ toast: { msg, undo: undo || null }, toastSeq: seq });
+      setTimeout(() => { if (((this.state || {}).toastSeq || 0) === seq) set({ toast: null }); }, 4200);
+    };
+    const T = st.toast || null;
+    const TONES = { ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#c4001a;', mute: 'background:#f5f5f7;color:#3a3a3c;' };
+    const chipS = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + (TONES[t] || TONES.mute);
+    const PULSE = { '#ff9f0a': 'KPfnPulseO', '#34c759': 'KPfnPulseG', '#ff3b30': 'KPfnPulseR' };
+    const dot = (c, pulse) => 'width:9px;height:9px;border-radius:50%;flex:none;background:' + c + ';' + (pulse && PULSE[c] ? 'animation:' + PULSE[c] + ' 2.4s ease-out infinite;' : 'box-shadow:0 0 0 4px ' + c + '22;');
+    const linkP = 'display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:980px;background:#ffffff;font-size:13px;font-weight:600;box-shadow:0 0 0 1px rgba(0,0,0,0.08);';
+    const mainP = 'display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:980px;background:' + accent + ';color:#ffffff;font-size:13px;font-weight:600;box-shadow:0 6px 16px rgba(0,122,255,0.22);';
+    const softBtn = 'flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:980px;background:rgba(0,0,0,0.07);color:#1d1d1f;font-size:12.5px;font-weight:600;white-space:nowrap;';
+    const mainBtn = 'flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:980px;background:' + accent + ';color:#ffffff;font-size:12.5px;font-weight:600;white-space:nowrap;';
+
+    /* ---------- greeting clock (HR-3a: one button, server time only) ---------- */
+    const clk = st.clk || 'in';
+    const inAt = st.inAt || IN_AT;
+    const outAt = st.outAt || '';
+    const confirming = !!st.cfOut && clk === 'in';
+    const pillBase = 'display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 20px;border-radius:980px;';
+    const CLK = {
+      out: { label: 'Clock in', s: pillBase + 'background:' + accent + ';color:#ffffff;box-shadow:0 6px 16px rgba(0,122,255,0.28);', dot: '#ffffff', note: 'Records the server time for ' + CLK_BRANCH, pulse: false },
+      in: { label: 'Clock out', s: pillBase + 'background:#e9f8ee;color:#1d7a3a;box-shadow:inset 0 0 0 1px rgba(29,122,58,0.18);', dot: '#34c759', note: 'Clocked in at ' + inAt + ' · server time', pulse: true },
+      done: { label: 'Done for today', s: pillBase + 'cursor:default;background:#f5f5f7;color:#6e6e73;', dot: '#86868b', note: 'In ' + inAt + ' · out ' + outAt, pulse: false }
+    }[clk];
+    const press = () => {
+      if (clk === 'out') { set({ clk: 'in', inAt: NOW, cfOut: false }); toast('Clocked in at ' + NOW + ' (server time).'); }
+      else if (clk === 'in') { set({ cfOut: true }); }
+    };
+    const clkVals = {
+      label: CLK.label, s: CLK.s, note: CLK.note, disabled: String(clk === 'done'),
+      dotS: 'width:8px;height:8px;border-radius:50%;background:' + CLK.dot + ';' + (CLK.pulse ? 'animation:KPfnPulseG 2.4s ease-out infinite;' : ''),
+      press, confirming, cfText: 'Clock out at ' + NOW + '? Your shift ends at 18:00. KPOne keeps both presses; a correction goes to HR.',
+      cancel: () => set({ cfOut: false }),
+      canReset: clk === 'done', reset: () => set({ clk: 'out', inAt: '', outAt: '', cfOut: false }),
+      confirm: () => { set({ clk: 'done', outAt: NOW, cfOut: false }); toast('Clocked out at ' + NOW + '. Done for today.', () => set({ clk: 'in', outAt: '' })); }
+    };
+    const clkFact = clk === 'out' ? ['Attendance', 'Not clocked in'] : clk === 'done' ? ['Attendance', 'In ' + inAt + ' · out ' + outAt] : ['Clocked in', inAt];
+    const factS = (i, green) => 'font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;' + (green ? 'color:#1d7a3a;' : '');
+
+    /* ---------- tiles ---------- */
+    const mkTiles = (TL) => TL.map((t, i) => ({
+      k: t[1], v: cs(t[0]), sub: t[2], href: t[4] || '#', hasHref: !!t[4], noHref: !t[4], aria: t[1] + ': ' + t[0] + (t[2] ? ', ' + t[2] : ''),
+      dotS: dot(t[3], t[5] === 'warn'),
+      vS: 'font-size:' + (String(t[0]).length > 9 ? '26px' : '34px') + ';font-weight:700;letter-spacing:-0.03em;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;',
+      subS: 'font-size:12px;font-variant-numeric:tabular-nums;' + (t[5] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: 'display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px;border-radius:14px;color:inherit;background:' + (t[5] === 'warn' ? '#fffaf0' : '#f7f7f9') + ';' + (t[5] === 'warn' ? 'box-shadow:inset 0 0 0 1px rgba(255,159,10,0.25);' : '') + 'animation:KPfnIn 520ms cubic-bezier(.22,.8,.24,1) ' + (220 + i * 70) + 'ms backwards;'
+    }));
+    const gridS = n => 'display:grid;grid-template-columns:repeat(auto-fit,minmax(' + (n > 4 ? 170 : 200) + 'px,1fr));gap:10px;';
+
+    /* ---------- overview cards (Branch money and targets) ---------- */
+    const mkOv = cards => cards.map((c, i) => ({ v: cs(c[0]), l: c[1], s2: c[2] || '',
+      sS: 'font-size:12px;font-variant-numeric:tabular-nums;' + (c[3] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: 'display:flex;flex-direction:column;gap:3px;min-width:0;padding:14px 16px;border-radius:14px;background:' + (c[3] === 'warn' ? '#fffaf0' : '#f7f7f9') + ';' + (c[3] === 'warn' ? 'box-shadow:inset 0 0 0 1px rgba(255,159,10,0.22);' : '') + 'animation:KPfnIn 480ms cubic-bezier(.22,.8,.24,1) ' + (260 + i * 50) + 'ms backwards;' }));
+
+    /* ---------- link rows ---------- */
+    const mkLinks = (title, rows, note) => ({ title, note: note || '', hasNote: !!note, rows: rows.map(r => ({ k: r[0], v: r[1], btn: r[2], href: r[3], dotS: 'flex:none;width:8px;height:8px;border-radius:50%;background:' + (r[4] || '#c7c7cc') + ';' + (r[4] ? 'box-shadow:0 0 0 4px ' + r[4] + '1f;' : '') })) });
+
+    /* ---------- tickable list (ring card) ---------- */
+    const C = 2 * Math.PI * 34;
+    const mkRing = (key, title, rows, foot) => {
+      const dn = Object.assign({}, st[key] || {});
+      const nDone = rows.filter(r => dn[r[0]]).length;
+      const tog = (id, label) => {
+        const cur = Object.assign({}, (this.state || {})[key] || {});
+        const was = cur[id];
+        const nx = Object.assign({}, cur, { [id]: was ? '' : NOW });
+        set({ [key]: nx });
+        if (!was) toast('Ticked: ' + label + ' · ' + NOW, () => set({ [key]: Object.assign({}, nx, { [id]: '' }) }));
+      };
+      const nextUp = rows.find(r => !dn[r[0]]);
+      return {
+        title, foot, count: nDone + '/' + rows.length,
+        ringLabel: title + ': ' + nDone + ' of ' + rows.length + ' done',
+        stroke: nDone === rows.length ? '#34c759' : 'url(#kpfn-rg)',
+        dash: (C * (nDone / rows.length) * e).toFixed(1) + ' ' + C.toFixed(1),
+        sub: nDone === rows.length ? 'All done. Nice work today.' : (rows.length - nDone) + ' left · next: ' + nextUp[1],
+        rows: rows.map(r => { const d = !!dn[r[0]]; return {
+          k: r[1], v: d ? 'done ' + dn[r[0]] + ' · ' + r[2] : r[2], href: r[4], btn: r[3], btnS: r[3] === 'Open' ? softBtn : mainBtn, done: d, checked: String(d),
+          kS: 'font-size:13.5px;' + (d ? 'color:#86868b;text-decoration:line-through;text-decoration-color:rgba(0,0,0,0.25);' : 'color:#1d1d1f;font-weight:500;'),
+          vS: 'font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (d ? 'color:#1d7a3a;' : 'color:#6e6e73;'),
+          aria: r[1] + ', ' + r[2] + (d ? ', done at ' + dn[r[0]] : ', not done'), tog: () => tog(r[0], r[1]),
+          boxS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;padding:0;border:0;cursor:pointer;' + (d ? 'background:#34c759;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;')
+        }; })
+      };
+    };
+
+    /* ---------- section tables and bars ---------- */
+    const BARC = { ok: '#34c759', warn: '#f0a020', bad: '#ff3b30' };
+    const mkSecs = (list, d0) => list.map((s0, si) => {
+      const al = i => (s0.align && s0.align[i] === 'r') ? 'right' : 'left';
+      return {
+        title: s0.title, note: s0.note || '', total: s0.total ? cs(s0.total) : '', isTable: s0.kind === 'table', isBars: s0.kind === 'bars', hasFoot: !!s0.foot, foot: s0.foot || '',
+        wrapS: 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.05),0 0 0 1px rgba(0,0,0,0.04);padding:20px 22px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;' + (s0.span === 'full' ? 'grid-column:1 / -1;' : s0.span === 2 ? 'grid-column:span 2;' : '') + 'animation-delay:' + (d0 + si * 60) + 'ms;',
+        head: (s0.head || []).map((t, i) => ({ t, cs: 'font-size:11.5px;font-weight:600;color:#6e6e73;letter-spacing:0.03em;padding:0 8px 8px;white-space:nowrap;border-bottom:1px solid rgba(0,0,0,0.1);text-align:' + al(i) + ';' })),
+        rows: (s0.rows || []).map((row, ri) => ({ rs: 'border-bottom:1px solid rgba(0,0,0,0.06);' + (ri === s0.rows.length - 1 && row[0] === 'All branches' ? 'font-weight:600;background:#fafafb;' : ''), cells: row.map((c, i) => ({ t: Array.isArray(c) ? c[0] : c, cs: 'height:40px;padding:0 8px;white-space:nowrap;text-align:' + al(i) + ';', st: Array.isArray(c) ? chipS(c[1]) : (i === 0 ? 'font-weight:500;' : 'color:#3a3a3c;') })) })),
+        bars: (s0.bars || []).map(b => ({ k: b[0], v: b[1], bar: 'height:100%;border-radius:980px;width:' + (Math.max(4, b[2]) * e).toFixed(1) + '%;background:' + (BARC[b[3]] || accent) + ';' }))
+      };
+    });
+
+    /* ---------- my week (approved roster) and leave ---------- */
+    const mkWeek = WK => WK.map((d, i) => ({
+      dow: d[0], dn: d[1], t1: d[3] ? d[2].split('–')[0] : d[2], t2: d[3] ? d[2].split('–')[1] : ' ', aria: (d[4] ? 'Today, ' : '') + d[0] + ' ' + d[1] + ' Nov: ' + d[2],
+      s: 'display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;min-width:0;' + (d[4] ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : d[3] ? 'background:#f7f7f9;color:#1d1d1f;' : 'background:transparent;color:#86868b;') + 'animation:KPfnIn 420ms cubic-bezier(.22,.8,.24,1) ' + (360 + i * 45) + 'ms backwards;',
+      barS: 'display:block;width:70%;height:4px;border-radius:980px;background:' + (d[3] ? (d[4] ? accent : '#c7d9f5') : 'transparent') + ';transform-origin:left center;transform:scaleX(' + (d[3] ? (0.2 + 0.8 * e).toFixed(3) : 1) + ');'
+    }));
+    const mkLeave = LV => LV.map(l => ({ k: l[0], v: l[1] + ' of ' + l[2] + ' days left', barS: 'height:100%;border-radius:980px;background:' + accent + ';width:' + (l[1] / l[2] * 100 * e).toFixed(1) + '%;' }));
+    const WK9 = (todayFirst) => [['MON', '23', '09:00–18:00', 9, true], ['TUE', '24', '09:00–18:00', 9, false], ['WED', '25', '09:00–18:00', 9, false], ['THU', '26', '09:00–18:00', 9, false], ['FRI', '27', '09:00–18:00', 9, false], ['SAT', '28', 'Off', 0, false], ['SUN', '29', 'Off', 0, false]];
+
+    const toastVals = {
+      hasToast: !!T, toastMsg: T ? T.msg : '', toastCanUndo: !!(T && T.undo), toastUndo: () => { if (T && T.undo) { T.undo(); set({ toast: null }); } },
+      toastWrapS: T ? 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:980px;background:rgba(29,29,31,0.94);color:#ffffff;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,0.22);animation:KPfnToast 320ms cubic-bezier(.22,.8,.24,1);max-width:calc(100vw - 32px);' : 'position:fixed;left:-9999px;'
+    };
+    const shiftBar = (title) => {
+      const pct = Math.round(((14 * 60 + 14) - 9 * 60) / (9 * 60) * 100);
+      return { title, done: 'now ' + NOW, of: '· ' + Math.floor((18 * 60 - (14 * 60 + 14)) / 60) + ' h ' + ((18 * 60 - (14 * 60 + 14)) % 60) + ' min left', aria: 'Shift progress: ' + pct + '% of 09:00 to 18:00', pct: String(pct),
+        s: 'height:100%;border-radius:980px;background:linear-gradient(90deg,#5ac8fa,' + accent + ');width:' + (pct * e).toFixed(1) + '%;',
+        marks: ['09:00', '', '18:00'].map(m => ({ t: m, s: '' })), hasBranches: false, branches: [], hasNote: false, note: '' };
+    };
+    /* Finance manager home (Mei Lin, all branches). Synthetic snapshot: Monday 23 Nov 2026, 2:14 PM.
+       Same content as the Finance profile on the Me page: money today, the approved grouped "Waiting for you" list
+       with its filters, the clinic target, Branch money and targets, Watch, Go to and every table. */
+    const ROWS = [["Cash refund · RM 50.00 · RCP-…4411", "Recorded by Aina R. · Wrong amount charged", "Review", "Billing.dc.html", "Cheras", "4 h", "Refunds to approve", "Cash refund · RCP-…4411", "RM 50.00"], ["Cash closing · 22 Nov · RM 2.00 short", "Counted by Siti · reason given", "Review", "Billing.dc.html", "Puchong", "20 h", "Cash closings", "Cash closing · 22 Nov", "RM 2.00 short"], ["DuitNow QR refund · RM 18.00 · RCP-…3980", "Recorded by Rosli · Duplicate payment", "Review", "Billing.dc.html", "Puchong", "1 d", "Refunds to approve", "DuitNow QR refund · RCP-…3980", "RM 18.00"], ["Refund over RM 300 · RM 420.00", "Branch manager sent it to Finance first", "Review", "Billing.dc.html", "Puchong", "1 d", "Refunds to approve", "Refund over RM 300", "RM 420.00"], ["Terminal check · 22 Nov · DuitNow QR", "−RM 42.00 · explanation needed", "Open", "Billing.dc.html", "Cheras", "20 h", "Terminal differences", "Terminal check · 22 Nov · DuitNow QR", "−RM 42.00"], ["Cash closing · 22 Nov · matches", "Counted by Aina R.", "Approve", "Billing.dc.html", "Cheras", "20 h", "Cash closings", "Cash closing · 22 Nov", "Matches"], ["Pay staff claim SC-0042 · RM 86.40", "Approved by HR Manager · Hafiz (CA)", "Pay", "HR.dc.html", "Cheras", "2 d", "Staff claims to pay", "Pay staff claim SC-0042", "RM 86.40"], ["Record Panel payment · AIA (TPA)", "Statement received · 14 accepted claims", "Record", "Panel.dc.html", "Cheras", "3 d", "Panel payments", "Record Panel payment · AIA (TPA)", "14 claims"], ["Cash closing · 21 Nov · RM 5.00 over", "Counted by Mei Ling · reason given", "Review", "Billing.dc.html", "Sg. Besi", "2 d", "Cash closings", "Cash closing · 21 Nov", "RM 5.00 over"], ["Pay staff claim SC-0043 · RM 60.00", "Approved by Director · Aisha (CA)", "Pay", "HR.dc.html", "Sg. Besi", "1 d", "Staff claims to pay", "Pay staff claim SC-0043", "RM 60.00"], ["Pay staff claim SC-0044 · RM 40.00", "Approved by HR Manager · Ravi (CA)", "Pay", "HR.dc.html", "Cheras", "4 h", "Staff claims to pay", "Pay staff claim SC-0044", "RM 40.00"], ["Supplier bill · Pharmaniaga · RM 3,210", "3-way match OK · pay in Bukku", "Accept", "Stock.dc.html", "Central store", "1 d", "Supplier bills", "Supplier bill · Pharmaniaga", "RM 3,210.00"]];
+    const key = 'fin:0';
+    const lf = st.lf || {};
+    const f = lf[key] || 'all';
+    const groups = [...new Set(ROWS.map(i => i[6]))];
+    const GC = { 'Refunds to approve': '#ff3b30', 'Cash closings': accent, 'Terminal differences': '#ff9f0a', 'Staff claims to pay': '#af52de', 'Panel payments': '#5ac8fa', 'Supplier bills': '#34c759' };
+    const pick = g => set({ lf: Object.assign({}, lf, { [key]: g }) });
+    const shown = ROWS.filter(i => f === 'all' || i[6] === f);
+    const nextItem = shown[0] || null;
+    const overdue = a => !!a && a.indexOf('d') > 0 && parseInt(a, 10) >= 2;
+    const openRows = st.ro || {};
+    const segP = on => 'border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;border-radius:980px;padding:0 12px;min-height:34px;white-space:nowrap;' + (on ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : 'background:transparent;color:#3a3a3c;');
+    const filters = [['all', 'All']].concat(groups.map(g => [g, g])).map(([g, label]) => ({ label, n: String(ROWS.filter(i => g === 'all' || i[6] === g).length), pressed: String(f === g), pick: () => pick(g), style: segP(f === g), nS: g.indexOf('Refund') === 0 ? 'color:#c4001a;font-weight:600;' : 'opacity:0.7;' }));
+    const gBtn = b => 'display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:92px;min-height:34px;border-radius:980px;font-size:13px;font-weight:600;white-space:nowrap;' + (b === 'Open' ? 'background:rgba(0,0,0,0.07);color:#1d1d1f;' : 'background:' + accent + ';color:#ffffff;');
+    const wgroups = groups.filter(g => f === 'all' || g === f).map((g, gi) => ({ label: g, n: String(ROWS.filter(i => i[6] === g).length), aria: g + ', ' + ROWS.filter(i => i[6] === g).length,
+      dotS: 'width:8px;height:8px;border-radius:50%;flex:none;background:' + GC[g] + ';',
+      s: 'animation:KPfnIn 460ms cubic-bezier(.22,.8,.24,1) ' + (gi * 60) + 'ms backwards;',
+      rows: ROWS.map((i, ii) => [i, ii]).filter(([i]) => i[6] === g).map(([i, ii]) => { const rid = key + ':' + ii; const op = !!openRows[rid]; const od = overdue(i[5]);
+        return { title: i[7] || i[0], amt: i[8] || '', k: i[0], v: i[1], full: i[0] + ' — ' + i[1], branch: i[4] || '', age: i[5] || '', ageText: (i[5] || '') + (od ? ' · overdue' : ''), ageS: od ? 'color:#c4001a;font-weight:600;' : '', group: g, btn: i[2], href: i[3] || '#', btnS: gBtn(i[2]),
+          pid: 'kpfn-w-0-' + ii, exp: String(op), hid: String(!op), tog: () => set({ ro: Object.assign({}, openRows, { [rid]: !op }) }),
+          chev: 'flex:none;width:14px;font-size:16px;line-height:1;color:#86868b;transition:transform 220ms ease;transform:rotate(' + (op ? '90deg' : '0deg') + ');',
+          foldS: 'overflow:hidden;max-height:' + (op ? '160px' : '0px') + ';opacity:' + (op ? '1' : '0') + ';visibility:' + (op ? 'visible' : 'hidden') + ';transition:max-height 300ms ease,opacity 200ms ease,visibility 0s linear ' + (op ? '0s' : '300ms') + ';' }; }) }));
+
+    /* donut: the same 12 rows by kind; a legend row sets the same filter as the list */
+    let acc = 0;
+    const segs = groups.map(g => { const n = ROWS.filter(i => i[6] === g).length; const len = C * n / ROWS.length; const o = { c: GC[g], dash: Math.max(0, len * e - 2).toFixed(1) + ' ' + C.toFixed(1), off: (-acc * e).toFixed(1), s: 'opacity:' + (f === 'all' || f === g ? '1' : '0.25') + ';transition:opacity 260ms ease;' }; acc += len; return o; });
+    const nOver = ROWS.filter(i => overdue(i[5])).length;
+    const legend = [['all', 'All kinds', '#1d1d1f']].concat(groups.map(g => [g, g, GC[g]])).map(([g, label, c]) => ({ k: label, n: String(ROWS.filter(i => g === 'all' || i[6] === g).length), pressed: String(f === g), pick: () => pick(g),
+      dotS: 'flex:none;width:9px;height:9px;border-radius:50%;background:' + c + ';',
+      nS: 'font-weight:600;font-variant-numeric:tabular-nums;' + (g.indexOf('Refund') === 0 ? 'color:#c4001a;' : 'color:#3a3a3c;'),
+      s: 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:36px;padding:0 10px;border-radius:10px;font-size:13px;' + (f === g ? 'background:rgba(0,122,255,0.08);color:#0062cc;font-weight:600;' : 'background:transparent;color:#1d1d1f;') }));
+
+    const t = { done: 172300, goal: 240000 };
+    const pct = Math.min(100, Math.round(t.done * 100 / t.goal));
+    const BR = [['Cheras', 77], ['Sg Besi', 70], ['Puchong', 69]];
+    const OVK = [["RM 7,289.40", "Collected today so far (money received)", "Cheras RM 3,450.90 · Sg Besi RM 1,620.20 · Puchong RM 2,218.30"], ["141", "Patients today", "Cheras 48 · Sg Besi 46 · Puchong 47"], ["RM 172,300", "Sales this month (invoices, incl. Panel share) · 72% of RM 240,000 target", "Cheras 77% · Sg Besi 70% · Puchong 69%"], ["RM 224,090", "Sales at month end, at this pace", "Short of target by RM 15,910 · Cheras RM 78,490 · Sg Besi RM 73,720 · Puchong RM 71,880", "warn"], ["RM 8,463", "Sales needed per day for target", "Cheras RM 2,340 · Sg Besi RM 3,013 · Puchong RM 3,110"], ["RM 14,620", "Panel claims open", "Submitted, not paid · 8 over 30 days · Cheras RM 6,480 · Sg Besi RM 4,210 · Puchong RM 3,930", "warn"], ["RM 27,750.50", "Panel outstanding", "Claims open RM 14,620 + approved Panel invoices not yet claimed RM 13,130.50"], ["RM 14.50 short", "Cash differences this month", "4 days · Cheras RM 17.50 short · Sg Besi RM 5.00 over · Puchong RM 2.00 short", "warn"], ["RM 640", "Stock expiring within 60 days", "Value at cost · 6 batches"], ["RM 86.40", "Transfer differences open", "Open cases: 2 · at cost"]];
+
+    return Object.assign({
+      greet: 'Good afternoon, Mei Lin',
+      dateLine: 'Monday, 23 Nov 2026 · 2:14 PM · Finance manager · All branches',
+      clk: clkVals,
+      shiftFacts: [['Where', 'All branches · finance'], clkFact, ['Day closes to approve', cs('3')], ['Waiting for you', cs(String(ROWS.length)) + ' · ' + nOver + ' overdue']].map((x, i) => ({ k: x[0], v: x[1], vS: factS(i, i === 1 && clk === 'in') })),
+      bar: { title: 'Clinic target, November', done: 'RM ' + cs(t.done.toLocaleString('en-MY')), of: 'of RM ' + t.goal.toLocaleString('en-MY'), aria: 'Clinic target, November: ' + pct + '%', pct: String(pct),
+        s: 'height:100%;border-radius:980px;background:linear-gradient(90deg,#5ac8fa,' + accent + ');width:' + (pct * e).toFixed(1) + '%;',
+        marks: [{ t: '1 Nov', s: '' }, { t: cs(String(pct)) + '% · day 23 of 30', s: 'font-weight:600;color:#1d1d1f;' }, { t: '30 Nov', s: '' }],
+        hasBranches: true, branches: BR.map(b => ({ k: b[0], v: cs(String(b[1])) + '%', s: 'height:100%;border-radius:980px;background:' + accent + ';width:' + (b[1] * e).toFixed(1) + '%;' })),
+        hasNote: true, note: 'Cheras 77% · Puchong 69% · Sg Besi 70%.' },
+      heroLinks: (nextItem ? [{ t: 'Open: ' + nextItem[0].split(' · ')[0], href: nextItem[3] || '#', s: mainP }] : []).concat([{ t: 'Billing →', href: 'Billing.dc.html', s: linkP }, { t: 'Reports →', href: 'Reports.dc.html', s: linkP }]),
+      dn: { label: 'Waiting for you: ' + ROWS.length + ' items, ' + nOver + ' overdue', n: cs(String(ROWS.length)), sub: nOver + ' overdue · oldest 3 d · ' + shown.length + ' shown below', segs, legend },
+      tilesTitle: 'Money today', tilesNote: 'All branches · up to 2:14 PM · receipt date',
+      tilesGridS: gridS(5),
+      tiles: mkTiles([
+        ['RM 7,289.40', 'Received today', 'cash RM 2,692.80 · non-cash RM 4,596.60', '#34c759', 'Reports.dc.html'],
+        ['RM 68.00', 'Refunds paid out today', '2 waiting for approval', '#ff3b30', 'Billing.dc.html', 'warn'],
+        ['RM 27,750.50', 'Panel outstanding', 'claims open RM 14,620 + not yet claimed · RM 3,120.00 over 60 days', '#5ac8fa', 'Reports.dc.html', 'warn'],
+        ['3', 'Day closes to approve', 'Cheras, Puchong, Sg Besi', '#007aff', 'Billing.dc.html'],
+        ['RM 9,400', 'Supplier bills due this week', '5 bills · pay in Bukku', '#af52de', 'Stock.dc.html']
+      ]),
+      wl: { title: (f === 'all' ? 'Waiting for you' : f) + ' · ' + shown.length, note: 'oldest first · items you recorded go to someone else', filters, groups: wgroups },
+      ovTitle: 'Branch money and targets', ovScope: 'All branches · money, no purchase-order approval', ovGridS: 'display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;',
+      ov: mkOv(OVK), ovNote: "Purchase orders are approved by the Director only (decision D20). Stock at cost: Director, Finance Manager and Store Admin (owner, 23 Nov); cost policy to be confirmed by the clinic's accountant. Panel claims open = submitted to a Panel and not yet paid. Panel outstanding = claims open plus approved Panel invoices not yet claimed. Targets are measured on invoice sales including the Panel share; Collected is money received (Cash plus Non-cash, as the Daily summary). The RM 80,000 branch targets are samples.",
+      secsA: mkSecs([{"kind": "table", "span": 2, "title": "Today's money by branch", "note": "23 Nov, up to 2:14 PM · receipt date", "head": ["Branch", "Cash (RM)", "Non-cash (RM)", "Refunds paid (RM)", "Total received (RM)", "Cash closing"], "align": ["l", "r", "r", "r", "r", "r"], "rows": [["Cheras", "1,240.50", "2,210.40", "50.00", "3,450.90", ["Open today", "mute"]], ["Sg Besi", "640.00", "980.20", "—", "1,620.20", ["Open today", "mute"]], ["Puchong", "812.30", "1,406.00", "18.00", "2,218.30", ["22 Nov waiting", "warn"]], ["All branches", "2,692.80", "4,596.60", "68.00", "7,289.40", ""]], "foot": "Total received is Cash plus Non-cash only; refunds are shown beside it, not taken off."}], 320),
+      watch: mkLinks('Watch', [['Panel ageing', 'AIA RM 1,480 over 60 days', 'Open', 'Reports.dc.html', '#ff9f0a'], ['Labour cost', 'October RM 141,900 (estimate)', 'Open', 'LabourCost.dc.html']]),
+      goto: mkLinks('Go to', [['Reports', 'Daily summary, Panel summary, Transaction detail', 'Open', 'Reports.dc.html'], ['Pay later to collect', '23 bills · RM 1,946.90', 'Open', 'Billing.dc.html'], ['Panel payments', 'record and split a Panel payment', 'Open', 'Panel.dc.html'], ['Daily cash closing', 'count, approve or return', 'Open', 'Billing.dc.html'], ['Terminal reconciliation', 'terminal figures against receipts', 'Open', 'Billing.dc.html']]),
+      secsB: mkSecs([{"kind": "table", "title": "Non-cash received today", "note": "All branches · by payment method", "head": ["Method", "Receipts", "RM", "Terminal check"], "align": ["l", "r", "r", "r"], "rows": [["Card terminal", "31", "1,986.40", ["Open today", "mute"]], ["DuitNow QR", "22", "1,204.00", ["Open today", "mute"]], ["Debit card (MyDebit)", "12", "742.20", ["Open today", "mute"]], ["Touch ’n Go eWallet", "9", "388.00", ["Open today", "mute"]], ["GrabPay", "4", "196.00", ["Open today", "mute"]], ["Bank transfer", "1", "80.00", ["Not classified", "warn"]]], "foot": "Bank transfer has no Cash or Non-cash class yet, so it counts as Non-cash."}, {"kind": "table", "title": "Refunds paid out today", "note": "Money handed back after a reversal", "head": ["Branch", "Receipt", "RM", "Method and reason", "Status"], "align": ["l", "l", "r", "l", "r"], "rows": [["Cheras", "RCP-…4411", "50.00", "Cash · Wrong amount charged", ["Waiting for approval", "warn"]], ["Puchong", "RCP-…3980", "18.00", "DuitNow QR · Duplicate payment", ["Waiting for approval", "warn"]]], "foot": "Waiting refunds count as paid out. A different person approves them."}, {"kind": "table", "title": "Pay later still owed", "note": "Approved pay-later bills not yet paid", "head": ["Branch", "Bills", "RM"], "align": ["l", "r", "r"], "rows": [["Cheras", "13", "1,146.40"], ["Sg Besi", "4", "312.00"], ["Puchong", "6", "488.50"]], "foot": ""}, {"kind": "bars", "span": 2, "title": "Panel outstanding", "total": "RM 27,750.50", "note": "Panel claims open (RM 14,620, submitted, not paid) plus approved Panel invoices not yet claimed (RM 13,130.50). Age from first submission or from invoice date.", "bars": [["0 to 30 days", "RM 18,420.00", 100, "ok"], ["31 to 60 days", "RM 6,210.50", 34, "warn"], ["61 to 90 days", "RM 2,140.00", 12, "warn"], ["Over 90 days", "RM 980.00", 5, "bad"]], "foot": ""}], 380),
+      wkHours: '45 h planned this week', week: mkWeek(WK9()), leave: mkLeave([['Annual leave', 11, 16], ['Medical leave', 13, 14]]),
+      roleNote: "Figures follow the Daily summary and Panel summary rules. Total received is Cash plus Non-cash only. Tax and e-Invoice: to confirm with the clinic's accountant."
+    }, toastVals);
+  }
+}
+</script>
+</body>
+</html>

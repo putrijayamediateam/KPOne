@@ -29,18 +29,19 @@ class ClinicalServicesPermissionMigrationTest extends ClinicalTestCase
         return require base_path(self::MIGRATION_PATH);
     }
 
-    public function test_fresh_migrate_and_seed_grants_the_permission_to_director_and_ca_supervisor_only(): void
+    public function test_fresh_migrate_and_seed_grants_the_permission_to_director_and_administrator_only(): void
     {
         $this->assertTrue(
             Permission::query()->where('name', ClinicalServiceCatalogueAdministrationService::PERMISSION)->where('guard_name', 'web')->exists(),
         );
-        foreach (['director', 'ca_supervisor'] as $roleName) {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor no longer holds it; the Administrator does (ADM-01).
+        foreach (['director', 'administrator'] as $roleName) {
             $this->assertTrue(
                 Role::query()->where('name', $roleName)->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION),
                 $roleName,
             );
         }
-        foreach (['resident_doctor', 'ca', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $roleName) {
+        foreach (['resident_doctor', 'ca', 'ca_supervisor', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $roleName) {
             $this->assertFalse(
                 Role::query()->where('name', $roleName)->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION),
                 $roleName,
@@ -63,7 +64,8 @@ class ClinicalServicesPermissionMigrationTest extends ClinicalTestCase
             Permission::query()->where('name', ClinicalServiceCatalogueAdministrationService::PERMISSION)->where('guard_name', 'web')->exists(),
         );
         $this->assertTrue(Role::query()->where('name', 'director')->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION));
-        $this->assertTrue(Role::query()->where('name', 'ca_supervisor')->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION));
+        $this->assertTrue(Role::query()->where('name', 'administrator')->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION));
+        $this->assertFalse(Role::query()->where('name', 'ca_supervisor')->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION));
         app(PermissionRegistrar::class)->forgetCachedPermissions();
         $this->assertTrue($director->fresh()->can(ClinicalServiceCatalogueAdministrationService::PERMISSION));
     }
@@ -98,7 +100,7 @@ class ClinicalServicesPermissionMigrationTest extends ClinicalTestCase
         $this->assertSame($permissionsAfterFirstUp, Permission::query()->count());
         $this->assertSame($grantsAfterFirstUp, DB::table('role_has_permissions')->count());
         $this->assertTrue(
-            Role::query()->where('name', 'ca_supervisor')->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION),
+            Role::query()->where('name', 'administrator')->firstOrFail()->hasPermissionTo(ClinicalServiceCatalogueAdministrationService::PERMISSION),
         );
     }
 }

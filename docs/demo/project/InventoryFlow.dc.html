@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inventory flow</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</helmet>
+<div style="min-height: 1080px; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; padding: 36px 40px 48px; box-sizing: border-box">
+  <div style="display: flex; flex-direction: column; gap: 22px">
+    <div style="display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 520px"><h1 style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Inventory flow</h1>
+        <p style="margin: 6px 0 0; color: #6e6e73">The whole stock life cycle in KPOne, from setting up an item to the reports. Every step opens the screen where it happens. Fictional data.</p></div>
+      <a href="InvMyWork.dc.html" style="{{btnG}}">My inventory work</a>
+      <a href="InvLanes.dc.html" style="{{btnG}}">Who does what</a>
+      <a href="InvTimeline.dc.html" style="{{btnG}}">Track a document</a>
+      <a href="Stock.dc.html" style="{{btnG}}">Open Inventory</a>
+      <a href="JourneyMap.dc.html" style="{{btnG}}">Patient journey</a>
+      <button type="button" onClick="{{startWalk}}" style="{{btnP}}">Walk it step by step</button>
+    </div>
+    <div style="display: flex; gap: 14px; flex-wrap: wrap">
+      <section style="flex: 2 1 520px; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 14px 18px; display: flex; flex-direction: column; gap: 6px">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 600">How to read this page</h2>
+        <p style="margin: 0; font-size: 13px; color: #3a3a3c">Columns are the stages, left to right. Rows are who does the work. A white card is the step; a dashed card shows where another role approves or helps. Click a card to see the real screen below, live, then "Open this screen". "Walk it step by step" goes through all 27 steps in order with Previous and Next.</p>
+      </section>
+      <section style="flex: 1 1 320px; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 14px 18px; display: flex; flex-direction: column; gap: 8px">
+        <h2 style="margin: 0; font-size: 14px; font-weight: 600">Legend</h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 12.5px; color: #3a3a3c"><span style="{{tBuilt}}">Built</span> on main <span style="{{tProp}}">Proposal</span> owner-approved, not built <span style="{{tBB}}">Being built</span> <span style="{{tDraft}}">Draft</span> pending review</div>
+        <p style="margin: 0; font-size: 12.5px; color: #6e6e73">Store Admin and Account Assistant are new roles (owner decision 20 to 21 Nov). Until they exist, a CA Supervisor and Finance do these steps.</p>
+      </section>
+    </div>
+    <div style="overflow-x: auto; padding: 4px; margin: -4px">
+      <div style="display: grid; grid-template-columns: 150px repeat(7, minmax(150px, 1fr)); gap: 8px; min-width: 1260px">
+        <span></span>
+        <sc-for list="{{phases}}" as="p" hint-placeholder-count="7"><span style="font-size: 12px; font-weight: 600; color: #6e6e73; padding: 0 2px">{{p}}</span></sc-for>
+        <sc-for list="{{lanes}}" as="l" hint-placeholder-count="4">
+          <span style="display: flex; flex-direction: column; justify-content: center; padding: 8px 4px; min-height: 90px"><span style="font-weight: 600; font-size: 14px">{{l.name}}</span><span style="font-size: 12px; color: #6e6e73">{{l.sub}}</span></span>
+          <sc-for list="{{l.cells}}" as="c" hint-placeholder-count="7"><div style="{{c.s}}">
+            <sc-for list="{{c.cards}}" as="k" hint-placeholder-count="2"><button type="button" onClick="{{k.go}}" aria-pressed="{{k.on}}" aria-label="{{k.aria}}" style="{{k.s}}"><span style="display: flex; align-items: center; gap: 6px"><span style="{{k.numS}}">{{k.n}}</span><sc-for list="{{k.tags}}" as="t" hint-placeholder-count="1"><span style="{{t.s}}">{{t.t}}</span></sc-for></span><span style="font-weight: 600; font-size: 13px; line-height: 1.3">{{k.title}}</span><span style="font-size: 11.5px; color: #6e6e73">{{k.note}}</span></button></sc-for>
+          </div></sc-for>
+        </sc-for>
+      </div>
+    </div>
+    <section aria-label="Selected step" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 18px 20px; display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start">
+      <div style="flex: 1 1 300px; max-width: 380px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Step {{selN}} of the flow · {{selPos}}</span><sc-for list="{{selTags}}" as="t" hint-placeholder-count="1"><span style="{{t.s}}">{{t.t}}</span></sc-for></div>
+        <h2 style="margin: 0; font-size: 21px; font-weight: 600; letter-spacing: -0.01em">{{selTitle}}</h2>
+        <span style="font-size: 13px"><span style="color: #6e6e73">Who:</span> {{selWho}}</span>
+        <p style="margin: 0; color: #3a3a3c">{{selText}}</p>
+        <p style="margin: 0; font-size: 13px; color: #3a3a3c; background: #f5f5f7; border-radius: 10px; padding: 10px 12px"><span style="font-weight: 600">Rules: </span>{{selRules}}</p>
+        <span style="font-size: 13px"><span style="color: #6e6e73">Opens:</span> {{selWhere}}</span>
+        <a href="{{selHref}}" style="{{btnP}} align-self: flex-start;">Open this screen →</a>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{prev}}" style="{{btnG}}">← Previous step</button><button type="button" onClick="{{next}}" style="{{btnG}}">Next step →</button></div>
+        <p style="margin: 0; font-size: 12px; color: #6e6e73">The preview on the right is the real screen, live: you can press its buttons here. For an Inventory tab, "Open this screen" opens the Inventory page; then press the section and tab named under "Opens".</p>
+      </div>
+      <div style="flex: 1 1 600px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 12px; color: #6e6e73">Live preview · {{selWhere}}</span>
+        <div style="position: relative; width: 100%; max-width: 860px; height: 645px; overflow: hidden; border-radius: 12px; background: #f5f5f7; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)">
+          <div style="width: 1440px; height: 1080px; transform: scale(0.5972); transform-origin: 0 0">
+            <sc-if value="{{pv_open}}" hint-placeholder-val="{{ false }}"><dc-import name="OpeningImport" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_sku}}" hint-placeholder-val="{{ false }}"><dc-import name="SkuEdit" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_price}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="sprice" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_reorder}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="low" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_preq}}" hint-placeholder-val="{{ false }}"><dc-import name="InvPurchaseRequest" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_rfq}}" hint-placeholder-val="{{ false }}"><dc-import name="InvRfq" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_po}}" hint-placeholder-val="{{ false }}"><dc-import name="InvCreatePO" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_appr}}" hint-placeholder-val="{{ false }}"><dc-import name="InvPoApprove" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_print}}" hint-placeholder-val="{{ false }}"><dc-import name="InvPoApprove" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_recv}}" hint-placeholder-val="{{ false }}"><dc-import name="InvReceive" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_bill}}" hint-placeholder-val="{{ false }}"><dc-import name="InvSupplierBill" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_accept}}" hint-placeholder-val="{{ false }}"><dc-import name="InvSupplierBill" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_breq}}" hint-placeholder-val="{{ false }}"><dc-import name="InvBranchRequest" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_disp}}" hint-placeholder-val="{{ false }}"><dc-import name="InvDispatch" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_rtr}}" hint-placeholder-val="{{ false }}"><dc-import name="InvReceiveTransfer" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_dsp}}" hint-placeholder-val="{{ false }}"><dc-import name="PharmacyCase" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_tus}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="tusage" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_ret}}" hint-placeholder-val="{{ false }}"><dc-import name="PharmacyCompleted" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_diff}}" hint-placeholder-val="{{ false }}"><dc-import name="InvReportDiff" demo="1" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_count}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="sheet" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_recall}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="recalls" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_sret}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="sret" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_cd}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="cdreg" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_health}}" hint-placeholder-val="{{ false }}"><dc-import name="Stock" tab="health" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_move}}" hint-placeholder-val="{{ false }}"><dc-import name="Reports" tab="sm" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_value}}" hint-placeholder-val="{{ false }}"><dc-import name="Reports" tab="sv" hint-size="1440px,1080px"></dc-import></sc-if>
+            <sc-if value="{{pv_sales}}" hint-placeholder-val="{{ false }}"><dc-import name="Reports" tab="medsales" hint-size="1440px,1080px"></dc-import></sc-if>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"$preview":{"width":1440,"height":1800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ST = [{"key": "open", "n": "Go-live", "title": "Opening stock import (CSV)", "lane": "br", "also": [["dir", "signs off"], ["fin", "signs off"]], "ph": 0, "text": "One CSV for the opening count: check first, then every row or none.", "rules": "Each opening needs a second person to sign it off (STK-1): a CA Supervisor, Finance Manager or Director who did not record it.", "tags": ["Built"], "where": "Import opening stock (popup)", "href": "OpeningImport.dc.html"}, {"key": "sku", "n": "1", "title": "Catalogue and SKU setup", "lane": "hq", "also": [["br", "CA Supervisor"]], "ph": 0, "text": "Item, SKU, one verified stock unit, barcode, storage. A pack conversion (1 bottle = 60 ml) is proposed and checked by someone else.", "rules": "One barcode, one SKU. Units cannot change once stock exists. Pack checks are on Inventory › Inventory › Pack checks.", "tags": ["Built"], "where": "SKUs (popup over Inventory)", "href": "SkuEdit.dc.html"}, {"key": "price", "n": "2", "title": "Supplier and price list", "lane": "hq", "also": [], "ph": 0, "text": "Pack size, price for one pack, lead time and minimum order per supplier; one preferred supplier.", "rules": "Prices are seen by the Director, Finance Manager and Store Admin only. Supplier names and contacts are on Suppliers.", "tags": ["Built"], "where": "Inventory › Purchasing › Supplier price list", "href": "Stock.dc.html"}, {"key": "reorder", "n": "3", "title": "Reorder suggestions", "lane": "br", "also": [["hq", "for the central store"]], "ph": 1, "text": "Average use × lead time, rounded up to whole packs; fills up to the maximum when one is set. Hana (AI agent) may suggest too.", "rules": "A suggestion never orders by itself. Tick rows and press \"Request these\".", "tags": ["Built"], "where": "Inventory › Ordering › Low stock and reorder", "href": "Stock.dc.html"}, {"key": "preq", "n": "4", "title": "Purchase request", "lane": "br", "also": [], "ph": 1, "text": "A CA or CA Supervisor asks for items for one location.", "rules": "Someone else turns it into a purchase order; you cannot convert your own request.", "tags": ["Built"], "where": "New purchase request (popup)", "href": "InvPurchaseRequest.dc.html"}, {"key": "rfq", "n": "5", "title": "Ask for quotes (RFQ)", "lane": "hq", "also": [], "ph": 1, "text": "Pick items, one request per supplier, record each quote, turn the chosen quote into a PO.", "rules": "KPOne sends nothing to suppliers. Not built yet (STK-48).", "tags": ["Proposal"], "where": "RFQ (popup)", "href": "InvRfq.dc.html"}, {"key": "po", "n": "6", "title": "Purchase order", "lane": "hq", "also": [], "ph": 1, "text": "Supplier, lines in packs and stock units, expected delivery from the lead time, estimated cost.", "rules": "Estimates only, labelled. The preparer never approves.", "tags": ["Built"], "where": "Create purchase order (popup)", "href": "InvCreatePO.dc.html"}, {"key": "appr", "n": "7", "title": "Approve the order", "lane": "dir", "also": [["fin", "approves today"]], "ph": 1, "text": "Today a Finance Manager or Director who did not prepare it approves. The owner decided: only the Director, every PO.", "rules": "Director-only approval is not built yet (STK-50). Return sends it back with a note.", "tags": ["Built", "Proposal"], "where": "Purchase order (popup) · Approve", "href": "InvPoApprove.dc.html"}, {"key": "print", "n": "8", "title": "Print and send the PO", "lane": "hq", "also": [], "ph": 1, "text": "A4 purchase order with the clinic letterhead; send it to the supplier yourself.", "rules": "KPOne does not email suppliers.", "tags": ["Built"], "where": "Purchase order (popup) · Print PO", "href": "InvPoApprove.dc.html"}, {"key": "recv", "n": "9", "title": "Receive at the central store", "lane": "hq", "also": [["br", "or at a branch"]], "ph": 2, "text": "Delivery reference, each lot with batch and the real expiry from the box, accepted, quarantined or rejected.", "rules": "Short, damaged, wrong item or expiry problems wait for a second person before stock posts. Quarantine places a hold. The central store itself is a proposal (STK-47).", "tags": ["Built", "Proposal"], "where": "Receive delivery (popup)", "href": "InvReceive.dc.html"}, {"key": "bill", "n": "10", "title": "Record the supplier bill", "lane": "fin", "also": [], "ph": 2, "text": "The Account Assistant records the bill; KPOne matches order, delivery and bill line by line.", "rules": "A difference is decided by someone who did not record the bill.", "tags": ["Built"], "where": "Supplier bill (popup) · Record bill", "href": "InvSupplierBill.dc.html"}, {"key": "accept", "n": "11", "title": "Accept the bill, due date, paid in Bukku", "lane": "fin", "also": [], "ph": 2, "text": "Only a Finance Manager accepts. Payment terms give the due date. Pay in Bukku, then tick \"Paid in Bukku\".", "rules": "KPOne pays nothing. Not built yet (STK-51, STK-49); the Director loses accept (owner, 22 Nov).", "tags": ["Proposal"], "where": "Supplier bill (popup) · Accept bill", "href": "InvSupplierBill.dc.html"}, {"key": "breq", "n": "12", "title": "Branch request (Thursday)", "lane": "br", "also": [], "ph": 3, "text": "The branch asks the central store for what it needs, once a week on Thursday, with a reminder.", "rules": "Another day warns only: marked \"Outside request day\", never blocked. Requests between branches are built (STK-31).", "tags": ["Proposal"], "where": "Request stock from the central store (popup)", "href": "InvBranchRequest.dc.html"}, {"key": "disp", "n": "13", "title": "Dispatch the transfer", "lane": "hq", "also": [], "ph": 3, "text": "Pick by earliest expiry, choose batches, send.", "rules": "A held or expired batch cannot be sent; a later batch needs a reason. Stock leaves the sender at dispatch.", "tags": ["Built"], "where": "Dispatch transfer (popup)", "href": "InvDispatch.dc.html"}, {"key": "rtr", "n": "14", "title": "Branch receives the transfer", "lane": "br", "also": [["fin", "resolves differences"], ["dir", "resolves differences"]], "ph": 3, "text": "Record accepted, short, damaged and extra per line.", "rules": "Only accepted stock enters. A difference stays open until someone who did not receive it resolves it.", "tags": ["Built"], "where": "Receive transfer (popup)", "href": "InvReceiveTransfer.dc.html"}, {"key": "dsp", "n": "15", "title": "Dispense at the Dispensary", "lane": "br", "also": [], "ph": 4, "text": "The CA picks batches from the saved lines, earliest expiry first, and prints labels.", "rules": "A held or expired batch cannot be dispensed; a later batch needs a reason. Whole bottles only where a pack conversion is checked.", "tags": ["Built"], "where": "Dispensary case", "href": "PharmacyCase.dc.html"}, {"key": "tus", "n": "16", "title": "Treatment-room usage and waste", "lane": "br", "also": [], "ph": 4, "text": "Stock used in a procedure, or wasted, comes out of stock at once; no patient link, no bill.", "rules": "A different person may reverse an entry once.", "tags": ["Built"], "where": "Inventory › Safety › Treatment room usage", "href": "Stock.dc.html"}, {"key": "ret", "n": "17", "title": "Patient returns", "lane": "br", "also": [], "ph": 4, "text": "A returned medicine is recorded on the completed case; a second CA Supervisor checks it: dispose, quarantine or refuse.", "rules": "Returned stock is never usable again; it goes to a patient-returns location. No refund in KPOne.", "tags": ["Built"], "where": "Dispensary completed · Medicine returns", "href": "PharmacyCompleted.dc.html"}, {"key": "diff", "n": "18", "title": "Report a difference", "lane": "br", "also": [], "ph": 5, "text": "Staff never type stock numbers. They report what they see; a governed count fixes it.", "rules": "Not built yet (STK-45, next in the build order).", "tags": ["Proposal"], "where": "Report a difference (popup)", "href": "InvReportDiff.dc.html"}, {"key": "count", "n": "19", "title": "Cycle count and governed count", "lane": "br", "also": [["dir", "approves"], ["fin", "approves"]], "ph": 5, "text": "Counts due by ABC class, blind (the system quantity stays hidden), recount, then a write-off proposal.", "rules": "Approved by someone other than the counter, recounter and proposer.", "tags": ["Built"], "where": "Inventory › Counts › Count sheet and Write-offs", "href": "Stock.dc.html"}, {"key": "recall", "n": "20", "title": "Recalls and batch holds", "lane": "dir", "also": [["br", "holds at the branch"]], "ph": 5, "text": "A Director starts a recall across branches; a branch places a safety hold on one batch.", "rules": "Another Director or a Finance Manager lifts a recall; a different person releases a hold.", "tags": ["Built"], "where": "Inventory › Safety › Recalls", "href": "Stock.dc.html"}, {"key": "sret", "n": "21", "title": "Supplier returns", "lane": "br", "also": [["fin", "approves"], ["dir", "approves"]], "ph": 5, "text": "A CA Supervisor asks to return lots from a verified delivery; dispatch takes them out of stock.", "rules": "Approved by a Finance Manager or Director, never the requester. Credit-note reference only; no payment.", "tags": ["Built"], "where": "Inventory › Purchasing › Supplier returns", "href": "Stock.dc.html"}, {"key": "cd", "n": "22", "title": "Controlled-drug register", "lane": "br", "also": [], "ph": 5, "text": "Every movement of a controlled medicine; checks by a second person.", "rules": "DRAFT, pending a pharmacist review. A difference needs a reason from the person who recorded it.", "tags": ["Built", "Draft"], "where": "Inventory › Safety › Controlled register", "href": "Stock.dc.html"}, {"key": "health", "n": "23", "title": "Stock health", "lane": "br", "also": [["dir", "reads"]], "ph": 6, "text": "Days on hand, turnover and expiry loss per SKU and location.", "rules": "Quantities only, no cost.", "tags": ["Built"], "where": "Inventory › Inventory › Stock health", "href": "Stock.dc.html"}, {"key": "move", "n": "24", "title": "Stock movement report", "lane": "fin", "also": [["dir", "reads"]], "ph": 6, "text": "Opening, received, dispensed, adjusted, transferred and closing per SKU.", "rules": "Quantities only. Download CSV.", "tags": ["Built"], "where": "Reports › Stock movement", "href": "Reports.dc.html"}, {"key": "value", "n": "25", "title": "Stock value", "lane": "dir", "also": [], "ph": 6, "text": "Weighted average cost, stock value, COGS and losses.", "rules": "Director only. Management report: cost policy to be confirmed by the clinic's accountant.", "tags": ["Built"], "where": "Reports › Stock value", "href": "Reports.dc.html"}, {"key": "sales", "n": "26", "title": "Medicine sales", "lane": "dir", "also": [["fin", "reads"]], "ph": 6, "text": "Top medicines by sales or gross profit, by month.", "rules": "Director and Finance Manager only. Never ranked by units.", "tags": ["Built"], "where": "Reports › Medicine sales", "href": "Reports.dc.html"}];
+    const LANES = [["hq", "Store Admin", "HQ central store, Cheras"], ["br", "CA and CA Supervisor", "at the branch"], ["dir", "Director", ""], ["fin", "Finance Manager and Account Assistant", ""]];
+    const PH = ["Set up", "Plan and buy", "Receive and pay", "Move to a branch", "Use", "Check and fix", "Report"];
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const TAG = { 'Proposal': 'flex:none;font-size:11px;font-weight:600;line-height:1.3;border-radius:6px;padding:1px 6px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;',
+      'Being built': 'flex:none;display:inline-flex;align-items:center;font-size:11px;font-weight:600;border-radius:6px;padding:1px 6px;background:#eef4ff;color:#1a4fa0;border:1px solid #c9dafc;white-space:nowrap;line-height:1.3;',
+      'Built': 'flex:none;font-size:11px;font-weight:600;border-radius:980px;padding:1px 7px;background:#e9f8ee;color:#1d7a3a;white-space:nowrap;',
+      'Draft': 'flex:none;font-size:11px;font-weight:600;border-radius:980px;padding:1px 7px;background:#fff4dc;color:#8a5a00;white-space:nowrap;' };
+    const sel = st.sel || 'open';
+    const idx = Math.max(0, ST.findIndex(s => s.key === sel));
+    const S = ST[idx];
+    const laneName = k => (LANES.find(l => l[0] === k) || ['', ''])[1];
+    const btnG = 'display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:rgba(0,0,0,0.07);color:#1d1d1f;white-space:nowrap;';
+    const btnP = 'display:inline-flex;align-items:center;justify-content:center;border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 18px;min-height:40px;background:' + accent + ';color:#ffffff;white-space:nowrap;';
+    const card = on => 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;width:100%;padding:10px 11px;border-radius:12px;' + (on ? 'background:rgba(0,122,255,0.08);' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);');
+    const ghost = on => 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:2px;width:100%;padding:8px 10px;border-radius:12px;border:1px dashed rgba(0,0,0,0.16);' + (on ? 'background:rgba(0,122,255,0.08);' : 'background:transparent;');
+    const numS = 'flex:none;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:980px;background:#1d1d1f;color:#ffffff;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;';
+    const pick = k => set({ sel: k });
+    const vals = {
+      accent, btnG, btnP, tBuilt: TAG.Built, tProp: TAG.Proposal, tBB: TAG['Being built'], tDraft: TAG.Draft,
+      phases: PH,
+      lanes: LANES.map(l => ({ name: l[1], sub: l[2], cells: PH.map((p, pi) => {
+        const main = ST.filter(s => s.ph === pi && s.lane === l[0]).map(s => ({ n: s.n, title: s.title, note: '', tags: s.tags.map(t => ({ t, s: TAG[t] })), on: String(s.key === sel), go: () => pick(s.key), aria: 'Step ' + s.n + ': ' + s.title + '. Show it below', s: card(s.key === sel), numS }));
+        const help = ST.filter(s => s.ph === pi && s.also.some(a => a[0] === l[0])).map(s => ({ n: s.n, title: s.title, note: s.also.find(a => a[0] === l[0])[1], tags: [], on: String(s.key === sel), go: () => pick(s.key), aria: 'Step ' + s.n + ': ' + s.title + ', ' + s.also.find(a => a[0] === l[0])[1] + '. Show it below', s: ghost(s.key === sel), numS: numS + 'background:#8e8e93;' }));
+        const cards = main.concat(help);
+        return { cards, s: 'display:flex;flex-direction:column;gap:6px;min-height:90px;box-sizing:border-box;' + (cards.length ? '' : 'border-radius:12px;background:rgba(0,0,0,0.025);') }; }) })),
+      selN: S.n, selPos: (idx + 1) + ' of ' + ST.length, selTitle: S.title, selText: S.text, selRules: S.rules, selWhere: S.where, selHref: S.href,
+      selWho: laneName(S.lane) + (S.also.length ? ' · ' + S.also.map(a => laneName(a[0]) + ' ' + a[1]).join(' · ') : ''),
+      selTags: S.tags.map(t => ({ t, s: TAG[t] })),
+      prev: () => pick(ST[(idx - 1 + ST.length) % ST.length].key), next: () => pick(ST[(idx + 1) % ST.length].key), startWalk: () => pick(ST[0].key)
+    };
+    ST.forEach(s => { vals['pv_' + s.key] = s.key === S.key; });
+    return vals;
+  }
+}
+</script>
+</body>
+</html>

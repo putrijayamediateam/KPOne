@@ -10,10 +10,11 @@ class WorkspaceTest extends VisitTestCase
     public function test_workspace_landing_is_role_aware_without_implying_clinical_authority(): void
     {
         foreach ([
-            'ca' => 'registration.index',
-            'ca_supervisor' => 'registration.index',
-            'resident_doctor' => 'queue.index',
-            // DAY-1a (owner, 22 Nov 2026): the roles that used to land on the Main Menu land on My day.
+            // Owner, 1 Dec 2026: every role lands on My home (My day), as in the demo; the boards are one link away.
+            'ca' => 'my-day',
+            'ca_supervisor' => 'my-day',
+            'resident_doctor' => 'my-day',
+            'medical_assistant' => 'my-day',
             'director' => 'my-day',
             'technical_admin' => 'my-day',
             'hr_manager' => 'my-day',
@@ -33,13 +34,13 @@ class WorkspaceTest extends VisitTestCase
         }
     }
 
-    public function test_resident_doctor_authority_takes_precedence_for_a_multi_role_director(): void
+    public function test_a_multi_role_director_who_is_also_a_resident_doctor_lands_on_my_day(): void
     {
         $actor = $this->actor('director');
         $actor->assignRole('resident_doctor');
         $this->selectBranch($actor);
 
-        $this->get(route('workspace'))->assertRedirectToRoute('queue.index');
+        $this->get(route('workspace'))->assertRedirectToRoute('my-day');
     }
 
     public function test_root_and_shared_workspace_navigation_converge_on_workspace(): void

@@ -33,7 +33,8 @@ class InventoryReferenceControllerTest extends ClinicalTestCase
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
         $this->actingAs($supervisor);
-        $medicine = app(MedicineAdministrationService::class)->create($supervisor, [
+        // Roles review (owner, 30 Nov 2026): an Administrator adds the medicine; the CA Supervisor links the stock.
+        $medicine = app(MedicineAdministrationService::class)->create($this->actor('administrator'), [
             'code' => 'HTTP-STOCK-MED', 'display_name' => 'Synthetic stocked medicine',
             'strength_text' => null, 'dosage_form' => null, 'order_unit' => 'tablet',
         ]);

@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Attendance confirmation</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+@keyframes kpToastIn{0%{opacity:0;transform:translate(-50%,8px)}10%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em}
+.lbl{font-size:13px;font-weight:500;color:#3a3a3c}
+.field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:#f5f5f7}
+.muted{font-size:12.5px;color:#6e6e73}
+.ghost{border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:40px;font:inherit;font-weight:500;cursor:pointer}
+.primary{border:0;background:#007aff;color:#ffffff;border-radius:980px;min-height:52px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+.th{font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em}
+.note{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:#f8f8fa;font-size:12.5px;color:#6e6e73}
+.paper{background:#ffffff;border-radius:10px;box-shadow:0 0 0 1px #e6e6ea,0 10px 24px rgba(0,0,0,0.08)}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+@media (max-width: 900px){.kp-pop-grid{grid-template-columns:minmax(0,1fr) !important}.kp-pop-grid>*{grid-column:auto !important;grid-row:auto !important}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Consultation" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">Attendance confirmation</h1><span style="font-size: 13px; color: #6e6e73">A-012 Ahmad Ismail · KPV-00004120</span></div>
+      <span style="display: inline-flex; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 4px 10px; color: #1a4fa8; background: #e8f0fe">Date only · not an MC</span><span style="display: inline-flex; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 4px 10px; color: #8a5a00; background: #fff4dc">Wording is a DRAFT until a doctor approves it</span>
+      <a href="Consultation.dc.html" aria-label="Close" style="margin-left:auto;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#1d1d1f" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+    </div>
+    <div class="kp-pop-grid" style="display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start">
+      <aside class="kp-left" style="grid-column: 1; grid-row: 2; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 50%; background: #e8f0fe; color: #1a4fa0; display: flex; align-items: center; justify-content: center; font-weight: 700">AI</span><span><span style="display: block; font-weight: 600; font-size: 16px">Ahmad Ismail</span><span class="muted">KP-000123</span></span></div>
+          <sc-for list="{{visit}}" as="v" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; min-height: 36px; align-items: center; border-bottom: 1px solid #f2f2f5"><span class="muted">{{v.k}}</span><span style="font-weight: 500">{{v.v}}</span></div></sc-for>
+        </section>
+        <section class="card" style="flex: 1; min-height: 0; overflow: auto; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 class="h2">Issued for this visit</h2>
+          <sc-for list="{{history}}" as="h" hint-placeholder-count="2">
+            <div style="padding: 12px; border-radius: 12px; background: #f8f8fa; display: flex; flex-direction: column; gap: 4px">
+              <span style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; font-weight: 600; font-size: 12.5px; font-variant-numeric: tabular-nums">{{h.no}}</span><span style="{{h.statusStyle}}">{{h.status}}</span></span>
+              <span class="muted">{{h.note}}</span>
+              <span style="display: flex; gap: 14px; font-size: 12.5px; font-weight: 600"><sc-for list="{{h.actions}}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{a.act}}" style="border: 0; background: transparent; padding: 0; min-height: 32px; font: inherit; font-weight: 600; color: #1d1d1f; cursor: pointer; text-decoration: underline; text-underline-offset: 3px">{{a.label}}</button></sc-for></span>
+            </div>
+          </sc-for>
+          <span style="font-size: 12px; color: #6e6e73">You can issue more than one (for example, one for the employer and one for school). CAs can view and print issued copies at this branch.</span>
+        </section>
+      </aside>
+      <main class="kp-mid" style="grid-column: 1; grid-row: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; max-width: 760px; width: 100%; box-sizing: border-box">
+          <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap"><h2 class="h2">New attendance confirmation</h2>
+            <div style="display: inline-flex; background: #f5f5f7; border-radius: 980px; padding: 4px; margin-left: auto"><sc-for list="{{langs}}" as="l" hint-placeholder-count="2"><button type="button" onClick="{{l.pick}}" aria-pressed="{{l.pressed}}" style="{{l.style}}">{{l.label}}</button></sc-for></div>
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+            <div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Attended on</span><span class="field" style="background: #ffffff; box-shadow: inset 0 0 0 1px #e6e6ea">20/11/2026<span class="muted">from the visit</span></span></div>
+            <div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Branch</span><span class="field" style="background: #ffffff; box-shadow: inset 0 0 0 1px #e6e6ea">Cheras<span class="muted">from the visit</span></span></div>
+          </div>
+          <div style="display: flex; flex-direction: column; gap: 6px"><span class="lbl">Intended recipient <span style="color: #6e6e73; font-weight: 400">· optional, 200 characters maximum</span></span>
+            <button type="button" onClick="{{toggleRecipient}}" class="field" style="cursor: pointer; border: 0; font: inherit; text-align: left; width: 100%; box-sizing: border-box">{{recipientText}}<span class="muted">{{recipientHint}}</span></button>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px; background: #fff4dc; color: #8a5a00; font-size: 13px; font-weight: 600"><span aria-hidden="true">!</span>Do not enter a diagnosis, symptoms or medical details here.</div>
+          <sc-if value="{{hasRecipient}}" hint-placeholder-val="{{ true }}">
+            <div onClick="{{toggleAck}}" role="checkbox" aria-checked="{{ackOn}}" style="{{ackWrap}}"><span style="{{ackBox}}">✓</span><span><span style="display: block; font-weight: 500">I explicitly acknowledge the patient's agreement to disclosure to the stated recipient.</span><span class="muted">A tick does not prove the clinic's written-consent or guardian procedure was followed.</span></span></div>
+          </sc-if>
+          <div class="note"><span aria-hidden="true" style="font-weight: 700; color: #1d1d1f">i</span><span>This letter only confirms the date the patient attended. It does not certify illness, fitness or leave, and it shows no date of birth, identity document or clinical content. No charge.</span></div>
+        </section>
+      </main>
+      <aside class="kp-right" style="grid-column: 2; grid-row: 1 / span 2; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+          <span style="display: flex; justify-content: space-between"><h2 class="h2">Preview</h2><span class="muted">A4 · {{langLabel}}</span></span>
+          <div class="paper" style="aspect-ratio: 210 / 297; padding: 18px 16px; display: flex; flex-direction: column; gap: 8px; font-size: 9.5px; color: #3a3a3c; overflow: hidden">
+            <div style="text-align: center; font-weight: 700; font-size: 11px; color: #1d1d1f">KLINIK PUTRIJAYA</div>
+            <div style="text-align: center; color: #6e6e73">[BRANCH ADDRESS] · Tel: 03-2000 0001</div>
+            <div style="border: 1.5px solid #007aff; color: #007aff; text-align: center; font-weight: 700; padding: 3px; border-radius: 4px">DRAFT · wording pending doctor approval</div>
+            <div style="text-align: center; font-weight: 700; font-size: 11px; color: #1d1d1f">{{title}}</div>
+            <div style="text-align: right">No: ATT/KP/CHR/2026/000213<br>Date: 20/11/2026</div>
+            <div>{{toLine}}</div>
+            <div style="line-height: 1.6">{{body}}</div>
+            <div style="font-style: italic; color: #6e6e73">{{notMc}}</div>
+            <div style="margin-top: auto; border-top: 1px solid #c7c7cc; padding-top: 4px; width: 60%">Dr. Farah N. (MMC No: 00000)</div>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; padding-top: 4px"><a href="Consultation.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: rgba(0,0,0,0.06); color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Cancel</a><button type="button" onClick="{{printDoc}}" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: rgba(0,0,0,0.06); color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Print</button><button type="button" onClick="{{issue}}" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 22px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; {{issueStyle}}">Issue attendance confirmation</button></div>
+  </div>
+
+  <sc-if value="{{kit.toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" style="{{kit.toastS}}"><span>{{kit.toastMsg}}</span><sc-if value="{{kit.toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{kit.toastNext}}" style="color: #ffffff; font-weight: 600; text-decoration: underline; white-space: nowrap">Next: {{kit.toastNextLabel}} →</a></sc-if></div>
+  </sc-if>
+  <sc-if value="{{kit.cfOn}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 16px">
+      <div role="dialog" aria-modal="true" aria-labelledby="kit-cf-t" style="background: #ffffff; border-radius: 14px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); padding: 20px 22px; width: 100%; max-width: 400px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+        <h2 id="kit-cf-t" style="margin: 0; font-size: 17px; font-weight: 600">{{kit.cfTitle}}</h2>
+        <p style="margin: 0; font-size: 13.5px; color: #3a3a3c">{{kit.cfBody}}</p>
+        <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px">
+          <button type="button" onClick="{{kit.cfNo}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Go back</button>
+          <button type="button" onClick="{{kit.cfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{kit.cfVerb}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <sc-if value="{{kit.shOn}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,0.28); display: flex; justify-content: flex-end">
+      <div role="dialog" aria-modal="true" aria-labelledby="kit-sh-t" style="background: #ffffff; width: 100%; max-width: 420px; height: 100%; box-sizing: border-box; padding: 22px 22px 18px; box-shadow: -18px 0 50px rgba(0,0,0,0.18); display: flex; flex-direction: column; gap: 12px; overflow: auto">
+        <div style="display: flex; align-items: center; gap: 10px"><h2 id="kit-sh-t" style="margin: 0; font-size: 18px; font-weight: 600; flex: 1">{{kit.shTitle}}</h2><sc-if value="{{kit.shProposal}}" hint-placeholder-val="{{ false }}"><span style="{{tagProposal}}">Proposal: needs owner approval</span></sc-if><button type="button" onClick="{{kit.shClose}}" aria-label="Close" style="border: 0; background: #f0f0f3; color: #1d1d1f; width: 44px; height: 44px; border-radius: 50%; font: inherit; font-size: 18px; cursor: pointer">×</button></div>
+        <p style="margin: 0; font-size: 13px; color: #6e6e73">{{kit.shNote}}</p>
+        <div style="display: flex; flex-direction: column">
+          <sc-for list="{{kit.shRows}}" as="kr" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; gap: 12px; align-items: center; min-height: 44px; border-bottom: 1px solid #f2f2f5; font-size: 13.5px"><span style="color: #3a3a3c">{{kr.k}}</span><span style="font-weight: 600; text-align: right">{{kr.v}}</span></div></sc-for>
+        </div>
+        <div style="margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; padding-top: 8px">
+          <button type="button" onClick="{{kit.shClose}}" style="border: 0; background: #f0f0f3; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">Close</button>
+          <sc-if value="{{kit.shHasAct}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{kit.shAct}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{kit.shActLabel}}</button></sc-if>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+  <div hidden><a href="Consultation.dc.html" data-next="Consultation.dc.html" hidden tabindex="-1" aria-hidden="true">Consultation.dc.html</a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kitSet(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  demo(msg, next, label) {
+    return (e) => {
+      const t = e && e.currentTarget;
+      const root = t && t.getRootNode ? t.getRootNode() : document;
+      this.kitSet({ kitToast: 'Done (demo): ' + msg, kitNext: next || '', kitNextLabel: label || '', kitN: ((this.state || {}).kitN || 0) + 1 });
+      clearTimeout(this._kitT); this._kitT = setTimeout(() => this.kitSet({ kitToast: '' }), 3400);
+      if (next) setTimeout(() => { const q = 'a[data-next="' + next + '"]'; const a = (root && root.querySelector && root.querySelector(q)) || document.querySelector(q); if (a) a.click(); }, 1200);
+    };
+  }
+  go(next) { return (e) => { const t = e && e.currentTarget; const root = t && t.getRootNode ? t.getRootNode() : document; const q = 'a[data-next="' + next + '"]'; const a = (root && root.querySelector && root.querySelector(q)) || document.querySelector(q); if (a) a.click(); }; }
+  note(msg) { return () => { this.kitSet({ kitToast: msg, kitNext: '', kitNextLabel: '' }); clearTimeout(this._kitT); this._kitT = setTimeout(() => this.kitSet({ kitToast: '' }), 3400); }; }
+  sheet(title, note, rows, actLabel, act, proposal) { return () => this.kitSet({ kitSh: { title, note: note || '', rows: (rows || []).map(([k, v]) => ({ k, v })), actLabel: actLabel || '', act: act || null, proposal: !!proposal } }); }
+  ask(title, body, verb, onYes) { return () => this.kitSet({ kitCf: { title, body, verb, onYes } }); }
+  kitVals() {
+    const S = this.state || {}; const cf = S.kitCf; const sh = S.kitSh;
+    return {
+      toastOn: !!S.kitToast, toastMsg: S.kitToast || '', toastHasNext: !!S.kitNext, toastNext: S.kitNext || '#', toastNextLabel: S.kitNextLabel || '',
+      toastS: 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:90;display:flex;align-items:center;gap:14px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#26262b;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 14px 36px rgba(0,0,0,0.28);animation:kpToastIn 3.4s ease forwards;',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfVerb: cf ? cf.verb : '',
+      shOn: !!sh, shTitle: sh ? sh.title : '', shNote: sh ? sh.note : '', shRows: sh ? sh.rows : [], shHasAct: !!(sh && sh.act), shActLabel: sh ? sh.actLabel : '', shProposal: !!(sh && sh.proposal),
+      shClose: () => this.kitSet({ kitSh: null }),
+      shAct: (e) => { const f = sh && sh.act; this.kitSet({ kitSh: null }); if (f) f(e); },
+      cfNo: () => this.kitSet({ kitCf: null }),
+      cfYes: () => { const f = cf && cf.onYes; this.kitSet({ kitCf: null }); if (f) f(); }
+    };
+  }
+  renderVals() { return Object.assign({}, this.baseVals(), { kit: this.kitVals(), tagProposal: 'display:inline-flex;align-items:center;flex:none;font-size:12px;font-weight:600;line-height:1.3;border-radius:980px;padding:2px 9px;white-space:nowrap;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;', tagBuilding: 'display:inline-flex;align-items:center;flex:none;font-size:12px;font-weight:600;line-height:1.3;border-radius:980px;padding:2px 9px;white-space:nowrap;background:#fff4dc;color:#8a5a00;border:1px solid #f3dca4;' }); }
+
+  baseVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const pill = (bg, fg) => 'flex:none;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + bg + ';color:' + fg + ';';
+    const P = { red: pill('#f5f5f7', '#d70015'), amber: pill('#fff4dc', '#8a5a00'), green: pill('#e9f8ee', '#1d7a3a'), grey: pill('#f5f5f7', '#6e6e73'), blue: pill('#e8f0fe', '#1a4fa8'), purple: pill('#f1ecfd', '#5a32a8') };
+    const strip = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const row = on => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 10px;border-radius:14px;cursor:pointer;' + (on ? 'background:rgba(0,122,255,0.08);' : '');
+    const seg = on => 'border:0;border-radius:980px;padding:8px 16px;font:inherit;font-size:13px;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;');
+    const box = on => 'flex:none;width:20px;height:20px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const av = (bg, fg) => 'flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg + ';';
+    const lang = st.lang || 'en';
+    const rec = st.rec ?? true;
+    const ack = !!st.ack;
+    const ready = !rec || ack;
+    const en = lang === 'en';
+    const VO = !!st.voided;
+    const H_ACTS = VO ? [{ label: 'Open copy', act: this.sheet('ATT/KP/CHR/2026/000212', 'Issued copy · void. Opening a copy is recorded.', [['Status', 'Void'], ['For', 'School (demo)'], ['Attended on', '20/11/2026'], ['Issued', '10:12 by Dr. Farah N.']]) }] : [
+      { label: 'Open copy', act: this.sheet('ATT/KP/CHR/2026/000212', 'Issued copy. It prints with COPY and its current status. Opening a copy is recorded.', [['Status', 'Current'], ['For', 'School (demo)'], ['Attended on', '20/11/2026'], ['Issued', '10:12 by Dr. Farah N.'], ['Language', 'English']], 'Print copy', this.demo('ATT/KP/CHR/2026/000212 printed as COPY.')) },
+      { label: 'Replace', act: this.demo('replacement drafted. Issue it to replace ATT/KP/CHR/2026/000212, which will show Replaced.') },
+      { label: 'Void', act: this.ask('Void this attendance confirmation?', 'ATT/KP/CHR/2026/000212 will show Void on every copy. Only the original issuer can void it, and it cannot be undone.', 'Void', () => { this.kitSet({ voided: true }); this.demo('ATT/KP/CHR/2026/000212 voided. The chain is closed.')(null); }) }];
+    return {
+      accent,
+      langs: [['en', 'English'], ['bm', 'Bahasa Melayu']].map(([k, label]) => ({ label, pressed: String(lang === k), pick: () => this.setState({ lang: k }), style: seg(lang === k) })),
+      langLabel: en ? 'English' : 'Bahasa Melayu',
+      title: en ? 'ATTENDANCE CONFIRMATION' : 'PENGESAHAN KEHADIRAN',
+      body: en ? 'This is to confirm that AHMAD ISMAIL (KP-000123) attended Klinik Putrijaya, Cheras on 20/11/2026.' : 'Adalah disahkan bahawa AHMAD ISMAIL (KP-000123) telah hadir ke Klinik Putrijaya, Cheras pada 20/11/2026.',
+      notMc: en ? 'This is not a medical certificate.' : 'Ini bukan sijil cuti sakit.',
+      toLine: rec ? (en ? 'To: Human Resources, Contoh Sdn Bhd (demo)' : 'Kepada: Sumber Manusia, Contoh Sdn Bhd (demo)') : '',
+      visit: [{ k: 'Visit', v: 'KPV-00004120' }, { k: 'Seen by', v: 'Dr. Farah N.' }, { k: 'Status', v: 'Serving' }, { k: 'Checkout', v: 'Not yet' }],
+      history: [{ no: 'ATT/KP/CHR/2026/000212', status: VO ? 'Void' : 'Current', statusStyle: VO ? P.red : P.green, note: 'For: school (demo) · issued 10:12 by you', actions: H_ACTS }],
+      hasRecipient: rec,
+      recipientText: rec ? 'Human Resources, Contoh Sdn Bhd (demo)' : 'No recipient',
+      recipientHint: rec ? 'tap to clear' : 'tap to add',
+      toggleRecipient: () => this.setState({ rec: !rec, ack: false }),
+      ackOn: String(ack), ackBox: box(ack), toggleAck: () => this.setState({ ack: !ack }),
+      ackWrap: 'display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:12px;cursor:pointer;' + (ack ? 'background:#e9f8ee;' : 'background:#fff4dc;'),
+      printDoc: this.demo('attendance confirmation preview sent to the printer. Sign it and keep the signed duplicate.'),
+      issue: ready ? this.demo('ATT/KP/CHR/2026/000213 issued for Ahmad Ismail. Print it, sign it and keep the signed duplicate.', 'Consultation.dc.html', 'Consultation') : this.note('Tick the agreement to disclosure first, or clear the recipient.'),
+      issueStyle: 'margin-top:auto;' + (ready ? '' : 'opacity:0.35;cursor:not-allowed;')
+    };
+
+  }
+}
+</script>
+</body>
+</html>

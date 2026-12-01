@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pilot readiness</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:420px !important}
+  .kp-work.kp-3>.kp-mid{min-height:640px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button,.kp-work.kp-3>.kp-right>.kp-act{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="PilotReadiness.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Dr. Director" user-role="Director" user-ini="DR" duty="08:05" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header data-kp-frame="record" style="flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 28px 12px; background: #f5f5f7; border-bottom: 1px solid rgba(0,0,0,0.06)">
+      <a href="Stock.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 28px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">‹ Inventory</a>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Pilot readiness</div>
+
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+          <a href="OpeningImport.dc.html" style="display: inline-flex; align-items: center; background: #ffffff; border-radius: 980px; padding: 0 16px; min-height: 44px; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)">Import opening stock</a>
+        </div>
+      </div>
+      <p style="margin: 0; font-size: 13px; color: #6e6e73">A review checklist, not a dispensing gate · synthetic data only</p>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 260px; min-width: 0; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; font-weight: 600; color: #86868b; letter-spacing: 0.05em; padding: 0 8px 6px">BEFORE THE PILOT</span>
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+          <button type="button" onClick="{{t.pick}}" aria-current="{{t.cur}}" style="{{t.row}}"><span style="{{t.ic}}">{{t.k}}</span><span style="flex: 1; min-width: 0"><span style="display: block">{{t.label}}</span><span style="font-size: 12px; color: #86868b; font-weight: 400">{{t.sub}}</span></span><span style="{{t.chip}}">{{t.count}}</span></button>
+        </sc-for>
+        <span style="font-size: 11px; font-weight: 600; color: #86868b; letter-spacing: 0.05em; padding: 16px 8px 6px">CHECKLIST · CHERAS</span>
+        <sc-for list="{{check}}" as="c" hint-placeholder-count="5">
+          <div style="display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 8px; font-size: 13px"><span style="{{c.dot}}">{{c.mark}}</span><span style="flex: 1">{{c.k}}</span></div>
+        </sc-for>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <sc-for list="{{strip}}" as="s" hint-placeholder-count="4"><div style="{{s.style}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-for>
+        </div>
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 4px; flex-wrap: wrap">
+            <h1 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{listTitle}}</h1>
+            <span style="display: flex; align-items: center; min-height: 36px; padding: 0 12px; margin-left: auto; border-radius: 12px; background: #f5f5f7; color: #86868b; font-size: 13px">Search SKU</span>
+          </div>
+          <span style="font-size: 12.5px; color: #86868b; margin: 0 6px 8px">{{listHint}}</span>
+          <div style="display: flex; gap: 12px; padding: 0 10px 6px; font-size: 11.5px; font-weight: 600; color: #86868b; letter-spacing: 0.04em">
+            <span style="flex: 1 1 200px">{{h1}}</span><span style="flex: 0 1 190px">{{h2}}</span><span style="flex: 0 1 150px">{{h3}}</span><span style="flex: none; width: 128px; text-align: center">STATUS</span>
+          </div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+            <button type="button" onClick="{{r.pick}}" aria-current="{{r.cur}}" style="{{r.row}}">
+              <span style="flex: 1 1 200px; min-width: 0"><span style="display: block; font-weight: 500">{{r.a}}</span><span style="font-size: 12px; color: #86868b">{{r.a2}}</span></span>
+              <span style="flex: 0 1 190px; min-width: 0; font-size: 13px; color: #3a3a3c">{{r.b}}</span>
+              <span style="flex: 0 1 150px; min-width: 0; font-size: 13px; color: #3a3a3c">{{r.c}}</span>
+              <span style="{{r.chip}}">{{r.state}}</span>
+            </button>
+          </sc-for>
+        </section>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 330px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+          <span style="font-size: 12px; color: #6e6e73">{{dKind}}</span>
+          <h2 style="margin: -6px 0 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{dTitle}}</h2>
+          <sc-for list="{{dFacts}}" as="f" hint-placeholder-count="4">
+            <div style="display: flex; justify-content: space-between; gap: 12px; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span style="color: #6e6e73">{{f.k}}</span><span style="font-weight: 500; text-align: right">{{f.v}}</span></div>
+          </sc-for>
+          <div style="{{dNoteS}}">{{dNote}}</div>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Why this matters</h2>
+          <span style="font-size: 12.5px; color: #3a3a3c">{{why}}</span>
+        </section>
+        <button type="button" onClick="{{act}}" style="margin-top: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; min-height: 48px; padding: 0 22px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">{{action}}</button>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+  </div>
+</div>
+<div role="status" aria-live="polite" style="{{kToastS}}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span style="flex: 1; min-width: 0">{{kToastMsg}}</span><a href="{{kNextHref}}" style="{{kNextS}}">Next: {{kNextLabel}} →</a></div>
+<a id="{{kNavId}}" href="{{kNextHref}}" tabindex="-1" aria-hidden="true" style="display: none">Next page</a>
+<div style="{{kDlgWrapS}}"><div role="dialog" aria-modal="true" aria-label="{{kDlgTitle}}" style="width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{kDlgTitle}}</h2><p style="margin: 0; font-size: 13.5px; color: #6e6e73">{{kDlgText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{kDlgNo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #1d1d1f">Keep it</button><button type="button" onClick="{{kDlgYes}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #d70015">{{kDlgYesLabel}}</button></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "The stock checklist before the pilot: stock units, opening sign-off and barcodes.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Inventory","href":"Stock.dc.html"},{"k":"Import opening stock","href":"OpeningImport.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Dispensing is refused when the dispensing unit of a SKU differs from its stock unit.","The person who recorded an opening cannot sign it off.","One barcode belongs to one SKU in the organisation."])
+      ]
+    };
+  }
+  __kpBase() {
+    /* click kit: toast, next-page, confirm dialog */
+    const kS = this.state || {};
+    const kSet = o => this.setState(Object.assign({}, this.state || {}, o));
+    const kNav = 'kp-next-PilotReadiness';
+    const kFire = (spec, extra) => {
+      const tick = ((this.state || {}).kTick || 0) + 1;
+      kSet(Object.assign({ kToast: (spec.raw ? '' : 'Done (demo): ') + spec.msg, kNext: spec.next || '', kNextL: spec.label || '', kTick: tick, kDlg: null }, spec.patch || {}, extra || {}));
+      if (typeof window !== 'undefined') {
+        setTimeout(() => { if (((this.state || {}).kTick || 0) === tick) kSet({ kToast: '' }); }, 4200);
+        if (spec.next) setTimeout(() => { const a = document.getElementById(kNav); if (a) a.click(); }, 1200);
+      }
+    };
+    const kDone = (msg, next, label, patch) => () => kFire({ msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch });
+    const kAsk = (title, text, yes, msg, next, label, patch) => () => kSet({ kDlg: { title, text, yes, spec: { msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch } } });
+    const kInfo = msg => () => kFire({ msg, raw: true });
+    const kDlg = kS.kDlg || null;
+    const KIT = {
+      kNavId: kNav,
+      kToastMsg: kS.kToast || '',
+      kNextHref: kS.kNext || '#',
+      kNextLabel: kS.kNextL || '',
+      kNextS: kS.kNext ? 'flex:none;font-weight:600;color:#1d1d1f;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;' : 'display:none;',
+      kToastS: 'position:fixed;z-index:60;left:50%;bottom:24px;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:12px;background:#ffffff;color:#1d1d1f;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.16),0 0 0 1px rgba(0,0,0,0.06);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (kS.kToast ? '0s' : '260ms') + ';opacity:' + (kS.kToast ? '1' : '0') + ';visibility:' + (kS.kToast ? 'visible' : 'hidden') + ';transform:translate(-50%,' + (kS.kToast ? '0' : '8px') + ');',
+      kDlgWrapS: kDlg ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      kDlgTitle: kDlg ? kDlg.title : '',
+      kDlgText: kDlg ? kDlg.text : '',
+      kDlgYesLabel: kDlg ? kDlg.yes : '',
+      kDlgNo: () => kSet({ kDlg: null }),
+      kDlgYes: () => { const d = (this.state || {}).kDlg; if (d) kFire(d.spec); }
+    };
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const stripItem = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const TONE = { amber: ['#fff4dc', '#8a5a00'], red: ['#f5f5f7', '#d70015'], green: ['#e9f8ee', '#1d7a3a'], blue: ['#e8f0fe', '#1a4fa8'], grey: ['#f5f5f7', '#6e6e73'], violet: ['#f1ecfd', '#5a32a8'], teal: ['#e3f6f5', '#0b6f69'] };
+    const chip = t => 'flex:none;white-space:nowrap;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const ic = t => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const rowStyle = on => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border:0;border-radius:14px;font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%;box-sizing:border-box;' + (on ? 'background:rgba(0,122,255,0.08);' : 'background:transparent;');
+    const tabStyle = on => 'border:0;border-radius:980px;padding:0 14px;min-height:36px;font:inherit;font-size:13px;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.06);' : 'background:transparent;color:#6e6e73;');
+    const av = t => 'flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+
+    const tab = st.tab || 'opening';
+    const T = { units: ['UN', 'violet'], opening: ['OP', 'teal'], barcodes: ['BC', 'red'] };
+    const tabs = [['units', 'Stock units', 'One verified base unit per SKU', '6 left'], ['opening', 'Opening stock', 'Signed off by someone else', '11 left'], ['barcodes', 'Duplicate barcodes', 'One code, one SKU', '2']].map(([k, label, sub, count]) => ({ label, sub, count, k: T[k][0], ic: ic(T[k][1]), chip: chip(k === 'barcodes' ? 'red' : 'amber'), cur: String(tab === k), pick: () => this.setState(Object.assign({}, this.state || {}, { tab: k, sel: 0 })), row: rowStyle(tab === k) + (tab === k ? 'font-weight:600;' : '') }));
+    const sel = st.sel || 0;
+    const stc = s => 'flex:none;width:128px;text-align:center;font-size:12px;font-weight:600;border-radius:980px;padding:4px 0;' + ({ green: 'background:#e9f8ee;color:#1d7a3a;', amber: 'background:#fff4dc;color:#8a5a00;', red: 'background:#f5f5f7;color:#d70015;', grey: 'background:#f5f5f7;color:#6e6e73;' })[s];
+    const D = {
+      units: { title: 'Stock units · 58 of 64 verified', hint: 'Dispensing is refused when the dispensing unit of a SKU differs from its stock unit.', h: ['SKU', 'BASE STOCK UNIT', 'DISPENSED AS'], rows: [
+        ['Diclofenac gel 1% 20 g', 'SKU-DG20', 'tube', 'gram', 'Units differ', 'red'],
+        ['Salbutamol inhaler', 'SKU-SB100', 'inhaler', 'inhaler', 'Not verified', 'amber'],
+        ['Normal saline 500 ml', 'SKU-NS500', 'bottle', 'bottle', 'Not verified', 'amber'],
+        ['Amoxicillin syrup 125 mg/5 ml', 'SKU-AMS125', 'Not defined', 'ml', 'Not defined', 'red'],
+        ['Cough mixture 100 ml', 'SKU-CM100', 'bottle', 'Not mapped', 'Not mapped', 'grey'],
+        ['Omeprazole 20 mg', 'SKU-OM20 · 2 active SKUs', 'capsule', 'capsule', 'Ambiguous', 'red'],
+        ['Paracetamol 500 mg', 'SKU-PC500', 'tablet', 'tablet', 'Verified', 'green'],
+        ['Amoxicillin 250 mg', 'SKU-AM250', 'capsule', 'capsule', 'Verified', 'green'],
+        ['Cetirizine 10 mg', 'SKU-CE10', 'tablet', 'tablet', 'Verified', 'green'],
+        ['Loratadine 10 mg', 'SKU-LO10', 'tablet', 'tablet', 'Verified', 'green'],
+        ['Metformin 500 mg', 'SKU-MF500', 'tablet', 'tablet', 'Verified', 'green'],
+        ['Gauze swab 10 x 10', 'SKU-GZ10', 'pack', 'pack', 'Verified', 'green']
+      ], action: 'Verify unit', why: 'One verified base unit per SKU keeps every quantity exact. A box and a tablet are never mixed in one count.' },
+      opening: { title: 'Opening stock · 41 of 52 signed off', hint: 'Recorded with a real expiry date. The person who recorded an opening cannot sign it off.', h: ['SKU AND BATCH', 'OPENING RECORDED', 'RECORDED BY'], rows: [
+        ['Paracetamol 500 mg', 'PC-0519 · exp 05/2027 · Dispensary', '1,240 tablet', 'Siti · 2 Nov', 'Ready to sign', 'amber'],
+        ['Amoxicillin 250 mg', 'AM-2207 · exp 03/2027 · Store room', '410 capsule', 'Siti · 2 Nov', 'Ready to sign', 'amber'],
+        ['Cetirizine 10 mg', 'CE-0940 · exp 02/2027 · Dispensary', '320 tablet', 'Siti · 2 Nov', 'Ready to sign', 'amber'],
+        ['Salbutamol inhaler', 'SB-0102 · exp 06/2027 · Dispensary', '14 inhaler', 'You · 3 Nov', 'You recorded it', 'grey'],
+        ['Normal saline 500 ml', 'NS-0560 · exp 08/2027 · Treatment room', '30 bottle', 'Siti · 3 Nov', 'Unit not verified', 'red'],
+        ['Omeprazole 20 mg', 'OM-3301 · exp 04/2027 · Dispensary', '168 capsule', 'Siti · 3 Nov', 'Ready to sign', 'amber'],
+        ['Metformin 500 mg', 'MF-5120 · exp 09/2027 · Dispensary', '900 tablet', 'Siti · 2 Nov', 'Ready to sign', 'amber'],
+        ['Ibuprofen 400 mg', 'IB-4410 · exp 10/2027 · Store room', '400 tablet', 'Siti · 2 Nov', 'Signed off', 'green'],
+        ['Loratadine 10 mg', 'LO-1180 · exp 08/2027 · Dispensary', '150 tablet', 'Siti · 2 Nov', 'Signed off', 'green'],
+        ['Chlorpheniramine 4 mg', 'CP-0077 · exp 06/2027 · Dispensary', '880 tablet', 'Siti · 2 Nov', 'Signed off', 'green'],
+        ['Gauze swab 10 x 10', 'GZ-1120 · exp 01/2029 · Treatment room', '26 pack', 'Siti · 3 Nov', 'Signed off', 'green'],
+        ['Lignocaine 2% 5 ml', 'LG-0711 · exp 11/2027 · Treatment room', '9 ampoule', 'Siti · 3 Nov', 'Signed off', 'green']
+      ], action: 'Sign off opening', why: 'Opening stock is the start of every later count and report. A second person checks it on the shelf before the pilot starts.' },
+      barcodes: { title: 'Duplicate barcodes · 2 codes', hint: 'Until fixed, the scan box refuses these codes. Give each SKU its own code or clear the wrong one.', h: ['BARCODE', 'SKU', 'SKU'], rows: [
+        ['9556123004417', 'Used by 2 SKUs', 'Cetirizine 10 mg', 'Loratadine 10 mg', 'Refused by scan', 'red'],
+        ['9556123009910', 'Used by 2 SKUs', 'Gauze swab 10 x 10', 'Gauze swab 5 x 5', 'Refused by scan', 'red']
+      ], action: 'Save barcode fix', why: 'One barcode belongs to one SKU in the organisation. A shared code could find the wrong medicine.' }
+    };
+    const DONE = st.done || {};
+    Object.keys(DONE).forEach(k => { const [t, i] = k.split('|'); const r = D[t] && D[t].rows[i]; if (r) { r[4] = { units: 'Verified', opening: 'Signed off', barcodes: 'Fixed' }[t]; r[5] = 'green'; } });
+    const d = D[tab];
+    const rows = d.rows.map((r, i) => ({ a: r[0], a2: r[1], b: r[2], c: r[3], state: r[4], chip: stc(r[5]), cur: String(sel === i), pick: () => this.setState(Object.assign({}, this.state || {}, { sel: i })), row: rowStyle(sel === i) + 'gap:12px;' }));
+    const pr = d.rows[Math.min(sel, d.rows.length - 1)];
+    const det = {
+      units: { kind: 'Stock unit check', facts: [{ k: 'SKU', v: pr[1] }, { k: 'Base stock unit', v: pr[2] }, { k: 'Dispensed as', v: pr[3] }, { k: 'Factor', v: '1.000' }], note: 'Verifying sets this as the one base unit. Quantities keep three decimals.', tone: 'grey' },
+      opening: { kind: 'Opening sign-off', facts: [{ k: 'Batch and place', v: pr[1].split(' · ')[0] }, { k: 'Quantity', v: pr[2] }, { k: 'Recorded by', v: pr[3] }, { k: 'Expiry', v: pr[1].split(' · ')[1] }], note: pr[4] === 'You recorded it' ? 'You recorded this opening, so someone else must sign it off.' : 'Count it on the shelf. Signing off says you checked it independently.', tone: pr[4] === 'You recorded it' ? 'amber' : 'grey' },
+      barcodes: { kind: 'Barcode fix', facts: [{ k: 'Barcode', v: pr[0] }, { k: 'Keep on', v: pr[2] }, { k: 'Clear from', v: pr[3] }, { k: 'Recorded', v: 'Audit row, no values' }], note: 'The other SKU gets its own code later, from the box.', tone: 'grey' }
+    }[tab];
+    const dot = ok => 'flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;' + (ok ? 'background:#e9f8ee;color:#1d7a3a;' : 'background:#fff4dc;color:#8a5a00;');
+    return {
+      ...KIT,
+      accent, tabs, rows,
+      act: pr[5] === 'green' ? kInfo('Already done: ' + pr[0] + ' is ' + pr[4].toLowerCase() + '.') : pr[4] === 'You recorded it' ? kInfo('You recorded this opening, so someone else must sign it off. Nothing was changed.') : pr[4] === 'Unit not verified' ? kInfo('Verify the stock unit first (Stock units tab). Nothing was changed.') : kDone({ units: 'verified ' + pr[2] + ' as the base stock unit for ' + pr[0] + '.', opening: 'signed off the opening of ' + pr[2] + ' ' + pr[0] + ' (' + pr[1].split(' · ')[0] + ').', barcodes: 'kept code ' + pr[0] + ' on ' + pr[2] + ' and cleared it from ' + pr[3] + '. Audited without values.' }[tab], '', '', { done: Object.assign({}, DONE, { [tab + '|' + Math.min(sel, d.rows.length - 1)]: true }) }),
+      check: [['Catalogue reviewed', true], ['Prices published', true], ['Units verified', false], ['Openings signed off', false], ['Barcodes unique', false]].map(([k, ok]) => ({ k, mark: ok ? '✓' : '!', dot: dot(ok) })),
+      strip: [stripItem('3 of 5', 'checks done', true), stripItem('6', 'units to verify'), stripItem('11', 'openings to sign'), stripItem('2', 'duplicate barcodes')],
+      listTitle: d.title, listHint: d.hint, h1: d.h[0], h2: d.h[1], h3: d.h[2], action: d.action, why: d.why,
+      dKind: det.kind, dTitle: tab === 'barcodes' ? 'Code ' + pr[0] : pr[0], dFacts: det.facts, dNote: det.note,
+      dNoteS: 'padding:10px 12px;border-radius:14px;font-size:12.5px;' + (det.tone === 'amber' ? 'background:#fff4dc;color:#8a5a00;' : 'background:#f8f8fa;color:#3a3a3c;')
+    };
+  }
+}
+</script>
+</body>
+</html>

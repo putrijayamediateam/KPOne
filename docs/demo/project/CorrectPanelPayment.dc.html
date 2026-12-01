@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Correct a Panel payment</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Panel" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">Correct a Panel payment</h1><p style="margin: 0; font-size: 13px; color: #6e6e73">Not a refund. You cannot reverse a payment you recorded.</p></div>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+        <a href="Panel.dc.html" aria-label="Close" style="margin-left:auto;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:#1d1d1f;stroke-width:2;stroke-linecap:round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      </div>
+    </div>
+
+  <div class="kp-page" style="display: flex; flex-direction: column; min-width: 0">
+
+    <div class="kp-work kp-2" style=" display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+          <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="{{t.style}}">{{t.label}}</button></sc-for>
+          <button type="button" onClick="{{cyclePanel}}" aria-label="Panel filter: {{panelLbl}}. Press to change." style="margin-left: auto; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 980px; background: #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,0.06); color: #3a3a3c; font: inherit; font-size: 13px; cursor: pointer">{{panelLbl}} ⌄</button>
+        </div>
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; padding: 16px 14px 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 8px">
+            <h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Recorded Panel payments · Cheras</h2>
+            <span style="font-size: 12.5px; color: #6e6e73">newest first</span>
+          </div>
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+            <button type="button" onClick="{{r.pick}}" style="{{r.row}}">
+              <span style="{{r.ic}}">{{r.k}}</span>
+              <span style="flex: 1 1 220px; min-width: 0; text-align: left"><span style="display: block; font-weight: 500">{{r.title}}</span><span style="font-size: 12px; color: #6e6e73">{{r.sub}}</span></span>
+              <span style="flex: none; width: 96px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums">{{r.amount}}</span>
+              <span style="{{r.chipStyle}}">{{r.chip}}</span>
+            </button>
+          </sc-for>
+        </section>
+      </main>
+
+      <aside class="kp-right" aria-labelledby="h-detail" style="flex: 0 0 400px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 12.5px; color: #6e6e73">{{d.kind}}</span><span style="{{d.chipStyle}}">{{d.chip}}</span></div>
+          <h2 id="h-detail" style="margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.02em">{{d.title}}</h2>
+          <span style="font-size: 12.5px; color: #6e6e73">Received {{d.date}} · reference {{d.ref}} · recorded by {{d.by}}</span>
+          <sc-for list="{{claims}}" as="c" hint-placeholder-count="3">
+            <div style="display: flex; justify-content: space-between; gap: 12px; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span><span style="display: block; font-size: 13px">{{c.k}}</span><span style="font-size: 11.5px; color: #6e6e73">{{c.s}}</span></span><span style="font-weight: 500; font-variant-numeric: tabular-nums">{{c.v}}</span></div>
+          </sc-for>
+        </section>
+
+        <section sc-if="{{d.mine}}" style="background: #fff4dc; color: #8a5a00; border-radius: 14px; padding: 14px 16px; font-size: 13px">You recorded this payment, so another Finance Manager or the Director must reverse it.</section>
+
+        <section sc-if="{{d.open}}" aria-label="Reverse this payment" style="background: #ffffff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 12px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Reverse this payment</h2>
+          <div style="display: flex; flex-direction: column; gap: 6px">
+            <span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Reason *</span>
+            <div role="radiogroup" aria-label="Reason" style="display: flex; flex-wrap: wrap; gap: 6px">
+              <sc-for list="{{reasons}}" as="o" hint-placeholder-count="6"><button type="button" role="radio" aria-checked="{{o.on}}" onClick="{{o.pick}}" style="{{o.style}}">{{o.label}}</button></sc-for>
+            </div>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">What was wrong *</span><textarea aria-label="What was wrong" maxlength="200" style="display: block; min-height: 64px; padding: 12px 14px; border: 0; border-radius: 14px; background: #f5f5f7; color: #3a3a3c; box-sizing: border-box; font: inherit; resize: vertical">Statement shows RM 145.00, typed as RM 154.00.</textarea><span style="font-size: 12px; color: #6e6e73">47 / 200 · no patient or clinical details</span></label>
+          <button type="button" role="checkbox" aria-checked="{{tickOn}}" onClick="{{tick}}" style="display: flex; gap: 10px; align-items: flex-start; border: 0; background: #f8f8fa; border-radius: 14px; padding: 12px; font: inherit; font-size: 13px; color: #3a3a3c; text-align: left; cursor: pointer"><span style="{{tickBox}}">{{tickMark}}</span><span>This corrects a recording mistake. It is not a refund. This payment no longer counts on any of its {{d.n}} claims.</span></button>
+          <span style="font-size: 12px; color: #6e6e73">Nothing is paid back to the Panel. Each claim steps back; the Panel's decision stays. Record the right payment again afterwards.</span>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+  </div>
+    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px">
+        <a href="Panel.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; min-height: 48px; padding: 0 22px; font: inherit; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); cursor: pointer">Cancel</a>
+          <button type="button" onClick="{{go}}" aria-disabled="{{goDis}}" style="{{goStyle}}">Reverse payment</button>
+      </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #fff4dc; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "Reverses a wrongly recorded Panel payment. It corrects a recording mistake and is not a refund.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Panel","href":"Panel.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["You recorded this payment, so another Finance Manager or the Director must reverse it.","Nothing is paid back to the Panel. Each claim steps back; the Panel's decision stays.","Record the right payment again afterwards."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const tab = st.tab || 'all';
+    const pick = st.pick === undefined ? 0 : st.pick;
+    const reason = st.reason === undefined ? 'wrong_amount' : st.reason;
+    const ticked = st.tick === undefined ? true : !!st.tick;
+    const ic = (bg, fg) => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:' + bg + ';color:' + fg + ';';
+    const ME = 'Hani F.';
+    const data = [
+      ['AIA', 'split', 154.00, '17 Nov', 'AIA-RMT-7781', 'Rina P.', [['PC-000160', 'Lee Boon Kiat', 64.00], ['PC-000149', 'Siti Aisyah', 38.00], ['PC-000137', 'Aiman S.', 52.00]], ''],
+      ['PMCare', 'one', 62.50, '16 Nov', 'PMC-55120', 'Hani F.', [['PC-000140', 'Tan Wei Ming', 62.50]], ''],
+      ['Etiqa', 'split', 180.00, '15 Nov', 'ETQ-PAY-0981', 'Rina P.', [['PC-000165', 'Ganesh R.', 120.00], ['PC-000143', 'Kevin Ong', 60.00]], ''],
+      ['AIA', 'one', 96.00, '14 Nov', 'AIA-RMT-7702', 'Farid', [['PC-000188', 'Arif Hakimi', 96.00]], 'Reversed · recorded twice'],
+      ['Syarikat Maju Test', 'one', 210.00, '13 Nov', 'CHQ 004112', 'Rina P.', [['PC-000158', 'Farhana Z.', 210.00]], ''],
+      ['PMCare', 'split', 103.00, '12 Nov', 'PMC-55002', 'Farid', [['PC-000174', 'Nur Izzati', 48.00], ['PC-000152', 'Mohd Hafiz', 55.00]], ''],
+      ['AIA', 'one', 72.00, '11 Nov', 'AIA-RMT-7650', 'Rina P.', [['PC-000171', 'Chong Li Ying', 72.00]], ''],
+      ['Etiqa', 'one', 64.00, '10 Nov', 'ETQ-PAY-0950', 'Hani F.', [['PC-000131', 'Rosnah B.', 64.00]], ''],
+      ['AIA', 'split', 128.00, '7 Nov', 'AIA-RMT-7598', 'Rina P.', [['PC-000120', 'Yusof K.', 80.00], ['PC-000118', 'Grace L.', 48.00]], ''],
+      ['Syarikat Maju Test', 'one', 88.00, '6 Nov', 'CHQ 004090', 'Farid', [['PC-000115', 'Hamidah A.', 88.00]], ''],
+      ['PMCare', 'one', 45.00, '5 Nov', 'PMC-54980', 'Rina P.', [['PC-000110', 'Daniel T.', 45.00]], ''],
+      ['AIA', 'one', 58.00, '4 Nov', 'AIA-RMT-7540', 'Rina P.', [['PC-000104', 'Melati S.', 58.00]], '']
+    ];
+    const CAST = { AIA: ['Kavitha d/o Raman', 'Nur Aisyah binti Razak'], PMCare: ['Tan Mei Ling'], Etiqa: ['Lim Wei Jie'], 'Syarikat Maju Test': ['Tan Mei Ling'] };
+    const REN = { Etiqa: 'Medkad', 'Syarikat Maju Test': 'PMCare' };
+    data.forEach((r, i) => { r[6].forEach((c, j) => { const L = CAST[r[0]]; c[1] = L[(i + j) % L.length]; }); if (REN[r[0]]) r[0] = REN[r[0]]; if ((st.rev || {})[i]) r[7] = 'Reversed · ' + (st.rev[i]); });
+    const PANELS = ['All Panels', 'AIA', 'PMCare', 'Medkad'];
+    const pf = st.pf || 0;
+    const P = { Medkad: ['#e3f6f5', '#0b6f69', 'MK'], AIA: ['#e8f0fe', '#1a4fa8', 'AI'], PMCare: ['#f1ecfd', '#5a32a8', 'PM'], Etiqa: ['#e3f6f5', '#0b6f69', 'ET'], 'Syarikat Maju Test': ['#fff4dc', '#8a5a00', 'DC'] };
+    const fmt = n => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const state = r => r[7] ? 'rev' : r[5] === ME ? 'mine' : 'ok';
+    const chipOf = r => { const s = state(r); return s === 'rev' ? ['Reversed', 'background:#f5f5f7;color:#6e6e73;'] : s === 'mine' ? ['You recorded it', 'background:#fff4dc;color:#8a5a00;'] : ['Can reverse', 'background:#e9f8ee;color:#1d7a3a;']; };
+    const rows = data.map((r, i) => ({ r, i })).filter(x => !pf || x.r[0] === PANELS[pf]).filter(x => tab === 'all' || (tab === 'split' ? x.r[1] === 'split' : !!x.r[7])).map(({ r, i }) => {
+      const c = chipOf(r);
+      return {
+        k: P[r[0]][2], ic: ic(P[r[0]][0], P[r[0]][1]),
+        title: r[0] + ' · ' + (r[1] === 'split' ? 'Split Panel payment · ' + r[6].length + ' claims' : 'Payment on one claim · ' + r[6][0][0]),
+        sub: 'Received ' + r[3] + ' · ' + r[4] + ' · recorded by ' + r[5], amount: fmt(r[2]), chip: c[0],
+        chipStyle: 'flex:none;width:118px;text-align:center;font-size:12px;font-weight:600;border-radius:980px;padding:4px 0;' + c[1],
+        pick: () => this.setState({ pick: i, tick: true }),
+        row: 'display:flex;align-items:center;gap:12px;padding:6px 10px;min-height:44px;border:0;border-radius:12px;font:inherit;color:inherit;cursor:pointer;' + (pick === i ? 'background:rgba(0,122,255,0.08);' : 'background:transparent;')
+      };
+    });
+    const r = data[pick];
+    const s = state(r);
+    const c = chipOf(r);
+    const d = {
+      kind: r[1] === 'split' ? 'Split Panel payment' : 'Payment on one claim', title: r[0] + ' · ' + fmt(r[2]), date: r[3], ref: r[4], by: r[5],
+      chip: r[7] || c[0], chipStyle: 'font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;' + c[1],
+      mine: s === 'mine', open: s === 'ok', n: String(r[6].length)
+    };
+    const RS = [['wrong_amount', 'Wrong amount'], ['wrong_claim', 'Wrong claim'], ['wrong_date_or_reference', 'Wrong date or reference'], ['recorded_twice', 'Recorded twice'], ['not_received', 'Payment did not arrive or bounced'], ['other', 'Other']];
+    const reasons = RS.map(([k, label]) => ({ label, on: String(reason === k), pick: () => this.setState({ reason: k }), style: 'border:0;border-radius:980px;padding:0 12px;min-height:36px;font:inherit;font-size:12.5px;cursor:pointer;' + (reason === k ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;') }));
+    const ready = s === 'ok' && ticked && reason;
+    const T = [['all', 'All payments'], ['split', 'Split payments'], ['rev', 'Reversed']];
+    return { ...this.kpUi(),
+      accent, rows, d, reasons,
+      claims: r[6].map(([k, name, v]) => ({ k: k + ' · ' + name, s: r[1] === 'split' ? 'part of this payment' : 'whole payment', v: fmt(v) })),
+      tabs: T.map(([k, label]) => ({ label, pressed: String(tab === k), pick: () => this.setState({ tab: k }), style: 'border:0;border-radius:980px;padding:0 16px;min-height:38px;font:inherit;font-weight:500;cursor:pointer;' + (tab === k ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 0 0 1px rgba(0,0,0,0.1);' : 'background:transparent;color:#6e6e73;') })),
+      panelLbl: PANELS[pf], cyclePanel: () => this.setState({ pf: (pf + 1) % PANELS.length }),
+      goDis: ready ? 'false' : 'true',
+      go: () => { if (!ready) { this.kpToast(s === 'mine' ? 'Not reversed. You recorded this payment; another Finance Manager or the Director must reverse it.' : s === 'rev' ? 'Already reversed. Nothing changed.' : 'Tick the not-a-refund box first.'); return; } const lbl = (RS.find(x => x[0] === reason) || ['', 'Other'])[1].toLowerCase(); this.kpAsk('Reverse ' + r[0] + ' · ' + fmt(r[2]) + '? Its ' + r[6].length + ' claim(s) step back and the original row is kept. This is not a refund.', 'Reverse payment', () => { this.setState({ rev: Object.assign({}, st.rev, { [pick]: lbl }) }); this.kpToast(r[0] + ' payment ' + fmt(r[2]) + ' reversed (' + lbl + '). Record the right payment again.', 'Panel.dc.html', 'Panel payments'); }); },
+      tickOn: String(ticked), tick: () => this.setState({ tick: !ticked }), tickMark: ticked ? '✓' : '',
+      tickBox: 'flex:none;width:22px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;' + (ticked ? 'background:#007aff;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;'),
+      goStyle: 'flex:2;border:0;border-radius:980px;min-height:48px;font:inherit;font-size:15px;font-weight:600;' + (ready ? 'background:#007aff;color:#ffffff;cursor:pointer;' : 'background:#e3e3e8;color:#6e6e73;cursor:not-allowed;')
+    };
+  }
+}
+</script>
+
+</body>
+</html>

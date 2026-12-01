@@ -96,7 +96,8 @@ class NAV01ExplicitRedirectsTest extends ClinicalTestCase
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor);
         $service = app(InventoryReferenceAdministrationService::class);
-        $medicine = app(MedicineAdministrationService::class)->create($supervisor, [
+        // Roles review (owner, 30 Nov 2026): an Administrator adds the medicine; the CA Supervisor links the stock.
+        $medicine = app(MedicineAdministrationService::class)->create($this->actor('administrator'), [
             'code' => 'NAV-MAP-MED', 'display_name' => 'Synthetic', 'strength_text' => null, 'dosage_form' => null, 'order_unit' => 'tablet',
         ]);
         $item = $service->createItem($supervisor, ['code' => 'NAV-MAP-ITEM', 'generic_name' => 'Synthetic']);

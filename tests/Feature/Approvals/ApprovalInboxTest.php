@@ -34,13 +34,13 @@ final class ApprovalInboxTest extends ClinicalTestCase
     {
         parent::setUp();
         Cache::flush();
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator'); // Roles review (owner, 30 Nov 2026): pricing is set up by an Administrator, not a CA Supervisor.
+        $this->selectBranch($pricing);
         $references = app(PricingReferenceAdministrationService::class);
         $panel = Panel::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'SYNTH-PNL', 'name' => 'Synthetic Panel']);
-        $this->book = $references->createPriceBook($supervisor, null, ['name' => 'Synthetic Panel book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
-        $medicine = MedicineCatalogueItem::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'APR-MED', 'display_name' => 'Synthetic APR medicine', 'order_unit' => 'tablet', 'created_by_user_id' => $supervisor->id, 'updated_by_user_id' => $supervisor->id]);
-        $this->charge = $references->createMedicineCharge($supervisor, $medicine, ['code' => 'APR-MED', 'display_name' => 'Synthetic APR medicine']);
+        $this->book = $references->createPriceBook($pricing, null, ['name' => 'Synthetic Panel book', 'price_tier' => 'panel', 'panel_id' => $panel->id]);
+        $medicine = MedicineCatalogueItem::factory()->create(['organisation_id' => $this->organisation->id, 'code' => 'APR-MED', 'display_name' => 'Synthetic APR medicine', 'order_unit' => 'tablet', 'created_by_user_id' => $pricing->id, 'updated_by_user_id' => $pricing->id]);
+        $this->charge = $references->createMedicineCharge($pricing, $medicine, ['code' => 'APR-MED', 'display_name' => 'Synthetic APR medicine']);
     }
 
     private function proposePrice(?User $officer = null): void

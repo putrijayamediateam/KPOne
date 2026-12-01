@@ -24,19 +24,19 @@ use Tests\Feature\Clinical\ClinicalTestCase;
 
 class PricingReferenceAdministrationServiceTest extends ClinicalTestCase
 {
-    public function test_permission_mapping_is_limited_to_director_finance_officer_and_ca_supervisor(): void
+    public function test_permission_mapping_is_limited_to_director_finance_officer_and_administrator(): void
     {
         $roles = PermissionCatalogue::roles();
         $this->assertContains(PricingReferenceAdministrationService::PERMISSION, PermissionCatalogue::all());
-        // PX-01 (owner decision, 2026-09-27): ca_supervisor joins director and finance_officer.
-        foreach (['director', 'finance_officer', 'ca_supervisor'] as $role) {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor (PX-01) no longer holds it; the Administrator does (ADM-01).
+        foreach (['director', 'finance_officer', 'administrator'] as $role) {
             $this->assertContains(PricingReferenceAdministrationService::PERMISSION, $roles[$role]);
         }
-        foreach (['ca', 'resident_doctor', 'panel_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
+        foreach (['ca', 'ca_supervisor', 'resident_doctor', 'panel_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
             $this->assertNotContains(PricingReferenceAdministrationService::PERMISSION, $roles[$role]);
         }
 
-        $charge = $this->service()->createConsultationCharge($this->actor('ca_supervisor'), [
+        $charge = $this->service()->createConsultationCharge($this->actor('administrator'), [
             'code' => 'sup-consult',
             'display_name' => 'Synthetic supervisor consultation',
         ]);

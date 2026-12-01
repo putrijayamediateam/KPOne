@@ -181,21 +181,24 @@ class ClinicManagementTest extends VisitTestCase
         $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('workspace.navigation.clinicManagement', false));
     }
 
-    public function test_ca_supervisor_sees_both_catalogues_pricing_and_queue_display_settings(): void
+    public function test_ca_supervisor_sees_queue_display_settings_but_no_longer_the_catalogues_or_pricing(): void
     {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor no longer manages the catalogues or prices.
         $actor = $this->actor('ca_supervisor');
         $this->selectBranch($actor);
         $this->get('/clinic-management')->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('groups', function ($groups): bool {
                 $hrefs = collect($groups)->flatMap(fn ($group) => $group['links'])->pluck('href')->all();
-                foreach (['/medicines', '/pricing', '/queue-display-settings'] as $expected) {
-                    $this->assertContains($expected, $hrefs);
+                $this->assertContains('/queue-display-settings', $hrefs);
+                foreach (['/medicines', '/clinical-services', '/pricing'] as $removed) {
+                    $this->assertNotContains($removed, $hrefs);
                 }
 
                 return true;
             }));
-        foreach (['/medicines', '/clinical-services', '/pricing', '/queue-display-settings'] as $destination) {
-            $this->get($destination)->assertOk();
+        $this->get('/queue-display-settings')->assertOk();
+        foreach (['/medicines', '/clinical-services', '/pricing'] as $destination) {
+            $this->get($destination)->assertForbidden();
         }
     }
 
@@ -258,7 +261,7 @@ class ClinicManagementTest extends VisitTestCase
     {
         $links = fn () => collect($this->get('/clinic-management')->assertOk()->viewData('page')['props']['groups'])->flatMap(fn ($group) => $group['links']);
 
-        $supervisor = $this->actor('ca_supervisor');
+        $supervisor = $this->actor('administrator'); // Roles review (30 Nov 2026): a holder of both catalogue permissions.
         $this->selectBranch($supervisor);
         $entries = $links()->where('title', 'Catalogue');
         $this->assertCount(1, $entries);

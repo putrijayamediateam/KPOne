@@ -63,15 +63,16 @@ final class SupplierInvoiceTest extends VisitTestCase
     public function test_the_two_permissions_go_to_the_approved_roles(): void
     {
         $holders = fn (string $p) => collect(PermissionCatalogue::roles())->filter(fn (array $perms) => in_array($p, $perms, true))->keys()->sort()->values()->all();
-        $this->assertSame(['account_assistant', 'ca_supervisor', 'finance_officer'], $holders(SupplierInvoiceService::RECORD));
+        // Roles review (owner, 30 Nov 2026): no longer the CA Supervisor.
+        $this->assertSame(['account_assistant', 'finance_officer'], $holders(SupplierInvoiceService::RECORD));
         $this->assertSame(['director', 'finance_officer'], $holders(SupplierInvoiceService::APPROVE));
     }
 
     public function test_an_invoice_that_matches_the_order_estimate_is_matched_with_nothing_more_to_do(): void
     {
         $f = $this->received();
-        $supervisor = $this->staff('ca_supervisor');
-        $id = app(SupplierInvoiceService::class)->record($this->as($supervisor), $this->invoice($f, ['stated_total' => '2.50']));
+        $recorder = $this->staff('account_assistant');
+        $id = app(SupplierInvoiceService::class)->record($this->as($recorder), $this->invoice($f, ['stated_total' => '2.50']));
         $invoice = $this->row($id);
         $this->assertSame(['matched', 250, 250], [$invoice->status, (int) $invoice->lines_total_sen, (int) $invoice->stated_total_sen]);
         $line = DB::table('inventory_supplier_invoice_lines')->where('supplier_invoice_id', $invoice->id)->sole();
@@ -87,13 +88,13 @@ final class SupplierInvoiceTest extends VisitTestCase
     {
         $f = $this->received(costTotalSen: 300);
         $service = app(SupplierInvoiceService::class);
-        $supervisor = $this->staff('ca_supervisor');
+        $recorder = $this->staff('account_assistant');
         $line = fn (string $id) => DB::table('inventory_supplier_invoice_lines')->where('supplier_invoice_id', $this->row($id)->id)->sole();
-        $first = $service->record($this->as($supervisor), $this->invoice($f));
+        $first = $service->record($this->as($recorder), $this->invoice($f));
         $this->assertSame(['waiting', 'price_differs', 'receipt', 300], [$this->row($first)->status, $line($first)->result, $line($first)->price_basis, (int) $line($first)->expected_total_sen]);
         $service->decide($this->as($f['director']), $first, 'rejected', ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'reason' => 'wrong_price']);
         // The same number may be recorded again, corrected, once the first copy is rejected.
-        $again = $service->record($this->as($supervisor), $this->invoice($f, ['invoice_number' => $this->row($first)->invoice_number], '2', '3.00'));
+        $again = $service->record($this->as($recorder), $this->invoice($f, ['invoice_number' => $this->row($first)->invoice_number], '2', '3.00'));
         $this->assertSame('matched', $this->row($again)->status);
     }
 
@@ -108,6 +109,7 @@ final class SupplierInvoiceTest extends VisitTestCase
         $this->assertSame('quantity_differs', DB::table('inventory_supplier_invoice_lines')->where('supplier_invoice_id', $this->row($id)->id)->value('result'));
         $cmd = ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'reason' => 'credit_note_expected'];
         $this->assertThrows(fn () => $service->decide($this->as($finance), $id, 'accepted', $cmd), AuthorizationException::class);
+        $this->assertThrows(fn () => $service->decide($this->as($this->staff('account_assistant')), $id, 'accepted', $cmd), AuthorizationException::class);
         $this->assertThrows(fn () => $service->decide($this->as($this->staff('ca_supervisor')), $id, 'accepted', $cmd), AuthorizationException::class);
         $this->assertThrows(fn () => $service->decide($this->as($f['director']), $id, 'accepted', [...$cmd, 'reason' => 'other']), ValidationException::class);
         $this->assertThrows(fn () => $service->decide($this->as($f['director']), $id, 'accepted', [...$cmd, 'reason' => 'wrong_price']), ValidationException::class);
@@ -124,8 +126,10 @@ final class SupplierInvoiceTest extends VisitTestCase
     {
         $f = $this->received();
         $service = app(SupplierInvoiceService::class);
-        $supervisor = $this->as($this->staff('ca_supervisor'));
-        $record = fn (array $input) => $service->record($this->as($supervisor), $input);
+        $recorder = $this->as($this->staff('account_assistant'));
+        $record = fn (array $input) => $service->record($this->as($recorder), $input);
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor no longer records a supplier invoice.
+        $this->assertThrows(fn () => $service->record($this->as($this->staff('ca_supervisor')), $this->invoice($f)), AuthorizationException::class);
         $tomorrow = now()->setTimezone($this->branch->timezone)->addDay()->toDateString();
         foreach ([
             $this->invoice($f, ['stated_total' => '9.99']),
@@ -193,10 +197,12 @@ final class SupplierInvoiceTest extends VisitTestCase
     public function test_the_page_shows_money_only_to_cost_holders(): void
     {
         $f = $this->received();
-        $supervisor = $this->staff('ca_supervisor');
-        $this->actingAs($this->as($supervisor))->post(route('inventory.supplier-invoices.store'), $this->invoice($f, [], '2', '1,000.00'))->assertRedirect(route('inventory.supplier-invoices'));
+        // Every catalogue recorder now also sees cost (roles review, 30 Nov 2026), so the hidden-amount path is proven with a
+        // CA given only the record permission directly.
+        $recorder = $this->grantPermissions($this->staff('ca'), SupplierInvoiceService::RECORD);
+        $this->actingAs($this->as($recorder))->post(route('inventory.supplier-invoices.store'), $this->invoice($f, [], '2', '1,000.00'))->assertRedirect(route('inventory.supplier-invoices'));
         $props = fn (User $u) => $this->actingAs($this->as($u))->get(route('inventory.supplier-invoices', ['tab' => 'waiting']))->assertOk()->viewData('page')['props']['invoices'];
-        $mine = $props($supervisor);
+        $mine = $props($recorder);
         $this->assertFalse($mine['showAmounts']);
         $this->assertArrayNotHasKey('totalSen', $mine['invoices']['rows'][0]);
         $this->assertArrayNotHasKey('invoicedSen', $mine['invoices']['rows'][0]['lines'][0]);
@@ -207,7 +213,7 @@ final class SupplierInvoiceTest extends VisitTestCase
         $finance = $props($f['finance']);
         $this->assertSame([true, 100000, 100000, 250, 'estimate'], [$finance['showAmounts'], $finance['invoices']['rows'][0]['totalSen'], $finance['invoices']['rows'][0]['lines'][0]['invoicedSen'],
             $finance['invoices']['rows'][0]['lines'][0]['expectedSen'], $finance['invoices']['rows'][0]['lines'][0]['priceBasis']]);
-        $this->assertSame($supervisor->name, $finance['invoices']['rows'][0]['recordedBy']);
+        $this->assertSame($recorder->name, $finance['invoices']['rows'][0]['recordedBy']);
         // A CA sees the page from the Inventory task row but no invoices, and cannot post.
         $ca = $this->staff('ca');
         $this->assertSame([[], []], [$props($ca)['invoices']['rows'], $props($ca)['orders']]);
@@ -234,7 +240,7 @@ final class SupplierInvoiceTest extends VisitTestCase
         $lines = $order->lines()->orderBy('id')->get();
         $input = $this->invoice($f);
         $input['lines'] = [['line_public_id' => $lines[0]->public_id, 'quantity' => '2', 'total' => '2.50'], ['line_public_id' => $lines[1]->public_id, 'quantity' => '0', 'total' => '0']];
-        $id = app(SupplierInvoiceService::class)->record($this->as($this->staff('ca_supervisor')), $input);
+        $id = app(SupplierInvoiceService::class)->record($this->as($this->staff('account_assistant')), $input);
         $this->assertSame('matched', $this->row($id)->status);
         $second = DB::table('inventory_supplier_invoice_lines')->where('purchase_order_line_id', $lines[1]->id)->sole();
         $this->assertSame([0, 'receipt', 'matches'], [(int) $second->expected_total_sen, $second->price_basis, $second->result]);
@@ -262,7 +268,7 @@ final class SupplierInvoiceTest extends VisitTestCase
         $procurement->receive($this->as($f['receiver']), $f['order'], [...$f['payload'], 'lock_version' => $f['order']->refresh()->lock_version, 'idempotency_key' => (string) Str::uuid(),
             'delivery_reference' => 'SYN-SECOND-'.Str::random(6), 'lines' => [['line_public_id' => $line->public_id, 'quantity' => '3.000', 'batch_number' => 'SYN-B2-'.Str::random(6), 'expiry_date' => '2028-12-31']]]);
         $this->assertSame(PurchaseOrder::STATUS_FULLY_RECEIVED, $f['order']->refresh()->status);
-        $id = app(SupplierInvoiceService::class)->record($this->as($this->staff('ca_supervisor')), $this->invoice($f, [], '5', '6.25'));
+        $id = app(SupplierInvoiceService::class)->record($this->as($this->staff('account_assistant')), $this->invoice($f, [], '5', '6.25'));
         $saved = DB::table('inventory_supplier_invoice_lines')->where('supplier_invoice_id', $this->row($id)->id)->sole();
         $this->assertSame(['estimate', 625, 'matches'], [$saved->price_basis, (int) $saved->expected_total_sen, $saved->result]);
 
@@ -277,7 +283,7 @@ final class SupplierInvoiceTest extends VisitTestCase
     {
         $f = $this->received();
         $service = app(SupplierInvoiceService::class);
-        $id = $service->record($this->as($this->staff('ca_supervisor')), $this->invoice($f, [], '2', '9.00'));
+        $id = $service->record($this->as($this->staff('account_assistant')), $this->invoice($f, [], '2', '9.00'));
         $service->decide($this->as($f['director']), $id, 'rejected', ['expected_branch_id' => $this->branch->id, 'lock_version' => 1, 'reason' => 'wrong_price']);
         $copy = (array) $this->row($id);
         unset($copy['id']);
@@ -295,7 +301,7 @@ final class SupplierInvoiceTest extends VisitTestCase
 
         // A line slipped into an existing invoice later is checked too.
         $other = $this->received();
-        $kept = $service->record($this->as($this->staff('ca_supervisor')), $this->invoice($other));
+        $kept = $service->record($this->as($this->staff('account_assistant')), $this->invoice($other));
         $keptId = $this->row($kept)->id;
         $line = (array) DB::table('inventory_supplier_invoice_lines')->where('supplier_invoice_id', $keptId)->sole();
         DB::beginTransaction();

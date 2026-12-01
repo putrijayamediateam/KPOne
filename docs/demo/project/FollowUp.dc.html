@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Follow-up tickets</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important;flex:1 1 100% !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid,.kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-head{flex-wrap:wrap}
+}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.kp-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 28px;background:rgba(244,244,246,0.78);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid rgba(0,0,0,0.05)}
+.crumb{font-size:13px;color:#6e6e73}.crumb-b{font-size:13px;font-weight:600}.sep{color:#c7c7cc}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.015em}
+.h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em}
+.muted{font-size:12.5px;color:#6e6e73}
+.lbl{font-size:12px;font-weight:600;color:#86868b;letter-spacing:0.03em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-w{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#ffffff;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,0.06),0 0 0 1px rgba(0,0,0,0.06)}
+.btn-p{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#007aff;color:#ffffff;border-radius:980px;padding:0 20px;min-height:48px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-d{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#d70015;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:focus-visible,.btn-w:focus-visible,.btn-p:focus-visible,.btn-d:focus-visible,.rowbtn:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+.tag-p{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;line-height:1.4}
+.tag-b{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#eef4ff;color:#1a4fa0;border:1px solid #c9dafc;white-space:nowrap;line-height:1.4}
+.tag-ok{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#e9f8ee;color:#1d7a3a;border:1px solid #bfe8cc;white-space:nowrap;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.rowbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:12px;width:100%}
+.prop{border:1px dashed #ddd6fe;background:#fcfbff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.inp{box-sizing:border-box;border:0;background:#f5f5f7;border-radius:14px;min-height:44px;padding:0 14px;font:inherit;color:#1d1d1f;width:100%}
+.inp:focus{outline:2px solid #1d1d1f}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #f2f2f5;font-size:13.5px}
+.kp-toast{position:fixed;left:50%;bottom:28px;z-index:60;display:flex;align-items:center;gap:14px;background:#1d1d1f;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.28);max-width:min(560px,90vw)}
+.kp-toast a{color:#8ec5ff;font-weight:600;white-space:nowrap;text-decoration:underline}
+@keyframes kpfadeA{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes kpfadeB{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+.kp-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:20px}
+.kp-dialog{background:#ffffff;border-radius:14px;padding:22px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,0.3)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation-duration:0.01s !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="FollowUp.dc.html" active="front" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="CA Supervisor" user-ini="AR" duty="07:55" start-collapsed="{{true}}" hint-size="100px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header class="kp-head">
+      <a href="Registration.dc.html" class="crumb">Front desk</a><span aria-hidden="true" class="sep">/</span><span class="crumb-b">Follow-up tickets</span>
+      <span class="tag-p">Proposal: needs owner approval</span>
+      <span class="muted">Outside-lab results (route C) after the visit closes, so none is forgotten</span>
+      <div style="margin-left: auto; display: flex; gap: 8px"><a href="Registration.dc.html" class="btn-w">Visits today</a></div>
+    </header>
+
+    <div style="flex: 1; min-height: 0; padding: 14px 20px 20px; display: flex; flex-direction: column; gap: 12px">
+      <div role="tablist" aria-label="Stage" style="display: flex; gap: 2px; background: #ffffff; border-radius: 980px; padding: 4px; box-shadow: 0 0 0 1px rgba(0,0,0,0.05); overflow-x: auto; align-self: flex-start; max-width: 100%">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="6"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}} <span style="opacity: 0.7">{{t.n}}</span></button></sc-for>
+      </div>
+      <div class="kp-work kp-2" style="flex: 1; min-height: 0; display: flex; gap: 16px; align-items: stretch">
+        <main class="kp-mid card" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; padding: 14px; display: flex; flex-direction: column; gap: 4px">
+          <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+            <button type="button" class="rowbtn" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="{{r.style}}">
+              <span style="flex: none; font-weight: 700; background: #f5f5f7; border-radius: 12px; padding: 7px 10px">{{r.id}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{r.name}}</span><span class="muted">{{r.sub}}</span></span>
+              <span class="chip" style="{{r.cs}}">{{r.stage}}</span>
+            </button>
+          </sc-for>
+          <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><span class="muted" style="padding: 14px">No tickets at this stage.</span></sc-if>
+        </main>
+        <aside class="kp-right" style="flex: 0 0 360px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+          <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 8px">
+            <h1 class="h1">{{tk.id}} · {{tk.name}}</h1>
+            <span class="muted">{{tk.kp}} · {{tk.doc}}</span>
+            <div class="kv"><span>Test</span><span>{{tk.test}}</span></div>
+            <div class="kv"><span>Sent</span><span>{{tk.sent}}</span></div>
+            <div class="kv"><span>Stage</span><span>{{tk.stage}}</span></div>
+            <div class="kv"><span>Doctor's reading</span><span>{{tk.reading}}</span></div>
+            <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+              <a href="Patient.dc.html" class="btn">Patient record</a>
+              <a href="VisitDetails.dc.html" class="btn">Visit details</a>
+              <button type="button" class="btn" onClick="{{whatsapp}}">WhatsApp</button>
+              <a href="PharmacyCompleted.dc.html" class="btn">Dispensing record</a>
+            </div>
+          </div>
+          <sc-if value="{{isReview}}" hint-placeholder-val="{{ false }}">
+            <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+              <b>Doctor review (doctor only)</b>
+              <div style="display: flex; gap: 8px"><button type="button" class="btn-w" onClick="{{normal}}">Normal</button><button type="button" class="btn-d" onClick="{{abnormal}}">Abnormal</button></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{isTell}}" hint-placeholder-val="{{ false }}"><button type="button" class="btn-w" onClick="{{askBack}}">Ask the patient to come back</button></sc-if>
+          <sc-if value="{{hasMain}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn-p" onClick="{{main}}" style="margin-top: auto">{{mainLabel}}</button></sc-if>
+          <span class="muted">A return visit date would need Appointments, which is not authorised.</span>
+        </aside>
+      </div>
+    </div>
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" class="kp-toast" style="{{toastStyle}}"><span>{{toastMsg}}</span></div>
+  </sc-if>
+  <div aria-hidden="true" style="display: none"></div>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}">
+    <div class="kp-scrim">
+      <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" class="kp-dialog">
+        <h2 id="kp-cf-title" class="h2">{{cfTitle}}</h2>
+        <p style="margin: 0; font-size: 14px; color: #3a3a3c">{{cfBody}}</p>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
+          <button type="button" class="btn" onClick="{{cfCancel}}">Go back</button>
+          <button type="button" class="btn-d" style="{{cfOkStyle}}" onClick="{{cfOk}}">{{cfOkLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  kit(nexts) {
+    const self = this;
+    const s = this.state || {};
+    const done = (ev, msg, next) => {
+      let root = document;
+      try { if (ev && ev.currentTarget && ev.currentTarget.getRootNode) root = ev.currentTarget.getRootNode(); } catch (e) { root = document; }
+      const n = ((self.state && self.state.tn) || 0) + 1;
+      self.setState({ toast: msg, toastNext: next || '', tn: n });
+      if (next) {
+        setTimeout(() => {
+          const sel = 'a[data-kp-next="' + next + '"]';
+          const a = (root && root.querySelector && root.querySelector(sel)) || document.querySelector(sel);
+          if (a) a.click();
+        }, 1200);
+      }
+    };
+    const ask = (title, body, ok, fn, neutral) => { self._cfOk = fn; self.setState({ cf: { title, body, ok, neutral: !!neutral, fn } }); };
+    const holes = {
+      toastOn: !!s.toast,
+      toastMsg: 'Done (demo): ' + (s.toast || ''),
+      toastStyle: 'animation:' + (((s.tn || 0) % 2) ? 'kpfadeA' : 'kpfadeB') + ' 4.2s ease forwards;',
+      cfOn: !!s.cf,
+      cfTitle: s.cf ? s.cf.title : '',
+      cfBody: s.cf ? s.cf.body : '',
+      cfOkLabel: s.cf ? s.cf.ok : '',
+      cfOkStyle: (s.cf && s.cf.neutral) ? 'background:#007aff;color:#ffffff;' : '',
+      cfCancel: () => self.setState({ cf: null }),
+      cfOk: (ev) => { const f = (self.state && self.state.cf && self.state.cf.fn) || self._cfOk; self._cfOk = null; self.setState({ cf: null }); if (f) f(ev); }
+    };
+    (nexts || []).forEach(t => { holes['nx' + t] = s.toastNext === t; });
+    const tab = on => 'display:inline-flex;align-items:center;gap:7px;border:0;border-radius:980px;padding:0 14px;min-height:40px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:transparent;color:#3a3a3c;');
+    const pill = on => 'display:inline-flex;align-items:center;gap:6px;border:0;border-radius:980px;padding:0 14px;min-height:44px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const zone = z => ({ green: 'background:#e9f8ee;color:#1d7a3a;', yellow: 'background:#fff4dc;color:#8a5a00;', red: 'background:#f5f5f7;color:#d70015;' }[z] || 'background:#f5f5f7;color:#6e6e73;');
+    const zdot = z => 'background:' + ({ green: '#34c759', yellow: '#ff9f0a', red: '#ff3b30' }[z] || '#c7c7cc') + ';';
+    const zword = z => ({ green: 'Green', yellow: 'Yellow', red: 'Red' }[z] || 'Not triaged');
+    const tone = t => ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', hold: 'background:#f1ecfd;color:#5a32a8;' }[t] || 'background:#f5f5f7;color:#6e6e73;');
+    const av = (ini) => { const P = [['#e8f0fe', '#1a4fa0'], ['#f5f5f7', '#c00013'], ['#fff4e5', '#8a4b00'], ['#e7f6ea', '#1f6b33'], ['#f1ecfd', '#5b3fa6']]; const p = P[(ini.charCodeAt(0) + ini.charCodeAt(1)) % P.length]; return 'flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + p[0] + ';color:' + p[1] + ';'; };
+    const rowSel = on => on ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : '';
+    return { done, ask, holes, s, tab, pill, zone, zdot, zword, tone, av, rowSel };
+  }
+
+  renderVals() {
+    const K = this.kit([]);
+    const { done, ask, s, tab, pill, zone, zdot, zword, tone, av, rowSel } = K;
+    const accent = this.props.accent ?? '#007aff';
+    const set = o => this.setState(o);
+
+    const T0 = [
+      { id: 'FU-031', name: 'Tan Mei Ling', kp: 'KP-000125', doc: 'Dr. Farah N.', test: 'HbA1c and lipids · outside lab', sent: 'Today 10:44', st: 'lab' },
+      { id: 'FU-029', name: 'Kavitha d/o Raman', kp: 'KP-000121', doc: 'Dr. Amir', test: 'H. pylori breath test · outside lab', sent: '17 Nov', st: 'review' },
+      { id: 'FU-027', name: 'Mohd Faizal bin Hassan', kp: 'KP-000122', doc: 'Dr. Amir', test: 'Lumbar X-ray report', sent: '16 Nov', st: 'tell', reading: 'Normal' },
+      { id: 'FU-024', name: 'Ahmad Ismail', kp: 'KP-000123', doc: 'Dr. Farah N.', test: 'Full blood count · outside lab', sent: '12 Oct', st: 'closed', reading: 'Normal' }
+    ];
+    const ov = s.ov || {};
+    const T = T0.map(x => Object.assign({}, x, ov[x.id] || {}));
+    const ST = { lab: 'Waiting for outside lab', review: 'Doctor review', tell: 'Tell the patient', back: 'Ask to come back', closed: 'Closed' };
+    const tone_ = { lab: 'warn', review: 'info', tell: 'hold', back: 'bad', closed: 'ok' };
+    const cur = s.tab || 'all';
+    const list = T.filter(x => cur === 'all' || x.st === cur);
+    const selId = s.sel && T.find(x => x.id === s.sel) ? s.sel : 'FU-031';
+    const t = T.find(x => x.id === selId);
+    const up = o => set({ ov: Object.assign({}, ov, { [t.id]: Object.assign({}, ov[t.id] || {}, o) }) });
+    let mainLabel = '', main = () => {};
+    if (t.st === 'lab') { mainLabel = 'Result received'; main = (ev) => { up({ st: 'review' }); done(ev, t.id + ' result received · waiting for doctor review.'); }; }
+    else if (t.st === 'tell') { mainLabel = 'Told the patient'; main = (ev) => { up({ st: 'closed' }); done(ev, t.id + ' patient told · ticket closed.'); }; }
+    else if (t.st === 'back') { mainLabel = 'Return visit agreed'; main = (ev) => { up({ st: 'closed' }); done(ev, t.id + ' return visit agreed · ticket closed.'); }; }
+    return {
+      ...K.holes, accent,
+      tabs: [['all', 'All']].concat(Object.keys(ST).map(k => [k, ST[k]])).map(([k, label]) => ({ label, n: String(k === 'all' ? T.length : T.filter(x => x.st === k).length), on: String(cur === k), pick: () => set({ tab: k }), style: tab(cur === k) })),
+      rows: list.map(x => ({ id: x.id, name: x.name, sub: x.test + ' · sent ' + x.sent, stage: ST[x.st], cs: tone(tone_[x.st]), on: String(x.id === selId), pick: () => set({ sel: x.id }), style: rowSel(x.id === selId) })),
+      empty: list.length === 0,
+      tk: { id: t.id, name: t.name, kp: t.kp, doc: t.doc, test: t.test, sent: t.sent, stage: ST[t.st], reading: t.reading || 'Not yet' },
+      isReview: t.st === 'review', isTell: t.st === 'tell',
+      normal: (ev) => { up({ st: 'tell', reading: 'Normal' }); done(ev, t.id + ' marked Normal by the doctor · CA to tell the patient.'); },
+      abnormal: () => ask('Mark ' + t.id + ' abnormal?', 'The CA will ask ' + t.name + ' to come back to see the doctor.', 'Mark abnormal', (ev) => { up({ st: 'back', reading: 'Abnormal' }); done(ev, t.id + ' marked Abnormal · ask the patient to come back.'); }),
+      askBack: (ev) => { up({ st: 'back' }); done(ev, t.id + ' moved to Ask to come back.'); },
+      whatsapp: (ev) => done(ev, 'WhatsApp opened for ' + t.name + "'s saved number. KPOne sends nothing."),
+      hasMain: !!mainLabel, mainLabel, main
+    };
+
+  }
+}
+</script>
+</body>
+</html>

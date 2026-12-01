@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>KPOne sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+button,a{transition:background-color 180ms ease,color 180ms ease,box-shadow 180ms ease}
+.kp-rolebtn:focus-visible,.kp-rolerow:focus-visible,.kp-nfr a:focus-visible,.kp-nfr button:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+</style>
+</helmet>
+<div style="{{t.page}}">
+  <nav aria-label="Main" style="{{shellS}}" onMouseEnter="{{hoverIn}}" onMouseLeave="{{hoverOut}}" onFocus="{{hoverIn}}" onBlur="{{blurOut}}">
+
+    <div style="{{t.rail}}">
+      <div style="width: 36px; height: 36px; border-radius: 9px; background: #f5f5f7; border: 1px solid rgba(0,0,0,0.08); color: {{accent}}; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; margin-bottom: 14px">KP</div>
+
+      <sc-if value="{{vis.today}}" hint-placeholder-val="{{ true }}"><button type="button" title="Today" aria-label="Today" onClick="{{go.today}}" style="{{r.today}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.today}}"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span style="{{dotFor.today}}"></span></button></sc-if>
+      <sc-if value="{{sepOn.s1}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="{{t.sep}}"></span></sc-if>
+      <sc-if value="{{vis.front}}" hint-placeholder-val="{{ true }}"><button type="button" title="Front desk" aria-label="Front desk" onClick="{{go.front}}" style="{{r.front}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.front}}"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.7 3.5 5.5"/></svg></button></sc-if>
+      <sc-if value="{{vis.consult}}" hint-placeholder-val="{{ true }}"><button type="button" title="Consultation" aria-label="Consultation" onClick="{{go.consult}}" style="{{r.consult}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.consult}}"><path d="M6 3v6a5 5 0 0 0 10 0V3"/><path d="M11 14v2a4 4 0 0 0 8 0v-1"/><circle cx="19" cy="13" r="2"/></svg></button></sc-if>
+      <sc-if value="{{vis.pharm}}" hint-placeholder-val="{{ true }}"><button type="button" title="Dispensary" aria-label="Dispensary" onClick="{{go.pharm}}" style="{{r.pharm}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.pharm}}"><path d="M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z"/><path d="m8 8 7 7"/></svg></button></sc-if>
+      <sc-if value="{{sepOn.s2}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="{{t.sep}}"></span></sc-if>
+      <sc-if value="{{vis.bill}}" hint-placeholder-val="{{ true }}"><button type="button" title="Billing" aria-label="Billing" onClick="{{go.bill}}" style="{{r.bill}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.bill}}"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></button></sc-if>
+      <sc-if value="{{vis.panel}}" hint-placeholder-val="{{ true }}"><button type="button" title="Panel" aria-label="Panel" onClick="{{go.panel}}" style="{{r.panel}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.panel}}"><path d="M12 3 4 6v6c0 4.5 3.4 8 8 9 4.6-1 8-4.5 8-9V6z"/></svg><span style="{{dotFor.panel}}"></span></button></sc-if>
+      <sc-if value="{{sepOn.s3}}" hint-placeholder-val="{{ true }}"><span aria-hidden="true" style="{{t.sep}}"></span></sc-if>
+      <sc-if value="{{vis.stock}}" hint-placeholder-val="{{ true }}"><button type="button" title="Inventory" aria-label="Inventory" onClick="{{go.stock}}" style="{{r.stock}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.stock}}"><path d="m3 7 9-4 9 4v10l-9 4-9-4z"/><path d="m3 7 9 4 9-4M12 11v10"/></svg><span style="{{dotFor.stock}}"></span></button></sc-if>
+      <sc-if value="{{vis.hr}}" hint-placeholder-val="{{ true }}"><button type="button" title="HR" aria-label="HR" onClick="{{go.hr}}" style="{{r.hr}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.hr}}"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M15 10h3M15 13h3"/></svg></button></sc-if>
+      <sc-if value="{{vis.rep}}" hint-placeholder-val="{{ true }}"><button type="button" title="Reports" aria-label="Reports" onClick="{{go.rep}}" style="{{r.rep}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.rep}}"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></button></sc-if>
+
+      <div style="margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <sc-if value="{{vis.set}}" hint-placeholder-val="{{ true }}"><button type="button" title="Settings" aria-label="Settings" onClick="{{go.set}}" style="{{r.set}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{ri.set}}"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></button></sc-if>
+        <button type="button" class="kp-rolebtn" title="Viewing as {{roleLabel}}: switch role" aria-label="Viewing as {{roleLabel}}. Switch role" aria-haspopup="dialog" aria-expanded="{{menuExpanded}}" onClick="{{openMenu}}" style="{{t.railRole}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{t.railRoleI}}"><path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></svg><span aria-hidden="true" style="{{t.railRoleAbbr}}">{{roleAbbr}}</span></button>
+        <a href="Me.dc.html" title="Me: {{userName}}" aria-label="{{meAria}}" style="position: relative; width: 36px; height: 36px; border-radius: 50%; background: #e5e5ea; color: #1d1d1f; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 12.5px; text-decoration: none; margin-top: 2px">{{userIni}}<span aria-hidden="true" style="{{t.online}}"></span><sc-if value="{{apprOn}}" hint-placeholder-val="{{ false }}"><span title="{{apprTitle}}" style="position: absolute; top: -6px; right: -10px; min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 980px; background: #007AFF; color: #ffffff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; border: 2px solid #fbfbfd">{{apprN}}</span></sc-if></a>
+      </div>
+    </div>
+
+    <div style="{{panelWrap}}" aria-hidden="{{panelHidden}}">
+      <div style="{{t.panel}}">
+        <div style="display: flex; align-items: center; gap: 8px; padding: 6px 6px 14px">
+          <h2 style="{{t.title}}">{{area.title}}</h2>
+          <button type="button" aria-label="Search {{area.title}}" style="{{t.iconBtn}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{t.smallI}}"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+          <button type="button" aria-pressed="{{pinPressed}}" aria-label="{{pinLabel}}" title="{{pinLabel}}" onClick="{{togglePin}}" style="{{pinBtnS}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{t.smallI}}"><path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/></svg></button>
+          <button type="button" aria-label="Close panel" onClick="{{close}}" style="{{t.iconBtn}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{t.smallI}}"><path d="m15 6-6 6 6 6"/></svg></button>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <sc-for list="{{area.sections}}" as="sec" hint-placeholder-count="4">
+            <div style="display: flex; flex-direction: column">
+              <div style="{{sec.headStyle}}">
+                <span aria-hidden="true" style="{{t.secIcon}}">
+                  <sc-if value="{{sec.iDoc}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg></sc-if>
+                  <sc-if value="{{sec.iUsers}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.5c2 .7 3.2 2.7 3.5 5.5"/></svg></sc-if>
+                  <sc-if value="{{sec.iClock}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></sc-if>
+                  <sc-if value="{{sec.iReceipt}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></sc-if>
+                  <sc-if value="{{sec.iBox}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><path d="m3 7 9-4 9 4v10l-9 4-9-4z"/><path d="m3 7 9 4 9-4M12 11v10"/></svg></sc-if>
+                  <sc-if value="{{sec.iChart}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></sc-if>
+                  <sc-if value="{{sec.iInbox}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-6z"/></svg></sc-if>
+                  <sc-if value="{{sec.iGear}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" style="{{t.secSvg}}"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg></sc-if>
+                </span>
+                <a href="{{sec.href}}" style="flex: 1; min-width: 0; color: inherit; text-decoration: none">{{sec.label}}</a>
+                <sc-if value="{{sec.hasTag}}" hint-placeholder-val="{{ false }}"><span style="{{sec.tagStyle}}">{{sec.tag}}</span></sc-if>
+                <sc-if value="{{sec.hasCount}}" hint-placeholder-val="{{ false }}"><span style="{{sec.countStyle}}">{{sec.count}}</span></sc-if>
+                <sc-if value="{{sec.hasAdd}}" hint-placeholder-val="{{ false }}"><a href="{{sec.addHref}}" aria-label="{{sec.addLabel}}" title="{{sec.addLabel}}" style="{{t.plus}}">+</a></sc-if>
+              </div>
+              <sc-if value="{{sec.hasKids}}" hint-placeholder-val="{{ false }}">
+                <div style="{{t.tree}}">
+                  <sc-for list="{{sec.kids}}" as="k" hint-placeholder-count="3">
+                    <a href="{{k.href}}" style="{{k.style}}"><span aria-hidden="true" style="{{t.twig}}"></span><span style="flex: 1; min-width: 0">{{k.label}}</span><span style="{{k.tagStyle}}">{{k.tag}}</span><span style="{{k.countStyle}}">{{k.count}}</span></a>
+                  </sc-for>
+                </div>
+              </sc-if>
+            </div>
+          </sc-for>
+          <sc-if value="{{areaEmpty}}" hint-placeholder-val="{{ false }}"><p style="{{t.empty}}">Nothing in this area for {{roleLabel}}.</p></sc-if>
+        </div>
+
+        <div style="margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding-top: 16px">
+          <button type="button" class="kp-rolebtn" aria-haspopup="dialog" aria-expanded="{{menuExpanded}}" aria-label="Viewing as: {{roleLabel}}. Switch role" onClick="{{openMenu}}" style="{{t.roleBtn}}">
+            <span aria-hidden="true" style="{{t.roleIco}}"><svg viewBox="0 0 24 24" style="{{t.roleIcoSvg}}"><path d="M7 4 3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/></svg></span>
+            <span style="flex: 1; min-width: 0; text-align: left"><span style="{{t.branchLabel}}">Viewing as</span><span style="font-weight: 600">{{roleLabel}}</span></span>
+            <sc-if value="{{roleIsProposal}}" hint-placeholder-val="{{ false }}"><span style="{{t.propTag}}">Proposal</span></sc-if>
+            <span aria-hidden="true">⌄</span>
+          </button>
+          <button type="button" style="{{t.branch}}">
+            <span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #34c759"></span>
+            <span style="flex: 1; text-align: left"><span style="{{t.branchLabel}}">Branch</span><span style="font-weight: 600">{{branch}}</span></span>
+            <span aria-hidden="true">⌄</span>
+          </button>
+          <div style="{{t.duty}}"><span>{{userName}} · on duty since {{duty}}</span><a href="Me.dc.html" style="color: inherit; font-weight: 600">Me</a></div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <sc-if value="{{blocked}}" hint-placeholder-val="{{ false }}">
+    <div class="kp-nfr" role="alertdialog" aria-modal="true" aria-label="Not for your role" style="{{t.overlay}}">
+      <div style="{{t.overlayCard}}">
+        <span style="{{t.nfrChip}}">Not for your role</span>
+        <h2 style="{{t.nfrTitle}}">Not for your role: {{roleLabel}} cannot open {{pageTitle}}</h2>
+        <p style="{{t.nfrText}}">In KPOne this page is not in the {{roleLabel}} menu, and the server refuses it if the link is opened. Go to your home page, or switch role to look at it.</p>
+        <div style="display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px">
+          <a href="{{homeHref}}" style="{{t.blackBtn}}">Go to my home page</a>
+          <button type="button" onClick="{{openMenu}}" style="{{t.greyBtn}}">Switch role</button>
+        </div>
+        <p style="{{t.nfrSmall}}">Home page for {{roleLabel}}: {{homeTitle}}</p>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{menuOpen}}" hint-placeholder-val="{{ false }}">
+    <button type="button" tabindex="-1" aria-label="Close role list" onClick="{{closeMenu}}" style="{{t.backdrop}}"></button>
+    <div role="dialog" aria-modal="true" aria-label="Switch role" style="{{t.menu}}">
+      <div style="display: flex; align-items: center; gap: 8px; padding: 4px 4px 6px 8px">
+        <h2 style="{{t.menuTitle}}">View the canvas as</h2>
+        <button type="button" class="kp-rolerow" aria-label="Close role list" onClick="{{closeMenu}}" style="{{t.menuClose}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{t.smallI}}"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <p style="{{t.menuNote}}">Pages a role cannot open are hidden from the menu. Your choice is kept on this computer for every board.</p>
+      <div style="display: flex; flex-direction: column; gap: 2px">
+        <sc-for list="{{roleRows}}" as="ro" hint-placeholder-count="14">
+          <button type="button" class="kp-rolerow" aria-pressed="{{ro.on}}" onClick="{{ro.pick}}" style="{{ro.style}}">
+            <span style="flex: 1; min-width: 0; text-align: left">{{ro.label}}</span>
+            <sc-if value="{{ro.proposal}}" hint-placeholder-val="{{ false }}"><span style="{{t.propTag}}">Proposal</span></sc-if>
+            <span style="{{t.roleCount}}">{{ro.n}}</span>
+            <span aria-hidden="true" style="{{ro.tickStyle}}">✓</span>
+          </button>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["today","front","consult","pharm","bill","panel","stock","hr","rep","set"],"default":"today"},"page":{"editor":null,"default":""},"dark":{"editor":"boolean","default":false},"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"branch":{"editor":null,"default":"All branches"},"userName":{"editor":null,"default":"Dr. Director"},"userRole":{"editor":null,"default":"Director"},"userIni":{"editor":null,"default":"DR"},"duty":{"editor":null,"default":"08:02"},"startCollapsed":{"editor":"boolean","default":false},"$preview":{"width":320,"height":1080}}'>
+/* Role switch data: generated from rbac-map.json (real KPOne permissions) + NEW-BOARDS.md. Board names without ".dc.html". */
+const ROLE_BOARDS = {"director":["AccessControl","AgentDailySummary","AgentOffice","AllAgents","Appraisals","ApprovalLimits","Approvals","Attendance","AuditLog","BatchHolds","Billing","BillingDetail","BillsToCollect","Branches","CashClosing","CheckoutSettings","ClaimMessageTemplate","ClaimPack","ClaimsFollowUp","ClinicianCredentials","Compliance","ConsultationSettings","ControlledRegister","CorrectPanelPayment","CreateClaim","Credentials","Discipline","EmergencyAlert","FamilyBill","FinanceHome","FollowUp","HR","HqView","HrDashboard","HrMessages","Incidents","InvoiceView","JobApplications","Leave","Letters","LocumPay","ManagePayments","McTemplates","Me","MedicineCatalogue","MedicineDetails","Memos","Modern","MyCredentials","MyQueue","OpenShifts","PanelClaims","PanelInvoices","PanelResponsibility","PanelSummary","Patient","PatientCreate","PatientDirectory","PatientEdit","PatientMerge","PaymentMethods","Payroll","Payslip","PilotReadiness","PriceCheck","Pricing","ProfileSettings","PurchaseOrders","QrCheckins","QrLinks","QueueBoard","QueueDisplaySettings","QuickAnswers","Recalls","Receiving","RegisterVisit","Registration","RegistrationSettings","ReorderSuggestions","Reports","ServiceCatalogue","Settings","SkuEdit","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","Stock","StockCount","StockHealth","StockMovement","StockOtherBranches","StockValue","SupplierInvoices","SupplierPriceList","SupplierReturns","Suppliers","TerminalCheck","TransactionDetail","Transfers","TreatmentRoom","TreatmentUsage","TriageGuideline","VisitDetails","VisitEdit","VisitHistory","WaitingRoomTv","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteReleases","WebsiteServices","WriteOff","PatientBilling","Panel","Admin"],"resident_doctor":["Appraisals","Attendance","AttendanceLetter","Branches","Consultation","Credentials","EmergencyAlert","FollowUp","HR","HrMessages","Incidents","InvoiceView","Leave","Letters","MC","Me","Memos","MyCredentials","MyQueue","Patient","PatientDirectory","Payslip","PreviousConsultation","ProfileSettings","ReferralLetter","Registration","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","TreatmentRoom","VisitDetails","VisitHistory","Triage","Billing","Admin","Pharmacy","PharmacyCase","PharmacyCompleted","DoctorChecks","DrugLabel"],"ca":["Appraisals","Attendance","BatchHolds","Billing","BillsToCollect","Branches","CashClosing","Compliance","Credentials","DrugLabel","EmergencyAlert","FamilyBill","FollowUp","HR","HrMessages","Incidents","InvoiceView","Leave","Letters","MC","ManagePayments","Me","Memos","MyCredentials","MyQueue","Patient","PatientCreate","PatientDirectory","PatientEdit","PatientMerge","Payslip","Pharmacy","PharmacyCompleted","PilotReadiness","ProfileSettings","PurchaseOrders","QrCheckins","QueueBoard","Recalls","Receiving","RegisterVisit","Registration","ReorderSuggestions","SkuEdit","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","Stock","StockCount","StockHealth","StockOtherBranches","SupplierInvoices","SupplierPriceList","SupplierReturns","TerminalCheck","Transfers","TreatmentUsage","Triage","VisitDetails","VisitEdit","VisitHistory","WriteOff","PharmacyCase","PatientBilling","Admin"],"ca_supervisor":["AgentDailySummary","Appraisals","Approvals","Attendance","BatchHolds","Billing","BillsToCollect","Branches","CashClosing","Compliance","ControlledRegister","Credentials","DrugLabel","EmergencyAlert","FamilyBill","FollowUp","HR","HrMessages","Incidents","InvoiceView","Leave","Letters","MC","ManagePayments","Me","MedicineCatalogue","Memos","MyCredentials","MyQueue","OpeningImport","Patient","PatientCreate","PatientDirectory","PatientEdit","PatientMerge","Payslip","Pharmacy","PharmacyCompleted","PilotReadiness","PriceCheck","Pricing","ProfileSettings","PurchaseOrders","QrCheckins","QrLinks","QueueBoard","QueueDisplaySettings","Recalls","Receiving","RegisterVisit","Registration","ReorderSuggestions","ReturnsToCheck","ServiceCatalogue","SkuEdit","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","Stock","StockCount","StockHealth","StockOtherBranches","SupplierInvoices","SupplierPriceList","SupplierReturns","TerminalCheck","Transfers","TreatmentRoom","TreatmentUsage","Triage","VisitDetails","VisitEdit","VisitHistory","WaitingRoomTv","WriteOff","PharmacyCase","PatientBilling","Admin"],"panel_officer":["Appraisals","Attendance","Billing","Branches","CheckoutSettings","ClaimMessageTemplate","ClaimPack","ClaimsFollowUp","ConsultationSettings","CreateClaim","Credentials","HR","HrMessages","Incidents","Leave","Letters","ManagePayments","McTemplates","Me","MedicineDetails","Memos","MyCredentials","PanelClaims","PanelInvoices","PanelPayments","PanelResponsibility","PanelSummary","Payslip","ProfileSettings","RegistrationSettings","Reports","Settings","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","Suppliers","PatientBilling","Panel"],"finance_officer":["AgentDailySummary","Appraisals","Approvals","Attendance","BatchHolds","Billing","BillingDetail","BillsToCollect","Branches","CashClosing","CheckoutSettings","ClaimMessageTemplate","ClaimPack","ClaimsFollowUp","ConsultationSettings","ControlledRegister","CorrectPanelPayment","CreateClaim","Credentials","FamilyBill","FinanceHome","HR","HrMessages","Incidents","Leave","Letters","LocumPay","ManagePayments","McTemplates","Me","MedicineDetails","Memos","MyCredentials","PanelClaims","PanelInvoices","PanelPayments","PanelSummary","PaymentMethods","Payslip","PilotReadiness","PriceCheck","Pricing","ProfileSettings","PurchaseOrders","Recalls","Receiving","RegistrationSettings","ReorderSuggestions","Reports","Settings","SkuEdit","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","Stock","StockCount","StockHealth","StockMovement","StockOtherBranches","SupplierInvoices","SupplierPriceList","SupplierReturns","Suppliers","TerminalCheck","TransactionDetail","Transfers","TreatmentUsage","WriteOff","PatientBilling","Panel","Admin"],"administrator":["AgentDailySummary","AgentOffice","AllAgents","Appraisals","Attendance","BatchHolds","Branches","CheckoutSettings","ClaimMessageTemplate","Compliance","ConsultationSettings","Credentials","HR","HrMessages","Incidents","Leave","Letters","McTemplates","Me","MedicineCatalogue","MedicineDetails","Memos","MyCredentials","PaymentMethods","Payslip","PilotReadiness","PriceCheck","Pricing","ProfileSettings","PurchaseOrders","QrLinks","QueueDisplaySettings","Recalls","Receiving","RegistrationSettings","ReorderSuggestions","Reports","ServiceCatalogue","Settings","SkuEdit","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","Stock","StockCount","StockHealth","StockMovement","StockOtherBranches","SupplierInvoices","SupplierPriceList","SupplierReturns","Suppliers","Transfers","TreatmentUsage","WaitingRoomTv","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteReleases","WebsiteServices","WriteOff","Admin"],"business_development":["Appraisals","Attendance","Branches","Credentials","HR","HrMessages","Incidents","Leave","Letters","Me","Memos","MyCredentials","Payslip","ProfileSettings","Sops","Staff","StaffClaims","StaffFiles","StatusGuide"],"marketing":["Appraisals","Attendance","Branches","Credentials","HR","HrMessages","Incidents","Leave","Letters","Me","Memos","MyCredentials","Payslip","ProfileSettings","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteReleases","WebsiteServices"],"hr_manager":["AccessControl","Appraisals","Attendance","AuditLog","Branches","Compliance","Credentials","Discipline","HR","HrDashboard","HrMessages","Incidents","JobApplications","Leave","Letters","LocumPay","Me","Memos","MyCredentials","OpenShifts","Payroll","Payslip","ProfileSettings","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","TriageGuideline","WebsiteBranches","WebsiteCareers","WebsiteDoctors","WebsiteFaqs","WebsiteLittleShield","WebsiteMedia","WebsitePromotions","WebsiteServices","Admin"],"technical_admin":["AccessControl","AgentOffice","AllAgents","Appraisals","Attendance","AuditLog","Branches","Credentials","HR","HrMessages","Incidents","Leave","Letters","Me","Memos","MyCredentials","Payslip","ProfileSettings","Sops","Staff","StaffClaims","StaffFiles","StatusGuide","Admin"],"locum":["HR","LocumPay","Me","OpenShifts","ProfileSettings","StatusGuide","Triage"],"ma":["ProfileSettings","StatusGuide","TreatmentRoom","Me","HR","Leave","Attendance","StaffClaims","Sops","Triage"],"queue_display":["Branches","ProfileSettings","Staff","WaitingRoomTv"],"branch_manager":["Me","Billing","Registration","MyQueue","Reports","Panel","Stock","HR","InvoiceView","VisitDetails"],"account_assistant":["Me","Stock","Reports","Admin","HR"],"store_admin":["Me","Stock","HR","SkuEdit"]};
+const OPEN_BOARDS = ["BillingMap", "CareersPublic", "PasswordPages", "PublicQrForm", "PublicQrStatus", "SignIn"];
+const ROLE_HOME = {"director":"Modern","resident_doctor":"Me","ca":"Me","ca_supervisor":"Me","panel_officer":"Me","finance_officer":"Me","administrator":"Me","business_development":"Me","marketing":"Me","hr_manager":"Me","technical_admin":"Me","queue_display":"WaitingRoomTv","locum":"Me","ma":"Me","branch_manager":"Me","account_assistant":"Me","store_admin":"Me"};
+const PAGE_TITLES = {"PatientBilling":"Patient billing","PharmacyCase":"Dispensary case","AccessControl":"Access control","AgentDailySummary":"Daily summary","AgentOffice":"Agent office","AllAgents":"AI agents","Appraisals":"Appraisals","ApprovalLimits":"Approval limits","Approvals":"Approvals","Attendance":"Attendance","AttendanceLetter":"Attendance confirmation","AuditLog":"Audit log","BatchHolds":"Batch holds","Billing":"Patient billing","BillingDetail":"Billing detail","BillingMap":"Billing function map","BillsToCollect":"Bills to collect","Branches":"Branches","CareersPublic":"Careers (public)","CashClosing":"Cash closing","CheckoutSettings":"Checkout settings","ClaimMessageTemplate":"Claim message template","ClaimPack":"Claim pack","ClaimsFollowUp":"Claims follow-up","ClinicianCredentials":"Clinician credentials","Compliance":"Clinic compliance","Consultation":"Consultation","ConsultationSettings":"Consultation settings","ControlledRegister":"Controlled drug register","CorrectPanelPayment":"Correct a Panel payment","CreateClaim":"Create panel claim","Credentials":"Credentials","Discipline":"Discipline","DrugLabel":"Drug labels","EmergencyAlert":"Emergency alert","FamilyBill":"Family bill","FinanceHome":"Finance home","FollowUp":"Follow-up list","HR":"HR roster","HqView":"Head office view","HrDashboard":"HR dashboard","HrMessages":"HR messages","Incidents":"Incidents","Insights":"Insights","InvoiceView":"Invoice","JobApplications":"Job applications","Leave":"Leave","Letters":"Letters","LocumPay":"Locum pay","MC":"Medical certificates","ManagePayments":"Manage payments","McTemplates":"MC templates","Me":"Me","MedicineCatalogue":"Medicine catalogue","MedicineDetails":"Medicine details","Memos":"Memos","Modern":"Today","MyCredentials":"My clinician credentials","MyQueue":"My queue","OpenShifts":"Open shifts","OpeningImport":"Opening stock import","PanelClaims":"Panel claims","PanelInvoices":"Panel invoices","PanelPayments":"Panel payments","PanelResponsibility":"Panel responsibility","PanelSummary":"Panel summary","PasswordPages":"Password pages","Patient":"Patient profile","PatientCreate":"New patient","PatientDirectory":"Patient directory","PatientEdit":"Edit patient","PatientMerge":"Patient merge","PaymentMethods":"Payment methods","Payroll":"Payroll","Payslip":"Payslip","Pharmacy":"Dispensary","PharmacyCompleted":"Dispensary completed","PilotReadiness":"Pilot readiness","PreviousConsultation":"Previous consultation","PriceCheck":"Check price list","Pricing":"Pricing","ProfileSettings":"Profile settings","PublicQrForm":"Public QR check-in form","PublicQrStatus":"Public QR status","PurchaseOrders":"Purchase orders","QrCheckins":"QR check-ins","QrLinks":"QR check-in links","QueueBoard":"Queue board","QueueDisplaySettings":"Queue display settings","QuickAnswers":"Quick answers","Recalls":"Recalls","Receiving":"Receiving","ReferralLetter":"Referral letter","RegisterVisit":"Register visit","Registration":"Registration board","RegistrationSettings":"Registration settings","ReorderSuggestions":"Reorder suggestions","Reports":"Reports","ReturnsToCheck":"Returns to check","ServiceCatalogue":"Service catalogue","Settings":"Business details","SignIn":"Staff sign in","SkuEdit":"SKUs","Sops":"SOPs","Staff":"Staff and access","StaffClaims":"Staff claims","StaffFiles":"Staff files","StatusGuide":"Status guide","Stock":"Inventory","StockCount":"Stock count","StockHealth":"Stock health","StockMovement":"Stock movement","StockOtherBranches":"Stock at other branches","StockValue":"Stock value","SupplierInvoices":"Supplier invoices","SupplierPriceList":"Supplier price list","SupplierReturns":"Supplier returns","Suppliers":"Suppliers","TerminalCheck":"Terminal check","TransactionDetail":"Transaction detail","Transfers":"Transfers","TreatmentRoom":"Treatment room","TreatmentUsage":"Treatment room usage","Triage":"Triage","TriageGuideline":"Triage guideline","VisitDetails":"Visit details","VisitEdit":"Edit visit","VisitHistory":"Invoices history","WaitingRoomTv":"Waiting-room TV","WebsiteBranches":"Website branch profiles","WebsiteCareers":"Website careers","WebsiteDoctors":"Website doctor profiles","WebsiteFaqs":"Website FAQs","WebsiteLittleShield":"Little Shield","WebsiteMedia":"Website media library","WebsitePromotions":"Website promotions","WebsiteReleases":"Website releases","WebsiteServices":"Website services","WriteOff":"Write-off","Panel":"Panel","Admin":"Admin"};
+const ROLE_LIST = [
+  ['director', 'Director', 'Dr. Director', 'DR', 'DIR'],
+  ['resident_doctor', 'Resident Doctor', 'Dr. Farah N.', 'FN', 'DOC'],
+  ['ca', 'Clinic Assistant (CA)', 'Aina R.', 'AR', 'CA'],
+  ['ca_supervisor', 'CA Supervisor', 'Siti', 'SI', 'SUP'],
+  ['finance_officer', 'Finance Manager', 'Mei Lin', 'ML', 'FIN'],
+  ['panel_officer', 'Panel Officer', 'Priya', 'PR', 'PNL'],
+  ['hr_manager', 'HR Manager', 'Nora K.', 'NK', 'HR'],
+  ['administrator', 'Administrator', 'Rosli A.', 'RA', 'ADM'],
+  ['technical_admin', 'Technical Admin', 'Ken T.', 'KT', 'TEC'],
+  ['marketing', 'Marketing', 'Joanne L.', 'JL', 'MKT'],
+  ['business_development', 'Business Development', 'Arif Z.', 'AZ', 'BD'],
+  ['locum', 'Locum', 'Dr. Lee K.', 'LK', 'LOC'],
+  ['queue_display', 'Waiting-room TV account', 'Cheras TV', 'TV', 'TV'],
+  ['ma', 'Medical Assistant (MA)', 'Hafiz', 'HF', 'MA'],
+  ['branch_manager', 'Branch Manager', 'Haslina', 'HL', 'BM'],
+  ['account_assistant', 'Account Assistant', 'Haslinda O.', 'HO', 'AA'],
+  ['store_admin', 'Store Admin', 'Rizal', 'RZ', 'STO']
+];
+// APPR-1a: count of the Approvals & tasks inbox on the account button (fictional numbers).
+const APPR_COUNT = { director: 14, ca_supervisor: 4, finance_officer: 6, hr_manager: 5, branch_manager: 2, account_assistant: 1, store_admin: 2, resident_doctor: 1, ca: 1, ma: 1, panel_officer: 1, administrator: 1, technical_admin: 1, marketing: 1, business_development: 1, locum: 0, queue_display: 0 };
+const ROLE_KEY = 'kp-role';
+function kpReadRole() {
+  let v = null;
+  try { if (typeof localStorage !== 'undefined') v = localStorage.getItem(ROLE_KEY); } catch (e) { v = null; }
+  if (v && ROLE_BOARDS[v]) return v;
+  try { if (typeof window !== 'undefined' && window.__kpRole && ROLE_BOARDS[window.__kpRole]) return window.__kpRole; } catch (e) { /* no window */ }
+  return 'director';
+}
+function kpWriteRole(v) {
+  try { if (typeof window !== 'undefined') window.__kpRole = v; } catch (e) { /* no window */ }
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(ROLE_KEY, v); } catch (e) { /* storage blocked: the choice lasts for this view only */ }
+}
+function kpSubscribe(comp) {
+  if (typeof window === 'undefined' || !window.addEventListener) return;
+  const W = window;
+  if (!W.__kpRoleSubs) {
+    W.__kpRoleSubs = new Set();
+    const notify = () => {
+      const role = kpReadRole();
+      W.__kpRoleSubs.forEach(c => { try { if (!c.state || c.state.role !== role) c.setState({ role }); } catch (e) { W.__kpRoleSubs.delete(c); } });
+    };
+    W.addEventListener('storage', ev => { if (!ev || ev.key === null || ev.key === ROLE_KEY) notify(); });
+    W.addEventListener('kp-role-change', notify);
+  }
+  W.__kpRoleSubs.add(comp);
+}
+
+const PIN_KEY = 'kp-sidebar-pin';
+function kpReadPin() { try { return typeof localStorage !== 'undefined' && localStorage.getItem(PIN_KEY) === '1'; } catch (e) { return false; } }
+function kpWritePin(v) { try { if (typeof localStorage !== 'undefined') localStorage.setItem(PIN_KEY, v ? '1' : '0'); } catch (e) { /* storage blocked: lasts for this view only */ } }
+
+class Component extends DCLogic {
+  cur() {
+    const st = this.state || {};
+    return {
+      area: st.area === undefined ? (this.props.active ?? 'today') : st.area,
+      pinned: st.pinned === undefined ? kpReadPin() : st.pinned,
+      hover: !!st.hover,
+      open: st.open === undefined ? false : st.open,
+      role: st.role && ROLE_BOARDS[st.role] ? st.role : kpReadRole(),
+      menu: !!st.menu
+    };
+  }
+  pick(key) {
+    // Tap or click opens the area (touch screens have no hover); the panel closes again when the pointer leaves.
+    this.setState({ area: key, open: true });
+  }
+  chooseRole(key) {
+    kpWriteRole(key);
+    this.setState({ role: key, menu: false });
+    try { if (typeof window !== 'undefined' && window.dispatchEvent && typeof Event === 'function') window.dispatchEvent(new Event('kp-role-change')); } catch (e) { /* other sidebars refresh on their next render */ }
+  }
+  renderVals() {
+    if (!this._kpSubscribed) { this._kpSubscribed = true; kpSubscribe(this); }
+    const accent = this.props.accent ?? '#007aff';
+    const dark = !!this.props.dark;
+    const pageArea = this.props.active ?? 'today';
+    const c = this.cur();
+    const roleRow = ROLE_LIST.find(x => x[0] === c.role) || ROLE_LIST[0];
+    const allowed = new Set(ROLE_BOARDS[c.role] || []);
+    const boardOf = href => String(href || '').replace(/^.*\//, '').replace(/\.dc\.html.*$/, '');
+    const can = href => {
+      if (!href || href === '#') return true;
+      const b = boardOf(href);
+      if (OPEN_BOARDS.indexOf(b) !== -1) return true;
+      if (!Object.prototype.hasOwnProperty.call(PAGE_TITLES, b)) return true;
+      return allowed.has(b);
+    };
+    const P = dark
+      ? { page: '#0b0b0d', shell: '#141416', rail: '#1b1b1e', line: '#2a2a2e', ink: '#f5f5f7', ink2: '#c7c7cc', muted: '#8e8e93', act: '#2c2c30', chip: '#2c2c30', chipInk: '#f5f5f7', hover: '#232327' }
+      : { page: '#f5f5f7', shell: '#fbfbfd', rail: '#fbfbfd', line: 'rgba(0,0,0,0.08)', ink: '#1d1d1f', ink2: '#3a3a3f', muted: '#6e6e73', act: 'rgba(0,0,0,0.06)', chip: 'rgba(0,0,0,0.05)', chipInk: '#3a3a3f', hover: 'rgba(0,0,0,0.05)' };
+    const font = "font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif;";
+    const propTag = 'flex:none;font-size:11px;font-weight:600;line-height:1.3;border-radius:6px;padding:1px 6px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;';
+    const builtTag = 'flex:none;font-size:11px;font-weight:600;line-height:1.3;border-radius:6px;padding:1px 6px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;white-space:nowrap;';
+    const tagStyle = tag => tag === 'Proposal' ? propTag : (tag ? builtTag : 'display:none;');
+    const t = {
+      page: 'box-sizing:border-box;height:100vh;min-height:720px;padding:0;background:' + P.page + ';' + font + 'font-size:14px;line-height:1.45;color:' + P.ink + ';',
+      shell: 'display:flex;height:100%;overflow:hidden;background:' + P.shell + ';border-right:1px solid ' + P.line + ';',
+      rail: 'box-sizing:border-box;width:72px;flex:none;padding:16px 0;display:flex;flex-direction:column;align-items:center;gap:6px;background:' + P.rail + ';border-right:1px solid ' + P.line + ';',
+      panel: 'box-sizing:border-box;width:248px;min-width:248px;height:100%;overflow-y:auto;padding:18px 14px 16px;display:flex;flex-direction:column;',
+      sep: 'display:block;width:24px;height:1px;background:' + P.line + ';margin:6px 0;',
+      online: 'position:absolute;right:-1px;bottom:-1px;width:12px;height:12px;border-radius:50%;background:#34c759;border:2px solid ' + P.rail + ';',
+      title: 'margin:0;flex:1;font-size:17px;font-weight:600;letter-spacing:-0.01em;color:' + P.ink + ';',
+      iconBtn: 'width:30px;height:30px;border:0;border-radius:9px;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;',
+      smallI: 'width:17px;height:17px;fill:none;stroke:' + P.muted + ';stroke-width:2;stroke-linecap:round;stroke-linejoin:round;',
+      secIcon: 'width:22px;display:flex;justify-content:center;flex:none;',
+      secSvg: 'width:19px;height:19px;fill:none;stroke:' + P.ink2 + ';stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;',
+      plus: 'width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:' + P.muted + ';font:inherit;font-size:20px;line-height:28px;text-align:center;text-decoration:none;cursor:pointer;flex:none;',
+      tree: 'margin:0 0 6px 18px;padding-left:0;border-left:1.5px solid ' + P.line + ';display:flex;flex-direction:column;gap:2px;',
+      twig: 'width:12px;height:1.5px;background:' + P.line + ';flex:none;margin-left:-1px;',
+      branch: 'display:flex;align-items:center;gap:10px;border:1px solid ' + P.line + ';background:' + (dark ? '#1b1b1e' : '#fafafb') + ';border-radius:10px;padding:8px 12px;font:inherit;color:' + P.ink + ';cursor:pointer;',
+      branchLabel: 'display:block;font-size:11px;color:' + P.muted + ';',
+      duty: 'display:flex;justify-content:space-between;gap:8px;padding:4px 12px;font-size:12px;color:' + P.muted + ';',
+      empty: 'margin:4px 6px;font-size:13px;color:' + P.muted + ';',
+      propTag,
+      roleBtn: 'display:flex;align-items:center;gap:10px;min-height:48px;box-sizing:border-box;border:1px solid ' + P.line + ';background:' + (dark ? '#1b1b1e' : '#ffffff') + ';border-radius:10px;padding:7px 12px;font:inherit;color:' + P.ink + ';cursor:pointer;',
+      roleIco: 'width:26px;height:26px;border-radius:8px;flex:none;display:flex;align-items:center;justify-content:center;background:' + (dark ? '#2c2c30' : '#f5f5f7') + ';',
+      roleIcoSvg: 'width:15px;height:15px;fill:none;stroke:' + (dark ? '#f5f5f7' : '#3a3a3f') + ';stroke-width:2;stroke-linecap:round;stroke-linejoin:round;',
+      railRole: 'position:relative;width:44px;height:44px;border:1px solid ' + P.line + ';border-radius:10px;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:0;cursor:pointer;color:' + P.ink2 + ';font:inherit;',
+      railRoleI: 'width:15px;height:15px;fill:none;stroke:' + P.ink2 + ';stroke-width:2;stroke-linecap:round;stroke-linejoin:round;',
+      railRoleAbbr: 'font-size:9.5px;font-weight:700;letter-spacing:0.02em;line-height:1;color:' + (roleRow[0] === 'ma' ? '#6d28d9' : P.ink2) + ';',
+      backdrop: 'position:fixed;inset:0;z-index:10001;border:0;padding:0;margin:0;background:rgba(0,0,0,0.18);cursor:default;',
+      menu: 'position:fixed;z-index:10002;left:clamp(12px, calc(100vw - 332px), 86px);bottom:16px;width:min(320px, calc(100vw - 24px));max-height:calc(100vh - 32px);overflow-y:auto;box-sizing:border-box;padding:10px 8px 8px;border-radius:14px;background:' + P.shell + ';border:1px solid ' + P.line + ';box-shadow:0 18px 50px rgba(0,0,0,0.18),0 1px 2px rgba(0,0,0,0.06);' + font + 'font-size:14px;color:' + P.ink + ';',
+      menuTitle: 'margin:0;flex:1;font-size:16px;font-weight:700;color:' + P.ink + ';',
+      menuClose: 'width:44px;height:44px;border:0;border-radius:12px;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer;',
+      menuNote: 'margin:0 8px 8px;font-size:12px;color:' + P.muted + ';',
+      roleCount: 'flex:none;font-size:11.5px;color:' + P.muted + ';font-variant-numeric:tabular-nums;',
+      overlay: 'position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:rgba(255,255,255,0.88);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);' + font + 'color:#1d1d1f;',
+      overlayCard: 'max-width:520px;width:100%;box-sizing:border-box;background:#ffffff;border-radius:14px;padding:28px;box-shadow:0 18px 50px rgba(0,0,0,0.14),0 0 0 1px rgba(0,0,0,0.06);display:flex;flex-direction:column;gap:10px;align-items:flex-start;',
+      nfrChip: 'font-size:12px;font-weight:600;border-radius:8px;padding:2px 9px;background:#fdecef;color:#9f1239;border:1px solid #fecdd3;',
+      nfrTitle: 'margin:0;font-size:22px;line-height:1.3;font-weight:700;letter-spacing:-0.01em;color:#1d1d1f;',
+      nfrText: 'margin:0;font-size:14.5px;line-height:1.5;color:#6e6e73;',
+      nfrSmall: 'margin:4px 0 0;font-size:12.5px;color:#6e6e73;',
+      blackBtn: 'display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:980px;background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);font-size:14px;text-decoration:none;',
+      greyBtn: 'display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:980px;border:0;background:#f0f0f3;color:#1d1d1f;font:inherit;font-weight:600;font-size:14px;cursor:pointer;'
+    };
+    const keys = ['today', 'front', 'consult', 'pharm', 'bill', 'panel', 'stock', 'hr', 'rep', 'set'];
+
+    const kidOn = 'display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px 0 0;border-radius:8px;text-decoration:none;font-size:13.5px;font-weight:600;color:' + P.ink + ';background:' + P.hover + ';';
+    const kidOff = 'display:flex;align-items:center;gap:8px;min-height:32px;padding:0 8px 0 0;border-radius:8px;text-decoration:none;font-size:13.5px;color:' + P.ink2 + ';';
+    const chip = hot => 'min-width:24px;box-sizing:border-box;text-align:center;font-size:12px;font-weight:600;border-radius:7px;padding:1px 7px;font-variant-numeric:tabular-nums;' + (hot ? 'background:' + accent + ';color:#ffffff;' : 'background:' + P.chip + ';color:' + P.chipInk + ';');
+    const headStyle = on => 'display:flex;align-items:center;gap:10px;min-height:36px;padding:0 6px;border-radius:8px;font-weight:500;font-size:14px;color:' + P.ink + ';' + (on ? 'background:' + P.hover + ';' : '');
+    const kid = (label, count, on, hot, href, tag) => ({ label, count: count ?? '', href: href || '#', style: on ? kidOn : kidOff, countStyle: count == null ? 'display:none;' : chip(hot), tag: tag || '', tagStyle: tagStyle(tag) });
+    const sec = (icon, label, opts) => {
+      const o = opts || {};
+      const s = { label, href: o.href || '#', headStyle: headStyle(o.on), hasKids: !!o.kids, kids: o.kids || [], hasCount: o.count != null, count: o.count ?? '', countStyle: chip(o.hot), hasAdd: !!o.add, addLabel: o.add || '', addHref: o.addHref || o.href || '#', hasTag: !!o.tag, tag: o.tag || '', tagStyle: tagStyle(o.tag) };
+      ['Doc', 'Users', 'Clock', 'Receipt', 'Box', 'Chart', 'Inbox', 'Gear'].forEach(n => { s['i' + n] = icon === n; });
+      return s;
+    };
+    const on = (k, sub) => pageArea === k && c.area === k && sub;
+    const PR = 'Proposal', BB = 'Being built';
+    const AREAS = {
+      today: { title: 'Today', sections: [
+        sec('Chart', c.role === 'director' ? 'Overview' : 'My home', { on: on('today', true), href: c.role === 'director' ? 'Modern.dc.html' : 'Me.dc.html' }),
+        sec('Inbox', 'Approvals', { href: 'Admin.dc.html', count: '4', hot: true, kids: [kid('Stock suggestions', '1', false, false, 'Admin.dc.html'), kid('Leave', '1', false, false, 'Admin.dc.html'), kid('Payroll', '1', false, false, 'Admin.dc.html'), kid('Medical certificates', '1', false, false, 'Admin.dc.html')] }),
+        sec('Doc', 'Daily summary', { href: 'AgentDailySummary.dc.html' }),
+        sec('Chart', 'All branches', { href: 'Reports.dc.html', tag: PR }),
+        sec('Clock', 'Updates', { href: 'HR.dc.html' }),
+      ] },
+      front: { title: 'Front desk', sections: [
+        sec('Users', 'Visits today', { add: 'Register visit', addHref: 'RegisterVisit.dc.html', href: 'Registration.dc.html', kids: [kid('All', '34', on('front', true), false, 'Registration.dc.html'), kid('Waiting', '12', false, true, 'Registration.dc.html'), kid('With doctor', '4', false, false, 'Registration.dc.html'), kid('Done', '18', false, false, 'Registration.dc.html'), kid('Visit details', null, false, false, 'VisitDetails.dc.html')] }),
+        sec('Clock', 'Triage and treatment', { href: 'Triage.dc.html' }),
+        sec('Users', 'Queue board', { href: 'MyQueue.dc.html' }),
+        sec('Inbox', 'QR check-ins', { href: 'Registration.dc.html', count: '2', hot: true }),
+        sec('Doc', 'Patients', { href: 'Patient.dc.html', add: 'New patient', addHref: 'PatientCreate.dc.html', kids: [kid('Directory', null, false, false, 'Registration.dc.html')] }),
+        sec('Clock', 'Follow-up', { href: 'Registration.dc.html', tag: PR }),
+        sec('Chart', 'TV screen', { href: 'WaitingRoomTv.dc.html' })
+      ] },
+      consult: { title: 'Consultation', sections: [
+        sec('Users', 'My queue', { href: 'MyQueue.dc.html', kids: [kid('Waiting', '7', false, true, 'MyQueue.dc.html'), kid('On hold', '1', false, false, 'MyQueue.dc.html'), kid('Done today', '15', false, false, 'MyQueue.dc.html'), kid('Consultation', null, false, false, 'Consultation.dc.html')] }),
+        sec('Clock', 'Treatment room', { href: 'Triage.dc.html', tag: PR }),
+      ] },
+      pharm: { title: 'Dispensary', sections: [
+        sec('Box', 'Cases', { href: 'Pharmacy.dc.html', kids: [kid('Waiting', '3', false, true, 'Pharmacy.dc.html'), kid('Dispensing', '1', false, false, 'Pharmacy.dc.html')] }),
+        sec('Inbox', 'Returns to check', { href: 'Pharmacy.dc.html', count: '1' }),
+        sec('Users', 'Medicine only', { href: 'Pharmacy.dc.html', count: '2' })
+      ] },
+      bill: { title: 'Billing', sections: [
+        sec('Receipt', 'Invoices', { href: 'Billing.dc.html', kids: [kid('To pay', '9', on('bill', true), true, 'Billing.dc.html'), kid('Bills to collect', '4', false, false, 'Billing.dc.html'), kid('Patient billing', null, false, false, 'PatientBilling.dc.html'), kid('Completed', '61', false, false, 'Billing.dc.html')] }),
+        sec('Clock', 'Cash closing', { href: 'Billing.dc.html' }),
+        sec('Doc', 'Terminal check', { href: 'Billing.dc.html' })
+      ] },
+      panel: { title: 'Panel', sections: [
+        sec('Doc', 'Panel', { href: 'Panel.dc.html', add: 'New claim', addHref: 'CreateClaim.dc.html', kids: [kid('To claim', '3', on('panel', true), true, 'Panel.dc.html'), kid('Submitted', '2', false, false, 'Panel.dc.html'), kid('Follow up', '2', false, true, 'Panel.dc.html'), kid('Waiting for payment', '2', false, false, 'Panel.dc.html'), kid('Paid', null, false, false, 'Panel.dc.html')] }),
+        sec('Gear', 'Panel settings', { href: 'CheckoutSettings.dc.html', kids: [kid('Panels and due rules', null, false, false, 'CheckoutSettings.dc.html')] })
+      ] },
+      stock: { title: 'Inventory', sections: [
+        sec('Box', 'Inventory', { href: 'Stock.dc.html', kids: [kid('My inventory work', null, false, false, 'InvMyWork.dc.html'), kid('Who does what', null, false, false, 'InvLanes.dc.html'), kid('Track a document', null, false, false, 'InvTimeline.dc.html'), kid('On hand', null, on('stock', true), false, 'Stock.dc.html'), kid('Low stock and reorder', '5', false, true, 'Stock.dc.html'), kid('Transfers', null, false, false, 'Stock.dc.html'), kid('Expiring and held', '3', false, false, 'Stock.dc.html')] }),
+        sec('Doc', 'Stock count', { href: 'Stock.dc.html', add: 'New count', kids: [kid('Write-off', null, false, false, 'Stock.dc.html')] }),
+        sec('Inbox', 'Receiving', { href: 'Stock.dc.html', count: '2' }),
+        sec('Receipt', 'Purchasing', { href: 'Stock.dc.html', kids: [kid('Purchase orders', null, false, false, 'Stock.dc.html'), kid('Supplier invoices', null, false, false, 'Stock.dc.html'), kid('Supplier returns', null, false, false, 'Stock.dc.html'), kid('Supplier prices', null, false, false, 'Stock.dc.html')] }),
+        sec('Inbox', 'Safety', { href: 'Stock.dc.html', kids: [kid('Recalls', null, false, false, 'Stock.dc.html'), kid('Controlled drugs', null, false, false, 'Stock.dc.html'), kid('Treatment room usage', null, false, false, 'Stock.dc.html')] }),
+        sec('Chart', 'Inventory reports', { href: 'Stock.dc.html', kids: [kid('Stock health', null, false, false, 'Stock.dc.html'), kid('Stock movement', null, false, false, 'Reports.dc.html'), kid('Stock value', null, false, false, 'Reports.dc.html')] }),
+        sec('Doc', 'Catalogue', { href: 'MedicineCatalogue.dc.html', kids: [kid('Opening import', null, false, false, 'OpeningImport.dc.html')] })
+      ] },
+      hr: { title: 'HR', sections: [
+        sec('Users', 'HR', { href: 'HR.dc.html', kids: [kid('To decide', '4', on('hr', true), true, 'HR.dc.html'), kid('Roster this week', null, false, false, 'HR.dc.html'), kid('Open shifts', '2', false, false, 'HR.dc.html'), kid('Attendance today', null, false, false, 'HR.dc.html')] }),
+        sec('Users', 'Staff files', { href: 'HR.dc.html', add: 'Add staff', kids: [kid('Credentials', null, false, false, 'HR.dc.html')] }),
+        sec('Receipt', 'Pay', { href: 'HR.dc.html', kids: [kid('Payroll', null, false, false, 'HR.dc.html'), kid('Locum pay', null, false, false, 'HR.dc.html'), kid('Labour cost', null, false, false, 'LabourCost.dc.html')] }),
+        sec('Doc', 'Documents', { href: 'HR.dc.html', kids: [kid('SOPs', null, false, false, 'HR.dc.html'), kid('Memos', null, false, false, 'HR.dc.html'), kid('Letters', null, false, false, 'HR.dc.html')] }),
+        sec('Clock', 'People', { href: 'HR.dc.html', kids: [kid('Appraisals', null, false, false, 'HR.dc.html'), kid('Incidents', null, false, false, 'HR.dc.html'), kid('Discipline', null, false, false, 'HR.dc.html'), kid('Job applications', null, false, false, 'HR.dc.html'), kid('Messages', null, false, false, 'HR.dc.html')] })
+      ] },
+      rep: { title: 'Reports', sections: [
+        sec('Doc', 'Reports', { href: 'Reports.dc.html', kids: [kid('Daily summary', null, on('rep', true), false, 'Reports.dc.html'), kid('Transactions', null, false, false, 'Reports.dc.html'), kid('Billing detail', null, false, false, 'Reports.dc.html'), kid('Panel summary', null, false, false, 'Reports.dc.html'), kid('Panel invoices', null, false, false, 'Reports.dc.html'), kid('Stock movement', null, false, false, 'Reports.dc.html'), kid('Stock value', null, false, false, 'Reports.dc.html')] }),
+        sec('Chart', 'Director overview', { href: 'Modern.dc.html' }),
+        sec('Box', 'Stock health', { href: 'Stock.dc.html' })
+      ] },
+      set: { title: 'Settings', sections: [
+        sec('Gear', 'Clinic', { href: 'Settings.dc.html', kids: [kid('Business details', null, on('set', true), false, 'Settings.dc.html'), kid('Registration', null, false, false, 'RegistrationSettings.dc.html'), kid('Consultation', null, false, false, 'ConsultationSettings.dc.html'), kid('Triage guideline', null, false, false, 'TriageGuideline.dc.html', BB), kid('Dispensary', null, false, false, 'DispensarySettings.dc.html'), kid('QR check-in', null, false, false, 'QrLinks.dc.html'), kid('Waiting-room TV', null, false, false, 'QueueDisplaySettings.dc.html')] }),
+        sec('Gear', 'Money', { href: 'PaymentMethods.dc.html', kids: [kid('Payment methods', null, false, false, 'PaymentMethods.dc.html'), kid('Panels', null, false, false, 'CheckoutSettings.dc.html'), kid('Approval limits', null, false, false, 'ApprovalLimits.dc.html')] }),
+        sec('Gear', 'Catalogue', { href: 'MedicineCatalogue.dc.html', kids: [kid('Medicines', null, false, false, 'MedicineCatalogue.dc.html'), kid('Medicine details', null, false, false, 'MedicineDetails.dc.html'), kid('Services', null, false, false, 'ServiceCatalogue.dc.html'), kid('Prices', null, false, false, 'Pricing.dc.html'), kid('Suppliers', null, false, false, 'Suppliers.dc.html')] }),
+        sec('Users', 'Admin', { href: 'Admin.dc.html', kids: [kid('To approve', null, false, true, 'Admin.dc.html'), kid('People and access', null, false, false, 'Admin.dc.html'), kid('Records', null, false, false, 'Admin.dc.html'), kid('Clinic', null, false, false, 'Admin.dc.html')] }),
+        sec('Users', 'People', { href: 'AccessControl.dc.html', kids: [kid('Staff and access', null, false, false, 'AccessControl.dc.html'), kid('Clinician credentials', null, false, false, 'ClinicianCredentials.dc.html')] }),
+        sec('Users', 'My profile', { href: 'ProfileSettings.dc.html' })
+      ] }
+    };
+    // Role filter: drop kids the role cannot open; drop a section when neither it nor any kid can be opened.
+    const VIS = {};
+    keys.forEach(k => {
+      const list = [];
+      AREAS[k].sections.forEach(s => {
+        const kids = s.kids.filter(x => can(x.href));
+        const own = s.href !== '#' && can(s.href);
+        if (!own && kids.length === 0) return;
+        if (!own) s.href = kids[0].href;
+        const same = kids.filter(x => x.href === s.href);
+        const hotKid = same.find(x => x.countStyle.indexOf(accent) !== -1 && x.count !== '');
+        if (!s.hasCount && hotKid) { s.hasCount = true; s.count = hotKid.count; s.countStyle = hotKid.countStyle; }
+        const prev = list.find(x => x.href === s.href);
+        const other = kids.filter(x => x.href !== s.href);
+        if (prev) { prev.kids = prev.kids.concat(other.filter(x => !prev.kids.some(y => y.href === x.href))); prev.hasKids = prev.kids.length > 0; return; }
+        s.kids = other.filter((x, i, a) => a.findIndex(y => y.href === x.href) === i); s.hasKids = s.kids.length > 0;
+        s.hasAdd = s.hasAdd && can(s.addHref);
+        list.push(s);
+      });
+      AREAS[k].sections = list;
+      VIS[k] = list.length > 0;
+    });
+    const shownArea = VIS[c.area] ? c.area : (keys.find(k => VIS[k]) || c.area);
+    const groups = [['today'], ['front', 'consult', 'pharm'], ['bill', 'panel'], ['stock', 'hr', 'rep']];
+    const any = g => g.some(k => VIS[k]);
+    const sepOn = {
+      s1: any(groups[0]) && any(groups[1]),
+      s2: any(groups[0].concat(groups[1])) && any(groups[2]),
+      s3: any(groups[0].concat(groups[1], groups[2])) && any(groups[3])
+    };
+    const r = {}, ri = {}, go = {}, dotFor = {};
+    keys.forEach(k => {
+      const onK = k === shownArea;
+      r[k] = 'position:relative;width:44px;height:44px;border:0;border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;' + (onK ? 'background:' + P.act + ';' : 'background:transparent;');
+      ri[k] = 'width:21px;height:21px;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;stroke:' + (onK ? accent : P.muted) + ';';
+      go[k] = () => this.pick(k);
+      dotFor[k] = 'display:none;';
+    });
+    ['today', 'panel', 'stock'].forEach(k => { dotFor[k] = 'position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:#ff3b30;border:2px solid ' + P.rail + ';'; });
+
+    // "Not for your role" for the board this sidebar sits on.
+    const page = boardOf(this.props.page || '');
+    // Paused at the owner's request (24 Nov) so every page can be opened while showing links; set ROLE_BLOCK = true to bring it back.
+    const ROLE_BLOCK = false;
+    const blocked = ROLE_BLOCK && !!page && !can(page + '.dc.html');
+    const home = ROLE_HOME[c.role] || 'Me';
+    const roleRows = ROLE_LIST.map(x => {
+      const isOn = x[0] === c.role;
+      const n = (ROLE_BOARDS[x[0]] || []).length;
+      return {
+        key: x[0], label: x[1], on: isOn ? 'true' : 'false', proposal: x[0] === 'ma',
+        n: n + (n === 1 ? ' page' : ' pages'),
+        pick: () => this.chooseRole(x[0]),
+        style: 'display:flex;align-items:center;gap:8px;width:100%;min-height:44px;box-sizing:border-box;padding:0 10px 0 12px;border:0;border-radius:12px;font:inherit;font-size:14px;cursor:pointer;text-align:left;color:' + P.ink + ';' + (isOn ? 'background:rgba(0,122,255,0.08);font-weight:600;' : 'background:transparent;font-weight:500;'),
+        tickStyle: 'flex:none;width:16px;text-align:center;font-weight:700;color:' + accent + ';' + (isOn ? '' : 'visibility:hidden;')
+      };
+    });
+    const show = c.pinned || c.hover || c.open;
+    return {
+      accent, t, r, ri, go, dotFor, vis: VIS, sepOn,
+      open: show, area: AREAS[shownArea] || AREAS.today, areaEmpty: !VIS[shownArea],
+      panelWrap: (c.pinned ? 'flex:none;position:relative;width:' + (show ? '248px' : '0px') + ';' : 'position:absolute;top:0;left:72px;height:100%;z-index:60;width:248px;background:' + P.shell + ';border-right:1px solid ' + P.line + ';box-shadow:' + (show ? '12px 0 32px rgba(0,0,0,0.12)' : 'none') + ';') + 'overflow:hidden;opacity:' + (show ? '1' : '0') + ';transform:translateX(' + (show ? '0' : '-16px') + ');visibility:' + (show ? 'visible' : 'hidden') + ';transition:width 300ms cubic-bezier(.22,.8,.24,1),opacity 220ms ease,transform 300ms cubic-bezier(.22,.8,.24,1),box-shadow 300ms ease,visibility 0s linear ' + (show ? '0s' : '300ms') + ';',
+      panelHidden: show ? 'false' : 'true',
+      shellS: t.shell.replace('overflow:hidden;', 'overflow:visible;position:relative;'),
+      hoverIn: () => { clearTimeout(this._kpLeave); if (!this.cur().hover) this._kpEnter = setTimeout(() => this.setState({ hover: true }), 120); },
+      hoverOut: () => { clearTimeout(this._kpEnter); this._kpLeave = setTimeout(() => this.setState({ hover: false, open: false }), 300); },
+      blurOut: e => { const n = e && e.currentTarget, to = e && e.relatedTarget; if (n && to && n.contains(to)) return; clearTimeout(this._kpEnter); this._kpLeave = setTimeout(() => this.setState({ hover: false, open: false }), 300); },
+      pinned: c.pinned, pinPressed: c.pinned ? 'true' : 'false', pinLabel: c.pinned ? 'Unpin: close the panel when the pointer leaves' : 'Pin: keep the panel open',
+      pinBtnS: t.iconBtn + (c.pinned ? 'background:rgba(0,122,255,0.08);color:' + accent + ';' : ''),
+      togglePin: () => { const v = !c.pinned; kpWritePin(v); this.setState({ pinned: v, hover: v ? this.cur().hover : false, open: false }); },
+      close: () => { kpWritePin(false); clearTimeout(this._kpEnter); this.setState({ area: c.area, open: false, hover: false, pinned: false }); },
+      branch: this.props.branch ?? 'All branches',
+      userName: roleRow[2], userIni: roleRow[3], userRole: roleRow[1],
+      apprOn: (APPR_COUNT[c.role] || 0) > 0, apprN: String(APPR_COUNT[c.role] || 0), apprTitle: (APPR_COUNT[c.role] || 0) + ' waiting in Approvals & tasks', meAria: 'Me, ' + roleRow[2] + ((APPR_COUNT[c.role] || 0) > 0 ? ', ' + APPR_COUNT[c.role] + ' waiting in Approvals & tasks' : ''),
+      duty: this.props.duty ?? '08:02',
+      roleKey: c.role, roleLabel: roleRow[1], roleAbbr: roleRow[4], roleIsProposal: c.role === 'ma',
+      menuOpen: c.menu, menuExpanded: c.menu ? 'true' : 'false', roleRows,
+      openMenu: () => this.setState({ menu: true }),
+      closeMenu: () => this.setState({ menu: false }),
+      blocked, pageTitle: PAGE_TITLES[page] || page,
+      homeHref: home + '.dc.html', homeTitle: PAGE_TITLES[home] || home
+    };
+  }
+}
+</script>
+</body>
+</html>

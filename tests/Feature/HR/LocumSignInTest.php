@@ -50,7 +50,8 @@ class LocumSignInTest extends VisitTestCase
 
         $locum = $this->actor(PermissionCatalogue::LOCUM_ROLE);
         $this->selectBranch($locum);
-        $this->get(route('workspace'))->assertRedirect(route('hr.roster.index'));
+        $this->get(route('workspace'))->assertRedirect(route('my-day'));
+        $this->get(route('my-day'))->assertOk();
         $this->get(route('hr.roster.index'))->assertOk()->assertInertia(fn (Assert $page) => $page->component('HR/Roster')
             ->where('roster.tab', 'my')->where('roster.planner', null)->has('roster.my'));
         $this->get(route('profile.edit'))->assertOk();

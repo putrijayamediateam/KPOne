@@ -26,7 +26,8 @@ final class TreatmentUsageTest extends VisitTestCase
 {
     private const RECORDERS = ['ca', 'ca_supervisor', 'medical_assistant'];
 
-    private const REVERSERS = ['ca_supervisor', 'director', 'finance_officer'];
+    // Roles review (owner, 30 Nov 2026): the Branch Manager also holds the variance approval that reverses usage.
+    private const REVERSERS = ['branch_manager', 'ca_supervisor', 'director', 'finance_officer'];
 
     private function fx(): SupplierReturnFixture
     {

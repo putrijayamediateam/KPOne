@@ -41,7 +41,10 @@ class RoleOneRolesTest extends VisitTestCase
                 'hr.roster.view.own',
                 'hr.sops.acknowledge.own',
                 'insights.view.organisation',
+                // Roles review (owner, 30 Nov 2026): the controlled-drug register (view only) and count variance approval.
+                'inventory.controlled_register.view.branch',
                 'inventory.differences.report.branch',
+                'inventory.variances.approve.branch',
                 'inventory.view.branch',
                 'outstanding.view.branch',
                 'payments.cash_closing.approve.branch',

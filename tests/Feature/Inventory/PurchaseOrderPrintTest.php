@@ -56,7 +56,10 @@ final class PurchaseOrderPrintTest extends VisitTestCase
     public function test_without_the_cost_permission_no_price_reaches_the_page_and_a_draft_is_not_an_order(): void
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build('10.000');
-        $supervisor = $this->staff('ca_supervisor');
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor no longer raises orders and is refused the print page; every
+        // catalogue role that raises orders now also sees cost, so a CA given only the order permission is the non-cost viewer.
+        $this->actingAs($this->staff('ca_supervisor'))->get(route('inventory.purchase-orders.print', $f['order']->public_id))->assertForbidden();
+        $supervisor = $this->grantPermissions($this->staff('ca'), ProcurementService::CREATE_PERMISSION);
         $order = $this->page($supervisor, $f['order']->public_id)['order'];
         $this->assertFalse($order['showPrices']);
         $this->assertNull($order['totalSen']);
@@ -122,7 +125,7 @@ final class PurchaseOrderPrintTest extends VisitTestCase
     public function test_a_two_page_draft_prints_every_line_and_stays_not_an_order(): void
     {
         $f = (new VerifiedReceivingFixture($this->branch))->build('10.000');
-        $supervisor = $this->staff('ca_supervisor');
+        $supervisor = $this->staff('store_admin'); // Roles review (30 Nov 2026): raises orders instead of the CA Supervisor.
         // 22 distinct synthetic SKUs (a test fixture), enough to run onto a second A4 page.
         $lines = [['sku_public_id' => $f['sku']->public_id, 'quantity' => '10.000', 'unit_cost_sen' => 25]];
         for ($i = 2; $i <= 22; $i++) {

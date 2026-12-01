@@ -44,8 +44,8 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
     #[DataProvider('emptyAmounts')]
     public function test_an_empty_amount_is_refused_with_a_clear_message_and_nothing_is_published(mixed $amount, bool $send): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
         [$book, $charge] = $this->bookAndCharge();
         $auditCount = DB::table('audit_logs')->where('event', 'billing.price_published')->count();
 
@@ -69,8 +69,8 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
 
     public function test_an_explicit_zero_amount_is_still_published(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
         [$book, $charge] = $this->bookAndCharge();
 
         $this->post(route('pricing.charges.publish', $charge), [
@@ -86,12 +86,12 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
     #[DataProvider('emptyAmounts')]
     public function test_the_publication_service_refuses_an_empty_amount_on_every_path(mixed $amount, bool $send): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
         [$book, $charge] = $this->bookAndCharge();
 
         try {
-            app(PricePublicationService::class)->publish($supervisor, $book, $charge, $send ? $amount : null, 0, $this->branch->id);
+            app(PricePublicationService::class)->publish($pricing, $book, $charge, $send ? $amount : null, 0, $this->branch->id);
             $this->fail('An empty amount must be refused.');
         } catch (ValidationException $exception) {
             $this->assertSame(['Enter an amount. Type 0.00 if this is free.'], $exception->errors()['amount_sen'] ?? null);
@@ -107,8 +107,8 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
      */
     public function test_publishing_the_amount_that_is_already_current_is_refused(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
         [$book, $charge] = $this->bookAndCharge();
         $publish = fn (int $sen, int $expected) => $this->from(route('pricing.index'))->post(route('pricing.charges.publish', $charge), [
             'price_book_public_id' => $book->public_id,
@@ -133,14 +133,14 @@ class PricePublishEmptyAmountTest extends ClinicalTestCase
 
     public function test_the_publication_service_refuses_the_current_amount_on_every_path(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $this->selectBranch($supervisor);
+        $pricing = $this->actor('administrator');
+        $this->selectBranch($pricing);
         [$book, $charge] = $this->bookAndCharge();
         $service = app(PricePublicationService::class);
-        $service->publish($supervisor, $book, $charge, 1250, 0, $this->branch->id);
+        $service->publish($pricing, $book, $charge, 1250, 0, $this->branch->id);
 
         try {
-            $service->publish($supervisor, $book, $charge, '1250', 1, $this->branch->id);
+            $service->publish($pricing, $book, $charge, '1250', 1, $this->branch->id);
             $this->fail('The current amount must be refused.');
         } catch (ValidationException $exception) {
             $this->assertSame([PricePublicationService::UNCHANGED_AMOUNT_MESSAGE], $exception->errors()['amount_sen'] ?? null);

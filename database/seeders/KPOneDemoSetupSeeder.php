@@ -139,20 +139,26 @@ class KPOneDemoSetupSeeder extends Seeder
         $this->ensureLogo($organisation, $branch, $director);
         $this->saveFooter($organisation, $branch, $director);
 
+        // Roles review (owner, 30 Nov 2026): the Director sets up the catalogue and its prices; the CA Supervisor keeps the
+        // stock side (location, base unit, batches and opening counts).
+        $catalogue = $this->actAs('demo.director@kpone.test');
+        $this->ensureConsultationTariff($catalogue, $branch);
+        foreach (self::SERVICES as $service) {
+            $this->ensureService($catalogue, $branch, $service);
+        }
+        $skus = [];
+        foreach (self::MEDICINES as $index => $medicine) {
+            $skus[$index] = $this->ensureMedicine($catalogue, $branch, $medicine);
+        }
+        $this->ensureDemoPanelPrices($catalogue, $branch);
+
         $recorder = $this->actAs('demo.ca_supervisor@kpone.test');
         $location = $this->ensureLocation($recorder, $branch);
-        $this->ensureConsultationTariff($recorder, $branch);
-        foreach (self::SERVICES as $service) {
-            $this->ensureService($recorder, $branch, $service);
-        }
         $openings = [];
-        foreach (self::MEDICINES as $index => $medicine) {
-            $sku = $this->ensureMedicine($recorder, $branch, $medicine);
+        foreach ($skus as $index => $sku) {
             $this->ensureUnitVerified($recorder, $branch, $sku);
             $openings[] = $this->ensureOpeningBalance($recorder, $branch, $location, $sku, $index);
         }
-
-        $this->ensureDemoPanelPrices($recorder, $branch);
 
         $verifier = $this->actAs(self::SECOND_SUPERVISOR_EMAIL);
         foreach ($openings as $opening) {

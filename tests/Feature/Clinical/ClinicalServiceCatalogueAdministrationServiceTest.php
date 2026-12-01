@@ -18,14 +18,15 @@ use LogicException;
 
 class ClinicalServiceCatalogueAdministrationServiceTest extends ClinicalTestCase
 {
-    public function test_permission_mapping_is_limited_to_director_and_ca_supervisor(): void
+    public function test_permission_mapping_is_limited_to_director_and_administrator(): void
     {
         $roles = PermissionCatalogue::roles();
         $this->assertContains(ClinicalServiceCatalogueAdministrationService::PERMISSION, PermissionCatalogue::all());
-        foreach (['director', 'ca_supervisor'] as $role) {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor no longer holds it; the Administrator does (ADM-01).
+        foreach (['director', 'administrator'] as $role) {
             $this->assertContains(ClinicalServiceCatalogueAdministrationService::PERMISSION, $roles[$role]);
         }
-        foreach (['resident_doctor', 'ca', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
+        foreach (['resident_doctor', 'ca', 'ca_supervisor', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
             $this->assertNotContains(ClinicalServiceCatalogueAdministrationService::PERMISSION, $roles[$role]);
         }
 

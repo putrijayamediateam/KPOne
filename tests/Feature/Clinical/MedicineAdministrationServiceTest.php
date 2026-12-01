@@ -24,14 +24,15 @@ use LogicException;
 
 class MedicineAdministrationServiceTest extends ClinicalTestCase
 {
-    public function test_permission_mapping_is_limited_to_director_and_ca_supervisor(): void
+    public function test_permission_mapping_is_limited_to_director_and_administrator(): void
     {
         $roles = PermissionCatalogue::roles();
         $this->assertContains(MedicineAdministrationService::PERMISSION, PermissionCatalogue::all());
-        foreach (['director', 'ca_supervisor'] as $role) {
+        // Roles review (owner, 30 Nov 2026): the CA Supervisor no longer holds it; the Administrator does (ADM-01).
+        foreach (['director', 'administrator'] as $role) {
             $this->assertContains(MedicineAdministrationService::PERMISSION, $roles[$role]);
         }
-        foreach (['resident_doctor', 'ca', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
+        foreach (['resident_doctor', 'ca', 'ca_supervisor', 'panel_officer', 'finance_officer', 'business_development', 'marketing', 'hr_manager', 'technical_admin'] as $role) {
             $this->assertNotContains(MedicineAdministrationService::PERMISSION, $roles[$role]);
         }
     }
@@ -94,7 +95,7 @@ class MedicineAdministrationServiceTest extends ClinicalTestCase
 
     public function test_unauthorised_and_inactive_users_cannot_manage_medicines(): void
     {
-        foreach (['resident_doctor', 'ca', 'panel_officer', 'finance_officer', 'technical_admin'] as $role) {
+        foreach (['resident_doctor', 'ca', 'ca_supervisor', 'panel_officer', 'finance_officer', 'technical_admin'] as $role) {
             try {
                 $this->service()->create($this->actor($role), $this->attributes(['code' => 'DENY-'.$role]));
                 $this->fail("{$role} managed the Medicine catalogue.");
@@ -156,8 +157,8 @@ class MedicineAdministrationServiceTest extends ClinicalTestCase
 
     public function test_inventory_mapping_locks_identity_without_making_stock_a_catalogue_requirement(): void
     {
-        $supervisor = $this->actor('ca_supervisor');
-        $medicine = $this->service()->create($supervisor, $this->attributes(['code' => 'NO-STOCK']));
+        $administrator = $this->actor('administrator');
+        $medicine = $this->service()->create($administrator, $this->attributes(['code' => 'NO-STOCK']));
         $this->assertTrue($medicine->is_active);
         $this->assertDatabaseMissing('medicine_catalogue_inventory_skus', ['medicine_catalogue_item_id' => $medicine->id]);
 
@@ -181,12 +182,12 @@ class MedicineAdministrationServiceTest extends ClinicalTestCase
             'medicine_catalogue_item_id' => $medicine->id,
             'inventory_sku_id' => $sku->id,
             'is_active' => true,
-            'approved_by_user_id' => $supervisor->id,
+            'approved_by_user_id' => $administrator->id,
             'approved_at' => now()->utc(),
         ])->save();
 
         $this->expectException(ValidationException::class);
-        $this->service()->update($supervisor, $medicine, ['order_unit' => 'box']);
+        $this->service()->update($administrator, $medicine, ['order_unit' => 'box']);
     }
 
     public function test_descriptive_updates_preserve_treatment_snapshot_and_lifecycle_controls_search(): void

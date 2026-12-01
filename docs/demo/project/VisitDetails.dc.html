@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Visit details</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;max-height:none !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-grid2{grid-template-columns:1fr !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="VisitDetails.dc.html" active="front" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="Clinic Assistant" user-ini="AR" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header data-kp-frame="record" style="flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 28px 12px; background: #f5f5f7; border-bottom: 1px solid rgba(0,0,0,0.06)">
+      <a href="Registration.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 28px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">‹ Registration</a>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Visit details</div>
+        <span style="font-size: 13px; color: #6e6e73">Front desk · Registration · {{vn}}</span><span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 2px 9px; background: #e9f8ee; color: #1d7a3a; border: 1px solid #c8ecd3">Built</span>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+          <span style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap">
+        <a href="Registration.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">← Console</a>
+        <a href="Registration.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Register another patient</a>
+        <a href="VisitEdit.dc.html" style="{{editS}}">Edit</a>
+        <a href="MyQueue.dc.html" style="{{qHdrS}}">Open Queue</a>
+      </span>
+        </div>
+      </div>
+    </header>
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <div role="group" aria-label="Example visit" style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center"><span style="font-size: 12.5px; color: #6e6e73">Example visit:</span><sc-for list="{{pick}}" as="p" hint-placeholder-count="2"><button type="button" aria-pressed="{{p.on}}" onClick="{{p.go}}" style="{{p.s}}">{{p.label}}</button></sc-for></div>
+        <section style="position: relative; overflow: hidden; border-radius: 14px; padding: 20px 22px; color: #ffffff; background: radial-gradient(120% 140% at 0% 0%, #5ac8fa 0%, #007aff 40%, #0062cc 100%); box-shadow: 0 18px 40px rgba(122,43,209,0.20); display: flex; gap: 18px; align-items: center; flex-wrap: wrap">
+          <div style="flex: 1 1 260px; min-width: 0">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><h1 style="margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -0.02em; font-family: ui-monospace, monospace">{{vn}}</h1><span style="font-size: 12px; font-weight: 600; background: rgba(255,255,255,0.95); color: #007aff; border-radius: 980px; padding: 3px 10px">{{status}}</span><span style="{{urgentS}}">Urgent</span></div>
+            <div style="font-size: 13px; opacity: 0.9; margin-top: 4px">Cheras · registered 20 Nov 2026, {{regAt}}</div>
+          </div>
+          <div style="flex: none; text-align: right"><div style="font-size: 12px; opacity: 0.85">Consultation queue</div><div style="font-size: 30px; font-weight: 700; font-family: ui-monospace, monospace">{{q}}</div></div>
+        </section>
+        <div class="kp-grid2" style="display: grid; grid-template-columns: 2fr 1fr; gap: 14px">
+          <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+            <span style="font-size: 12.5px; color: #6e6e73">Patient</span>
+            <a href="Patient.dc.html" style="font-size: 18px; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">{{pname}} ›</a>
+            <span style="font-family: ui-monospace, monospace; font-size: 13px; color: #6e6e73">{{kp}}</span>
+            <span style="font-size: 13px">{{dob}} · {{sex}}</span>
+          </section>
+          <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 12px 18px; display: flex; flex-direction: column">
+            <span style="font-size: 12.5px; color: #6e6e73; padding-top: 4px">Visit</span>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><span style="color: #6e6e73">Type</span><span style="font-weight: 500">Consultation</span></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><span style="color: #6e6e73">Doctor</span><span style="font-weight: 500">{{doctor}}</span></div>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5; border-bottom: 0"><span style="color: #6e6e73">Coverage</span><span style="font-weight: 500">{{coverage}}</span></div>
+          </section>
+        </div>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 14px 18px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+          <span aria-hidden="true" style="width: 44px; height: 44px; border-radius: 14px; background: #f5f5f7; display: flex; align-items: center; justify-content: center; font-size: 18px">≡</span>
+          <div style="flex: 1; min-width: 0"><div style="font-size: 12.5px; color: #6e6e73">Consultation Queue</div><div style="display: flex; align-items: center; gap: 10px"><span style="font-family: ui-monospace, monospace; font-size: 22px; font-weight: 700">{{q}}</span><span style="font-size: 12.5px; color: #6e6e73">20 Nov 2026 ·</span><span style="{{qChipS}}">{{qStatus}}</span><span style="{{triageS}}">Triage: Yellow zone</span><span style="{{triageS}}"><span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 2px 9px; background: #fff4dc; color: #8a5a00; border: 1px solid #f5dfa8; white-space: nowrap">Being built</span></span></div></div>
+          <a href="MyQueue.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Open Queue</a>
+        </section>
+        <div class="kp-grid2" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px">
+          <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Visit Reason</h2>
+            <span style="font-size: 13.5px"><b style="font-weight: 600">Primary:</b> {{reason1}}</span>
+            <span style="font-size: 13px; color: #6e6e73"><b style="font-weight: 600; color: #1d1d1f">Additional:</b> {{reason2}}</span>
+          </section>
+          <section style="{{panelS}}">
+            <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Provisional Panel coverage</h2>
+            <span style="font-size: 13.5px">AIA (TPA)</span>
+            <span style="font-size: 13px; color: #6e6e73">Reference: AIA-55120-08</span>
+            <span style="font-size: 12px; color: #86868b">Confirmed at Billing; until then it is what the parent said.</span>
+          </section>
+        </div>
+        <section style="{{cancelledS}}">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; color: #d70015">Cancelled</h2>
+          <span style="font-size: 12.5px; color: #6e6e73">20 Nov 2026, {{cancelAt}} · by Aina R.</span>
+          <span style="font-size: 13.5px">{{cancelReason}}</span>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Documents</h2>
+          <span style="font-size: 12.5px; color: #6e6e73">Issued for this visit</span>
+          <a href="MC.dc.html" style="{{mcS}}"><span><span style="display: block; font-weight: 500">Medical certificates</span><span style="font-size: 12px; color: #86868b">MC/KP/CHR/2026/000418 · DRAFT wording</span></span><span aria-hidden="true">›</span></a>
+          <p style="{{mcNoS}}">{{mcNo}}</p>
+          <a href="AttendanceLetter.dc.html" style="{{attS}}"><span><span style="display: block; font-weight: 500">Attendance confirmation</span><span style="font-size: 12px; color: #86868b">ATT/KP/CHR/2026/000214 · Open COPY / print</span></span><span aria-hidden="true">›</span></a>
+          <a href="ReferralLetter.dc.html" style="{{refS}}"><span><span style="display: block; font-weight: 500">Referral letters</span><span style="font-size: 12px; color: #86868b">Only the issuing doctor opens these</span></span><span aria-hidden="true">›</span></a>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Next for this visit</h2>
+          <a href="Consultation.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><span>Consultation</span><span style="{{consultChipS}}">{{consultChip}}</span></a>
+          <a href="Billing.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><span>Billing</span><span style="color: #86868b">›</span></a>
+          <a href="Billing.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5; border-bottom: 0"><span>Visit history</span><span style="color: #86868b">›</span></a>
+        </section>
+        <sc-if value="{{revOn}}" hint-placeholder-val="{{ false }}"><section aria-labelledby="vd-rev" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 id="vd-rev" style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Consultation</h2>
+          <span style="font-size: 13px; color: #6e6e73">{{revStatus}} · Director only, at any branch. Read only: vital signs, allergies, clinical note, diagnoses, medicines and services ordered. Every open is recorded.</span>
+          <button type="button" onClick="{{openReview}}" style="align-self: flex-start; border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Open consultation (read only)</button>
+        </section></sc-if>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+          <button type="button" onClick="{{toggleCancel}}" aria-expanded="{{cancelOpen}}" style="{{cancelBtnS}}"><span style="text-align: left"><span style="display: block; font-weight: 600; color: #d70015">Cancel Visit</span><span style="display: block; font-size: 12px; color: #6e6e73">Cancellation is final. A cancelled Visit cannot be edited or reopened.</span></span><span aria-hidden="true" style="color: #d70015">⊘</span></button>
+          <p style="{{cantCancelS}}">Not available: the patient is with the doctor. A visit can be cancelled while it is registered or waiting.</p>
+          <div style="{{cancelFormS}}">
+            <span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Cancellation reason</span>
+            <div role="group" aria-label="Cancellation reason" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{reasons}}" as="r" hint-placeholder-count="3"><button type="button" aria-pressed="{{r.on}}" onClick="{{r.pick}}" style="{{r.s}}">{{r.label}}</button></sc-for></div>
+            <span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f; min-height: 72px; align-items: flex-start; padding-top: 10px">{{cancelReason}}</span>
+            <div style="display: flex; justify-content: flex-end"><button type="button" onClick="{{confirmCancel}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Confirm cancellation</button></div>
+          </div>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+  </div>
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-VisitDetails" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">{{wConfNote}}</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfNoLabel}}</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: 'Done (demo): ' + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-VisitDetails'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _pill(on) { return 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:#e6e6ec;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);' : 'background:#f5f5f7;color:#3a3a3c;'); }
+  _tab(on) { return 'display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:14px;border-radius:980px;padding:0 16px;min-height:44px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;'); }
+  _chip(t) { return 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#f5f5f7;color:#d70015;', mute: 'background:#f5f5f7;color:#6e6e73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute']; }
+  _tick(on) { return 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;' + (on ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;'); }
+  _show(on, disp) { return on ? 'display:' + (disp || 'flex') + ';' : 'display:none;'; }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#007aff;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#8ec5ff;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm', wConfNote: 'Demo only. Nothing is saved.', wConfNoLabel: 'Cancel',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "One registered visit: queue, coverage, documents and cancellation.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Registration","href":"Registration.dc.html"},{"k":"Edit visit","href":"VisitEdit.dc.html"},{"k":"Queue","href":"MyQueue.dc.html"},{"k":"Patient","href":"Patient.dc.html"},{"k":"Billing","href":"Billing.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Provisional Panel coverage is confirmed at Billing; until then it is what the parent said.","Cancellation is final. A cancelled Visit cannot be edited or reopened.","A visit can be cancelled while it is registered or waiting."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const s = this.state || {};
+    const v = s.v || 'a012';
+    const cancelled = !!(s.cancelled && s.cancelled[v]);
+    const V = {
+      a012: { vn: 'KPV-00004120', label: 'A-012 Ahmad Ismail (with doctor)', q: 'A-012', pname: 'Ahmad Ismail', kp: 'KP-000123', dob: '14/03/1992', sex: 'Male', doctor: 'Dr. Farah N.', coverage: 'Self-pay', status: 'In consultation', qStatus: 'Serving', regAt: '8:41 AM', reason1: 'Fever', reason2: 'Cough · Sore throat', urgent: false, panel: false, consult: true, canCancel: false, att: true },
+      a013: { vn: 'KPV-00004121', label: 'A-013 Nur Aisyah (waiting)', q: 'A-013', pname: 'Nur Aisyah binti Razak', kp: 'KP-000124', dob: '02/06/2019', sex: 'Female', doctor: 'Any doctor', coverage: 'AIA (Panel)', status: 'Waiting', qStatus: 'Waiting', regAt: '8:52 AM', reason1: 'Fever (40.1 °C)', reason2: 'Child · penicillin allergy on file', urgent: true, panel: true, consult: false, canCancel: true, att: false }
+    }[v];
+    const R = ['Patient left before consultation', 'Registered twice', 'Wrong branch'];
+    const reason = s.reason || R[0];
+    const open = !!s.cancelOpen && V.canCancel && !cancelled;
+    const doc = on => on ? 'display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;border-bottom:1px solid #f2f2f5;' : 'display:none;';
+    return {
+      ...this._wVals(), accent,
+      pick: ['a012', 'a013'].map(k => ({ label: k === 'a012' ? 'A-012 Ahmad Ismail · with doctor' : 'A-013 Nur Aisyah · waiting', on: String(v === k), s: this._pill(v === k), go: () => this._set({ v: k, cancelOpen: false }) })),
+      vn: V.vn, q: V.q, pname: V.pname, kp: V.kp, dob: V.dob, sex: V.sex, doctor: V.doctor, coverage: V.coverage,
+      status: cancelled ? 'Cancelled' : V.status, regAt: V.regAt, reason1: V.reason1, reason2: V.reason2,
+      urgentS: V.urgent ? 'font-size:12px;font-weight:600;background:#fff4dc;color:#8a5a00;border-radius:980px;padding:3px 10px;' : 'display:none;',
+      editS: cancelled || V.consult ? 'display:none;' : 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap',
+      qHdrS: cancelled || V.consult ? 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap' : 'display:none;',
+      qStatus: cancelled ? 'Removed (visit cancelled)' : V.qStatus, qChipS: this._chip(cancelled ? 'mute' : V.consult ? 'info' : 'warn'),
+      triageS: V.urgent && !cancelled ? 'display:inline-flex;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;background:#fff4dc;color:#8a5a00;' : 'display:none;',
+      panelS: V.panel ? 'background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);padding:16px 18px;display:flex;flex-direction:column;gap:6px;' : 'display:none;',
+      cancelledS: cancelled ? 'background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04);padding:16px 18px;display:flex;flex-direction:column;gap:4px;box-shadow:0 0 0 1px #f6c5d6;' : 'display:none;',
+      cancelAt: '9:07 AM', cancelReason: reason + '.',
+      mcS: doc(V.consult), mcNoS: V.consult ? 'display:none;' : 'margin:6px 0;font-size:13px;color:#6e6e73;',
+      mcNo: cancelled ? 'No medical certificate: this visit was cancelled.' : 'Medical certificates are available after the doctor starts the consultation.',
+      attS: doc(V.att), refS: doc(V.consult),
+      revOn: (() => { try { return localStorage.getItem('kp-role') === 'director'; } catch (e) { return false; } })() && !!V.consult, revStatus: 'In progress',
+      openReview: this._demo('Consultation (read only) opened; this open is recorded. Back to visit returns here.'),
+      consultChip: V.consult ? 'With Dr. Farah N.' : 'Not started', consultChipS: this._chip(V.consult ? 'info' : 'mute'),
+      cancelOpen: String(open),
+      toggleCancel: () => { if (!V.canCancel || cancelled) this._demo(cancelled ? 'this visit is already cancelled' : 'cancel is not available while the patient is with the doctor')(); else this._set({ cancelOpen: !s.cancelOpen }); },
+      cancelBtnS: 'display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;border:0;background:#fff7fa;border-radius:12px;padding:10px 14px;min-height:56px;font:inherit;cursor:pointer;' + (V.canCancel && !cancelled ? '' : 'opacity:0.6;'),
+      cantCancelS: V.canCancel ? 'display:none;' : 'margin:0;font-size:12.5px;color:#6e6e73;',
+      cancelFormS: open ? 'display:flex;flex-direction:column;gap:8px;' : 'display:none;',
+      reasons: R.map(r => ({ label: r, on: String(r === reason), s: this._pill(r === reason), pick: () => this._set({ reason: r }) })),
+      confirmCancel: this._ask('Cancel visit ' + V.vn + ' for ' + V.pname + '? This cannot be undone.', 'Cancel visit', this._demo('visit ' + V.vn + ' cancelled; ' + V.q + ' left the queue', 'Registration.dc.html', 'Registration', { cancelled: Object.assign({}, s.cancelled, { [v]: true }), cancelOpen: false }))
+    };
+  }
+
+}
+</script>
+</body>
+</html>

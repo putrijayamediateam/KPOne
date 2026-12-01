@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dispensary case</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-0.01em}
+.lbl{font-size:13px;font-weight:500;color:#3a3a3c}
+.field{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:0 14px;border-radius:14px;background:#f5f5f7}
+.muted{font-size:12.5px;color:#6e6e73}
+.ghost{border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:40px;font:inherit;font-weight:500;cursor:pointer}
+.primary{border:0;background:#007aff;color:#ffffff;border-radius:980px;min-height:52px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}
+[data-view-only="true"] button:not([role="tab"]):not([role="radio"]):not([aria-expanded]):not([aria-pressed]):not([aria-label="Close"]){display:none !important}
+[data-view-only="true"] [role="tabpanel"] button[aria-pressed]{display:revert}
+</style>
+</helmet>
+<sc-if value="{{kpViewOnly}}" hint-placeholder-val="{{ false }}"><div role="note" style="position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 80; background: #1d1d1f; color: #ffffff; border-radius: 980px; padding: 8px 16px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.2)">View only · doctors can look at Dispensary but not change it</div></sc-if>
+<div data-view-only="{{kpViewOnlyS}}" style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="PharmacyCase.dc.html" active="pharm" accent="{{accent}}" branch="Cheras" user-name="Hafiz" user-role="Clinic assistant" user-ini="HF" duty="08:10" hint-size="350px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header data-kp-frame="record" style="flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 28px 12px; background: #f5f5f7; border-bottom: 1px solid rgba(0,0,0,0.06)">
+      <a href="Pharmacy.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 28px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">‹ Dispensary</a>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Dispensary case</div>
+        <span style="font-size: 13px; color: #6e6e73">Case · A-010 Kavitha d/o Raman</span><span style="margin-left: auto; display: inline-flex; font-size: 12px; font-weight: 600; color: #1a4fa8; background: #e8f0fe; border-radius: 980px; padding: 4px 10px">Dispensing</span>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+
+        </div>
+      </div>
+    </header>
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 290px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 12px"><span style="width: 44px; height: 44px; border-radius: 50%; background: #e7f6ea; color: #1f6b33; display: flex; align-items: center; justify-content: center; font-weight: 700">KR</span><span><span style="display: block; font-weight: 600; font-size: 16px">Kavitha d/o Raman</span><span class="muted">KP-000121 · 38 y · A-010</span></span></div>
+          <sc-for list="{{facts}}" as="v" hint-placeholder-count="3"><div style="display: flex; justify-content: space-between; min-height: 36px; align-items: center; border-bottom: 1px solid #f2f2f5"><span class="muted">{{v.k}}</span><span style="font-weight: 500">{{v.v}}</span></div></sc-for>
+        </section>
+        <section style="border-radius: 14px; padding: 16px 18px; background: #f5f5f7; color: #c00013; display: flex; flex-direction: column; gap: 8px; box-shadow: inset 0 0 0 1.5px #ffffff">
+          <h2 class="h2" style="color: #c00013">Allergies</h2>
+          <sc-for list="{{allergies}}" as="a" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,0.7)"><span style="font-weight: 600">{{a.k}}</span><span style="font-size: 12.5px">{{a.v}}</span></div></sc-for>
+          <span style="font-size: 12px">Checked against medicine names, drug groups and other names. It can still miss a brand name.</span>
+        </section>
+      </aside>
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <label style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 16px; border-radius: 14px; background: #ffffff; box-shadow: inset 0 0 0 2px #1d1d1f">
+          <svg aria-hidden="true" viewBox="0 0 24 24" style="width: 18px; height: 18px; fill: none; stroke: #1d1d1f; stroke-width: 1.8"><path d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12"/></svg>
+          <span style="position: absolute; left: -9999px">Scan or type barcode</span><input type="text" placeholder="Scan or type barcode to check a box against the lines" onInput="{{onScan}}" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: #1d1d1f; outline: none; min-height: 44px"><span class="muted">{{checked}} of 3 checked (not saved)</span>
+        </label>
+        <section class="card" style="padding: 16px 16px 10px; display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 10px"><h1 class="h2">Medicines</h1><span class="muted">Doctor ordered beside what you give</span><button type="button" onClick="{{addMed}}" style="margin-left: auto; border: 0; background: #f5f5f7; font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 980px; padding: 0 14px; min-height: 44px; cursor: pointer">+ Add medicine</button></div>
+          <sc-for list="{{meds}}" as="m" hint-placeholder-count="3">
+            <div style="{{m.row}}">
+              <span style="display: flex; align-items: center; gap: 12px">
+                <span style="{{m.ic}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{m.svg}}"><path d="M10.5 3.5a5 5 0 0 1 7 7l-7 7a5 5 0 0 1-7-7z"/><path d="m8 8 7 7"/></svg></span>
+                <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{m.name}}</span><span class="muted">{{m.dir}}</span></span>
+                <span style="{{m.tagStyle}}">{{m.tag}}</span>
+                <span style="{{m.okStyle}}">✓ Checked by scan</span>
+              </span>
+              <span style="display: grid; grid-template-columns: 1fr 120px; gap: 10px; padding-left: 48px">
+                <button type="button" class="field" onClick="{{m.nextBatch}}" aria-label="Batch for {{m.name}}: {{m.batch}}. Press to choose another batch" style="min-height: 44px; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer"><span>{{m.batch}}</span><span aria-hidden="true" style="color: #86868b">⌄</span></button>
+                <span class="field" style="min-height: 40px"><span style="font-weight: 600">{{m.qty}}</span><span class="muted">{{m.unit}}</span></span>
+              </span>
+              <span style="padding-left: 48px; font-size: 12px; color: #86868b">Doctor ordered: {{m.ordered}}</span>
+            </div>
+          </sc-for>
+        </section>
+        <section class="card" style="padding: 16px 16px 10px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; align-items: center; gap: 10px"><h2 class="h2">Services</h2><button type="button" onClick="{{addSvc}}" style="margin-left: auto; border: 0; background: #f5f5f7; font: inherit; font-size: 12.5px; font-weight: 600; border-radius: 980px; padding: 0 14px; min-height: 44px; cursor: pointer">+ Add service</button></div>
+          <sc-for list="{{svcs}}" as="s" hint-placeholder-count="2">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid #f2f2f5">
+              <span style="{{s.ic}}"><sc-if value="{{s.isTreat}}" hint-placeholder-val="{{ true }}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{s.svg}}"><path d="m18 2 4 4"/><path d="m15 5 4 4"/><path d="M17 7 7.5 16.5 5 19l-2-2 2.5-2.5L15 5"/><path d="m9 11 2 2"/><path d="m12 8 2 2"/></svg></sc-if><sc-if value="{{s.isSvc}}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{s.svg}}"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m9 13 2 2 4-4"/></svg></sc-if></span>
+              <span style="flex: 1; font-weight: 500">{{s.name}}</span><span class="muted">× {{s.qty}}</span>
+            </div>
+          </sc-for>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column">
+          <h2 class="h2" style="margin-bottom: 6px">Summary</h2>
+          <sc-for list="{{summary}}" as="v" hint-placeholder-count="4"><div style="display: flex; justify-content: space-between; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span class="muted">{{v.k}}</span><span style="font-weight: 500">{{v.v}}</span></div></sc-for>
+        </section>
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 class="h2">Patient</h2>
+          <span class="muted">Called to the dispensary 10:41 · on the TV as A-010</span>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="ghost" style="flex: 1; min-height: 44px" onClick="{{callAgain}}">Panggil semula</button><a href="DrugLabel.dc.html" class="ghost" style="flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center">Print labels ({{medCount}})</a></div>
+          <button type="button" class="ghost" style="min-height: 44px" onClick="{{returnDoc}}">Return to doctor</button>
+        </section>
+        <button type="button" class="primary" style="margin-top: auto" onClick="{{complete}}">Complete dispensing</button>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+  </div>
+</div>
+<div role="status" aria-live="polite" style="{{kToastS}}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span style="flex: 1; min-width: 0">{{kToastMsg}}</span><a href="{{kNextHref}}" style="{{kNextS}}">Next: {{kNextLabel}} →</a></div>
+<a id="{{kNavId}}" href="{{kNextHref}}" tabindex="-1" aria-hidden="true" style="display: none">Next page</a>
+<div style="{{kDlgWrapS}}"><div role="dialog" aria-modal="true" aria-label="{{kDlgTitle}}" style="width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{kDlgTitle}}</h2><p style="margin: 0; font-size: 13.5px; color: #6e6e73">{{kDlgText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{kDlgNo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #1d1d1f">Keep it</button><button type="button" onClick="{{kDlgYes}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #d70015">{{kDlgYesLabel}}</button></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  _kpViewOnly() {
+    if (!this._kpRoleHooked && typeof window !== 'undefined') { this._kpRoleHooked = true; try { window.addEventListener('kp-role-change', () => this.setState(Object.assign({}, this.state || {}))); } catch (e) { /* no window */ } }
+    try { return typeof localStorage !== 'undefined' && localStorage.getItem('kp-role') === 'resident_doctor'; } catch (e) { return false; }
+  }
+  renderVals() { const v = this._kpViewOnly(); return Object.assign({}, this._kpBaseRender(), { kpViewOnly: v, kpViewOnlyS: v ? 'true' : 'false' }); }
+
+  _kpBaseRender() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "One open dispensary case: the doctor's order beside what you give, scan to check, labels and completion.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Dispensary","href":"Pharmacy.dc.html"},{"k":"Drug label","href":"DrugLabel.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["The allergy check compares medicine names, drug groups and other names. It can still miss a brand name.","Scan marks are not saved."])
+      ]
+    };
+  }
+  __kpBase() {
+    /* click kit: toast, next-page, confirm dialog */
+    const kS = this.state || {};
+    const kSet = o => this.setState(Object.assign({}, this.state || {}, o));
+    const kNav = 'kp-next-Pharmacy';
+    const kFire = (spec, extra) => {
+      const tick = ((this.state || {}).kTick || 0) + 1;
+      kSet(Object.assign({ kToast: (spec.raw ? '' : 'Done (demo): ') + spec.msg, kNext: spec.next || '', kNextL: spec.label || '', kTick: tick, kDlg: null }, spec.patch || {}, extra || {}));
+      if (typeof window !== 'undefined') {
+        setTimeout(() => { if (((this.state || {}).kTick || 0) === tick) kSet({ kToast: '' }); }, 4200);
+        if (spec.next) setTimeout(() => { const a = document.getElementById(kNav); if (a) a.click(); }, 1200);
+      }
+    };
+    const kDone = (msg, next, label, patch) => () => kFire({ msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch });
+    const kAsk = (title, text, yes, msg, next, label, patch) => () => kSet({ kDlg: { title, text, yes, spec: { msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch } } });
+    const kInfo = msg => () => kFire({ msg, raw: true });
+    const kDlg = kS.kDlg || null;
+    const KIT = {
+      kNavId: kNav,
+      kToastMsg: kS.kToast || '',
+      kNextHref: kS.kNext || '#',
+      kNextLabel: kS.kNextL || '',
+      kNextS: kS.kNext ? 'flex:none;font-weight:600;color:#1d1d1f;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;' : 'display:none;',
+      kToastS: 'position:fixed;z-index:60;left:50%;bottom:24px;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:12px;background:#ffffff;color:#1d1d1f;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.16),0 0 0 1px rgba(0,0,0,0.06);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (kS.kToast ? '0s' : '260ms') + ';opacity:' + (kS.kToast ? '1' : '0') + ';visibility:' + (kS.kToast ? 'visible' : 'hidden') + ';transform:translate(-50%,' + (kS.kToast ? '0' : '8px') + ');',
+      kDlgWrapS: kDlg ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      kDlgTitle: kDlg ? kDlg.title : '',
+      kDlgText: kDlg ? kDlg.text : '',
+      kDlgYesLabel: kDlg ? kDlg.yes : '',
+      kDlgNo: () => kSet({ kDlg: null }),
+      kDlgYes: () => { const d = (this.state || {}).kDlg; if (d) kFire(d.spec); }
+    };
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const strip = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const av = (bg, fg, s) => 'flex:none;width:' + (s || 36) + 'px;height:' + (s || 36) + 'px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + bg + ';color:' + fg + ';';
+    const pill = (bg, fg) => 'flex:none;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + bg + ';color:' + fg + ';';
+    const P = { red: pill('#f5f5f7', '#d70015'), amber: pill('#fff4dc', '#8a5a00'), green: pill('#e9f8ee', '#1d7a3a'), grey: pill('#f5f5f7', '#6e6e73'), blue: pill('#e8f0fe', '#1a4fa8'), purple: pill('#f1ecfd', '#5a32a8'), none: 'display:none;' };
+    const T = { med: { bg: '#f1ecfd', fg: '#6b3fc4' }, treat: { bg: '#e3f6f5', fg: '#0f8a83' }, svc: { bg: '#e8f0fe', fg: '#1a5fd0' } };
+    const icon = t => ({ ic: 'flex:none;width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:' + T[t].bg + ';', svg: 'width:17px;height:17px;fill:none;stroke:' + T[t].fg + ';stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;' });
+    const med = (name, dir, batch, qty, unit, ordered, tag, tagKind, checked) => Object.assign({ name, dir, batch, qty, unit, ordered, tag: tag || '', tagStyle: tag ? P[tagKind] : P.none, okStyle: checked ? P.green : P.none, row: 'display:flex;flex-direction:column;gap:8px;padding:12px 10px;border-radius:14px;' + (checked ? 'background:#f6fbf7;' : 'background:#fafafb;') }, icon('med'));
+    const B2 = st.b2 || {};
+    const scanned = st.scan || 0;
+    const ML = [
+      ['Omeprazole 20 mg', '1 capsule, once a day, before breakfast · 14 days', ['OM-0331 · exp 05/2027 · 112 on hand', 'OM-0298 · exp 01/2027 · 40 on hand'], '14', 'capsule', '14 capsule', '', ''],
+      ['Gaviscon suspension', '10 ml, 3 times a day, after food · 7 days', ['GV-0120 · exp 09/2027 · 18 on hand', 'GV-0104 · exp 04/2027 · 6 on hand'], '1', 'bottle', '1 bottle', '', ''],
+      ['Domperidone 10 mg', '1 tablet, 3 times a day, before food · 5 days', ['DM-0207 · exp 03/2027 · 60 on hand', 'DM-0188 · exp 12/2026 · 20 on hand'], '10', 'tablet', '15 tablet', 'Edited by CA', 'purple']
+    ];
+    if (st.added) ML.push(['Simethicone 40 mg', 'Chew 1 tablet after meals when bloated', ['SM-0055 · exp 06/2027 · 90 on hand', 'SM-0049 · exp 02/2027 · 12 on hand'], '10', 'tablet', '—', 'Added by CA', 'blue']);
+    const meds = ML.map((l, i) => Object.assign(med(l[0], l[1], l[2][B2[i] ? 1 : 0], l[3], l[4], l[5], l[6], l[7], i < scanned), { nextBatch: () => this.setState(Object.assign({}, this.state || {}, { b2: Object.assign({}, B2, { [i]: !B2[i] }) })) }));
+    return {
+      ...KIT,
+      accent, meds,
+      checked: String(meds.filter(m => m.okStyle !== P.none).length), medCount: String(meds.length),
+      onScan: e => { const v = e && e.target ? String(e.target.value || '') : ''; if (v.length >= 4 && scanned < meds.length) this.setState(Object.assign({}, this.state || {}, { scan: scanned + 1 })); },
+      addMed: st.added ? kInfo('Simethicone is already added. Remove it or edit the quantity on its line.') : () => this.setState(Object.assign({}, this.state || {}, { added: true })),
+      addSvc: st.svc ? kInfo('Blood glucose test is already added.') : () => this.setState(Object.assign({}, this.state || {}, { svc: true })),
+      callAgain: kDone('called A-010 to the dispensary again. The TV shows Panggil semula.'),
+      returnDoc: kAsk('Return this case to the doctor?', 'Dr. Amir sees A-010 Kavitha d/o Raman back in the queue. Lines you changed stay saved.', 'Return to doctor', 'returned A-010 to Dr. Amir. The case leaves your list until the doctor sends it back.', 'Registration.dc.html', 'Registration board'),
+      complete: kDone('completed dispensing for A-010 Kavitha d/o Raman (' + meds.length + ' medicines). Stock is taken from the chosen batches.', 'PharmacyCompleted.dc.html', 'Dispensary completed'),
+      facts: [{ k: 'Doctor', v: 'Dr. Amir' }, { k: 'Pays', v: 'Panel · AIA' }, { k: 'Visit', v: 'KPV-00004121' }],
+      allergies: [{ k: 'No known allergies', v: 'Confirmed by Dr. Amir at today\'s consultation' }],
+      svcs: [Object.assign({ name: 'Consultation', qty: '1', isTreat: false, isSvc: true }, icon('svc'))].concat(st.svc ? [Object.assign({ name: 'Blood glucose test (Added by CA)', qty: '1', isTreat: true, isSvc: false }, icon('treat'))] : []),
+      summary: [{ k: 'Medicines', v: meds.length + ' lines' }, { k: 'Services', v: (st.svc ? 2 : 1) + (st.svc ? ' lines' : ' line') }, { k: 'Changed by you', v: (1 + (st.added ? 1 : 0) + (st.svc ? 1 : 0)) + ' lines' }, { k: 'Unsaved', v: 'None' }]
+    };
+  }
+}
+</script>
+</body>
+</html>

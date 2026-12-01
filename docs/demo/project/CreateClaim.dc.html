@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Create panel claim</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Panel" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">Create panel claim</h1><p style="margin: 0; font-size: 13px; color: #6e6e73">The claim starts as Submitted. Nothing is sent to the Panel from KPOne.</p></div>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+        <a href="Panel.dc.html" aria-label="Close" style="margin-left:auto;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:#1d1d1f;stroke-width:2;stroke-linecap:round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      </div>
+    </div>
+
+  <div class="kp-page" style="display: flex; flex-direction: column; min-width: 0">
+
+    <div class="kp-work kp-3" style=" display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 280px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section aria-labelledby="h-inv" style="position: relative; overflow: hidden; border-radius: 14px; padding: 18px; color: #ffffff; background: radial-gradient(120% 160% at 0% 0%, #5ac8fa 0%, #007aff 40%, #0062cc 100%); display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 12px; opacity: 0.85">Invoice details</span>
+          <h2 id="h-inv" style="margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em">INV-C-02418</h2>
+          <span style="font-size: 13px; opacity: 0.9">AIA · visit 11 Nov 2026 · Dr. Farah N.</span>
+          <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 8px"><span style="font-size: 24px; font-weight: 700; letter-spacing: -0.02em">RM 85.00</span><span style="font-size: 12.5px; opacity: 0.85">Panel share to claim</span></div>
+        </section>
+        <section aria-labelledby="h-pt" style="background: #ffffff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column">
+          <h2 id="h-pt" style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Patient details</h2>
+          <sc-for list="{{patient}}" as="f" hint-placeholder-count="4">
+            <div style="display: flex; justify-content: space-between; gap: 12px; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span style="color: #6e6e73">{{f.k}}</span><span style="font-weight: 500; text-align: right">{{f.v}}</span></div>
+          </sc-for>
+        </section>
+        <section aria-labelledby="h-bill" style="background: #ffffff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column">
+          <h2 id="h-bill" style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Billing details</h2>
+          <sc-for list="{{billing}}" as="f" hint-placeholder-count="5">
+            <div style="display: flex; justify-content: space-between; gap: 12px; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span style="color: #6e6e73">{{f.k}}</span><span style="font-weight: 500; text-align: right; font-variant-numeric: tabular-nums">{{f.v}}</span></div>
+          </sc-for>
+        </section>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section aria-labelledby="h-items" style="background: #ffffff; border-radius: 14px; padding: 16px 16px 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04)">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 4px 10px">
+            <h2 id="h-items" style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Treatment items</h2>
+            <span style="font-size: 12.5px; color: #6e6e73">from the invoice · 10 a page</span>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px">
+            <thead><tr>
+              <th scope="col" style="text-align: left; font-size: 11.5px; font-weight: 600; color: #6e6e73; padding: 0 8px 8px; border-bottom: 1px solid #e6e6ea">Item name</th>
+              <th scope="col" style="text-align: right; font-size: 11.5px; font-weight: 600; color: #6e6e73; padding: 0 8px 8px; border-bottom: 1px solid #e6e6ea">Qty</th>
+              <th scope="col" style="text-align: right; font-size: 11.5px; font-weight: 600; color: #6e6e73; padding: 0 8px 8px; border-bottom: 1px solid #e6e6ea">Rate (RM)</th>
+              <th scope="col" style="text-align: right; font-size: 11.5px; font-weight: 600; color: #6e6e73; padding: 0 8px 8px; border-bottom: 1px solid #e6e6ea">Total (RM)</th>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{items}}" as="i" hint-placeholder-count="6">
+                <tr style="border-bottom: 1px solid #f2f2f5"><td style="padding: 0 8px; height: 42px">{{i.name}}</td><td style="padding: 0 8px; text-align: right; color: #3a3a3c">{{i.qty}}</td><td style="padding: 0 8px; text-align: right; color: #3a3a3c">{{i.rate}}</td><td style="padding: 0 8px; text-align: right; font-weight: 500">{{i.total}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin: 10px 4px 0; font-size: 12.5px; color: #6e6e73"><span>Page 1 of 1 · 4 items</span><span style="display: flex; gap: 8px"><button type="button" disabled aria-label="Previous page (this is the only page)" style="border: 0; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #f5f5f7; color: #b0b0b8; font: inherit; font-size: 12.5px">Previous</button><button type="button" disabled aria-label="Next page (this is the only page)" style="border: 0; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #f5f5f7; color: #b0b0b8; font: inherit; font-size: 12.5px">Next</button></span></div>
+        </section>
+
+        <section aria-labelledby="h-claim" style="background: #ffffff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 14px">
+          <h2 id="h-claim" style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Claim</h2>
+          <div style="display: flex; gap: 14px; flex-wrap: wrap">
+            <label style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Submitted date *</span><input type="date" value="2026-11-18" min="2026-11-11" max="2026-11-20" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 14px; background: #f5f5f7; font: inherit; color: #1d1d1f"><span style="font-size: 12px; color: #6e6e73">Between the visit date (11 Nov) and today</span></label>
+            <label style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Amount claimed</span><span style="display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 14px; background: #f8f8fa; color: #6e6e73">RM 85.00 · the approved Panel share</span><span style="font-size: 12px; color: #6e6e73">Change it later on the claim page, with a reason</span></label>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Remarks</span><textarea aria-label="Remarks" maxlength="500" style="display: block; min-height: 72px; padding: 12px 14px; border: 0; border-radius: 14px; background: #f5f5f7; color: #3a3a3c; box-sizing: border-box; font: inherit; resize: vertical">{{remarks}}</textarea><span style="font-size: 12px; color: #6e6e73">{{remarksCount}} / 500 · no diagnosis or clinical notes</span></label>
+
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Photos <span style="color: #6e6e73; font-weight: 400">· JPG or PNG, up to 5 MB each</span></span><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">{{photoCount}} of 10</span></div>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px">
+              <sc-for list="{{photos}}" as="p" hint-placeholder-count="4">
+                <span style="position: relative; aspect-ratio: 1; border-radius: 12px; background: #eef0f3; display: flex; align-items: flex-end; padding: 8px; font-size: 11.5px; color: #6e6e73; box-sizing: border-box">{{p.name}}<button type="button" aria-label="Remove {{p.name}}" onClick="{{p.remove}}" style="position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; border: 0; border-radius: 50%; background: #ffffff; color: #6e6e73; font: inherit; font-size: 13px; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,0.12)">×</button></span>
+              </sc-for>
+              <button type="button" onClick="{{addPhoto}}" style="{{addStyle}}">+ Upload photo</button>
+            </div>
+            <span style="font-size: 12px; color: #6e6e73">Name photos plainly. Photo names print on the claim pack.</span>
+          </div>
+        </section>
+      </main>
+
+      <aside class="kp-right" aria-labelledby="h-sum" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 4px">
+          <h2 id="h-sum" style="margin: 0 0 6px; font-size: 15px; font-weight: 600">Before you create</h2>
+          <sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+            <div style="display: flex; gap: 10px; align-items: flex-start; min-height: 36px; font-size: 13px"><span style="{{c.dot}}">{{c.mark}}</span><span style="color: #3a3a3c">{{c.t}}</span></div>
+          </sc-for>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">AIA due rule</h2>
+          <span style="font-size: 13px; color: #3a3a3c">Claim within 14 days after the visit. Due 25 Nov 2026.</span>
+          <span style="font-size: 12px; font-weight: 600; color: #8a5a00; background: #fff4dc; border-radius: 980px; padding: 2px 9px; align-self: flex-start">Due in 7 days</span>
+          <span style="font-size: 12px; color: #6e6e73">Verification: AIA provider portal link in Checkout settings.</span>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+  </div>
+    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px">
+        <a href="Panel.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; min-height: 48px; padding: 0 22px; font: inherit; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); cursor: pointer">Cancel</a>
+          <button type="button" onClick="{{create}}" style="flex: none; padding: 0 22px; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; min-height: 48px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Create panel claim</button>
+      </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #fff4dc; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "Creates one Panel claim from an approved Panel share, with the submitted date, remarks and photos.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Panel","href":"Panel.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Claim within 14 days after the visit.","Remarks hold no diagnosis or clinical notes.","Photo names print on the claim pack."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const count = st.n === undefined ? 3 : st.n;
+    const photos = [];
+    for (let i = 0; i < count; i++) photos.push({ name: 'Photo ' + (i + 1), remove: () => this.setState({ n: Math.max(0, count - 1) }) });
+    const full = count >= 10;
+    const remarks = 'Member card and claim form photographed at the counter.';
+    const ok = '✓';
+    const dot = good => 'flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-top:1px;' + (good ? 'background:#e9f8ee;color:#1d7a3a;' : 'background:#fff4dc;color:#8a5a00;');
+    return { ...this.kpUi(),
+      accent, photos, remarks,
+      remarksCount: String(remarks.length),
+      photoCount: String(count),
+      addPhoto: () => { if (!full) this.setState({ n: count + 1 }); },
+      addStyle: 'aspect-ratio:1;border:0;border-radius:12px;font:inherit;font-size:12.5px;font-weight:600;' + (full ? 'background:#f5f5f7;color:#b0b0b8;cursor:not-allowed;' : 'background:#ffffff;color:#3a3a3c;box-shadow:inset 0 0 0 1.5px #d4d4da;cursor:pointer;'),
+      patient: [{ k: 'Name', v: 'Kavitha d/o Raman' }, { k: 'IC', v: '••••6212' }, { k: 'Member reference', v: 'AIA-55120-08' }, { k: 'KP number', v: 'KP-000121' }],
+      create: () => this.kpToast('Claim PC-000191 created as Submitted for Kavitha d/o Raman · RM 85.00 (' + count + ' photos). Nothing was sent to AIA.', 'Panel.dc.html', 'Panel claims'),
+      billing: [{ k: 'Original subtotal', v: 'RM 97.00' }, { k: 'Invoice adjustment', v: '—' }, { k: 'Adjusted total', v: 'RM 97.00' }, { k: 'Panel share', v: 'RM 85.00' }, { k: 'Patient paid', v: 'RM 12.00' }],
+      items: [
+        { name: 'Consultation', qty: '1', rate: '45.00', total: '45.00' },
+        { name: 'Omeprazole 20 mg capsule', qty: '14', rate: '2.00', total: '28.00' },
+        { name: 'Antacid suspension 120 ml', qty: '1', rate: '14.00', total: '14.00' },
+        { name: 'Hyoscine 10 mg tablet', qty: '10', rate: '1.00', total: '10.00' }
+      ],
+      checks: [
+        { t: 'Panel share approved on the invoice', mark: ok, dot: dot(true) },
+        { t: 'Member reference recorded', mark: ok, dot: dot(true) },
+        { t: 'Submitted date chosen', mark: ok, dot: dot(true) },
+        { t: full ? '10 photos: the limit' : 'Photos optional, up to 10', mark: full ? '!' : ok, dot: dot(!full) }
+      ]
+    };
+  }
+}
+</script>
+
+</body>
+</html>
