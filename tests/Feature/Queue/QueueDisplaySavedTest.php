@@ -33,15 +33,17 @@ class QueueDisplaySavedTest extends QueueTestCase
     public function test_the_saver_reads_you_and_the_time_is_in_the_branch_time_zone(): void
     {
         $supervisor = $this->actor('ca_supervisor');
-        // 2026-11-29 05:07 UTC is 13:07 in Kuala Lumpur (UTC+8, no daylight saving).
-        CarbonImmutable::setTestNow('2026-11-29 05:07:00 UTC');
+        // Today at 05:07 UTC is 13:07 in Kuala Lumpur (UTC+8, no daylight saving). A fixed past date broke once the
+        // actor's branch assignment (effective from today) started after it (CLOCK-5).
+        $now = CarbonImmutable::now('UTC')->setTime(5, 7);
+        CarbonImmutable::setTestNow($now);
         $this->save($supervisor);
         $this->assertSame('Asia/Kuala_Lumpur', $this->branch->timezone);
 
         $result = app(QueueDisplaySavedService::class)->forBranch($supervisor, $this->branch);
 
         $this->assertSame('You', $result['savedBy']);
-        $this->assertSame('29 Nov 2026, 1:07 PM', $result['savedAt']);
+        $this->assertSame($now->setTimezone('Asia/Kuala_Lumpur')->format('j M Y').', 1:07 PM', $result['savedAt']);
         CarbonImmutable::setTestNow();
     }
 
