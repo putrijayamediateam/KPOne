@@ -579,6 +579,19 @@ const roleHomeKey = computed<RoleHomeKey | null>(() => {
         return props.supervisorHome.approvals === false ? 'ma' : 'sup';
     }
 
+    const work: Record<string, RoleHomeKey> = {
+        branch_manager: 'bm',
+        finance: 'fin',
+        account_assistant: 'aa',
+        panel: 'panel',
+        store: 'store',
+    };
+    const layout = props.moneyHome?.layout ?? props.workHome?.layout;
+
+    if (layout && layout in work) {
+        return work[layout];
+    }
+
     return null;
 });
 
