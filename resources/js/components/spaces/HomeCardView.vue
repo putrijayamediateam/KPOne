@@ -244,7 +244,11 @@ const dotColour: Record<NonNullable<HomeRow['tone']>, string> = {
                         aria-hidden="true"
                     /><span>{{ t.k }}</span></span
                 >
-                <span class="kpca-tile-v">{{ t.v }}</span>
+                <span
+                    class="kpca-tile-v"
+                    :class="{ 'is-long': String(t.v).length > 6 }"
+                    >{{ t.v }}</span
+                >
                 <span class="kpca-tile-sub" :class="{ 'is-warn': t.warn }">{{
                     t.sub
                 }}</span>
