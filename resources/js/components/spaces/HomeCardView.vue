@@ -65,6 +65,9 @@ const ringDash = computed(() => {
 
     return `${((C * pct) / 100).toFixed(1)} ${C.toFixed(1)}`;
 });
+// Ringgit figures ("RM 172,300.00") never break: "RM" and the figure stay together and the tile sizes the figure to fit.
+const isMoney = (v: string | number) => /^RM\s/.test(String(v));
+const money = (v: string | number) => String(v).replace(/^RM\s+/, 'RM\u00a0');
 const dotColour: Record<NonNullable<HomeRow['tone']>, string> = {
     amber: '#ff9f0a',
     green: '#34c759',
@@ -233,7 +236,7 @@ const dotColour: Record<NonNullable<HomeRow['tone']>, string> = {
                 :key="t.k"
                 :href="t.href ?? undefined"
                 class="kpca-tile"
-                :class="{ 'is-warn': t.warn }"
+                :class="{ 'is-warn': t.warn, 'is-money': isMoney(t.v) }"
                 :aria-label="`${t.k}: ${t.v}, ${t.sub}`"
             >
                 <span class="kpca-tile-k"
@@ -246,8 +249,10 @@ const dotColour: Record<NonNullable<HomeRow['tone']>, string> = {
                 >
                 <span
                     class="kpca-tile-v"
-                    :class="{ 'is-long': String(t.v).length > 6 }"
-                    >{{ t.v }}</span
+                    :class="{
+                        'is-long': !isMoney(t.v) && String(t.v).length > 6,
+                    }"
+                    >{{ money(t.v) }}</span
                 >
                 <span class="kpca-tile-sub" :class="{ 'is-warn': t.warn }">{{
                     t.sub
