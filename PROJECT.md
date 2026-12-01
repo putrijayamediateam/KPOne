@@ -1,7 +1,30 @@
 # KPOne project
 
-Latest merged delivery: PR #207 — DARK-1 dark-mode contrast fixes, merged as `492564f`. Recent merges, newest first
-(documentation-only PRs omitted):
+Latest merged delivery (1 Dec 2026): PR #1622 — Insights Overview in the demo look, merged as `49f609c61`, the last
+PR of the 1:1 demo port. This list is short on purpose. Every merge from PR #209 onwards, and the owner decisions behind
+them, are in [docs/BASELINE.md](docs/BASELINE.md) and [docs/BASELINE-HISTORY.md](docs/BASELINE-HISTORY.md).
+
+Main merges since the 3 Nov list below, newest first:
+
+- PR #1623 (`ff7f641e3`) — CLOCK-4: two tests failed after Kuala Lumpur midnight on the 1st of a month. Test only.
+- PRs #1526 to #1622 (29 Nov to 1 Dec) — the 1:1 demo port: every screen laid out like the owner's demo, layout and
+  look only, partly through group PRs #1558, #1570, #1594, #1608, #1610 and #1616. KPOne names are kept except the
+  RACI names (#1568, #1596, #1617). Table rule: no table scrolls sideways at 1366 px (#1573).
+- PR #1598 (inside #1608) — MC English revision 3, Referral and Attendance wording released as doctor-approved, on the
+  owner's confirmation. No doctor is named in code.
+- PRs #1119 to #1543 (25 to 29 Nov) — Clean Look replaces Classic in place: tokens and shell, then every area
+  restyled and laid out like the demo, and the role homes on My day.
+- PRs #1001 to #1122 (20 to 25 Nov) — Classic only finished (CO-3 to CO-10c); triage screens (TRI-1b to TRI-1e);
+  Branch Manager, Account Assistant, Store Admin and Medical Assistant roles; the finance and inventory proposals
+  (Approvals inbox, My day, daily close lock, sales targets, Panel price proposals, automatic Panel claims, expiry
+  alerts, Report a difference, family bill); the Director's read-only connector and Ask KPOne chatbox (both off by
+  default); the catalogue import command.
+- PRs #209 to #1000 (5 to 20 Nov) — the builder teams' work: KPOne HR, the inventory programme, the agent platform,
+  Billing, Panel, Dispensary, Queue and TV, and Catalogue and settings slices. See BASELINE-HISTORY.md.
+
+Nothing above is production-approved.
+
+Earlier merges, newest first (documentation-only PRs omitted):
 
 - PR #208 (`f3f120a`) — CLOCK-1: a stock-review test built its dates with the UTC clock and failed between 00:00 and 08:00 Kuala Lumpur time; the dates now use the branch time zone. Test only.
 - PR #207 (`492564f`) — DARK-1: four screens that kept a pale surface in dark mode (Registration create picker, Staff create sign-in cards, OTC allergy panel, visit Consultation Queue card) now have dark colours. Frontend only; light mode unchanged.

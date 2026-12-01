@@ -90,6 +90,10 @@ pharmacist decisions).
    B.E.R.N.I.S.S approves for the owner. Such answers are recorded as "B.E.R.N.I.S.S for the owner", not as the
    owner's own words, and go on the owner's board for review. A "Not OK" from Daniel still holds a layout PR.
 
+8. **Table rule (owner, 30 Nov 2026):** no table scrolls sideways at 1366 px; combine columns, fold low-priority columns into row details, pin Actions, truncate with a tooltip, and show rows as cards on a phone. The rule is `docs/design/TABLE-RULE.md` (PR #1573); Daniel audits and enforces it.
+9. **Demo port (owner, 29 to 30 Nov 2026):** every screen is ported 1:1 from the owner's demo files, layout and look only; KPOne's names are kept except the owner-approved RACI names. Daniel reviews each port side by side with its demo file.
+10. **Known gaps from the final pass (30 Nov 2026):** every verdict was given in light mode, so dark mode is mostly unreviewed (stock pages, Panel group 3, Reports, Stock value, Insights and the HR ports were never seen dark); most screenshots used mock or empty data. A final pass of every screen at 1366 and 390 px, light and dark, is recommended. Daniel's notes are on branch `claude/relaxed-edison-t8klk2` as `docs/design/FINAL-PASS-NOTES.md`.
+
 ## 5. Rules
 
 - Read `CLAUDE.md`, `AGENTS.md`, `docs/BASELINE.md` and this file first. Never open `.env`. Synthetic data only.
