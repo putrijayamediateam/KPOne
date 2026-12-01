@@ -2,6 +2,8 @@
 import { Link } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
+import HomeCardView from '@/components/spaces/HomeCardView.vue';
+import type { HomeCard } from '@/components/spaces/HomeCardView.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
 import { useClockShortcut } from '@/composables/useClockShortcut';
 
@@ -77,7 +79,17 @@ const props = defineProps<{
         href: string;
         tone?: string;
     }>;
+    // MYDAY-PORT: the other role homes reuse this frame (hero, My week, For you) and pass their own cards. Left out, the CA home
+    // draws exactly as before.
+    roleLabel?: string;
+    place?: { k: string; v: string } | null;
+    aside?: HomeCard | null;
+    wide?: HomeCard[];
+    mains?: HomeCard[];
+    sides?: HomeCard[];
+    leaveText?: string | null;
 }>();
+const custom = computed(() => props.mains !== undefined);
 
 // The browser only ticks a display from the server's own "now", so a wrong device clock cannot change a fact.
 const offset = props.time ? Date.parse(props.time.serverNow) - Date.now() : 0;
@@ -107,7 +119,12 @@ const hm = (m: number) => `${Math.floor(m / 60)} h ${m % 60} min`;
 const nowText = computed(() => hhmm(nowMs.value));
 const place = computed(() => props.now?.branchName ?? props.branchName ?? '');
 const dateLine = computed(() =>
-    [props.date, nowText.value, 'Clinic assistant', place.value]
+    [
+        props.date,
+        nowText.value,
+        props.roleLabel ?? 'Clinic assistant',
+        place.value,
+    ]
         .filter(Boolean)
         .join(' · '),
 );
@@ -173,7 +190,7 @@ const facts = computed(() => {
             k: 'Shift today',
             v: s ? `${clock24(s.start)} – ${clock24(s.end)}` : 'No shift',
         },
-        { k: 'Where', v: where || '–' },
+        props.place ?? { k: 'Where', v: where || '–' },
     ];
 
     if (state.value === 'in') {
@@ -531,7 +548,9 @@ const leaveRows = computed(() =>
                 </nav>
             </section>
 
+            <HomeCardView v-if="aside" :card="aside" variant="aside" />
             <section
+                v-else
                 class="kpca-card kpca-plain"
                 aria-labelledby="kpca-rt"
                 data-test="ca-routine"
@@ -605,150 +624,182 @@ const leaveRows = computed(() =>
                 >
             </section>
 
-            <section
-                class="kpca-card kpca-plain kpca-full"
-                aria-labelledby="kpca-now"
-                data-test="ca-right-now"
-            >
-                <div class="kpca-head">
-                    <h2 id="kpca-now">Right now at {{ place }}</h2>
-                    <span class="kpca-sub"
-                        ><span class="kpca-live" aria-hidden="true" />Live ·
-                        refreshes every 10 seconds, like the Registration
-                        board</span
-                    >
-                    <Link
-                        v-if="now?.boardHref"
-                        :href="now.boardHref"
-                        class="kpca-head-link"
-                        >Open the board →</Link
-                    >
-                </div>
-                <div class="kpca-tiles">
-                    <component
-                        :is="t.href ? Link : 'div'"
-                        v-for="t in tiles"
-                        :key="t.k"
-                        :href="t.href ?? undefined"
-                        class="kpca-tile"
-                        :class="{ 'is-warn': t.warn }"
-                        :aria-label="`${t.k}: ${t.v}, ${t.sub}`"
-                    >
-                        <span class="kpca-tile-k"
-                            ><span
-                                class="kpca-dot"
-                                :class="{ 'is-pulse': t.pulse }"
-                                :style="{ background: t.dot, '--dot': t.dot }"
-                                aria-hidden="true"
-                            /><span>{{ t.k }}</span></span
-                        >
-                        <span class="kpca-tile-v">{{ t.v }}</span>
-                        <span
-                            class="kpca-tile-sub"
-                            :class="{ 'is-warn': t.warn }"
-                            >{{ t.sub }}</span
-                        >
-                    </component>
-                </div>
-                <div class="kpca-wait">
-                    <div class="kpca-wait-head">
-                        <h3>Waiting, longest first</h3>
-                        <span class="kpca-hint"
-                            >Amber from 30 minutes, red from 60</span
-                        >
-                        <button
-                            v-if="waitRows.length > 3"
-                            type="button"
-                            class="kpca-soft-btn"
-                            :aria-expanded="showAll"
-                            aria-controls="kpca-wl"
-                            @click="showAll = !showAll"
-                        >
-                            {{
-                                showAll
-                                    ? 'Show fewer'
-                                    : `Show all ${waitRows.length}`
-                            }}
-                        </button>
-                    </div>
-                    <div id="kpca-wl" class="kpca-wait-list">
-                        <Link
-                            v-for="w in showAll
-                                ? waitRows
-                                : waitRows.slice(0, 3)"
-                            :key="w.href"
-                            :href="w.href"
-                            class="kpca-wait-row"
-                        >
-                            <span class="kpca-wait-no">{{
-                                w.queueNumber ?? '–'
-                            }}</span>
-                            <span class="kpca-wait-name"
-                                >{{ w.patient }}
-                                <span class="kpca-wait-doc"
-                                    >· {{ w.doctor ?? 'any doctor' }}</span
-                                ></span
-                            >
-                            <span v-if="w.notReady" class="kpca-flag"
-                                >Not ready · {{ w.notReady }}</span
-                            >
-                            <span class="kpca-chip" :class="chipTone(w.minutes)"
-                                >Waiting {{ w.minutes }} min</span
-                            >
-                        </Link>
-                        <p v-if="!waitRows.length" class="kpca-empty">
-                            Nobody is waiting right now.
-                        </p>
-                    </div>
-                </div>
-            </section>
-
-            <section
-                class="kpca-card kpca-plain kpca-s2"
-                aria-labelledby="kpca-nx"
-                data-test="ca-next"
-            >
-                <div class="kpca-head">
-                    <h2 id="kpca-nx">Your next things</h2>
-                    <span class="kpca-count">{{ nextRows.length }}</span>
-                    <span class="kpca-sub"
-                        >Most urgent first · from the boards at
-                        {{ place }}</span
-                    >
-                </div>
-                <div class="kpca-next">
-                    <div v-for="r in nextRows" :key="r.key" class="kpca-row">
-                        <span
-                            class="kpca-tag"
-                            :class="r.tagCls"
-                            aria-hidden="true"
-                            >{{ r.tag }}</span
-                        >
-                        <span class="kpca-row-text">
-                            <span class="kpca-row-title"
-                                ><span>{{ r.title }}</span
-                                ><span
-                                    class="kpca-row-chip"
-                                    :class="r.chipCls"
-                                    >{{ r.chip }}</span
-                                ></span
-                            >
-                            <span class="kpca-row-sub">{{ r.sub }}</span>
-                        </span>
-                        <Link :href="r.href" class="kpca-act">{{ r.btn }}</Link>
-                    </div>
-                </div>
-                <p v-if="!nextRows.length" class="kpca-empty">
-                    All clear for now. New work shows here as it arrives on the
-                    boards.
-                </p>
-                <span class="kpca-foot"
-                    >The button opens the right board. A row clears by itself
-                    once the work is saved there.</span
+            <template v-if="!custom">
+                <section
+                    class="kpca-card kpca-plain kpca-full"
+                    aria-labelledby="kpca-now"
+                    data-test="ca-right-now"
                 >
-            </section>
+                    <div class="kpca-head">
+                        <h2 id="kpca-now">Right now at {{ place }}</h2>
+                        <span class="kpca-sub"
+                            ><span class="kpca-live" aria-hidden="true" />Live ·
+                            refreshes every 10 seconds, like the Registration
+                            board</span
+                        >
+                        <Link
+                            v-if="now?.boardHref"
+                            :href="now.boardHref"
+                            class="kpca-head-link"
+                            >Open the board →</Link
+                        >
+                    </div>
+                    <div class="kpca-tiles">
+                        <component
+                            :is="t.href ? Link : 'div'"
+                            v-for="t in tiles"
+                            :key="t.k"
+                            :href="t.href ?? undefined"
+                            class="kpca-tile"
+                            :class="{ 'is-warn': t.warn }"
+                            :aria-label="`${t.k}: ${t.v}, ${t.sub}`"
+                        >
+                            <span class="kpca-tile-k"
+                                ><span
+                                    class="kpca-dot"
+                                    :class="{ 'is-pulse': t.pulse }"
+                                    :style="{
+                                        background: t.dot,
+                                        '--dot': t.dot,
+                                    }"
+                                    aria-hidden="true"
+                                /><span>{{ t.k }}</span></span
+                            >
+                            <span class="kpca-tile-v">{{ t.v }}</span>
+                            <span
+                                class="kpca-tile-sub"
+                                :class="{ 'is-warn': t.warn }"
+                                >{{ t.sub }}</span
+                            >
+                        </component>
+                    </div>
+                    <div class="kpca-wait">
+                        <div class="kpca-wait-head">
+                            <h3>Waiting, longest first</h3>
+                            <span class="kpca-hint"
+                                >Amber from 30 minutes, red from 60</span
+                            >
+                            <button
+                                v-if="waitRows.length > 3"
+                                type="button"
+                                class="kpca-soft-btn"
+                                :aria-expanded="showAll"
+                                aria-controls="kpca-wl"
+                                @click="showAll = !showAll"
+                            >
+                                {{
+                                    showAll
+                                        ? 'Show fewer'
+                                        : `Show all ${waitRows.length}`
+                                }}
+                            </button>
+                        </div>
+                        <div id="kpca-wl" class="kpca-wait-list">
+                            <Link
+                                v-for="w in showAll
+                                    ? waitRows
+                                    : waitRows.slice(0, 3)"
+                                :key="w.href"
+                                :href="w.href"
+                                class="kpca-wait-row"
+                            >
+                                <span class="kpca-wait-no">{{
+                                    w.queueNumber ?? '–'
+                                }}</span>
+                                <span class="kpca-wait-name"
+                                    >{{ w.patient }}
+                                    <span class="kpca-wait-doc"
+                                        >· {{ w.doctor ?? 'any doctor' }}</span
+                                    ></span
+                                >
+                                <span v-if="w.notReady" class="kpca-flag"
+                                    >Not ready · {{ w.notReady }}</span
+                                >
+                                <span
+                                    class="kpca-chip"
+                                    :class="chipTone(w.minutes)"
+                                    >Waiting {{ w.minutes }} min</span
+                                >
+                            </Link>
+                            <p v-if="!waitRows.length" class="kpca-empty">
+                                Nobody is waiting right now.
+                            </p>
+                        </div>
+                    </div>
+                </section>
 
+                <section
+                    class="kpca-card kpca-plain kpca-s2"
+                    aria-labelledby="kpca-nx"
+                    data-test="ca-next"
+                >
+                    <div class="kpca-head">
+                        <h2 id="kpca-nx">Your next things</h2>
+                        <span class="kpca-count">{{ nextRows.length }}</span>
+                        <span class="kpca-sub"
+                            >Most urgent first · from the boards at
+                            {{ place }}</span
+                        >
+                    </div>
+                    <div class="kpca-next">
+                        <div
+                            v-for="r in nextRows"
+                            :key="r.key"
+                            class="kpca-row"
+                        >
+                            <span
+                                class="kpca-tag"
+                                :class="r.tagCls"
+                                aria-hidden="true"
+                                >{{ r.tag }}</span
+                            >
+                            <span class="kpca-row-text">
+                                <span class="kpca-row-title"
+                                    ><span>{{ r.title }}</span
+                                    ><span
+                                        class="kpca-row-chip"
+                                        :class="r.chipCls"
+                                        >{{ r.chip }}</span
+                                    ></span
+                                >
+                                <span class="kpca-row-sub">{{ r.sub }}</span>
+                            </span>
+                            <Link :href="r.href" class="kpca-act">{{
+                                r.btn
+                            }}</Link>
+                        </div>
+                    </div>
+                    <p v-if="!nextRows.length" class="kpca-empty">
+                        All clear for now. New work shows here as it arrives on
+                        the boards.
+                    </p>
+                    <span class="kpca-foot"
+                        >The button opens the right board. A row clears by
+                        itself once the work is saved there.</span
+                    >
+                </section>
+            </template>
+            <HomeCardView
+                v-for="c in wide ?? []"
+                :key="c.key"
+                :card="c"
+                variant="wide"
+            />
+            <div v-if="custom" class="kpca-main kpca-s2">
+                <HomeCardView
+                    v-for="c in mains ?? []"
+                    :key="c.key"
+                    :card="c"
+                    variant="main"
+                />
+            </div>
             <div class="kpca-side">
+                <HomeCardView
+                    v-for="c in sides ?? []"
+                    :key="c.key"
+                    :card="c"
+                    variant="side"
+                />
                 <section
                     class="kpca-card kpca-plain kpca-small"
                     aria-labelledby="kpca-wk"
@@ -789,7 +840,7 @@ const leaveRows = computed(() =>
                             <span class="kpca-day-t">{{ d.word }}</span>
                         </div>
                     </div>
-                    <div class="kpca-leave">
+                    <div v-if="leave || leaveText" class="kpca-leave">
                         <div class="kpca-leave-head">
                             <span>Leave balance</span>
                             <Link
@@ -808,7 +859,7 @@ const leaveRows = computed(() =>
                             ><span class="kpca-leave-v">{{ l.left }}</span>
                         </div>
                         <p v-if="!leaveRows.length" class="kpca-hint">
-                            Not set up yet
+                            {{ leaveText ?? 'Not set up yet' }}
                         </p>
                     </div>
                 </section>
@@ -849,12 +900,91 @@ const leaveRows = computed(() =>
                         Nothing for you to read or renew.
                     </p>
                 </section>
+                <section
+                    v-if="aside"
+                    class="kpca-card kpca-plain kpca-small"
+                    aria-labelledby="kpca-rt2"
+                    data-test="home-routine"
+                >
+                    <div class="kpca-rt-head">
+                        <svg
+                            role="img"
+                            :aria-label="`Routine: ${rtDone} of ${rtTotal} done`"
+                            viewBox="0 0 84 84"
+                            class="kpca-ring"
+                        >
+                            <defs>
+                                <linearGradient
+                                    id="kpca-rg2"
+                                    x1="0"
+                                    y1="0"
+                                    x2="1"
+                                    y2="1"
+                                >
+                                    <stop offset="0" stop-color="#5ac8fa" />
+                                    <stop offset="1" stop-color="#0062cc" />
+                                </linearGradient>
+                            </defs>
+                            <circle
+                                cx="42"
+                                cy="42"
+                                r="34"
+                                fill="none"
+                                class="kpca-ring-track"
+                                stroke-width="9"
+                            />
+                            <circle
+                                v-if="rtDone > 0"
+                                cx="42"
+                                cy="42"
+                                r="34"
+                                fill="none"
+                                :stroke="
+                                    rtTotal && rtDone === rtTotal
+                                        ? '#34c759'
+                                        : 'url(#kpca-rg2)'
+                                "
+                                stroke-width="9"
+                                stroke-linecap="round"
+                                :stroke-dasharray="rtDash"
+                                transform="rotate(-90 42 42)"
+                            />
+                            <text
+                                x="42"
+                                y="47"
+                                text-anchor="middle"
+                                font-size="16"
+                                font-weight="700"
+                                class="kpca-ring-text"
+                            >
+                                {{ rtDone }}/{{ rtTotal }}
+                            </text>
+                        </svg>
+                        <div class="min-w-0">
+                            <h2 id="kpca-rt2">My routine today</h2>
+                            <p
+                                class="kpca-sub"
+                                role="status"
+                                aria-live="polite"
+                            >
+                                {{ rtSub }}
+                            </p>
+                        </div>
+                    </div>
+                    <MyRoutine :routine="routine" variant="ca" />
+                    <span class="kpca-foot"
+                        >Your own checklist from My day. Add to my routine or
+                        Edit list changes only your list; a removed item can be
+                        restored. Each tick is saved with the time.</span
+                    >
+                </section>
             </div>
         </div>
     </div>
 </template>
 
-<style scoped>
+<style>
+/* Not scoped: every class is `kpca-` prefixed, so HomeCardView (the other role homes) draws with the same rules. */
 .kpca {
     --ink: #1d1d1f;
     --ink-2: #3a3a3c;
@@ -873,7 +1003,7 @@ const leaveRows = computed(() =>
     line-height: 1.45;
     min-width: 0;
 }
-:global(.dark) .kpca {
+.dark .kpca {
     --ink: #f5f5f7;
     --ink-2: #d1d1d6;
     --muted: #a1a1a6;
@@ -936,7 +1066,7 @@ const leaveRows = computed(() =>
     gap: 14px;
     background: linear-gradient(135deg, #ffffff 0%, #ffffff 45%, #eef5ff 100%);
 }
-:global(.dark) .kpca-hero {
+.dark .kpca-hero {
     background: linear-gradient(135deg, #1c1c1e 0%, #1c1c1e 45%, #0f2340 100%);
 }
 .kpca-glow {
@@ -1142,7 +1272,7 @@ const leaveRows = computed(() =>
 }
 .kpca-tiles {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--kph-cols, 5), minmax(0, 1fr));
     gap: 10px;
 }
 .kpca-tile {
@@ -1168,7 +1298,7 @@ const leaveRows = computed(() =>
     background: #fffaf0;
     box-shadow: inset 0 0 0 1px rgba(255, 159, 10, 0.25);
 }
-:global(.dark) .kpca-tile.is-warn {
+.dark .kpca-tile.is-warn {
     background: #3a2a0a;
 }
 .kpca-tile-k {
@@ -1617,6 +1747,77 @@ const leaveRows = computed(() =>
         box-shadow: 0 0 0 0 color-mix(in srgb, var(--dot) 0%, transparent);
     }
 }
+/* MYDAY-PORT: the parts the other role homes add (HomeCardView). */
+.kpca-main {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+}
+.kpca-row-btn {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 72px;
+}
+.kpca-mini {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+.kpca-mini .kpca-tile {
+    padding: 12px 14px;
+}
+.kpca-mini .kpca-tile-v {
+    font-size: 20px;
+    overflow-wrap: anywhere;
+}
+.kpca-side-list {
+    display: flex;
+    flex-direction: column;
+}
+.kpca-side-list .kpca-me-k {
+    white-space: normal;
+}
+.kpca-tag.is-small {
+    width: 32px;
+    height: 32px;
+    font-size: 11px;
+    border-radius: 10px;
+}
+.kpca-badge {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11.5px;
+    font-weight: 600;
+    border-radius: 980px;
+    padding: 2px 9px;
+    background: var(--soft);
+    color: var(--ink-2);
+}
+.kpca-stat {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+.kpca-ring.is-big {
+    width: 112px;
+    height: 112px;
+}
+.kpca-stat strong {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+}
+.kpca-ring-sub {
+    fill: var(--muted);
+}
+.kpca-me-dot.is-green {
+    background: #34c759;
+    box-shadow: none;
+}
 @media (max-width: 1100px) {
     .kpca-tiles {
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1671,6 +1872,12 @@ const leaveRows = computed(() =>
     }
     .kpca-act {
         margin-left: 52px;
+    }
+    .kpca-row .kpca-row-btn {
+        margin-left: 52px;
+    }
+    .kpca-mini {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 @media (prefers-reduced-motion: reduce) {

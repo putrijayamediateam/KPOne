@@ -15,6 +15,8 @@ import MoneyCards from '@/components/spaces/MoneyCards.vue';
 import type { MoneyHome } from '@/components/spaces/MoneyCards.vue';
 import NextThings from '@/components/spaces/NextThings.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
+import RoleHome from '@/components/spaces/RoleHome.vue';
+import type { RoleHomeKey } from '@/components/spaces/RoleHome.vue';
 import type { StaffHome } from '@/components/spaces/StaffCards.vue';
 import StaffCards from '@/components/spaces/StaffCards.vue';
 import type { SupervisorHome } from '@/components/spaces/SupervisorCards.vue';
@@ -567,6 +569,19 @@ const caDate = computed(() => {
               .replace(/^(\w+) /, '$1, ');
 });
 
+// MYDAY-PORT: the roles whose demo home shares the CA frame, picked from the role props My day already sends.
+const roleHomeKey = computed<RoleHomeKey | null>(() => {
+    if (props.doctorHome) {
+        return 'doctor';
+    }
+
+    if (props.supervisorHome) {
+        return props.supervisorHome.approvals === false ? 'ma' : 'sup';
+    }
+
+    return null;
+});
+
 const greetingText = computed(() =>
     greetingFor(
         page.props.auth?.user?.name,
@@ -597,6 +612,24 @@ const greetingText = computed(() =>
                 :leave-href="today.tiles.leave?.href ?? null"
                 :roster-href="today.tiles.roster?.href ?? null"
                 :for-you="forYou"
+            />
+        </div>
+        <div v-else-if="roleHomeKey" class="space-main is-day is-ca">
+            <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
+            <RoleHome
+                :role="roleHomeKey"
+                :ctx="props"
+                :greeting="greetingText"
+                :date="caDate"
+                :branch-name="header.branchName"
+                :ring="today.ring"
+                :week="today.week"
+                :station="today.station"
+                :time="today.time"
+                :routine="routine"
+                :leave-text="today.tiles.leave?.text ?? null"
+                :leave-href="today.tiles.leave?.href ?? null"
+                :roster-href="today.tiles.roster?.href ?? null"
             />
         </div>
         <div v-else class="space-main is-day">
