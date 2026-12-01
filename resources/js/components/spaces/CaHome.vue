@@ -1780,6 +1780,19 @@ const leaveRows = computed(() =>
 .kpca-side-list .kpca-me-k {
     white-space: normal;
 }
+/* Design review (Daniel): a side row's second line wraps instead of being cut, and a lone mini tile takes the card width. */
+.kpca-side-list .kpca-row-sub {
+    white-space: normal;
+}
+.kpca-mini > :only-child {
+    grid-column: 1 / -1;
+}
+/* Below 1024 px the row buttons are a 44 px touch target; 1366 keeps the demo's compact pill. */
+@media (max-width: 1023px) {
+    .kpca-row-btn {
+        min-height: 44px;
+    }
+}
 .kpca-tag.is-small {
     width: 32px;
     height: 32px;
