@@ -137,8 +137,11 @@ test('Payment badge is read-only, Panel note is conditional, and visit metadata 
     assert.ok(show.includes(':deep(button[class])'));
     assert.ok(show.includes('font-size: 12px'));
     assert.equal(
-        (treatment.match(/space-y-1 border-b border-border\/60 py-2/g) ?? [])
-            .length,
+        (
+            treatment.match(
+                /space-y-1 rounded-\[12px\] bg-card-quiet px-3 py-2\.5/g,
+            ) ?? []
+        ).length,
         2,
     );
     assert.doesNotMatch(

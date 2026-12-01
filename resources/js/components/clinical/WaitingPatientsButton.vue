@@ -16,6 +16,8 @@ import { requestJson } from '@/lib/json-client';
 import { createQueuePollingLifecycle } from '@/lib/queue-polling';
 
 const props = defineProps<{ branchId: number; canViewBranch: boolean }>();
+// Demo Consultation: the page shows the doctor's own waiting count on its My queue card (the same read, no new request).
+const emit = defineEmits<{ ownCount: [count: number | null] }>();
 type Counts = {
     branchId: number;
     own: number;
@@ -37,6 +39,10 @@ const total = computed(() =>
     selected.value === 'branch' && props.canViewBranch
         ? counts.value?.branch
         : counts.value?.own,
+);
+watch(
+    () => counts.value?.own ?? null,
+    (own) => emit('ownCount', own),
 );
 const tabs = computed(() => [
     { value: 'own', label: 'Your patient' },

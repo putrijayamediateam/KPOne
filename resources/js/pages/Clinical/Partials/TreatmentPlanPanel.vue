@@ -8,7 +8,6 @@ import {
     LoaderCircle,
     Plus,
     Search,
-    Trash2,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
@@ -399,6 +398,13 @@ const allergyReady = computed(
 const allergiesReadOnly = computed(
     () => props.allergies?.readOnlyReason === 'doctor_check',
 );
+// Demo Consultation: "10 tablet", not "10.000 tablet", on the row card. Display only; the saved value is unchanged.
+const quantityLabel = (value: string | number | null | undefined) =>
+    value === null || value === undefined || value === ''
+        ? '—'
+        : String(value).includes('.')
+          ? String(value).replace(/\.?0+$/, '')
+          : String(value);
 const medicineSearchOpen = computed(
     () => allergyReady.value && !allergiesReadOnly.value,
 );
@@ -829,12 +835,12 @@ defineExpose({
                 <div
                     v-for="(item, index) in form.medicines"
                     :key="item.public_id ?? item.catalogue_public_id ?? index"
-                    class="space-y-1 border-b border-border/60 py-2"
+                    class="space-y-1 rounded-[12px] bg-card-quiet px-3 py-2.5"
                 >
                     <div
                         class="flex flex-wrap items-center justify-between gap-1"
                     >
-                        <div class="min-w-0 text-sm font-medium">
+                        <div class="min-w-[12rem] flex-1 text-sm font-semibold">
                             <span class="break-words">{{
                                 item.display_name
                             }}</span>
@@ -846,6 +852,13 @@ defineExpose({
                             >
                         </div>
                         <div class="flex shrink-0 items-center gap-0.5">
+                            <!-- Demo Consultation: the quantity on the right of the row card. -->
+                            <span
+                                class="mr-2 text-sm font-semibold whitespace-nowrap tabular-nums"
+                                data-testid="medicine-row-quantity"
+                                >{{ quantityLabel(item.quantity_ordered) }}
+                                {{ item.unit }}</span
+                            >
                             <Button
                                 type="button"
                                 size="sm"
@@ -878,13 +891,13 @@ defineExpose({
                             /></Button>
                             <Button
                                 type="button"
-                                size="icon"
+                                size="sm"
                                 variant="ghost"
-                                class="size-8 text-muted-foreground hover:text-destructive"
+                                class="ml-1 rounded-full bg-muted text-foreground hover:bg-muted/70 hover:text-destructive"
                                 :aria-label="`Withdraw ${item.display_name}`"
                                 @click="form.medicines.splice(index, 1)"
-                                ><Trash2 class="size-3.5"
-                            /></Button>
+                                >Withdraw</Button
+                            >
                         </div>
                     </div>
                     <p
@@ -901,7 +914,6 @@ defineExpose({
                                 .join(' · ')
                         "
                     >
-                        {{ item.quantity_ordered }} {{ item.unit }} ·
                         {{
                             [
                                 item.dosage,
@@ -1197,7 +1209,7 @@ defineExpose({
                 <div
                     v-for="(item, index) in form.services"
                     :key="item.public_id ?? item.catalogue_public_id ?? index"
-                    class="space-y-1 border-b border-border/60 py-2"
+                    class="space-y-1 rounded-[12px] bg-card-quiet px-3 py-2.5"
                 >
                     <div
                         class="flex flex-wrap items-center justify-between gap-1"
@@ -1244,13 +1256,13 @@ defineExpose({
                             /></Button>
                             <Button
                                 type="button"
-                                size="icon"
+                                size="sm"
                                 variant="ghost"
-                                class="size-8 text-muted-foreground hover:text-destructive"
+                                class="ml-1 rounded-full bg-muted text-foreground hover:bg-muted/70 hover:text-destructive"
                                 :aria-label="`Withdraw ${item.display_name}`"
                                 @click="form.services.splice(index, 1)"
-                                ><Trash2 class="size-3.5"
-                            /></Button>
+                                >Withdraw</Button
+                            >
                         </div>
                     </div>
                     <div

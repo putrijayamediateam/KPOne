@@ -71,6 +71,47 @@ const page = usePage();
 const user = computed(() => page.props.auth.user!);
 // Show the authorized visit note only when non-empty.
 const panelNote = computed(() => props.clinical.visit.panelNote);
+// Demo Consultation: the allergy status as one line under the patient card. Display only; the Review, Record and
+// Declare controls stay in the allergy panel below, and the medicine rule (a current review) is unchanged.
+const allergyLine = computed(() => {
+    const allergies = props.clinical.allergies;
+
+    if (!allergies) {
+        return null;
+    }
+
+    const reviewed = allergies.encounterReview?.isCurrent === true;
+
+    if (allergies.status === 'unknown') {
+        return {
+            text: 'Allergy status not yet reviewed',
+            tone: 'border border-warning/25 bg-warning/10 text-warning-strong',
+            warn: true,
+        };
+    }
+
+    const suffix = reviewed
+        ? ' · reviewed for this consultation'
+        : ' · review required';
+
+    if (allergies.status === 'no_known_allergies') {
+        return {
+            text: `No known allergies${suffix}`,
+            tone: reviewed
+                ? 'bg-muted text-foreground'
+                : 'border border-warning/25 bg-warning/10 text-warning-strong',
+            warn: !reviewed,
+        };
+    }
+
+    return {
+        text: `Allergies: ${allergies.records.map((record) => record.allergen).join(', ')}${suffix}`,
+        tone: 'border border-destructive/25 bg-destructive/10 text-destructive',
+        warn: true,
+    };
+});
+// Demo Consultation: "N waiting" on the My queue card, from the count the waiting-patients button already reads.
+const ownWaiting = ref<number | null>(null);
 const consultationCompleted = computed(
     () => props.clinical.treatmentPlan.checkout !== null,
 );
@@ -638,6 +679,33 @@ const continueWithoutSaving = () => {
     treatmentPlanPanelRef.value?.openComplete();
 };
 
+// Demo Consultation: the four vitals tiles, read from the same form values as before (unsaved edits show at once).
+const vitalTiles = computed(() => [
+    {
+        label: 'BP',
+        title: 'Blood pressure',
+        value: `${form.vitals.systolic_bp || '—'}/${form.vitals.diastolic_bp || '—'}`,
+        unit: '',
+    },
+    {
+        label: 'Temperature',
+        title: 'Temperature',
+        value: `${form.vitals.temperature_celsius || '—'}`,
+        unit: '°C',
+    },
+    {
+        label: 'Pulse',
+        title: 'Pulse',
+        value: `${form.vitals.pulse_bpm || '—'}`,
+        unit: 'bpm',
+    },
+    {
+        label: 'SpO₂',
+        title: 'Oxygen saturation',
+        value: `${form.vitals.spo2_percent || '—'}`,
+        unit: '%',
+    },
+]);
 const bmi = computed(() => {
     const weight = Number(form.vitals.weight_kg);
     const height = Number(form.vitals.height_cm);
@@ -840,6 +908,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                             'queue.view.branch',
                         )
                     "
+                    @own-count="ownWaiting = $event"
                 />
                 <Button
                     v-if="clinical.hold.canHold"
@@ -992,9 +1061,9 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     class="min-w-0 space-y-3"
                     data-testid="consultation-patient-column"
                 >
-                    <section
-                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
-                    >
+                    <!-- Demo Consultation (owner, 1 Dec 2026: the demo's design, KPOne's words): the gradient patient card stands on
+                         its own, the allergy status is one line under it, and the allergy and condition controls follow. -->
+                    <div class="overflow-hidden rounded-[14px] shadow-card">
                         <div
                             class="space-y-3 bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc] p-5 text-white"
                             data-testid="consultation-patient-grid"
@@ -1096,7 +1165,27 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 </span>
                             </div>
                         </div>
-                        <div class="border-t">
+                    </div>
+                    <p
+                        v-if="allergyLine"
+                        class="flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold"
+                        :class="allergyLine.tone"
+                        role="status"
+                        data-testid="consultation-allergy-line"
+                    >
+                        <AlertTriangle
+                            v-if="allergyLine.warn"
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 break-words">{{
+                            allergyLine.text
+                        }}</span>
+                    </p>
+                    <section
+                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+                    >
+                        <div>
                             <AllergyProblemPanel
                                 :visit-number="clinical.visit.visitNumber"
                                 :branch-id="clinical.branch.id"
@@ -1159,98 +1248,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     {{ panelNote }}
                                 </div>
                             </div>
-                        </div>
-                    </section>
-
-                    <section
-                        class="rounded-[14px] border bg-card p-4 shadow-card"
-                        data-testid="consultation-past-visits"
-                        aria-labelledby="past-visits-heading"
-                    >
-                        <div class="flex items-center justify-between gap-2">
-                            <h2
-                                id="past-visits-heading"
-                                class="text-[15px] font-semibold"
-                            >
-                                Past visits
-                            </h2>
-                            <Button
-                                type="button"
-                                variant="link"
-                                size="sm"
-                                class="h-auto min-h-11 px-2 text-link lg:min-h-0"
-                                @click="openPreviousConsultations"
-                                >Previous consultations</Button
-                            >
-                        </div>
-                        <p
-                            v-if="!pastVisits.length"
-                            class="mt-2 text-[13px] text-muted-foreground"
-                        >
-                            No earlier consultations recorded.
-                        </p>
-                        <ul v-else class="mt-2 divide-y">
-                            <li
-                                v-for="visit in pastVisits"
-                                :key="visit.viewUrl"
-                                class="flex items-baseline gap-3 py-2 text-[13px]"
-                            >
-                                <span
-                                    class="shrink-0 text-muted-foreground tabular-nums"
-                                    >{{
-                                        formatDate(
-                                            visit.startedAt,
-                                            clinical.branch.timezone,
-                                        )
-                                    }}</span
-                                >
-                                <span class="min-w-0 break-words">
-                                    <span class="block font-medium">{{
-                                        visit.primaryDiagnosis ??
-                                        visit.visitReason ??
-                                        'No reason recorded'
-                                    }}</span>
-                                    <span class="block text-muted-foreground">{{
-                                        visit.attendingClinician
-                                    }}</span>
-                                    <span
-                                        v-if="visit.bloodPressure"
-                                        class="block whitespace-nowrap text-muted-foreground tabular-nums"
-                                        >BP
-                                        {{ visit.bloodPressure.systolic }}/{{
-                                            visit.bloodPressure.diastolic
-                                        }}</span
-                                    >
-                                </span>
-                            </li>
-                        </ul>
-                        <div
-                            v-if="bpTrend.length > 1"
-                            class="mt-2 border-t pt-2 text-[13px]"
-                            data-testid="consultation-bp-trend"
-                        >
-                            <p class="text-muted-foreground">
-                                BP trend, newest first
-                            </p>
-                            <ul class="mt-1 space-y-0.5 tabular-nums">
-                                <li
-                                    v-for="visit in bpTrend"
-                                    :key="visit.viewUrl"
-                                    class="whitespace-nowrap"
-                                >
-                                    {{ visit.bloodPressure?.systolic }}/{{
-                                        visit.bloodPressure?.diastolic
-                                    }}
-                                    <span class="text-muted-foreground"
-                                        >({{
-                                            formatDate(
-                                                visit.startedAt,
-                                                clinical.branch.timezone,
-                                            )
-                                        }})</span
-                                    >
-                                </li>
-                            </ul>
                         </div>
                     </section>
 
@@ -1409,86 +1406,79 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                     (edited)</span
                                 >.
                             </p>
+                            <!-- Demo Consultation: BP, temperature, pulse and SpO₂ as four tiles; weight, height and BMI on one line. -->
                             <div
                                 v-if="hasVitals"
-                                class="flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs"
+                                class="min-w-0 space-y-2"
                                 data-testid="vitals-summary"
                             >
                                 <span
                                     v-if="vitalsUnsaved"
-                                    class="font-medium text-warning-strong"
+                                    class="text-xs font-medium text-warning-strong"
                                     data-testid="vitals-unsaved"
                                     >Not saved yet</span
                                 >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span
-                                        class="text-muted-foreground"
-                                        title="Blood pressure"
-                                        >BP</span
-                                    ><strong class="font-medium"
-                                        >{{ form.vitals.systolic_bp || '—' }}/{{
-                                            form.vitals.diastolic_bp || '—'
-                                        }}</strong
-                                    ></span
+                                <div
+                                    class="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                                    data-testid="vitals-tiles"
                                 >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >Pulse</span
-                                    ><strong class="font-medium">{{
-                                        form.vitals.pulse_bpm || '—'
-                                    }}</strong></span
+                                    <div
+                                        v-for="tile in vitalTiles"
+                                        :key="tile.label"
+                                        class="flex min-w-0 flex-col gap-0.5 rounded-[12px] bg-card px-3 py-2"
+                                    >
+                                        <span
+                                            class="text-[12px] text-muted-foreground"
+                                            :title="tile.title"
+                                            >{{ tile.label }}</span
+                                        >
+                                        <strong
+                                            class="text-[17px] leading-6 font-semibold tabular-nums"
+                                            >{{ tile.value
+                                            }}<span
+                                                v-if="tile.unit"
+                                                class="ml-0.5 text-xs font-normal text-muted-foreground"
+                                                >{{ tile.unit }}</span
+                                            ></strong
+                                        >
+                                    </div>
+                                </div>
+                                <div
+                                    class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs"
                                 >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span
-                                        class="text-muted-foreground"
-                                        title="Temperature"
-                                        >Temp</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.temperature_celsius ||
-                                            '—'
-                                        }}
-                                        °C</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >SpO₂</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.spo2_percent || '—'
-                                        }}%</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >Weight</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.weight_kg || '—'
-                                        }}
-                                        kg</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >Height</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.height_cm || '—'
-                                        }}
-                                        cm</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span
-                                        class="text-muted-foreground"
-                                        title="Derived BMI"
-                                        >BMI</span
-                                    ><strong class="font-medium">{{
-                                        bmi
-                                    }}</strong></span
-                                >
+                                    <span
+                                        class="inline-flex items-baseline gap-1"
+                                        ><span class="text-muted-foreground"
+                                            >Weight</span
+                                        ><strong class="font-medium"
+                                            >{{
+                                                form.vitals.weight_kg || '—'
+                                            }}
+                                            kg</strong
+                                        ></span
+                                    >
+                                    <span
+                                        class="inline-flex items-baseline gap-1"
+                                        ><span class="text-muted-foreground"
+                                            >Height</span
+                                        ><strong class="font-medium"
+                                            >{{
+                                                form.vitals.height_cm || '—'
+                                            }}
+                                            cm</strong
+                                        ></span
+                                    >
+                                    <span
+                                        class="inline-flex items-baseline gap-1"
+                                        ><span
+                                            class="text-muted-foreground"
+                                            title="Derived BMI"
+                                            >BMI</span
+                                        ><strong class="font-medium">{{
+                                            bmi
+                                        }}</strong></span
+                                    >
+                                </div>
                             </div>
                             <div
                                 v-if="!hasVitals"
@@ -1956,6 +1946,19 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     >
                         MY QUEUE
                     </h2>
+                    <p
+                        v-if="ownWaiting !== null"
+                        class="flex items-baseline gap-2"
+                        data-testid="consultation-my-queue-count"
+                    >
+                        <span
+                            class="text-[34px] leading-none font-bold tabular-nums"
+                            >{{ ownWaiting }}</span
+                        >
+                        <span class="text-[12.5px] text-muted-foreground"
+                            >waiting</span
+                        >
+                    </p>
                     <Button as-child variant="outline" class="w-full">
                         <Link href="/queue">Open my queue</Link>
                     </Button>
@@ -2037,6 +2040,96 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         ></Button
                     >
                 </section>
+                <section
+                    class="rounded-[14px] border bg-card p-4 shadow-card"
+                    data-testid="consultation-past-visits"
+                    aria-labelledby="past-visits-heading"
+                >
+                    <div class="flex items-center justify-between gap-2">
+                        <h2
+                            id="past-visits-heading"
+                            class="text-[15px] font-semibold"
+                        >
+                            Past visits
+                        </h2>
+                        <Button
+                            type="button"
+                            variant="link"
+                            size="sm"
+                            class="h-auto min-h-11 px-2 text-link lg:min-h-0"
+                            @click="openPreviousConsultations"
+                            >Previous consultations</Button
+                        >
+                    </div>
+                    <p
+                        v-if="!pastVisits.length"
+                        class="mt-2 text-[13px] text-muted-foreground"
+                    >
+                        No earlier consultations recorded.
+                    </p>
+                    <ul v-else class="mt-2 divide-y">
+                        <li
+                            v-for="visit in pastVisits"
+                            :key="visit.viewUrl"
+                            class="flex items-baseline gap-3 py-2 text-[13px]"
+                        >
+                            <span
+                                class="shrink-0 text-muted-foreground tabular-nums"
+                                >{{
+                                    formatDate(
+                                        visit.startedAt,
+                                        clinical.branch.timezone,
+                                    )
+                                }}</span
+                            >
+                            <span class="min-w-0 break-words">
+                                <span class="block font-medium">{{
+                                    visit.primaryDiagnosis ??
+                                    visit.visitReason ??
+                                    'No reason recorded'
+                                }}</span>
+                                <span class="block text-muted-foreground">{{
+                                    visit.attendingClinician
+                                }}</span>
+                                <span
+                                    v-if="visit.bloodPressure"
+                                    class="block whitespace-nowrap text-muted-foreground tabular-nums"
+                                    >BP {{ visit.bloodPressure.systolic }}/{{
+                                        visit.bloodPressure.diastolic
+                                    }}</span
+                                >
+                            </span>
+                        </li>
+                    </ul>
+                    <div
+                        v-if="bpTrend.length > 1"
+                        class="mt-2 border-t pt-2 text-[13px]"
+                        data-testid="consultation-bp-trend"
+                    >
+                        <p class="text-muted-foreground">
+                            BP trend, newest first
+                        </p>
+                        <ul class="mt-1 space-y-0.5 tabular-nums">
+                            <li
+                                v-for="visit in bpTrend"
+                                :key="visit.viewUrl"
+                                class="whitespace-nowrap"
+                            >
+                                {{ visit.bloodPressure?.systolic }}/{{
+                                    visit.bloodPressure?.diastolic
+                                }}
+                                <span class="text-muted-foreground"
+                                    >({{
+                                        formatDate(
+                                            visit.startedAt,
+                                            clinical.branch.timezone,
+                                        )
+                                    }})</span
+                                >
+                            </li>
+                        </ul>
+                    </div>
+                </section>
                 <div
                     data-testid="consultation-history-pane"
                     class="min-h-0 rounded-[14px] border bg-card p-4 shadow-card lg:h-[calc(100dvh-12rem)] lg:[&>div]:h-full"
@@ -2103,8 +2196,8 @@ const changeHoldState = (action: 'hold' | 'resume') => {
 .consultation-workspace :deep(button:not(:focus-visible)) {
     box-shadow: none;
 }
+/* Demo Consultation: Withdraw on a medicine or service row card is now a word, so it keeps its own width. */
 .consultation-workspace :deep(button[aria-label^='Move ']),
-.consultation-workspace :deep(button[aria-label^='Withdraw ']),
 .consultation-workspace :deep(button[aria-label='Remove diagnosis']) {
     width: 28px;
     padding-inline: 4px;
