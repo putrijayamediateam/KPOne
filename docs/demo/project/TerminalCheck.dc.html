@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terminal check</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button[aria-controls="xp-panel"]{cursor:pointer}
+button[aria-controls="xp-panel"]:focus-visible{outline:2px solid #007aff !important;outline-offset:3px !important}
+@media (prefers-reduced-motion: reduce){#xp-panel,[data-xp-chev]{transition:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="TerminalCheck.dc.html" active="bill" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="CA Supervisor" user-ini="AR" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <div style="font-size: 13px; color: #6e6e73">Billing</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Terminal reconciliation</div>
+      <span style="margin-left: auto; font-size: 12.5px; color: #86868b">Director, Finance Manager, CA and CA Supervisor · manual close, no terminal link</span>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <nav class="kp-left" aria-label="Business days" style="flex: 0 0 240px; min-width: 0; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 11px; font-weight: 600; color: #86868b; letter-spacing: 0.05em; padding: 0 8px 6px">BUSINESS DAY · CHERAS</span>
+        <sc-for list="{{days}}" as="d" hint-placeholder-count="12">
+          <button type="button" onClick="{{d.pick}}" aria-pressed="{{d.pressed}}" style="{{d.row}}"><span style="flex: 1; text-align: left"><span style="display: block">{{d.label}}</span></span><span style="{{d.chip}}">{{d.state}}</span></button>
+        </sc-for>
+        <span style="font-size: 11.5px; color: #86868b; padding: 8px 8px 0"><span style="display: inline-block; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #f5f3ff; color: #6d28d9; box-shadow: inset 0 0 0 1px #ddd6fe; white-space: nowrap">Proposal: needs owner approval</span> Day list with status. Today KPOne loads one day at a time.</span>
+      </nav>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <sc-for list="{{strip}}" as="s" hint-placeholder-count="4"><sc-if value="{{s.nx}}" hint-placeholder-val="{{ false }}"><div style="{{s.style}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-if><sc-if value="{{s.x}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{s.exp}}" aria-controls="xp-panel" onClick="{{s.open}}" style="{{s.bstyle}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span><span data-xp-chev aria-hidden="true" style="{{s.chev}}">⌄</span></button></sc-if></sc-for>
+        </div>
+        <section id="xp-panel" aria-label="{{xpTitle}}" aria-hidden="{{xpHidden}}" style="{{xpPanel}}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xpTitle}}</h2>
+              <span style="font-size: 12.5px; color: #86868b">{{xpNote}}</span>
+              <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xpFilters}}" as="f" hint-placeholder-count="3"><button type="button" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}} <span style="opacity: 0.7">{{f.n}}</span></button></sc-for></span>
+            </div>
+            <div role="table" aria-label="{{xpTitle}}" style="display: flex; flex-direction: column; overflow: auto; max-height: 340px; padding: 4px; margin: -4px">
+              <div role="row" style="{{xpGrid}}"><sc-for list="{{xpHead}}" as="h" hint-placeholder-count="4"><span role="columnheader" style="{{h.cs}}">{{h.t}}</span></sc-for></div>
+              <sc-for list="{{xpRows}}" as="r" hint-placeholder-count="5"><div role="row" style="{{xpRow}}"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="4"><span role="cell" style="{{c.cs}}"><span style="{{c.st}}">{{c.t}}</span></span></sc-for></div></sc-for>
+            </div>
+            <p style="margin: 0; font-size: 12px; color: #86868b">{{xpFoot}}</p>
+          </div>
+        </section>
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 8px; flex-wrap: wrap">
+            <h1 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{dayTitle}}</h1>
+            <span style="font-size: 12.5px; color: #86868b">KPOne receipts against the terminal's own report, per payment method</span>
+          </div>
+          <div aria-hidden="true" style="display: flex; gap: 12px; padding: 0 10px 6px; font-size: 11.5px; font-weight: 600; color: #86868b; letter-spacing: 0.03em; border-bottom: 1px solid #f2f2f5"><span style="flex: 1">METHOD</span><span style="width: 130px; text-align: right">KPONE RECEIPTS</span><span style="width: 130px; text-align: right">TERMINAL</span><span style="width: 110px; text-align: right">DIFFERENCE</span><span style="width: 120px; text-align: right">STATUS</span></div>
+          <sc-for list="{{methods}}" as="m" hint-placeholder-count="5">
+            <button type="button" onClick="{{m.pick}}" aria-pressed="{{m.pressed}}" style="{{m.row}}">
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{m.name}}</span><span style="font-size: 12px; color: #86868b">{{m.kind}}</span></span>
+              <span style="width: 130px; text-align: right; font-variant-numeric: tabular-nums"><span style="display: block">{{m.pos}}</span><span style="font-size: 12px; color: #86868b">{{m.posN}}</span></span>
+              <span style="width: 130px; text-align: right; font-variant-numeric: tabular-nums"><span style="display: block">{{m.term}}</span><span style="font-size: 12px; color: #86868b">{{m.termN}}</span></span>
+              <span style="{{m.diffStyle}}">{{m.diff}}</span>
+              <span style="width: 120px; display: flex; justify-content: flex-end"><span style="{{m.chip}}">{{m.state}}</span></span>
+            </button>
+          </sc-for>
+          <div style="margin: 12px 6px 0; padding: 10px 12px; border-radius: 14px; background: #f8f8fa; font-size: 12.5px; color: #3a3a3c"><b style="font-weight: 600">Outside this manual close:</b> cash (see Daily cash closing), Panel and pay later. This page compares only. It never creates, changes or refunds a payment and does not confirm the bank settlement.</div>
+        </section>
+      </main>
+
+      <aside class="kp-right" aria-labelledby="h-rec" style="flex: 0 0 360px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <div><span style="display: block; font-size: 12px; color: #6e6e73">Record terminal close · {{dayShort}}</span><h2 id="h-rec" style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{cur.name}}</h2></div>
+          <span style="font-size: 12.5px; color: #6e6e73">Copy the figures from the terminal's closing slip.</span>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px">
+            <sc-for list="{{fields}}" as="f" hint-placeholder-count="6">
+              <label style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{f.k}}</span><span style="display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 14px; background: #f5f5f7; font-variant-numeric: tabular-nums">{{f.v}}</span></label>
+            </sc-for>
+          </div>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">Terminal batch reference <span style="color: #86868b; font-weight: 400">· optional</span></span><span style="display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 14px; background: #f5f5f7; font-variant-numeric: tabular-nums">{{cur.batch}}</span></label>
+          <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-radius: 14px; background: {{cur.diffBg}}; color: {{cur.diffFg}}"><span>Difference against KPOne</span><b style="font-weight: 600; font-variant-numeric: tabular-nums">{{cur.diff}}</b></div>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">Difference explanation <span style="color: #86868b; font-weight: 400">· {{cur.need}}</span></span><span style="display: flex; align-items: flex-start; min-height: 72px; padding: 12px 14px; box-sizing: border-box; border-radius: 14px; background: #f5f5f7; color: {{cur.reasonColor}}; box-shadow: {{cur.reasonRing}}">{{cur.reason}}</span></label>
+          <span style="font-size: 12px; color: #86868b">Saving again adds a new revision. Earlier revisions are kept and shown in the history.</span>
+          <sc-for list="{{revs}}" as="r" hint-placeholder-count="2">
+            <div style="display: flex; justify-content: space-between; gap: 10px; min-height: 40px; align-items: center; border-top: 1px solid #f2f2f5; font-size: 12.5px"><span>{{r.k}}</span><span style="color: #86868b">{{r.v}}</span></div>
+          </sc-for>
+        </section>
+        <button type="button" style="margin-top: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; min-height: 48px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer" onClick="{{recordClose}}">Record terminal close</button>
+      </aside>
+    </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{formOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 85; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="dialog" aria-modal="true" aria-label="{{formTitle}}" style="width: 480px; max-width: 100%; max-height: calc(100vh - 48px); overflow: auto; background: #ffffff; border-radius: 14px; padding: 22px; box-sizing: border-box; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 12px"><div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{formTitle}}</h2><sc-if value="{{formProposal}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #f5f3ff; color: #6d28d9; box-shadow: inset 0 0 0 1px #ddd6fe">Proposal: needs owner approval</span></sc-if></div><sc-for list="{{formFields}}" as="ff" hint-placeholder-count="3"><label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{ff.k}}</span><span style="min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px #e6e6ea">{{ff.v}}</span></label></sc-for><span style="font-size: 12px; color: #86868b">{{formNote}}</span><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{formNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Cancel</button><button type="button" onClick="{{formYes}}" style="border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{formLabel}}</button></div></div></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpForm(title, fields, label, fn, note, proposal) { this.setState({ kpForm: { title, fields, label, fn, note: note || 'Demo form: values are fictional and prefilled.', proposal: !!proposal } }); }
+  kpFormUi() {
+    const fm = (this.state || {}).kpForm;
+    return {
+      formOn: !!fm, formTitle: fm ? fm.title : '', formLabel: fm ? fm.label : '', formNote: fm ? fm.note : '', formProposal: !!(fm && fm.proposal),
+      formFields: fm ? fm.fields.map(([k, v]) => ({ k, v })) : [],
+      formNo: () => this.setState({ kpForm: null }),
+      formYes: () => { const f = fm && fm.fn; this.setState({ kpForm: null }); if (f) f(); }
+    };
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    const xpKit = (self, defs) => {
+      const s = self.state || {};
+      const open = s.xp && defs[s.xp] ? s.xp : null;
+      const d = open ? defs[open] : { title: '', note: '', head: [], cols: '1fr', rows: [] };
+      const f = s.xpf || 'all';
+      const tones = { ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', mute: 'background:#f5f5f7;color:#6e6e73;' };
+      const chip = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + (tones[t] || tones.mute);
+      const txt = c => Array.isArray(c) ? c[0] : c;
+      const fc = d.filterCol == null ? null : d.filterCol;
+      const al = i => (d.align && d.align[i] === 'r') ? 'text-align:right;justify-self:end;' : '';
+      const grid = 'display:grid;grid-template-columns:' + d.cols + ';gap:10px;align-items:center;';
+      const rows = d.rows.filter(r => f === 'all' || fc === null || txt(r[fc]) === f).map(r => ({
+        cells: r.map((c, i) => ({ t: txt(c), cs: 'min-width:0;' + al(i), st: Array.isArray(c) ? chip(c[1]) : (i === 0 ? 'display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' : 'display:block;color:#3a3a3c;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') }))
+      }));
+      const fpill = on => 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;min-height:32px;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+      const opts = fc === null ? [] : [...new Set(d.rows.map(r => txt(r[fc])))];
+      const filters = fc === null ? [] : [['all', 'All', d.rows.length]].concat(opts.map(o => [o, o, d.rows.filter(r => txt(r[fc]) === o).length])).map(([k, label, n]) => ({ label, n: String(n), pressed: String(f === k), pick: () => self.setState({ xp: open, xpf: k }), style: fpill(f === k) }));
+      const tile = key => {
+        const on = open === key;
+        return {
+          open: () => self.setState({ xp: on ? null : key, xpf: 'all' }),
+          exp: on ? 'true' : 'false',
+          chev: 'margin-left:auto;display:inline-block;font-size:14px;line-height:1;color:#86868b;transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (on ? '180deg' : '0deg') + ');',
+          ring: on ? 'box-shadow:0 0 0 2px #1d1d1f;' : '',
+          hint: on ? 'Hide' : 'Show'
+        };
+      };
+      const strip = (items, map) => items.map((it, i) => { const k = map[i]; if (!k) return Object.assign({}, it, { x: false, nx: true }); const t = tile(k); return Object.assign({}, it, { x: true, nx: false, exp: t.exp, open: t.open, chev: t.chev, bstyle: (it.style || '') + 'border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;' + t.ring }); });
+      const isOpen = !!open;
+      return {
+        tile, strip,
+        holes: {
+          xpTitle: d.title, xpNote: d.note || '', xpFoot: d.foot || '', xpHead: d.head.map((t, i) => ({ t, cs: al(i) })), xpRows: rows, xpFilters: filters,
+          xpGrid: grid + 'padding:0 10px 8px;font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em;',
+          xpRow: grid + 'min-height:44px;padding:0 10px;border-top:1px solid #f2f2f5;font-size:13px;',
+          xpHidden: isOpen ? 'false' : 'true',
+          xpPanel: 'flex:none;grid-column:1 / -1;box-sizing:border-box;width:100%;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;max-height:' + (isOpen ? '460px' : '0px') + ';opacity:' + (isOpen ? '1' : '0') + ';transform:translateY(' + (isOpen ? '0' : '-8px') + ');margin-top:' + (isOpen ? '0' : (d.gap || defs._gap || '-14px')) + ';visibility:' + (isOpen ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,transform 420ms cubic-bezier(.22,.8,.24,1),margin-top 420ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (isOpen ? '0s' : '420ms') + ';',
+          xpClose: () => self.setState({ xp: null })
+        }
+      };
+    };
+    const XP = xpKit(this, {
+ batch: { title: 'Terminal approved sales by batch', note: 'Mon, 17 Nov · as typed from the settlement slips', cols: '140px minmax(0,1.6fr) 80px 120px auto', head: ['BATCH','METHODS','SALES','RM','STATUS'], align: ['l','l','r','r','l'],
+  rows: [['B-20261117-01','Card terminal, Debit card (MyDebit)','20','1,604.90',['Matches','ok']],['B-20261117-02','DuitNow QR','8','470.00',['RM 42.00 short','bad']],['G-1117','GrabPay','2','58.00',['Matches','ok']],['—','Touch ’n Go eWallet','—','—',['Not entered','mute']]],
+  foot: 'KPOne records the figures you type; it does not connect to the terminal.' } });
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const ic = (bg, fg) => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:' + bg + ';color:' + fg + ';';
+    const TONE = { amber: ['#fff4dc', '#8a5a00'], red: ['#f5f5f7', '#d70015'], green: ['#e9f8ee', '#1d7a3a'], grey: ['#f5f5f7', '#6e6e73'], blue: ['#e8f0fe', '#1a4fa8'], violet: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;white-space:nowrap;font-size:12px;font-weight:600;border-radius:980px;padding:3px 9px;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const selRow = on => 'display:flex;align-items:center;gap:12px;padding:7px 10px;min-height:44px;border:0;width:100%;box-sizing:border-box;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:12px;' + (on ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : 'background:transparent;');
+    const navRow = on => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;border:0;border-radius:12px;font:inherit;cursor:pointer;width:100%;box-sizing:border-box;' + (on ? 'background:#f5f5f7;font-weight:600;color:#1d1d1f;' : 'background:transparent;color:#3a3a3c;');
+    const stripItem = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const seg = on => 'flex:1;border:0;border-radius:980px;min-height:38px;padding:0 12px;font:inherit;font-weight:500;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,0.12),0 0 0 1px rgba(0,0,0,0.06);' : 'background:transparent;color:#6e6e73;');
+    const sw = on => ({ on: on ? 'true' : 'false', track: 'flex:none;width:46px;height:28px;border-radius:980px;padding:2px;box-sizing:border-box;display:flex;' + (on ? 'background:#34c759;justify-content:flex-end;' : 'background:#e3e3e8;justify-content:flex-start;'), knob: 'width:24px;height:24px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.2);' });
+    const fmt = n => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const day = st.day ?? 1;
+    const m = st.m ?? 1;
+    const DAYS = [['Tue, 18 Nov', 'Open today', 'grey'], ['Mon, 17 Nov', 'Difference', 'red'], ['Sun, 16 Nov', 'Matches', 'green'], ['Sat, 15 Nov', 'Explained', 'amber'], ['Fri, 14 Nov', 'Matches', 'green'], ['Thu, 13 Nov', 'Matches', 'green'], ['Wed, 12 Nov', 'Not recorded', 'red'], ['Tue, 11 Nov', 'Matches', 'green'], ['Mon, 10 Nov', 'Explained', 'amber'], ['Sun, 9 Nov', 'Matches', 'green'], ['Sat, 8 Nov', 'Matches', 'green'], ['Fri, 7 Nov', 'Matches', 'green']];
+    const days = DAYS.map(([label, state, t], i) => ({ label, state, chip: chip(t), pressed: String(i === day), pick: () => this.setState({ day: i, m: 1 }), row: navRow(i === day) }));
+    // name, kind, posted count, posted RM, terminal count, terminal RM (null = not entered), batch, reason
+    const M = [
+      ['Card terminal (Visa / Mastercard)', 'Non-cash · terminal 1', 14, 1286.4, 14, 1286.4, 'B-20261117-01', ''],
+      ['DuitNow QR', 'Non-cash · terminal 1', 9, 512.0, 8, 470.0, 'B-20261117-02', ''],
+      ['Debit card (MyDebit)', 'Non-cash · terminal 1', 6, 318.5, 6, 318.5, 'B-20261117-01', ''],
+      ['Touch ’n Go eWallet', 'Non-cash · terminal 2', 4, 96.0, null, null, '', ''],
+      ['GrabPay', 'Non-cash · terminal 2', 2, 58.0, 2, 58.0, 'G-1117', '']
+    ];
+    const diffOf = r => r[5] === null ? null : Math.round((r[5] - r[3]) * 100) / 100;
+    const methods = M.map((r, i) => {
+      const d = diffOf(r);
+      const state = d === null ? 'Not entered' : d === 0 && r[4] === r[2] ? 'Matches' : 'Needs reason';
+      return {
+        name: r[0], kind: r[1], pos: 'RM ' + fmt(r[3]), posN: r[2] + ' receipts', term: r[5] === null ? '—' : 'RM ' + fmt(r[5]), termN: r[4] === null ? 'not entered' : r[4] + ' approved',
+        diff: d === null ? '—' : d === 0 ? 'RM 0.00' : (d > 0 ? '+' : '−') + 'RM ' + fmt(Math.abs(d)),
+        diffStyle: 'width:110px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600;' + (d ? 'color:#007aff;' : 'color:#6e6e73;'),
+        state, chip: chip(state === 'Matches' ? 'green' : state === 'Not entered' ? 'grey' : 'red'),
+        pressed: String(i === m), pick: () => this.setState({ m: i }), row: selRow(i === m)
+      };
+    });
+    const r = M[m];
+    const d = diffOf(r);
+    const posted = M.reduce((a, x) => a + x[3], 0);
+    const term = M.reduce((a, x) => a + (x[5] || 0), 0);
+    const needs = methods.filter(x => x.state !== 'Matches').length;
+    return { ...this.kpUi(), ...this.kpFormUi(),
+      ...XP.holes,
+      accent, days, methods,
+      dayTitle: DAYS[day][0] + ' 2026',
+      dayShort: DAYS[day][0],
+      strip: XP.strip([stripItem(String(needs), 'methods need attention', true), stripItem('RM ' + fmt(posted), 'KPOne non-cash receipts'), stripItem('RM ' + fmt(term), 'terminal approved sales'), stripItem('1', 'day not recorded')], { 2: 'batch' }),
+      cur: {
+        name: r[0], batch: r[6] || 'e.g. B-20261117-01',
+        diff: d === null ? 'Enter the figures' : d === 0 ? 'Matches' : (d > 0 ? '+' : '−') + 'RM ' + fmt(Math.abs(d)) + ' · ' + (r[4] - r[2]) + ' count',
+        diffBg: d ? '#f5f5f7' : '#f5f5f7', diffFg: d ? '#a3134a' : '#3a3a3c',
+        need: d ? 'needed because the figures differ' : 'only needed when the figures differ',
+        reason: d ? 'Type why the terminal and KPOne differ' : 'Not needed',
+        reasonColor: '#86868b', reasonRing: d ? 'inset 0 0 0 2px #007aff' : 'none'
+      },
+      fields: [
+        { k: 'Approved sales (count)', v: r[4] === null ? '0' : String(r[4]) }, { k: 'Approved sales (RM)', v: r[5] === null ? '0.00' : fmt(r[5]) },
+        { k: 'Refunds (count)', v: '0' }, { k: 'Refunds (RM)', v: '0.00' },
+        { k: 'Voids (count)', v: m === 1 ? '1' : '0' }, { k: 'Voids (RM)', v: m === 1 ? '42.00' : '0.00' }
+      ],
+      recordClose: () => { const n = (st.saved || {})[day] || 0; this.setState({ saved: Object.assign({}, st.saved, { [day]: n + 1 }) }); this.kpToast('terminal close recorded for ' + DAYS[day][0] + ' (new revision kept)', 'CashClosing.dc.html', 'Cash closing'); },
+      revs: (r[5] === null ? [] : [{ k: 'Revision 1 · recorded', v: 'Aina R. · 17 Nov, 10:42 PM' }]).concat(Array.from({ length: (st.saved || {})[day] || 0 }, (x, i) => ({ k: 'Revision ' + ((r[5] === null ? 1 : 2) + i) + ' · recorded', v: 'Mei Lin · 20 Nov, 10:05 PM' })))
+    };
+
+  }
+}
+</script>
+</body>
+</html>

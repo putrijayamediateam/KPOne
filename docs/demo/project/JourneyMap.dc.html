@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patient journey</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #0a56d1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</helmet>
+<div style="min-height: 1080px; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; padding: 40px 48px; box-sizing: border-box">
+  <div style="display: flex; flex-direction: column; gap: 28px">
+    <div><h1 style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Patient journey</h1>
+      <p style="margin: 6px 0 0; color: #6e6e73">One page per role, tabs inside. Click a step to open its page. Fictional data.</p></div>
+    <div style="overflow-x: auto">
+      <div style="display: grid; grid-template-columns: 110px repeat(8, minmax(140px, 1fr)); gap: 10px; min-width: 1240px">
+        <span></span>
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="8"><span style="font-size: 12px; font-weight: 600; color: #6e6e73">{{s.n}} · {{s.name}}</span></sc-for>
+        <sc-for list="{{lanes}}" as="l" hint-placeholder-count="3">
+          <span style="display: flex; align-items: center; font-weight: 600; font-size: 15px; min-height: 110px">{{l.name}}</span>
+          <sc-for list="{{l.cells}}" as="c" hint-placeholder-count="8">
+            <a href="{{c.href}}" style="{{c.style}}"><span style="font-weight: 600">{{c.title}}</span><span style="font-size: 12.5px; color: #6e6e73">{{c.text}}</span><span style="{{c.linkS}}">{{c.page}} →</span></a>
+          </sc-for>
+        </sc-for>
+      </div>
+    </div>
+    <div style="display: flex; gap: 24px; flex-wrap: wrap; font-size: 13px; color: #6e6e73">
+      <span>Pages: Registration · Triage and treatment room · My patients · Dispensary · Billing</span>
+      <span>MA role approved 23 Nov; its screens are still to be built (MA-1a is role and permissions only).</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007AFF';
+    const S = [["1", "Arrive", "CA", "Register at the counter or review the QR check-in", "Registration.dc.html", "Registration"], ["2", "Triage", "CA or MA", "Vitals and a zone. Red alerts every doctor", "Triage.dc.html", "Triage and treatment room"], ["3", "Wait", "CA", "Waiting list, or \"not ready to call\"", "Registration.dc.html", "Registration · Today"], ["4", "See the doctor", "Doctor", "Call in, consult, diagnose, plan, letters", "MyQueue.dc.html", "My patients"], ["5", "Treatment room", "MA (or CA Supervisor)", "Procedure or sample, done or not, then back to the doctor", "Triage.dc.html", "Triage and treatment room"], ["6", "Dispensary", "CA, Doctor checks if on", "Prepare, check allergies, labels, hand over", "Pharmacy.dc.html", "Dispensary"], ["7", "Pay", "CA", "Self-pay, Panel or pay later, receipt, visit complete", "Billing.dc.html", "Billing"], ["8", "Close the day", "CA Supervisor", "Count cash; someone else approves", "Billing.dc.html", "Billing · Cash closing"]];
+    const L = ["CA", "MA", "Doctor"];
+    const owns = (lane, who) => who.indexOf(lane) !== -1 || (lane === 'CA' && who.indexOf('CA Supervisor') !== -1);
+    const on = 'display:flex;flex-direction:column;gap:6px;min-height:110px;box-sizing:border-box;padding:14px;border-radius:14px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);';
+    const off = 'display:block;min-height:110px;border-radius:14px;border:1px dashed rgba(0,0,0,0.08);pointer-events:none;';
+    return {
+      accent,
+      steps: S.map(s => ({ n: s[0], name: s[1] })),
+      lanes: L.map(lane => ({ name: lane, cells: S.map(s => {
+        const yes = owns(lane, s[2]) && !(lane === 'CA' && s[2] === 'MA (or CA Supervisor)' );
+        return yes ? { href: s[4], style: on, title: s[1], text: s[3], page: s[5], linkS: 'margin-top:auto;font-size:12.5px;font-weight:600;color:' + accent + ';' }
+                   : { href: '#', style: off, title: '', text: '', page: '', linkS: 'display:none;' };
+      }) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

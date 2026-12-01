@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Supplier invoices</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:340px !important}
+  .kp-work.kp-3>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-hide-narrow{display:none !important}
+}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="SupplierInvoices.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Mei Lin" user-role="Finance Manager" user-ini="ML" duty="08:20" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; flex-wrap: wrap; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <a href="Stock.dc.html" style="font-size: 13px; color: #6e6e73; min-height: 32px; display: inline-flex; align-items: center">Inventory</a><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Supplier invoices</div>
+      <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #1d7a3a; background: #e9f8ee; border: 1px solid #c9ecd5; border-radius: 980px; padding: 3px 10px">Built · real page on main</span>
+
+      <button type="button" data-primary="1" onClick="{{primaryClick}}" style="margin-left: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 40px; font: inherit; font-weight: 600; cursor: pointer">{{primaryLabel}}</button>
+    </header>
+
+    <div style="padding: 12px 20px 0"><p style="margin: 0; padding: 10px 14px; border-radius: 12px; background: #ffffff; box-shadow: 0 0 0 1px rgba(0,0,0,0.05); font-size: 13px; color: #3a3a3c">Record the supplier's invoice against its purchase order. KPOne compares each line with what was ordered, what was received and what it cost (three-way match). Any difference waits for a Finance Manager or Director who did not record it. <strong>KPOne pays nothing:</strong> a matched or accepted invoice is ready to pay outside KPOne.</p></div>
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 12px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 290px; min-width: 0; min-height: 0; overflow: auto; {{cardS}} padding: 16px 12px; display: flex; flex-direction: column; gap: 4px">
+        <h1 style="margin: 0 8px 6px; font-size: 17px; font-weight: 600">Supplier invoices</h1>
+        <div role="tablist" aria-label="Invoice status" style="display: flex; gap: 6px; flex-wrap: wrap; padding: 0 6px 8px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.sel}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+        <sc-for list="{{list}}" as="r" hint-placeholder-count="4"><button type="button" onClick="{{r.select}}" aria-pressed="{{r.sel}}" style="{{r.row}}"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{r.num}}</span><span style="font-size: 12px; color: #86868b">{{r.sub}}</span></span><span style="{{r.stS}}">{{r.st}}</span></button></sc-for>
+        <sc-if value="{{emptyList}}" hint-placeholder-val="{{ false }}"><p style="margin: 6px 8px; color: #86868b">No invoices here.</p></sc-if>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; {{cardS}} padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+        <sc-if value="{{isRecord}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Record an invoice</h2><button type="button" onClick="{{closeRecord}}" style="margin-left: auto; {{b2}}">Cancel</button></div>
+          <span style="margin: 0 6px 4px; font-size: 12.5px; font-weight: 600">Purchase order (required)</span>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin: 0 6px 10px"><sc-for list="{{orders}}" as="o" hint-placeholder-count="2"><button type="button" aria-pressed="{{o.sel}}" onClick="{{o.go}}" style="{{o.style}}">{{o.label}}</button></sc-for></div>
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 0 6px 10px">
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Invoice number (required)<input type="text" value="SF-INV-55120" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Invoice date (required)<input type="text" value="19/11/2026" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Invoice total, RM (optional)<input type="text" value="642.00" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          </div>
+          <span style="margin: 0 6px 6px; font-size: 12px; color: #86868b">Each line as on the invoice. Use 0 for a line that is not on it. Amounts you enter are visible to a Director or Finance Manager only.</span>
+          <sc-for list="{{recLines}}" as="rl" hint-placeholder-count="3"><div style="display: grid; grid-template-columns: minmax(200px,2fr) 150px 140px; gap: 10px; align-items: center; padding: 6px 10px; min-height: 52px; border-bottom: 1px solid #f5f5f7"><span><span style="display: block; font-weight: 500">{{rl.item}}</span><span style="font-size: 12px; color: #86868b">{{rl.rec}}</span></span><label style="font-size: 11.5px; color: #6e6e73">Invoiced quantity<input type="text" value="{{rl.q}}" style="display: block; width: 100%; box-sizing: border-box; min-height: 40px; border: 0; border-radius: 12px; padding: 0 10px; background: #f5f5f7"></label><label style="font-size: 11.5px; color: #6e6e73">Line total, RM<input type="text" value="{{rl.rm}}" style="display: block; width: 100%; box-sizing: border-box; min-height: 40px; border: 0; border-radius: 12px; padding: 0 10px; background: #f5f5f7"></label></div></sc-for>
+          <span style="margin: 10px 6px 0; font-size: 12.5px; color: #6e6e73">Press <strong>Record invoice</strong> at the top to save. Recording never changes stock.</span>
+        </sc-if>
+        <sc-if value="{{isDetail}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 2px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Invoice {{dNum}}</h2><span style="{{dStS}}">{{dSt}}</span></div>
+          <span style="margin: 0 6px 8px; font-size: 12.5px; color: #86868b">{{dSupplier}} · invoice date {{dDate}} · Order <a href="PurchaseOrders.dc.html" style="text-decoration: underline">{{dPo}}</a> · delivery <a href="Receiving.dc.html" style="text-decoration: underline">{{dGrn}}</a> · total {{dTotal}}</span>
+          <div style="display: grid; grid-template-columns: minmax(180px,1.6fr) 70px 70px 70px 96px 96px minmax(140px,1fr); gap: 10px; padding: 0 10px 6px; font-size: 11px; font-weight: 600; color: #86868b; letter-spacing: 0.04em"><span>LINE</span><span style="text-align: right">ORDERED</span><span style="text-align: right">RECEIVED</span><span style="text-align: right">INVOICED</span><span style="text-align: right">INVOICED RM</span><span style="text-align: right">EXPECTED RM</span><span>RESULT</span></div>
+          <sc-for list="{{dLines}}" as="l" hint-placeholder-count="4"><div style="display: grid; grid-template-columns: minmax(180px,1.6fr) 70px 70px 70px 96px 96px minmax(140px,1fr); gap: 10px; align-items: center; padding: 6px 10px; min-height: 52px; border-bottom: 1px solid #f5f5f7; font-variant-numeric: tabular-nums"><span><span style="display: block; font-weight: 500">{{l.item}}</span><span style="font-size: 12px; color: #86868b">{{l.basis}}</span></span><span style="text-align: right">{{l.o}}</span><span style="text-align: right">{{l.r}}</span><span style="text-align: right">{{l.i}}</span><span style="text-align: right">{{l.irm}}</span><span style="text-align: right; color: #6e6e73">{{l.erm}}</span><span style="{{l.resS}}">{{l.res}}</span></div></sc-for>
+          <p style="margin: 10px 10px 0; font-size: 12.5px; color: #6e6e73">{{dRecorded}}</p>
+          <sc-if value="{{dDecided}}" hint-placeholder-val="{{ false }}"><p style="margin: 4px 10px 0; font-size: 12.5px; color: #6e6e73">{{dDecidedText}}</p></sc-if>
+        </sc-if>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">Decide this invoice</h2>
+          <sc-if value="{{canDecide}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12.5px; color: #4a4a52">A difference is waiting. Accept it (ready to pay outside KPOne) or send the invoice back to the supplier. Stock does not change either way.</span><div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{accept}}" style="{{b2}}">Accept</button><button type="button" onClick="{{reject}}" style="{{b2}} color: #b3123f">Reject</button></div></sc-if>
+          <sc-if value="{{ownBlock}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ownInfo}}" aria-disabled="true" style="{{b2off}}">Accept</button><span style="font-size: 12px; color: #8a5a00">You recorded this invoice, so a different Finance Manager or Director must decide it.</span></sc-if>
+          <sc-if value="{{noDecision}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12.5px; color: #6e6e73">{{noDecisionText}}</span></sc-if>
+        </section>
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Who does what</h2>
+          <span style="font-size: 12.5px; color: #4a4a52">Supplier invoices are recorded by a CA Supervisor or Finance Manager and approved by a Finance Manager or Director. Invoice amounts are shown only to a Director or Finance Manager.</span>
+          <a href="SupplierPriceList.dc.html" style="{{b2}}">Supplier price list</a>
+          <a href="PurchaseOrders.dc.html" style="{{b2}}">Purchase orders</a>
+        </section>
+      </aside>
+    </div>
+
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 12px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span><sc-if value="{{toastNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="flex: none; color: #ffc7da; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">Next: {{toastLabel}} →</a></sc-if></div></sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.34); display: flex; align-items: center; justify-content: center; padding: 16px">
+    <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" style="width: 440px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 12px">
+      <h2 id="kp-cf-title" style="margin: 0; font-size: 17px; font-weight: 600">{{cfTitle}}</h2>
+      <p style="margin: 0; color: #4a4a52">{{cfBody}}</p>
+      <sc-if value="{{cfHasReasons}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Reason (required)</span><sc-for list="{{cfReasons}}" as="cr" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{cr.checked}}" onClick="{{cr.pick}}" style="{{cr.style}}"><span aria-hidden="true" style="{{cr.dot}}"></span>{{cr.label}}</button></sc-for><sc-if value="{{cfNeed}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #007aff">Pick a reason to continue.</span></sc-if></div></sc-if>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{cfCancel}}" style="{{b2}}">Cancel</button><button type="button" onClick="{{cfOk}}" style="{{cfOkStyle}}">{{cfOkLabel}}</button></div>
+    </div></div></sc-if>
+  <div style="display: none" aria-hidden="true"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);';
+    const TONE = { w: ['#fff4dc', '#8a5a00'], d: ['#f5f5f7', '#d70015'], ok: ['#e9f8ee', '#1d7a3a'], i: ['#e8f0fe', '#1a4fa8'], n: ['#f5f5f7', '#6e6e73'], q: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const b2 = 'border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:#f2f2f5;color:#1d1d1f;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;';
+    const b2off = b2 + 'opacity:0.45;cursor:not-allowed;';
+    const tab = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:38px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const rowS = sel => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;background:' + (sel ? '#f5f5f7;box-shadow:inset 3px 0 0 ' + accent + ',0 0 0 1px rgba(0,0,0,0.06);' : 'transparent;');
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const tickBtn = 'flex:none;border:0;background:transparent;padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    const toast = (msg, next, label) => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg: 'Done (demo): ' + msg, next: next || null, label: label || '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+      if (next) setTimeout(() => { try { const a = document.querySelector('a[data-auto-next="' + next + '"]'); if (a) a.click(); } catch (e) {} }, 1200);
+    };
+    const info = msg => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg, next: null, label: '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+    };
+    const confirmIt = o => this.setState({ cf: o, cfPick: null, cfTried: false });
+    const cf = S.cf || null;
+    const cfReasonList = cf && cf.reasons ? cf.reasons : [];
+    const COMMON = {
+      accent, b2,
+      toastOn: !!S.toast, toastMsg: S.toast ? S.toast.msg : '', toastNext: !!(S.toast && S.toast.next), toastHref: (S.toast && S.toast.next) || 'Stock.dc.html', toastLabel: (S.toast && S.toast.label) || '',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfOkLabel: cf ? cf.ok : '',
+      cfHasReasons: cfReasonList.length > 0, cfNeed: !!(S.cfTried && !S.cfPick),
+      cfReasons: cfReasonList.map(r => ({ label: r, checked: String(S.cfPick === r), pick: () => this.setState({ cfPick: r }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;' + (S.cfPick === r ? 'background:#f5f5f7;box-shadow:inset 0 0 0 1.5px #1d1d1f;font-weight:600;' : 'background:#fafafb;'), dot: 'flex:none;width:14px;height:14px;border-radius:50%;' + (S.cfPick === r ? 'background:#1d1d1f;box-shadow:inset 0 0 0 3px #ffffff,0 0 0 1.5px #1d1d1f;' : 'box-shadow:inset 0 0 0 1.5px #b4b4bc;') })),
+      cfCancel: () => this.setState({ cf: null, cfPick: null, cfTried: false }),
+      cfOk: () => { if (!cf) return; if (cfReasonList.length && !S.cfPick) { this.setState({ cfTried: true }); return; } const pick = S.cfPick; this.setState({ cf: null, cfPick: null, cfTried: false }); cf.run(pick); },
+      cfOkStyle: 'border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:980px;padding:0 18px;min-height:40px;color:#ffffff;background:' + (cf && cf.danger ? '#b3123f' : '#1d1d1f') + ';'
+    };
+
+    const tabK = S.tab || 'waiting';
+    const BASE = [
+      { id: 1, num: 'SF-INV-55087', sup: 'Sinar Farma Sdn Bhd (test)', date: '17/11/2026', po: 'PO-CHR-2026-0141', grn: 'GRN-2026-0311', total: 'RM 1,284.00', by: 'Siti', on: '18 Nov 2026', status: 'waiting', lines: [['Amoxicillin 250 mg capsule', 500, 500, 500, 'RM 410.00', 'RM 410.00', 'Matches', 'ok', 'Price list'], ['Paracetamol 500 mg tablet', 1000, 1000, 1000, 'RM 180.00', 'RM 150.00', 'Price differs', 'w', 'Price list'], ['Omeprazole 20 mg capsule', 300, 280, 300, 'RM 294.00', 'RM 274.40', 'Quantity differs', 'w', 'Order estimate'], ['Normal saline 500 ml', 80, 80, 80, 'RM 400.00', '—', 'No cost to compare', 'n', 'No price recorded']] },
+      { id: 2, num: 'MU-0091-26', sup: 'MedSupply Utama (test)', date: '18/11/2026', po: 'PO-CHR-2026-0144', grn: 'GRN-2026-0315', total: 'RM 512.40', by: 'Mei Lin (you)', on: '19 Nov 2026', status: 'waiting', own: true, lines: [['Salbutamol inhaler 100 mcg', 20, 20, 22, 'RM 352.00', 'RM 320.00', 'Quantity and price differ', 'd', 'Price list'], ['Cetirizine 10 mg tablet', 400, 400, 400, 'RM 160.40', 'RM 160.40', 'Matches', 'ok', 'Price list']] },
+      { id: 3, num: 'SF-INV-54990', sup: 'Sinar Farma Sdn Bhd (test)', date: '10/11/2026', po: 'PO-CHR-2026-0133', grn: 'GRN-2026-0298', total: 'RM 760.00', by: 'Siti', on: '11 Nov 2026', status: 'matched', lines: [['Metformin 500 mg tablet', 2000, 2000, 2000, 'RM 760.00', 'RM 760.00', 'Matches', 'ok', 'Price list']] },
+      { id: 4, num: 'KL-7781', sup: 'KL Medik Trading (test)', date: '4/11/2026', po: 'PO-CHR-2026-0127', grn: 'GRN-2026-0287', total: 'RM 238.50', by: 'Siti', on: '5 Nov 2026', status: 'accepted', decided: 'Accepted by Mei Lin on 6 Nov 2026 · Credit note expected', lines: [['Gauze swab 10 x 10', 50, 48, 50, 'RM 238.50', 'RM 228.96', 'Quantity differs', 'w', 'Price list']] },
+      { id: 5, num: 'KL-7702', sup: 'KL Medik Trading (test)', date: '28/10/2026', po: 'PO-CHR-2026-0119', grn: 'GRN-2026-0271', total: 'RM 96.00', by: 'Siti', on: '29 Oct 2026', status: 'rejected', decided: 'Rejected by Dr. Director on 30 Oct 2026 · Not our order', lines: [['Diclofenac gel 1%', 0, 0, 12, 'RM 96.00', '—', 'Quantity differs', 'w', 'Not on the order']] }
+    ];
+    const decided = S.decided || {};
+    const extra = S.extra || [];
+    const all = extra.concat(BASE).map(r => decided[r.id] ? Object.assign({}, r, decided[r.id]) : r);
+    const LBL = { waiting: 'Waiting for approval', matched: 'Matched', accepted: 'Accepted', rejected: 'Rejected' };
+    const TN = { waiting: 'w', matched: 'ok', accepted: 'i', rejected: 'd' };
+    const shown = all.filter(r => r.status === tabK);
+    const sel = all.find(r => r.id === S.sel && r.status === tabK) || shown[0] || null;
+    const mode = S.mode || 'detail';
+    const tabs = Object.keys(LBL).map(k => ({ label: LBL[k] + ' · ' + all.filter(r => r.status === k).length, sel: String(tabK === k), go: () => this.setState({ tab: k, sel: null, mode: 'detail' }), style: tab(tabK === k) }));
+    const list = shown.map(r => ({ num: r.num, sub: r.sup + ' · ' + r.total, st: LBL[r.status], stS: chip(TN[r.status]), sel: String(sel && r.id === sel.id && mode === 'detail'), row: rowS(sel && r.id === sel.id && mode === 'detail') + 'padding:8px 10px;', select: () => this.setState({ sel: r.id, mode: 'detail' }) }));
+    const POS = [['PO-CHR-2026-0147', 'Sinar Farma Sdn Bhd (test)', [['Ibuprofen 400 mg tablet', 'Received 600 of 600 tablet', '600', '222.00'], ['Loratadine 10 mg tablet', 'Received 400 of 400 tablet', '400', '180.00'], ['Chlorpheniramine 4 mg tablet', 'Received 1000 of 1000 tablet', '1000', '240.00']]], ['PO-CHR-2026-0149', 'MedSupply Utama (test)', [['Normal saline 500 ml', 'Received 60 of 80 bottle', '60', '300.00']]]];
+    const poI = S.po ?? 0;
+    const orders = POS.map((p, i) => ({ label: p[0] + ' · ' + p[1], sel: String(poI === i), go: () => this.setState({ po: i }), style: tab(poI === i) }));
+    const recLines = POS[poI][2].map(l => ({ item: l[0], rec: l[1], q: l[2], rm: l[3] }));
+    const primary = () => {
+      if (mode !== 'record') { this.setState({ mode: 'record' }); return; }
+      const p = POS[poI];
+      const id = 200 + extra.length;
+      const matched = poI === 0;
+      const rec = { id, num: poI === 0 ? 'SF-INV-55120' : 'MU-0102-26', sup: p[1], date: '19/11/2026', po: p[0], grn: 'GRN-2026-03' + (20 + id % 10), total: poI === 0 ? 'RM 642.00' : 'RM 300.00', by: 'Mei Lin (you)', on: '20 Nov 2026', own: true, status: matched ? 'matched' : 'waiting', lines: p[2].map(l => [l[0], Number(l[2]), Number(l[2]), Number(l[2]), 'RM ' + l[3], 'RM ' + l[3], 'Matches', 'ok', 'Price list']).map(l => poI === 1 ? [l[0], 80, 60, 60, l[4], l[5], 'Quantity differs', 'w', 'Price list'] : l) };
+      this.setState({ extra: [rec].concat(extra), mode: 'detail', tab: rec.status, sel: id });
+      toast(matched ? 'invoice ' + rec.num + ' recorded and matched. Ready to pay outside KPOne.' : 'invoice ' + rec.num + ' recorded. The difference waits for another Finance Manager or Director.');
+    };
+    const decide = kind => () => sel && confirmIt({
+      title: kind === 'accepted' ? 'Accept invoice ' + sel.num : 'Reject invoice ' + sel.num,
+      body: kind === 'accepted' ? 'The difference is accepted and the invoice is ready to pay outside KPOne. Stock does not change. This cannot be undone.' : 'The invoice goes back to the supplier. A corrected copy can be recorded under the same number. Stock does not change.',
+      ok: kind === 'accepted' ? 'Accept invoice' : 'Reject invoice', danger: kind === 'rejected',
+      reasons: kind === 'accepted' ? ['Price agreed with supplier', 'Credit note expected', 'Rounding', 'Other'] : ['Wrong quantity', 'Wrong price', 'Not our order', 'Other'],
+      run: pick => { this.setState({ decided: Object.assign({}, decided, { [sel.id]: { status: kind, decided: (kind === 'accepted' ? 'Accepted' : 'Rejected') + ' by Mei Lin on 20 Nov 2026 · ' + pick } }), tab: kind, sel: sel.id }); toast('invoice ' + sel.num + (kind === 'accepted' ? ' accepted. Ready to pay outside KPOne (KPOne pays nothing).' : ' rejected and sent back to the supplier.')); }
+    });
+    const waiting = !!(sel && sel.status === 'waiting');
+    return {
+      ...COMMON,
+      primaryLabel: mode === 'record' ? 'Record invoice' : 'Record an invoice', primaryClick: primary,
+      cardS: card, b2off, tabs, list, orders, recLines,
+      emptyList: !shown.length, isRecord: mode === 'record', isDetail: mode !== 'record' && !!sel,
+      closeRecord: () => this.setState({ mode: 'detail' }),
+      dNum: sel ? sel.num : '', dSt: sel ? LBL[sel.status] : '', dStS: chip(sel ? TN[sel.status] : 'n'), dSupplier: sel ? sel.sup : '', dDate: sel ? sel.date : '', dPo: sel ? sel.po : '', dGrn: sel ? sel.grn : '', dTotal: sel ? sel.total : '',
+      dLines: sel ? sel.lines.map(l => ({ item: l[0], o: String(l[1]), r: String(l[2]), i: String(l[3]), irm: l[4], erm: l[5], res: l[6], resS: chip(l[7]), basis: 'Expected from: ' + l[8] })) : [],
+      dRecorded: sel ? 'Recorded by ' + sel.by + ' on ' + sel.on + ' · ' + LBL[sel.status] : '', dDecided: !!(sel && sel.decided), dDecidedText: sel && sel.decided ? sel.decided : '',
+      canDecide: waiting && !sel.own && mode !== 'record', ownBlock: waiting && !!sel.own && mode !== 'record', noDecision: !waiting || mode === 'record',
+      noDecisionText: mode === 'record' ? 'Record the invoice first.' : sel && sel.status === 'matched' ? 'Every line matches: ready to pay outside KPOne. No decision needed.' : 'Already decided.',
+      accept: decide('accepted'), reject: decide('rejected'), ownInfo: () => info('You recorded this invoice, so a different Finance Manager or Director must decide it.')
+    };
+
+  }
+}
+</script>
+</body>
+</html>

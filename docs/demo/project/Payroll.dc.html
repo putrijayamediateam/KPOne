@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payroll</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button[aria-controls^="x-"]:focus-visible{outline:2px solid #007aff;outline-offset:3px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="Payroll.dc.html" active="hr" accent="{{accent}}" branch="All branches" user-name="Puan HR" user-role="HR Manager" user-ini="HR" duty="08:15" start-collapsed="{{true}}" hint-size="100px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <div style="font-size: 13px; color: #6e6e73">HR</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; color: #6e6e73">Payroll</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">November 2026 run</div>
+      <span style="display: inline-flex; margin-left: 8px; font-size: 12px; font-weight: 600; color: #1a4fa8; background: #e8f0fe; border-radius: 980px; padding: 4px 10px">Ready to review</span>
+      <span style="margin-left: auto; font-size: 12.5px; color: #8a5a00; background: #fff4dc; border-radius: 980px; padding: 5px 12px">To confirm with the clinic's accountant before real use. Synthetic data only.</span>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" aria-labelledby="h-steps" style="flex: 0 0 260px; min-width: 0; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; padding: 18px 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 4px">
+        <h2 id="h-steps" style="margin: 0 6px 8px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Run steps</h2>
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="5">
+          <div style="display: flex; gap: 12px; align-items: flex-start; padding: 8px 6px; min-height: 44px">
+            <span style="{{s.dot}}">{{s.mark}}</span>
+            <span style="flex: 1; min-width: 0"><span style="{{s.labelStyle}}">{{s.label}}</span><span style="display: block; font-size: 12px; color: #86868b">{{s.note}}</span></span>
+          </div>
+        </sc-for>
+        <div style="margin-top: auto; padding: 12px; border-radius: 12px; background: #f8f8fa; font-size: 12.5px; color: #6e6e73">The Director's and the HR Manager's own pay stay outside KPOne in this version. Locums are paid under Locum pay.</div>
+      </aside>
+
+      <main class="kp-mid" aria-labelledby="h-pay" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <sc-for list="{{strip}}" as="s" hint-placeholder-count="4"><sc-if value="{{s.x}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{s.exp}}" aria-controls="x-panel" onClick="{{s.toggle}}" style="{{s.bstyle}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span><span aria-hidden="true" style="{{s.chev}}">⌄</span></button></sc-if><sc-if value="{{s.nx}}" hint-placeholder-val="{{ false }}"><div style="{{s.tile}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-if></sc-for>
+        </div>
+        <section id="x-panel" aria-label="{{xTitle}}" aria-hidden="{{xHidden}}" style="{{xPanel}}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 14px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 4px">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xTitle}}</h2>
+              <span style="font-size: 12.5px; color: #86868b">{{xNote}}</span>
+              <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
+                <sc-for list="{{xFilters}}" as="xf" hint-placeholder-count="3"><button type="button" aria-pressed="{{xf.pressed}}" onClick="{{xf.pick}}" style="{{xf.style}}">{{xf.label}} <span style="opacity: 0.7">{{xf.n}}</span></button></sc-for>
+                <button type="button" onClick="{{xClose}}" style="border: 0; background: transparent; color: #6e6e73; font: inherit; font-size: 12.5px; font-weight: 600; min-height: 32px; padding: 0 8px; cursor: pointer">Hide</button>
+              </span>
+            </div>
+            <div role="table" aria-label="{{xTitle}}" style="max-height: 320px; overflow-y: auto; padding: 4px; display: flex; flex-direction: column">
+              <div role="row" style="{{xHeadStyle}}"><sc-for list="{{xHead}}" as="xh" hint-placeholder-count="4"><span role="columnheader" style="{{xh.style}}">{{xh.t}}</span></sc-for></div>
+              <sc-for list="{{xRows}}" as="xr" hint-placeholder-count="5">
+                <div role="row" style="{{xr.style}}"><sc-for list="{{xr.cells}}" as="xc" hint-placeholder-count="4"><span role="cell" style="{{xc.box}}"><span style="{{xc.style}}">{{xc.t}}</span></span></sc-for></div>
+              </sc-for>
+              <p style="{{xEmptyStyle}}">{{xEmpty}}</p>
+            </div>
+            <p style="{{xFootStyle}}">{{xFoot}}</p>
+          </div>
+        </section>
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; padding: 16px 16px 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04)">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 4px 10px">
+            <h2 id="h-pay" style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Staff pay</h2>
+            <span style="font-size: 12.5px; color: #86868b">RM · 12 staff · pay date 25 Nov</span>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 13px">
+            <thead><tr>
+              <sc-for list="{{cols}}" as="c" hint-placeholder-count="10"><th scope="col" style="{{c.style}}">{{c.label}}</th></sc-for>
+            </tr></thead>
+            <tbody>
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="12">
+                <tr style="{{r.tr}}">
+                  <th scope="row" style="text-align: left; font-weight: 500; padding: 0 8px; height: 44px; white-space: nowrap"><a href="Payslip.dc.html" style="display: block; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #d4d4da">{{r.name}}</a><span style="font-size: 11.5px; color: #86868b; font-weight: 400">{{r.role}}</span></th>
+                  <sc-for list="{{r.vals}}" as="v" hint-placeholder-count="9"><td style="{{v.style}}">{{v.t}}</td></sc-for>
+                </tr>
+              </sc-for>
+            </tbody>
+            <tfoot><tr style="border-top: 2px solid #1d1d1f">
+              <th scope="row" style="text-align: left; padding: 0 8px; height: 44px">Total</th>
+              <sc-for list="{{totals}}" as="v" hint-placeholder-count="9"><td style="{{v.style}}">{{v.t}}</td></sc-for>
+            </tr></tfoot>
+          </table>
+        </section>
+      </main>
+
+      <aside class="kp-right" aria-labelledby="h-tot" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column">
+          <h2 id="h-tot" style="margin: 0 0 6px; font-size: 17px; font-weight: 600">Employer pays</h2>
+          <sc-for list="{{employer}}" as="e" hint-placeholder-count="5">
+            <div style="display: flex; justify-content: space-between; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5; font-variant-numeric: tabular-nums"><span style="color: #6e6e73">{{e.k}}</span><span style="font-weight: 500">{{e.v}}</span></div>
+          </sc-for>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px"><span style="font-weight: 600">Total cost</span><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{totalCost}}</span></div>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0 0 4px; font-size: 15px; font-weight: 600">Checks</h2>
+          <sc-for list="{{checks}}" as="c" hint-placeholder-count="4">
+            <div style="display: flex; gap: 10px; align-items: flex-start; min-height: 32px"><span style="{{c.dot}}">{{c.mark}}</span><span style="font-size: 13px; color: #3a3a3c">{{c.t}}</span></div>
+          </sc-for>
+        </section>
+        <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+          <span style="font-size: 12px; color: #86868b; text-align: center">The Director approves. KPOne pays nothing and files nothing.</span>
+          <button type="button" onClick="{{sendApproval}}" style="border: 0; background: #007aff; color: #ffffff; border-radius: 980px; min-height: 52px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Send for approval</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+<div role="status" aria-live="polite" style="{{kToastS}}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span style="flex: 1; min-width: 0">{{kToastMsg}}</span><a href="{{kNextHref}}" style="{{kNextS}}">Next: {{kNextLabel}} →</a></div>
+<a id="{{kNavId}}" href="{{kNextHref}}" tabindex="-1" aria-hidden="true" style="display: none">Next page</a>
+<div style="{{kDlgWrapS}}"><div role="dialog" aria-modal="true" aria-label="{{kDlgTitle}}" style="width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{kDlgTitle}}</h2><p style="margin: 0; font-size: 13.5px; color: #6e6e73">{{kDlgText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{kDlgNo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #1d1d1f">Keep it</button><button type="button" onClick="{{kDlgYes}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #d70015">{{kDlgYesLabel}}</button></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    /* click kit: toast, next-page, confirm dialog */
+    const kS = this.state || {};
+    const kSet = o => this.setState(Object.assign({}, this.state || {}, o));
+    const kNav = 'kp-next-Payroll';
+    const kFire = (spec, extra) => {
+      const tick = ((this.state || {}).kTick || 0) + 1;
+      kSet(Object.assign({ kToast: (spec.raw ? '' : 'Done (demo): ') + spec.msg, kNext: spec.next || '', kNextL: spec.label || '', kTick: tick, kDlg: null }, spec.patch || {}, extra || {}));
+      if (typeof window !== 'undefined') {
+        setTimeout(() => { if (((this.state || {}).kTick || 0) === tick) kSet({ kToast: '' }); }, 4200);
+        if (spec.next) setTimeout(() => { const a = document.getElementById(kNav); if (a) a.click(); }, 1200);
+      }
+    };
+    const kDone = (msg, next, label, patch) => () => kFire({ msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch });
+    const kAsk = (title, text, yes, msg, next, label, patch) => () => kSet({ kDlg: { title, text, yes, spec: { msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch } } });
+    const kInfo = msg => () => kFire({ msg, raw: true });
+    const kDlg = kS.kDlg || null;
+    const KIT = {
+      kNavId: kNav,
+      kToastMsg: kS.kToast || '',
+      kNextHref: kS.kNext || '#',
+      kNextLabel: kS.kNextL || '',
+      kNextS: kS.kNext ? 'flex:none;font-weight:600;color:#1d1d1f;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;' : 'display:none;',
+      kToastS: 'position:fixed;z-index:60;left:50%;bottom:24px;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:12px;background:#ffffff;color:#1d1d1f;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.16),0 0 0 1px rgba(0,0,0,0.06);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (kS.kToast ? '0s' : '260ms') + ';opacity:' + (kS.kToast ? '1' : '0') + ';visibility:' + (kS.kToast ? 'visible' : 'hidden') + ';transform:translate(-50%,' + (kS.kToast ? '0' : '8px') + ');',
+      kDlgWrapS: kDlg ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      kDlgTitle: kDlg ? kDlg.title : '',
+      kDlgText: kDlg ? kDlg.text : '',
+      kDlgYesLabel: kDlg ? kDlg.yes : '',
+      kDlgNo: () => kSet({ kDlg: null }),
+      kDlgYes: () => { const d = (this.state || {}).kDlg; if (d) kFire(d.spec); }
+    };
+    const XD = {
+      'overtime': { t: 'Overtime in this run', n: 'Only overtime HR approved in November · 4 staff', c: ['Staff', 'Approved time', 'Day type', '>Amount (RM)', 'Source'], w: 'minmax(150px,1.4fr) 120px minmax(110px,1fr) 110px 170px',
+        r: [['Siti · CA supervisor', '7 h 30 min', 'Normal day', '180.00', ['Approved request', 'ok']], ['Hafiz · Clinic assistant', '4 h 00 min', 'Rest day', '96.00', ['Approved request', 'ok']], ['Kamal · Clinic assistant', '2 h 40 min', 'Normal day', '64.00', ['Approved request', 'ok']], ['Ravi · Clinic assistant', '2 h 00 min', 'Normal day', '48.00', ['Approved request', 'ok']]],
+        foot: 'Multipliers come from the overtime settings version on each approval. To confirm with the clinic\'s accountant before real use.' }
+    };
+    const accent = this.props.accent ?? '#007aff';
+    const stripItem = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const step = (label, note, state) => ({
+      label, note, mark: state === 'done' ? '✓' : state === 'now' ? '•' : '',
+      dot: 'flex:none;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;' + (state === 'done' ? 'background:#34c759;color:#ffffff;' : state === 'now' ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;'),
+      labelStyle: 'display:block;' + (state === 'now' ? 'font-weight:600;' : state === 'done' ? 'color:#3a3a3c;' : 'color:#86868b;')
+    });
+    const fmt = n => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const num = (t, bold) => ({ t, style: 'text-align:right;padding:0 8px;white-space:nowrap;' + (bold ? 'font-weight:600;' : 'color:#3a3a3c;') });
+    const staff = [
+      ['Dr. Farah N.', 'Resident doctor', 9500, 400, 0],
+      ['Dr. Amir', 'Resident doctor', 9200, 400, 0],
+      ['Siti', 'CA supervisor', 3600, 250, 180],
+      ['Aina R.', 'Clinic assistant', 2400, 150, 96],
+      ['Nadia', 'Clinic assistant', 2350, 150, 0],
+      ['Kamal', 'Clinic assistant', 2300, 150, 64],
+      ['Aisha', 'Clinic assistant', 2250, 150, 0],
+      ['Ravi', 'Clinic assistant', 2250, 150, 48],
+      ['Lina', 'Clinic assistant', 2200, 150, 0],
+      ['Mei Lin', 'Finance manager', 3800, 200, 0],
+      ['Priya', 'Panel officer', 3100, 200, 0],
+      ['Mira', 'Marketing', 3000, 150, 0]
+    ];
+    const tot = [0, 0, 0, 0, 0, 0, 0, 0];
+    const rows = staff.map(([name, role, basic, allow, ot], i) => {
+      const gross = basic + allow + ot;
+      const epf = Math.round(gross * 0.11);
+      const socso = Math.min(Math.round(gross * 0.005 * 100) / 100, 29.75);
+      const eis = Math.min(Math.round(gross * 0.002 * 100) / 100, 11.9);
+      const mtd = gross > 5000 ? Math.round((gross - 5000) * 0.08) : 0;
+      const net = gross - epf - socso - eis - mtd;
+      [basic, allow, ot, epf, socso, eis, mtd, net].forEach((v, j) => { tot[j] += v; });
+      return { name, role, tr: 'border-bottom:1px solid #f2f2f5;' + (i === 3 ? 'background:#f8f8fa;' : ''), vals: [num(fmt(basic)), num(fmt(allow)), num(ot ? fmt(ot) : '—'), num(fmt(epf)), num(fmt(socso)), num(fmt(eis)), num(mtd ? fmt(mtd) : '—'), num(fmt(net), true)] };
+    });
+    const head = (label, left) => ({ label, style: 'font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.03em;padding:0 8px 8px;white-space:nowrap;text-align:' + (left ? 'left' : 'right') + ';border-bottom:1px solid #e6e6ea;' });
+    const gross = tot[0] + tot[1] + tot[2];
+    const eEpf = Math.round(gross * 0.13);
+    const eSocso = Math.round(staff.length * 104.15 * 100) / 100;
+    const eEis = Math.round(staff.length * 11.9 * 100) / 100;
+    const eHrd = Math.round(gross * 0.01 * 100) / 100;
+    const ck = (t, ok) => ({ t, mark: ok ? '✓' : '!', dot: 'flex:none;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;' + (ok ? 'background:#e9f8ee;color:#1d7a3a;' : 'background:#fff4dc;color:#8a5a00;') });
+    const __base = {
+      accent,
+      steps: [step('Pay profiles confirmed', '12 of 12, checked by someone else', 'done'), step('Statutory tables checked', 'EPF, SOCSO, EIS, HRD · Nov version', 'done'), step('Run calculated', '18 Nov, 10:40 AM', 'done'), step('Review', 'You are here', 'now'), step('Director approves', 'Not the person who ran it', 'todo')],
+      strip: [stripItem('RM ' + fmt(tot[7]), 'net pay', true), stripItem('12', 'staff'), stripItem('RM ' + fmt(tot[2]), 'overtime'), stripItem('0', 'warnings')],
+      cols: [head('Staff', true), head('Basic'), head('Allowances'), head('Overtime'), head('EPF'), head('SOCSO'), head('EIS'), head('MTD'), head('Net')],
+      rows,
+      totals: tot.map((v, j) => num(fmt(v), j === 7)),
+      employer: [{ k: 'Gross pay', v: 'RM ' + fmt(gross) }, { k: 'EPF (employer)', v: 'RM ' + fmt(eEpf) }, { k: 'SOCSO (employer)', v: 'RM ' + fmt(eSocso) }, { k: 'EIS (employer)', v: 'RM ' + fmt(eEis) }, { k: 'HRD levy', v: 'RM ' + fmt(eHrd) }],
+      totalCost: 'RM ' + fmt(gross + eEpf + eSocso + eEis + eHrd),
+      checks: [ck('Every profile confirmed by a second person', true), ck('Overtime matches approved requests', true), ck('No one paid twice this month', true), ck('Aina R.: allowance changed since October', false)]
+    };
+    const __x = this.xWire(__base, XD);
+    return {
+      ...KIT,
+      accent: __x.accent,
+      sendApproval: kDone('sent the November run (12 staff) to the Director for approval. Nothing is paid or filed by KPOne; to confirm with the clinic\'s accountant before real use.', 'Approvals.dc.html', 'Approvals'),
+      steps: __x.steps,
+      strip: __x.strip,
+      cols: __x.cols,
+      rows: __x.rows,
+      totals: __x.totals,
+      employer: __x.employer,
+      totalCost: __x.totalCost,
+      checks: __x.checks,
+      xTitle: __x.xTitle,
+      xNote: __x.xNote,
+      xFoot: __x.xFoot,
+      xFootStyle: __x.xFootStyle,
+      xHidden: __x.xHidden,
+      xClose: __x.xClose,
+      xHeadStyle: __x.xHeadStyle,
+      xHead: __x.xHead,
+      xRows: __x.xRows,
+      xEmpty: __x.xEmpty,
+      xEmptyStyle: __x.xEmptyStyle,
+      xFilters: __x.xFilters,
+      xPanel: __x.xPanel
+    };
+  }
+  xWire(b, XD) {
+    const st = this.state || {};
+    const shown = Array.isArray(b.strip) ? b.strip.map(s => s.k) : [];
+    const open = st.xOpen && XD[st.xOpen] && (XD[st.xOpen].m || shown.indexOf(st.xOpen) >= 0) ? st.xOpen : null;
+    const flt = st.xFilter || 'all';
+    const TONE = { ok: ['#e9f8ee', '#1d7a3a'], warn: ['#fff4dc', '#8a5a00'], bad: ['#f5f5f7', '#d70015'], info: ['#e8f0fe', '#1a4fa0'], mute: ['#f5f5f7', '#5a5a62'], strong: ['#ffe2b8', '#7a4300'] };
+    const chipS = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const toggle = k => () => this.setState(Object.assign({}, this.state || {}, { xOpen: open === k ? null : k, xFilter: 'all' }));
+    const chev = on => 'flex:none;margin-left:auto;align-self:center;font-size:15px;line-height:1;opacity:0.75;transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (on ? '180deg' : '0deg') + ');';
+    const ease = 'cubic-bezier(.22,.8,.24,1)';
+    const slide = (on, max, gap) => 'overflow:hidden;max-height:' + (on ? max : '0px') + ';opacity:' + (on ? '1' : '0') + ';transform:translateY(' + (on ? '0' : '-8px') + ');margin-top:' + (on ? '0' : '-' + gap + 'px') + ';visibility:' + (on ? 'visible' : 'hidden') + ';transition:max-height 420ms ' + ease + ',opacity 260ms ease,transform 420ms ' + ease + ',margin-top 420ms ' + ease + ',visibility 0s linear ' + (on ? '0s' : '420ms') + ';';
+    if (Array.isArray(b.strip)) {
+      b.strip = b.strip.map(s => {
+        const k = XD[s.k] && !XD[s.k].m ? s.k : null;
+        const on = !!k && open === k;
+        const base = s.style || XD.__tile || '';
+        const hot = /gradient/.test(base);
+        return Object.assign({}, s, { x: !!k, nx: !k, exp: String(on), toggle: k ? toggle(k) : () => {}, chev: chev(on), tile: base, bstyle: base + 'border:0;font:inherit;text-align:left;cursor:pointer;' + (hot ? '' : 'color:#1d1d1f;') + (on ? 'box-shadow:0 0 0 2px #1d1d1f;' : '') });
+      });
+    }
+    const d = open && !XD[open].m ? XD[open] : null;
+    const toneOf = r => { const c = r.find(x => Array.isArray(x)); return c ? (c[2] || c[1]) : ''; };
+    const all = d ? d.r : [];
+    const rowsIn = d && d.f && flt !== 'all' ? all.filter(r => toneOf(r) === flt) : all;
+    const cols = d ? d.c : [];
+    const grid = d ? d.w : '1fr';
+    const right = cols.map(c => c.charAt(0) === '>');
+    const rowStyle = 'display:grid;grid-template-columns:' + grid + ';gap:12px;align-items:center;min-height:44px;padding:0 10px;border-top:1px solid #f2f2f5;';
+    const fpill = on => 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;min-height:32px;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:#f5f5f7;color:#3a3a3c;');
+    const gap = XD.__gap || 14;
+    b.xTitle = d ? d.t : '';
+    b.xNote = d ? d.n : '';
+    b.xFoot = d && d.foot ? d.foot : '';
+    b.xFootStyle = d && d.foot ? 'margin:0;font-size:12px;color:#86868b;' : 'display:none;';
+    b.xHidden = d ? 'false' : 'true';
+    b.xClose = () => this.setState(Object.assign({}, this.state || {}, { xOpen: null, xFilter: 'all' }));
+    b.xHeadStyle = 'display:grid;grid-template-columns:' + grid + ';gap:12px;padding:0 10px 8px;font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em;';
+    b.xHead = cols.map((c, i) => ({ t: c.replace(/^>/, '').toUpperCase(), style: right[i] ? 'text-align:right;' : '' }));
+    b.xRows = rowsIn.map(r => ({ style: rowStyle, cells: r.map((x, i) => Array.isArray(x)
+      ? { t: x[0], box: 'min-width:0;', style: chipS(x[1]) }
+      : { t: x, box: 'min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;' + (i === 0 ? 'font-weight:500;color:#1d1d1f;' : 'color:#3a3a3c;') + (right[i] ? 'text-align:right;' : ''), style: '' }) }));
+    b.xEmpty = d && rowsIn.length === 0 ? 'Nothing here.' : '';
+    b.xEmptyStyle = d && rowsIn.length === 0 ? 'margin:0;padding:12px 10px;color:#6e6e73;' : 'display:none;';
+    b.xFilters = d && d.f ? [['all', 'All', all.length]].concat(d.f.map(([k, label]) => [k, label, all.filter(r => toneOf(r) === k).length])).map(([k, label, n]) => ({ label, n: String(n), pressed: String(flt === k), pick: () => this.setState(Object.assign({}, this.state || {}, { xOpen: open, xFilter: k })), style: fpill(flt === k) })) : [];
+    b.xPanel = 'flex:none;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' + slide(!!d, '460px', gap);
+    Object.keys(XD).filter(k => XD[k] && XD[k].m).forEach(k => {
+      const m = XD[k]; const on = open === k;
+      b[k + 'Exp'] = String(on);
+      b[k + 'Hidden'] = on ? 'false' : 'true';
+      b[k + 'Toggle'] = toggle(k);
+      b[k + 'Chev'] = chev(on).replace('margin-left:auto;', '');
+      b[k + 'Hint'] = on ? (m.hide || 'Hide list') : (m.show || 'See list');
+      b[k + 'Mini'] = 'display:flex;flex-direction:column;' + slide(on, '520px', m.gap || 10);
+      b[k + 'Items'] = m.r.map(([a, s, t, tone]) => ({ a, s, t, style: chipS(tone) }));
+    });
+    return b;
+  }
+}
+</script>
+</body>
+</html>

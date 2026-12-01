@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resident doctor home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.kphd-card{transition:transform .18s ease, box-shadow .18s ease}
+.kphd-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04)}
+.kphd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.kphd-s2{grid-column:span 2}
+.kphd-full{grid-column:1 / -1}
+.kphd-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width: 1100px){.kphd-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width: 900px){.kphd-grid{grid-template-columns:minmax(0,1fr)}.kphd-s2{grid-column:auto}}
+@media (max-width: 560px){.kphd-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@keyframes kphdIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes kphdFold{0%{opacity:1;max-height:120px}35%{opacity:0;transform:translateX(16px);max-height:120px}100%{opacity:0;transform:translateX(16px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-8px}}
+@keyframes kphdPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes kphdDraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes kphdPulseO{0%{box-shadow:0 0 0 0 rgba(255,159,10,0.45)}70%{box-shadow:0 0 0 8px rgba(255,159,10,0)}100%{box-shadow:0 0 0 0 rgba(255,159,10,0)}}
+@keyframes kphdPulseG{0%{box-shadow:0 0 0 0 rgba(52,199,89,0.4)}70%{box-shadow:0 0 0 8px rgba(52,199,89,0)}100%{box-shadow:0 0 0 0 rgba(52,199,89,0)}}
+@keyframes kphdPulseR{0%{box-shadow:0 0 0 0 rgba(255,59,48,0.45)}70%{box-shadow:0 0 0 8px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}
+@keyframes kphdToast{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.kphd-in{animation:kphdIn 560ms cubic-bezier(.22,.8,.24,1) backwards}
+.kphd-row{transition:transform 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.kphd-row:hover{transform:translateY(-1px);background:#ffffff !important;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kphd-tile{transition:transform 200ms ease,box-shadow 200ms ease}
+.kphd-tile:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kphd-tick{display:inline-flex;align-items:center;justify-content:center;animation:kphdPop 420ms cubic-bezier(.22,.8,.24,1) backwards}
+.kphd-tick path{stroke-dasharray:24;animation:kphdDraw 360ms ease-out 180ms backwards}
+.kphd-pill{transition:background-color 260ms ease,color 260ms ease,box-shadow 260ms ease,transform 160ms ease}
+.kphd-pill:active{transform:scale(0.97)}
+.kphd-chk{transition:background-color 220ms ease,box-shadow 220ms ease,transform 160ms ease}
+.kphd-chk:hover{transform:scale(1.06)}
+#kphd-root button:focus-visible,#kphd-root a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.kphd-in,.kphd-tick,.kphd-tick path,[style*="animation:"]{animation:none !important}.kphd-card,.kphd-card:hover,.kphd-row,.kphd-row:hover,.kphd-tile,.kphd-tile:hover,.kphd-pill,.kphd-chk,.kphd-chk:hover,[style*="transition"]{transition:none !important;transform:none !important}}
+</style>
+</helmet>
+<div id="kphd-root" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1d1d1f; font-size: 14px; line-height: 1.45; min-width: 0">
+<div class="kphd-grid">
+
+  <section class="kphd-card kphd-in kphd-s2" aria-labelledby="kphd-h" style="position: relative; overflow: hidden; border-radius: 14px; padding: 24px 26px 22px; background: linear-gradient(135deg, #ffffff 0%, #ffffff 45%, #eef5ff 100%); box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 14px; min-width: 0">
+    <div aria-hidden="true" style="position: absolute; right: -70px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(0,122,255,0.10), rgba(0,122,255,0) 70%)"></div>
+    <div style="position: relative; display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 260px; min-width: 0">
+        <h1 id="kphd-h" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em">{{greet}}</h1>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: kphdPulseG 2.4s ease-out infinite"></span>{{dateLine}}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+        <button type="button" class="kphd-pill" aria-describedby="kphd-clk-note" onClick="{{clk.press}}" aria-disabled="{{clk.disabled}}" style="{{clk.s}}"><span aria-hidden="true" style="{{clk.dotS}}"></span>{{clk.label}}</button>
+        <span id="kphd-clk-note" style="font-size: 11.5px; color: #6e6e73">{{clk.note}}</span>
+        <sc-if value="{{clk.canReset}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{clk.reset}}" style="border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: #f5f5f7; color: #3a3a3c">Mock-up: start the day again</button></sc-if>
+      </div>
+    </div>
+    <sc-if value="{{clk.confirming}}" hint-placeholder-val="{{ false }}">
+      <div role="alertdialog" aria-labelledby="kphd-cf" style="position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: #fff8e6; box-shadow: inset 0 0 0 1px rgba(138,90,0,0.18); animation: kphdIn 300ms cubic-bezier(.22,.8,.24,1)">
+        <span id="kphd-cf" style="flex: 1 1 220px; font-size: 13px; color: #5c3d00">{{clk.cfText}}</span>
+        <button type="button" onClick="{{clk.cancel}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 14px; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f">Cancel</button>
+        <button type="button" onClick="{{clk.confirm}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 16px; border-radius: 980px; background: #1d1d1f; color: #ffffff">Clock out</button>
+      </div>
+    </sc-if>
+    <div style="position: relative; display: flex; gap: 26px; flex-wrap: wrap">
+      <sc-for list="{{shiftFacts}}" as="f" hint-placeholder-count="4"><div style="min-width: 0"><div style="font-size: 12px; color: #6e6e73">{{f.k}}</div><div style="{{f.vS}}">{{f.v}}</div></div></sc-for>
+    </div>
+    <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+      <div role="progressbar" aria-label="{{shiftBarLabel}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{shiftPct}}" style="height: 8px; border-radius: 980px; background: rgba(0,0,0,0.06); overflow: hidden"><div style="{{shiftBarS}}"></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #6e6e73; font-variant-numeric: tabular-nums"><span>08:00</span><span>{{shiftMid}}</span><span>18:00</span></div>
+    </div>
+    <div style="position: relative; display: flex; gap: 8px; flex-wrap: wrap">
+      <a href="MyQueue.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #ffffff; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)">My queue →</a>
+      <a href="Consultation.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #ffffff; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)">Consultation →</a>
+      <a href="HR.dc.html" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #ffffff; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)">My attendance →</a>
+    </div>
+  </section>
+
+  <section class="kphd-card kphd-in" aria-labelledby="kphd-tg" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 80ms">
+    <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kphd-tg" style="margin: 0; font-size: 16px; font-weight: 600">{{tTitle}}</h2><span style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #f5f5f7; color: #3a3a3c"><svg aria-hidden="true" viewBox="0 0 24 24" width="11" height="11" style="fill: none; stroke: #6e6e73; stroke-width: 2.2"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Only you and your managers</span></div>
+    <div style="display: flex; align-items: center; gap: 16px">
+      <svg role="img" aria-label="{{tRingLabel}}" viewBox="0 0 120 120" style="flex: none; width: 120px; height: 120px">
+        <defs><linearGradient id="kphd-rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0062cc"/></linearGradient></defs>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#f0f0f3" stroke-width="12"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="url(#kphd-rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="{{tDash}}" transform="rotate(-90 60 60)"/>
+        <text x="60" y="60" text-anchor="middle" font-size="24" font-weight="700" fill="#1d1d1f" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">{{tPctShown}}%</text>
+        <text x="60" y="78" text-anchor="middle" font-size="11" fill="#6e6e73" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">of target</text>
+      </svg>
+      <div style="min-width: 0; display: flex; flex-direction: column; gap: 2px">
+        <span style="font-size: 12px; color: #6e6e73">My sales this month</span>
+        <span style="font-size: 26px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">{{tDone}}</span>
+        <span style="font-size: 12.5px; color: #6e6e73; font-variant-numeric: tabular-nums">of {{tGoal}} · net, after discounts</span>
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+      <sc-for list="{{tStats}}" as="s" hint-placeholder-count="2"><div style="background: #f7f7f9; border-radius: 12px; padding: 10px 12px; min-width: 0"><div style="font-size: 12px; color: #6e6e73">{{s.k}}</div><div style="font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums">{{s.v}}</div><div style="font-size: 11.5px; color: #6e6e73">{{s.sub}}</div></div></sc-for>
+    </div>
+    <p style="margin: 0; font-size: 12px; color: #6e6e73">{{tNote}}</p>
+  </section>
+
+  <section class="kphd-card kphd-in kphd-full" aria-labelledby="kphd-now" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 160ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kphd-now" style="margin: 0; font-size: 16px; font-weight: 600">My patients right now</h2>
+      <span style="font-size: 12.5px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: kphdPulseG 2.4s ease-out infinite"></span>Live · your own queue at Cheras, like My queue</span>
+      <a href="MyQueue.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Open my queue →</a>
+    </div>
+    <div class="kphd-tiles">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+        <a href="{{t.href}}" class="kphd-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </a>
+      </sc-for>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+        <h3 style="margin: 0; font-size: 13px; font-weight: 600; color: #3a3a3c">Waiting for me, longest first</h3>
+        <span style="font-size: 12px; color: #6e6e73">Amber from 30 minutes, red from 60 · triage zone shown</span>
+      </div>
+      <div style="display: flex; flex-direction: column">
+        <sc-for list="{{waitRows}}" as="w" hint-placeholder-count="3">
+          <div style="{{w.wrapS}}">
+            <div style="display: flex; align-items: center; gap: 12px; min-height: 46px; border-top: 1px solid #f2f2f5">
+              <span style="flex: none; width: 52px; font-weight: 600; font-variant-numeric: tabular-nums">{{w.no}}</span>
+              <span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{w.name}} <span style="color: #6e6e73; font-size: 12.5px">· {{w.reason}}</span></span>
+              <sc-if value="{{w.hasZone}}" hint-placeholder-val="{{ false }}"><span style="{{w.zoneS}}">{{w.zone}}</span></sc-if>
+              <span style="{{w.chipS}}">{{w.wait}}</span>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </section>
+
+  <section class="kphd-card kphd-in kphd-s2" aria-labelledby="kphd-nx" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 240ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kphd-nx" style="margin: 0; font-size: 16px; font-weight: 600">Needs me now</h2>
+      <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 980px; background: rgba(0,122,255,0.08); color: #0062cc; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">{{nxCount}}</span>
+      <span style="font-size: 12.5px; color: #6e6e73">Most urgent first · from your own queue</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{next}}" as="n" hint-placeholder-count="3">
+        <div class="kphd-row" style="{{n.rowS}}">
+          <span aria-hidden="true" style="{{n.tagS}}">{{n.tag}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+            <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.title}}</span><span style="{{n.chipS}}">{{n.chip}}</span></span>
+            <span style="font-size: 12.5px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.sub}}</span>
+          </span>
+          <a href="{{n.href}}" style="{{n.btnS}}">{{n.btn}}</a>
+          <button type="button" class="kphd-chk" aria-label="{{n.doneAria}}" title="Mark done" onClick="{{n.done}}" style="{{n.chkS}}"><sc-if value="{{n.isDone}}" hint-placeholder-val="{{ false }}"><span class="kphd-tick"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></sc-if><sc-if value="{{n.notDone}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#86868b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></button>
+        </div>
+      </sc-for>
+    </div>
+    <p style="{{nxEmptyS}}">All clear for now. New work shows here as it arrives in your queue.</p>
+    <span style="font-size: 11.5px; color: #86868b">The button opens My queue. In KPOne a row clears by itself once the work is saved there; the tick here is for the mock-up.</span>
+  </section>
+
+  <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+    <section class="kphd-card kphd-in" aria-labelledby="kphd-mo" style="background: #ffffff; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 300ms">
+      <h2 id="kphd-mo" style="margin: 0 0 4px; font-size: 16px; font-weight: 600">This week</h2>
+      <sc-for list="{{wkRows}}" as="m" hint-placeholder-count="3">
+        <sc-if value="{{m.isLink}}" hint-placeholder-val="{{ true }}"><a href="{{m.href}}" class="kphd-row" style="{{m.s}}">
+          <span aria-hidden="true" style="{{m.icS}}">{{m.ic}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.k}}</span><span style="font-size: 12px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.v}}</span></span>
+          <span aria-hidden="true" style="color: #86868b; font-size: 16px">›</span>
+        </a></sc-if>
+        <sc-if value="{{m.isText}}" hint-placeholder-val="{{ false }}"><div style="{{m.s}}">
+          <span aria-hidden="true" style="{{m.icS}}">{{m.ic}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.k}}</span><span style="font-size: 12px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.v}}</span></span>
+        </div></sc-if>
+      </sc-for>
+    </section>
+
+    <section class="kphd-card kphd-in" aria-labelledby="kphd-wk" style="background: #ffffff; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 340ms">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kphd-wk" style="margin: 0; font-size: 16px; font-weight: 600">My week</h2><span style="font-size: 12.5px; color: #6e6e73">{{wkHours}}</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Roster →</a></div>
+      <div role="list" aria-label="Approved shifts this week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+        <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+          <div role="listitem" aria-label="{{d.aria}}" title="{{d.aria}}" style="{{d.s}}">
+            <span style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; opacity: 0.8">{{d.dow}}</span>
+            <span style="font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.dn}}</span>
+            <span aria-hidden="true" style="{{d.barS}}"></span>
+            <span style="display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.85"><span>{{d.t1}}</span><span>{{d.t2}}</span></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #f2f2f5">
+        <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 13px; font-weight: 600">Leave balance</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Apply →</a></div>
+        <sc-for list="{{leave}}" as="l" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span style="color: #3a3a3c">{{l.k}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{l.v}}</span></div>
+            <div aria-hidden="true" style="height: 6px; border-radius: 980px; background: #ececf0; overflow: hidden"><div style="{{l.barS}}"></div></div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+
+    <section class="kphd-card kphd-in" aria-labelledby="kphd-me" style="background: #ffffff; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 380ms">
+      <div style="display: flex; align-items: baseline; gap: 8px"><h2 id="kphd-me" style="margin: 0 0 4px; font-size: 16px; font-weight: 600">For you</h2><span style="{{meBadgeS}}">{{meBadge}}</span></div>
+      <sc-for list="{{mine}}" as="m" hint-placeholder-count="3">
+        <a href="{{m.href}}" class="kphd-row" style="display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 6px 8px; margin: 0 -8px; border-radius: 12px; background: transparent">
+          <span aria-hidden="true" style="{{m.dotS}}"></span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{m.k}}</span><span style="{{m.vS}}">{{m.v}}</span></span>
+          <span aria-hidden="true" style="color: #86868b; font-size: 16px">›</span>
+        </a>
+      </sc-for>
+    </section>
+  </div>
+
+  <div class="kphd-full" style="display: flex; flex-direction: column; gap: 4px; padding: 0 4px">
+    <p style="margin: 0; font-size: 12.5px; color: #6e6e73">{{scopeNote}}</p>
+    <p style="margin: 0; font-size: 12.5px; color: #6e6e73">Each person sees only what their role allows. Doctors see their own target and sales only; managers see their branch, Finance and the Director see every branch. Fictional data.</p>
+  </div>
+
+</div>
+<div role="status" aria-live="polite" style="{{toastWrapS}}">
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><span class="kphd-tick" style="width: 20px; height: 20px; border-radius: 50%; background: #34c759"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>{{toastMsg}}</span><sc-if value="{{toastCanUndo}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toastUndo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(255,255,255,0.16); color: #ffffff">Undo</button></sc-if></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"replay":{"editor":null,"default":""},"$preview":{"width":1180,"height":1400}}'>
+class Component extends DCLogic {
+  renderVals() {
+    /* Resident doctor home (Dr. Farah N., Cheras, Consultation room 2). Synthetic snapshot: Monday 23 Nov 2026, 10:42.
+       Content is the doctor profile of the Me page (metrics, own target, "Needs me now", "This week") plus delivered
+       KPOne features only: own queue (queue.call.own, Q-1 waiting colours, Q-2 treatment steps, TRI-1 zones),
+       own room for the day (TV-1), MC (DOC-02b), referral letters (DOC-04), roster (HR-1), attendance button (HR-3a),
+       leave (HR-2a), SOPs (HR-5c), credentials (HR-5a). Scope: own patients, own target and own sales only (decision B13). */
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const NOW = '10:42';
+
+    /* ---------- one tween for count-ups and growing bars ---------- */
+    const WIN = typeof window !== 'undefined' ? window : null;
+    let reduce = false; try { reduce = !!(WIN && WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+    const rafFn = WIN && typeof WIN.requestAnimationFrame === 'function' ? WIN.requestAnimationFrame.bind(WIN) : null;
+    const replay = String(this.props.replay ?? '');
+    const canAnim = !!rafFn && !reduce && replay !== 'off';
+    const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const DUR = 1000;
+    if (this._rp !== replay) { this._rp = replay; this._t0 = now(); }
+    const prog = canAnim ? Math.min(1, Math.max(0, (now() - this._t0 - 150) / DUR)) : 1;
+    if (prog < 1 && canAnim && !this._raf) {
+      this._raf = true;
+      rafFn(() => { this._raf = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); });
+      if (!this._safe) { this._safe = true; setTimeout(() => { this._safe = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }, DUR + 300); }
+    }
+    const e = 1 - Math.pow(1 - prog, 3);
+    const cu = n => Math.round(n * e).toLocaleString('en-MY');
+
+    /* ---------- toast ---------- */
+    const toast = (msg, undo) => {
+      const seq = ((this.state || {}).toastSeq || 0) + 1;
+      set({ toast: { msg, undo: undo || null }, toastSeq: seq });
+      setTimeout(() => { if (((this.state || {}).toastSeq || 0) === seq) set({ toast: null }); }, 4200);
+    };
+    const T = st.toast || null;
+
+    /* ---------- greeting, shift and clock ---------- */
+    const clk = st.clk || 'in';
+    const inAt = st.inAt || '07:55';
+    const outAt = st.outAt || '';
+    const confirming = !!st.cfOut && clk === 'in';
+    const pillBase = 'display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 20px;border-radius:980px;';
+    const CLK = {
+      out: { label: 'Clock in', s: pillBase + 'background:' + accent + ';color:#ffffff;box-shadow:0 6px 16px rgba(0,122,255,0.28);', dot: '#ffffff', note: 'Records the server time for Cheras', pulse: false },
+      in: { label: 'Clock out', s: pillBase + 'background:#e9f8ee;color:#1d7a3a;box-shadow:inset 0 0 0 1px rgba(29,122,58,0.18);', dot: '#34c759', note: 'Clocked in at ' + inAt + ' · server time', pulse: true },
+      done: { label: 'Done for today', s: pillBase + 'cursor:default;background:#f5f5f7;color:#6e6e73;', dot: '#86868b', note: 'In ' + inAt + ' · out ' + outAt, pulse: false }
+    }[clk];
+    const press = () => {
+      if (clk === 'out') { set({ clk: 'in', inAt: NOW, cfOut: false }); toast('Clocked in at ' + NOW + ' (server time).'); }
+      else if (clk === 'in') { set({ cfOut: true }); }
+    };
+    const workedMin = clk === 'in' ? (10 * 60 + 42) - (parseInt(inAt, 10) * 60 + parseInt(inAt.slice(3), 10)) : 0;
+    const hm = m => Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+    const onTime = inAt <= '08:00';
+    const shiftPct = 27;
+    const facts = [
+      ['Shift today', '08:00 – 18:00'],
+      ['My room today', 'Consultation room 2'],
+      clk === 'out' ? ['Attendance', 'Not clocked in'] : clk === 'done' ? ['Attendance', 'In ' + inAt + ' · out ' + outAt] : ['Clocked in', inAt + (onTime ? ' · on time' : '')],
+      clk === 'in' ? ['So far today', hm(Math.max(0, workedMin))] : ['Shift ends', '18:00']
+    ];
+
+    /* ---------- my target (own only) ---------- */
+    const TG = { done: 18420, goal: 25000 };
+    const tPct = Math.min(100, Math.round(TG.done * 100 / TG.goal));
+    const RC = 2 * Math.PI * 50;
+
+    /* ---------- my patients right now (own queue only) ---------- */
+    const wtChip = m => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;font-variant-numeric:tabular-nums;' + (m >= 60 ? 'background:#f5f5f7;color:#c4001a;' : m >= 30 ? 'background:#fff4dc;color:#8a5a00;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const ZONE = { red: ['Red zone', 'background:#f5f5f7;color:#c4001a;animation:kphdPulseR 2.4s ease-out infinite;'], yellow: ['Yellow zone', 'background:#fff4dc;color:#8a5a00;'], green: ['Green zone', 'background:#e9f8ee;color:#1d7a3a;'] };
+    const WAIT = [
+      ['A-017', 'Lim Wei Jie', 'chest pain', 28, 'red'],
+      ['A-018', 'Nur Aisyah', 'fever and cough', 15, 'green'],
+      ['A-019', 'Wong Kar Mun', 'follow-up', 6, '']
+    ];
+    const longest = WAIT[0][3];
+    const PULSE = { '#ff9f0a': 'kphdPulseO', '#34c759': 'kphdPulseG', '#ff3b30': 'kphdPulseR' };
+    const dot = (c, pulse) => 'width:9px;height:9px;border-radius:50%;flex:none;background:' + c + ';' + (pulse && PULSE[c] ? 'animation:' + PULSE[c] + ' 2.4s ease-out infinite;' : 'box-shadow:0 0 0 4px ' + c + '22;');
+    const TILES = [
+      ['Waiting for me now', cu(WAIT.length), 'longest ' + longest + ' min', '#ff3b30', true, 'MyQueue.dc.html', 'warn'],
+      ['Patients seen today', cu(14), 'with you at Cheras', '#007aff', false, 'MyQueue.dc.html', ''],
+      ['Patients seen this month', cu(212), '14 today', '#5ac8fa', false, 'MyQueue.dc.html', ''],
+      ['Average per patient', 'RM ' + (86.9 * e).toFixed(2), 'clinic average RM 81.40', '#34c759', false, 'MyQueue.dc.html', '']
+    ];
+    const tiles = TILES.map((t, i) => ({
+      k: t[0], v: t[1], sub: t[2], href: t[5], aria: t[0] + ': ' + (i === 3 ? 'RM 86.90' : TILES[i][1]) + ', ' + t[2],
+      dotS: dot(t[3], t[4]),
+      subS: 'font-size:12px;font-variant-numeric:tabular-nums;' + (t[6] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: 'display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px;border-radius:14px;color:inherit;background:' + (t[6] === 'warn' ? '#fffaf0' : '#f7f7f9') + ';' + (t[6] === 'warn' ? 'box-shadow:inset 0 0 0 1px rgba(255,159,10,0.25);' : '') + 'animation:kphdIn 520ms cubic-bezier(.22,.8,.24,1) ' + (220 + i * 70) + 'ms backwards;'
+    }));
+    tiles[0].aria = 'Waiting for me now: ' + WAIT.length + ', longest ' + longest + ' min';
+    tiles[1].aria = 'Patients seen today: 14';
+    tiles[2].aria = 'Patients seen this month: 212, 14 today';
+    const waitRows = WAIT.map((w, i) => ({
+      no: w[0], name: w[1], reason: w[2], wait: 'Waiting ' + w[3] + ' min', chipS: wtChip(w[3]),
+      hasZone: !!w[4], zone: w[4] ? ZONE[w[4]][0] : '',
+      zoneS: 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + (w[4] ? ZONE[w[4]][1] : ''),
+      wrapS: 'animation:kphdIn 420ms cubic-bezier(.22,.8,.24,1) ' + (420 + i * 60) + 'ms backwards;'
+    }));
+
+    /* ---------- needs me now (profile list, same targets) ---------- */
+    const NX = [
+      ['red', 'TR', ['#f5f5f7', '#c4001a'], 'Red zone waiting', 'A-017 Lim Wei Jie · chest pain', 'Red zone', 'bad', 'Call in', 'MyQueue.dc.html'],
+      ['back', 'Rx', ['#e8f0fe', '#1a4fa0'], 'Back from treatment', 'A-012 Ahmad Ismail · nebuliser done', 'Ready to resume', 'ok', 'Resume', 'MyQueue.dc.html'],
+      ['med', 'Rx', ['#f4ecfb', '#7a3fa8'], 'Medicine to check', 'A-011 Tan Mei Ling · 2 medicines', '2 medicines', 'mute', 'Check', 'MyQueue.dc.html']
+    ];
+    const nd = st.nd || {};
+    const TONES = { ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#c4001a;', mute: 'background:#f5f5f7;color:#3a3a3c;' };
+    const left = NX.filter(n => !nd[n[0]]).length;
+    const markDone = (id, label) => {
+      const cur = (this.state || {}).nd || {};
+      if (cur[id]) return;
+      const nx = Object.assign({}, cur, { [id]: true });
+      set({ nd: nx });
+      toast('Done: ' + label, () => { const b = Object.assign({}, (this.state || {}).nd || {}); delete b[id]; set({ nd: b }); });
+    };
+    const next = NX.map((n, i) => {
+      const d = !!nd[n[0]];
+      return {
+        tag: n[1], title: n[3], sub: n[4], chip: n[5], btn: n[7], href: n[8], isDone: d, notDone: !d,
+        doneAria: 'Mark done: ' + n[3] + ', ' + n[4],
+        done: () => markDone(n[0], n[3] + ' · ' + n[4].split(' · ')[0]),
+        tagS: 'flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:' + n[2][0] + ';color:' + n[2][1] + ';',
+        chipS: 'flex:none;display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;' + (TONES[n[6]] || TONES.mute) + (n[6] === 'bad' && !d ? 'animation:kphdPulseR 2.4s ease-out infinite;' : ''),
+        btnS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:96px;min-height:36px;padding:0 14px;border-radius:980px;font-size:13px;font-weight:600;white-space:nowrap;background:' + accent + ';color:#ffffff;',
+        chkS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:0;padding:0;cursor:pointer;' + (d ? 'background:#34c759;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #d2d2d7;'),
+        rowS: 'display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#f7f7f9;overflow:hidden;' + (d ? 'animation:kphdFold 520ms cubic-bezier(.22,.8,.24,1) 900ms forwards;' : 'animation:kphdIn 520ms cubic-bezier(.22,.8,.24,1) ' + (300 + i * 70) + 'ms backwards;')
+      };
+    });
+
+    /* ---------- this week (profile list, same targets) ---------- */
+    const WR = [
+      ['Dx', ['#e8f0fe', '#1a4fa0'], 'Top diagnosis', 'Upper respiratory infection · 38 patients', ''],
+      ['MC', ['#e9f8ee', '#1d7a3a'], 'MCs issued', cu(21) + ' this month', 'MC.dc.html'],
+      ['Rf', ['#f4ecfb', '#7a3fa8'], 'Referrals', cu(4) + ' this month', 'ReferralLetter.dc.html']
+    ];
+    const wkRows = WR.map(w => ({
+      ic: w[0], k: w[2], v: w[3], href: w[4] || '#', isLink: !!w[4], isText: !w[4],
+      icS: 'flex:none;width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:11.5px;font-weight:700;background:' + w[1][0] + ';color:' + w[1][1] + ';',
+      s: 'display:flex;align-items:center;gap:10px;min-height:50px;padding:6px 8px;margin:0 -8px;border-radius:12px;background:transparent;'
+    }));
+
+    /* ---------- my week (approved roster), leave, for you ---------- */
+    const WK = [['MON', '23', '08:00–18:00', 10, true], ['TUE', '24', '08:00–18:00', 10, false], ['WED', '25', '14:00–22:00', 8, false], ['THU', '26', 'Rest day', 0, false], ['FRI', '27', '08:00–18:00', 10, false], ['SAT', '28', '08:00–14:00', 6, false], ['SUN', '29', 'Off', 0, false]];
+    const week = WK.map((d, i) => ({
+      dow: d[0], dn: d[1], t1: d[3] ? d[2].split('–')[0] : d[2], t2: d[3] ? d[2].split('–')[1] : ' ', aria: (d[4] ? 'Today, ' : '') + d[0] + ' ' + d[1] + ' Nov: ' + d[2],
+      s: 'display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;min-width:0;' + (d[4] ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : d[3] ? 'background:#f7f7f9;color:#1d1d1f;' : 'background:transparent;color:#86868b;') + 'animation:kphdIn 420ms cubic-bezier(.22,.8,.24,1) ' + (360 + i * 45) + 'ms backwards;',
+      barS: 'display:block;width:70%;height:4px;border-radius:980px;background:' + (d[3] ? (d[4] ? accent : '#c7d9f5') : 'transparent') + ';transform-origin:left center;transform:scaleX(' + (d[3] ? (0.2 + 0.8 * e).toFixed(3) : 1) + ');'
+    }));
+    const hours = WK.reduce((a, d) => a + d[3], 0);
+    const LV = [['Annual leave', 11, 16], ['Medical leave', 13, 14]];
+    const leave = LV.map(l => ({ k: l[0], v: l[1] + ' of ' + l[2] + ' days left', barS: 'height:100%;border-radius:980px;background:' + accent + ';width:' + (l[1] / l[2] * 100 * e).toFixed(1) + '%;' }));
+    const MINE = [
+      ['SOP to read again: Cold chain v3', 'New version · open it, then acknowledge', 'HR.dc.html', '#007aff', true],
+      ['Memo: Hari Raya opening hours', 'From HR · 21 Nov', 'HR.dc.html', '#007aff', true],
+      ['My clinician credentials', 'MMC number verified · read only', 'MyCredentials.dc.html', '#34c759', false]
+    ];
+    const mine = MINE.map(m => ({ k: m[0], v: m[1], href: m[2], dotS: 'flex:none;width:8px;height:8px;border-radius:50%;background:' + m[3] + ';' + (m[4] ? 'box-shadow:0 0 0 4px ' + m[3] + '1f;' : ''), vS: 'font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#6e6e73;' }));
+    const unread = MINE.filter(m => m[4]).length;
+
+    return {
+      greet: 'Good morning, Dr. Farah N.',
+      dateLine: 'Monday, 23 Nov 2026 · ' + NOW + ' · Resident doctor · Cheras · Consultation room 2',
+      clk: {
+        label: CLK.label, s: CLK.s, note: CLK.note, disabled: String(clk === 'done'),
+        dotS: 'width:8px;height:8px;border-radius:50%;background:' + CLK.dot + ';' + (CLK.pulse ? 'animation:kphdPulseG 2.4s ease-out infinite;' : ''),
+        press, confirming, cfText: 'Clock out at ' + NOW + '? Your shift ends at 18:00. KPOne keeps both presses; a correction goes to HR.',
+        cancel: () => set({ cfOut: false }),
+        canReset: clk === 'done', reset: () => set({ clk: 'out', inAt: '', outAt: '', cfOut: false }),
+        confirm: () => { set({ clk: 'done', outAt: NOW, cfOut: false }); toast('Clocked out at ' + NOW + '. Done for today.', () => set({ clk: 'in', outAt: '' })); }
+      },
+      shiftFacts: facts.map((f, i) => ({ k: f[0], v: f[1], vS: 'font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;' + (i === 2 && clk === 'in' && onTime ? 'color:#1d7a3a;' : '') })),
+      shiftPct: String(shiftPct), shiftMid: 'now ' + NOW + ' · ' + hm(18 * 60 - (10 * 60 + 42)) + ' left',
+      shiftBarLabel: 'Shift progress: ' + shiftPct + '% of 08:00 to 18:00',
+      shiftBarS: 'height:100%;border-radius:980px;background:linear-gradient(90deg,#5ac8fa,' + accent + ');width:' + (shiftPct * e).toFixed(1) + '%;',
+      tTitle: 'My target, November',
+      tRingLabel: 'My target: RM 18,420 of RM 25,000, ' + tPct + '%',
+      tDash: (RC * tPct / 100 * e).toFixed(1) + ' ' + RC.toFixed(1),
+      tPctShown: String(Math.round(tPct * e)),
+      tDone: 'RM ' + cu(TG.done), tGoal: 'RM ' + TG.goal.toLocaleString('en-MY'),
+      tStats: [{ k: 'Still to go', v: 'RM ' + cu(TG.goal - TG.done), sub: '8 working days left' }, { k: 'Needed per day', v: 'about RM ' + cu(820), sub: 'to reach the target' }],
+      tNote: 'Only you and your managers see your target. 8 working days left: about RM 820 a day to reach it.',
+      tiles, waitRows,
+      nxCount: String(left), next,
+      nxEmptyS: left === 0 ? 'margin:0;font-size:13px;color:#6e6e73;text-align:center;padding:18px 0;animation:kphdIn 500ms ease 1400ms backwards;' : 'display:none;',
+      wkRows,
+      wkHours: hours + ' h planned this week',
+      week, leave, mine,
+      meBadge: unread + ' to read', meBadgeS: unread ? 'display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:rgba(0,122,255,0.08);color:#0062cc;' : 'display:none;',
+      scopeNote: 'No branch money overview. You see your own target and sales only (decision B13).',
+      hasToast: !!T, toastMsg: T ? T.msg : '', toastCanUndo: !!(T && T.undo), toastUndo: () => { if (T && T.undo) { T.undo(); set({ toast: null }); } },
+      toastWrapS: T ? 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:980px;background:rgba(29,29,31,0.94);color:#ffffff;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,0.22);animation:kphdToast 320ms cubic-bezier(.22,.8,.24,1);max-width:calc(100vw - 32px);' : 'position:fixed;left:-9999px;'
+    };
+  }
+}
+</script>
+</body>
+</html>

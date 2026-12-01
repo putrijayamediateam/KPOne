@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Manage payments</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+@keyframes kp-toast{0%{opacity:0;transform:translate(-50%,10px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){[role="status"]{animation:none !important}}
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button[aria-controls="xp-panel"]{cursor:pointer}
+button[aria-controls="xp-panel"]:focus-visible{outline:2px solid #007aff !important;outline-offset:3px !important}
+@media (prefers-reduced-motion: reduce){#xp-panel,[data-xp-chev]{transition:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="ManagePayments.dc.html" active="bill" accent="{{accent}}" branch="Cheras" user-name="Hani F." user-role="Finance Manager" user-ini="HF" duty="09:00" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <div style="font-size: 13px; color: #6e6e73">Billing</div><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Manage payments · INV-CHR-2026-01488</div>
+      <a href="PatientBilling.dc.html" style="margin-left: auto; font-size: 13px; color: #3a3a3c; min-height: 32px; display: inline-flex; align-items: center">← Back to Billing</a>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" aria-labelledby="h-inv" style="flex: 0 0 280px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px 16px; display: flex; flex-direction: column; gap: 4px">
+          <span style="font-size: 12px; color: #6e6e73">A-011 · KP-000122 · IC ••••3390</span>
+          <h2 id="h-inv" style="margin: 0 0 6px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Mohd Faizal bin Hassan</h2>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px"><span style="font-size:12px;font-weight:600;border-radius:980px;padding:3px 9px;background:#e8f0fe;color:#1a4fa8">Self-pay</span><span style="font-size:12px;font-weight:600;border-radius:980px;padding:3px 9px;background:#fff4dc;color:#8a5a00">Visit not completed</span></div>
+          <span style="font-size: 12.5px; color: #6e6e73">KPV-00002560 · INV-CHR-2026-01488</span>
+          <sc-for list="{{sums}}" as="s" hint-placeholder-count="6">
+            <div style="{{s.style}}"><span>{{s.k}}</span><span style="font-variant-numeric: tabular-nums">{{s.v}}</span></div>
+          </sc-for>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px; display: flex; flex-direction: column; gap: 8px">
+          <h3 style="margin: 0; font-size: 14px; font-weight: 600">Rules on this page</h3>
+          <span style="font-size: 12.5px; color: #6e6e73">A receipt is reversed, never deleted or edited.</span>
+          <span style="font-size: 12.5px; color: #6e6e73">A refund is only for a reversed receipt, for the full reversed amount, before the visit is completed.</span>
+          <span style="font-size: 12.5px; color: #6e6e73">A Finance Manager or Director who did not record the refund approves it.</span>
+        </section>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <sc-for list="{{strip}}" as="s" hint-placeholder-count="4"><sc-if value="{{s.nx}}" hint-placeholder-val="{{ false }}"><div style="{{s.style}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-if><sc-if value="{{s.x}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{s.exp}}" aria-controls="xp-panel" onClick="{{s.open}}" style="{{s.bstyle}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span><span data-xp-chev aria-hidden="true" style="{{s.chev}}">⌄</span></button></sc-if></sc-for>
+        </div>
+        <section id="xp-panel" aria-label="{{xpTitle}}" aria-hidden="{{xpHidden}}" style="{{xpPanel}}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xpTitle}}</h2>
+              <span style="font-size: 12.5px; color: #86868b">{{xpNote}}</span>
+              <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xpFilters}}" as="f" hint-placeholder-count="3"><button type="button" aria-pressed="{{f.pressed}}" onClick="{{f.pick}}" style="{{f.style}}">{{f.label}} <span style="opacity: 0.7">{{f.n}}</span></button></sc-for></span>
+            </div>
+            <div role="table" aria-label="{{xpTitle}}" style="display: flex; flex-direction: column; overflow: auto; max-height: 340px; padding: 4px; margin: -4px">
+              <div role="row" style="{{xpGrid}}"><sc-for list="{{xpHead}}" as="h" hint-placeholder-count="4"><span role="columnheader" style="{{h.cs}}">{{h.t}}</span></sc-for></div>
+              <sc-for list="{{xpRows}}" as="r" hint-placeholder-count="5"><div role="row" style="{{xpRow}}"><sc-for list="{{r.cells}}" as="c" hint-placeholder-count="4"><span role="cell" style="{{c.cs}}"><span style="{{c.st}}">{{c.t}}</span></span></sc-for></div></sc-for>
+            </div>
+            <p style="margin: 0; font-size: 12px; color: #86868b">{{xpFoot}}</p>
+          </div>
+        </section>
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 8px; flex-wrap: wrap">
+            <h1 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Receipts · {{count}}</h1>
+            <span style="font-size: 12.5px; color: #86868b">newest first</span>
+            <button type="button" onClick="{{togAdd}}" aria-expanded="{{addOpenStr}}" style="margin-left: auto; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer">+ Add payment</button>
+          </div>
+          <sc-if value="{{addOpen}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin: 0 6px 10px; padding: 12px; border-radius: 12px; background: #f8f8fa">
+            <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; color: #6e6e73">Method</span><button type="button" onClick="{{cycleMethod}}" style="min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px #e6e6ea; font: inherit; color: #1d1d1f; cursor: pointer">{{methodLbl}} ⌄</button></div>
+            <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: #6e6e73">Amount received (RM)<input value="65.00" inputmode="decimal" style="min-height: 44px; width: 120px; padding: 0 12px; border: 0; border-radius: 12px; background: #ffffff; box-shadow: inset 0 0 0 1px #e6e6ea; font: inherit; color: #1d1d1f"></label>
+            <button type="button" onClick="{{recordPay}}" style="min-height: 44px; padding: 0 16px; border: 0; border-radius: 980px; background: #ffffff; color: #1d1d1f; font: inherit; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.14); cursor: pointer">Record payment</button>
+          </div>
+          </sc-if>
+          <sc-for list="{{receipts}}" as="r" hint-placeholder-count="6">
+            <button type="button" onClick="{{r.pick}}" aria-pressed="{{r.pressed}}" style="{{r.row}}">
+              <span style="{{r.ic}}">{{r.k}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{r.no}}</span><span style="font-size: 12px; color: #86868b">{{r.sub}}</span></span>
+              <span style="{{r.amtStyle}}">{{r.amt}}</span>
+              <span style="width: 170px; display: flex; justify-content: flex-end"><span style="{{r.chip}}">{{r.state}}</span></span>
+            </button>
+          </sc-for>
+          <div style="margin: 14px 6px 6px; font-size: 11.5px; font-weight: 600; color: #86868b; letter-spacing: 0.05em">ACTIVITY</div>
+          <sc-for list="{{log}}" as="l" hint-placeholder-count="5">
+            <div style="display: flex; gap: 12px; align-items: center; min-height: 40px; padding: 0 10px; font-size: 13px; border-bottom: 1px solid #f6f6f8"><span style="width: 74px; color: #86868b; font-variant-numeric: tabular-nums">{{l.t}}</span><span style="flex: 1">{{l.v}}</span><span style="color: #86868b; font-size: 12.5px">{{l.who}}</span></div>
+          </sc-for>
+        </section>
+      </main>
+
+      <aside class="kp-right" aria-labelledby="h-rcp" style="flex: 0 0 360px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px; display: flex; flex-direction: column; gap: 12px">
+          <div><span style="display: block; font-size: 12px; color: #6e6e73">{{cur.eyebrow}}</span><h2 id="h-rcp" style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{cur.title}}</h2></div>
+          <sc-if value="{{showNote}}" hint-placeholder-val="{{ true }}"><div style="padding: 10px 12px; border-radius: 14px; background: {{cur.noteBg}}; color: {{cur.noteFg}}; font-size: 12.5px">{{cur.note}}</div></sc-if>
+          <sc-for list="{{facts}}" as="f" hint-placeholder-count="6">
+            <div style="display: flex; justify-content: space-between; gap: 12px; min-height: 40px; align-items: center; border-bottom: 1px solid #f2f2f5"><span style="color: #6e6e73">{{f.k}}</span><span style="font-weight: 500; text-align: right">{{f.v}}</span></div>
+          </sc-for>
+          <sc-for list="{{inputs}}" as="f" hint-placeholder-count="2">
+            <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">{{f.k}} <span style="color: #86868b; font-weight: 400">{{f.hint}}</span></span><button type="button" onClick="{{f.pick}}" style="{{f.bstyle}}">{{f.v}}<span aria-hidden="true" style="color: #86868b">{{f.caret}}</span></button></label>
+          </sc-for>
+          <span style="font-size: 12px; color: #86868b">{{cur.foot}}</span>
+        </section>
+        <div style="margin-top: auto; display: flex; gap: 10px">
+          <sc-if value="{{showSecondary}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{doSecond}}" style="flex: 1; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; min-height: 48px; font: inherit; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); cursor: pointer">{{cur.second}}</button></sc-if>
+          <button type="button" onClick="{{doPrimary}}" style="flex: 2; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; min-height: 48px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">{{cur.primary}}</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <!-- Demo feedback: toast and confirm dialog -->
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 80; transform: translateX(-50%); animation: kp-toast 3.4s ease forwards; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 48px); box-sizing: border-box; background: #ffffff; color: #1d1d1f; border-radius: 14px; padding: 12px 18px; font-size: 13.5px; box-shadow: 0 18px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.06)"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span>Done (demo): {{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastNext}}" style="flex: none; font-weight: 600; color: #007aff; min-height: 24px">Next: {{toastNextLabel}} →</a><a data-kp-next href="{{toastNext}}" tabindex="-1" aria-hidden="true" style="display: none">next</a></sc-if></div></sc-if>
+  <sc-if value="{{askOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,0.32); display: flex; align-items: center; justify-content: center; padding: 24px; box-sizing: border-box"><div role="alertdialog" aria-modal="true" aria-label="Confirm" style="width: 420px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Are you sure?</h2><p style="margin: 0; color: #3a3a3c">{{askText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{askNo}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; color: #1d1d1f; cursor: pointer">Go back</button><button type="button" onClick="{{askYes}}" style="border: 0; background: #f5f5f7; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; color: #d70015; cursor: pointer">{{askLabel}}</button></div></div></div></sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  kpToast(msg, next, nextLabel) {
+    clearTimeout(this._kpT); clearTimeout(this._kpN);
+    this.setState({ kpToast: { msg, next: next || '', nextLabel: nextLabel || '' } });
+    if (next) this._kpN = setTimeout(() => { try { const a = document.querySelector('a[data-kp-next]'); if (a) a.click(); } catch (e) {} }, 1200);
+    this._kpT = setTimeout(() => this.setState({ kpToast: null }), 3400);
+  }
+  kpAsk(text, label, fn) { this.setState({ kpAsk: { text, label, fn } }); }
+  kpUi() {
+    const st = this.state || {}; const t = st.kpToast; const a = st.kpAsk;
+    return {
+      toastOn: !!t, toastMsg: t ? t.msg : '', toastHasNext: !!(t && t.next), toastNext: t && t.next ? t.next : '#', toastNextLabel: t ? t.nextLabel : '',
+      askOn: !!a, askText: a ? a.text : '', askLabel: a ? a.label : '',
+      askNo: () => this.setState({ kpAsk: null }),
+      askYes: () => { const f = a && a.fn; this.setState({ kpAsk: null }); if (f) f(); }
+    };
+  }
+
+  renderVals() {
+    const xpKit = (self, defs) => {
+      const s = self.state || {};
+      const open = s.xp && defs[s.xp] ? s.xp : null;
+      const d = open ? defs[open] : { title: '', note: '', head: [], cols: '1fr', rows: [] };
+      const f = s.xpf || 'all';
+      const tones = { ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', mute: 'background:#f5f5f7;color:#6e6e73;' };
+      const chip = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + (tones[t] || tones.mute);
+      const txt = c => Array.isArray(c) ? c[0] : c;
+      const fc = d.filterCol == null ? null : d.filterCol;
+      const al = i => (d.align && d.align[i] === 'r') ? 'text-align:right;justify-self:end;' : '';
+      const grid = 'display:grid;grid-template-columns:' + d.cols + ';gap:10px;align-items:center;';
+      const rows = d.rows.filter(r => f === 'all' || fc === null || txt(r[fc]) === f).map(r => ({
+        cells: r.map((c, i) => ({ t: txt(c), cs: 'min-width:0;' + al(i), st: Array.isArray(c) ? chip(c[1]) : (i === 0 ? 'display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' : 'display:block;color:#3a3a3c;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;') }))
+      }));
+      const fpill = on => 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;min-height:32px;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+      const opts = fc === null ? [] : [...new Set(d.rows.map(r => txt(r[fc])))];
+      const filters = fc === null ? [] : [['all', 'All', d.rows.length]].concat(opts.map(o => [o, o, d.rows.filter(r => txt(r[fc]) === o).length])).map(([k, label, n]) => ({ label, n: String(n), pressed: String(f === k), pick: () => self.setState({ xp: open, xpf: k }), style: fpill(f === k) }));
+      const tile = key => {
+        const on = open === key;
+        return {
+          open: () => self.setState({ xp: on ? null : key, xpf: 'all' }),
+          exp: on ? 'true' : 'false',
+          chev: 'margin-left:auto;display:inline-block;font-size:14px;line-height:1;color:#86868b;transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (on ? '180deg' : '0deg') + ');',
+          ring: on ? 'box-shadow:0 0 0 2px #1d1d1f;' : '',
+          hint: on ? 'Hide' : 'Show'
+        };
+      };
+      const strip = (items, map) => items.map((it, i) => { const k = map[i]; if (!k) return Object.assign({}, it, { x: false, nx: true }); const t = tile(k); return Object.assign({}, it, { x: true, nx: false, exp: t.exp, open: t.open, chev: t.chev, bstyle: (it.style || '') + 'border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;' + t.ring }); });
+      const isOpen = !!open;
+      return {
+        tile, strip,
+        holes: {
+          xpTitle: d.title, xpNote: d.note || '', xpFoot: d.foot || '', xpHead: d.head.map((t, i) => ({ t, cs: al(i) })), xpRows: rows, xpFilters: filters,
+          xpGrid: grid + 'padding:0 10px 8px;font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em;',
+          xpRow: grid + 'min-height:44px;padding:0 10px;border-top:1px solid #f2f2f5;font-size:13px;',
+          xpHidden: isOpen ? 'false' : 'true',
+          xpPanel: 'flex:none;grid-column:1 / -1;box-sizing:border-box;width:100%;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;max-height:' + (isOpen ? '460px' : '0px') + ';opacity:' + (isOpen ? '1' : '0') + ';transform:translateY(' + (isOpen ? '0' : '-8px') + ');margin-top:' + (isOpen ? '0' : (d.gap || defs._gap || '-14px')) + ';visibility:' + (isOpen ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,transform 420ms cubic-bezier(.22,.8,.24,1),margin-top 420ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (isOpen ? '0s' : '420ms') + ';',
+          xpClose: () => self.setState({ xp: null })
+        }
+      };
+    };
+    const XP = xpKit(this, {
+ rev: { title: 'Reversed receipts', note: 'Reversals keep the receipt and add a row', cols: 'minmax(0,1.2fr) minmax(0,1fr) 90px minmax(0,1.2fr) auto', head: ['RECEIPT','REVERSED','RM','REASON','REFUND'], align: ['l','l','r','l','l'],
+  rows: [['RCP-CHR-2026-04411','18 Nov, 10:20 AM · Hafiz','50.00','Wrong amount charged',['Refund waiting','warn']],['RCP-CHR-2026-04402','18 Nov, 9:58 AM · Aina R.','40.00','Posted to wrong invoice',['No refund recorded','mute']]],
+  foot: 'A reversal is not a refund. Only money really handed back is recorded as a refund.' } });
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const ic = (bg, fg) => 'flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:700;background:' + bg + ';color:' + fg + ';';
+    const TONE = { amber: ['#fff4dc', '#8a5a00'], red: ['#f5f5f7', '#d70015'], green: ['#e9f8ee', '#1d7a3a'], grey: ['#f5f5f7', '#6e6e73'], blue: ['#e8f0fe', '#1a4fa8'], violet: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;white-space:nowrap;font-size:12px;font-weight:600;border-radius:980px;padding:3px 9px;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const selRow = on => 'display:flex;align-items:center;gap:12px;padding:7px 10px;min-height:44px;border:0;width:100%;box-sizing:border-box;font:inherit;color:inherit;text-align:left;cursor:pointer;border-radius:12px;' + (on ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : 'background:transparent;');
+    const navRow = on => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:0 8px;border:0;border-radius:12px;font:inherit;cursor:pointer;width:100%;box-sizing:border-box;' + (on ? 'background:#f5f5f7;font-weight:600;color:#1d1d1f;' : 'background:transparent;color:#3a3a3c;');
+    const stripItem = (v, k, hot) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;' + (hot ? 'background:linear-gradient(120deg,#5ac8fa,#007aff 45%,#0062cc);color:#ffffff;' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);'), kStyle: 'font-size:12.5px;' + (hot ? 'opacity:0.85;' : 'color:#6e6e73;') });
+    const seg = on => 'flex:1;border:0;border-radius:980px;min-height:38px;padding:0 12px;font:inherit;font-weight:500;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,0.12),0 0 0 1px rgba(0,0,0,0.06);' : 'background:transparent;color:#6e6e73;');
+    const sw = on => ({ on: on ? 'true' : 'false', track: 'flex:none;width:46px;height:28px;border-radius:980px;padding:2px;box-sizing:border-box;display:flex;' + (on ? 'background:#34c759;justify-content:flex-end;' : 'background:#e3e3e8;justify-content:flex-start;'), knob: 'width:24px;height:24px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.2);' });
+    const fmt = n => n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const sel = st.sel ?? 0;
+    const OV = st.stat || {};
+    const R = [
+      ['RCP-CHR-2026-04416', 'DuitNow QR', 'DQ', 18.5, '18 Nov, 10:24 AM · by Hafiz (CA)', 'posted'],
+      ['RCP-CHR-2026-04415', 'Cash', 'CA', 30.0, '18 Nov, 10:22 AM · by Hafiz (CA)', 'posted'],
+      ['RCP-CHR-2026-04411', 'Cash', 'CA', 50.0, '18 Nov, 10:12 AM · by Hafiz (CA)', 'waiting'],
+      ['RCP-CHR-2026-04402', 'Card terminal', 'CD', 40.0, '18 Nov, 9:51 AM · by Hafiz (CA)', 'reversed']
+    ];
+    R.forEach((x, i) => { if (OV[i]) x[5] = OV[i]; });
+    if (st.paid) { R.unshift(['RCP-CHR-2026-04431', st.paid, st.paid === 'Cash' ? 'CA' : 'DQ', 65.0, '20 Nov, now · by you', 'posted']); }
+    const S = { refunded: ['Reversed · refund approved', 'green'], posted: ['Posted', 'green'], waiting: ['Reversed · refund waiting', 'amber'], reversed: ['Reversed · no refund', 'grey'] };
+    const order = st.paid ? [0, 3, 1, 2, 4] : [2, 0, 1, 3];
+    const receipts = order.map((idx, n) => {
+      const r = R[idx];
+      const rev = r[5] !== 'posted';
+      return { no: r[0], sub: r[1] + ' · ' + r[4], k: r[2], ic: ic(rev ? '#f5f5f7' : '#e9f8ee', rev ? '#6e6e73' : '#1d7a3a'), amt: 'RM ' + fmt(r[3]), amtStyle: 'width:90px;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;' + (rev ? 'color:#86868b;text-decoration:line-through;' : ''), state: S[r[5]][0], chip: chip(S[r[5]][1]), pressed: String(n === sel), pick: () => this.setState({ sel: n }), row: selRow(n === sel) };
+    });
+    const r = R[order[sel]];
+    const sumRow = (k, v, strong) => ({ k, v, style: 'display:flex;justify-content:space-between;gap:12px;min-height:36px;align-items:center;border-bottom:1px solid #f2f2f5;' + (strong ? 'font-weight:600;font-size:15px;border-bottom:0;' : 'color:#3a3a3c;') });
+    let cur, facts, inputs, showSecondary = true;
+    if (r[5] === 'refunded') {
+      cur = { eyebrow: 'Refund on ' + r[0], title: 'Refund approved · RM ' + fmt(r[3]), note: 'Approved by you just now. The cash closing counts it as paid out today.', noteBg: '#e9f8ee', noteFg: '#1d7a3a', foot: 'Approved refunds cannot be changed.', second: '', primary: 'Back to Billing' };
+      showSecondary = false; facts = [{ k: 'Refund method', v: 'Cash' }, { k: 'Amount', v: 'RM ' + fmt(r[3]) }]; inputs = [];
+    } else if (r[5] === 'waiting') {
+      cur = { eyebrow: 'Refund on ' + r[0], title: 'Cash refund · RM 50.00', note: 'Recorded by Aina R. (CA Supervisor). You did not record it, so you may approve or reject it.', noteBg: '#fff4dc', noteFg: '#8a5a00', foot: 'Approving records your decision. The cash was already handed back; it counts as paid out in the 18 Nov cash closing.', second: 'Reject', primary: 'Approve refund' };
+      facts = [{ k: 'Receipt reversed', v: '18 Nov, 10:20 AM · Hafiz (CA)' }, { k: 'Reversal reason', v: 'Wrong amount charged' }, { k: 'Refund method', v: 'Cash' }, { k: 'Refund reason', v: 'Overcharged' }, { k: 'Paid out', v: '18 Nov, 10:25 AM' }, { k: 'Amount', v: 'RM 50.00 (full reversal)' }];
+      inputs = [{ k: 'Reason to reject', hint: '· needed only to reject', v: 'Choose a reason', caret: '⌄', color: '#86868b' }];
+    } else if (r[5] === 'reversed') {
+      cur = { eyebrow: r[0] + ' · reversed', title: 'Record a refund · RM 40.00', note: 'Only record money that was really handed back. A Finance Manager or Director other than you approves it.', noteBg: '#f5f5f7', noteFg: '#3a3a3c', foot: 'Refunds are for the full reversed amount, before the visit is completed. Partial refunds are not in this version.', second: '', primary: 'Record refund' };
+      showSecondary = false;
+      facts = [{ k: 'Original', v: 'Card terminal · RM 40.00' }, { k: 'Reversed', v: '18 Nov, 9:58 AM · Aina R.' }, { k: 'Reversal reason', v: 'Posted to wrong invoice' }];
+      inputs = [{ k: 'Refund method', hint: '', v: 'Card terminal', caret: '⌄', color: '#1d1d1f' }, { k: 'Refund reason', hint: '', v: 'Choose a reason', caret: '⌄', color: '#86868b' }];
+    } else {
+      cur = { eyebrow: r[0] + ' · posted', title: r[1] + ' · RM ' + fmt(r[3]), note: '', noteBg: '#f5f5f7', noteFg: '#3a3a3c', foot: 'Reversing keeps the receipt and adds a reversal row. Reprints say the receipt was reversed.', second: 'Print receipt', primary: 'Reverse receipt' };
+      facts = [{ k: 'Method', v: r[1] }, { k: 'Amount', v: 'RM ' + fmt(r[3]) }, { k: 'Recorded', v: r[4].replace(' · by ', ' · ') }, { k: 'Allocated to', v: 'INV-CHR-2026-01488' }];
+      inputs = [{ k: 'Reversal reason', hint: '· required', v: 'Choose a reason', caret: '⌄', color: '#86868b' }];
+    }
+    const RS = ['Choose a reason', 'Wrong amount charged', 'Posted to wrong invoice', 'Duplicate payment', 'Other'];
+    const ri = st.rsn || 0; const MT = ['Cash', 'DuitNow QR', 'Card terminal']; const mi = st.mt || 0;
+    inputs = inputs.map((x, j) => { const isReason = /reason/i.test(x.k); const v = isReason ? RS[ri] : x.v; return Object.assign({}, x, { v, pick: () => isReason ? this.setState({ rsn: (ri + 1) % RS.length }) : this.kpToast('Refund method stays the original method for a card refund.'), bstyle: 'display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:#f5f5f7;font:inherit;text-align:left;cursor:pointer;color:' + (v === 'Choose a reason' ? '#86868b' : '#1d1d1f') + ';' }); });
+    const idx = order[sel]; const setS = v => this.setState({ stat: Object.assign({}, OV, { [st.paid ? idx - 1 : idx]: v }) });
+    const needR = () => { if (!ri) { this.kpToast('Choose a reason first. Nothing was changed.'); return true; } return false; };
+    return { ...this.kpUi(),
+      addOpen: !!st.add, addOpenStr: st.add ? 'true' : 'false', togAdd: () => this.setState({ add: !st.add }),
+      methodLbl: MT[mi], cycleMethod: () => this.setState({ mt: (mi + 1) % MT.length }),
+      recordPay: () => { if (st.paid) { this.kpToast('Nothing due now. The bill is settled.'); return; } this.setState({ add: false, paid: MT[mi], sel: 0 }); this.kpToast('RM 65.00 received by ' + MT[mi] + ' from Mohd Faizal bin Hassan. Due now is RM 0.00.', 'PatientBilling.dc.html', 'Billing'); },
+      doSecond: () => { if (r[5] === 'waiting') { if (needR()) return; this.kpAsk('Reject this RM 50.00 cash refund? The person who recorded it is told the reason.', 'Reject refund', () => { setS('reversed'); this.kpToast('Refund rejected (' + RS[ri].toLowerCase() + ').'); }); } else { this.kpToast(r[0] + ' printed as COPY. The print is recorded.'); } },
+      doPrimary: () => { if (r[5] === 'refunded') { this.kpToast('Returning to Billing.', 'PatientBilling.dc.html', 'Billing'); } else if (r[5] === 'waiting') { setS('refunded'); this.kpToast('Cash refund RM 50.00 on ' + r[0] + ' approved. Cash closing counts it as paid out.', 'PatientBilling.dc.html', 'Billing'); } else if (r[5] === 'reversed') { if (needR()) return; setS('waiting'); this.kpToast('Refund of RM ' + fmt(r[3]) + ' recorded. It waits for a Finance Manager or Director who did not record it.'); } else { if (needR()) return; this.kpAsk('Reverse ' + r[0] + ' (RM ' + fmt(r[3]) + ')? The receipt is kept and a reversal row is added.', 'Reverse receipt', () => { setS('reversed'); this.kpToast(r[0] + ' reversed (' + RS[ri].toLowerCase() + ').'); }); } },
+      ...XP.holes,
+      accent, receipts, count: String(R.length), facts, inputs, cur, showSecondary, showNote: !!cur.note,
+      sums: [sumRow('Lines', 'RM 113.50'), sumRow('Adjustment', '—'), sumRow('Invoice total', 'RM 113.50'), sumRow('Received (after reversals)', st.paid ? 'RM 113.50' : 'RM 48.50'), sumRow('Panel or pay later', '—'), sumRow('Due now', st.paid ? 'RM 0.00' : 'RM 65.00', true)],
+      strip: XP.strip([stripItem('1', 'refund waiting for you', true), stripItem('RM 48.50', 'received'), stripItem('RM 90.00', 'reversed'), stripItem(st.paid ? 'RM 0.00' : 'RM 65.00', 'due now')], { 2: 'rev' }),
+      log: [{ t: '10:25 AM', v: 'Refund recorded on RCP-…4411 (waiting)', who: 'Aina R.' }, { t: '10:24 AM', v: 'Payment posted · DuitNow QR', who: 'Hafiz' }, { t: '10:22 AM', v: 'Payment posted · Cash', who: 'Hafiz' }, { t: '10:20 AM', v: 'Receipt RCP-…4411 reversed', who: 'Hafiz' }, { t: '9:58 AM', v: 'Receipt RCP-…4402 reversed', who: 'Aina R.' }]
+    };
+
+  }
+}
+</script>
+</body>
+</html>

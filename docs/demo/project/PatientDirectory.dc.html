@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patient directory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;max-height:none !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-grid2{grid-template-columns:1fr !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f4f4f6}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #0a56d1;outline-offset:2px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f4f4f6; color: #111114; font-family: Geist, Inter, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f4f4f6"><dc-import name="Sidebar" page="PatientDirectory.dc.html" active="front" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="Clinic Assistant" user-ini="AR" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(17,17,20,0.05)"><div style="font-size: 13px; color: #6b6b73">Front desk</div><span aria-hidden="true" style="color: #c4c4cc">/</span><div style="font-size: 13px; font-weight: 600">Patient directory</div><span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 2px 9px; background: #e9f8ee; color: #1d7a3a; border: 1px solid #c8ecd3">Built</span>
+      <span style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap">
+        <a href="PatientMerge.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap">Merge requests</a>
+        <a href="PatientCreate.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #111114; color: #ffffff; border-radius: 999px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">+ Create patient</a>
+      </span></header>
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <section aria-labelledby="h-search" style="background: #ffffff; border-radius: 22px; box-shadow: 0 1px 2px rgba(17,17,26,0.05), 0 0 0 1px rgba(17,17,26,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+          <div><h1 id="h-search" style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Patient directory</h1><span style="font-size: 12.5px; color: #6b6b73">Find an organisation-level Patient Master record. Search is server-side. Identity and phone values are masked in results.</span></div>
+          <div role="group" aria-label="Search type" style="display: flex; gap: 6px; flex-wrap: wrap">
+            <sc-for list="{{types}}" as="t" hint-placeholder-count="5"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.s}}">{{t.label}}</button></sc-for>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center">
+            <label style="flex: 1 1 320px; display: flex; flex-direction: column; gap: 4px"><span style="position: absolute; left: -9999px">Search patients</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114; gap: 8px; box-shadow: inset 0 0 0 2px #111114"><span aria-hidden="true" style="color: #8a8a93">⌕</span>{{query}}<span aria-hidden="true" style="display: inline-block; width: 1.5px; height: 16px; background: #111114"></span><span style="margin-left: auto; font-size: 12px; color: #8a8a93">{{hint}}</span></span></label>
+            <span style="{{issuerS}}"><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f4f4f6; color: #111114; width: 90px; justify-content: center" aria-label="Passport issuing country (2-letter code)">SG</span></span>
+            <button type="button" onClick="{{doSearch}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(17,17,26,0.10); cursor: pointer; white-space: nowrap">Search</button>
+            <button type="button" onClick="{{clear}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f4f4f6; color: #111114; border-radius: 999px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Clear</button>
+          </div>
+        </section>
+        <section aria-label="Results" style="flex: 1; min-height: 0; background: #ffffff; border-radius: 22px; box-shadow: 0 1px 2px rgba(17,17,26,0.05), 0 0 0 1px rgba(17,17,26,0.04); padding: 12px 14px; display: flex; flex-direction: column">
+          <sc-if value="{{searched}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; align-items: center; gap: 10px; padding: 4px 6px 10px"><span style="font-weight: 600">{{totalLabel}}</span><span style="font-size: 12.5px; color: #6b6b73">for {{typeLabel}} “{{query}}”</span><span style="margin-left: auto; font-size: 12.5px; color: #6b6b73">Page {{page}} of {{pages}}</span></div>
+            <div role="row" style="display: grid; grid-template-columns: minmax(200px,2fr) minmax(130px,1fr) minmax(170px,1.2fr) minmax(150px,1fr); gap: 12px; padding: 0 12px 8px; font-size: 11.5px; font-weight: 600; color: #8a8a93; letter-spacing: 0.04em"><span>PATIENT</span><span>DOB / SEX</span><span>IDENTIFIER</span><span>PHONE</span></div>
+            <div role="list" style="flex: 1; min-height: 0; overflow: auto; padding: 4px; display: flex; flex-direction: column">
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+                <div role="listitem" style="display: grid; grid-template-columns: minmax(200px,2fr) minmax(130px,1fr) minmax(170px,1.2fr) minmax(150px,1fr); gap: 12px; align-items: center; min-height: 56px; padding: 4px 12px; border-top: 1px solid #f1f1f4; border-radius: 12px">
+                  <a href="Patient.dc.html" style="min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center"><span style="font-weight: 600; color: #111114">{{r.name}}</span><span style="font-size: 12px; color: #8a8a93; font-family: ui-monospace, monospace">{{r.kp}}</span></a>
+                  <span style="color: #3a3a40">{{r.dob}} · {{r.sex}}</span>
+                  <span style="color: #3a3a40">{{r.id}}</span>
+                  <span style="display: flex; align-items: center; gap: 8px">{{r.ph}}<button type="button" onClick="{{r.wa}}" aria-label="Open WhatsApp chat" title="Open WhatsApp chat" style="{{r.waS}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: #ffffff"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg></button></span>
+                </div>
+              </sc-for>
+              <sc-if value="{{noRows}}" hint-placeholder-val="{{ false }}"><div style="padding: 40px; text-align: center; color: #6b6b73">No matching Patient Master records.</div></sc-if>
+            </div>
+            <div style="display: flex; gap: 8px; justify-content: flex-end; padding-top: 10px">
+              <button type="button" onClick="{{prev}}" style="{{prevS}}">Previous</button>
+              <button type="button" onClick="{{next}}" style="{{nextS}}">Next</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{notSearched}}" hint-placeholder-val="{{ false }}"><div style="flex: 1; display: flex; align-items: center; justify-content: center; color: #6b6b73; padding: 40px">Start with a patient number, identity document, name, or phone.</div></sc-if>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 22px; box-shadow: 0 1px 2px rgba(17,17,26,0.05), 0 0 0 1px rgba(17,17,26,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Today at Cheras</h2>
+          <span style="font-size: 12.5px; color: #6b6b73">Patients on today's boards. Open a record.</span>
+          <sc-for list="{{today}}" as="p" hint-placeholder-count="5"><a href="Patient.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f1f1f4"><span style="min-width: 0"><span style="display: block; font-weight: 500">{{p.name}}</span><span style="font-size: 12px; color: #8a8a93">{{p.q}} · {{p.now}}</span></span><span aria-hidden="true" style="color: #8a8a93">›</span></a></sc-for>
+        </section>
+        <section style="background: #ffffff; border-radius: 22px; box-shadow: 0 1px 2px rgba(17,17,26,0.05), 0 0 0 1px rgba(17,17,26,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Good to know</h2>
+          <span style="font-size: 13px; color: #3a3a40">Patients belong to the whole clinic, not one branch. A visit, its queue number and its bill belong to the branch.</span>
+          <span style="font-size: 13px; color: #3a3a40">The WhatsApp button opens a chat with the saved number. KPOne sends nothing; each open is recorded.</span>
+          <a href="Registration.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; border: 0; background: transparent; padding: 0 4px; font: inherit; font-weight: 600; color: #c2185b; cursor: pointer">Go to Registration ›</a>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-PatientDirectory" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 22px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(17,17,26,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6b6b73">{{wConfNote}}</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f4f4f6; color: #111114; border-radius: 999px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfNoLabel}}</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #fde7ef; color: #a3134d; border-radius: 999px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#c2185b","options":["#c2185b","#111114","#0a66d8"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: 'Done (demo): ' + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-PatientDirectory'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _pill(on) { return 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:999px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:#e6e6ec;color:#111114;font-weight:600;box-shadow:inset 0 0 0 1px rgba(17,17,20,0.2);' : 'background:#f4f4f6;color:#3a3a40;'); }
+  _tab(on) { return 'display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:14px;border-radius:999px;padding:0 16px;min-height:44px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#111114;font-weight:600;box-shadow:0 1px 2px rgba(17,17,26,0.08),0 0 0 1px rgba(17,17,26,0.08);' : 'background:transparent;color:#6b6b73;'); }
+  _chip(t) { return 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:999px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#fde7ef;color:#a3134d;', mute: 'background:#f4f4f6;color:#6b6b73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute']; }
+  _tick(on) { return 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;' + (on ? 'background:#111114;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c4c4cc;color:transparent;'); }
+  _show(on, disp) { return on ? 'display:' + (disp || 'flex') + ';' : 'display:none;'; }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#111114;color:#ffffff;border-radius:16px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(17,17,26,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#ffd1e3;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(17,17,20,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm', wConfNote: 'Demo only. Nothing is saved.', wConfNoLabel: 'Cancel',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+
+  renderVals() {
+    const accent = this.props.accent ?? '#c2185b';
+    const s = this.state || {};
+
+    const CAST = [
+      { q: 'A-010', name: 'Kavitha d/o Raman', kp: 'KP-000121', dob: '07/02/1988', age: 38, sex: 'Female', id: 'IC ••••••-••-5546', ph: '013-••• 7712', cov: 'Panel: AIA', now: 'Dispensary', merged: '' },
+      { q: 'A-011', name: 'Mohd Faizal bin Hassan', kp: 'KP-000122', dob: '19/08/1981', age: 45, sex: 'Male', id: 'IC ••••••-••-2219', ph: '019-••• 6604', cov: 'Self-pay', now: 'Billing, RM 65.00 due', merged: '' },
+      { q: 'A-012', name: 'Ahmad Ismail', kp: 'KP-000123', dob: '14/03/1992', age: 34, sex: 'Male', id: 'IC ••••••-••-5127', ph: '012-••• 4471', cov: 'Self-pay', now: 'With doctor (Dr. Farah N.)', merged: '' },
+      { q: 'A-013', name: 'Nur Aisyah binti Razak', kp: 'KP-000124', dob: '02/06/2019', age: 7, sex: 'Female', id: 'IC ••••••-••-0388', ph: 'Not recorded', cov: 'Panel: AIA', now: 'Waiting, Yellow zone', merged: '' },
+      { q: 'A-014', name: 'Tan Mei Ling', kp: 'KP-000125', dob: '23/09/1974', age: 52, sex: 'Female', id: 'IC ••••••-••-6212', ph: '016-••• 2290', cov: 'Panel: PMCare', now: 'Waiting', merged: '' },
+      { q: 'A-015', name: 'Rajesh a/l Kumar', kp: 'KP-000126', dob: '05/01/1985', age: 41, sex: 'Male', id: 'IC ••••••-••-7731', ph: '017-••• 5810', cov: 'Self-pay', now: 'On hold, treatment room', merged: '' },
+      { q: 'A-016', name: 'Siti Hajar binti Osman', kp: 'KP-000127', dob: '11/11/1997', age: 29, sex: 'Female', id: 'IC ••••••-••-4402', ph: '011-••• 3176', cov: 'Self-pay', now: 'Waiting', merged: '' },
+      { q: 'A-017', name: 'Lim Wei Jie', kp: 'KP-000128', dob: '30/04/1963', age: 63, sex: 'Male', id: 'IC ••••••-••-1953', ph: '012-••• 8805', cov: 'Panel: Medkad', now: 'Emergency lane', merged: '' },
+      { q: 'B-004', name: 'Wong Kah Yan', kp: 'KP-000130', dob: 'Not recorded', age: 26, sex: 'Female', id: 'Passport (SG) ••••3381', ph: '018-••• 9024', cov: 'Self-pay', now: 'Dispensary (medicine only)', merged: '' }
+    ];
+
+    const TYPES = [
+      ['name', 'Name', 'binti', 'at least 3 characters', p => /binti/i.test(p.name)],
+      ['patient_number', 'Patient number', 'KP-0001', 'KP number', p => p.kp.indexOf('KP-0001') === 0],
+      ['nric', 'NRIC', '6212', 'last digits are enough', p => /6212$/.test(p.id)],
+      ['passport', 'Passport', '3381', 'with the issuing country', p => /Passport/.test(p.id) && /3381/.test(p.id)],
+      ['phone', 'Phone', '012', 'any part of the number', p => /^012/.test(p.ph)]
+    ];
+    const type = s.type || 'patient_number';
+    const T = TYPES.find(t => t[0] === type);
+    const searched = s.searched !== false;
+    const all = CAST.slice().sort((a, b) => a.kp < b.kp ? -1 : 1).filter(T[4]);
+    const per = 6; const pages = Math.max(1, Math.ceil(all.length / per)); const page = Math.min(s.page || 1, pages);
+    const rows = all.slice((page - 1) * per, page * per).map(p => ({
+      name: p.name, kp: p.kp, dob: p.dob, sex: p.sex, id: p.id, ph: p.ph,
+      waS: p.ph === 'Not recorded' ? 'display:none;' : 'flex:none;width:28px;height:28px;border:0;border-radius:50%;background:#25d366;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;',
+      wa: this._demo('opened a WhatsApp chat with ' + p.name + ' (no message sent, the open is recorded)')
+    }));
+    const pg = on => (on ? 'display:inline-flex;align-items:center;border:0;background:#ffffff;box-shadow:0 0 0 1px rgba(17,17,26,0.10);color:#111114;' : 'display:inline-flex;align-items:center;border:0;background:#f4f4f6;color:#b4b4bc;') + 'border-radius:999px;padding:0 16px;min-height:44px;font:inherit;font-weight:500;cursor:pointer;';
+    return {
+      ...this._wVals(), accent,
+      types: TYPES.map(t => ({ label: t[1], on: String(t[0] === type), s: this._pill(t[0] === type), pick: () => this._set({ type: t[0], page: 1, searched: false }) })),
+      query: T[2], hint: T[3], typeLabel: T[1].toLowerCase(),
+      issuerS: type === 'passport' ? 'display:inline-flex;' : 'display:none;',
+      doSearch: () => this._set({ searched: true, page: 1 }),
+      clear: () => this._set({ searched: false, page: 1 }),
+      searched, notSearched: !searched,
+      totalLabel: all.length + ' matching record' + (all.length === 1 ? '' : 's'),
+      page: String(page), pages: String(pages), rows, noRows: rows.length === 0,
+      prev: () => { if (page > 1) this._set({ page: page - 1 }); else this._demo('already on the first page')(); },
+      next: () => { if (page < pages) this._set({ page: page + 1 }); else this._demo('already on the last page')(); },
+      prevS: pg(page > 1), nextS: pg(page < pages),
+      today: CAST.filter(p => p.q[0] === 'A').slice(2, 7).map(p => ({ name: p.name, q: p.q, now: p.now }))
+    };
+  }
+
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Supplier price list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:340px !important}
+  .kp-work.kp-3>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-hide-narrow{display:none !important}
+}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+input,select{font:inherit}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="SupplierPriceList.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Mei Lin" user-role="Finance Manager" user-ini="ML" duty="08:20" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; flex-wrap: wrap; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <a href="Stock.dc.html" style="font-size: 13px; color: #6e6e73; min-height: 32px; display: inline-flex; align-items: center">Inventory</a><span aria-hidden="true" style="color: #c7c7cc">/</span><div style="font-size: 13px; font-weight: 600">Supplier price list</div>
+      <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: #1d7a3a; background: #e9f8ee; border: 1px solid #c9ecd5; border-radius: 980px; padding: 3px 10px">Built · real page on main</span>
+
+      <button type="button" data-primary="1" onClick="{{primaryClick}}" style="margin-left: auto; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 40px; font: inherit; font-weight: 600; cursor: pointer">{{primaryLabel}}</button>
+    </header>
+
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; {{cardS}} padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+        <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 4px; flex-wrap: wrap"><h1 style="margin: 0; font-size: 17px; font-weight: 600">Supplier price list</h1><span style="font-size: 12.5px; color: #86868b">Pack sizes, prices and lead times per supplier and SKU</span>
+          <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{filters}}" as="f" hint-placeholder-count="2"><button type="button" aria-pressed="{{f.sel}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}}</button></sc-for></span></div>
+        <p style="margin: 0 6px 10px; font-size: 12.5px; color: #6e6e73">Prices are shown only to a Director or Finance Manager. Reorder suggestions use the preferred supplier's pack, lead time and minimum order.</p>
+        <div style="display: flex; gap: 8px; margin: 0 6px 10px; flex-wrap: wrap"><input type="search" aria-label="Search SKU, item or supplier" placeholder="Search SKU, item or supplier" style="flex: 1 1 240px; min-height: 44px; border: 0; border-radius: 14px; padding: 0 14px; background: #f5f5f7"><button type="button" onClick="{{search}}" style="{{b2}}">Search</button></div>
+        <div style="display: grid; grid-template-columns: minmax(180px,1.6fr) minmax(150px,1.2fr) 150px 110px 80px 100px 80px; gap: 10px; padding: 0 10px 6px; font-size: 11px; font-weight: 600; color: #86868b; letter-spacing: 0.04em"><span>SKU</span><span>SUPPLIER</span><span>PACK</span><span style="text-align: right">PRICE FOR ONE PACK</span><span style="text-align: right">LEAD TIME</span><span style="text-align: right">MINIMUM ORDER</span><span></span></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="9"><div style="{{r.row}}"><span style="min-width: 0"><span style="display: block; font-weight: 500">{{r.item}}</span><span style="display: flex; gap: 6px; align-items: center; font-size: 12px; color: #86868b">{{r.sku}}<sc-if value="{{r.pref}}" hint-placeholder-val="{{ false }}"><span style="{{r.prefS}}">Preferred</span></sc-if><sc-if value="{{r.inactive}}" hint-placeholder-val="{{ false }}"><span style="{{r.inS}}">Inactive</span></sc-if></span></span><span style="color: #4a4a52">{{r.sup}}</span><span style="color: #4a4a52">{{r.pack}}</span><span style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 600">{{r.price}}</span><span style="text-align: right">{{r.lead}}</span><span style="text-align: right">{{r.min}}</span><button type="button" onClick="{{r.edit}}" aria-label="{{r.editL}}" style="{{b2}}">Edit</button></div></sc-for>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 10px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{formTitle}}</h2>
+          <span style="font-size: 12.5px; color: #6e6e73">{{formSub}}</span>
+          <sc-if value="{{isAdd}}" hint-placeholder-val="{{ true }}"><span style="font-size: 12.5px; font-weight: 600">Supplier</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{supOpts}}" as="so" hint-placeholder-count="3"><button type="button" aria-pressed="{{so.sel}}" onClick="{{so.go}}" style="{{so.style}}">{{so.label}}</button></sc-for></div></sc-if>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Pack description<input type="text" value="{{fPack}}" placeholder="Box of 100" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Stock units in one pack (required)<input type="text" value="{{fQty}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Price for one pack (RM, optional)<input type="text" value="{{fPrice}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Lead time in days (required)<input type="text" value="{{fLead}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Minimum order in packs (optional)<input type="text" value="{{fMin}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <button type="button" role="switch" aria-checked="{{fPref}}" onClick="{{togPref}}" style="{{prefSw}}"><span aria-hidden="true" style="{{prefKnob}}"></span>Preferred supplier for this SKU</button>
+          <sc-if value="{{isEdit}}" hint-placeholder-val="{{ false }}"><button type="button" role="switch" aria-checked="{{fActive}}" onClick="{{togActive}}" style="{{actSw}}"><span aria-hidden="true" style="{{actKnob}}"></span>Active</button></sc-if>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{cancel}}" style="{{b2}}">Cancel</button></div>
+          <span style="font-size: 12px; color: #86868b">Press <strong>{{saveWord}}</strong> at the top to save.</span>
+        </section>
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Related</h2>
+          <a href="Stock.dc.html" style="{{b2}}">Reorder suggestions</a>
+          <a href="Suppliers.dc.html" style="{{b2}}">Suppliers</a>
+          <a href="SkuEdit.dc.html" style="{{b2}}">SKUs</a>
+        </section>
+      </aside>
+    </div>
+
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 12px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span><sc-if value="{{toastNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="flex: none; color: #ffc7da; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">Next: {{toastLabel}} →</a></sc-if></div></sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.34); display: flex; align-items: center; justify-content: center; padding: 16px">
+    <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" style="width: 440px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 12px">
+      <h2 id="kp-cf-title" style="margin: 0; font-size: 17px; font-weight: 600">{{cfTitle}}</h2>
+      <p style="margin: 0; color: #4a4a52">{{cfBody}}</p>
+      <sc-if value="{{cfHasReasons}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Reason (required)</span><sc-for list="{{cfReasons}}" as="cr" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{cr.checked}}" onClick="{{cr.pick}}" style="{{cr.style}}"><span aria-hidden="true" style="{{cr.dot}}"></span>{{cr.label}}</button></sc-for><sc-if value="{{cfNeed}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #007aff">Pick a reason to continue.</span></sc-if></div></sc-if>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{cfCancel}}" style="{{b2}}">Cancel</button><button type="button" onClick="{{cfOk}}" style="{{cfOkStyle}}">{{cfOkLabel}}</button></div>
+    </div></div></sc-if>
+  <div style="display: none" aria-hidden="true"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);';
+    const TONE = { w: ['#fff4dc', '#8a5a00'], d: ['#f5f5f7', '#d70015'], ok: ['#e9f8ee', '#1d7a3a'], i: ['#e8f0fe', '#1a4fa8'], n: ['#f5f5f7', '#6e6e73'], q: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const b2 = 'border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:#f2f2f5;color:#1d1d1f;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;';
+    const b2off = b2 + 'opacity:0.45;cursor:not-allowed;';
+    const tab = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:38px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const rowS = sel => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;background:' + (sel ? '#f5f5f7;box-shadow:inset 3px 0 0 ' + accent + ',0 0 0 1px rgba(0,0,0,0.06);' : 'transparent;');
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const tickBtn = 'flex:none;border:0;background:transparent;padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    const toast = (msg, next, label) => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg: 'Done (demo): ' + msg, next: next || null, label: label || '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+      if (next) setTimeout(() => { try { const a = document.querySelector('a[data-auto-next="' + next + '"]'); if (a) a.click(); } catch (e) {} }, 1200);
+    };
+    const info = msg => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg, next: null, label: '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+    };
+    const confirmIt = o => this.setState({ cf: o, cfPick: null, cfTried: false });
+    const cf = S.cf || null;
+    const cfReasonList = cf && cf.reasons ? cf.reasons : [];
+    const COMMON = {
+      accent, b2,
+      toastOn: !!S.toast, toastMsg: S.toast ? S.toast.msg : '', toastNext: !!(S.toast && S.toast.next), toastHref: (S.toast && S.toast.next) || 'Stock.dc.html', toastLabel: (S.toast && S.toast.label) || '',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfOkLabel: cf ? cf.ok : '',
+      cfHasReasons: cfReasonList.length > 0, cfNeed: !!(S.cfTried && !S.cfPick),
+      cfReasons: cfReasonList.map(r => ({ label: r, checked: String(S.cfPick === r), pick: () => this.setState({ cfPick: r }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;' + (S.cfPick === r ? 'background:#f5f5f7;box-shadow:inset 0 0 0 1.5px #1d1d1f;font-weight:600;' : 'background:#fafafb;'), dot: 'flex:none;width:14px;height:14px;border-radius:50%;' + (S.cfPick === r ? 'background:#1d1d1f;box-shadow:inset 0 0 0 3px #ffffff,0 0 0 1.5px #1d1d1f;' : 'box-shadow:inset 0 0 0 1.5px #b4b4bc;') })),
+      cfCancel: () => this.setState({ cf: null, cfPick: null, cfTried: false }),
+      cfOk: () => { if (!cf) return; if (cfReasonList.length && !S.cfPick) { this.setState({ cfTried: true }); return; } const pick = S.cfPick; this.setState({ cf: null, cfPick: null, cfTried: false }); cf.run(pick); },
+      cfOkStyle: 'border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:980px;padding:0 18px;min-height:40px;color:#ffffff;background:' + (cf && cf.danger ? '#b3123f' : '#1d1d1f') + ';'
+    };
+
+    const flt = S.flt || 'active';
+    const BASE = [
+      ['t1', 'Amoxicillin 250 mg capsule', 'AMX-250', 'Sinar Farma Sdn Bhd (test)', 'Box of 100', 100, 82.00, 5, 2, true, true],
+      ['t2', 'Amoxicillin 250 mg capsule', 'AMX-250', 'MedSupply Utama (test)', 'Box of 500', 500, 395.00, 9, 1, false, true],
+      ['t3', 'Paracetamol 500 mg tablet', 'PCM-500', 'Sinar Farma Sdn Bhd (test)', 'Box of 1,000', 1000, 150.00, 4, null, true, true],
+      ['t4', 'Salbutamol inhaler 100 mcg', 'SAL-100', 'MedSupply Utama (test)', 'Box of 10', 10, 160.00, 7, 1, true, true],
+      ['t5', 'Omeprazole 20 mg capsule', 'OMP-020', 'Sinar Farma Sdn Bhd (test)', 'Box of 100', 100, 98.00, 5, null, true, true],
+      ['t6', 'Gauze swab 10 x 10', 'GZ-1010', 'KL Medik Trading (test)', 'Carton of 100', 100, 476.00, 3, 1, true, true],
+      ['t7', 'Ibuprofen 400 mg tablet', 'IBU-400', 'Sinar Farma Sdn Bhd (test)', 'Box of 500', 500, 185.00, 5, null, true, true],
+      ['t8', 'Cetirizine 10 mg tablet', 'CET-010', 'MedSupply Utama (test)', 'Box of 100', 100, null, 6, null, true, true],
+      ['t9', 'Metformin 500 mg tablet', 'MET-500', 'KL Medik Trading (test)', 'Box of 1,000', 1000, 360.00, 8, 2, false, false]
+    ];
+    const edits = S.edits || {};
+    const added = S.added || [];
+    const all = added.concat(BASE).map(r => edits[r[0]] ? edits[r[0]] : r);
+    const shown = all.filter(r => flt === 'active' ? r[10] : !r[10]);
+    const mode = S.mode || 'add';
+    const editRow = mode === 'edit' ? all.find(r => r[0] === S.editK) : null;
+    const fPref = S.fPref ?? (editRow ? editRow[9] : false);
+    const fActive = S.fActive ?? (editRow ? editRow[10] : true);
+    const SUPS = ['Sinar Farma Sdn Bhd (test)', 'MedSupply Utama (test)', 'KL Medik Trading (test)'];
+    const supI = S.sup ?? 0;
+    const unit = r => r[1].indexOf('inhaler') >= 0 ? 'inhaler' : r[1].indexOf('Gauze') >= 0 ? 'pack' : r[1].indexOf('capsule') >= 0 ? 'capsule' : 'tablet';
+    const sw = on => 'border:0;cursor:pointer;font:inherit;display:flex;align-items:center;gap:10px;min-height:44px;background:transparent;padding:0;text-align:left;';
+    const knob = on => 'flex:none;width:40px;height:24px;border-radius:980px;background-color:' + (on ? '#1d7a3a' : '#c7c7cc') + ';background-image:radial-gradient(circle at ' + (on ? '28px' : '12px') + ' 12px,#ffffff 8px,transparent 9px);';
+    const rows = shown.map(r => ({ item: r[1], sku: r[2], sup: r[3], pack: r[4] + ' (' + r[5] + ' ' + unit(r) + ')', price: r[6] == null ? 'Not recorded' : 'RM ' + r[6].toFixed(2), lead: r[7] + (r[7] === 1 ? ' day' : ' days'), min: r[8] == null ? 'None' : r[8] + (r[8] === 1 ? ' pack' : ' packs'), pref: r[9], prefS: chip('ok'), inactive: !r[10], inS: chip('n'),
+      edit: () => this.setState({ mode: 'edit', editK: r[0], fPref: null, fActive: null }), editL: 'Edit ' + r[2] + ' from ' + r[3],
+      row: 'display:grid;grid-template-columns:minmax(180px,1.6fr) minmax(150px,1.2fr) 150px 110px 80px 100px 80px;gap:10px;align-items:center;padding:4px 10px;min-height:52px;border-radius:14px;' + (editRow && editRow[0] === r[0] ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 ' + accent + ',0 0 0 1px rgba(0,0,0,0.06);' : 'border-bottom:1px solid #f5f5f7;') }));
+    const save = () => {
+      if (mode === 'edit' && editRow) {
+        const n = editRow.slice(); n[9] = fPref; n[10] = fActive;
+        this.setState({ edits: Object.assign({}, edits, { [editRow[0]]: n }), mode: 'add', fPref: null, fActive: null });
+        toast('price list row saved: ' + editRow[2] + ' from ' + editRow[3] + (fPref ? ' (preferred)' : '') + '.');
+      } else {
+        const id = 'n' + added.length;
+        const n = [id, 'Loratadine 10 mg tablet', 'LOR-010', SUPS[supI], 'Box of 100', 100, 45.00, 5, 1, fPref, true];
+        this.setState({ added: [n].concat(added), fPref: null, flt: 'active' });
+        toast('price list row added: LOR-010 from ' + SUPS[supI] + '.');
+      }
+    };
+    return {
+      ...COMMON,
+      primaryLabel: mode === 'edit' ? 'Save changes' : 'Add row', primaryClick: save, saveWord: mode === 'edit' ? 'Save changes' : 'Add row',
+      cardS: card, rows,
+      filters: [['active', 'Active rows'], ['inactive', 'Inactive rows']].map(([k, label]) => ({ label, sel: String(flt === k), go: () => this.setState({ flt: k }), style: tab(flt === k) })),
+      search: () => info('Search applied (demo).'),
+      isAdd: mode !== 'edit', isEdit: mode === 'edit',
+      formTitle: mode === 'edit' && editRow ? 'Edit ' + editRow[2] + ' from ' + editRow[3] : 'Add a price list row',
+      formSub: mode === 'edit' && editRow ? editRow[1] : 'SKU: Loratadine 10 mg tablet (LOR-010)',
+      supOpts: SUPS.map((s, i) => ({ label: s, sel: String(supI === i), go: () => this.setState({ sup: i }), style: tab(supI === i) })),
+      fPack: editRow ? editRow[4] : 'Box of 100', fQty: editRow ? String(editRow[5]) : '100', fPrice: editRow ? (editRow[6] == null ? '' : editRow[6].toFixed(2)) : '45.00', fLead: editRow ? String(editRow[7]) : '5', fMin: editRow ? (editRow[8] == null ? '' : String(editRow[8])) : '1',
+      fPref: String(fPref), togPref: () => this.setState({ fPref: !fPref }), prefSw: sw(fPref), prefKnob: knob(fPref),
+      fActive: String(fActive), togActive: () => this.setState({ fActive: !fActive }), actSw: sw(fActive), actKnob: knob(fActive),
+      cancel: () => this.setState({ mode: 'add', fPref: null, fActive: null })
+    };
+
+  }
+}
+</script>
+</body>
+</html>

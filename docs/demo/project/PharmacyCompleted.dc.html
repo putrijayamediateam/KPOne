@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dispensary completed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;max-height:none !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-grid2{grid-template-columns:1fr !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+[data-view-only="true"] button:not([role="tab"]):not([role="radio"]):not([aria-expanded]):not([aria-pressed]):not([aria-label="Close"]){display:none !important}
+[data-view-only="true"] [role="tabpanel"] button[aria-pressed]{display:revert}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<sc-if value="{{kpViewOnly}}" hint-placeholder-val="{{ false }}"><div role="note" style="position: fixed; left: 50%; top: 12px; transform: translateX(-50%); z-index: 80; background: #1d1d1f; color: #ffffff; border-radius: 980px; padding: 8px 16px; font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0,0,0,0.2)">View only · doctors can look at Dispensary but not change it</div></sc-if>
+<div data-view-only="{{kpViewOnlyS}}" style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Pharmacy" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: flex-start; gap: 12px">
+      <div style="display: flex; flex-direction: column; gap: 4px; min-width: 0">
+        <h1 id="dlg-title" style="margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -0.01em">Dispensary completed</h1>
+        <span style="font-size: 13px; color: #6e6e73">Kavitha d/o Raman · KP-000121 · KPV-00004118 · A-010 · Panel: AIA</span>
+      </div>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end">
+        <span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 2px 9px; background: #e9f8ee; color: #1d7a3a">Built</span><button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.06); color: #1d1d1f; min-height: 36px; padding: 0 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+        <a href="Pharmacy.dc.html" aria-label="Close" style="flex: none; width: 36px; height: 36px; border-radius: 50%; background: rgba(0,0,0,0.06); display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" style="fill: none; stroke: #1d1d1f; stroke-width: 2; stroke-linecap: round"><path d="M6 6l12 12M18 6 6 18"/></svg></a>
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start">
+      <div style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 14px 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap">
+          <span style="font-size: 12px; font-weight: 600; border-radius: 980px; padding: 3px 10px; background: #e9f8ee; color: #1d7a3a">Completed 20 Nov 2026, 10:18 AM</span>
+          <span style="font-size: 13px; color: #3a3a3c; flex: 1; min-width: 240px">This case is read-only. Fulfilment has finished and it cannot be returned to the doctor. If the patient brings medicine back, record it under Medicine returns.</span>
+        </section>
+        <section aria-labelledby="h-ret" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 id="h-ret" style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Medicine returns</h2><span style="font-size: 12.5px; color: #6e6e73">{{countsLine}}</span><span style="margin-left: auto; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 3px 10px; background: #fff4dc; color: #8a5a00">Recording a return gives no money back.</span></div>
+          <sc-for list="{{lines}}" as="l" hint-placeholder-count="3">
+            <div style="border-radius: 14px; box-shadow: 0 0 0 1px #ececf0; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+              <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+                <div style="flex: 1; min-width: 200px"><div style="font-weight: 600">{{l.name}}</div><div style="font-size: 12px; color: #6e6e73">{{l.batch}}</div></div>
+                <span style="font-size: 13px; color: #6e6e73">Dispensed <b style="color: #1d1d1f">{{l.disp}}</b></span>
+                <span style="font-size: 13px; color: #6e6e73">Returned <b style="color: #1d1d1f">{{l.ret}}</b></span>
+                <span style="font-size: 13px; color: #6e6e73">Can still return <b style="color: #1d1d1f">{{l.left}}</b></span>
+                <button type="button" onClick="{{l.toggle}}" aria-expanded="{{l.open}}" style="{{l.btnS}}">{{l.btn}}</button>
+              </div>
+              <div style="{{l.formS}}">
+                <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Quantity returned</span><span style="display: flex; align-items: center; gap: 8px"><button type="button" onClick="{{l.minus}}" aria-label="Less" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; width: 44px; padding: 0">−</button><span style="min-width: 70px; text-align: center; font-weight: 600">{{l.qty}}</span><button type="button" onClick="{{l.plus}}" aria-label="More" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; width: 44px; padding: 0">+</button><span style="font-size: 12.5px; color: #6e6e73">More than 0 and at most {{l.left}}.</span></span></div>
+                <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Reason</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{l.reasons}}" as="o" hint-placeholder-count="5"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+                <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Condition seen</span><div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{l.conds}}" as="o" hint-placeholder-count="3"><button type="button" aria-pressed="{{o.on}}" onClick="{{o.pick}}" style="{{o.s}}">{{o.label}}</button></sc-for></div></div>
+                <span style="font-size: 12.5px; color: #6e6e73">Nothing goes back into stock now. A CA Supervisor who did not record it checks it later.</span>
+                <div style="display: flex; justify-content: flex-end"><button type="button" onClick="{{l.record}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap">Record return</button></div>
+              </div>
+              <sc-for list="{{l.rows}}" as="r" hint-placeholder-count="1">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border-radius: 14px; background: #fafafb">
+                  <div style="flex: 1; min-width: 220px"><div style="font-weight: 500">{{r.qty}} · {{r.reason}} · {{r.cond}}</div><div style="font-size: 12px; color: #6e6e73">Recorded by {{r.by}} · {{r.at}}</div></div>
+                  <span style="{{r.chip}}">{{r.status}}</span>
+                  <span style="{{r.actS}}">
+                    <button type="button" onClick="{{r.dispose}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Dispose</button>
+                    <button type="button" onClick="{{r.quar}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap">Quarantine</button>
+                    <button type="button" onClick="{{r.refuse}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Refuse</button>
+                  </span>
+                  <span style="{{r.ownS}}">You recorded this, so someone else checks it.</span>
+                </div>
+              </sc-for>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+      <div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">What the check does</h2>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><b style="font-weight: 600">Dispose</b><span style="font-size: 12.5px; color: #6e6e73; text-align: right">No stock change</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><b style="font-weight: 600">Quarantine</b><span style="font-size: 12.5px; color: #6e6e73; text-align: right">Goes to Patient Returns, never dispensed again</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5; border-bottom: 0"><b style="font-weight: 600">Refuse</b><span style="font-size: 12.5px; color: #6e6e73; text-align: right">Recorded by mistake; frees the quantity</span></div>
+          <span style="font-size: 12px; color: #6e6e73">Controlled medicines are never quarantined. No refund in KPOne.</span>
+          <a href="Pharmacy.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; border: 0; background: transparent; padding: 0 4px; font: inherit; font-weight: 600; color: #007aff; cursor: pointer">All returns to check ›</a>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Labels</h2>
+          <span style="font-size: 13px; color: #3a3a3c">A reprint shows REPRINT and is logged. It prints the saved lines as they are now.</span>
+          <a href="DrugLabel.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; border: 0; background: transparent; padding: 0 4px; font: inherit; font-weight: 600; color: #007aff; cursor: pointer">Open label preview ›</a>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Follow-up</h2><span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 2px 9px; background: #f5f3ff; color: #6d28d9; white-space: nowrap">Proposal: needs owner approval</span></div>
+          <span style="font-size: 13px; color: #3a3a3c">Put this patient on the follow-up list (for example, outside lab results).</span>
+          <a href="Admin.dc.html" style="display: inline-flex; align-items: center; min-height: 44px; border: 0; background: transparent; padding: 0 4px; font: inherit; font-weight: 600; color: #007aff; cursor: pointer">Open follow-up list ›</a>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; padding-top: 4px">
+      <a href="Pharmacy.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none; background: rgba(0,0,0,0.06); color: #1d1d1f">Close</a><a href="DrugLabel.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none; background: rgba(0,0,0,0.06); color: #1d1d1f">Print current labels</a><a href="Registration.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; text-decoration: none; background: rgba(0,0,0,0.06); color: #1d1d1f">Return to Registration</a><a href="Billing.dc.html" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: {{kpAccent}}; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none">Continue to Billing</a>
+    </div>
+  </div>
+
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-PharmacyCompleted" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">{{wConfNote}}</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfNoLabel}}</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  _kpViewOnly() {
+    if (!this._kpRoleHooked && typeof window !== 'undefined') { this._kpRoleHooked = true; try { window.addEventListener('kp-role-change', () => this.setState(Object.assign({}, this.state || {}))); } catch (e) { /* no window */ } }
+    try { return typeof localStorage !== 'undefined' && localStorage.getItem('kp-role') === 'resident_doctor'; } catch (e) { return false; }
+  }
+  renderVals() { const v = this._kpViewOnly(); return Object.assign({}, this._kpBaseRender(), { kpViewOnly: v, kpViewOnlyS: v ? 'true' : 'false' }); }
+
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: 'Done (demo): ' + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-PharmacyCompleted'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _pill(on) { return 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:#e6e6ec;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);' : 'background:#f5f5f7;color:#3a3a3c;'); }
+  _tab(on) { return 'display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:14px;border-radius:980px;padding:0 16px;min-height:44px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;'); }
+  _chip(t) { return 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#f5f5f7;color:#d70015;', mute: 'background:#f5f5f7;color:#6e6e73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute']; }
+  _tick(on) { return 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;' + (on ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;'); }
+  _show(on, disp) { return on ? 'display:' + (disp || 'flex') + ';' : 'display:none;'; }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#007aff;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#8ec5ff;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm', wConfNote: 'Demo only. Nothing is saved.', wConfNoLabel: 'Cancel',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+
+  _kpBaseRender() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "A finished dispensary case, read only, with medicine returns and label reprints.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Dispensary","href":"Pharmacy.dc.html"},{"k":"Print current labels","href":"DrugLabel.dc.html"},{"k":"Return to Registration","href":"Registration.dc.html"},{"k":"Continue to Billing","href":"Billing.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["This case cannot be returned to the doctor. If the patient brings medicine back, record it under Medicine returns.","Recording a return gives no money back. A CA Supervisor who did not record it checks it later.","Controlled medicines are never quarantined."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const s = this.state || {};
+    const RS = ['Patient did not use it', 'Wrong medicine or strength given', 'Patient reaction', 'Dispensing error', 'Other'];
+    const CS = ['Sealed and in date', 'Opened or damaged', 'Cannot tell'];
+    const base = [
+      { k: 'ome', name: 'Omeprazole 20 mg capsule', unit: 'capsule', disp: 14, batch: 'Batch OM2611 · exp 30/06/2027' },
+      { k: 'dom', name: 'Domperidone 10 mg tablet', unit: 'tablet', disp: 10, batch: 'Batch DP0927 · exp 31/01/2028' },
+      { k: 'ant', name: 'Antacid suspension 120 ml', unit: 'bottle', disp: 1, batch: 'Batch AS1150 · exp 31/03/2027' }
+    ];
+    const seed = { dom: [{ id: 'r1', qty: 4, reason: RS[0], cond: CS[0], by: 'Aina R.', at: '20 Nov, 10:42 AM', st: 'wait' }] };
+    const R = s.returns || seed;
+    const ST = { wait: ['Waiting for a check', 'warn'], dispose: ['Checked: disposed by Siti', 'mute'], quar: ['Checked: quarantined by Siti', 'info'], refuse: ['Refused by Siti: recorded twice', 'bad'] };
+    const upd = (k, id, st) => ({ returns: Object.assign({}, R, { [k]: R[k].map(r => r.id === id ? Object.assign({}, r, { st }) : r) }) });
+    let waiting = 0;
+    const lines = base.map(b => {
+      const rows = R[b.k] || [];
+      const counted = rows.filter(r => r.st !== 'refuse').reduce((a, r) => a + r.qty, 0);
+      const left = b.disp - counted;
+      const open = s.open === b.k;
+      const f = (s.form && s.form[b.k]) || { qty: 1, reason: RS[0], cond: CS[0] };
+      const setF = o => this._set({ form: Object.assign({}, s.form, { [b.k]: Object.assign({}, f, o) }) });
+      const qty = Math.min(f.qty, Math.max(left, 1));
+      rows.forEach(r => { if (r.st === 'wait') waiting++; });
+      return {
+        name: b.name, batch: b.batch, disp: b.disp + ' ' + b.unit, ret: counted + ' ' + b.unit, left: left + ' ' + b.unit,
+        open: String(open), btn: open ? 'Close' : 'Record a return',
+        btnS: left > 0 ? 'display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; padding: 0 16px; min-height: 44px; font: inherit; font-weight: 500; box-shadow: 0 0 0 1px rgba(0,0,0,0.10); cursor: pointer; white-space: nowrap' : 'display:none;',
+        toggle: () => this._set({ open: open ? '' : b.k }),
+        formS: open ? 'display:flex;flex-direction:column;gap:12px;padding:12px;border-radius:14px;background:#fafafb;' : 'display:none;',
+        qty: qty + ' ' + b.unit,
+        minus: () => setF({ qty: Math.max(1, qty - 1) }), plus: () => setF({ qty: Math.min(left, qty + 1) }),
+        reasons: RS.map(o => ({ label: o, on: String(o === f.reason), s: this._pill(o === f.reason), pick: () => setF({ reason: o }) })),
+        conds: CS.map(o => ({ label: o, on: String(o === f.cond), s: this._pill(o === f.cond), pick: () => setF({ cond: o }) })),
+        record: this._demo('return of ' + qty + ' ' + b.unit + ' recorded for ' + b.name + '; it now waits for a check', '', '', { open: '', returns: Object.assign({}, R, { [b.k]: rows.concat([{ id: 'n' + rows.length + b.k, qty, reason: f.reason, cond: f.cond, by: 'Siti (you)', at: '20 Nov, now', st: 'wait', own: true }]) }) }),
+        rows: rows.map(r => ({
+          qty: r.qty + ' ' + b.unit, reason: r.reason, cond: r.cond, by: r.by, at: r.at,
+          status: ST[r.st][0], chip: this._chip(ST[r.st][1]),
+          actS: r.st === 'wait' && !r.own ? 'display:flex;gap:6px;flex-wrap:wrap;' : 'display:none;',
+          ownS: r.st === 'wait' && r.own ? 'font-size:12px;color:#6e6e73;' : 'display:none;',
+          dispose: this._demo('return disposed; no stock change', '', '', upd(b.k, r.id, 'dispose')),
+          quar: this._demo('return quarantined into Patient Returns (not for dispensing)', '', '', upd(b.k, r.id, 'quar')),
+          refuse: this._ask('Refuse this return? It is kept in history and the quantity can be recorded again.', 'Refuse', this._demo('return refused: recorded twice', '', '', upd(b.k, r.id, 'refuse')))
+        }))
+      };
+    });
+    return {
+      ...this._wVals(), accent, lines,
+      countsLine: '3 medicine lines · ' + waiting + ' return' + (waiting === 1 ? '' : 's') + ' waiting for a check'
+    };
+  }
+
+}
+</script>
+</body>
+</html>

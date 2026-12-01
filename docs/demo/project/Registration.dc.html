@@ -1,0 +1,649 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Registration</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #0a56d1;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; z-index: 40"><dc-import name="Sidebar" page="Registration.dc.html" active="front" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="CA" user-ini="AR" duty="07:55" start-collapsed="{{true}}" hint-size="100px,1080px"></dc-import></div>
+
+  <div style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; flex-direction: column; gap: 14px; padding: 28px 32px 4px; ">
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <h1 style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">Registration</h1>
+        <div role="group" aria-label="Registration view" style="display: inline-flex; gap: 2px; background: rgba(0,0,0,0.06); border-radius: 980px; padding: 3px"><sc-for list="{{views}}" as="vw" hint-placeholder-count="2"><button type="button" aria-pressed="{{vw.on}}" onClick="{{vw.go}}" style="{{vw.style}}">{{vw.label}}</button></sc-for></div>
+        <span style="font-size: 13px; color: #6e6e73">{{subLine}}</span>
+        <sc-if value="{{isMine}}" hint-placeholder-val="{{ true }}"><a href="RegisterVisit.dc.html" style="margin-left: auto; display: inline-flex; align-items: center; border: 0; border-radius: 980px; background: {{accent}}; color: #ffffff; min-height: 34px; padding: 7px 16px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer">Register visit</a></sc-if>
+      </div>
+      <sc-if value="{{isMine}}" hint-placeholder-val="{{ true }}">
+      <div role="tablist" aria-label="Registration" style="display: flex; gap: 6px; flex-wrap: wrap">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+          <button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}<span style="{{t.countS}}">{{t.count}}</span></button>
+        </sc-for>
+      </div>
+      </sc-if>
+    </header>
+
+    <div style="flex: 1; min-height: 0; overflow: auto; padding: 22px 32px 40px">
+      <sc-if value="{{isAll}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 16px">
+          <section style="{{card}}">
+            <h2 style="margin: 0; padding: 16px 20px 6px; font-size: 15px; font-weight: 600">Today by branch</h2>
+            <div style="overflow-x: auto">
+              <div style="min-width: 760px">
+                <div style="{{abHead}}"><span>Branch</span><span style="text-align: right">Registered</span><span style="text-align: right">Waiting</span><span style="text-align: right">With doctor</span><span style="text-align: right">Done</span><span style="text-align: right">Longest wait</span><span></span></div>
+                <sc-for list="{{abRows}}" as="b" hint-placeholder-count="3">
+                  <div style="{{b.rowS}}"><span style="font-weight: 600">{{b.name}}</span><span style="{{num}}">{{b.reg}}</span><span style="{{num}}">{{b.wait}}</span><span style="{{num}}">{{b.doc}}</span><span style="{{num}}">{{b.done}}</span><span style="{{b.longS}}">{{b.longest}}<sc-if value="{{b.isLong}}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 11.5px; font-weight: 600">Long wait</span></sc-if></span><span style="text-align: right"><button type="button" onClick="{{b.open}}" aria-label="{{b.openLabel}}" style="{{ghostS}}">Open branch</button></span></div>
+                </sc-for>
+                <div style="{{abTotalS}}"><span>Total</span><span style="{{num}}">{{abT.reg}}</span><span style="{{num}}">{{abT.wait}}</span><span style="{{num}}">{{abT.doc}}</span><span style="{{num}}">{{abT.done}}</span><span style="{{num}}">—</span><span></span></div>
+              </div>
+            </div>
+          </section>
+          <section style="{{card}}">
+            <h2 style="margin: 0; padding: 16px 20px 6px; font-size: 15px; font-weight: 600">QR check-ins waiting for review</h2>
+            <sc-for list="{{abQr}}" as="q" hint-placeholder-count="3">
+              <div style="{{q.rowS}}"><span>{{q.name}}</span><span style="{{num}}">{{q.n}}</span></div>
+            </sc-for>
+            <div style="{{abQrTotalS}}"><span>Total</span><span style="{{num}}">{{abQrTotal}}</span></div>
+          </section>
+          <p style="margin: 0; font-size: 12.5px; color: #6e6e73">Counts only. Registering, calling and QR review still happen at each branch.</p>
+        </div>
+      </sc-if>
+      <sc-if value="{{isMine}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap">
+      <div style="flex: 999 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+
+        <sc-if value="{{showBoard}}" hint-placeholder-val="{{ true }}">
+          <div style="display: flex; flex-direction: column; gap: 16px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <label style="flex: 1 1 280px; max-width: 360px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search today's visits</span><input type="search" placeholder="Search name, KP number or queue number" onInput="{{onBoardQ}}" style="{{inp}}"></label>
+              <div role="group" aria-label="Doctor" style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{docPills}}" as="d" hint-placeholder-count="3"><button type="button" aria-pressed="{{d.on}}" onClick="{{d.go}}" style="{{d.style}}">{{d.label}}</button></sc-for></div>
+              <button type="button" onClick="{{togglePanel}}" aria-expanded="{{panelOnS}}" style="margin-left: auto; border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 30px; padding: 4px 12px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer">{{panelLabel}}</button>
+            </div>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <div role="group" aria-label="Show" style="display: flex; gap: 2px; background: rgba(0,0,0,0.07); border-radius: 980px; padding: 2px; flex-wrap: wrap"><sc-for list="{{filters}}" as="f" hint-placeholder-count="7"><button type="button" aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}}<span style="{{f.nS}}">{{f.n}}</span></button></sc-for></div>
+              <span style="{{stageNoteS}}">{{stageNote}}</span>
+            </div>
+            <section style="{{card}}">
+              <div style="{{headRow}}"><span></span><span>No.</span><span>Patient</span><span>Status</span><span>Doctor</span><span>Who pays</span><span></span></div>
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+                <div style="border-top: 1px solid rgba(0,0,0,0.08)">
+                <div style="{{r.rowS}}">
+                  <button type="button" onClick="{{r.toggle}}" aria-expanded="{{r.openS}}" aria-label="{{r.toggleLabel}}" style="border: 0; background: transparent; width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{r.chevI}}"><path d="m9 6 6 6-6 6"/></svg></button>
+                  <span style="font-weight: 600; font-variant-numeric: tabular-nums">{{r.no}}</span>
+                  <span style="min-width: 0"><span style="display: block; font-weight: 500">{{r.name}}</span><span style="font-size: 12.5px; color: #6e6e73">{{r.kp}} · {{r.since}}</span></span>
+                  <span style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap"><span>{{r.status}}</span><sc-if value="{{r.urgent}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #D70015">Urgent</span></sc-if><sc-if value="{{r.long}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #B25000">Long wait</span></sc-if><sc-if value="{{r.notReady}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; font-weight: 600; color: #8a5a00; background: #fff4dc; border-radius: 980px; padding: 1px 8px">Not ready to call</span></sc-if></span>
+                  <span style="color: #3a3a3f">{{r.doctor}}</span>
+                  <span style="color: #3a3a3f">{{r.pays}}</span>
+                  <button type="button" onClick="{{r.act}}" style="{{r.btnS}}">{{r.action}}</button>
+                </div>
+                <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+                  <div style="margin: 0 20px 14px 56px; padding: 12px 14px; border-radius: 10px; background: #f5f5f7; display: flex; flex-direction: column; gap: 10px">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px 18px"><sc-for list="{{r.more}}" as="m" hint-placeholder-count="4"><span><span style="display: block; font-size: 11.5px; color: #6e6e73">{{m.k}}</span><span style="{{m.s}}">{{m.v}}</span></span></sc-for></div>
+                    <div style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 11.5px; font-weight: 600; color: #6e6e73">Today</span><sc-for list="{{r.tl}}" as="t" hint-placeholder-count="3"><span style="display: flex; gap: 10px; align-items: center; font-size: 13px"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 50%; background: #aeaeb2"></span><span style="flex: 1">{{t.what}}</span><span style="color: #6e6e73; font-variant-numeric: tabular-nums">{{t.at}}</span></span></sc-for></div>
+                    <div style="display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{r.extras}}" as="x" hint-placeholder-count="3"><button type="button" onClick="{{x.go}}" style="border: 0; border-radius: 980px; background: #ffffff; color: #1d1d1f; min-height: 30px; padding: 4px 12px; font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)">{{x.label}}</button></sc-for></div>
+                  </div>
+                </sc-if>
+                </div>
+              </sc-for>
+              <sc-if value="{{boardEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 18px 20px; color: #6e6e73">Nothing here right now.</p></sc-if>
+            </section>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showQr}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 16px">
+            <span style="font-size: 12.5px; color: #6e6e73">Nothing is created until you accept · forms are deleted after 30 days</span>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <sc-for list="{{qrStrip}}" as="s" hint-placeholder-count="4"><button type="button" onClick="{{s.go}}" aria-expanded="{{s.exp}}" style="{{s.style}}"><span style="font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="font-size: 12.5px; color: #6e6e73">{{s.k}}</span></button></sc-for>
+            </div>
+            <sc-if value="{{qrXOpen}}" hint-placeholder-val="{{ false }}">
+              <section style="{{card}}padding: 14px 18px; display: flex; flex-direction: column; gap: 8px">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 style="{{h2}}">{{qrX.title}}</h2><span style="font-size: 12.5px; color: #6e6e73">{{qrX.note}}</span><span style="margin-left: auto; display: flex; gap: 2px; background: rgba(0,0,0,0.07); border-radius: 980px; padding: 2px"><sc-for list="{{qrX.filters}}" as="f" hint-placeholder-count="0"><button type="button" aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}} {{f.n}}</button></sc-for></span></div>
+                <div style="{{qrXHead}}"><sc-for list="{{qrX.cols}}" as="c" hint-placeholder-count="4"><span>{{c.label}}</span></sc-for></div>
+                <sc-for list="{{qrX.rows}}" as="x" hint-placeholder-count="2"><div style="{{x.s}}"><span><span style="display: block; font-weight: 500">{{x.a}}</span><span style="font-size: 12px; color: #6e6e73">{{x.b}}</span></span><span>{{x.c}}</span><span style="color: #6e6e73">{{x.d}}</span><span style="{{x.chip}}">{{x.status}}</span></div></sc-for>
+              </section>
+            </sc-if>
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <h2 style="{{h2}}">{{qrTitle}}</h2>
+              <div role="group" aria-label="QR check-ins" style="margin-left: auto; display: flex; gap: 2px; background: rgba(0,0,0,0.07); border-radius: 980px; padding: 2px"><sc-for list="{{qrTabs}}" as="t" hint-placeholder-count="4"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+            </div>
+            <section style="{{card}}">
+              <div style="{{qrHead}}"><span>Submitted</span><span>Name (as typed)</span><span>Wants</span><span>Match</span><span></span></div>
+              <sc-for list="{{qr}}" as="q" hint-placeholder-count="3">
+                <div style="{{q.rowS}}">
+                  <span style="color: #6e6e73">{{q.at}}</span>
+                  <span style="min-width: 0"><span style="display: block; font-weight: 500">{{q.name}}</span><span style="font-size: 12px; color: #6e6e73">{{q.sub}}</span></span>
+                  <span>{{q.wants}}</span>
+                  <span style="{{q.matchS}}">{{q.match}}</span>
+                  <button type="button" onClick="{{q.act}}" style="{{q.btnS}}">{{q.btn}}</button>
+                </div>
+              </sc-for>
+              <sc-if value="{{qrEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 18px 20px; color: #6e6e73">{{qrEmptyText}}</p></sc-if>
+            </section>
+            <sc-if value="{{showReview}}" hint-placeholder-val="{{ false }}">
+              <section style="{{card}}padding: 18px 20px; display: flex; flex-direction: column; gap: 12px">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 style="{{h2}}">{{R.name}}</h2><span style="margin-left: auto; font-size: 12px; font-weight: 600; color: #8a5a00; background: #fff4dc; border-radius: 980px; padding: 3px 10px">{{R.when}}</span></div>
+                <span style="font-size: 12.5px; color: #6e6e73">{{R.visit}}</span>
+                <div style="display: grid; grid-template-columns: 120px minmax(0, 1fr) minmax(0, 1fr); font-size: 13px; border-radius: 10px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08)">
+                  <span style="padding: 8px 10px; background: #f5f5f7; font-size: 11.5px; font-weight: 600; color: #6e6e73">Field</span>
+                  <span style="padding: 8px 10px; background: #f5f5f7; font-size: 11.5px; font-weight: 600; color: #6e6e73">On the form</span>
+                  <span style="padding: 8px 10px; background: #f5f5f7; font-size: 11.5px; font-weight: 600; color: #6e6e73">{{R.kp}}</span>
+                  <sc-for list="{{compare}}" as="c" hint-placeholder-count="5"><span style="padding: 9px 10px; border-top: 1px solid rgba(0,0,0,0.08); color: #6e6e73">{{c.k}}</span><span style="{{c.s}}">{{c.a}}</span><span style="{{c.s}}">{{c.b}}</span></sc-for>
+                </div>
+                <sc-if value="{{R.hasNote}}" hint-placeholder-val="{{ false }}"><div style="padding: 10px 12px; border-radius: 10px; background: #fff4dc; color: #8a5a00; font-size: 12.5px">{{R.note}}</div></sc-if>
+                <sc-if value="{{R.differs}}" hint-placeholder-val="{{ false }}">
+                  <div role="radiogroup" aria-label="Phone to keep" style="display: flex; gap: 8px; flex-wrap: wrap">
+                    <button type="button" role="radio" aria-checked="{{keepA}}" onClick="{{pickKeep}}" style="{{keepS}}"><b>Keep saved</b><br><span style="color: #6e6e73">{{R.oldPh}}</span></button>
+                    <button type="button" role="radio" aria-checked="{{useA}}" onClick="{{pickUse}}" style="{{useS}}"><b>Use new</b><br><span style="color: #6e6e73">{{R.newPh}}</span></button>
+                  </div>
+                </sc-if>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px">
+                  <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{lbl}}">Doctor</span><button type="button" onClick="{{cycDoc}}" aria-label="Doctor: {{qrDoc}}. Tap to change." style="{{selBtn}}">{{qrDoc}}<span aria-hidden="true" style="color: #6e6e73">⌄</span></button></div>
+                  <div style="display: flex; flex-direction: column; gap: 6px"><span style="{{lbl}}">Panel <span style="color: #6e6e73">· confirm before it counts</span></span><button type="button" onClick="{{confPanel}}" aria-pressed="{{panelOkA}}" style="{{selBtn}}">{{R.panel}}<span style="{{panelOkS}}">{{panelOk}}</span></button></div>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                  <button type="button" onClick="{{qrReject}}" style="{{ghostS}}min-height: 40px; padding: 0 18px">Reject</button>
+                  <button type="button" onClick="{{qrCorrect}}" style="{{ghostS}}min-height: 40px; padding: 0 18px">Correct</button>
+                  <button type="button" onClick="{{qrAccept}}" style="margin-left: auto; border: 0; border-radius: 980px; background: {{accent}}; color: #ffffff; min-height: 40px; padding: 0 20px; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">Accept · {{R.q}}</button>
+                </div>
+              </section>
+            </sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showPatients}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 16px">
+            <section style="{{card}}padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+              <div style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap">
+                <span style="flex: 1 1 320px"><h2 style="{{h2}}">Patient directory</h2><span style="font-size: 12.5px; color: #6e6e73">Find an organisation-level Patient Master record. Search is server-side. Identity and phone values are masked in results.</span></span>
+                <a href="Admin.dc.html" style="{{ghostS}}min-height: 34px">Merge requests</a>
+                <a href="PatientCreate.dc.html" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; box-sizing: border-box">New patient</a>
+              </div>
+              <div role="group" aria-label="Search type" style="display: flex; gap: 2px; background: rgba(0,0,0,0.07); border-radius: 980px; padding: 2px; align-self: flex-start; flex-wrap: wrap"><sc-for list="{{ptypes}}" as="t" hint-placeholder-count="5"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+              <div style="display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap">
+                <label style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 4px"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search patients</span><input type="search" value="{{pQuery}}" placeholder="Name, IC or passport, KP number or phone" style="{{inp}}"><span style="font-size: 12px; color: #6e6e73">{{pHint}}</span></label>
+                <sc-if value="{{isPassport}}" hint-placeholder-val="{{ false }}"><label style="display: flex; flex-direction: column; gap: 4px; width: 110px"><span style="font-size: 12px; color: #6e6e73">Passport issuing country (2-letter code)</span><input value="SG" style="{{inp}}"></label></sc-if>
+                <button type="button" onClick="{{pSearch}}" style="{{ghostS}}min-height: 36px">Search</button>
+                <button type="button" onClick="{{pClear}}" style="{{ghostS}}min-height: 36px">Clear</button>
+              </div>
+            </section>
+            <sc-if value="{{pSearched}}" hint-placeholder-val="{{ true }}">
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><span style="font-weight: 600">{{pTotal}}</span><span style="font-size: 12.5px; color: #6e6e73">for {{pTypeLabel}} “{{pQuery}}”</span><span style="margin-left: auto; font-size: 12.5px; color: #6e6e73">Page {{pPage}} of {{pPages}}</span></div>
+              <section style="{{card}}">
+                <div style="{{patHead}}"><span>KP number</span><span>NAME</span><span>DOB / sex</span><span>IC / passport</span><span>Phone</span><span>Last visit</span><span></span></div>
+                <sc-for list="{{patients}}" as="p" hint-placeholder-count="4">
+                  <div style="{{p.rowS}}">
+                    <span style="font-variant-numeric: tabular-nums">{{p.kp}}</span>
+                    <a href="Patient.dc.html" style="font-weight: 500">{{p.name}}</a>
+                    <span style="color: #3a3a3f">{{p.dob}} · {{p.sex}}</span>
+                    <span style="color: #3a3a3f; font-variant-numeric: tabular-nums">{{p.ic}}</span>
+                    <span style="display: flex; align-items: center; gap: 6px; color: #3a3a3f">{{p.ph}}<button type="button" onClick="{{p.wa}}" aria-label="Open WhatsApp chat" title="Open WhatsApp chat" style="{{p.waS}}"><svg aria-hidden="true" viewBox="0 0 24 24" style="width: 14px; height: 14px; fill: #ffffff"><path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3z"/></svg></button></span>
+                    <span style="color: #3a3a3f">{{p.last}}</span>
+                    <span style="display: flex; gap: 6px; justify-content: flex-end"><a href="Patient.dc.html" style="{{p.ghost}}">Open</a><a href="RegisterVisit.dc.html" style="{{p.ghost}}">Register visit</a></span>
+                  </div>
+                </sc-for>
+                <sc-if value="{{pNoRows}}" hint-placeholder-val="{{ false }}"><p style="margin: 18px 20px; color: #6e6e73">No matching Patient Master records.</p></sc-if>
+              </section>
+              <div style="display: flex; gap: 8px; justify-content: flex-end"><button type="button" onClick="{{pPrev}}" style="{{pPrevS}}">Previous</button><button type="button" onClick="{{pNext}}" style="{{pNextS}}">Next</button></div>
+            </sc-if>
+            <sc-if value="{{pNotSearched}}" hint-placeholder-val="{{ false }}"><section style="{{card}}padding: 40px; text-align: center; color: #6e6e73">Start with a patient number, identity document, name, or phone.</section></sc-if>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{showFollowup}}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; flex-direction: column; gap: 16px">
+            <section style="{{card}}padding: 16px 18px; display: flex; flex-direction: column; gap: 12px">
+              <div style="display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap">
+                <span style="flex: 1 1 320px"><h2 style="{{h2}}">{{fuTitle}}</h2><span style="font-size: 12.5px; color: #6e6e73">{{fuNote}}</span></span>
+                <button type="button" onClick="{{goBoard}}" style="{{ghostS}}min-height: 34px">Visits today</button>
+              </div>
+              <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+                <span style="font-size: 12px; font-weight: 600; color: #6e6e73">{{fuFilterLabel}}</span>
+                <div role="group" aria-label="{{fuFilterLabel}}" style="display: flex; gap: 2px; background: rgba(0,0,0,0.07); border-radius: 980px; padding: 2px; flex-wrap: wrap"><sc-for list="{{fuFilters}}" as="f" hint-placeholder-count="6"><button type="button" aria-pressed="{{f.on}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}}</button></sc-for></div>
+              </div>
+            </section>
+            <section style="{{card}}">
+              <div style="overflow-x: auto">
+                <div style="min-width: 820px">
+                  <div style="{{fuHead}}"><sc-for list="{{fuCols}}" as="c" hint-placeholder-count="4"><span>{{c.label}}</span></sc-for><span></span></div>
+                  <sc-for list="{{fuRows}}" as="r" hint-placeholder-count="4">
+                    <div style="{{r.wrapS}}">
+                      <div style="{{r.rowS}}">
+                        <button type="button" onClick="{{r.toggle}}" aria-expanded="{{r.openS}}" aria-label="{{r.toggleLabel}}" style="all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-weight: 600; font-variant-numeric: tabular-nums"><svg aria-hidden="true" viewBox="0 0 24 24" style="{{r.chevS}}"><path d="m9 6 6 6-6 6"/></svg>{{r.id}}</button>
+                        <span style="min-width: 0"><a href="Patient.dc.html" style="display: block; font-weight: 500">{{r.name}}</a><span style="font-size: 12px; color: #6e6e73">{{r.nameSub}}</span></span>
+                        <span style="min-width: 0"><span style="display: block">{{r.test}}</span><span style="font-size: 12px; color: #6e6e73">{{r.testSub}}</span></span>
+                        <span style="{{r.stageS}}">{{r.stage}}</span>
+                        <span style="display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap"><sc-for list="{{r.acts}}" as="a" hint-placeholder-count="1"><button type="button" onClick="{{a.go}}" style="{{a.s}}">{{a.label}}</button></sc-for></span>
+                      </div>
+                      <sc-if value="{{r.open}}" hint-placeholder-val="{{ false }}">
+                        <div style="padding: 4px 20px 16px 52px; display: flex; flex-direction: column; gap: 12px">
+                          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px">
+                            <sc-for list="{{r.facts}}" as="m" hint-placeholder-count="4"><div style="background: #f5f5f7; border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 11.5px; font-weight: 600; color: #6e6e73">{{m.k}}</span><span style="font-size: 13.5px">{{m.v}}</span></div></sc-for>
+                          </div>
+                          <sc-if value="{{r.isReview}}" hint-placeholder-val="{{ false }}"><div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600">Doctor review (doctor only)</span><div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{r.acts}}" as="a" hint-placeholder-count="2"><button type="button" onClick="{{a.go}}" style="{{a.s}}">{{a.label}}</button></sc-for></div></div></sc-if>
+                          <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{r.extra}}" as="x" hint-placeholder-count="4"><button type="button" onClick="{{x.go}}" style="{{x.s}}">{{x.label}}</button></sc-for></div>
+                          <span style="font-size: 12px; color: #6e6e73">A return visit date would need Appointments, which is not authorised.</span>
+                        </div>
+                      </sc-if>
+                    </div>
+                  </sc-for>
+                  <sc-if value="{{fuEmpty}}" hint-placeholder-val="{{ false }}"><p style="margin: 18px 20px; color: #6e6e73">No tickets at this stage.</p></sc-if>
+                </div>
+              </div>
+            </section>
+          </div>
+        </sc-if>
+
+      </div>
+      <sc-if value="{{panelOn}}" hint-placeholder-val="{{ true }}">
+        <aside aria-label="Helpful information" style="flex: 1 1 280px; max-width: 320px; min-width: 0; position: sticky; top: 0; align-self: flex-start; max-height: calc(100vh - 150px); overflow: auto; display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{panel}}" as="p" hint-placeholder-count="3">
+            <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+              <button type="button" onClick="{{p.toggle}}" aria-expanded="{{p.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px"><span style="flex: 1">{{p.title}}</span><span style="font-size: 12px; color: #6e6e73; font-weight: 500">{{p.badge}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{p.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+              <sc-if value="{{p.open}}" hint-placeholder-val="{{ true }}">
+                <div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 2px">
+                  <sc-if value="{{p.hasText}}" hint-placeholder-val="{{ false }}"><p style="margin: 0 0 6px; font-size: 12.5px; color: #3a3a3f">{{p.text}}</p></sc-if>
+                  <sc-for list="{{p.items}}" as="i" hint-placeholder-count="3"><a href="{{i.href}}" style="{{i.s}}"><span style="flex: 1; min-width: 0">{{i.k}}</span><span style="font-variant-numeric: tabular-nums; color: #6e6e73">{{i.v}}</span></a></sc-for>
+                </div>
+              </sc-if>
+            </section>
+          </sc-for>
+        </aside>
+      </sc-if>
+      </div>
+      </sc-if>
+    </div>
+  </div>
+  <div role="status" aria-live="polite" style="{{toastS}}"><span>{{toastMsg}}</span><sc-if value="{{toastHasNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="color: #64d2ff; font-weight: 600; white-space: nowrap; text-decoration: underline">Next: {{toastNext}} →</a></sc-if></div>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}">
+    <div style="position: fixed; inset: 0; z-index: 70; background: rgba(0,0,0,0.28); display: flex; align-items: center; justify-content: center; padding: 20px">
+      <div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 20px 22px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.2); display: flex; flex-direction: column; gap: 14px">
+        <p style="margin: 0; font-size: 15px; font-weight: 600">{{cfMsg}}</p>
+        <p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">Demo only. Nothing is saved.</p>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
+          <button type="button" onClick="{{cfCancel}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 36px; padding: 0 16px; font: inherit; font-weight: 500; cursor: pointer">Cancel</button>
+          <button type="button" onClick="{{cfConfirm}}" style="border: 0; border-radius: 980px; background: #D70015; color: #ffffff; min-height: 36px; padding: 0 16px; font: inherit; font-weight: 500; cursor: pointer">{{cfOk}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(o);
+    const toast = (msg, href, nextLabel) => { const id = Date.now(); set({ toast: { id, msg, href: href || '', next: nextLabel || '' } }); clearTimeout(this._t); this._t = setTimeout(() => { const s = this.state || {}; if (s.toast && s.toast.id === id) set({ toast: null }); }, href ? 5200 : 3200); };
+    const ask = (msg, okLabel, fn) => { this._cf = fn; set({ cf: { msg, ok: okLabel } }); };
+    const tab = st.tab || 'board';
+    const line = 'rgba(0,0,0,0.08)';
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;';
+    const seg = on => 'border:0;border-radius:980px;padding:5px 11px;min-height:28px;font:inherit;font-size:12px;font-weight:500;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:transparent;color:#6e6e73;');
+    const choice = on => 'border:1px solid ' + (on ? accent : line) + ';border-radius:9px;background:' + (on ? 'rgba(0,122,255,0.08)' : '#ffffff') + ';min-height:40px;padding:0 16px;font:inherit;font-size:13.5px;cursor:pointer;color:' + (on ? accent : '#1d1d1f') + ';' + (on ? 'font-weight:600;' : '');
+    const ghost = 'display:inline-flex;align-items:center;border:0;border-radius:980px;background:rgba(0,0,0,0.07);color:#1d1d1f;min-height:30px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;';
+    const dark = 'display:inline-flex;align-items:center;border:0;border-radius:980px;background:' + accent + ';color:#ffffff;min-height:30px;padding:4px 12px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;';
+    const pillS = on => 'border:0;border-radius:980px;padding:5px 12px;min-height:30px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;' + (on ? 'background:#1d1d1f;color:#ffffff;' : 'background:#ffffff;color:#3a3a3f;box-shadow:0 0 0 1px ' + line + ';');
+    const chipT = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;justify-self:start;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:rgba(0,122,255,0.10);color:#0a56d1;', mute: 'background:#f5f5f7;color:#6e6e73;' })[t || 'mute'];
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:' + accent + ';color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const grid = cols => 'display:grid;grid-template-columns:' + cols + ';gap:14px;align-items:center;';
+    const BCOLS = '32px 64px minmax(200px,2fr) minmax(140px,1.2fr) minmax(110px,1fr) minmax(110px,1fr) 150px';
+    const head = cols => grid(cols) + 'padding:10px 20px;font-size:11.5px;font-weight:500;color:#6e6e73;border-bottom:1px solid ' + line + ';';
+    const row = cols => grid(cols) + 'padding:8px 20px;min-height:56px;border-top:1px solid ' + line + ';';
+    const rowB = cols => grid(cols) + 'padding:6px 20px;min-height:52px;';
+
+    // ---------- Board (Today) ----------
+    const moved = st.moved || {};
+    const nrSet = st.nr || {};
+    const V = [
+      { no: 'A-017', name: 'Lim Wei Jie', kp: 'KP-000128', since: 'arrived 10:24', doctor: 'Dr. Amir', room: 'Room 1', pays: 'Panel · Medkad', s: 'waiting', urgent: true, reason: 'Chest pain', phone: '•••• 8805', more: [['Triage', 'Red · chest pain · 10:29', 1], ['Allergies', 'None known'], ['Who pays', 'Medkad · MK-22018 · visit limit RM 150'], ['Waiting', '6 min']], tl: [['10:24', 'Registered'], ['10:25', 'Sent to waiting'], ['10:29', 'Triaged Red']] },
+      { no: 'A-014', name: 'Siti Hajar binti Osman', kp: 'KP-000141', since: 'arrived 9:49', doctor: 'Dr. Farah N.', room: 'Room 2', pays: 'Self-pay', s: 'waiting', long: true, reason: 'Fever, 2 days', phone: '•••• 3302', more: [['Triage', 'Yellow · fever 38.4 °C'], ['Allergies', 'None known'], ['Phone', '012-418 3302'], ['Waiting', '41 min', 1]], tl: [['09:49', 'Registered'], ['09:50', 'Sent to waiting'], ['10:19', 'Marked long wait']] },
+      { no: 'A-012', name: 'Ahmad Ismail', kp: 'KP-000097', since: 'with doctor 9:48', doctor: 'Dr. Farah N.', room: 'Room 2', pays: 'Self-pay', s: 'serving', reason: 'Cough', phone: '•••• 4471', tl: [['09:20', 'Registered'], ['09:21', 'Sent to waiting'], ['09:48', 'Called in to Room 2']] },
+      { no: 'A-010', name: 'Rajesh a/l Kumar', kp: 'KP-000126', since: 'on hold 9:48', doctor: 'Dr. Amir', room: 'Room 1', pays: 'Self-pay', s: 'treat', reason: 'Asthma', phone: '•••• 5810', more: [['Treatment', 'On hold · nebuliser'], ['Allergies', 'None known'], ['Who pays', 'Self-pay']], tl: [['09:02', 'Registered'], ['09:30', 'Called in to Room 1'], ['09:48', 'On hold · nebuliser started']] },
+      { no: 'A-011', name: 'Tan Mei Ling', kp: 'KP-000088', since: 'medicine ready 10:15', doctor: 'Dr. Farah N.', room: 'Room 2', pays: 'Self-pay', s: 'pay', reason: 'BP check', phone: '•••• 3390', tl: [['09:10', 'Registered'], ['09:40', 'Seen by doctor'], ['10:15', 'Medicine ready']] },
+      { no: 'B-004', name: 'Muthu a/l Raman', kp: 'KP-000063', since: 'arrived 10:20', doctor: 'Medicine only', room: '', pays: 'Self-pay', s: 'dispensary', reason: 'Medicine only', phone: '•••• 9024', tl: [['10:20', 'Registered'], ['10:20', 'Joined the dispensary list']] },
+      { no: 'A-019', name: 'Nur Aisyah binti Razak', kp: 'KP-000152', since: 'registered 10:30', doctor: 'Dr. Amir', room: 'Room 1', pays: 'Panel · AIA', s: 'registered', notReady: true, reason: 'Fever', phone: 'Not recorded', more: [['Triage', 'Not yet'], ['Allergies', 'Penicillin', 1], ['Guardian', 'Razak bin Ali (father) · 019-220 1180'], ['Who pays', 'AIA · AIA-55120-08 · awaiting Panel confirmation']], tl: [['10:30', 'Registered'], ['10:30', 'Marked not ready: awaiting Panel']] },
+      { no: 'A-008', name: 'Kavitha d/o Raman', kp: 'KP-000121', since: 'done 9:40', doctor: 'Dr. Farah N.', room: 'Room 2', pays: 'Panel · AIA', s: 'done', reason: 'Sore throat', phone: '•••• 7712', tl: [['08:31', 'Registered'], ['09:05', 'Seen by doctor'], ['09:40', 'Paid and done']] }
+    ].map(v => Object.assign({}, v, { s: moved[v.no] || v.s, notReady: nrSet[v.no] === undefined ? !!v.notReady : nrSet[v.no] }));
+    const SW = { registered: ['Registered', 'Send to waiting', 'waiting'], waiting: ['Waiting', 'Call in', 'serving'], serving: ['With doctor', 'Open visit', null], treat: ['On hold · nebuliser', 'Open treatment room', null], dispensary: ['At dispensary', 'Open dispensary', null], pay: ['To pay', 'Take payment', 'done'], done: ['Done', 'Open visit', null] };
+    const OPEN = { serving: ['VisitDetails.dc.html', 'Visit details'], treat: ['Triage.dc.html', 'Triage and treatment room'], dispensary: ['Pharmacy.dc.html', 'Dispensary'], done: ['VisitDetails.dc.html', 'Visit details'] };
+    const flt = st.f || 'all';
+    const doc = st.doc || 'all';
+    const bq = (st.bq || '').toLowerCase();
+    const inF = v => flt === 'all' ? v.s !== 'done' : flt === 'waiting' ? (v.s === 'waiting' || v.s === 'registered') : flt === 'serving' ? v.s === 'serving' : flt === 'treat' ? v.s === 'treat' : flt === 'dispensary' ? v.s === 'dispensary' : flt === 'pay' ? v.s === 'pay' : v.s === 'done';
+    const inD = v => doc === 'all' || v.doctor === doc;
+    const inQ = v => !bq || (v.name + ' ' + v.kp + ' ' + v.no).toLowerCase().indexOf(bq) >= 0;
+    const shown = V.filter(v => inF(v) && inD(v) && inQ(v));
+    const rows = shown.map(v => {
+      const w = SW[v.s];
+      const primary = v.s === 'waiting' || v.s === 'registered' || v.s === 'pay';
+      const isOpen = st.open === v.no;
+      const callLabel = v.s === 'waiting' && v.room ? 'Call in to ' + v.room : w[1];
+      return { no: v.no, name: v.name, kp: v.kp, since: v.since, doctor: v.doctor, pays: v.pays, status: w[0], urgent: !!v.urgent && v.s !== 'done', long: !!v.long && v.s === 'waiting', notReady: !!v.notReady && (v.s === 'waiting' || v.s === 'registered'), action: callLabel, btnS: primary ? dark : ghost, rowS: rowB(BCOLS),
+        open: isOpen, openS: String(isOpen), toggle: () => set({ open: isOpen ? null : v.no }), toggleLabel: (isOpen ? 'Hide details for ' : 'Show details for ') + v.name,
+        chevI: 'width:16px;height:16px;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (isOpen ? '90' : '0') + 'deg);',
+        more: (v.more || [['Allergies', 'None known'], ['Who pays', v.pays], ['Doctor', v.doctor]]).concat([['Doctor and room', v.room ? v.doctor + ' · ' + v.room : v.doctor], ['Reason', v.reason], ['Phone', v.phone]]).filter((m, i, a) => a.findIndex(x => x[0] === m[0]) === i).map(m => ({ k: m[0], v: m[1], s: 'font-size:13px;' + (m[2] ? 'color:#D70015;font-weight:600;' : '') })),
+        tl: v.tl.map(t => ({ at: t[0], what: t[1] })),
+        extras: [
+          ['Visit details', () => toast(v.no + ' · opens visit details (demo).', 'VisitDetails.dc.html', 'Visit details')],
+          ['Triage', () => toast(v.no + ' · opens triage (demo).', 'Triage.dc.html', 'Triage')],
+          [v.notReady ? 'Clear not ready' : 'Not ready to call', () => { set({ nr: Object.assign({}, nrSet, { [v.no]: !v.notReady }) }); toast(v.no + (v.notReady ? ' · ready to call again. The doctor gets a ready alert (demo).' : ' · marked not ready: awaiting Panel. Call in is blocked until it is cleared (demo).')); }],
+          ['Edit visit', () => toast(v.no + ' · opens edit visit (demo).', 'VisitEdit.dc.html', 'Edit visit')]
+        ].map(x => ({ label: x[0], go: x[1] })),
+        act: () => {
+          if (v.s === 'waiting' && v.notReady) { toast(v.no + ' is marked not ready to call. Clear it first (demo).'); return; }
+          if (w[2]) { set({ moved: Object.assign({}, moved, { [v.no]: w[2] }) }); toast(v.no + ' · ' + callLabel + ' (demo).'); }
+          else { const o = OPEN[v.s]; toast('Demo: opens ' + v.no + '.', o ? o[0] : '', o ? o[1] : ''); }
+        } };
+    });
+    const cnt = k => V.filter(v => v.s === k).length;
+    const nWait = cnt('waiting') + cnt('registered');
+    const nPay = cnt('pay');
+    const FL = [['all', 'All', V.filter(v => v.s !== 'done').length, 'today'], ['waiting', 'Waiting', nWait, 'average wait 19 min · 1 long wait'], ['serving', 'With doctor', cnt('serving'), '2 rooms busy'], ['treat', 'Treatment room', cnt('treat'), 'nebuliser'], ['dispensary', 'Dispensary', cnt('dispensary'), 'next B-004'], ['pay', 'To pay', nPay, 'RM 156 due'], ['done', 'Done', cnt('done'), 'RM 2,340 paid']];
+    const curFL = FL.find(f => f[0] === flt);
+    const DOCS = [['all', 'All doctors'], ['Dr. Farah N.', 'Dr. Farah N.'], ['Dr. Amir', 'Dr. Amir']];
+
+    // ---------- Register visit ----------
+    const P = [
+      { name: 'Rahim bin Yusof', kp: 'KP-000110', ic: '•••• 5521', age: '41 y · Male', last: 'Last visit 2 Oct', allergy: '', fam: true },
+      { name: 'Rahimah binti Said', kp: 'KP-000131', ic: '•••• 0218', age: '36 y · Female', last: 'Last visit 2 Sep', allergy: 'Penicillin' },
+      { name: 'Rahman bin Ali', kp: 'KP-000133', ic: '•••• 7710', age: '58 y · Male', last: 'Last visit 20 Aug', allergy: '' }
+    ];
+    const pickRaw = st.pick || null;
+    const pick = pickRaw ? Object.assign({ age: '', allergy: '', fam: false }, P.find(p => p.kp === pickRaw.kp) || {}, pickRaw) : null;
+    const vt = st.vt || 'doc';
+    const py = st.py || 'self';
+    const why = st.why || 'new';
+    const dr = st.dr || 'best';
+    const R = ['Fever', 'Cough', 'Sore throat', 'Runny nose', 'Headache', 'Diarrhoea', 'Vomiting', 'BP check', 'Sugar check', 'Medical check-up'];
+    const chosen = st.rs || ['Fever', 'Cough'];
+    const urgent = !!st.urgent;
+    const regNr = !!st.regNr;
+    const fam = st.fam === undefined ? true : st.fam;
+    const famActive = !!(pick && pick.fam && fam && vt === 'doc');
+    const D = [['best', 'Best doctor when called', 'KPOne picks at Call in · first free doctor', 'Recommended', 'ok'], ['farah', 'Dr. Farah N. · Room 2', 'Free in about 6 min · 3 waiting', 'Finishes soonest', 'info'], ['amir', 'Dr. Amir · Room 1', '2 waiting · back from break 10:40', 'Busy', 'warn']];
+    const drName = { best: 'Best doctor when called', farah: 'Dr. Farah N.', amir: 'Dr. Amir' }[dr];
+    const qn = vt === 'otc' ? 'B-005' : 'A-020';
+    const famNo = 'A-021';
+
+    // ---------- QR check-ins ----------
+    const qrGone = st.qrGone || {};
+    const qrRej = st.qrRej || {};
+    const qrTab = st.qrTab || 'wait';
+    const qrXo = st.qrXo || '';
+    const qrXf = st.qrXf || 'all';
+    const Q = [
+      { id: 1, at: '10:28', name: 'Farid bin Hassan', sub: 'Passport ••••8841 · 31 y', wants: 'See a doctor', match: 'New patient', mt: 'info', age: '3 min', when: 'Submitted 10:28 · 3 min', vfull: 'See a doctor · Self-pay · no saved record', kp: 'New record', q: 'A-018', panel: 'Self-pay · nothing to confirm', oldPh: '—', newPh: '016-•••• 8841', note: 'No saved record matches. Accept makes a new KP number.', cmp: [['Name', 'Farid bin Hassan', '—'], ['Passport', '••••8841', '—'], ['Date of birth', '30/09/1995', '—'], ['Phone', '016-•••• 8841', '—'], ['Allergy', '"none"', '—']] },
+      { id: 2, at: '10:31', name: 'Chong Li Ying', sub: 'IC ••••3317 · 26 y', wants: 'Buy medicine only', match: 'Matches KP-000074', mt: 'ok', age: '1 min', when: 'Submitted 10:31 · 1 min', vfull: 'Buy medicine only · goes to the dispensary list (B number)', kp: 'KP-000074', q: 'B-005', panel: 'Self-pay · nothing to confirm', oldPh: '011-•••• 3317', newPh: '011-•••• 3317', note: '', cmp: [['Name', 'Chong Li Ying', 'Chong Li Ying'], ['IC', '••••••-••-3317', '••••••-••-3317'], ['Date of birth', '15/02/2000', '15/02/2000'], ['Phone', '011-•••• 3317', '011-•••• 3317'], ['Allergy', '"none"', 'No known allergies']] },
+      { id: 3, at: '10:22', name: 'Nur Aisyah binti Razak (7 y)', sub: 'MyKid ••••0417 · guardian: father, Razak bin Ali', wants: 'See a doctor', match: 'Matches KP-000152', mt: 'warn', age: '9 min', when: 'Submitted 10:22 · 9 min', vfull: 'See a doctor · Panel AIA (patient-reported, not yet checked)', kp: 'KP-000152', q: 'A-019', panel: 'AIA · member AIA-55120-08', oldPh: '019-•••• 1180 (father)', newPh: '017-•••• 2093', note: 'Allergy on the form says "none" but the saved record has Penicillin. The saved allergy stays; tell the doctor.', cmp: [['Name', 'Nur Aisyah binti Razak', 'Nur Aisyah binti Razak'], ['MyKid', '••••••-••-0417', '••••••-••-0417'], ['Date of birth', '02/05/2019', '02/05/2019'], ['Guardian phone', '017-•••• 2093', '019-•••• 1180', 1], ['Guardian', 'Razak bin Ali (father)', 'Razak bin Ali (father)'], ['Allergy', '"none"', 'Penicillin (rash)', 1]] },
+      { id: 4, at: '10:25', name: 'Tan Mei Ling', sub: 'IC ••••3390 · 52 y', wants: 'See a doctor', match: 'Matches KP-000088', mt: 'ok', age: '6 min', when: 'Submitted 10:25 · 6 min', vfull: 'See a doctor · Panel PMCare (patient-reported, not yet checked)', kp: 'KP-000088', q: 'A-020', panel: 'PMCare · member PMC-30871', oldPh: '016-•••• 2290', newPh: '016-•••• 2290', note: '', cmp: [['Name', 'Tan Mei Ling', 'Tan Mei Ling'], ['IC', '••••••-••-3390', '••••••-••-3390'], ['Date of birth', '23/09/1974', '23/09/1974'], ['Phone', '016-•••• 2290', '016-•••• 2290'], ['Allergy', '"none"', 'No known allergies']] }
+    ].sort((a, b) => a.at < b.at ? -1 : 1);
+    const QL = Q.filter(q => !qrGone[q.id]);
+    const SEL = QL.find(q => q.id === st.qrSel) || null;
+    const ACC = [['Kavitha d/o Raman', 'Matched KP-000121 · See a doctor', 'A-008', '08:31', 'match'], ['Mohd Faizal bin Hassan', 'Matched KP-000122 · See a doctor', 'A-009', '08:52', 'match'], ['Ahmad Ismail', 'Matched KP-000097 · See a doctor', 'A-012', '09:20', 'match']].concat(Q.filter(q => qrGone[q.id] && !qrRej[q.id]).map(q => [q.name, (q.mt === 'info' ? 'New patient' : 'Matched ' + q.kp) + ' · ' + q.wants, q.q, 'today', q.mt === 'info' ? 'new' : 'match']));
+    const QDOCS = ['Dr. Farah N. · Room 2 · 2 waiting', 'Dr. Amir · Room 1 · 3 waiting', 'Any doctor · first free'];
+    const qrDoc = st.qrDoc || QDOCS[0];
+    const keep = st.keep || 'saved';
+    const pok = !!st.pok;
+    const isPanelQ = !!SEL && SEL.panel.indexOf('Self-pay') !== 0;
+    const differs = !!SEL && SEL.oldPh !== SEL.newPh && SEL.oldPh !== '—';
+    const radio = on => 'flex:1 1 180px;text-align:left;border:0;font:inherit;color:inherit;background:#ffffff;cursor:pointer;padding:10px 12px;border-radius:10px;font-size:13px;' + (on ? 'box-shadow:inset 0 0 0 2px ' + accent + ';' : 'box-shadow:inset 0 0 0 1px ' + line + ';');
+    const QCOLS = '80px minmax(180px,2fr) minmax(130px,1fr) minmax(150px,1fr) 120px';
+    const removeSel = extra => Object.assign({ qrGone: Object.assign({}, qrGone, { [SEL.id]: true }), qrSel: null, keep: null, pok: false }, extra || {});
+    const accept = q => { const isP = q.panel.indexOf('Self-pay') !== 0; const ok = SEL && SEL.id === q.id ? pok : false; set({ qrGone: Object.assign({}, qrGone, { [q.id]: true }), qrSel: null, keep: null, pok: false }); toast(q.name + ' accepted as ' + q.q + (q.q.charAt(0) === 'B' ? ' on the dispensary list' : ' for ' + qrDoc.split(' · ')[0]) + (isP && !ok ? '. Panel not confirmed yet, so the visit is Self-pay until someone confirms it' : '') + ' (demo).', 'Registration.dc.html', 'Registration board'); };
+    let qrList;
+    if (qrTab === 'wait' || qrTab === 'rev') {
+      const src = qrTab === 'rev' ? QL.filter(q => SEL && q.id === SEL.id) : QL;
+      qrList = src.map(q => { const on = !!SEL && SEL.id === q.id; return { at: q.at, name: q.name, sub: q.sub, wants: q.wants, match: q.match, matchS: chipT(q.mt), rowS: row(QCOLS) + (on ? 'background:rgba(0,122,255,0.08);' : ''), btn: on ? 'Reviewing' : 'Review', btnS: on ? ghost : dark, act: () => set({ qrSel: q.id, keep: null, pok: false }) }; });
+    } else if (qrTab === 'done') {
+      qrList = ACC.map(a => ({ at: a[3], name: a[0], sub: a[1], wants: a[2], match: 'Accepted', matchS: chipT('ok'), rowS: row(QCOLS), btn: 'Open board', btnS: ghost, act: () => { set({ tab: 'board' }); toast(a[0] + ' (' + a[2] + ') is on the Registration board.'); } }));
+    } else {
+      qrList = Q.filter(q => qrRej[q.id]).map(q => ({ at: q.at, name: q.name, sub: 'Rejected today · form deleted after 30 days', wants: q.wants, match: 'Rejected', matchS: chipT('mute'), rowS: row(QCOLS), btn: 'Back', btnS: ghost, act: () => set({ qrTab: 'wait' }) }));
+    }
+    const XD = {
+      new: { title: 'New patients · ' + QL.filter(q => q.mt === 'info').length, note: 'No saved record matches · a new KP number is made on Accept', cols: ['From the form', 'Visit', 'Submitted', 'Status'], filters: [], rows: QL.filter(q => q.mt === 'info').map(q => [q.name, q.sub, q.wants, q.age + ' ago', ['New patient', 'info'], 'new']) },
+      acc: { title: 'Accepted today · ' + ACC.length, note: 'Each one became a visit and a queue number', cols: ['Patient', 'Queue no.', 'Accepted', 'Status'], filters: [['all', 'All'], ['match', 'Matched a record'], ['new', 'New patient']], rows: ACC.map(a => [a[0], a[1], a[2], a[3], ['Accepted', 'ok'], a[4]]) }
+    };
+    const XCOLS = 'minmax(170px,2.2fr) minmax(90px,1fr) minmax(80px,1fr) minmax(110px,auto)';
+    const xd = XD[qrXo] || XD.new;
+
+    // ---------- Patients ----------
+    const PAT = [
+      { kp: 'KP-000063', name: 'Muthu a/l Raman', ic: '•••• 4402', dob: '11/11/1970', sex: 'Male', ph: '011-••• 3176', last: '23 Nov 2026' },
+      { kp: 'KP-000074', name: 'Chong Li Ying', ic: '•••• 3317', dob: '15/02/2000', sex: 'Female', ph: '011-••• 3317', last: '14 Oct 2026' },
+      { kp: 'KP-000088', name: 'Tan Mei Ling', ic: '•••• 3390', dob: '23/09/1974', sex: 'Female', ph: '016-••• 2290', last: '23 Nov 2026' },
+      { kp: 'KP-000097', name: 'Ahmad Ismail', ic: '•••• 1046', dob: '14/03/1992', sex: 'Male', ph: '012-••• 4471', last: '23 Nov 2026' },
+      { kp: 'KP-000110', name: 'Rahim bin Yusof', ic: '•••• 5521', dob: '05/01/1985', sex: 'Male', ph: '012-••• 5521', last: '2 Oct 2026' },
+      { kp: 'KP-000128', name: 'Lim Wei Jie', ic: '•••• 7731', dob: '30/04/1963', sex: 'Male', ph: '012-••• 8805', last: '23 Nov 2026' },
+      { kp: 'KP-000141', name: 'Siti Hajar binti Osman', ic: '•••• 0782', dob: '07/07/1997', sex: 'Female', ph: '012-••• 3302', last: '23 Nov 2026' },
+      { kp: 'KP-000145', name: 'Wong Kah Yan', ic: 'Passport (SG) •••• 3381', dob: 'Not recorded', sex: 'Female', ph: '018-••• 9024', last: '30 Sep 2026' },
+      { kp: 'KP-000152', name: 'Nur Aisyah binti Razak', ic: '•••• 0417', dob: '02/05/2019', sex: 'Female', ph: 'Not recorded', last: '23 Nov 2026' }
+    ];
+    const PTYPES = [
+      ['name', 'Name', 'binti', 'at least 3 characters', p => /binti/i.test(p.name)],
+      ['patient_number', 'Patient number', 'KP-0001', 'KP number', p => p.kp.indexOf('KP-0001') === 0],
+      ['nric', 'NRIC', '3390', 'last digits are enough', p => /3390$/.test(p.ic) && !/Passport/.test(p.ic)],
+      ['passport', 'Passport', '3381', 'with the issuing country', p => /Passport/.test(p.ic) && /3381/.test(p.ic)],
+      ['phone', 'Phone', '012', 'any part of the number', p => /^012/.test(p.ph)]
+    ];
+    const ptype = st.ptype || 'patient_number';
+    const PT = PTYPES.find(t => t[0] === ptype);
+    const pSearched = st.pSearched !== false;
+    const pAll = PAT.filter(PT[4]);
+    const per = 6;
+    const pPages = Math.max(1, Math.ceil(pAll.length / per));
+    const pPage = Math.min(st.pPage || 1, pPages);
+    const PCOLS = '110px minmax(170px,2fr) minmax(130px,1fr) minmax(130px,1.1fr) minmax(130px,1fr) minmax(100px,0.9fr) 210px';
+    const pgS = on => (on ? 'background:#ffffff;box-shadow:0 0 0 1px ' + line + ';color:#1d1d1f;' : 'background:rgba(0,0,0,0.04);color:#aeaeb2;') + 'display:inline-flex;align-items:center;border:0;border-radius:980px;padding:0 16px;min-height:36px;font:inherit;font-weight:500;cursor:pointer;';
+
+    // ---------- Follow-up tickets ----------
+    const FU_ST = { lab: 'Waiting for outside lab', review: 'Doctor review', tell: 'Tell the patient', back: 'Ask to come back', closed: 'Closed' };
+    const FU_TONE = { lab: 'warn', review: 'info', tell: 'hold', back: 'bad', closed: 'ok' };
+    const FU0 = [
+      { id: 'FU-031', name: 'Tan Mei Ling', kp: 'KP-000125', doc: 'Dr. Farah N.', test: 'HbA1c and lipids · outside lab', sent: 'Today 10:44', st: 'lab', reading: 'Not yet' },
+      { id: 'FU-029', name: 'Kavitha d/o Raman', kp: 'KP-000121', doc: 'Dr. Amir', test: 'H. pylori breath test · outside lab', sent: '17 Nov', st: 'review', reading: 'Not yet' },
+      { id: 'FU-027', name: 'Mohd Faizal bin Hassan', kp: 'KP-000122', doc: 'Dr. Amir', test: 'Lumbar X-ray report', sent: '16 Nov', st: 'tell', reading: 'Normal' },
+      { id: 'FU-024', name: 'Ahmad Ismail', kp: 'KP-000123', doc: 'Dr. Farah N.', test: 'Full blood count · outside lab', sent: '12 Oct', st: 'closed', reading: 'Normal' }
+    ];
+    const fuOv = st.fuOv || {};
+    const FU = FU0.map(x => Object.assign({}, x, fuOv[x.id] || {}));
+    const fuSt = st.fuSt || 'all';
+    const fuOpen = st.fuOpen || {};
+    const FUCOLS = 'minmax(170px,1.3fr) minmax(170px,1.6fr) minmax(170px,1.5fr) minmax(130px,1fr) minmax(200px,auto)';
+    const fuChip = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;justify-self:start;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:rgba(0,122,255,0.10);color:#0a56d1;', hold: 'background:#f1ecfd;color:#5a32a8;', bad: 'background:#f5f5f7;color:#d70015;' })[t] || 'background:#f5f5f7;color:#6e6e73;';
+    const fuPrim = 'display:inline-flex;align-items:center;border:0;border-radius:980px;background:' + accent + ';color:#ffffff;min-height:34px;padding:4px 14px;font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;';
+    const fuDanger = 'display:inline-flex;align-items:center;border:0;border-radius:980px;background:#f5f5f7;color:#d70015;min-height:34px;padding:4px 14px;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box;';
+    const fuGhost = ghost + 'min-height:34px;';
+    const fuUp = (id, o) => { const cur = (this.state && this.state.fuOv) || {}; set({ fuOv: Object.assign({}, cur, { [id]: Object.assign({}, cur[id] || {}, o) }) }); };
+    const fuActs = x => {
+      if (x.st === 'lab') return [{ label: 'Result received', s: fuPrim, go: () => { fuUp(x.id, { st: 'review' }); toast(x.id + ' result received · waiting for doctor review (demo).'); } }];
+      if (x.st === 'review') return [
+        { label: 'Normal (doctor only)', s: fuGhost, go: () => { fuUp(x.id, { st: 'tell', reading: 'Normal' }); toast(x.id + ' marked Normal by the doctor · CA to tell the patient (demo).'); } },
+        { label: 'Abnormal (doctor only)', s: fuDanger, go: () => ask('Mark ' + x.id + ' abnormal? The CA will ask ' + x.name + ' to come back to see the doctor.', 'Mark abnormal', () => { fuUp(x.id, { st: 'back', reading: 'Abnormal' }); toast(x.id + ' marked Abnormal · ask the patient to come back (demo).'); }) }
+      ];
+      if (x.st === 'tell') return [{ label: 'Told the patient', s: fuPrim, go: () => { fuUp(x.id, { st: 'closed' }); toast(x.id + ' patient told · ticket closed (demo).'); } }];
+      if (x.st === 'back') return [{ label: 'Return visit agreed', s: fuPrim, go: () => { fuUp(x.id, { st: 'closed' }); toast(x.id + ' return visit agreed · ticket closed (demo).'); } }];
+      return [];
+    };
+    const fuExtra = x => {
+      const e = [];
+      if (x.st === 'tell') e.push({ label: 'Ask the patient to come back', s: fuGhost, go: () => { fuUp(x.id, { st: 'back' }); toast(x.id + ' moved to Ask to come back (demo). Then Return visit agreed closes the ticket.'); } });
+      e.push({ label: 'Patient record', s: fuGhost, go: () => toast(x.id + ' opens the patient record (demo).', 'Patient.dc.html', 'Patient') });
+      e.push({ label: 'Visit details', s: fuGhost, go: () => toast(x.id + ' opens visit details (demo).', 'VisitDetails.dc.html', 'Visit details') });
+      e.push({ label: 'WhatsApp', s: fuGhost, go: () => toast(x.id + ' WhatsApp opened for the saved number (demo). KPOne sends nothing.') });
+      e.push({ label: 'Dispensing record', s: fuGhost, go: () => toast(x.id + ' opens the dispensing record (demo).', 'PharmacyCompleted.dc.html', 'Dispensing record') });
+      return e;
+    };
+    const fuList = FU.filter(x => fuSt === 'all' || x.st === fuSt);
+    const fuOpenN = FU.filter(x => x.st !== 'closed').length;
+
+    const tabsDef = [['board', 'Today', String(nWait + nPay)], ['qr', 'QR check-ins', String(QL.length)], ['patients', 'Patients', ''], ['followup', 'Follow-up', String(fuOpenN)]];
+    const goTab = k => set({ tab: k });
+    const view = st.view || 'mine';
+    const vSeg = on => 'border:0;border-radius:980px;padding:5px 14px;min-height:28px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);' : 'background:transparent;color:#6e6e73;font-weight:500;');
+    const AB = [['Cheras', 42, 7, 2, 31, 41], ['Sg Besi', 28, 4, 1, 22, 18], ['Puchong', 35, 6, 2, 25, 52]];
+    const ABQ = [['Cheras', 2], ['Sg Besi', 0], ['Puchong', 3]];
+    const ABCOLS = 'minmax(140px,1.6fr) repeat(5,minmax(80px,1fr)) 130px';
+    const abRow = grid(ABCOLS) + 'padding:10px 20px;border-top:1px solid ' + line + ';min-height:44px;';
+    const qRow = 'display:flex;justify-content:space-between;align-items:center;padding:10px 20px;border-top:1px solid ' + line + ';min-height:40px;';
+    const sum = i => String(AB.reduce((a, r) => a + r[i], 0));
+    return {
+      views: [['mine', 'My branch'], ['all', 'All branches']].map(([k, label]) => ({ label, on: String(view === k), go: () => set({ view: k }), style: vSeg(view === k) })),
+      isMine: view === 'mine', isAll: view === 'all',
+      subLine: view === 'all' ? 'Cheras, Sg Besi and Puchong · today · Director' : 'Cheras · Monday 23 Nov',
+      num: 'text-align:right;font-variant-numeric:tabular-nums;',
+      abHead: head(ABCOLS),
+      abRows: AB.map(r => { const isLong = r[5] >= 30; return { name: r[0], reg: String(r[1]), wait: String(r[2]), doc: String(r[3]), done: String(r[4]), longest: r[5] + ' min', isLong, rowS: abRow,
+        longS: 'text-align:right;font-variant-numeric:tabular-nums;' + (isLong ? 'color:#B25000;font-weight:600;' : ''),
+        openLabel: 'Open branch ' + r[0], open: () => { set({ view: 'mine' }); toast('Showing ' + r[0] + ' (demo).'); } }; }),
+      abT: { reg: sum(1), wait: sum(2), doc: sum(3), done: sum(4) },
+      abTotalS: abRow + 'font-weight:600;background:#fafafa;',
+      abQr: ABQ.map(q => ({ name: q[0], n: String(q[1]), rowS: qRow })),
+      abQrTotal: String(ABQ.reduce((a, q) => a + q[1], 0)),
+      abQrTotalS: qRow + 'font-weight:600;background:#fafafa;',
+      accent, card, inp: 'box-sizing:border-box;width:100%;min-height:36px;border:1px solid rgba(0,0,0,0.08);border-radius:9px;background:#ffffff;padding:7px 10px;font:inherit;font-size:13.5px;color:#1d1d1f;',
+      h2: 'margin:0;font-size:15px;font-weight:600;', lbl: 'font-size:13px;color:#3a3a3f;', ghostS: ghost,
+      link: 'border:0;background:transparent;color:' + accent + ';font:inherit;font-weight:500;min-height:44px;padding:0 4px;cursor:pointer;',
+      propS: 'border:1px dashed rgba(0,122,255,0.35);background:rgba(0,122,255,0.03);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px;',
+      propTag: 'display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:rgba(0,122,255,0.10);color:#0a56d1;white-space:nowrap;',
+      checkRow: 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:10px;background:#f5f5f7;width:100%;',
+      selBtn: 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:40px;padding:0 12px;border-radius:9px;border:1px solid ' + line + ';background:#ffffff;font-size:13.5px;',
+      tabs: tabsDef.map(([k, label, count]) => ({ label, count, on: String(tab === k), go: () => goTab(k),
+        style: 'display:inline-flex;align-items:center;gap:6px;border:0;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;min-height:34px;padding:7px 14px;border-radius:980px;' + (tab === k ? 'background:#ffffff;color:#1d1d1f;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:transparent;color:#6e6e73;'),
+        countS: count && count !== '0' ? 'font-size:10.5px;font-weight:600;color:#ffffff;background:' + accent + ';border-radius:9px;padding:0 6px;' : 'display:none;' })),
+      goRegister: () => goTab('register'), goBoard: () => goTab('board'),
+      showBoard: tab === 'board', showRegister: tab === 'register', showQr: tab === 'qr', showPatients: tab === 'patients', showFollowup: tab === 'followup',
+
+      // follow-up
+      fuTitle: 'Follow-up tickets',
+      fuNote: 'Proposal: needs owner approval. Outside-lab results (route C) after the visit closes, so none is forgotten. Normal and Abnormal are for the doctor only. A return visit date would need Appointments, which is not authorised.',
+      fuFilterLabel: 'Stage',
+      fuFilters: [['all', 'All']].concat(Object.keys(FU_ST).map(k => [k, FU_ST[k]])).map(([k, label]) => ({ label: label + ' · ' + (k === 'all' ? FU.length : FU.filter(x => x.st === k).length), on: String(fuSt === k), go: () => set({ fuSt: k }), style: seg(fuSt === k) })),
+      fuHead: head(FUCOLS),
+      fuCols: ['TICKET', 'PATIENT', 'TEST', 'STAGE'].map(label => ({ label })),
+      fuRows: fuList.map(x => { const o = !!fuOpen[x.id]; return { id: x.id, name: x.name, nameSub: x.kp + ' · ' + x.doc, test: x.test, testSub: 'sent ' + x.sent, stage: FU_ST[x.st], stageS: fuChip(FU_TONE[x.st]),
+        open: o, openS: String(o), toggleLabel: (o ? 'Close ' : 'Open ') + x.id + ' details', toggle: () => set({ fuOpen: Object.assign({}, fuOpen, { [x.id]: !o }) }),
+        chevS: 'flex:none;width:16px;height:16px;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(' + (o ? '90' : '0') + 'deg);',
+        wrapS: 'border-top:1px solid ' + line + ';' + (o ? 'background:rgba(0,122,255,0.08);' : ''),
+        rowS: grid(FUCOLS) + 'padding:6px 20px;min-height:56px;',
+        isReview: x.st === 'review',
+        facts: [['Test', x.test], ['Sent', x.sent], ['Stage', FU_ST[x.st]], ["Doctor's reading", x.reading || 'Not yet']].map(([k, v]) => ({ k, v })),
+        acts: fuActs(x), extra: fuExtra(x) }; }),
+      fuEmpty: fuList.length === 0,
+
+
+      // board
+      onBoardQ: ev => set({ bq: ev && ev.target ? ev.target.value : '' }),
+      filters: FL.map(([k, label, n]) => ({ label, n: String(n), nS: 'margin-left:5px;font-size:11px;color:#6e6e73;font-variant-numeric:tabular-nums;', on: String(flt === k), go: () => set({ f: k }), style: seg(flt === k) })),
+      stageNote: curFL ? curFL[3] : '', stageNoteS: 'font-size:12.5px;color:' + (flt === 'waiting' ? '#B25000;font-weight:600' : '#6e6e73') + ';',
+      docPills: DOCS.map(([k, label]) => ({ label: k === 'all' ? label : label + ' · ' + V.filter(v => v.doctor === k && v.s !== 'done').length, on: String(doc === k), go: () => set({ doc: k }), style: pillS(doc === k) })),
+      headRow: head(BCOLS), rows, boardEmpty: rows.length === 0,
+      panelOn: st.panel !== false, panelOnS: String(st.panel !== false), panelLabel: st.panel !== false ? 'Hide helpful info' : 'Show helpful info', togglePanel: () => set({ panel: st.panel === false }),
+      panel: (() => {
+        const sec = st.sec || {};
+        const mk = (key, title, badge, text, items, def) => { const o = sec[key] === undefined ? def : sec[key]; return { title, badge, text: text || '', hasText: !!text, open: o, openS: String(o), toggle: () => set({ sec: Object.assign({}, sec, { [key]: !o }) }), chevI: 'width:16px;height:16px;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transform:rotate(' + (o ? '180' : '0') + 'deg);', items: (items || []).map(i => ({ k: i[0], v: i[1] || '', href: i[2] || '#', s: 'display:flex;gap:10px;align-items:center;min-height:36px;font-size:13px;border-top:1px solid ' + line + ';' + (i[2] ? 'color:' + accent + ';' : 'pointer-events:none;color:#1d1d1f;') })) }; };
+        const base = [
+          mk('today', 'Today at a glance', 'Cheras', '', [['Registered', String(cnt('registered'))], ['Waiting', String(cnt('waiting'))], ['With doctor', String(cnt('serving'))], ['Treatment room', String(cnt('treat'))], ['At dispensary', String(cnt('dispensary'))], ['To pay', String(cnt('pay')) + ' · RM 156 due'], ['Done', String(cnt('done')) + ' · RM 2,340 paid'], ['Average wait', '19 min']], true),
+          mk('long', 'Waiting longest', '', '', [['A-014 Siti Hajar · long wait', '41 min'], ['A-017 Lim Wei Jie · Red', '6 min']], true)
+        ];
+        if (tab === 'patients') base.push(mk('ptoday', 'Today at Cheras', '', "Patients on today's boards. Open a record.", V.filter(v => v.no.charAt(0) === 'A').slice(0, 5).map(v => [v.name + ' · ' + v.no, SW[v.s][0], 'Patient.dc.html']), true));
+        base.push(mk('rel', 'Related pages', '', '', [['Triage and treatment room', '', 'Triage.dc.html'], ['Consultation queue', '', 'MyQueue.dc.html'], ['Waiting-room TV', '', 'WaitingRoomTv.dc.html'], ['Merge requests', '', 'Admin.dc.html'], ['QR check-in links', '', 'QrLinks.dc.html'], ['Registration settings', '', 'RegistrationSettings.dc.html']], false));
+        base.push(mk('tips', 'Good to know', '', tab === 'patients' ? 'Patients belong to the whole clinic, not one branch. A visit, its queue number and its bill belong to the branch. The WhatsApp button opens a chat with the saved number. KPOne sends nothing; each open is recorded.' : tab === 'qr' ? 'Nothing is created until you accept. Patient-reported Panel details stay unverified until you confirm them. Forms are deleted after 30 days.' : 'Search before creating a patient. A Panel patient can wait as "not ready to call" until the Panel confirms. Red zone patients go first.', [], tab === 'patients'));
+        return base;
+      })(),
+
+      // register
+      hasPick: !!pick, noPick: !pick, pick: pick || { name: '', kp: '', ic: '', age: '' }, clearPick: () => set({ pick: null }),
+      matchNote: P.length + ' matches · newest visit first',
+      matches: P.map(p => ({ name: p.name, kp: p.kp, ic: p.ic, age: p.age, last: p.last, pick: () => set({ pick: p }), style: 'display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;border:0;border-top:1px solid ' + line + ';background:transparent;min-height:52px;padding:6px 4px;font:inherit;color:#1d1d1f;cursor:pointer;' })),
+      scanned: !!st.scanned, scanLabel: st.scanned ? 'Scan again' : 'Scan IC with camera',
+      scan: () => set({ scanned: true, pick: P[0] }),
+      vtypes: [['doc', 'See a doctor'], ['otc', 'Medicine only']].map(([k, label]) => ({ label, on: String(vt === k), go: () => set({ vt: k }), style: choice(vt === k) })),
+      whys: [['new', 'New problem'], ['follow', 'Follow-up · same doctor']].map(([k, label]) => ({ label, on: String(why === k), go: () => set({ why: k }), style: choice(why === k) })),
+      reasons: R.map(r => { const i = chosen.indexOf(r); const on = i >= 0; return { label: on ? (i === 0 ? 'Main: ' + r : r) : '+ ' + r, on: String(on), style: choice(on), go: () => { let n = chosen.slice(); if (on) n = n.filter(x => x !== r); else if (n.length < 5) n.push(r); else { toast('Up to 5 reasons. Remove one first.'); return; } set({ rs: n }); } }; }),
+      isDocVisit: vt === 'doc',
+      doctors: D.map(([k, name, note, chip, t]) => ({ name, note, chip, chipS: chipT(t), on: String(dr === k), go: () => set({ dr: k }), style: 'display:flex;align-items:center;gap:12px;width:100%;box-sizing:border-box;border:0;border-radius:10px;min-height:52px;padding:6px 10px;font:inherit;color:#1d1d1f;cursor:pointer;background:#ffffff;' + (dr === k ? 'box-shadow:inset 0 0 0 2px ' + accent + ';' : 'box-shadow:inset 0 0 0 1px ' + line + ';') })),
+      urgentOn: String(urgent), urgentBox: tick(urgent), urgentTick: urgent ? '✓' : '', toggleUrgent: () => set({ urgent: !urgent }),
+      hasFamily: !!(pick && pick.fam),
+      famOn: String(fam), famBox: tick(fam), famTick: fam ? '✓' : '', famNote: fam ? 'Registers as ' + famNo : 'Not included', toggleFam: () => set({ fam: !fam }),
+      payers: [['self', 'Self-pay'], ['panel', 'Panel'], ['later', 'Pay later']].map(([k, label]) => ({ label, on: String(py === k), go: () => set({ py: k }), style: choice(py === k) })),
+      isPanel: py === 'panel', isSelf: py === 'self',
+      allergyText: !pick ? 'Choose the patient to see allergies' : pick.allergy ? 'Allergy: ' + pick.allergy : 'No known allergies',
+      allergyS: 'border-radius:10px;padding:8px 12px;font-size:13px;font-weight:600;' + (pick && pick.allergy ? 'background:#fff1f0;color:#D70015;' : 'background:#f5f5f7;color:#3a3a3f;'),
+      summary: [['Patient', pick ? pick.name + ' · ' + pick.kp : 'Not chosen'], ['Visit', vt === 'otc' ? 'Medicine only' : 'Consultation'], ['Doctor', vt === 'otc' ? 'Pharmacy' : drName], ['Reasons', chosen.join(', ') || 'None yet'], ['Pays', py === 'panel' ? 'Panel · AIA' : py === 'later' ? 'Pay later' : 'Self-pay'], ['Family', famActive ? 'With Aiman bin Rahim (' + famNo + ')' : 'Alone']].map(([k, v]) => ({ k, v })),
+      queueNo: qn + (famActive ? ' + ' + famNo : ''),
+      queueNote: urgent ? 'Urgent: goes before normal visits.' : 'The visit goes straight to Waiting.',
+      nrOn: String(regNr), nrBox: tick(regNr), nrTick: regNr ? '✓' : '', toggleNr: () => set({ regNr: !regNr }),
+      registerLabel: famActive ? 'Register both and send to triage' : 'Register and send to triage',
+      register: ev => { if (ev && ev.preventDefault) ev.preventDefault(); if (!pick) { toast('Choose the patient first.'); return; } const msg = (famActive ? qn + ' ' + pick.name + ' and ' + famNo + ' Aiman bin Rahim registered together' : qn + ' ' + pick.name + ' registered') + ' · sent to Waiting, ready for triage' + (regNr ? ' · not ready to call' : '') + (urgent ? ' · urgent' : '') + ' (demo).'; set({ tab: 'board', pick: null }); toast(msg, 'Triage.dc.html', 'Triage'); },
+
+      // qr
+      qrStrip: [
+        { v: String(QL.length), k: 'waiting for review', go: () => set({ qrTab: 'wait', qrXo: '' }), exp: 'false', hot: true },
+        { v: QL[0] ? QL[0].age : '—', k: 'oldest', go: () => { if (QL[0]) set({ qrTab: 'wait', qrSel: QL[0].id }); }, exp: 'false' },
+        { v: String(XD.new.rows.length), k: 'new patients', go: () => set({ qrXo: qrXo === 'new' ? '' : 'new', qrXf: 'all' }), exp: String(qrXo === 'new'), x: 'new' },
+        { v: String(ACC.length), k: 'accepted today', go: () => set({ qrXo: qrXo === 'acc' ? '' : 'acc', qrXf: 'all' }), exp: String(qrXo === 'acc'), x: 'acc' }
+      ].map(s => Object.assign(s, { style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border:0;font:inherit;color:#1d1d1f;text-align:left;cursor:pointer;border-radius:14px;padding:10px 16px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)' + '' + ';' + (s.x && qrXo === s.x ? 'outline:2px solid ' + accent + ';outline-offset:-2px;' : '') })),
+      qrXOpen: !!qrXo,
+      qrX: { title: xd.title, note: xd.note, cols: xd.cols.map(label => ({ label })), filters: xd.filters.map(([k, label]) => ({ label, n: String(k === 'all' ? xd.rows.length : xd.rows.filter(r => r[5] === k).length), on: String(qrXf === k), go: () => set({ qrXf: k }), style: seg(qrXf === k) })), rows: xd.rows.filter(r => qrXf === 'all' || !xd.filters.length || r[5] === qrXf).map(r => ({ a: r[0], b: r[1], c: r[2], d: r[3], status: r[4][0], chip: chipT(r[4][1]), s: grid(XCOLS) + 'min-height:44px;border-top:1px solid ' + line + ';font-size:13px;' })) },
+      qrXHead: grid(XCOLS) + 'font-size:11.5px;font-weight:500;color:#6e6e73;',
+      qrTitle: qrTab === 'done' ? 'Accepted today' : qrTab === 'rej' ? 'Rejected' : 'Waiting for review',
+      qrTabs: [['wait', 'Waiting · ' + QL.length], ['rev', 'In review · ' + (SEL ? 1 : 0)], ['done', 'Accepted today'], ['rej', 'Rejected']].map(([k, label]) => ({ label, on: String(qrTab === k), go: () => set({ qrTab: k }), style: seg(qrTab === k) })),
+      qrHead: head(QCOLS), qr: qrList, qrEmpty: qrList.length === 0,
+      qrEmptyText: qrTab === 'rej' ? 'No rejected check-ins today. Rejected forms are deleted after 30 days.' : qrTab === 'rev' ? 'Nothing in review. Choose Review on a check-in.' : 'No QR check-ins waiting. New QR forms appear here.',
+      showReview: !!SEL && (qrTab === 'wait' || qrTab === 'rev'),
+      R: SEL ? { name: SEL.name, when: SEL.when, visit: SEL.vfull, kp: SEL.kp, q: SEL.q, panel: SEL.panel, oldPh: SEL.oldPh, newPh: SEL.newPh, differs, hasNote: !!(differs || SEL.note), note: (differs ? 'Guardian phone differs from the saved record. Choose which to keep. ' : '') + SEL.note } : { name: '', when: '', visit: '', kp: '', q: '', panel: '', oldPh: '', newPh: '', differs: false, hasNote: false, note: '' },
+      compare: SEL ? SEL.cmp.map(([k, a, b, d]) => ({ k, a, b, s: 'padding:9px 10px;border-top:1px solid ' + line + ';' + (d ? 'background:#fff8e8;font-weight:600;' : '') })) : [],
+      keepA: String(keep === 'saved'), useA: String(keep === 'new'), keepS: radio(keep === 'saved'), useS: radio(keep === 'new'),
+      pickKeep: () => set({ keep: 'saved' }), pickUse: () => set({ keep: 'new' }),
+      qrDoc, cycDoc: () => set({ qrDoc: QDOCS[(QDOCS.indexOf(qrDoc) + 1) % QDOCS.length] }),
+      panelOk: !isPanelQ ? '' : pok ? 'Confirmed ✓' : 'Confirm', panelOkA: String(pok),
+      panelOkS: !isPanelQ ? 'display:none;' : 'font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;' + (pok ? 'background:#e9f8ee;color:#1d7a3a;' : 'background:rgba(0,0,0,0.07);color:#1d1d1f;'),
+      confPanel: () => { if (isPanelQ) set({ pok: !pok }); },
+      qrReject: () => { if (!SEL) return; const s0 = SEL; ask('Reject the QR check-in from ' + s0.name + '? No patient, visit or queue is created.', 'Reject', () => { set({ qrGone: Object.assign({}, qrGone, { [s0.id]: true }), qrRej: Object.assign({}, qrRej, { [s0.id]: true }), qrSel: null, keep: null, pok: false }); toast('Check-in from ' + s0.name + ' rejected. The form is deleted after 30 days (demo).'); }); },
+      qrCorrect: () => { if (SEL) toast('Corrections saved for ' + SEL.name + '. Patient-reported values stay unverified until you confirm them (demo).'); },
+      qrAccept: () => { if (SEL) accept(SEL); },
+
+      // patients
+      ptypes: PTYPES.map(t => ({ label: t[1], on: String(t[0] === ptype), go: () => set({ ptype: t[0], pPage: 1, pSearched: false }), style: seg(t[0] === ptype) })),
+      pQuery: PT[2], pHint: PT[3], pTypeLabel: PT[1].toLowerCase(), isPassport: ptype === 'passport',
+      pSearch: () => set({ pSearched: true, pPage: 1 }), pClear: () => set({ pSearched: false, pPage: 1 }),
+      pSearched, pNotSearched: !pSearched,
+      pTotal: pAll.length + ' matching record' + (pAll.length === 1 ? '' : 's'), pPage: String(pPage), pPages: String(pPages),
+      pPrev: () => { if (pPage > 1) set({ pPage: pPage - 1 }); else toast('Already on the first page.'); },
+      pNext: () => { if (pPage < pPages) set({ pPage: pPage + 1 }); else toast('Already on the last page.'); },
+      pPrevS: pgS(pPage > 1), pNextS: pgS(pPage < pPages),
+      patHead: head(PCOLS),
+      patients: pAll.slice((pPage - 1) * per, pPage * per).map(p => ({ kp: p.kp, name: p.name, ic: p.ic, dob: p.dob, sex: p.sex, ph: p.ph, last: p.last, ghost, rowS: row(PCOLS),
+        waS: p.ph === 'Not recorded' ? 'display:none;' : 'flex:none;width:28px;height:28px;border:0;border-radius:50%;background:#25d366;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;',
+        wa: () => toast('Opened a WhatsApp chat with ' + p.name + ' (no message sent, the open is recorded) (demo).'),
+        reg: () => set({ tab: 'register', pick: { name: p.name, kp: p.kp, ic: p.ic } }) })),
+      pNoRows: pAll.length === 0,
+
+      // toast + confirm
+      toastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%);display:flex;align-items:center;gap:14px;background:rgba(29,29,31,0.92);color:#ffffff;border-radius:12px;padding:10px 16px;font-size:13.5px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;transition:opacity 200ms ease;' + (st.toast ? 'opacity:1;visibility:visible;' : 'opacity:0;visibility:hidden;'),
+      toastMsg: st.toast ? st.toast.msg : '',
+      toastHasNext: !!(st.toast && st.toast.href), toastHref: st.toast && st.toast.href ? st.toast.href : '#', toastNext: st.toast ? st.toast.next : '',
+      cfOn: !!st.cf, cfMsg: st.cf ? st.cf.msg : '', cfOk: st.cf ? st.cf.ok : '',
+      cfCancel: () => { this._cf = null; set({ cf: null }); },
+      cfConfirm: () => { const f = this._cf; this._cf = null; set({ cf: null }); if (f) f(); }
+    };
+  }
+}
+</script>
+</body>
+</html>

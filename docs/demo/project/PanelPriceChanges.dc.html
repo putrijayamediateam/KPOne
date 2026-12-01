@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel price changes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important;flex:1 1 100% !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid,.kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-head{flex-wrap:wrap}
+}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.kp-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 28px;background:rgba(244,244,246,0.78);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid rgba(0,0,0,0.05)}
+.crumb{font-size:13px;color:#6e6e73}.crumb-b{font-size:13px;font-weight:600}.sep{color:#c7c7cc}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.015em}
+.h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em}
+.muted{font-size:12.5px;color:#6e6e73}
+.lbl{font-size:12px;font-weight:600;color:#6e6e73;letter-spacing:0.03em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-w{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#ffffff;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,0.06),0 0 0 1px rgba(0,0,0,0.06)}
+.btn-p{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#007aff;color:#ffffff;border-radius:980px;padding:0 20px;min-height:48px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-d{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#d70015;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:focus-visible,.btn-w:focus-visible,.btn-p:focus-visible,.btn-d:focus-visible,.rowbtn:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+.tag-p{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;line-height:1.4}
+.tag-b{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#eef4ff;color:#1a4fa0;border:1px solid #c9dafc;white-space:nowrap;line-height:1.4}
+.tag-ok{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#e9f8ee;color:#1d7a3a;border:1px solid #bfe8cc;white-space:nowrap;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.rowbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:12px;width:100%}
+.prop{border:1px dashed #ddd6fe;background:#fcfbff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.inp{box-sizing:border-box;border:0;background:#f5f5f7;border-radius:14px;min-height:44px;padding:0 14px;font:inherit;color:#1d1d1f;width:100%}
+.inp:focus{outline:2px solid #1d1d1f}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #f2f2f5;font-size:13.5px}
+.kp-toast{position:fixed;left:50%;bottom:28px;z-index:60;display:flex;align-items:center;gap:14px;background:#1d1d1f;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.28);max-width:min(560px,90vw)}
+.kp-toast a{color:#8ec5ff;font-weight:600;white-space:nowrap;text-decoration:underline}
+@keyframes kpfadeA{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes kpfadeB{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+.kp-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:20px}
+.kp-dialog{background:#ffffff;border-radius:14px;padding:22px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,0.3)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation-duration:0.01s !important}}
+.kp-pop{display:flex;gap:16px;align-items:flex-start}
+@container kppage (max-width: 640px){.kp-pop{flex-wrap:wrap !important}.kp-pop>*{flex:1 1 100% !important}}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Panel" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: flex-start; gap: 12px">
+      <span style="min-width: 0"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">Panel price changes</h1><span style="display: block; font-size: 12.5px; color: #6e6e73">Cheras · a Panel Officer proposes a Panel price; someone else approves it before it applies.</span></span>
+      <a href="Panel.dc.html" aria-label="Close" style="margin-left:auto;flex:none;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#1d1d1f" stroke-width="1.8" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></a>
+    </div>
+    <div class="kp-page" style="min-width: 0">
+    <div class="kp-pop">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+          <div role="tablist" aria-label="Status" style=" display: flex; gap: 4px; background: #ffffff; border-radius: 980px; padding: 3px; box-shadow: 0 0 0 1px rgba(0,0,0,0.06)"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.go}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+        </div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+          <section class="card" style="padding: 16px 18px; display: flex; flex-direction: column; gap: 10px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <span style="flex: 1 1 260px; min-width: 0"><span style="display: block; font-weight: 600">{{r.charge}}</span><span class="muted">{{r.panel}} · starts {{r.start}} · proposed by {{r.by}}</span></span>
+              <span style="font-variant-numeric: tabular-nums; display: flex; align-items: baseline; gap: 8px"><span class="muted" style="text-decoration: line-through">{{r.old}}</span><span aria-hidden="true" style="color: #c7c7cc">→</span><span style="font-size: 18px; font-weight: 700">{{r.neu}}</span></span>
+              <span class="chip" style="{{r.chipS}}">{{r.status}}</span>
+            </div>
+            <span class="muted">Reason: {{r.reason}}</span>
+            <sc-if value="{{r.canDecide}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px; flex-wrap: wrap"><button type="button" class="btn-p" style="min-height: 44px" onClick="{{r.approve}}">Approve</button><button type="button" class="btn" onClick="{{r.reject}}">Reject</button></div></sc-if>
+            <sc-if value="{{r.own}}" hint-placeholder-val="{{ false }}"><div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><span class="muted">You proposed this, so someone else must approve it.</span><button type="button" class="btn" onClick="{{r.withdraw}}">Withdraw</button></div></sc-if>
+          </section>
+        </sc-for>
+        <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}"><p class="muted">Proposed Panel price changes appear here.</p></sc-if>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <form class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px" onSubmit="{{propose}}">
+          <h2 class="h2">Propose a Panel price</h2>
+          <label class="lbl" for="ppc-panel">PANEL</label>
+          <button id="ppc-panel" type="button" class="inp" style="text-align: left; cursor: pointer" onClick="{{cyclePanel}}">{{fPanel}}</button>
+          <label class="lbl" for="ppc-charge">CHARGE</label>
+          <button id="ppc-charge" type="button" class="inp" style="text-align: left; cursor: pointer" onClick="{{cycleCharge}}">{{fCharge}}</button>
+          <div class="kv"><span class="muted">Current Panel price</span><span>{{fCurrent}}</span></div>
+          <label class="lbl" for="ppc-price">NEW PRICE (RM)</label>
+          <input id="ppc-price" class="inp" value="40.00" inputmode="decimal">
+          <label class="lbl" for="ppc-start">STARTS ON *</label>
+          <input id="ppc-start" class="inp" value="1 Dec 2026">
+          <label class="lbl" for="ppc-reason">REASON</label>
+          <input id="ppc-reason" class="inp" value="New Panel agreement 2027">
+          <button type="submit" class="btn-p">Send for approval</button>
+        </form>
+        <section class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 6px">
+          <span class="lbl">ALSO SHOWN</span>
+          <span class="muted">Each proposal is an item in the Approvals inbox for the people who may approve it. Approved prices show in Settings, Panels and in Prices.</span>
+          <a href="Admin.dc.html" class="btn">Approvals inbox</a>
+        </section>
+      </aside>
+    </div>
+    </div>
+    <div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap">
+      <a href="Panel.dc.html" style="display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; background: rgba(0,0,0,0.06); color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font-weight: 500">Close</a>
+    </div>
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" class="kp-toast" style="{{toastStyle}}"><span>{{toastMsg}}</span></div>
+  </sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}">
+    <div class="kp-scrim">
+      <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" class="kp-dialog">
+        <h2 id="kp-cf-title" class="h2">{{cfTitle}}</h2>
+        <p style="margin: 0; font-size: 14px; color: #3a3a3c">{{cfBody}}</p>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
+          <button type="button" class="btn" onClick="{{cfCancel}}">Go back</button>
+          <button type="button" class="btn-d" style="{{cfOkStyle}}" onClick="{{cfOk}}">{{cfOkLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  // Shared Settings frame (copied from Settings.dc.html so every settings page agrees).
+  _sfNav() {
+    const st = this.state || {};
+    const cur = "Prices";
+    const view = (st.sfView === 'org' || st.sfView === 'branch') ? st.sfView : "org";
+    const isOrg = view === 'org';
+    const navS = on => 'box-sizing:border-box;cursor:pointer;display:flex;text-decoration:none;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;font-size:14px;' + (on ? 'background:rgba(0,0,0,0.06);font-weight:600;color:#1d1d1f;' : 'color:#1d1d1f;');
+    const HREF = { 'Business details': 'Settings.dc.html', 'Registration': 'RegistrationSettings.dc.html', 'Consultation': 'ConsultationSettings.dc.html', 'Dispensary': 'DispensarySettings.dc.html', 'Triage guideline': 'TriageGuideline.dc.html', 'QR check-in': 'QrLinks.dc.html', 'Waiting-room TV': 'QueueDisplaySettings.dc.html', 'Payment methods': 'PaymentMethods.dc.html', 'Panels': 'CheckoutSettings.dc.html', 'Approval limits': 'ApprovalLimits.dc.html', 'Medicines': 'MedicineCatalogue.dc.html', 'Medicine details': 'MedicineDetails.dc.html', 'Services': 'ServiceCatalogue.dc.html', 'Prices': 'Pricing.dc.html', 'Suppliers': 'Suppliers.dc.html', 'Profile, password and look': 'ProfileSettings.dc.html', 'Claim message': 'ClaimMessageTemplate.dc.html', 'MC templates': 'McTemplates.dc.html', 'Staff and access': 'Admin.dc.html', 'Branches': 'Admin.dc.html', 'Clinician credentials': 'ClinicianCredentials.dc.html' };
+    const PART = isOrg ? { 'Business details': 'Organisation: legal name, registration, logo' } : { 'Business details': 'Branch: letterhead, address, phone, footer' };
+    const mk = label => ({ label, href: HREF[label] || '#', cur: label === cur ? 'page' : 'false', style: navS(label === cur), hasPart: !!PART[label], part: PART[label] || '' });
+    const pill = on => 'border:0;border-radius:980px;padding:6px 12px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);' : 'background:transparent;color:#6e6e73;font-weight:500;');
+    const SECTIONS = isOrg ? [
+      { title: 'Clinic', items: ['Business details', 'Registration', 'Consultation', 'Triage guideline', 'MC templates'] },
+      { title: 'Money', items: ['Payment methods', 'Panels', 'Claim message'] },
+      { title: 'Catalogue', items: ['Medicines', 'Medicine details', 'Services', 'Prices', 'Suppliers'] },
+      { title: 'People', items: ['Staff and access', 'Clinician credentials', 'Branches'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ] : [
+      { title: 'Clinic', items: ['Business details', 'Dispensary', 'QR check-in', 'Waiting-room TV'] },
+      { title: 'Money', items: ['Approval limits'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ];
+    const inView = SECTIONS.some(g => g.items.indexOf(cur) >= 0);
+    return {
+      sfViews: [
+        { label: 'Clinic-wide', sel: isOrg ? 'true' : 'false', style: pill(isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'org' })) },
+        { label: 'This branch (Cheras)', sel: isOrg ? 'false' : 'true', style: pill(!isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'branch' })) }
+      ],
+      sfViewNote: (isOrg ? 'Applies to all three branches. Director and Administrator change these.' : 'Applies to Cheras only. Switch branch in the sidebar to change another branch.') + (inView ? '' : ' This page is listed under ' + (isOrg ? 'This branch.' : 'Clinic-wide.')),
+      sfSections: SECTIONS.map(g => ({ title: g.title, items: g.items.map(mk) }))
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this._sfBaseVals(), this._sfNav());
+  }
+
+
+  kit(nexts) {
+    const self = this;
+    const s = this.state || {};
+    const done = (ev, msg, next) => {
+      let root = document;
+      try { if (ev && ev.currentTarget && ev.currentTarget.getRootNode) root = ev.currentTarget.getRootNode(); } catch (e) { root = document; }
+      const n = ((self.state && self.state.tn) || 0) + 1;
+      self.setState({ toast: msg, toastNext: next || '', tn: n });
+      if (next) {
+        setTimeout(() => {
+          const sel = 'a[data-kp-next="' + next + '"]';
+          const a = (root && root.querySelector && root.querySelector(sel)) || document.querySelector(sel);
+          if (a) a.click();
+        }, 1200);
+      }
+    };
+    const ask = (title, body, ok, fn, neutral) => { self._cfOk = fn; self.setState({ cf: { title, body, ok, neutral: !!neutral, fn } }); };
+    const holes = {
+      toastOn: !!s.toast,
+      toastMsg: 'Done (demo): ' + (s.toast || ''),
+      toastStyle: 'animation:' + (((s.tn || 0) % 2) ? 'kpfadeA' : 'kpfadeB') + ' 4.2s ease forwards;',
+      cfOn: !!s.cf,
+      cfTitle: s.cf ? s.cf.title : '',
+      cfBody: s.cf ? s.cf.body : '',
+      cfOkLabel: s.cf ? s.cf.ok : '',
+      cfOkStyle: (s.cf && s.cf.neutral) ? 'background:#007aff;color:#ffffff;' : '',
+      cfCancel: () => self.setState({ cf: null }),
+      cfOk: (ev) => { const f = (self.state && self.state.cf && self.state.cf.fn) || self._cfOk; self._cfOk = null; self.setState({ cf: null }); if (f) f(ev); }
+    };
+    (nexts || []).forEach(t => { holes['nx' + t] = s.toastNext === t; });
+    const tab = on => 'display:inline-flex;align-items:center;gap:7px;border:0;border-radius:980px;padding:0 14px;min-height:40px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:transparent;color:#3a3a3c;');
+    const pill = on => 'display:inline-flex;align-items:center;gap:6px;border:0;border-radius:980px;padding:0 14px;min-height:44px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const zone = z => ({ green: 'background:#e9f8ee;color:#1d7a3a;', yellow: 'background:#fff4dc;color:#8a5a00;', red: 'background:#f5f5f7;color:#d70015;' }[z] || 'background:#f5f5f7;color:#6e6e73;');
+    const zdot = z => 'background:' + ({ green: '#34c759', yellow: '#ff9f0a', red: '#ff3b30' }[z] || '#c7c7cc') + ';';
+    const zword = z => ({ green: 'Green', yellow: 'Yellow', red: 'Red' }[z] || 'Not triaged');
+    const tone = t => ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', hold: 'background:#f1ecfd;color:#5a32a8;' }[t] || 'background:#f5f5f7;color:#6e6e73;');
+    const av = (ini) => { const P = [['#e8f0fe', '#1a4fa0'], ['#f5f5f7', '#c00013'], ['#fff4e5', '#8a4b00'], ['#e7f6ea', '#1f6b33'], ['#f1ecfd', '#5b3fa6']]; const p = P[(ini.charCodeAt(0) + ini.charCodeAt(1)) % P.length]; return 'flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + p[0] + ';color:' + p[1] + ';'; };
+    const rowSel = on => on ? 'background:rgba(0,122,255,0.08);' : '';
+    return { done, ask, holes, s, tab, pill, zone, zdot, zword, tone, av, rowSel };
+  }
+
+
+  _sfBaseVals() {
+    const K = this.kit([]);
+    const { done, ask, s, tab, pill, tone, av, rowSel } = K;
+    const accent = this.props.accent ?? '#007aff';
+    const set = o => this.setState(o);
+    const t = s.t || 'wait';
+    const P = ['AIA', 'Medkad', 'PMCare'];
+    const C = [['Consultation (adult)', 'RM 35.00'], ['Full blood count', 'RM 70.00'], ['Nebuliser', 'RM 25.00']];
+    const pi = s.pi || 0, ci = s.ci || 0;
+    const st0 = s.st || {};
+    const L = [
+      { id: 1, charge: 'Consultation (adult)', panel: 'Medkad', old: 'RM 35.00', neu: 'RM 38.00', start: '1 Dec 2026', by: 'Priya (Panel Officer)', reason: 'Medkad 2027 rate card', status: 'wait' },
+      { id: 2, charge: 'Full blood count', panel: 'AIA', old: 'RM 70.00', neu: 'RM 65.00', start: '1 Jan 2027', by: 'You', reason: 'AIA renegotiated lab tariff', status: 'wait', own: true },
+      { id: 3, charge: 'Nebuliser', panel: 'PMCare', old: 'RM 22.00', neu: 'RM 25.00', start: '1 Nov 2026', by: 'Priya (Panel Officer)', reason: 'PMCare letter 14 Oct', status: 'ok' }
+    ].concat(s.added || []).map(r => Object.assign({}, r, { status: st0[r.id] || r.status }));
+    const W = { wait: ['Waiting for approval', 'warn'], ok: ['Approved', 'ok'], no: ['Rejected', 'bad'], wd: ['Withdrawn', 'mute'] };
+    const shown = L.filter(r => t === 'wait' ? r.status === 'wait' : t === 'ok' ? r.status === 'ok' : (r.status === 'no' || r.status === 'wd'));
+    const mark = (id, v) => set({ st: Object.assign({}, st0, { [id]: v }) });
+    return {
+      ...K.holes, accent,
+      tabs: [['wait', 'Waiting'], ['ok', 'Approved'], ['other', 'Rejected or withdrawn']].map(([k, label]) => ({ label, on: String(t === k), go: () => set({ t: k }), style: tab(t === k) })),
+      empty: shown.length === 0,
+      rows: shown.map(r => ({ ...r, status: W[r.status][0], chipS: tone(W[r.status][1]), canDecide: r.status === 'wait' && !r.own, own: r.status === 'wait' && !!r.own,
+        approve: (ev) => { mark(r.id, 'ok'); done(ev, r.panel + ' price for ' + r.charge + ' approved: ' + r.neu + ' from ' + r.start + '.'); },
+        reject: () => ask('Reject this price change?', r.panel + ' · ' + r.charge + ' stays at ' + r.old + '. The proposer can propose again.', 'Reject', (ev) => { mark(r.id, 'no'); done(ev, 'Price change rejected.'); }),
+        withdraw: (ev) => { mark(r.id, 'wd'); done(ev, 'Your proposal was withdrawn.'); } })),
+      fPanel: P[pi], fCharge: C[ci][0], fCurrent: C[ci][1],
+      cyclePanel: () => set({ pi: (pi + 1) % P.length }), cycleCharge: () => set({ ci: (ci + 1) % C.length }),
+      propose: (ev) => { if (ev && ev.preventDefault) ev.preventDefault(); const n = (s.added || []).length; set({ t: 'wait', added: (s.added || []).concat([{ id: 100 + n, charge: C[ci][0], panel: P[pi], old: C[ci][1], neu: 'RM 40.00', start: '1 Dec 2026', by: 'You', reason: 'New Panel agreement 2027', status: 'wait', own: true }]) }); done(ev, 'Sent for approval. Someone other than you must approve it.'); }
+    };
+  }
+}
+</script>
+</body>
+</html>

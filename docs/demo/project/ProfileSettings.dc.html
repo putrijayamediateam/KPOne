@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;max-height:none !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-grid2{grid-template-columns:1fr !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="ProfileSettings.dc.html" active="set" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="Clinic Assistant" user-ini="AR" duty="07:55" hint-size="350px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 28px; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)"><a href="Settings.dc.html" style="font-size: 13px; color: #6e6e73">Settings</a><span aria-hidden="true" style="color: #c7c7cc">/</span><span style="font-size: 13px; font-weight: 600">{{crumb}}</span><span style="display: inline-flex; align-items: center; font-size: 12px; font-weight: 600; border-radius: 8px; padding: 2px 9px; background: #e9f8ee; color: #1d7a3a; border: 1px solid #c8ecd3">Built</span>
+      <span style="margin-left: auto; display: flex; gap: 6px; align-items: center; padding: 4px; border-radius: 980px; background: #ececf0"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.s}}">{{t.label}}</button></sc-for></span></header>
+    <div data-sf-frame="1" style="flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch">
+      <div style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px; align-items: flex-start">
+        <section aria-labelledby="h-prof" style="{{profS}}">
+          <div><h1 id="h-prof" style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Profile</h1><span style="font-size: 12.5px; color: #6e6e73">Update your name and email address</span></div>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Name</span><button type="button" onClick="{{editName}}" style="{{nameS}}">{{name}}</button></label>
+          <label style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">Email address</span><button type="button" onClick="{{editEmail}}" style="{{emailS}}">{{email}}</button></label>
+          <span style="font-size: 12.5px; color: #6e6e73">Tap a field to try a change (example). Your role and branches are set by an administrator, not here.</span>
+          <div style="display: flex; gap: 8px; align-items: center"><button type="button" onClick="{{saveProfile}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Save</button><span style="{{savedS}}">Saved.</span></div>
+        </section>
+        <section aria-labelledby="h-sec" style="{{secS}}">
+          <div><h1 id="h-sec" style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Update password</h1><span style="font-size: 12.5px; color: #6e6e73">Ensure your account is using a long, random password to stay secure</span></div>
+          <sc-for list="{{pw}}" as="f" hint-placeholder-count="3">
+            <div style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; font-weight: 500; color: #3a3a3c">{{f.label}}</span><span style="display: flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px; border-radius: 14px; background: #f5f5f7; color: #1d1d1f; justify-content: space-between; padding-right: 6px"><span style="letter-spacing: 0.15em">{{f.v}}</span><button type="button" onClick="{{f.tog}}" aria-label="{{f.aria}}" style="border: 0; background: transparent; color: #6e6e73; font: inherit; font-size: 12.5px; font-weight: 600; min-height: 40px; padding: 0 10px; cursor: pointer">{{f.btn}}</button></span></div>
+          </sc-for>
+          <button type="button" role="checkbox" aria-checked="{{mismatch}}" onClick="{{toggleMismatch}}" style="align-self: flex-start; display: flex; align-items: center; gap: 10px; border: 0; background: transparent; font: inherit; min-height: 44px; padding: 0; cursor: pointer"><span style="{{mismatchBox}}">✓</span>Example: the two new passwords do not match</button>
+          <p style="{{mmS}}">The password field confirmation does not match.</p>
+          <div style="display: flex; gap: 8px; align-items: center"><button type="button" onClick="{{savePw}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap">Save</button></div>
+          <span style="font-size: 12px; color: #86868b">Signing in with Google uses your Google password; this one is for email sign-in.</span>
+        </section>
+        <section aria-labelledby="h-app" style="{{appS}}">
+          <div><h1 id="h-app" style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Appearance settings</h1><span style="font-size: 12.5px; color: #6e6e73">Update the appearance settings for your account</span></div>
+          <div role="group" aria-label="Theme" style="display: inline-flex; gap: 4px; padding: 4px; border-radius: 14px; background: #f5f5f7; align-self: flex-start"><sc-for list="{{themes}}" as="t" hint-placeholder-count="3"><button type="button" aria-pressed="{{t.on}}" onClick="{{t.pick}}" style="{{t.s}}"><span aria-hidden="true">{{t.icon}}</span>{{t.label}}</button></sc-for></div>
+          <div style="{{previewS}}"><span style="font-weight: 600">Preview</span><span style="font-size: 13px; opacity: 0.8">{{previewText}}</span></div>
+          <span style="font-size: 12.5px; color: #6e6e73">Changes apply straight away on this device. Printed documents and labels always print light.</span>
+        </section>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 12px; display: flex; flex-direction: column; gap: 4px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; padding: 4px 6px">Your settings</h2>
+          <sc-for list="{{nav}}" as="n" hint-placeholder-count="3"><button type="button" aria-pressed="{{n.on}}" onClick="{{n.pick}}" style="{{n.s}}"><span style="display: block; font-weight: 500">{{n.label}}</span><span style="display: block; font-size: 12px; color: #86868b">{{n.sub}}</span></button></sc-for>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 18px; display: flex; flex-direction: column; gap: 6px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">Elsewhere</h2>
+          <a href="Me.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><span>My day (Me)</span><span style="color: #86868b">›</span></a>
+          <a href="MyCredentials.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5"><span>My clinician credentials</span><span style="color: #86868b">›</span></a>
+          <a href="PasswordPages.dc.html" style="display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; border-bottom: 1px solid #f2f2f5; border-bottom: 0"><span>Forgot password page</span><span style="color: #86868b">›</span></a>
+        </section>
+      </aside>
+    </div>
+      </div>
+    </div>
+  </div>
+
+<div role="status" aria-live="polite" style="{{wToastS}}"><span>{{wToastMsg}}</span><a href="{{wToastHref}}" style="{{wToastLinkS}}">Next: {{wToastNext}} →</a></div>
+<a id="wnext-ProfileSettings" href="{{wToastHref}}" tabindex="-1" aria-hidden="true" style="display: none">next</a>
+<div style="{{wConfS}}"><div role="alertdialog" aria-modal="true" aria-label="Please confirm" style="background: #ffffff; border-radius: 14px; padding: 22px 24px; width: 100%; max-width: 400px; box-sizing: border-box; box-shadow: 0 20px 50px rgba(0,0,0,0.25); display: flex; flex-direction: column; gap: 16px"><p style="margin: 0; font-size: 15px; font-weight: 600">{{wConfMsg}}</p><p style="margin: -8px 0 0; font-size: 12.5px; color: #6e6e73">{{wConfNote}}</p><div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{wConfNo}}" style="border: 0; background: #f5f5f7; color: #1d1d1f; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfNoLabel}}</button><button type="button" onClick="{{wConfYes}}" style="border: 0; background: #f5f5f7; color: #d70015; border-radius: 980px; padding: 0 18px; min-height: 44px; font: inherit; font-weight: 600; cursor: pointer">{{wConfYesLabel}}</button></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  // Shared Settings frame (copied from Settings.dc.html so every settings page agrees).
+  _sfNav() {
+    const st = this.state || {};
+    const cur = "Profile, password and look";
+    const view = (st.sfView === 'org' || st.sfView === 'branch') ? st.sfView : "org";
+    const isOrg = view === 'org';
+    const navS = on => 'box-sizing:border-box;cursor:pointer;display:flex;text-decoration:none;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;font-size:14px;' + (on ? 'background:rgba(0,0,0,0.06);font-weight:600;color:#1d1d1f;' : 'color:#1d1d1f;');
+    const HREF = { 'Business details': 'Settings.dc.html', 'Registration': 'RegistrationSettings.dc.html', 'Consultation': 'ConsultationSettings.dc.html', 'Dispensary': 'DispensarySettings.dc.html', 'Triage guideline': 'TriageGuideline.dc.html', 'QR check-in': 'QrLinks.dc.html', 'Waiting-room TV': 'QueueDisplaySettings.dc.html', 'Payment methods': 'PaymentMethods.dc.html', 'Panels': 'CheckoutSettings.dc.html', 'Approval limits': 'ApprovalLimits.dc.html', 'Medicines': 'MedicineCatalogue.dc.html', 'Medicine details': 'MedicineDetails.dc.html', 'Services': 'ServiceCatalogue.dc.html', 'Prices': 'Pricing.dc.html', 'Suppliers': 'Suppliers.dc.html', 'Profile, password and look': 'ProfileSettings.dc.html', 'Claim message': 'ClaimMessageTemplate.dc.html', 'MC templates': 'McTemplates.dc.html', 'Staff and access': 'Admin.dc.html', 'Branches': 'Admin.dc.html', 'Clinician credentials': 'ClinicianCredentials.dc.html' };
+    const PART = isOrg ? { 'Business details': 'Organisation: legal name, registration, logo' } : { 'Business details': 'Branch: letterhead, address, phone, footer' };
+    const mk = label => ({ label, href: HREF[label] || '#', cur: label === cur ? 'page' : 'false', style: navS(label === cur), hasPart: !!PART[label], part: PART[label] || '' });
+    const pill = on => 'border:0;border-radius:980px;padding:6px 12px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);' : 'background:transparent;color:#6e6e73;font-weight:500;');
+    const SECTIONS = isOrg ? [
+      { title: 'Clinic', items: ['Business details', 'Registration', 'Consultation', 'Triage guideline', 'MC templates'] },
+      { title: 'Money', items: ['Payment methods', 'Panels', 'Claim message'] },
+      { title: 'Catalogue', items: ['Medicines', 'Medicine details', 'Services', 'Prices', 'Suppliers'] },
+      { title: 'People', items: ['Staff and access', 'Clinician credentials', 'Branches'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ] : [
+      { title: 'Clinic', items: ['Business details', 'Dispensary', 'QR check-in', 'Waiting-room TV'] },
+      { title: 'Money', items: ['Approval limits'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ];
+    const inView = SECTIONS.some(g => g.items.indexOf(cur) >= 0);
+    return {
+      sfViews: [
+        { label: 'Clinic-wide', sel: isOrg ? 'true' : 'false', style: pill(isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'org' })) },
+        { label: 'This branch (Cheras)', sel: isOrg ? 'false' : 'true', style: pill(!isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'branch' })) }
+      ],
+      sfViewNote: (isOrg ? 'Applies to all three branches. Director and Administrator change these.' : 'Applies to Cheras only. Switch branch in the sidebar to change another branch.') + (inView ? '' : ' This page is listed under ' + (isOrg ? 'This branch.' : 'Clinic-wide.')),
+      sfSections: SECTIONS.map(g => ({ title: g.title, items: g.items.map(mk) }))
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this._sfBaseVals(), this._sfNav());
+  }
+
+
+  _set(o) { this.setState(Object.assign({}, this.state || {}, o)); }
+  _demo(msg, href, label, extra) {
+    return () => {
+      const id = Date.now() + Math.random();
+      this._wLast = { msg: 'Done (demo): ' + msg, href: href || '', label: label || '' };
+      this._set(Object.assign({ wT: Object.assign({ id }, this._wLast), wC: null }, extra || {}));
+      clearTimeout(this._wTo); clearTimeout(this._wNav);
+      if (href) this._wNav = setTimeout(() => { const a = typeof document !== 'undefined' && document.getElementById('wnext-ProfileSettings'); if (a) a.click(); }, 1200);
+      this._wTo = setTimeout(() => { const s = this.state || {}; if (s.wT && s.wT.id === id) this._set({ wT: null }); }, 3400);
+    };
+  }
+  _ask(msg, yes, fn) { return () => { this._wPend = fn; this._set({ wC: { msg, yes } }); }; }
+  _pill(on) { return 'display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:44px;white-space:nowrap;' + (on ? 'background:#e6e6ec;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.2);' : 'background:#f5f5f7;color:#3a3a3c;'); }
+  _tab(on) { return 'display:inline-flex;align-items:center;gap:6px;border:0;cursor:pointer;font:inherit;font-size:14px;border-radius:980px;padding:0 16px;min-height:44px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08),0 0 0 1px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;'); }
+  _chip(t) { return 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', info: 'background:#e8f0fe;color:#1a4fa0;', bad: 'background:#f5f5f7;color:#d70015;', mute: 'background:#f5f5f7;color:#6e6e73;', violet: 'background:#f1ecfd;color:#5a32a8;' })[t || 'mute']; }
+  _tick(on) { return 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;' + (on ? 'background:#007aff;color:#ffffff;' : 'box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;'); }
+  _show(on, disp) { return on ? 'display:' + (disp || 'flex') + ';' : 'display:none;'; }
+  _wVals() {
+    const s = this.state || {}; const t = s.wT; const L = t || this._wLast || { msg: '', href: '', label: '' }; const c = s.wC;
+    return {
+      wToastS: 'position:fixed;left:50%;bottom:28px;z-index:60;transform:translateX(-50%) translateY(' + (t ? '0' : '12px') + ');display:flex;align-items:center;gap:14px;flex-wrap:wrap;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;background:#007aff;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 10px 30px rgba(0,0,0,0.25);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (t ? '0s' : '260ms') + ';opacity:' + (t ? '1' : '0') + ';visibility:' + (t ? 'visible' : 'hidden') + ';',
+      wToastMsg: L.msg, wToastHref: L.href || '#', wToastNext: L.label,
+      wToastLinkS: L.href ? 'color:#8ec5ff;font-weight:600;text-decoration:underline;min-height:24px;display:inline-flex;align-items:center;' : 'display:none;',
+      wConfS: c ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      wConfMsg: c ? c.msg : '', wConfYesLabel: c ? c.yes : 'Confirm', wConfNote: 'Demo only. Nothing is saved.', wConfNoLabel: 'Cancel',
+      wConfNo: () => { this._wPend = null; this._set({ wC: null }); },
+      wConfYes: () => { const f = this._wPend; this._wPend = null; if (f) f(); else this._set({ wC: null }); }
+    };
+  }
+
+
+  _sfBaseVals() {
+    const accent = this.props.accent ?? '#007aff';
+    const s = this.state || {};
+    const tab = s.tab || 'profile';
+    const T = [['profile', 'Profile', 'Name and email'], ['security', 'Security', 'Password'], ['appearance', 'Appearance', 'Light, dark or system']];
+    const sec = 'display:flex;flex-direction:column;gap:14px;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);padding:20px 22px;width:100%;max-width:560px;box-sizing:border-box;';
+    const field = on => 'display:flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 14px;border-radius:14px;border:0;font:inherit;text-align:left;cursor:pointer;color:#1d1d1f;' + (on ? 'background:#ffffff;box-shadow:inset 0 0 0 2px #1d1d1f;' : 'background:#f5f5f7;');
+    const show = s.show || {};
+    const theme = s.theme || 'system';
+    const mm = !!s.mm;
+    const PW = [['cur', 'Current password', 'current-password'], ['new', 'New password', 'Lantern-Harbour-42'], ['conf', 'Confirm password', mm ? 'Lantern-Harbor-42' : 'Lantern-Harbour-42']];
+    const dark = theme === 'dark';
+    return {
+      ...this._wVals(), accent,
+      crumb: T.find(t => t[0] === tab)[1],
+      tabs: T.map(t => ({ label: t[1], on: String(tab === t[0]), s: this._tab(tab === t[0]), pick: () => this._set({ tab: t[0] }) })),
+      nav: T.map(t => ({ label: t[1], sub: t[2], on: String(tab === t[0]), pick: () => this._set({ tab: t[0] }), s: 'display:block;width:100%;text-align:left;border:0;font:inherit;cursor:pointer;border-radius:14px;padding:8px 12px;min-height:52px;' + (tab === t[0] ? 'background:rgba(0,122,255,0.08);' : 'background:transparent;') })),
+      profS: tab === 'profile' ? sec : 'display:none;', secS: tab === 'security' ? sec : 'display:none;', appS: tab === 'appearance' ? sec : 'display:none;',
+      name: s.n ? 'Aina Rahman' : 'Aina R.', email: s.e ? 'aina.rahman@kpone.test' : 'aina.r@kpone.test',
+      nameS: field(!!s.n), emailS: field(!!s.e),
+      editName: () => this._set({ n: !s.n, saved: false }), editEmail: () => this._set({ e: !s.e, saved: false }),
+      savedS: s.saved ? 'font-size:13px;color:#1d7a3a;font-weight:600;' : 'display:none;',
+      saveProfile: this._demo('profile saved' + (s.e ? '; a verification email went to the new address' : ''), '', '', { saved: true }),
+      pw: PW.map(([k, label, v]) => ({ label, v: show[k] ? v : '••••••••••••', btn: show[k] ? 'Hide' : 'Show', aria: (show[k] ? 'Hide ' : 'Show ') + label.toLowerCase(), tog: () => this._set({ show: Object.assign({}, show, { [k]: !show[k] }) }) })),
+      mismatch: String(mm), mismatchBox: this._tick(mm), toggleMismatch: () => this._set({ mm: !mm }),
+      mmS: mm && s.tried ? 'margin:0;padding:10px 14px;border-radius:14px;background:#f5f5f7;color:#c00013;font-size:13px;' : 'display:none;',
+      savePw: mm ? () => this._set({ tried: true }) : this._demo('password updated', '', '', { tried: false }),
+      themes: [['light', 'Light', '☀'], ['dark', 'Dark', '☾'], ['system', 'System', '▭']].map(([v, l, i]) => ({ label: l, icon: i, on: String(theme === v), pick: this._demo('appearance set to ' + l, '', '', { theme: v }),
+        s: 'display:inline-flex;align-items:center;gap:6px;border:0;font:inherit;cursor:pointer;border-radius:10px;padding:0 14px;min-height:44px;' + (theme === v ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;') })),
+      previewS: 'display:flex;flex-direction:column;gap:4px;border-radius:12px;padding:16px;max-width:360px;' + (dark ? 'background:#18181c;color:#f5f5f7;' : 'background:#f8f8fa;color:#1d1d1f;box-shadow:0 0 0 1px #ececf0;'),
+      previewText: theme === 'system' ? 'Follows this device: light now.' : dark ? 'Dark screens, light printouts.' : 'Light screens.'
+    };
+  }
+
+}
+</script>
+</body>
+</html>

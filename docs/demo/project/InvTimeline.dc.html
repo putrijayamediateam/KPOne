@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Track an inventory document</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</helmet>
+<div style="min-height: 1080px; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; padding: 36px 40px 48px; box-sizing: border-box">
+  <div style="max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+      <div style="flex: 1 1 480px">
+        <h1 style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Track an inventory document</h1>
+        <p style="margin: 6px 0 0; color: #6e6e73">Where is it now, who has it, and what happened so far. Fictional data.</p>
+      </div>
+      <a href="InvMyWork.dc.html" style="{{btnG}}">My inventory work</a>
+      <a href="InvLanes.dc.html" style="{{btnG}}">Who does what (map)</a>
+    </div>
+    <div style="display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap">
+      <nav aria-label="Documents" style="flex: 0 1 360px; min-width: 300px; background: #ffffff; border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 8px; display: flex; flex-direction: column; gap: 2px">
+        <div role="tablist" aria-label="Filter" style="display: flex; gap: 4px; padding: 6px 6px 8px; flex-wrap: wrap">
+          <sc-for list="{{filters}}" as="f" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{f.on}}" onClick="{{f.go}}" style="{{f.s}}">{{f.name}}</button></sc-for>
+        </div>
+        <sc-for list="{{docs}}" as="d" hint-placeholder-count="5">
+          <button type="button" onClick="{{d.go}}" aria-current="{{d.cur}}" style="{{d.s}}">
+            <span style="display: flex; align-items: center; gap: 8px"><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{d.no}}</span><span style="font-size: 12px; color: #6e6e73">{{d.type}}</span></span>
+            <span style="font-size: 13px; color: #3a3a3c">{{d.title}}</span>
+            <span style="{{d.chipS}}">{{d.chip}}</span>
+          </button>
+        </sc-for>
+      </nav>
+      <div style="flex: 1 1 640px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 20px 24px; display: flex; flex-direction: column; gap: 18px">
+          <div style="display: flex; align-items: flex-start; gap: 12px; flex-wrap: wrap">
+            <div style="flex: 1 1 360px">
+              <span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">{{type}} · {{branch}}</span>
+              <h2 style="margin: 2px 0 0; font-size: 24px; font-weight: 600; letter-spacing: -0.01em">{{no}}</h2>
+              <p style="margin: 4px 0 0; color: #3a3a3c">{{title}}</p>
+            </div>
+            <a href="{{href}}" style="{{btnP}}">{{cta}} →</a>
+          </div>
+          <ol aria-label="Stages" style="list-style: none; margin: 0; padding: 0; display: flex; gap: 0; overflow-x: auto">
+            <sc-for list="{{stages}}" as="g" hint-placeholder-count="6">
+              <li aria-current="{{g.cur}}" style="flex: 1 1 0; min-width: 96px; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative">
+                <span style="{{g.lineS}}"></span>
+                <span style="{{g.dotS}}">{{g.mark}}</span>
+                <span style="{{g.labelS}}">{{g.name}}</span>
+              </li>
+            </sc-for>
+          </ol>
+          <div style="{{nowS}}">
+            <span style="font-size: 12.5px; font-weight: 600">{{nowHead}}</span>
+            <span style="font-size: 15px">{{now}}</span>
+          </div>
+        </section>
+        <section style="background: #ffffff; border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 18px 24px; display: flex; flex-direction: column">
+          <h3 style="margin: 0 0 8px; font-size: 16px; font-weight: 600">What happened</h3>
+          <sc-for list="{{events}}" as="e" hint-placeholder-count="4">
+            <div style="display: flex; gap: 14px; padding: 10px 0; border-top: 1px solid rgba(0,0,0,0.06)">
+              <span style="flex: none; width: 110px; font-size: 13px; color: #6e6e73; font-variant-numeric: tabular-nums">{{e.when}}</span>
+              <span style="flex: none; width: 180px; font-size: 13px; font-weight: 600">{{e.who}}</span>
+              <span style="flex: 1 1 auto; font-size: 13px">{{e.what}}</span>
+            </div>
+          </sc-for>
+        </section>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const D = [
+      { no: 'PO-2026-0142', kind: 'buy', type: 'Purchase order', branch: 'HQ central store', title: '5 items for Cheras and Sg Besi',
+        stages: ['Requested', 'Order made', 'Approved', 'Received', 'Bill recorded', 'Bill accepted'], at: 2, waitWho: 'Director', since: '2 days',
+        now: 'The Director has to approve this order before HQ can send it to the supplier.', cta: 'Approve the order', href: 'InvPoApprove.dc.html',
+        ev: [['18 Nov, 10:12', 'CA Supervisor (Cheras)', 'Purchase request PR-0098 sent: 3 items, reason "below reorder level".'], ['18 Nov, 15:40', 'CA Supervisor (Sg Besi)', 'Purchase request PR-0099 sent: 2 items.'], ['19 Nov, 09:05', 'Store Admin', 'Both requests turned into one purchase order for one supplier.'], ['19 Nov, 09:06', 'Store Admin', 'Sent to the Director for approval.']] },
+      { no: 'TR-0031', kind: 'move', type: 'Transfer', branch: 'HQ to Sg Besi', title: 'Thursday request: 8 items',
+        stages: ['Requested', 'Packed', 'Dispatched', 'Received', 'Difference settled'], at: 4, waitWho: 'Finance', since: '1 day',
+        now: '2 boxes of Amoxicillin 250 mg did not arrive. Finance or the Director decides what happened. The CA who received cannot settle it.', cta: 'Settle the difference', href: 'InvReceiveTransfer.dc.html',
+        ev: [['20 Nov, 16:30', 'CA Supervisor (Sg Besi)', 'Thursday request sent: 8 items.'], ['21 Nov, 10:00', 'Store Admin', 'Packed from the batches that expire first.'], ['21 Nov, 14:15', 'Store Admin', 'Dispatched. Stock left HQ.'], ['22 Nov, 09:20', 'CA (Sg Besi)', 'Received 7 items in full; Amoxicillin 250 mg 2 boxes short.']] },
+      { no: 'PR-0103', kind: 'buy', type: 'Purchase request', branch: 'Cheras', title: '3 items HQ does not keep',
+        stages: ['Requested', 'Order made', 'Approved', 'Received', 'Bill recorded', 'Bill accepted'], at: 1, waitWho: 'Store Admin', since: 'today',
+        now: 'Store Admin will compare quotes and turn this into a purchase order.', cta: 'Open the request', href: 'InvCreatePO.dc.html',
+        ev: [['24 Nov, 08:50', 'CA Supervisor (Cheras)', 'Purchase request sent: 3 items, reason "new medicine asked by the doctor".']] },
+      { no: 'DIF-0007', kind: 'fix', type: 'Difference report', branch: 'Cheras', title: 'Paracetamol 500 mg: shelf shows 2 boxes fewer',
+        stages: ['Reported', 'Counted', 'Approved', 'Stock corrected'], at: 1, waitWho: 'CA Supervisor', since: '3 hours',
+        now: 'A supervisor counts the shelf. If the count also differs, someone else approves the change.', cta: 'Count now', href: 'InvReportDiff.dc.html',
+        ev: [['24 Nov, 11:05', 'CA (Cheras)', 'Reported: system says 14 boxes, shelf has 12. Nothing changed yet.']] },
+      { no: 'PO-2026-0139', kind: 'buy', type: 'Purchase order', branch: 'HQ central store', title: '4 items, delivered',
+        stages: ['Requested', 'Order made', 'Approved', 'Received', 'Bill recorded', 'Bill accepted'], at: 4, waitWho: 'Account Assistant', since: '1 day',
+        now: 'The goods arrived. The Account Assistant records the supplier bill, then Finance accepts it.', cta: 'Record the bill', href: 'InvSupplierBill.dc.html',
+        ev: [['14 Nov, 10:00', 'CA Supervisor (Puchong)', 'Purchase request PR-0091 sent.'], ['15 Nov, 09:30', 'Store Admin', 'Purchase order made.'], ['15 Nov, 17:10', 'Director', 'Approved.'], ['23 Nov, 11:45', 'Store Admin', 'Delivery received: 4 items, batch and expiry checked.']] },
+      { no: 'PO-2026-0130', kind: 'buy', type: 'Purchase order', branch: 'HQ central store', title: '6 items, done',
+        stages: ['Requested', 'Order made', 'Approved', 'Received', 'Bill recorded', 'Bill accepted'], at: 6, waitWho: '', since: '',
+        now: 'Done. The bill was accepted and marked paid in Bukku.', cta: 'Open the order', href: 'InvSupplierBill.dc.html',
+        ev: [['3 Nov, 09:00', 'CA Supervisor (Cheras)', 'Purchase request sent.'], ['4 Nov, 10:20', 'Store Admin', 'Purchase order made.'], ['4 Nov, 16:00', 'Director', 'Approved.'], ['10 Nov, 12:30', 'Store Admin', 'Delivery received.'], ['11 Nov, 15:10', 'Account Assistant', 'Bill recorded.'], ['12 Nov, 10:05', 'Finance Manager', 'Bill accepted; paid in Bukku noted.']] }
+    ];
+    const F = [['all', 'All'], ['wait', 'Waiting'], ['buy', 'Buying'], ['move', 'Transfers'], ['fix', 'Fixes']];
+    const fk = st.f || 'all';
+    const shown = D.filter(d => fk === 'all' || (fk === 'wait' ? !!d.waitWho : d.kind === fk));
+    const cur = shown.find(d => d.no === st.d) || shown[0] || D[0];
+    const done = cur.at >= cur.stages.length;
+    const pill = on => 'border:0;cursor:pointer;font:inherit;font-size:12.5px;font-weight:600;border-radius:980px;padding:0 12px;min-height:32px;' + (on ? 'background:#1d1d1f;color:#ffffff;' : 'background:rgba(0,0,0,0.05);color:#3a3a3c;');
+    const docS = on => 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:3px;width:100%;padding:10px 12px;border-radius:12px;' + (on ? 'background:rgba(0,122,255,0.08);' : 'background:transparent;');
+    const chipW = 'align-self:flex-start;font-size:11.5px;font-weight:600;border-radius:980px;padding:1px 8px;background:#fff4dc;color:#8a5a00;';
+    const chipD = 'align-self:flex-start;font-size:11.5px;font-weight:600;border-radius:980px;padding:1px 8px;background:#e9f8ee;color:#1d7a3a;';
+    const btnG = 'display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:rgba(0,0,0,0.07);color:#1d1d1f;white-space:nowrap;';
+    const btnP = 'display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;border-radius:980px;padding:0 18px;min-height:40px;background:' + accent + ';color:#ffffff;white-space:nowrap;';
+    const last = cur.stages.length - 1;
+    return {
+      accent, btnG, btnP,
+      filters: F.map(f => ({ name: f[1], on: String(f[0] === fk), go: () => set({ f: f[0], d: null }), s: pill(f[0] === fk) })),
+      docs: shown.map(d => ({ no: d.no, type: d.type, title: d.title, cur: d.no === cur.no ? 'true' : 'false', go: () => set({ d: d.no }), s: docS(d.no === cur.no),
+        chip: d.waitWho ? 'Waiting: ' + d.waitWho : 'Done', chipS: d.waitWho ? chipW : chipD })),
+      no: cur.no, type: cur.type, branch: cur.branch, title: cur.title, href: cur.href, cta: cur.cta,
+      stages: cur.stages.map((g, i) => {
+        const isDone = i < cur.at, isNow = i === cur.at;
+        return { name: g, cur: isNow ? 'step' : 'false', mark: isDone ? '✓' : String(i + 1),
+          dotS: 'position:relative;z-index:1;width:30px;height:30px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;' + (isDone ? 'background:#34c759;color:#ffffff;' : isNow ? 'background:#ffffff;color:#8a5a00;box-shadow:0 0 0 3px #ff9500;' : 'background:#f5f5f7;color:#8e8e93;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.12);'),
+          labelS: 'font-size:12.5px;text-align:center;' + (isNow ? 'font-weight:600;color:#1d1d1f;' : isDone ? 'color:#3a3a3c;' : 'color:#8e8e93;'),
+          lineS: i === last ? 'display:none;' : 'position:absolute;top:14px;left:50%;width:100%;height:2px;background:' + (i < cur.at ? '#34c759' : 'rgba(0,0,0,0.1)') + ';' };
+      }),
+      nowHead: done ? 'Finished' : 'Now waiting for ' + cur.waitWho + ' · since ' + cur.since,
+      now: cur.now,
+      nowS: 'display:flex;flex-direction:column;gap:2px;border-radius:12px;padding:12px 14px;' + (done ? 'background:#e9f8ee;color:#1d4d2a;' : 'background:#fff4dc;color:#5c3d00;'),
+      events: cur.ev.map(e => ({ when: e[0], who: e[1], what: e[2] }))
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inventory: who does what</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</helmet>
+<div style="min-height: 1080px; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; padding: 36px 40px 48px; box-sizing: border-box">
+  <div style="max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 20px">
+    <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+      <div style="flex: 1 1 480px">
+        <h1 style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Inventory: who does what</h1>
+        <p style="margin: 6px 0 0; color: #6e6e73">Pick a journey. Each row is a role, and the work moves left to right from one role to the next. Fictional data.</p>
+      </div>
+      <a href="InvMyWork.dc.html" style="{{btnG}}">My inventory work</a>
+      <a href="InvTimeline.dc.html" style="{{btnG}}">Track a document</a>
+    </div>
+    <div role="tablist" aria-label="Journey" style="display: flex; gap: 6px; flex-wrap: wrap; background: rgba(0,0,0,0.05); border-radius: 980px; padding: 4px; align-self: flex-start">
+      <sc-for list="{{journeys}}" as="j" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{j.on}}" onClick="{{j.go}}" style="{{j.s}}">{{j.name}}</button></sc-for>
+    </div>
+    <p style="margin: 0; font-size: 17px; font-weight: 500">{{story}}</p>
+    <div style="overflow-x: auto; padding: 4px; margin: -4px">
+      <div style="{{gridS}}">
+        <span></span>
+        <sc-for list="{{heads}}" as="h" hint-placeholder-count="6"><span style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #6e6e73; padding: 0 4px"><span>Step {{h.n}}</span><span style="{{h.arrowS}}">→</span></span></sc-for>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+          <span style="display: flex; align-items: center; gap: 10px; padding: 6px 4px; min-height: 96px"><span style="{{r.dotS}}"></span><span style="display: flex; flex-direction: column"><span style="font-weight: 600">{{r.name}}</span><span style="font-size: 12px; color: #6e6e73">{{r.sub}}</span></span></span>
+          <sc-for list="{{r.cells}}" as="c" hint-placeholder-count="6"><div style="{{c.wrapS}}">
+            <sc-if value="{{c.has}}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" aria-label="{{c.aria}}" style="{{c.s}}"><span style="font-weight: 600; font-size: 13.5px; line-height: 1.3">{{c.title}}</span><span style="font-size: 12px; color: #6e6e73">{{c.short}}</span><span style="{{c.tagS}}">{{c.tag}}</span></button></sc-if>
+          </div></sc-for>
+        </sc-for>
+      </div>
+    </div>
+    <section aria-label="Selected step" style="background: #ffffff; border-radius: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); padding: 18px 22px; display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start">
+      <div style="flex: 1 1 480px; display: flex; flex-direction: column; gap: 8px">
+        <span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Step {{selN}} of {{selOf}} · {{selWho}}</span>
+        <h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em">{{selTitle}}</h2>
+        <p style="margin: 0; color: #3a3a3c">{{selText}}</p>
+        <p style="margin: 0; font-size: 13px; background: #f5f5f7; border-radius: 10px; padding: 10px 12px"><span style="font-weight: 600">Then: </span>{{selNext}}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; align-items: flex-start">
+        <a href="{{selHref}}" style="{{btnP}}">Open this screen →</a>
+        <div style="display: flex; gap: 8px"><button type="button" onClick="{{prev}}" style="{{btnB}}">← Previous</button><button type="button" onClick="{{next}}" style="{{btnB}}">Next →</button></div>
+      </div>
+    </section>
+    <p style="margin: 0; font-size: 12px; color: #6e6e73">Purple "Proposal" steps are owner-approved and not built yet. Store Admin and Account Assistant are new roles; until they exist, a CA Supervisor and Finance do this work. The full 27-step reference is on the Inventory flow board.</p>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const ROLES = [['ca', 'CA', 'at the branch', '#34c759'], ['sup', 'CA Supervisor / Branch Manager', 'at the branch', '#007aff'], ['hq', 'Store Admin', 'HQ central store', '#ff9500'], ['dir', 'Director', '', '#1d1d1f'], ['fin', 'Finance / Account Assistant', '', '#af52de']];
+    const S = (who, title, short, text, href, tag) => ({ who, title, short, text, href, tag: tag || 'Built' });
+    const J = [
+      { k: 'buy', name: 'Buy from a supplier', story: 'The branch asks, HQ orders, the Director approves, HQ receives, Finance records the bill.',
+        steps: [S('sup', 'Purchase request', 'Branch asks HQ to buy', 'The branch lists what it needs and why. Nothing is ordered yet.', 'InvPurchaseRequest.dc.html'),
+          S('hq', 'Ask for quotes', 'Compare suppliers', 'HQ asks two or three suppliers for a price and picks one.', 'InvRfq.dc.html', 'Proposal'),
+          S('hq', 'Purchase order', 'HQ prepares the order', 'HQ turns the request into a purchase order for one supplier.', 'InvCreatePO.dc.html'),
+          S('dir', 'Approve the order', 'Only the Director', 'The Director checks and approves. HQ cannot approve its own order.', 'InvPoApprove.dc.html'),
+          S('hq', 'Receive the delivery', 'Batch and expiry checked', 'HQ counts what came, with a real batch and expiry date for each lot. Stock goes up now.', 'InvReceive.dc.html'),
+          S('fin', 'Record and accept the bill', 'Matched, then paid in Bukku', 'The Account Assistant records the bill; Finance accepts it only if order, delivery and bill match, then marks it paid in Bukku.', 'InvSupplierBill.dc.html')] },
+      { k: 'move', name: 'Send stock to a branch', story: 'Every Thursday the branch asks HQ, HQ packs it, the CA receives it, and any shortage is settled by someone else.',
+        steps: [S('sup', 'Thursday request', 'Branch asks the central store', 'The branch starts from the suggested list and sends it to HQ on Thursday.', 'InvBranchRequest.dc.html', 'Proposal'),
+          S('hq', 'Pack and dispatch', 'Stock leaves HQ', 'HQ picks the batches, packs and sends. Stock leaves HQ and is "in transit".', 'InvDispatch.dc.html'),
+          S('ca', 'Receive the transfer', 'Count what arrived', 'The CA counts and marks anything short, damaged or extra. Only what is accepted goes onto the shelf.', 'InvReceiveTransfer.dc.html'),
+          S('fin', 'Settle the difference', 'Not the person who received', 'Finance or the Director decides what happened to anything short. The receiver cannot settle their own difference.', 'InvReceiveTransfer.dc.html')] },
+      { k: 'use', name: 'Use stock every day', story: 'The CA dispenses and records treatment-room use; returned medicine is checked by a supervisor.',
+        steps: [S('ca', 'Dispense', 'Stock comes off', 'The CA completes the Dispensary case. Stock comes off the batch that expires first.', 'Pharmacy.dc.html'),
+          S('ca', 'Treatment-room use', 'Used or wasted', 'Items used in a procedure or wasted are recorded. No bill, no patient link.', 'Stock.dc.html'),
+          S('ca', 'Patient return', 'Medicine brought back', 'The CA records what the patient brought back. Nothing goes back on the shelf yet.', 'PharmacyCompleted.dc.html'),
+          S('sup', 'Check the return', 'Dispose or quarantine', 'A different supervisor disposes of it or puts it in quarantine. It is never used again.', 'PharmacyCompleted.dc.html')] },
+      { k: 'fix', name: 'Check and fix', story: 'Anyone who sees a mismatch reports it, a supervisor counts, and someone else approves the change.',
+        steps: [S('ca', 'Report a difference', 'Shelf does not match', 'The CA reports what the shelf shows. Nothing changes yet.', 'InvReportDiff.dc.html', 'Proposal'),
+          S('sup', 'Count', 'Count and recount', 'The supervisor counts; a non-zero result needs a recount by someone else.', 'Stock.dc.html'),
+          S('dir', 'Approve the change', 'Not the counter', 'The Director or Finance approves. Only then does the stock number change.', 'Stock.dc.html'),
+          S('dir', 'See the result', 'Value and losses', 'Stock value, losses and the at-risk list. Only the Director sees cost.', 'Reports.dc.html')] }
+    ];
+    const cur = J.find(j => j.k === st.j) || J[0];
+    const n = cur.steps.length;
+    const si = Math.min(Math.max(0, st.s || 0), n - 1);
+    const S0 = cur.steps[si];
+    const role = k => ROLES.find(r => r[0] === k);
+    const TAG = { 'Built': 'align-self:flex-start;font-size:10.5px;font-weight:600;border-radius:980px;padding:1px 7px;background:#e9f8ee;color:#1d7a3a;', 'Proposal': 'align-self:flex-start;font-size:10.5px;font-weight:600;border-radius:6px;padding:1px 6px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;' };
+    const pill = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;font-weight:600;border-radius:980px;padding:0 14px;min-height:36px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;box-shadow:0 1px 3px rgba(0,0,0,0.12);' : 'background:transparent;color:#3a3a3c;');
+    const card = (on, c) => 'all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:4px;width:100%;padding:11px 12px;border-radius:12px;border-left:4px solid ' + c + ';' + (on ? 'background:#ffffff;box-shadow:0 0 0 2px ' + accent + ', 0 4px 14px rgba(0,0,0,0.08);' : 'background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);');
+    const btnG = 'display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:rgba(0,0,0,0.07);color:#1d1d1f;white-space:nowrap;';
+    const btnB = 'border:0;cursor:pointer;font:inherit;' + btnG;
+    const btnP = 'display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px;border-radius:980px;padding:0 18px;min-height:40px;background:' + accent + ';color:#ffffff;white-space:nowrap;';
+    const usedRoles = ROLES.filter(r => cur.steps.some(s => s.who === r[0]));
+    const nxt = cur.steps[si + 1];
+    return {
+      accent, btnG, btnB, btnP, story: cur.story,
+      journeys: J.map(j => ({ name: j.name, on: String(j.k === cur.k), go: () => set({ j: j.k, s: 0 }), s: pill(j.k === cur.k) })),
+      gridS: 'display:grid;grid-template-columns:220px repeat(' + n + ', minmax(170px, 1fr));gap:8px;min-width:' + (220 + n * 178) + 'px;',
+      heads: cur.steps.map((s, i) => ({ n: String(i + 1), arrowS: i === n - 1 ? 'display:none;' : 'color:#c7c7cc;' })),
+      rows: usedRoles.map(r => ({ name: r[1], sub: r[2], dotS: 'flex:none;width:10px;height:10px;border-radius:50%;background:' + r[3] + ';',
+        cells: cur.steps.map((s, i) => {
+          const has = s.who === r[0];
+          return { has, title: s.title, short: s.short, tag: s.tag, tagS: TAG[s.tag], on: String(i === si), aria: 'Step ' + (i + 1) + ': ' + s.title + ', ' + r[1], go: () => set({ s: i }), s: card(i === si, r[3]),
+            wrapS: 'display:flex;align-items:stretch;min-height:96px;border-radius:12px;' + (has ? '' : 'background:rgba(0,0,0,0.025);') };
+        }) })),
+      selN: String(si + 1), selOf: String(n), selWho: role(S0.who)[1], selTitle: S0.title, selText: S0.text, selHref: S0.href,
+      selNext: nxt ? 'goes to ' + role(nxt.who)[1] + ': ' + nxt.title.toLowerCase() + '.' : 'done. This journey ends here.',
+      prev: () => set({ s: (si - 1 + n) % n }), next: () => set({ s: (si + 1) % n })
+    };
+  }
+}
+</script>
+</body>
+</html>

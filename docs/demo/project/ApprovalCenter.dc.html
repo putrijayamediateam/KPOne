@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Approvals</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.ac-card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 2px 8px rgba(0,0,0,0.03)}
+.ac-lbl{font-size:11.5px;font-weight:600;letter-spacing:0.04em;color:#6e6e73;text-transform:uppercase}
+.ac-row{display:grid;grid-template-columns:minmax(260px,2.6fr) minmax(120px,1fr) minmax(110px,0.9fr) minmax(150px,1.2fr) 200px;gap:14px;align-items:start;padding:14px 16px;border-top:1px solid rgba(0,0,0,0.06)}
+.ac-mut{color:#6e6e73;font-size:12.5px}
+.ac-type{display:inline-block;font-size:11px;font-weight:600;border-radius:6px;padding:1px 7px;background:#f5f5f7;color:#3a3a3c;margin-bottom:4px}
+.ac-page{container-type:inline-size;container-name:acpage}
+@container acpage (max-width: 920px){ .ac-row{grid-template-columns:1fr !important} .ac-head{display:none !important} }
+.ac-ta{box-sizing:border-box;width:100%;min-height:64px;border:1px solid rgba(0,0,0,0.12);border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;resize:vertical}
+.ac-ta:focus{outline:2px solid #007aff;outline-offset:0}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="ApprovalCenter.dc.html" active="today" branch="All branches" user-name="Mei Lin" user-role="Finance Manager" user-ini="ML" duty="08:02" accent="{{accent}}" hint-size="350px,1080px"></dc-import></div>
+  <div class="ac-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; overflow: auto">
+    <div style="padding: 22px 28px 90px; display: flex; flex-direction: column; gap: 16px; max-width: 1320px">
+      <div style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+        <div style="flex: 1 1 320px">
+          <div style="font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Approvals</div>
+          <div class="ac-mut" style="font-size: 13.5px; margin-top: 4px">{{subtitle}}</div>
+        </div>
+      </div>
+
+      <div role="tablist" aria-label="Approvals" style="display: flex; gap: 2px; background: rgba(0,0,0,0.06); border-radius: 980px; padding: 3px; align-self: flex-start; flex-wrap: wrap">
+        <sc-for list="{{panes}}" as="p" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{p.on}}" onClick="{{p.go}}" style="{{p.style}}">{{p.label}} <span style="{{p.countS}}">{{p.count}}</span></button></sc-for>
+      </div>
+
+      <div style="display: flex; gap: 6px; flex-wrap: wrap; align-items: center">
+        <sc-for list="{{areas}}" as="a" hint-placeholder-count="5"><button type="button" aria-pressed="{{a.on}}" onClick="{{a.go}}" style="{{a.style}}">{{a.label}}</button></sc-for>
+      </div>
+
+      <section class="ac-card" style="overflow: hidden">
+        <div class="ac-row ac-head" style="padding-top: 10px; padding-bottom: 10px; border-top: 0"><span class="ac-lbl">Request</span><span class="ac-lbl">Branch</span><span class="ac-lbl">Amount</span><span class="ac-lbl">{{col4}}</span><span class="ac-lbl">{{col5}}</span></div>
+        <sc-if value="{{empty}}"><div style="padding: 36px 20px; text-align: center; color: #6e6e73; border-top: 1px solid rgba(0,0,0,0.06)">{{emptyText}}</div></sc-if>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+          <div class="ac-row">
+            <span>
+              <span class="ac-type">{{r.type}}</span>
+              <span style="display: block; font-weight: 600">{{r.title}}</span>
+              <span class="ac-mut" style="display: block">{{r.detail}}</span>
+              <span class="ac-mut" style="{{r.noteS}}">{{r.note}}</span>
+              <a href="{{r.href}}" style="{{r.linkS}}">Open {{r.page}} →</a>
+            </span>
+            <span class="ac-mut" style="font-size: 13px">{{r.branch}}</span>
+            <span style="font-weight: 600; font-variant-numeric: tabular-nums">{{r.amount}}</span>
+            <span style="display: flex; flex-direction: column; gap: 3px">
+              <span style="font-size: 13px">{{r.who}}</span>
+              <span class="ac-mut">{{r.when}}</span>
+              <sc-for list="{{r.trail}}" as="t" hint-placeholder-count="2"><span style="{{t.style}}">{{t.text}}</span></sc-for>
+            </span>
+            <span style="display: flex; flex-direction: column; gap: 6px; align-items: stretch">
+              <sc-if value="{{r.showStatus}}"><span style="{{r.statusS}}">{{r.status}}</span></sc-if>
+              <sc-if value="{{r.canAct}}">
+                <button type="button" onClick="{{r.approve}}" aria-label="{{r.approveAria}}" style="border: 0; border-radius: 980px; min-height: 34px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: #007aff; color: #ffffff">Approve</button>
+                <button type="button" onClick="{{r.startReturn}}" aria-label="{{r.returnAria}}" style="border: 0; border-radius: 980px; min-height: 34px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: rgba(0,0,0,0.07); color: #1d1d1f">Return</button>
+              </sc-if>
+              <sc-if value="{{r.returning}}">
+                <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #6e6e73">Reason (required)<textarea class="ac-ta" onInput="{{r.typeReason}}" placeholder="Why is it going back?"></textarea></label>
+                <span style="{{r.errS}}">Write the reason first.</span>
+                <button type="button" onClick="{{r.confirmReturn}}" style="border: 0; border-radius: 980px; min-height: 34px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: #fdecea; color: #b3261e">Return with reason</button>
+                <button type="button" onClick="{{r.cancelReturn}}" style="border: 0; border-radius: 980px; min-height: 30px; padding: 4px 12px; font: inherit; font-size: 12.5px; cursor: pointer; background: transparent; color: #007aff">Cancel</button>
+              </sc-if>
+              <sc-if value="{{r.canWithdraw}}"><button type="button" onClick="{{r.withdraw}}" style="border: 0; border-radius: 980px; min-height: 32px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: rgba(0,0,0,0.07); color: #1d1d1f">Withdraw</button></sc-if>
+            </span>
+          </div>
+        </sc-for>
+      </section>
+
+      <section class="ac-card" style="padding: 16px 20px; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 15px; font-weight: 600">How approvals work</div>
+        <ol style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #3a3a3c">
+          <li>Every approval in KPOne comes here: money, panel, stock, patients and HR. You see only what your role may decide, at your branch.</li>
+          <li>Each step has one approver. Nobody approves their own request, and nobody approves two steps of the same request.</li>
+          <li>Returning a request needs a reason. Every decision keeps who, when and why.</li>
+          <li>Your own requests are under My requests until someone decides them.</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const self = this;
+    const s = this.state || {};
+    const AP = window.KPD_AP;
+    const accent = this.props.accent ?? '#007aff';
+    const ui = this.ui || (this.ui = { pane: 'todo', area: 'All', returning: null, reason: '', err: false });
+    const me = (AP && AP.me()) || { key: '', name: '', title: '' };
+    const S = s.ap || {};
+    const save = (n) => self.setState({ ap: n });
+    const redraw = () => self.setState({ ap: Object.assign({}, S) });
+    const nowText = () => new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    const decide = (it, outcome, note) => {
+      const n = Object.assign({}, S); const d = Object.assign({ steps: [] }, n[it[0]] || {}); d.steps = d.steps.slice();
+      const stt = AP.state(it, S);
+      d.steps[stt.cur] = { outcome, key: me.key, name: me.name, title: me.title, at: nowText(), note: note || '' };
+      n[it[0]] = d; ui.returning = null; ui.reason = ''; ui.err = false; save(n);
+    };
+    const todo = AP ? AP.toApprove(S) : [];
+    const mine = AP ? AP.mine(S) : [];
+    const decidedLive = AP ? AP.items.filter(it => { const x = AP.state(it, S); return x.steps.some(st => st.dec) || x.withdrawn; }) : [];
+    const PANES = [['todo', 'To approve', todo.length], ['mine', 'My requests', mine.filter(it => AP.state(it, S).status === 'Waiting' && !AP.state(it, S).withdrawn).length], ['done', 'Decided', null]];
+    const tabS = on => 'border: 0; border-radius: 980px; min-height: 34px; padding: 6px 16px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; ' + (on ? 'background: #ffffff; color: #1d1d1f; box-shadow: 0 1px 3px rgba(0,0,0,0.12);' : 'background: transparent; color: #3a3a3c;');
+    const chipS = on => 'border: 0; border-radius: 980px; min-height: 32px; padding: 6px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; ' + (on ? 'background: #1d1d1f; color: #ffffff;' : 'background: #ffffff; color: #1d1d1f; box-shadow: 0 0 0 1px rgba(0,0,0,0.08);');
+    const panes = PANES.map(p => ({ label: p[1], count: p[2] == null ? '' : String(p[2]), on: ui.pane === p[0],
+      countS: p[2] ? 'display: inline-block; min-width: 18px; margin-left: 4px; padding: 0 6px; border-radius: 9px; font-size: 11px; background: ' + (p[0] === 'todo' ? accent : 'rgba(0,0,0,0.12)') + '; color: ' + (p[0] === 'todo' ? '#ffffff' : '#1d1d1f') + ';' : 'display: none;',
+      go: () => { ui.pane = p[0]; ui.returning = null; redraw(); }, style: tabS(ui.pane === p[0]) }));
+    const AREAS = ['All', 'Money', 'Panel', 'Stock', 'Patients', 'HR'];
+    const inArea = a => ui.area === 'All' || ui.area === a;
+    const areas = AREAS.map(a => ({ label: a, on: ui.area === a, go: () => { ui.area = a; redraw(); }, style: chipS(ui.area === a) }));
+    const trailOf = (x) => x.steps.filter(st => st.dec).map((st, i) => ({ text: 'Step ' + (x.steps.indexOf(st) + 1) + ': ' + st.dec.outcome.toLowerCase() + ' by ' + st.dec.name + ' · ' + st.dec.at + (st.dec.note ? ' · "' + st.dec.note + '"' : ''),
+      style: 'font-size: 12px; ' + (st.dec.outcome === 'Returned' ? 'color: #b3261e;' : 'color: #1f7a3a;') }));
+    const pill = (txt, kind) => 'display: inline-block; align-self: flex-start; border-radius: 980px; padding: 4px 12px; font-size: 12.5px; font-weight: 600; ' + (kind === 'ok' ? 'background: #e8f5ec; color: #1f7a3a;' : kind === 'bad' ? 'background: #fdecea; color: #b3261e;' : 'background: #f5f5f7; color: #3a3a3c;');
+    const base = (it) => {
+      const x = AP.state(it, S);
+      const stepText = x.cur >= 0 ? 'Step ' + (x.cur + 1) + ' of ' + x.steps.length + ' · ' + x.steps[x.cur].label : '';
+      return { type: it[2] + ' · ' + it[1], title: it[3], detail: it[4], branch: it[5], amount: AP.rm(it[6]) || '—',
+        note: it[12], noteS: it[12] ? 'display: block; margin-top: 4px;' : 'display: none;',
+        href: it[11] + '.dc.html', page: it[11].replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), linkS: 'display: inline-block; margin-top: 6px; font-size: 12.5px; font-weight: 600; color: ' + accent + ';',
+        trail: trailOf(x), x, stepText };
+    };
+    let rows = [], col4 = 'Requested by', col5 = 'Decision';
+    if (ui.pane === 'todo') {
+      rows = todo.filter(it => inArea(it[1])).map(it => { const b = base(it); const ret = ui.returning === it[0];
+        return Object.assign(b, { who: it[8], when: 'Waiting ' + it[9] + ' · ' + b.stepText, canAct: !ret, returning: ret, showStatus: false,
+          approveAria: 'Approve ' + it[3], returnAria: 'Return ' + it[3], errS: ret && ui.err ? 'font-size: 12px; color: #b3261e;' : 'display: none;',
+          approve: () => decide(it, 'Approved', ''), startReturn: () => { ui.returning = it[0]; ui.reason = ''; ui.err = false; redraw(); },
+          typeReason: (e) => { ui.reason = e.target.value; }, cancelReturn: () => { ui.returning = null; ui.err = false; redraw(); },
+          confirmReturn: () => { if (!ui.reason.trim()) { ui.err = true; redraw(); return; } decide(it, 'Returned', ui.reason.trim()); }, canWithdraw: false }); });
+    } else if (ui.pane === 'mine') {
+      col4 = 'Where it is'; col5 = 'Status';
+      rows = mine.filter(it => inArea(it[1])).map(it => { const b = base(it); const x = b.x;
+        const status = x.withdrawn ? 'Withdrawn' : x.status === 'Waiting' ? 'Waiting for ' + x.steps[x.cur].label : x.status;
+        return Object.assign(b, { who: 'You, ' + it[9] + ' ago', when: x.withdrawn ? 'You withdrew it' : b.stepText, canAct: false, returning: false, showStatus: true, status,
+          statusS: pill(status, x.status === 'Approved' ? 'ok' : x.status === 'Returned' ? 'bad' : ''),
+          canWithdraw: x.status === 'Waiting' && !x.withdrawn && !x.steps.some(st => st.dec),
+          withdraw: () => { const n = Object.assign({}, S); n[it[0]] = Object.assign({ steps: [] }, n[it[0]] || {}, { withdrawn: true }); save(n); } }); });
+    } else {
+      col4 = 'Requested by'; col5 = 'Outcome';
+      const live = decidedLive.filter(it => inArea(it[1])).map(it => { const b = base(it); const x = b.x; const st = x.withdrawn ? 'Withdrawn' : x.status === 'Waiting' ? 'Step ' + x.steps.filter(q => q.dec).length + ' of ' + x.steps.length + ' approved' : x.status;
+        return Object.assign(b, { who: it[8], when: 'Today', canAct: false, returning: false, showStatus: true, status: st, statusS: pill(st, x.status === 'Approved' ? 'ok' : x.status === 'Returned' ? 'bad' : ''), canWithdraw: false }); });
+      const old = AP.done.filter(d => inArea(d[1])).map(d => ({ type: d[2] + ' · ' + d[1], title: d[3], detail: '', branch: d[4], amount: AP.rm(d[5]) || '—', note: d[10], noteS: d[10] ? 'display: block; margin-top: 4px;' : 'display: none;',
+        href: '#', page: '', linkS: 'display: none;', who: d[6], when: d[9] + ' by ' + d[7] + ' · ' + d[8], trail: [], canAct: false, returning: false, showStatus: true, status: d[9], statusS: pill(d[9], d[9] === 'Approved' ? 'ok' : 'bad'), canWithdraw: false }));
+      rows = live.concat(old);
+    }
+    const EMPTY = { todo: 'Nothing waiting for you. Requests you may decide will appear here.', mine: 'You have no requests here.', done: 'No decisions yet.' };
+    return {
+      accent, panes, areas, rows, col4, col5, empty: rows.length === 0, emptyText: EMPTY[ui.pane],
+      subtitle: me.name ? me.name + ' · ' + me.title + '. Everything waiting for your decision, in one place.' : 'Everything waiting for a decision, in one place.'
+    };
+  }
+}
+</script>
+</body>
+</html>

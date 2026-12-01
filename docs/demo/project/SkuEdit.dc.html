@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SKUs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-left{flex:1 1 100% !important;max-height:340px !important}
+  .kp-work.kp-3>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-hide-narrow{display:none !important}
+}
+@keyframes kpfade{0%{opacity:0;transform:translate(-50%,8px)}8%{opacity:1;transform:translate(-50%,0)}85%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation:none !important}}
+button:focus-visible,a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+input,select{font:inherit}
+@media (prefers-reduced-transparency: reduce){.kp-glass{background:#ffffff !important;backdrop-filter:none !important;-webkit-backdrop-filter:none !important}}
+@media (max-width: 640px){.kp-glass{margin:12px 0 0 !important;width:100% !important;max-height:none !important;border-radius:20px 20px 0 0 !important;min-height:calc(100vh - 12px)}}
+.kp-glass>*:not(.kp-body){flex-shrink:0}
+.kp-body>*{flex-shrink:0}
+</style>
+</helmet>
+<div style="position: relative; min-height: 1080px; overflow: hidden; background: #f5f5f7; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; color: #1d1d1f">
+  <div aria-hidden="true" inert style="position: absolute; inset: 0; filter: blur(2px); pointer-events: none"><dc-import name="Stock" hint-size="1440px,1080px"></dc-import></div>
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: rgba(0,0,0,0.32)"></div>
+  <div class="kp-glass" role="dialog" aria-modal="true" aria-labelledby="dlg-title" style="position: relative; z-index: 2; box-sizing: border-box; margin: 40px auto 32px; width: min(920px, calc(100% - 32px)); max-height: calc(100vh - 72px); overflow: auto; background: rgba(255,255,255,0.96); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(255,255,255,0.65); border-radius: 20px; box-shadow: 0 24px 64px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.06); padding: 22px 24px 24px; display: flex; flex-direction: column; gap: 16px">
+    <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0"><h1 id="dlg-title" style="margin:0;font-size:19px;font-weight:600;letter-spacing:-0.01em">SKUs</h1><p style="margin: 0; font-size: 13px; color: #6e6e73">Built · real page on main</p></div>
+      <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+        <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+        <a href="Stock.dc.html" aria-label="Close" style="margin-left:auto;width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.06);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:#1d1d1f;stroke-width:2;stroke-linecap:round"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      </div>
+    </div>
+
+  <div class="kp-page" style="display: flex; flex-direction: column; min-width: 0">
+
+    <div class="kp-work kp-3" style=" display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 300px; min-width: 0; min-height: 0; overflow: auto; {{cardS}} padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+        <h2 style="margin: 0 8px 6px; font-size: 17px; font-weight: 600">SKUs</h2>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap; padding: 0 6px 8px"><sc-for list="{{filters}}" as="f" hint-placeholder-count="3"><button type="button" aria-pressed="{{f.sel}}" onClick="{{f.go}}" style="{{f.style}}">{{f.label}}</button></sc-for></div>
+        <input type="search" aria-label="Search SKU code, name or barcode" placeholder="Search SKU code, name or barcode" style="margin: 0 6px 8px; min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7">
+        <sc-for list="{{list}}" as="r" hint-placeholder-count="9"><button type="button" onClick="{{r.select}}" aria-pressed="{{r.sel}}" style="{{r.row}}"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500">{{r.name}}</span><span style="font-size: 12px; color: #6e6e73">{{r.code}} · {{r.unit}}</span></span><sc-if value="{{r.inactive}}" hint-placeholder-val="{{ false }}"><span style="{{r.inS}}">Inactive</span></sc-if><sc-if value="{{r.dup}}" hint-placeholder-val="{{ false }}"><span style="{{r.dupS}}">Barcode clash</span></sc-if></button></sc-for>
+      </aside>
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; {{cardS}} padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap"><h2 style="margin: 0; font-size: 17px; font-weight: 600">Edit {{code}}</h2><span style="{{stS}}">{{st}}</span></div>
+        <sc-if value="{{dup}}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; padding: 10px 12px; border-radius: 14px; background: #fff4dc; color: #8a5a00; font-size: 12.5px">Barcode also on another SKU. Fix it on <a href="PilotReadiness.dc.html" style="text-decoration: underline; font-weight: 600">Pilot readiness</a>.</p></sc-if>
+        <h3 style="margin: 4px 0 0; font-size: 14px; font-weight: 600">Item</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px">
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Generic name (required)<input type="text" value="{{generic}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Brand name (optional)<input type="text" value="{{brand}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+        </div>
+        <h3 style="margin: 4px 0 0; font-size: 14px; font-weight: 600">Barcode and storage</h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px">
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Barcode<input type="text" value="{{barcode}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Minimum temperature °C (optional)<input type="text" value="{{tmin}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+          <label style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; font-weight: 600">Maximum temperature °C (optional)<input type="text" value="{{tmax}}" style="min-height: 44px; border: 0; border-radius: 14px; padding: 0 12px; background: #f5f5f7"></label>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap"><sc-for list="{{handling}}" as="h" hint-placeholder-count="3"><button type="button" role="checkbox" aria-checked="{{h.on}}" onClick="{{h.toggle}}" style="{{h.style}}"><span aria-hidden="true" style="{{h.box}}">✓</span>{{h.label}}</button></sc-for></div>
+        <h3 style="margin: 4px 0 0; font-size: 14px; font-weight: 600">Code and units</h3>
+        <p style="margin: 0; font-size: 12.5px; color: #8a5a00; background: #fff4dc; border-radius: 12px; padding: 8px 10px">These cannot change because this SKU already has batches, stock, a medicine link or dispensing records.</p>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px"><sc-for list="{{locked}}" as="lk" hint-placeholder-count="4"><div style="display: flex; flex-direction: column; gap: 4px; font-size: 12.5px"><span style="font-weight: 600">{{lk.k}}</span><span style="min-height: 44px; line-height: 44px; border-radius: 14px; padding: 0 12px; background: #fafafb; color: #6e6e73; box-shadow: inset 0 0 0 1px #ececf0">{{lk.v}}</span></div></sc-for></div>
+        <h3 style="margin: 4px 0 0; font-size: 14px; font-weight: 600">Legacy pack fields</h3>
+        <span style="font-size: 12.5px; color: #6e6e73">Kept from before verified stock units. Supplier pack sizes and prices belong on the <a href="Stock.dc.html" style="text-decoration: underline">Supplier price list</a>. Pack size: {{packSize}} · Purchase unit: {{purchaseUnit}}</span>
+        <h3 style="margin: 4px 0 0; font-size: 14px; font-weight: 600">Status</h3>
+        <button type="button" role="switch" aria-checked="{{skuOn}}" onClick="{{togSku}}" style="border: 0; cursor: pointer; font: inherit; display: flex; align-items: center; gap: 10px; min-height: 44px; background: transparent; padding: 0; text-align: left"><span aria-hidden="true" style="{{skuKnob}}"></span>SKU active</button>
+        <span style="font-size: 12px; color: #6e6e73">An inactive SKU cannot be ordered, received or dispensed. Its stock and history stay.</span>
+        <button type="button" role="switch" aria-checked="{{itemOn}}" onClick="{{togItem}}" style="border: 0; cursor: pointer; font: inherit; display: flex; align-items: center; gap: 10px; min-height: 44px; background: transparent; padding: 0; text-align: left"><span aria-hidden="true" style="{{itemKnob}}"></span>Item active</button>
+        <span style="font-size: 12px; color: #6e6e73">Item active affects every SKU of this item. Turn off its SKUs first.</span>
+        <div style="display: flex; gap: 8px"><button type="button" onClick="{{cancel}}" style="{{b2}}">Cancel</button></div>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 280px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">This SKU now</h2>
+          <sc-for list="{{facts}}" as="x" hint-placeholder-count="5"><span style="font-size: 12.5px"><span style="color: #6e6e73">{{x.k}}:</span> {{x.v}}</span></sc-for>
+        </section>
+        <section style="{{cardS}} padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Who can change SKUs</h2>
+          <span style="font-size: 12.5px; color: #4a4a52">Director, CA Supervisor or Administrator. Others with stock access can view SKUs but not change them.</span>
+          <a href="PilotReadiness.dc.html" style="{{b2}}">Pilot readiness</a>
+          <a href="MedicineCatalogue.dc.html" style="{{b2}}">Medicine catalogue</a>
+        </section>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+
+  </div>
+    <div style="display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; padding-top: 4px">
+        <a href="Stock.dc.html" style="display: inline-flex; align-items: center; justify-content: center; border: 0; background: #ffffff; color: #1d1d1f; border-radius: 980px; min-height: 48px; padding: 0 22px; font: inherit; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.12); cursor: pointer">Cancel</a>
+        <button type="button" data-primary="1" onClick="{{primaryClick}}" style="border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 48px; font: inherit; font-weight: 600; cursor: pointer">{{primaryLabel}}</button>
+      </div>
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}"><div role="status" aria-live="polite" style="position: fixed; left: 50%; bottom: 28px; z-index: 50; display: flex; align-items: center; gap: 14px; max-width: min(640px, calc(100vw - 48px)); background: #1c1c21; color: #ffffff; border-radius: 12px; padding: 12px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.28); animation: kpfade 3.8s ease forwards"><span>{{toastMsg}}</span><sc-if value="{{toastNext}}" hint-placeholder-val="{{ false }}"><a href="{{toastHref}}" style="flex: none; color: #ffc7da; font-weight: 600; min-height: 32px; display: inline-flex; align-items: center">Next: {{toastLabel}} →</a></sc-if></div></sc-if>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}"><div style="position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.34); display: flex; align-items: center; justify-content: center; padding: 16px">
+    <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" style="width: 440px; max-width: 100%; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.3); display: flex; flex-direction: column; gap: 12px">
+      <h2 id="kp-cf-title" style="margin: 0; font-size: 17px; font-weight: 600">{{cfTitle}}</h2>
+      <p style="margin: 0; color: #4a4a52">{{cfBody}}</p>
+      <sc-if value="{{cfHasReasons}}" hint-placeholder-val="{{ false }}"><div role="radiogroup" aria-label="Reason" style="display: flex; flex-direction: column; gap: 6px"><span style="font-size: 12.5px; font-weight: 600; color: #6e6e73">Reason (required)</span><sc-for list="{{cfReasons}}" as="cr" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{cr.checked}}" onClick="{{cr.pick}}" style="{{cr.style}}"><span aria-hidden="true" style="{{cr.dot}}"></span>{{cr.label}}</button></sc-for><sc-if value="{{cfNeed}}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 12.5px; color: #007aff">Pick a reason to continue.</span></sc-if></div></sc-if>
+      <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap"><button type="button" onClick="{{cfCancel}}" style="{{b2}}">Cancel</button><button type="button" onClick="{{cfOk}}" style="{{cfOkStyle}}">{{cfOkLabel}}</button></div>
+    </div></div></sc-if>
+  <div style="display: none" aria-hidden="true"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "Edit SKUs: units, barcodes, storage and active state.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Inventory","href":"Stock.dc.html"},{"k":"Pilot readiness","href":"PilotReadiness.dc.html"},{"k":"Medicine catalogue","href":"MedicineCatalogue.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["An inactive SKU cannot be ordered, received or dispensed. Its stock and history stay.","Director, CA Supervisor or Administrator. Others with stock access can view SKUs but not change them."])
+      ]
+    };
+  }
+  __kpBase() {
+    const accent = this.props.accent ?? '#007aff';
+    const S = this.state || {};
+    const card = 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);';
+    const TONE = { w: ['#fff4dc', '#8a5a00'], d: ['#fff4dc', '#8a5a00'], ok: ['#e9f8ee', '#1d7a3a'], i: ['#e8f0fe', '#1a4fa8'], n: ['#f5f5f7', '#6e6e73'], q: ['#f1ecfd', '#5a32a8'] };
+    const chip = t => 'flex:none;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;background:' + TONE[t][0] + ';color:' + TONE[t][1] + ';';
+    const b2 = 'border:0;cursor:pointer;font:inherit;font-weight:600;font-size:13px;border-radius:980px;padding:0 16px;min-height:40px;background:#f2f2f5;color:#1d1d1f;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;';
+    const b2off = b2 + 'opacity:0.45;cursor:not-allowed;';
+    const tab = on => 'border:0;cursor:pointer;font:inherit;font-size:13px;border-radius:980px;padding:0 14px;min-height:38px;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const rowS = sel => 'display:flex;align-items:center;gap:10px;min-height:44px;padding:6px 10px;border-radius:14px;cursor:pointer;border:0;font:inherit;color:inherit;text-align:left;width:100%;box-sizing:border-box;background:' + (sel ? 'rgba(0,122,255,0.08);' : 'transparent;');
+    const tick = on => 'flex:none;width:22px;height:22px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;' + (on ? 'background:#007aff;color:#ffffff;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;color:transparent;');
+    const tickBtn = 'flex:none;border:0;background:transparent;padding:0;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    const toast = (msg, next, label) => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg: 'Done (demo): ' + msg, next: next || null, label: label || '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+      if (next) setTimeout(() => { try { const a = document.querySelector('a[data-auto-next="' + next + '"]'); if (a) a.click(); } catch (e) {} }, 1200);
+    };
+    const info = msg => {
+      const id = ((this.state || {})._tid || 0) + 1;
+      this.setState({ toast: { msg, next: null, label: '' }, _tid: id });
+      setTimeout(() => { if ((this.state || {})._tid === id) this.setState({ toast: null }); }, 3800);
+    };
+    const confirmIt = o => this.setState({ cf: o, cfPick: null, cfTried: false });
+    const cf = S.cf || null;
+    const cfReasonList = cf && cf.reasons ? cf.reasons : [];
+    const COMMON = {
+      accent, b2,
+      toastOn: !!S.toast, toastMsg: S.toast ? S.toast.msg : '', toastNext: !!(S.toast && S.toast.next), toastHref: (S.toast && S.toast.next) || 'Stock.dc.html', toastLabel: (S.toast && S.toast.label) || '',
+      cfOn: !!cf, cfTitle: cf ? cf.title : '', cfBody: cf ? cf.body : '', cfOkLabel: cf ? cf.ok : '',
+      cfHasReasons: cfReasonList.length > 0, cfNeed: !!(S.cfTried && !S.cfPick),
+      cfReasons: cfReasonList.map(r => ({ label: r, checked: String(S.cfPick === r), pick: () => this.setState({ cfPick: r }), style: 'border:0;cursor:pointer;font:inherit;text-align:left;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border-radius:14px;' + (S.cfPick === r ? 'background:#f5f5f7;box-shadow:inset 0 0 0 1.5px #1d1d1f;font-weight:600;' : 'background:#fafafb;'), dot: 'flex:none;width:14px;height:14px;border-radius:50%;' + (S.cfPick === r ? 'background:#1d1d1f;box-shadow:inset 0 0 0 3px #ffffff,0 0 0 1.5px #1d1d1f;' : 'box-shadow:inset 0 0 0 1.5px #b4b4bc;') })),
+      cfCancel: () => this.setState({ cf: null, cfPick: null, cfTried: false }),
+      cfOk: () => { if (!cf) return; if (cfReasonList.length && !S.cfPick) { this.setState({ cfTried: true }); return; } const pick = S.cfPick; this.setState({ cf: null, cfPick: null, cfTried: false }); cf.run(pick); },
+      cfOkStyle: 'border:0;cursor:pointer;font:inherit;font-weight:600;border-radius:980px;padding:0 18px;min-height:40px;color:#ffffff;background:' + (cf && cf.danger ? '#b3123f' : '#1d1d1f') + ';'
+    };
+
+    const flt = S.flt || 'active';
+    const K = [
+      ['s1', 'AMX-250', 'Amoxicillin 250 mg capsule', 'Amoxil (test)', 'capsule', '9556000100250', '', '25', [false, false, false], 394, true, false],
+      ['s2', 'PCM-500', 'Paracetamol 500 mg tablet', '', 'tablet', '9556000100500', '', '30', [false, false, false], 620, true, false],
+      ['s3', 'SAL-100', 'Salbutamol inhaler 100 mcg', 'Ventolin (test)', 'inhaler', '9556000101000', '', '30', [false, true, false], 3, true, false],
+      ['s4', 'INS-GLA', 'Insulin glargine 100 u/ml pen', '', 'pen', '9556000102222', '2', '8', [true, true, true], 12, true, false],
+      ['s5', 'OMP-020', 'Omeprazole 20 mg capsule', '', 'capsule', '9556000100020', '', '25', [false, false, true], 286, true, true],
+      ['s6', 'OMP-20B', 'Omeprazole 20 mg capsule (old pack)', '', 'capsule', '9556000100020', '', '25', [false, false, true], 0, true, true],
+      ['s7', 'CET-010', 'Cetirizine 10 mg tablet', '', 'tablet', '9556000100010', '', '30', [false, false, false], 218, true, false],
+      ['s8', 'RAN-150', 'Ranitidine 150 mg tablet', '', 'tablet', '9556000100150', '', '30', [false, false, true], 0, false, false],
+      ['s9', 'NS-500', 'Normal saline 500 ml', '', 'bottle', '9556000105000', '', '30', [false, false, false], 26, true, false]
+    ];
+    const ed = S.ed || {};
+    const all = K.map(k => ed[k[0]] ? Object.assign(k.slice(), ed[k[0]]) : k);
+    const shown = all.filter(k => flt === 'all' || (flt === 'active' ? k[10] : !k[10]));
+    const sel = all.find(k => k[0] === (S.sel || 's3')) || all[0];
+    const hd = S.hd || sel[8];
+    const skuOn = S.skuOn ?? sel[10];
+    const itemOn = S.itemOn ?? true;
+    const knob = on => 'flex:none;width:40px;height:24px;border-radius:980px;background-color:' + (on ? '#1d7a3a' : '#c7c7cc') + ';background-image:radial-gradient(circle at ' + (on ? '28px' : '12px') + ' 12px,#ffffff 8px,transparent 9px);';
+    const list = shown.map(k => ({ name: k[2], code: k[1], unit: k[4], inactive: !k[10], inS: chip('n'), dup: k[11], dupS: chip('d'), sel: String(k[0] === sel[0]), row: rowS(k[0] === sel[0]) + 'padding:8px 10px;', select: () => this.setState({ sel: k[0], hd: null, skuOn: null, itemOn: null }) }));
+    const commit = () => {
+      const n = sel.slice(); n[8] = hd; n[10] = skuOn;
+      this.setState({ ed: Object.assign({}, ed, { [sel[0]]: n }), hd: null, skuOn: null, itemOn: null });
+      toast(sel[1] + ' saved' + (!skuOn && sel[10] ? ' and turned off. Its stock and history stay.' : '.'));
+    };
+    const save = () => {
+      if (!skuOn && sel[10] && sel[9] > 0) { confirmIt({ title: 'Turn this off while it has stock?', body: sel[1] + ' still has ' + sel[9] + ' ' + sel[4] + ' on hand at Cheras. An inactive SKU cannot be ordered, received or dispensed; its stock and history stay.', ok: 'Save and turn off', danger: true, run: commit }); return; }
+      commit();
+    };
+    return {
+      ...COMMON,
+      primaryLabel: 'Save changes', primaryClick: save,
+      cardS: card, list,
+      filters: [['active', 'Active SKUs'], ['inactive', 'Inactive SKUs'], ['all', 'All SKUs']].map(([k, label]) => ({ label, sel: String(flt === k), go: () => this.setState({ flt: k }), style: tab(flt === k) })),
+      code: sel[1], st: sel[10] ? 'Active' : 'Inactive', stS: chip(sel[10] ? 'ok' : 'n'), dup: sel[11],
+      generic: sel[2], brand: sel[3], barcode: sel[5], tmin: sel[6], tmax: sel[7],
+      handling: ['Cold chain', 'Do not freeze', 'Protect from light'].map((h, i) => ({ label: h, on: String(!!hd[i]), box: tick(!!hd[i]), toggle: () => { const n = hd.slice(); n[i] = !n[i]; this.setState({ hd: n }); }, style: 'border:0;cursor:pointer;font:inherit;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 10px;border-radius:980px;background:#f5f5f7;' })),
+      locked: [['SKU code', sel[1]], ['Stock unit', sel[4]], ['Dispensing unit', sel[4]], ['Unit conversion', '1.000'], ['Batch tracking', 'On'], ['Expiry tracking', 'On']].map(([k, v]) => ({ k, v })),
+      packSize: '—', purchaseUnit: '—',
+      skuOn: String(skuOn), togSku: () => this.setState({ skuOn: !skuOn }), skuKnob: knob(skuOn),
+      itemOn: String(itemOn), togItem: () => { if (itemOn) { info('Turn off its SKUs first; an inactive item\'s SKUs cannot be used.'); return; } this.setState({ itemOn: true }); }, itemKnob: knob(itemOn),
+      cancel: () => this.setState({ hd: null, skuOn: null, itemOn: null }),
+      facts: [['On hand at Cheras', sel[9] + ' ' + sel[4]], ['Storage', hd[0] ? 'Refrigerated' : 'Room temperature'], ['Temperature', sel[6] || sel[7] ? (sel[6] || '–') + ' to ' + (sel[7] || '–') + ' °C' : 'Not set'], ['Handling', ['Cold chain', 'Do not freeze', 'Protect from light'].filter((h, i) => hd[i]).join(', ') || 'None'], ['Barcode', sel[5]]].map(([k, v]) => ({ k, v }))
+    };
+
+  }
+}
+</script>
+</body>
+</html>

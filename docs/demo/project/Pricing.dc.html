@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pricing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important;display:grid !important;grid-template-columns:repeat(auto-fit,minmax(280px,1fr)) !important;align-items:start !important}
+  .kp-work.kp-3>.kp-right>button{grid-column:1/-1;position:sticky;bottom:0;z-index:3;margin-top:0 !important;box-shadow:0 10px 28px rgba(0,0,0,0.22)}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid{flex:1 1 100% !important;min-height:520px !important}
+  .kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@media (prefers-reduced-motion: reduce){*{transition:none !important}}
+button[aria-controls="xp-panel"]:focus-visible{outline:2px solid #007aff;outline-offset:3px}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="Pricing.dc.html" active="stock" accent="{{accent}}" branch="Cheras" user-name="Farah" user-role="Finance Manager" user-ini="FA" duty="08:02" hint-size="350px,1080px"></dc-import></div>
+
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header style="display: flex; align-items: center; gap: 12px; padding: 14px 28px; flex-wrap: wrap; background: rgba(244,244,246,0.78); backdrop-filter: saturate(160%) blur(14px); -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid rgba(0,0,0,0.05)">
+      <a href="Settings.dc.html" style="font-size: 13px; color: #6e6e73">Settings</a><span aria-hidden="true" style="color: #c7c7cc">/</span><span style="font-size: 13px; font-weight: 600">Pricing</span>
+      <label style="margin-left: auto; display: flex; align-items: center; background: #ffffff; border-radius: 980px; padding: 0 14px; min-height: 44px; min-width: 220px; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)"><span style="position: absolute; left: -9999px">Search charges</span><input type="search" placeholder="Search charges" onInput="{{onSearch}}" style="flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; color: #1d1d1f; outline: none"></label>
+      <a href="PriceCheck.dc.html" style="border: 0; background: #ffffff; border-radius: 980px; padding: 0 14px; min-height: 44px; font: inherit; color: #3a3a3c; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); cursor: pointer; display: inline-flex; align-items: center">Check price list</a>
+      <button type="button" style="border: 0; background: #ffffff; border-radius: 980px; padding: 0 14px; min-height: 38px; font: inherit; color: #3a3a3c; box-shadow: 0 0 0 1px rgba(0,0,0,0.08); cursor: pointer; min-height: 44px" onClick="{{newCharge}}">New charge</button>
+    </header>
+    <div data-sf-frame="1" style="flex: 1 1 auto; min-height: 0; display: flex; align-items: stretch">
+      <div style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column">
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <aside class="kp-left" style="flex: 0 0 260px; min-width: 0; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Price books</h2><span style="font-size: 12px; color: #86868b">{{bookCount}}</span></div>
+        <span style="font-size: 12px; color: #86868b; padding: 0 8px 6px">Billing uses the branch book first, then the organisation book</span>
+        <sc-for list="{{books}}" as="b" hint-placeholder-count="6">
+          <button type="button" onClick="{{b.pick}}" aria-pressed="{{b.pressed}}" style="{{b.row}}"><span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 500; line-height: 1.3">{{b.name}}</span><span style="font-size: 12px; color: #86868b">{{b.scope}}</span></span><span style="{{b.tagStyle}}">{{b.tag}}</span></button>
+        </sc-for>
+        <button type="button" onClick="{{newBook}}" style="margin-top: 8px; border: 0; background: transparent; font: inherit; font-size: 13px; font-weight: 500; color: #007aff; cursor: pointer; text-align: left; padding: 6px 8px; min-height: 44px">+ New price book</button>
+      </aside>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <sc-for list="{{strip}}" as="s" hint-placeholder-count="4"><sc-if value="{{s.x}}" hint-placeholder-val="{{ true }}"><button type="button" aria-expanded="{{s.open}}" aria-controls="xp-panel" onClick="{{s.toggle}}" style="{{s.bstyle}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span><span aria-hidden="true" style="{{s.chev}}">⌄</span></button></sc-if><sc-if value="{{s.plain}}" hint-placeholder-val="{{ false }}"><div style="{{s.style}}"><span style="flex: none; white-space: nowrap; font-size: 18px; font-weight: 600; letter-spacing: -0.02em">{{s.v}}</span><span style="{{s.kStyle}}">{{s.k}}</span></div></sc-if></sc-for>
+        </div>
+        <section id="xp-panel" role="region" aria-label="{{xpTitle}}" aria-hidden="{{xpHidden}}" style="{{xpPanel}}">
+          <div style="display: flex; flex-direction: column; gap: 10px; padding: 16px 18px">
+            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+              <h2 style="margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -0.01em">{{xpTitle}}</h2>
+              <span style="font-size: 12.5px; color: #86868b">{{xpNote}}</span>
+              <span style="margin-left: auto; display: flex; gap: 6px; flex-wrap: wrap"><sc-for list="{{xpFilters}}" as="xf" hint-placeholder-count="3"><button type="button" aria-pressed="{{xf.pressed}}" onClick="{{xf.pick}}" style="{{xf.style}}">{{xf.label}} <span style="opacity: 0.7">{{xf.n}}</span></button></sc-for></span>
+            </div>
+            <div role="table" aria-label="{{xpTitle}}" style="max-height: 300px; overflow: auto; padding: 4px; display: flex; flex-direction: column">
+              <div role="row" style="{{xpHeadRow}}"><sc-for list="{{xpHead}}" as="xh" hint-placeholder-count="5"><span role="columnheader" style="{{xh.s}}">{{xh.t}}</span></sc-for></div>
+              <sc-for list="{{xpRows}}" as="xr" hint-placeholder-count="5"><div role="row" style="{{xpRow}}"><sc-for list="{{xr.cells}}" as="xc" hint-placeholder-count="5"><span role="cell" style="{{xc.s}}">{{xc.t}}</span></sc-for></div></sc-for>
+            </div>
+            <p style="margin: 0; font-size: 12px; color: #86868b">{{xpFoot}}</p>
+          </div>
+        </section>
+        <section style="flex: 1; min-height: 0; overflow: auto; background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 16px 14px 10px; display: flex; flex-direction: column; gap: 2px">
+          <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 8px; flex-wrap: wrap">
+            <h1 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Charges</h1>
+            <span style="font-size: 12.5px; color: #86868b">Current price is the price in effect now · times in Asia/Kuala_Lumpur</span>
+          </div>
+          <div style="display: flex; gap: 14px; padding: 0 10px 6px 13px; font-size: 11.5px; font-weight: 600; color: #86868b; letter-spacing: 0.04em">
+            <span style="flex: 1 1 200px">CHARGE</span><span style="flex: none; width: 96px">TYPE</span><span style="flex: 0 1 230px">CURRENT PRICE</span><span style="flex: none; width: 108px; text-align: right">ACTIONS</span>
+          </div>
+          <sc-for list="{{charges}}" as="c" hint-placeholder-count="12">
+            <button type="button" onClick="{{c.pick}}" aria-pressed="{{c.pressed}}" style="{{c.row}}">
+              <span style="flex: 1 1 200px; min-width: 0"><span style="display: block; font-weight: 500">{{c.name}}</span><span style="font-size: 12px; color: #86868b">{{c.code}}</span></span>
+              <span style="flex: none; width: 96px; font-size: 12.5px; color: #6e6e73">{{c.type}}</span>
+              <span style="flex: 0 1 230px; min-width: 0"><span style="{{c.curStyle}}">{{c.cur}}</span><sc-if value="{{c.hasNext}}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 12px; color: #86868b">{{c.next}}</span></sc-if></span>
+              <span style="flex: none; width: 108px; display: flex; justify-content: flex-end; align-items: center; gap: 10px"><span style="font-size: 12.5px; font-weight: 500; color: #007aff">Price history</span><span aria-label="More actions for {{c.name}}" style="width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #6e6e73; background: #f5f5f7">…</span></span>
+            </button>
+          </sc-for>
+        </section>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); overflow: hidden; display: flex; flex-direction: column">
+          <div style="padding: 18px 18px 16px; color: #ffffff; background: radial-gradient(120% 160% at 0% 0%, #5ac8fa 0%, #007aff 40%, #0062cc 100%)">
+            <span style="font-size: 12px; opacity: 0.85">Publish a price · {{book.name}}</span>
+            <h2 style="margin: 2px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.02em">{{sel.name}}</h2>
+            <span style="font-size: 12.5px; opacity: 0.85">Now {{sel.cur}} · version {{sel.ver}}</span>
+          </div>
+          <div style="padding: 14px 18px 18px; display: flex; flex-direction: column; gap: 12px">
+            <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; font-weight: 500">Amount (RM) <span style="color: #d70015">*</span></span><span style="{{amtStyle}}">{{amt}}</span><sc-if value="{{amtEmpty}}" hint-placeholder-val="{{ true }}"><span role="alert" style="font-size: 12px; color: #d70015">Enter an amount. Type 0.00 if this is free.</span></sc-if></label>
+            <label style="display: flex; flex-direction: column; gap: 4px"><span style="font-size: 12.5px; font-weight: 500">Takes effect from <span style="color: #d70015">*</span></span><span style="min-height: 40px; line-height: 40px; padding: 0 12px; border-radius: 12px; box-shadow: inset 0 0 0 1px #e6e6ea">1 Dec 2026, 9:00 AM</span></label>
+            <div style="display: flex; gap: 6px"><sc-for list="{{amtDemo}}" as="d" hint-placeholder-count="2"><button type="button" onClick="{{d.pick}}" style="{{d.style}}">{{d.label}}</button></sc-for></div>
+            <span style="font-size: 12px; color: #86868b">Published prices are never changed. A new version starts at its time; the old one stays in the history. Visits already billed keep their price.</span>
+            <button type="button" onClick="{{publish}}" style="border: 0; background: #007aff; color: #ffffff; border-radius: 980px; padding: 0 20px; min-height: 38px; font: inherit; font-weight: 600; cursor: pointer; min-height: 44px">Publish price</button>
+          </div>
+        </section>
+        <section style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); padding: 18px 16px; display: flex; flex-direction: column; gap: 8px">
+          <h2 style="margin: 0; font-size: 15px; font-weight: 600">Versions in this book</h2>
+          <sc-for list="{{versions}}" as="v" hint-placeholder-count="3">
+            <div style="display: flex; align-items: center; gap: 10px; min-height: 44px; border-bottom: 1px solid #f6f6f8"><span style="flex: 1"><span style="display: block; font-weight: 500">{{v.amt}} · v{{v.ver}}</span><span style="font-size: 12px; color: #86868b">{{v.when}}</span></span><span style="{{v.stStyle}}">{{v.st}}</span></div>
+          </sc-for>
+          <button type="button" aria-expanded="{{fullOpen}}" onClick="{{toggleFull}}" style="align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 12.5px; font-weight: 500; color: #007aff; cursor: pointer; padding: 0; min-height: 44px">{{fullLabel}}</button>
+        </section>
+      </aside>
+    </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div role="status" aria-live="polite" style="{{kToastS}}"><span aria-hidden="true" style="flex: none; width: 22px; height: 22px; border-radius: 50%; background: #e9f8ee; color: #1d7a3a; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">✓</span><span style="flex: 1; min-width: 0">{{kToastMsg}}</span><a href="{{kNextHref}}" style="{{kNextS}}">Next: {{kNextLabel}} →</a></div>
+<a id="{{kNavId}}" href="{{kNextHref}}" tabindex="-1" aria-hidden="true" style="display: none">Next page</a>
+<div style="{{kDlgWrapS}}"><div role="dialog" aria-modal="true" aria-label="{{kDlgTitle}}" style="width: min(420px, calc(100vw - 32px)); box-sizing: border-box; background: #ffffff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.05); display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em">{{kDlgTitle}}</h2><p style="margin: 0; font-size: 13.5px; color: #6e6e73">{{kDlgText}}</p><div style="display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap"><button type="button" onClick="{{kDlgNo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #1d1d1f">Keep it</button><button type="button" onClick="{{kDlgYes}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13.5px; font-weight: 600; border-radius: 980px; padding: 0 18px; min-height: 44px; background: #f5f5f7; color: #d70015">{{kDlgYesLabel}}</button></div></div></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+  // Shared Settings frame (copied from Settings.dc.html so every settings page agrees).
+  _sfNav() {
+    const st = this.state || {};
+    const cur = "Prices";
+    const view = (st.sfView === 'org' || st.sfView === 'branch') ? st.sfView : "org";
+    const isOrg = view === 'org';
+    const navS = on => 'box-sizing:border-box;cursor:pointer;display:flex;text-decoration:none;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;font-size:14px;' + (on ? 'background:rgba(0,0,0,0.06);font-weight:600;color:#1d1d1f;' : 'color:#1d1d1f;');
+    const HREF = { 'Business details': 'Settings.dc.html', 'Registration': 'RegistrationSettings.dc.html', 'Consultation': 'ConsultationSettings.dc.html', 'Dispensary': 'DispensarySettings.dc.html', 'Triage guideline': 'TriageGuideline.dc.html', 'QR check-in': 'QrLinks.dc.html', 'Waiting-room TV': 'QueueDisplaySettings.dc.html', 'Payment methods': 'PaymentMethods.dc.html', 'Panels': 'CheckoutSettings.dc.html', 'Approval limits': 'ApprovalLimits.dc.html', 'Medicines': 'MedicineCatalogue.dc.html', 'Medicine details': 'MedicineDetails.dc.html', 'Services': 'ServiceCatalogue.dc.html', 'Prices': 'Pricing.dc.html', 'Suppliers': 'Suppliers.dc.html', 'Profile, password and look': 'ProfileSettings.dc.html', 'Claim message': 'ClaimMessageTemplate.dc.html', 'MC templates': 'McTemplates.dc.html', 'Staff and access': 'Admin.dc.html', 'Branches': 'Admin.dc.html', 'Clinician credentials': 'ClinicianCredentials.dc.html' };
+    const PART = isOrg ? { 'Business details': 'Organisation: legal name, registration, logo' } : { 'Business details': 'Branch: letterhead, address, phone, footer' };
+    const mk = label => ({ label, href: HREF[label] || '#', cur: label === cur ? 'page' : 'false', style: navS(label === cur), hasPart: !!PART[label], part: PART[label] || '' });
+    const pill = on => 'border:0;border-radius:980px;padding:6px 12px;min-height:32px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(0,0,0,0.04);' : 'background:transparent;color:#6e6e73;font-weight:500;');
+    const SECTIONS = isOrg ? [
+      { title: 'Clinic', items: ['Business details', 'Registration', 'Consultation', 'Triage guideline', 'MC templates'] },
+      { title: 'Money', items: ['Payment methods', 'Panels', 'Claim message'] },
+      { title: 'Catalogue', items: ['Medicines', 'Medicine details', 'Services', 'Prices', 'Suppliers'] },
+      { title: 'People', items: ['Staff and access', 'Clinician credentials', 'Branches'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ] : [
+      { title: 'Clinic', items: ['Business details', 'Dispensary', 'QR check-in', 'Waiting-room TV'] },
+      { title: 'Money', items: ['Approval limits'] },
+      { title: 'You', items: ['Profile, password and look'] }
+    ];
+    const inView = SECTIONS.some(g => g.items.indexOf(cur) >= 0);
+    return {
+      sfViews: [
+        { label: 'Clinic-wide', sel: isOrg ? 'true' : 'false', style: pill(isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'org' })) },
+        { label: 'This branch (Cheras)', sel: isOrg ? 'false' : 'true', style: pill(!isOrg), go: () => this.setState(Object.assign({}, this.state || {}, { sfView: 'branch' })) }
+      ],
+      sfViewNote: (isOrg ? 'Applies to all three branches. Director and Administrator change these.' : 'Applies to Cheras only. Switch branch in the sidebar to change another branch.') + (inView ? '' : ' This page is listed under ' + (isOrg ? 'This branch.' : 'Clinic-wide.')),
+      sfSections: SECTIONS.map(g => ({ title: g.title, items: g.items.map(mk) }))
+    };
+  }
+
+  renderVals() {
+    return Object.assign({}, this._sfBaseVals(), this._sfNav());
+  }
+
+  _sfBaseVals() {
+    /* click kit: toast, next-page, confirm dialog */
+    const kS = this.state || {};
+    const kSet = o => this.setState(Object.assign({}, this.state || {}, o));
+    const kNav = 'kp-next-Pricing';
+    const kFire = (spec, extra) => {
+      const tick = ((this.state || {}).kTick || 0) + 1;
+      kSet(Object.assign({ kToast: (spec.raw ? '' : 'Done (demo): ') + spec.msg, kNext: spec.next || '', kNextL: spec.label || '', kTick: tick, kDlg: null }, spec.patch || {}, extra || {}));
+      if (typeof window !== 'undefined') {
+        setTimeout(() => { if (((this.state || {}).kTick || 0) === tick) kSet({ kToast: '' }); }, 4200);
+        if (spec.next) setTimeout(() => { const a = document.getElementById(kNav); if (a) a.click(); }, 1200);
+      }
+    };
+    const kDone = (msg, next, label, patch) => () => kFire({ msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch });
+    const kAsk = (title, text, yes, msg, next, label, patch) => () => kSet({ kDlg: { title, text, yes, spec: { msg, next, label: label || (next ? next.replace('.dc.html', '').replace(/([a-z])([A-Z])/g, '$1 $2') : ''), patch } } });
+    const kInfo = msg => () => kFire({ msg, raw: true });
+    const kDlg = kS.kDlg || null;
+    const KIT = {
+      kNavId: kNav,
+      kToastMsg: kS.kToast || '',
+      kNextHref: kS.kNext || '#',
+      kNextLabel: kS.kNextL || '',
+      kNextS: kS.kNext ? 'flex:none;font-weight:600;color:#1d1d1f;text-decoration:underline;text-underline-offset:3px;white-space:nowrap;' : 'display:none;',
+      kToastS: 'position:fixed;z-index:60;left:50%;bottom:24px;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));box-sizing:border-box;padding:12px 16px;border-radius:12px;background:#ffffff;color:#1d1d1f;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.16),0 0 0 1px rgba(0,0,0,0.06);transition:opacity 260ms ease,transform 260ms ease,visibility 0s linear ' + (kS.kToast ? '0s' : '260ms') + ';opacity:' + (kS.kToast ? '1' : '0') + ';visibility:' + (kS.kToast ? 'visible' : 'hidden') + ';transform:translate(-50%,' + (kS.kToast ? '0' : '8px') + ');',
+      kDlgWrapS: kDlg ? 'position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:16px;' : 'display:none;',
+      kDlgTitle: kDlg ? kDlg.title : '',
+      kDlgText: kDlg ? kDlg.text : '',
+      kDlgYesLabel: kDlg ? kDlg.yes : '',
+      kDlgNo: () => kSet({ kDlg: null }),
+      kDlgYes: () => { const d = (this.state || {}).kDlg; if (d) kFire(d.spec); }
+    };
+    const accent = this.props.accent ?? '#007aff';
+    const st = this.state || {};
+    const chip = (bg, fg) => 'flex:none;white-space:nowrap;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;background:' + bg + ';color:' + fg + ';';
+    const tone = { green: chip('#e9f8ee', '#1d7a3a'), amber: chip('#fff4dc', '#8a5a00'), red: chip('#f5f5f7', '#d70015'), grey: chip('#f5f5f7', '#6e6e73'), blue: chip('#e8f0fe', '#1a4fa8'), dark: chip('#1d1d1f', '#ffffff') };
+    const rowStyle = on => 'display:flex;align-items:center;gap:14px;width:100%;box-sizing:border-box;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-height:44px;padding:6px 10px 6px 13px;border-radius:12px;' + (on ? 'background:rgba(0,122,255,0.08);' : 'background:transparent;box-shadow:inset 0 -1px 0 #f6f6f8;');
+    const stripItem = (v, k) => ({ v, k, style: 'flex:1 1 140px;display:flex;align-items:baseline;gap:8px;border-radius:14px;padding:10px 16px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);', kStyle: 'font-size:12.5px;color:#6e6e73;' });
+    const sw = on => ({ on: on ? 'true' : 'false', track: 'flex:none;width:46px;height:28px;border-radius:980px;padding:2px;box-sizing:border-box;display:flex;border:0;cursor:pointer;' + (on ? 'background:#34c759;justify-content:flex-end;' : 'background:#e3e3e8;justify-content:flex-start;'), knob: 'width:24px;height:24px;border-radius:50%;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.2);' });
+
+    const sel = st.sel ?? 0;
+    const bk = st.bk ?? 0;
+    const B = [['Cheras · Self-pay', 'Branch book', 'Active'], ['Organisation · Self-pay', 'All branches', 'Active'], ['Default Panel', 'All Panels', 'Active'], ['MediCare TPA · Panel price book for a long Panel name', 'One Panel', 'Active'], ['Syarikat Contoh Sdn Bhd', 'One Panel', 'Active'], ['Old Panel prices 2025', 'All Panels', 'Inactive']];
+    if (st.newBook) B.push(['New price book (draft)', 'Choose a scope', 'Draft']);
+    const books = B.map((b, i) => ({ name: b[0], scope: b[1], tag: b[2], tagStyle: b[2] === 'Active' ? tone.green : tone.grey, pressed: String(bk === i), pick: () => this.setState(Object.assign({}, this.state || {}, { bk: i })), row: rowStyle(bk === i) }));
+    const C = [
+      ['Consultation', 'CONSULT', 'Consultation', 'RM 35.00', 'From 1 Dec 2026, 9:00 AM: RM 40.00', 4],
+      ['Paracetamol 500 mg', 'MED-PCM500', 'Medicine', 'RM 0.20', '', 2],
+      ['Amoxicillin 250 mg', 'MED-AMX250', 'Medicine', 'RM 0.60', '', 3],
+      ['Augmentin 625 mg', 'MED-AUG625', 'Medicine', 'RM 2.80', 'From 15 Dec 2026, 8:00 AM: RM 2.95', 2],
+      ['Omeprazole 20 mg', 'MED-OME20', 'Medicine', '—', 'From 1 Dec 2026, 9:00 AM: RM 0.80', 0],
+      ['Nebuliser', 'SVC-NEB', 'Service', 'RM 25.00', '', 1],
+      ['Wound dressing (small)', 'SVC-DRS-S', 'Service', 'RM 15.00', '', 1],
+      ['ECG', 'SVC-ECG', 'Service', 'RM 40.00', '', 2],
+      ['Blood glucose (finger prick)', 'SVC-GLU', 'Service', 'RM 8.00', '', 1],
+      ['Salbutamol inhaler', 'MED-SAL', 'Medicine', 'RM 18.00', '', 3],
+      ['Free health talk leaflet', 'SVC-LEAF', 'Service', 'RM 0.00', '', 1],
+      ['IV drip (1 pint)', 'SVC-IV1', 'Service', 'RM 80.00', '', 2],
+      ['Tramadol 50 mg', 'MED-TRA50', 'Medicine', 'RM 1.20', '', 1]
+    ];
+    if (st.newCharge) C.push(['New charge (draft)', 'NEW-CHARGE', 'Service', '—', '', 0]);
+    const PUB = st.pub || {};
+    Object.keys(PUB).forEach(k => { const [cb, ci] = k.split('|'); if (+cb === (st.bk ?? 0) && C[ci]) { C[ci][4] = 'From 1 Dec 2026, 9:00 AM: RM ' + PUB[k]; } });
+    const q = (st.q || '').trim().toLowerCase();
+    const charges = C.map((c, i) => [c, i]).filter(([c]) => !q || (c[0] + ' ' + c[1]).toLowerCase().indexOf(q) >= 0).map(([c, i]) => ({ name: c[0], code: c[1], type: c[2], cur: c[3], curStyle: 'display:block;font-weight:600;font-variant-numeric:tabular-nums;' + (c[3] === '—' ? 'color:#86868b;font-weight:400;' : ''), hasNext: !!c[4], next: c[4], pressed: String(sel === i), pick: () => this.setState(Object.assign({}, this.state || {}, { sel: i, empty: false })), row: rowStyle(sel === i) }));
+    const s = C[sel];
+    const empty = !!st.empty;
+    const ver = s[5];
+    const versions = s[4] ? [{ amt: s[4].split(': ')[1], ver: String(ver + 1), when: s[4].split(': ')[0] + ' · by Mei Lin', st: 'Scheduled', stStyle: tone.amber }] : [];
+    if (ver > 0) versions.push({ amt: s[3], ver: String(ver), when: 'From 1 Oct 2026, 9:00 AM · by Mei Lin', st: 'In use', stStyle: tone.green });
+    if (st.full) { versions.push({ amt: s[3] === '—' ? 'No price' : s[3], ver: '1', when: 'Organisation · Self-pay · from 1 Jan 2026', st: 'In use (fallback)', stStyle: tone.blue }); versions.push({ amt: s[3] === '—' ? 'RM 0.75' : s[3], ver: '2', when: 'Default Panel · from 1 Oct 2026 · by Mei Lin', st: 'In use', stStyle: tone.green }); }
+    if (ver > 1) versions.push({ amt: s[3] === 'RM 35.00' ? 'RM 30.00' : 'Earlier price', ver: String(ver - 1), when: 'From 1 Jan 2026, 9:00 AM · by Staff member', st: 'Replaced', stStyle: tone.grey });
+    const seg = on => 'flex:1;border:0;font:inherit;font-size:12.5px;cursor:pointer;border-radius:980px;padding:6px 0;' + (on ? 'background:#f5f5f7;font-weight:600;box-shadow:inset 0 0 0 1px rgba(0,0,0,0.08);' : 'background:transparent;color:#6e6e73;box-shadow:inset 0 0 0 1px #ececf0;');
+    const XPMAP = ['all', 'sch', 'none', 'free'];
+    const XPD = {
+      all: { title: 'Charges · 226', note: 'By type', cols: [['TYPE', 'minmax(160px,1.4fr)'], ['CHARGES', '90px', 'r'], ['NOTE', 'minmax(220px,2fr)']], rows: [
+        ['Medicine', '183', 'One per active medicine with a charge'],
+        ['Clinical service', '42', 'One per active service'],
+        ['Consultation', '1', 'Used by Billing for every consultation visit']
+      ], foot: 'One active medicine has no charge yet (Hydrocortisone cream 1%); see Check price list.' },
+      sch: { title: 'Scheduled prices · 3', note: 'Cheras Self-pay book · times in Asia/Kuala_Lumpur', cols: [['CHARGE', 'minmax(150px,1.5fr)'], ['NOW', '80px', 'r'], ['NEW', '80px', 'r'], ['FROM', '170px'], ['STATUS', 'minmax(100px,1fr)']], rows: [
+        ['Consultation', 'RM 35.00', 'RM 40.00', '1 Dec 2026, 9:00 AM', ['i', 'Scheduled']],
+        ['Augmentin 625 mg', 'RM 2.80', 'RM 2.95', '15 Dec 2026, 8:00 AM', ['i', 'Scheduled']],
+        ['Omeprazole 20 mg', '—', 'RM 0.80', '1 Dec 2026, 9:00 AM', ['i', 'Scheduled']]
+      ], foot: 'A scheduled price is used by Billing from its time. The current price stays until then.' },
+      none: { title: 'No price in this book · 1', note: 'Cheras Self-pay book', cols: [['CHARGE', 'minmax(150px,1.5fr)'], ['CODE', '110px'], ['TYPE', '90px'], ['STATUS', 'minmax(160px,1fr)']], rows: [
+        ['Omeprazole 20 mg', 'MED-OME20', 'Medicine', ['d', 'No price until 1 Dec']]
+      ], foot: 'Until then a Self-pay bill cannot include it.' },
+      free: { title: 'Free (RM 0.00) · 1', note: 'A typed 0.00 is allowed; an empty amount is refused', cols: [['CHARGE', 'minmax(150px,1.5fr)'], ['CODE', '110px'], ['TYPE', '90px'], ['STATUS', 'minmax(130px,1fr)']], rows: [
+        ['Free health talk leaflet', 'SVC-LEAF', 'Service', ['w', 'Free · RM 0.00']]
+      ], foot: 'Check that it is meant to be free.' }
+    };
+    // Click to expand (same technique as the Director dashboard "On duty" card): one panel open at a time.
+    const xst = this.state || {};
+    const xpOpen = xst.xp || null;
+    const xpKey = xpOpen || xst.xpLast || Object.keys(XPD)[0];
+    const xpF = xst.xpF || 'all';
+    const xd = XPD[xpKey];
+    const xpChip = t => 'justify-self:start;display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + ({ w: 'background:#fff4dc;color:#8a5a00;', d: 'background:#f5f5f7;color:#d70015;', ok: 'background:#e9f8ee;color:#1d7a3a;', i: 'background:#e8f0fe;color:#1a4fa0;', q: 'background:#f1ecfd;color:#5a32a8;', n: 'background:#f5f5f7;color:#6e6e73;' })[t];
+    const xpTag = r => { const last = r[r.length - 1]; return typeof last === 'string' && last.charAt(0) === '#' ? last.slice(1) : null; };
+    const xpCells = r => xpTag(r) ? r.slice(0, -1) : r;
+    const xpCols = 'display:grid;grid-template-columns:' + xd.cols.map(c => c[1]).join(' ') + ';gap:12px;align-items:center;padding:0 10px;';
+    const xpRight = j => xd.cols[j][2] === 'r';
+    const xpHead = xd.cols.map((c, j) => ({ t: c[0], s: 'font-size:11.5px;font-weight:600;color:#86868b;letter-spacing:0.04em;white-space:nowrap;' + (xpRight(j) ? 'text-align:right;' : '') }));
+    const xpRows = xd.rows.filter(r => xpF === 'all' || xpTag(r) === xpF).map(r => ({ cells: xpCells(r).map((v, j) => Array.isArray(v) ? { t: v[1], s: xpChip(v[0]) } : { t: v, s: 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (j === 0 ? 'font-weight:500;color:#1d1d1f;' : 'color:#3a3a3c;') + (xpRight(j) ? 'text-align:right;font-variant-numeric:tabular-nums;' : '') }) }));
+    const xpFilters = (xd.filters || []).map(([k, label]) => ({ label, n: String(k === 'all' ? xd.rows.length : xd.rows.filter(r => xpTag(r) === k).length), pressed: String(xpF === k), pick: () => this.setState(Object.assign({}, this.state || {}, { xp: xpKey, xpLast: xpKey, xpF: k })), style: 'border:0;cursor:pointer;font:inherit;font-size:12.5px;border-radius:980px;padding:6px 12px;' + (xpF === k ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;') }));
+    const xpWrap = items => items.map((it, i) => {
+      const k = XPMAP[i] || null;
+      const on = !!k && xpOpen === k;
+      const hot = String(it.style).indexOf('gradient') >= 0;
+      return Object.assign({}, it, {
+        x: !!k, plain: !k, open: on ? 'true' : 'false',
+        toggle: () => this.setState(Object.assign({}, this.state || {}, { xp: on ? null : k, xpLast: k || xpKey, xpF: 'all' })),
+        bstyle: it.style + 'border:0;font:inherit;text-align:left;cursor:pointer;min-height:44px;box-sizing:border-box;color:' + (hot ? '#ffffff' : '#1d1d1f') + ';' + (on ? 'box-shadow:0 0 0 2px #1d1d1f;' : ''),
+        chev: 'margin-left:auto;align-self:center;font-size:15px;line-height:1;color:' + (hot ? 'rgba(255,255,255,0.85)' : '#6e6e73') + ';transition:transform 300ms cubic-bezier(.22,.8,.24,1);transform:rotate(' + (on ? '180deg' : '0deg') + ');'
+      });
+    });
+    const xpVals = {
+      xpTitle: xd.title, xpNote: xd.note || '', xpFoot: xd.foot || '',
+      xpHidden: xpOpen ? 'false' : 'true', xpHead, xpRows, xpFilters,
+      xpHeadRow: xpCols + 'position:sticky;top:0;z-index:1;background:#ffffff;padding-bottom:8px;',
+      xpRow: xpCols + 'min-height:44px;border-top:1px solid #f2f2f5;',
+      xpPanel: 'flex:none;background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);overflow:hidden;max-height:' + (xpOpen ? '460px' : '0px') + ';opacity:' + (xpOpen ? '1' : '0') + ';transform:translateY(' + (xpOpen ? '0' : '-8px') + ');margin-top:' + (xpOpen ? '0' : '-14px') + ';visibility:' + (xpOpen ? 'visible' : 'hidden') + ';transition:max-height 420ms cubic-bezier(.22,.8,.24,1),opacity 260ms ease,transform 420ms cubic-bezier(.22,.8,.24,1),margin-top 420ms cubic-bezier(.22,.8,.24,1),visibility 0s linear ' + (xpOpen ? '0s' : '420ms') + ';'
+    };
+    return {
+      ...KIT,
+      ...xpVals,
+      accent, books, charges, bookCount: String(B.length),
+      strip: xpWrap([stripItem('226', 'charges'), stripItem('3', 'scheduled prices'), stripItem('1', 'no price in this book'), stripItem('1', 'free (RM 0.00)')]),
+      book: { name: B[bk][0].split(' · ')[0] },
+      sel: { name: s[0], cur: s[3] === '—' ? 'no price' : s[3], ver: String(ver) },
+      amt: empty ? '' : (s[3] === '—' ? '0.80' : '40.00'),
+      amtEmpty: empty,
+      amtStyle: 'min-height:40px;line-height:40px;padding:0 12px;border-radius:12px;font-variant-numeric:tabular-nums;' + (empty ? 'box-shadow:inset 0 0 0 2px #d70015;' : 'box-shadow:inset 0 0 0 1px #e6e6ea;'),
+      amtDemo: [{ label: 'Amount filled', pick: () => this.setState(Object.assign({}, this.state || {}, { empty: false })), style: seg(!empty) }, { label: 'Show empty-amount error', pick: () => this.setState(Object.assign({}, this.state || {}, { empty: true })), style: seg(empty) }],
+      versions,
+      fullOpen: st.full ? 'true' : 'false', fullLabel: st.full ? 'Show this book only ›' : 'Open full price history ›',
+      toggleFull: () => this.setState(Object.assign({}, this.state || {}, { full: !st.full })),
+      onSearch: e => this.setState(Object.assign({}, this.state || {}, { q: e && e.target ? e.target.value : '' })),
+      newCharge: st.newCharge ? kInfo('A new charge is already waiting at the end of the list.') : () => this.setState(Object.assign({}, this.state || {}, { newCharge: true, sel: C.length })),
+      newBook: st.newBook ? kInfo('A new price book draft is already in the list.') : () => this.setState(Object.assign({}, this.state || {}, { newBook: true, bk: B.length })),
+      publish: empty ? kInfo('Not published: enter an amount. Type 0.00 if this is free.') : kDone('published RM ' + (s[3] === '—' ? '0.80' : '40.00') + ' for ' + s[0] + ' in ' + B[bk][0].split(' · ')[0] + ', from 1 Dec 2026, 9:00 AM. The current price stays until then.', '', '', { pub: Object.assign({}, PUB, { [bk + '|' + sel]: s[3] === '—' ? '0.80' : '40.00' }) })
+    };
+  }
+}
+</script>
+</body>
+</html>

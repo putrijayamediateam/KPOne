@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Panel officer home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.kppn-card{transition:transform .18s ease, box-shadow .18s ease}
+.kppn-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04)}
+.kppn-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.kppn-s2{grid-column:span 2}
+.kppn-full{grid-column:1 / -1}
+.kppn-tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width: 1100px){.kppn-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width: 900px){.kppn-grid{grid-template-columns:minmax(0,1fr)}.kppn-s2{grid-column:auto}}
+@media (max-width: 560px){.kppn-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@keyframes KPpnIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes KPpnFold{0%{opacity:1;max-height:120px}35%{opacity:0;transform:translateX(16px);max-height:120px}100%{opacity:0;transform:translateX(16px);max-height:0;padding-top:0;padding-bottom:0;margin-bottom:-8px}}
+@keyframes KPpnPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes KPpnDraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes KPpnPulseO{0%{box-shadow:0 0 0 0 rgba(255,159,10,0.45)}70%{box-shadow:0 0 0 8px rgba(255,159,10,0)}100%{box-shadow:0 0 0 0 rgba(255,159,10,0)}}
+@keyframes KPpnPulseG{0%{box-shadow:0 0 0 0 rgba(52,199,89,0.4)}70%{box-shadow:0 0 0 8px rgba(52,199,89,0)}100%{box-shadow:0 0 0 0 rgba(52,199,89,0)}}
+@keyframes KPpnPulseR{0%{box-shadow:0 0 0 0 rgba(255,59,48,0.45)}70%{box-shadow:0 0 0 8px rgba(255,59,48,0)}100%{box-shadow:0 0 0 0 rgba(255,59,48,0)}}
+@keyframes KPpnToast{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.kppn-in{animation:KPpnIn 560ms cubic-bezier(.22,.8,.24,1) backwards}
+.kppn-row{transition:transform 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.kppn-row:hover{transform:translateY(-1px);background:#ffffff !important;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kppn-tile{transition:transform 200ms ease,box-shadow 200ms ease}
+.kppn-tile:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kppn-tick{display:inline-flex;align-items:center;justify-content:center;animation:KPpnPop 420ms cubic-bezier(.22,.8,.24,1) backwards}
+.kppn-tick path{stroke-dasharray:24;animation:KPpnDraw 360ms ease-out 180ms backwards}
+.kppn-pill{transition:background-color 260ms ease,color 260ms ease,box-shadow 260ms ease,transform 160ms ease}
+.kppn-pill:active{transform:scale(0.97)}
+.kppn-chk{transition:background-color 220ms ease,box-shadow 220ms ease,transform 160ms ease}
+.kppn-chk:hover{transform:scale(1.06)}
+#kppn-root button:focus-visible,#kppn-root a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.kppn-in,.kppn-tick,.kppn-tick path,[style*="animation:"]{animation:none !important}.kppn-card,.kppn-card:hover,.kppn-row,.kppn-row:hover,.kppn-tile,.kppn-tile:hover,.kppn-pill,.kppn-chk,.kppn-chk:hover,[style*="transition"]{transition:none !important;transform:none !important}}
+.kppn-wrow:hover{background:#fafafb}
+.kppn-tr{transition:background-color 160ms ease}
+.kppn-tr:hover{background:#fafafb}
+</style>
+</helmet>
+<div id="kppn-root" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1d1d1f; font-size: 14px; line-height: 1.45; min-width: 0">
+<div class="kppn-grid">
+  <section class="kppn-card kppn-in kppn-s2" aria-labelledby="kppn-h" style="position: relative; overflow: hidden; border-radius: 14px; padding: 24px 26px 22px; background: linear-gradient(135deg, #ffffff 0%, #ffffff 45%, #eef5ff 100%); box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 14px; min-width: 0">
+    <div aria-hidden="true" style="position: absolute; right: -70px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(0,122,255,0.10), rgba(0,122,255,0) 70%)"></div>
+    <div style="position: relative; display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 260px; min-width: 0">
+        <h1 id="kppn-h" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em">{{greet}}</h1>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: KPpnPulseG 2.4s ease-out infinite"></span>{{dateLine}}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+        <button type="button" class="kppn-pill" aria-describedby="kppn-clk-note" onClick="{{clk.press}}" aria-disabled="{{clk.disabled}}" style="{{clk.s}}"><span aria-hidden="true" style="{{clk.dotS}}"></span>{{clk.label}}</button>
+        <span id="kppn-clk-note" style="font-size: 11.5px; color: #6e6e73">{{clk.note}}</span>
+        <sc-if value="{{clk.canReset}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{clk.reset}}" style="border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: #f5f5f7; color: #3a3a3c">Mock-up: start the day again</button></sc-if>
+      </div>
+    </div>
+    <sc-if value="{{clk.confirming}}" hint-placeholder-val="{{ false }}">
+      <div role="alertdialog" aria-labelledby="kppn-cf" style="position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: #fff8e6; box-shadow: inset 0 0 0 1px rgba(138,90,0,0.18); animation: KPpnIn 300ms cubic-bezier(.22,.8,.24,1)">
+        <span id="kppn-cf" style="flex: 1 1 220px; font-size: 13px; color: #5c3d00">{{clk.cfText}}</span>
+        <button type="button" onClick="{{clk.cancel}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 14px; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f">Cancel</button>
+        <button type="button" onClick="{{clk.confirm}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 16px; border-radius: 980px; background: #1d1d1f; color: #ffffff">Clock out</button>
+      </div>
+    </sc-if>
+    <div style="position: relative; display: flex; gap: 26px; flex-wrap: wrap">
+      <sc-for list="{{shiftFacts}}" as="f" hint-placeholder-count="4"><div style="min-width: 0"><div style="font-size: 12px; color: #6e6e73">{{f.k}}</div><div style="{{f.vS}}">{{f.v}}</div></div></sc-for>
+    </div>
+    <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><span style="font-size: 13px; font-weight: 600">{{bar.title}}</span><span style="margin-left: auto; font-size: 13px; font-variant-numeric: tabular-nums"><b>{{bar.done}}</b> <span style="color: #6e6e73">{{bar.of}}</span></span></div>
+      <div role="progressbar" aria-label="{{bar.aria}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{bar.pct}}" style="height: 10px; border-radius: 980px; background: rgba(0,0,0,0.06); overflow: hidden"><div style="{{bar.s}}"></div></div>
+      <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 11.5px; color: #6e6e73; font-variant-numeric: tabular-nums"><sc-for list="{{bar.marks}}" as="mk" hint-placeholder-count="3"><span style="{{mk.s}}">{{mk.t}}</span></sc-for></div>
+      <sc-if value="{{bar.hasBranches}}" hint-placeholder-val="{{ false }}"><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 4px">
+        <sc-for list="{{bar.branches}}" as="b" hint-placeholder-count="3"><div style="display: flex; flex-direction: column; gap: 4px; min-width: 0"><div style="display: flex; justify-content: space-between; font-size: 12px"><span style="color: #3a3a3c">{{b.k}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{b.v}}</span></div><div aria-hidden="true" style="height: 6px; border-radius: 980px; background: #ececf0; overflow: hidden"><div style="{{b.s}}"></div></div></div></sc-for>
+      </div></sc-if>
+      <sc-if value="{{bar.hasNote}}" hint-placeholder-val="{{ false }}"><span style="font-size: 12px; color: #6e6e73">{{bar.note}}</span></sc-if>
+    </div>
+    <div style="position: relative; display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{heroLinks}}" as="hl" hint-placeholder-count="3"><a href="{{hl.href}}" style="{{hl.s}}">{{hl.t}}</a></sc-for>
+    </div>
+  </section>
+  <section class="kppn-card kppn-in" aria-labelledby="kppn-rt" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 12px; animation-delay: 80ms">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <svg role="img" aria-label="{{rk.ringLabel}}" viewBox="0 0 84 84" style="flex: none; width: 84px; height: 84px">
+        <defs><linearGradient id="kppn-rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0062cc"/></linearGradient></defs>
+        <circle cx="42" cy="42" r="34" fill="none" stroke="#f0f0f3" stroke-width="9"/>
+        <circle cx="42" cy="42" r="34" fill="none" stroke="{{rk.stroke}}" stroke-width="9" stroke-linecap="round" stroke-dasharray="{{rk.dash}}" transform="rotate(-90 42 42)" style="transition: stroke-dasharray 600ms cubic-bezier(.22,.8,.24,1), stroke 300ms ease"/>
+        <text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="#1d1d1f" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">{{rk.count}}</text>
+      </svg>
+      <div style="min-width: 0">
+        <h2 id="kppn-rt" style="margin: 0; font-size: 16px; font-weight: 600">{{rk.title}}</h2>
+        <p role="status" aria-live="polite" style="margin: 2px 0 0; font-size: 12.5px; color: #6e6e73">{{rk.sub}}</p>
+      </div>
+    </div>
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{rk.rows}}" as="r" hint-placeholder-count="3">
+        <li style="display: flex; align-items: center; gap: 10px; min-height: 48px; border-top: 1px solid #f2f2f5">
+          <button type="button" class="kppn-chk" role="checkbox" aria-checked="{{r.checked}}" aria-label="{{r.aria}}" onClick="{{r.tog}}" style="{{r.boxS}}"><sc-if value="{{r.done}}" hint-placeholder-val="{{ false }}"><span class="kppn-tick"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></sc-if></button>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="{{r.kS}}">{{r.k}}</span><span style="{{r.vS}}">{{r.v}}</span></span>
+          <a href="{{r.href}}" style="{{r.btnS}}">{{r.btn}}</a>
+        </li>
+      </sc-for>
+    </ul>
+    <span style="font-size: 11.5px; color: #86868b">{{rk.foot}}</span>
+  </section>
+  <section class="kppn-card kppn-in kppn-full" aria-labelledby="kppn-now" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 14px; animation-delay: 160ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kppn-now" style="margin: 0; font-size: 16px; font-weight: 600">{{tilesTitle}}</h2>
+      <span style="font-size: 12.5px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: KPpnPulseG 2.4s ease-out infinite"></span>{{tilesNote}}</span>
+    </div>
+    <div style="{{tilesGridS}}">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+        <sc-if value="{{t.hasHref}}" hint-placeholder-val="{{ true }}"><a href="{{t.href}}" class="kppn-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="{{t.vS}}">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </a></sc-if>
+        <sc-if value="{{t.noHref}}" hint-placeholder-val="{{ false }}"><div class="kppn-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="{{t.vS}}">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </div></sc-if>
+      </sc-for>
+    </div>
+  </section>
+  <section class="kppn-card kppn-in kppn-s2" aria-labelledby="kppn-nx" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 12px; animation-delay: 240ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kppn-nx" style="margin: 0; font-size: 16px; font-weight: 600">{{nxTitle}}</h2>
+      <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 980px; background: rgba(0,122,255,0.08); color: #0062cc; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">{{nxCount}}</span>
+      <span style="font-size: 12.5px; color: #6e6e73">{{nxNote}}</span>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <sc-for list="{{next}}" as="n" hint-placeholder-count="2">
+        <div class="kppn-row" style="{{n.rowS}}">
+          <span aria-hidden="true" style="{{n.tagS}}">{{n.tag}}</span>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+            <span style="display: flex; align-items: center; gap: 8px; min-width: 0"><span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.title}}</span><span style="{{n.chipS}}">{{n.chip}}</span></span>
+            <span style="font-size: 12.5px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{n.sub}}</span>
+          </span>
+          <a href="{{n.href}}" style="{{n.btnS}}">{{n.btn}}</a>
+          <button type="button" class="kppn-chk" aria-label="{{n.doneAria}}" title="Mark done" onClick="{{n.done}}" style="{{n.chkS}}"><sc-if value="{{n.isDone}}" hint-placeholder-val="{{ false }}"><span class="kppn-tick"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></sc-if><sc-if value="{{n.notDone}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#86868b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></sc-if></button>
+        </div>
+      </sc-for>
+    </div>
+    <p style="{{nxEmptyS}}">All clear for now. New Panel work shows here as it arrives.</p>
+    <span style="font-size: 11.5px; color: #86868b">The button opens the right page. In KPOne a row clears by itself once the work is saved there; the tick here is for the mock-up.</span>
+  </section>
+  <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+    <section class="kppn-card kppn-in " aria-labelledby="kppn-ov" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 22px; display: flex; flex-direction: column; gap: 12px; animation-delay: 300ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap"><h2 id="kppn-ov" style="margin: 0; font-size: 16px; font-weight: 600">{{ovTitle}}</h2><span style="font-size: 12.5px; color: #6e6e73">{{ovScope}}</span><a href="Reports.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Reports →</a></div>
+    <div style="{{ovGridS}}">
+      <sc-for list="{{ov}}" as="o" hint-placeholder-count="6"><div class="kppn-tile" style="{{o.s}}"><span style="font-size: 12px; font-weight: 500; color: #6e6e73">{{o.l}}</span><span style="font-size: 21px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{o.v}}</span><span style="{{o.sS}}">{{o.s2}}</span></div></sc-for>
+    </div>
+    <p style="margin: 0; font-size: 12px; color: #6e6e73">{{ovNote}}</p>
+  </section>
+    <section class="kppn-card kppn-in" aria-labelledby="kppn-wk" style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; padding: 20px; display: flex; flex-direction: column; gap: 12px; animation-delay: 360ms">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kppn-wk" style="margin: 0; font-size: 16px; font-weight: 600">My week</h2><span style="font-size: 12.5px; color: #6e6e73">{{wkHours}}</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Roster →</a></div>
+      <div role="list" aria-label="Approved shifts this week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+        <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+          <div role="listitem" aria-label="{{d.aria}}" title="{{d.aria}}" style="{{d.s}}">
+            <span style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; opacity: 0.8">{{d.dow}}</span>
+            <span style="font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.dn}}</span>
+            <span aria-hidden="true" style="{{d.barS}}"></span>
+            <span style="display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.85"><span>{{d.t1}}</span><span>{{d.t2}}</span></span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid #f2f2f5">
+        <div style="display: flex; align-items: baseline; gap: 8px"><span style="font-size: 13px; font-weight: 600">Leave balance</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Apply →</a></div>
+        <sc-for list="{{leave}}" as="l" hint-placeholder-count="2">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="display: flex; justify-content: space-between; font-size: 12.5px"><span style="color: #3a3a3c">{{l.k}}</span><span style="font-weight: 600; font-variant-numeric: tabular-nums">{{l.v}}</span></div>
+            <div aria-hidden="true" style="height: 6px; border-radius: 980px; background: #ececf0; overflow: hidden"><div style="{{l.barS}}"></div></div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+</div>
+<div role="status" aria-live="polite" style="{{toastWrapS}}">
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><span class="kppn-tick" style="width: 20px; height: 20px; border-radius: 50%; background: #34c759"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>{{toastMsg}}</span><sc-if value="{{toastCanUndo}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toastUndo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(255,255,255,0.16); color: #ffffff">Undo</button></sc-if></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"replay":{"editor":null,"default":""},"$preview":{"width":1180,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const NOW = '14:14';
+    const IN_AT = '08:58'; const CLK_BRANCH = 'Cheras';
+
+    /* ---------- one tween for count-ups and growing bars ---------- */
+    const WIN = typeof window !== 'undefined' ? window : null;
+    let reduce = false; try { reduce = !!(WIN && WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+    const rafFn = WIN && typeof WIN.requestAnimationFrame === 'function' ? WIN.requestAnimationFrame.bind(WIN) : null;
+    const replay = String(this.props.replay ?? '');
+    const canAnim = !!rafFn && !reduce && replay !== 'off';
+    const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const DUR = 1000;
+    if (this._rp !== replay) { this._rp = replay; this._t0 = now(); }
+    const prog = canAnim ? Math.min(1, Math.max(0, (now() - this._t0 - 150) / DUR)) : 1;
+    if (prog < 1 && canAnim && !this._raf) {
+      this._raf = true;
+      rafFn(() => { this._raf = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); });
+      if (!this._safe) { this._safe = true; setTimeout(() => { this._safe = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }, DUR + 300); }
+    }
+    const e = 1 - Math.pow(1 - prog, 3);
+    /* count-up of the first number inside a label, keeping its commas and decimals: 'RM 7,289.40' */
+    const cs = s => String(s).replace(/\d[\d,]*(\.\d+)?/, m => { const dp = (m.split('.')[1] || '').length; const n = parseFloat(m.replace(/,/g, '')) * e; return n.toLocaleString('en-MY', { minimumFractionDigits: dp, maximumFractionDigits: dp }); });
+
+    /* ---------- toast ---------- */
+    const toast = (msg, undo) => {
+      const seq = ((this.state || {}).toastSeq || 0) + 1;
+      set({ toast: { msg, undo: undo || null }, toastSeq: seq });
+      setTimeout(() => { if (((this.state || {}).toastSeq || 0) === seq) set({ toast: null }); }, 4200);
+    };
+    const T = st.toast || null;
+    const TONES = { ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#c4001a;', mute: 'background:#f5f5f7;color:#3a3a3c;' };
+    const chipS = t => 'display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap;' + (TONES[t] || TONES.mute);
+    const PULSE = { '#ff9f0a': 'KPpnPulseO', '#34c759': 'KPpnPulseG', '#ff3b30': 'KPpnPulseR' };
+    const dot = (c, pulse) => 'width:9px;height:9px;border-radius:50%;flex:none;background:' + c + ';' + (pulse && PULSE[c] ? 'animation:' + PULSE[c] + ' 2.4s ease-out infinite;' : 'box-shadow:0 0 0 4px ' + c + '22;');
+    const linkP = 'display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:980px;background:#ffffff;font-size:13px;font-weight:600;box-shadow:0 0 0 1px rgba(0,0,0,0.08);';
+    const mainP = 'display:inline-flex;align-items:center;min-height:36px;padding:0 16px;border-radius:980px;background:' + accent + ';color:#ffffff;font-size:13px;font-weight:600;box-shadow:0 6px 16px rgba(0,122,255,0.22);';
+    const softBtn = 'flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:980px;background:rgba(0,0,0,0.07);color:#1d1d1f;font-size:12.5px;font-weight:600;white-space:nowrap;';
+    const mainBtn = 'flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:0 12px;border-radius:980px;background:' + accent + ';color:#ffffff;font-size:12.5px;font-weight:600;white-space:nowrap;';
+
+    /* ---------- greeting clock (HR-3a: one button, server time only) ---------- */
+    const clk = st.clk || 'in';
+    const inAt = st.inAt || IN_AT;
+    const outAt = st.outAt || '';
+    const confirming = !!st.cfOut && clk === 'in';
+    const pillBase = 'display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 20px;border-radius:980px;';
+    const CLK = {
+      out: { label: 'Clock in', s: pillBase + 'background:' + accent + ';color:#ffffff;box-shadow:0 6px 16px rgba(0,122,255,0.28);', dot: '#ffffff', note: 'Records the server time for ' + CLK_BRANCH, pulse: false },
+      in: { label: 'Clock out', s: pillBase + 'background:#e9f8ee;color:#1d7a3a;box-shadow:inset 0 0 0 1px rgba(29,122,58,0.18);', dot: '#34c759', note: 'Clocked in at ' + inAt + ' · server time', pulse: true },
+      done: { label: 'Done for today', s: pillBase + 'cursor:default;background:#f5f5f7;color:#6e6e73;', dot: '#86868b', note: 'In ' + inAt + ' · out ' + outAt, pulse: false }
+    }[clk];
+    const press = () => {
+      if (clk === 'out') { set({ clk: 'in', inAt: NOW, cfOut: false }); toast('Clocked in at ' + NOW + ' (server time).'); }
+      else if (clk === 'in') { set({ cfOut: true }); }
+    };
+    const clkVals = {
+      label: CLK.label, s: CLK.s, note: CLK.note, disabled: String(clk === 'done'),
+      dotS: 'width:8px;height:8px;border-radius:50%;background:' + CLK.dot + ';' + (CLK.pulse ? 'animation:KPpnPulseG 2.4s ease-out infinite;' : ''),
+      press, confirming, cfText: 'Clock out at ' + NOW + '? Your shift ends at 18:00. KPOne keeps both presses; a correction goes to HR.',
+      cancel: () => set({ cfOut: false }),
+      canReset: clk === 'done', reset: () => set({ clk: 'out', inAt: '', outAt: '', cfOut: false }),
+      confirm: () => { set({ clk: 'done', outAt: NOW, cfOut: false }); toast('Clocked out at ' + NOW + '. Done for today.', () => set({ clk: 'in', outAt: '' })); }
+    };
+    const clkFact = clk === 'out' ? ['Attendance', 'Not clocked in'] : clk === 'done' ? ['Attendance', 'In ' + inAt + ' · out ' + outAt] : ['Clocked in', inAt];
+    const factS = (i, green) => 'font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;' + (green ? 'color:#1d7a3a;' : '');
+
+    /* ---------- tiles ---------- */
+    const mkTiles = (TL) => TL.map((t, i) => ({
+      k: t[1], v: cs(t[0]), sub: t[2], href: t[4] || '#', hasHref: !!t[4], noHref: !t[4], aria: t[1] + ': ' + t[0] + (t[2] ? ', ' + t[2] : ''),
+      dotS: dot(t[3], t[5] === 'warn'),
+      vS: 'font-size:' + (String(t[0]).length > 9 ? '26px' : '34px') + ';font-weight:700;letter-spacing:-0.03em;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;',
+      subS: 'font-size:12px;font-variant-numeric:tabular-nums;' + (t[5] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: 'display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px;border-radius:14px;color:inherit;background:' + (t[5] === 'warn' ? '#fffaf0' : '#f7f7f9') + ';' + (t[5] === 'warn' ? 'box-shadow:inset 0 0 0 1px rgba(255,159,10,0.25);' : '') + 'animation:KPpnIn 520ms cubic-bezier(.22,.8,.24,1) ' + (220 + i * 70) + 'ms backwards;'
+    }));
+    const gridS = n => 'display:grid;grid-template-columns:repeat(auto-fit,minmax(' + (n > 4 ? 170 : 200) + 'px,1fr));gap:10px;';
+
+    /* ---------- overview cards (Branch money and targets) ---------- */
+    const mkOv = cards => cards.map((c, i) => ({ v: cs(c[0]), l: c[1], s2: c[2] || '',
+      sS: 'font-size:12px;font-variant-numeric:tabular-nums;' + (c[3] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: 'display:flex;flex-direction:column;gap:3px;min-width:0;padding:14px 16px;border-radius:14px;background:' + (c[3] === 'warn' ? '#fffaf0' : '#f7f7f9') + ';' + (c[3] === 'warn' ? 'box-shadow:inset 0 0 0 1px rgba(255,159,10,0.22);' : '') + 'animation:KPpnIn 480ms cubic-bezier(.22,.8,.24,1) ' + (260 + i * 50) + 'ms backwards;' }));
+
+    /* ---------- link rows ---------- */
+    const mkLinks = (title, rows, note) => ({ title, note: note || '', hasNote: !!note, rows: rows.map(r => ({ k: r[0], v: r[1], btn: r[2], href: r[3], dotS: 'flex:none;width:8px;height:8px;border-radius:50%;background:' + (r[4] || '#c7c7cc') + ';' + (r[4] ? 'box-shadow:0 0 0 4px ' + r[4] + '1f;' : '') })) });
+
+    /* ---------- tickable list (ring card) ---------- */
+    const C = 2 * Math.PI * 34;
+    const mkRing = (key, title, rows, foot) => {
+      const dn = Object.assign({}, st[key] || {});
+      const nDone = rows.filter(r => dn[r[0]]).length;
+      const tog = (id, label) => {
+        const cur = Object.assign({}, (this.state || {})[key] || {});
+        const was = cur[id];
+        const nx = Object.assign({}, cur, { [id]: was ? '' : NOW });
+        set({ [key]: nx });
+        if (!was) toast('Ticked: ' + label + ' · ' + NOW, () => set({ [key]: Object.assign({}, nx, { [id]: '' }) }));
+      };
+      const nextUp = rows.find(r => !dn[r[0]]);
+      return {
+        title, foot, count: nDone + '/' + rows.length,
+        ringLabel: title + ': ' + nDone + ' of ' + rows.length + ' done',
+        stroke: nDone === rows.length ? '#34c759' : 'url(#kppn-rg)',
+        dash: (C * (nDone / rows.length) * e).toFixed(1) + ' ' + C.toFixed(1),
+        sub: nDone === rows.length ? 'All done. Nice work today.' : (rows.length - nDone) + ' left · next: ' + nextUp[1],
+        rows: rows.map(r => { const d = !!dn[r[0]]; return {
+          k: r[1], v: d ? 'done ' + dn[r[0]] + ' · ' + r[2] : r[2], href: r[4], btn: r[3], btnS: r[3] === 'Open' ? softBtn : mainBtn, done: d, checked: String(d),
+          kS: 'font-size:13.5px;' + (d ? 'color:#86868b;text-decoration:line-through;text-decoration-color:rgba(0,0,0,0.25);' : 'color:#1d1d1f;font-weight:500;'),
+          vS: 'font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (d ? 'color:#1d7a3a;' : 'color:#6e6e73;'),
+          aria: r[1] + ', ' + r[2] + (d ? ', done at ' + dn[r[0]] : ', not done'), tog: () => tog(r[0], r[1]),
+          boxS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;padding:0;border:0;cursor:pointer;' + (d ? 'background:#34c759;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;')
+        }; })
+      };
+    };
+
+    /* ---------- section tables and bars ---------- */
+    const BARC = { ok: '#34c759', warn: '#f0a020', bad: '#ff3b30' };
+    const mkSecs = (list, d0) => list.map((s0, si) => {
+      const al = i => (s0.align && s0.align[i] === 'r') ? 'right' : 'left';
+      return {
+        title: s0.title, note: s0.note || '', total: s0.total ? cs(s0.total) : '', isTable: s0.kind === 'table', isBars: s0.kind === 'bars', hasFoot: !!s0.foot, foot: s0.foot || '',
+        wrapS: 'background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.05),0 0 0 1px rgba(0,0,0,0.04);padding:20px 22px 14px;display:flex;flex-direction:column;gap:8px;min-width:0;' + (s0.span === 'full' ? 'grid-column:1 / -1;' : s0.span === 2 ? 'grid-column:span 2;' : '') + 'animation-delay:' + (d0 + si * 60) + 'ms;',
+        head: (s0.head || []).map((t, i) => ({ t, cs: 'font-size:11.5px;font-weight:600;color:#6e6e73;letter-spacing:0.03em;padding:0 8px 8px;white-space:nowrap;border-bottom:1px solid rgba(0,0,0,0.1);text-align:' + al(i) + ';' })),
+        rows: (s0.rows || []).map((row, ri) => ({ rs: 'border-bottom:1px solid rgba(0,0,0,0.06);' + (ri === s0.rows.length - 1 && row[0] === 'All branches' ? 'font-weight:600;background:#fafafb;' : ''), cells: row.map((c, i) => ({ t: Array.isArray(c) ? c[0] : c, cs: 'height:40px;padding:0 8px;white-space:nowrap;text-align:' + al(i) + ';', st: Array.isArray(c) ? chipS(c[1]) : (i === 0 ? 'font-weight:500;' : 'color:#3a3a3c;') })) })),
+        bars: (s0.bars || []).map(b => ({ k: b[0], v: b[1], bar: 'height:100%;border-radius:980px;width:' + (Math.max(4, b[2]) * e).toFixed(1) + '%;background:' + (BARC[b[3]] || accent) + ';' }))
+      };
+    });
+
+    /* ---------- my week (approved roster) and leave ---------- */
+    const mkWeek = WK => WK.map((d, i) => ({
+      dow: d[0], dn: d[1], t1: d[3] ? d[2].split('–')[0] : d[2], t2: d[3] ? d[2].split('–')[1] : ' ', aria: (d[4] ? 'Today, ' : '') + d[0] + ' ' + d[1] + ' Nov: ' + d[2],
+      s: 'display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;min-width:0;' + (d[4] ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : d[3] ? 'background:#f7f7f9;color:#1d1d1f;' : 'background:transparent;color:#86868b;') + 'animation:KPpnIn 420ms cubic-bezier(.22,.8,.24,1) ' + (360 + i * 45) + 'ms backwards;',
+      barS: 'display:block;width:70%;height:4px;border-radius:980px;background:' + (d[3] ? (d[4] ? accent : '#c7d9f5') : 'transparent') + ';transform-origin:left center;transform:scaleX(' + (d[3] ? (0.2 + 0.8 * e).toFixed(3) : 1) + ');'
+    }));
+    const mkLeave = LV => LV.map(l => ({ k: l[0], v: l[1] + ' of ' + l[2] + ' days left', barS: 'height:100%;border-radius:980px;background:' + accent + ';width:' + (l[1] / l[2] * 100 * e).toFixed(1) + '%;' }));
+    const WK9 = (todayFirst) => [['MON', '23', '09:00–18:00', 9, true], ['TUE', '24', '09:00–18:00', 9, false], ['WED', '25', '09:00–18:00', 9, false], ['THU', '26', '09:00–18:00', 9, false], ['FRI', '27', '09:00–18:00', 9, false], ['SAT', '28', 'Off', 0, false], ['SUN', '29', 'Off', 0, false]];
+
+    const toastVals = {
+      hasToast: !!T, toastMsg: T ? T.msg : '', toastCanUndo: !!(T && T.undo), toastUndo: () => { if (T && T.undo) { T.undo(); set({ toast: null }); } },
+      toastWrapS: T ? 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:980px;background:rgba(29,29,31,0.94);color:#ffffff;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,0.22);animation:KPpnToast 320ms cubic-bezier(.22,.8,.24,1);max-width:calc(100vw - 32px);' : 'position:fixed;left:-9999px;'
+    };
+    const shiftBar = (title) => {
+      const pct = Math.round(((14 * 60 + 14) - 9 * 60) / (9 * 60) * 100);
+      return { title, done: 'now ' + NOW, of: '· ' + Math.floor((18 * 60 - (14 * 60 + 14)) / 60) + ' h ' + ((18 * 60 - (14 * 60 + 14)) % 60) + ' min left', aria: 'Shift progress: ' + pct + '% of 09:00 to 18:00', pct: String(pct),
+        s: 'height:100%;border-radius:980px;background:linear-gradient(90deg,#5ac8fa,' + accent + ');width:' + (pct * e).toFixed(1) + '%;',
+        marks: ['09:00', '', '18:00'].map(m => ({ t: m, s: '' })), hasBranches: false, branches: [], hasNote: false, note: '' };
+    };
+    /* Panel officer home (Priya, Cheras). Synthetic snapshot: Monday 23 Nov 2026, 2:14 PM.
+       Panel work only: claims (PC-01, PC-02, PNL-2), follow-up (PNL-4), Panel payments (PNL-3, PNL-7),
+       visit limit warning and Panel price changes (owner decisions 20-21 Nov). No sales, cash or stock. */
+    const rk = mkRing('today', 'Today', [
+      ['claim', 'Create claims', 'AIA · 6 invoices due today', 'Open', 'Panel.dc.html'],
+      ['fu', 'Follow up', 'Medkad · 3 claims no reply 30 days', 'Open', 'Panel.dc.html'],
+      ['match', 'Match payment', 'PMCare statement RM 4,100', 'Open', 'Panel.dc.html']
+    ], 'Your own list for today. In KPOne each one clears once the work is saved on the Panel page; ticks here are for the mock-up.');
+    const NX = [
+      ['lim', 'LM', ['#fff4dc', '#8a5a00'], 'Over visit limit', 'A-017 · Medkad by RM 15.00', 'RM 15.00', 'warn', 'Open', 'Billing.dc.html'],
+      ['prc', 'PC', ['#e8f0fe', '#1a4fa0'], 'Price changes', 'see Panel price changes', '1 waiting', 'mute', 'Open', 'PanelPriceChanges.dc.html']
+    ];
+    const nd = st.nd || {};
+    const left = NX.filter(n => !nd[n[0]]).length;
+    const markDone = (id, label) => {
+      const cur = (this.state || {}).nd || {};
+      if (cur[id]) return;
+      const nx = Object.assign({}, cur, { [id]: true });
+      set({ nd: nx });
+      toast('Done: ' + label, () => { const b = Object.assign({}, (this.state || {}).nd || {}); delete b[id]; set({ nd: b }); });
+    };
+    const next = NX.map((n, i) => { const d = !!nd[n[0]]; return {
+      tag: n[1], title: n[3], sub: n[4], chip: n[5], btn: n[7], href: n[8], isDone: d, notDone: !d, doneAria: 'Mark done: ' + n[3], done: () => markDone(n[0], n[3]),
+      tagS: 'flex:none;width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:' + n[2][0] + ';color:' + n[2][1] + ';',
+      chipS: 'flex:none;display:inline-flex;align-items:center;font-size:11.5px;font-weight:600;border-radius:980px;padding:2px 9px;white-space:nowrap;' + (TONES[n[6]] || TONES.mute),
+      btnS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:96px;min-height:36px;padding:0 14px;border-radius:980px;font-size:13px;font-weight:600;white-space:nowrap;background:rgba(0,0,0,0.07);color:#1d1d1f;',
+      chkS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:0;padding:0;cursor:pointer;' + (d ? 'background:#34c759;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #d2d2d7;'),
+      rowS: 'display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:#f7f7f9;overflow:hidden;' + (d ? 'animation:KPpnFold 520ms cubic-bezier(.22,.8,.24,1) 900ms forwards;' : 'animation:KPpnIn 520ms cubic-bezier(.22,.8,.24,1) ' + (300 + i * 70) + 'ms backwards;')
+    }; });
+    return Object.assign({
+      greet: 'Good afternoon, Priya',
+      dateLine: 'Monday, 23 Nov 2026 · 2:14 PM · Panel officer · Cheras',
+      clk: clkVals,
+      shiftFacts: [['Where', 'Cheras · Panel'], clkFact, ['Invoices to claim', cs('17') + ' · RM ' + cs('2,140')], ['Shift ends', '18:00']].map((x, i) => ({ k: x[0], v: x[1], vS: factS(i, i === 1 && clk === 'in') })),
+      bar: shiftBar('Shift today · 09:00 – 18:00'),
+      heroLinks: [{ t: 'Create claims', href: 'Panel.dc.html', s: mainP }, { t: 'Panel →', href: 'Panel.dc.html', s: linkP }, { t: 'Panel price changes →', href: 'PanelPriceChanges.dc.html', s: linkP }],
+      rk,
+      tilesTitle: 'Panel work at Cheras', tilesNote: 'Panel claims and payments only',
+      tilesGridS: gridS(4),
+      tiles: mkTiles([
+        ['17', 'Invoices to claim', 'RM 2,140', '#007aff', 'Panel.dc.html'],
+        ['5', 'Overdue claims', 'oldest 41 days', '#ff3b30', 'Panel.dc.html', 'warn'],
+        ['2', 'Payments to match', 'RM 6,300', '#34c759', 'Panel.dc.html'],
+        ['1', 'Price change waiting', 'Medkad · consultation', '#af52de', 'PanelPriceChanges.dc.html']
+      ]),
+      nxTitle: 'Panels', nxCount: String(left), nxNote: 'Visit limits and price changes', next,
+      nxEmptyS: left === 0 ? 'margin:0;font-size:13px;color:#6e6e73;text-align:center;padding:18px 0;animation:KPpnIn 500ms ease 1400ms backwards;' : 'display:none;',
+      ovTitle: 'Panel figures', ovScope: 'Cheras · Panel only', ovGridS: 'display:grid;grid-template-columns:minmax(0,1fr);gap:10px;',
+      ov: mkOv([['RM 6,480', 'Panel claims open', '3 over 30 days', 'warn'], ['14', 'Accepted, waiting for payment', 'RM 4,100']]),
+      ovNote: 'Panel figures only (Panel summary permission). No sales, cash or stock.',
+      wkHours: '45 h planned this week', week: mkWeek(WK9()), leave: mkLeave([['Annual leave', 6.5, 14], ['Medical leave', 12, 14]])
+    }, toastVals);
+  }
+}
+</script>
+</body>
+</html>

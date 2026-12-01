@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Patient billing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important;flex:1 1 100% !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid,.kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-head{flex-wrap:wrap}
+}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.kp-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 28px;background:rgba(244,244,246,0.78);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid rgba(0,0,0,0.05)}
+.crumb{font-size:13px;color:#6e6e73}.crumb-b{font-size:13px;font-weight:600}.sep{color:#c7c7cc}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.015em}
+.h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em}
+.muted{font-size:12.5px;color:#6e6e73}
+.lbl{font-size:12px;font-weight:600;color:#86868b;letter-spacing:0.03em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-w{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#ffffff;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,0.06),0 0 0 1px rgba(0,0,0,0.06)}
+.btn-p{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#007aff;color:#ffffff;border-radius:980px;padding:0 20px;min-height:48px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-d{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#d70015;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:focus-visible,.btn-w:focus-visible,.btn-p:focus-visible,.btn-d:focus-visible,.rowbtn:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+.tag-p{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;line-height:1.4}
+.tag-b{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#eef4ff;color:#1a4fa0;border:1px solid #c9dafc;white-space:nowrap;line-height:1.4}
+.tag-ok{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#e9f8ee;color:#1d7a3a;border:1px solid #bfe8cc;white-space:nowrap;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.rowbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:12px;width:100%}
+.prop{border:1px dashed #ddd6fe;background:#fcfbff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.inp{box-sizing:border-box;border:0;background:#f5f5f7;border-radius:14px;min-height:44px;padding:0 14px;font:inherit;color:#1d1d1f;width:100%}
+.inp:focus{outline:2px solid #1d1d1f}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #f2f2f5;font-size:13.5px}
+.kp-toast{position:fixed;left:50%;bottom:28px;z-index:60;display:flex;align-items:center;gap:14px;background:#1d1d1f;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.28);max-width:min(560px,90vw)}
+.kp-toast a{color:#8ec5ff;font-weight:600;white-space:nowrap;text-decoration:underline}
+@keyframes kpfadeA{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes kpfadeB{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+.kp-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:20px}
+.kp-dialog{background:#ffffff;border-radius:14px;padding:22px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,0.3)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation-duration:0.01s !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7; z-index: 40"><dc-import name="Sidebar" page="PatientBilling.dc.html" active="bill" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="CA Supervisor" user-ini="AR" duty="07:55" start-collapsed="{{true}}" hint-size="100px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header data-kp-frame="record" style="flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 28px 12px; background: #f5f5f7; border-bottom: 1px solid rgba(0,0,0,0.06)">
+      <a href="Billing.dc.html" style="align-self: flex-start; display: inline-flex; align-items: center; min-height: 28px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">‹ Billing</a>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+        <div style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Patient billing</div>
+        <span style="font-size: 13px; color: #6e6e73">Front desk · Billing · {{p.name}} · {{p.no}}</span>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+          <button type="button" onClick="{{kpInfoToggle}}" aria-expanded="{{kpInfoOnS}}" style="border: 0; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f; min-height: 34px; padding: 7px 14px; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap">{{kpInfoLabel}}</button>
+          <div style="margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap">
+        <a href="InvoiceView.dc.html" class="btn-w">Invoice view</a>
+        <a href="Billing.dc.html" class="btn-w">Manage payments</a>
+        <button type="button" class="btn-w" onClick="{{printInv}}">Print invoice</button>
+      </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="kp-work kp-3" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <section class="kp-left card" aria-labelledby="h-wait" style="flex: 0 0 290px; min-width: 0; min-height: 0; overflow: auto; padding: 16px 12px; display: flex; flex-direction: column; gap: 4px">
+        <h2 id="h-wait" class="h2" style="margin: 0 8px 8px">Waiting to pay · {{waitN}}</h2>
+        <sc-for list="{{queue}}" as="q" hint-placeholder-count="3">
+          <button type="button" class="rowbtn" aria-pressed="{{q.on}}" onClick="{{q.pick}}" style="{{q.style}}">
+            <span style="flex: none; min-width: 52px; text-align: center; font-weight: 700; background: #f5f5f7; border-radius: 12px; padding: 7px 0">{{q.no}}</span>
+            <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{q.name}}</span><span class="muted">{{q.sub}}</span></span>
+            <span style="font-weight: 600; font-variant-numeric: tabular-nums">{{q.due}}</span>
+          </button>
+        </sc-for>
+        <a href="Billing.dc.html" class="btn" style="margin-top: 8px">Pay later to collect</a>
+      </section>
+
+      <main class="kp-mid" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <sc-if value="{{p.family}}" hint-placeholder-val="{{ true }}">
+          <div class="prop" style="flex-direction: row; align-items: center; flex-wrap: wrap">
+            <span style="flex: 1; min-width: 220px"><span style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap"><b>Family bill available</b><span class="tag-p">Proposal: needs owner approval</span></span><span class="muted">Ahmad Ismail (A-012) and Nur Aisyah (A-013) can pay together. Each keeps a separate invoice; the Panel limit applies to Nur Aisyah only.</span></span>
+            <a href="FamilyBill.dc.html" class="btn" style="background: #ffffff">Family bill</a>
+          </div>
+        </sc-if>
+        <section class="card" aria-labelledby="h-inv" style="padding: 18px 20px; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+            <h1 id="h-inv" class="h1">Invoice</h1><span class="muted">{{p.inv}} · {{p.state}}</span>
+            <div role="tablist" aria-label="Invoice" style="margin-left: auto; display: flex; gap: 2px; background: #f5f5f7; border-radius: 980px; padding: 4px"><sc-for list="{{tabs}}" as="t" hint-placeholder-count="3"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button></sc-for></div>
+          </div>
+          <sc-if value="{{isItems}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; flex-direction: column">
+              <sc-for list="{{items}}" as="i" hint-placeholder-count="4"><div style="display: flex; align-items: center; gap: 12px; min-height: 44px; border-top: 1px solid #f2f2f5"><span style="flex: 1"><b style="font-weight: 500">{{i.name}}</b><span class="muted" style="display: block">{{i.detail}}</span></span><span style="font-variant-numeric: tabular-nums">{{i.amount}}</span></div></sc-for>
+              <div style="display: flex; justify-content: space-between; min-height: 44px; align-items: center; border-top: 1px solid #e4e4ea; font-weight: 700"><span>Total</span><span>{{p.total}}</span></div>
+            </div>
+          </sc-if>
+          <sc-if value="{{isDocs}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column; gap: 6px"><span class="muted">Issued copies: none yet. The first print is labelled ORIGINAL.</span><a href="InvoiceView.dc.html" class="btn" style="align-self: flex-start">Open invoice view</a></div>
+          </sc-if>
+          <sc-if value="{{isLog}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; flex-direction: column"><sc-for list="{{log}}" as="l" hint-placeholder-count="3"><div class="kv"><span>{{l.what}}</span><span class="muted">{{l.at}}</span></div></sc-for></div>
+          </sc-if>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <sc-for list="{{tools}}" as="t" hint-placeholder-count="3"><button type="button" class="btn" aria-expanded="{{t.on}}" onClick="{{t.pick}}">{{t.label}}</button></sc-for>
+          </div>
+          <sc-if value="{{toolOpen}}" hint-placeholder-val="{{ false }}">
+            <div style="background: #f8f8fa; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px">
+              <b style="font-size: 14px">{{toolTitle}}</b>
+              <input class="inp" style="background: #ffffff" value="{{toolValue}}" aria-label="{{toolTitle}}">
+              <span class="muted">{{toolHint}}</span>
+              <div style="display: flex; gap: 8px"><button type="button" class="btn-w" onClick="{{toolSave}}">Save</button><button type="button" class="btn" onClick="{{toolClose}}">Close</button></div>
+            </div>
+          </sc-if>
+        </section>
+      </main>
+
+      <aside class="kp-right" style="flex: 0 0 320px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 8px">
+          <span class="muted">Due now</span>
+          <span style="font-size: 34px; font-weight: 700; letter-spacing: -0.035em">{{p.due}}</span>
+          <div class="kv"><span>Subtotal</span><span>{{p.total}}</span></div>
+          <div class="kv"><span>Panel covers</span><span>{{p.panel}}</span></div>
+          <div class="kv"><span>Paid</span><span>RM 0.00</span></div>
+        </div>
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 8px">
+          <span class="lbl">PAY WITH</span>
+          <div role="radiogroup" aria-label="Payment method" style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{methods}}" as="m" hint-placeholder-count="3"><button type="button" role="radio" aria-checked="{{m.on}}" onClick="{{m.pick}}" style="{{m.style}}">{{m.label}}</button></sc-for></div>
+          <button type="button" class="btn" aria-expanded="{{panelOn}}" onClick="{{togglePanel}}">Panel or pay later</button>
+          <sc-if value="{{panelOpen}}" hint-placeholder-val="{{ false }}">
+            <div style="background: #f8f8fa; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px">
+              <span class="muted">Amount the Panel or pay later will cover</span>
+              <input class="inp" style="background: #ffffff" value="{{p.dueRaw}}" aria-label="Amount the Panel or pay later will cover">
+              <button type="button" class="btn-w" onClick="{{propose}}">Propose for approval</button>
+              <span class="muted">Proposing only sends the request; someone with approval rights approves it.</span>
+            </div>
+          </sc-if>
+        </div>
+        <button type="button" class="btn-p" onClick="{{pay}}" style="margin-top: auto">{{payLabel}}</button>
+
+        <sc-if value="{{kpInfoOn}}" hint-placeholder-val="{{ true }}"><section aria-label="Helpful info" data-kp-frame="info" style="display: flex; flex-direction: column; gap: 10px">
+          <sc-for list="{{kpInfo}}" as="kpi" hint-placeholder-count="3"><div style="background: #ffffff; border-radius: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03); overflow: hidden">
+            <button type="button" onClick="{{kpi.toggle}}" aria-expanded="{{kpi.openS}}" style="all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; cursor: pointer; font-weight: 600; font-size: 13.5px; color: #1d1d1f"><span style="flex: 1">{{kpi.title}}</span><svg aria-hidden="true" viewBox="0 0 24 24" style="{{kpi.chevI}}"><path d="m6 9 6 6 6-6"/></svg></button>
+            <sc-if value="{{kpi.open}}" hint-placeholder-val="{{ true }}"><div style="padding: 0 16px 12px; display: flex; flex-direction: column; gap: 4px">
+              <sc-if value="{{kpi.hasText}}" hint-placeholder-val="{{ true }}"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">{{kpi.text}}</p></sc-if>
+              <sc-for list="{{kpi.items}}" as="kpl" hint-placeholder-count="2"><a href="{{kpl.href}}" style="display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 500; color: {{kpAccent}}; text-decoration: none">{{kpl.k}} ›</a></sc-for>
+              <sc-for list="{{kpi.tips}}" as="kpt" hint-placeholder-count="0"><p style="margin: 0 0 4px; font-size: 12.5px; color: #3a3a3f">• {{kpt}}</p></sc-for>
+            </div></sc-if>
+          </div></sc-for>
+        </section></sc-if>
+      </aside>
+    </div>
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" class="kp-toast" style="{{toastStyle}}"><span>{{toastMsg}}</span><sc-if value="{{nxDispensary}}" hint-placeholder-val="{{ false }}"><a href="Pharmacy.dc.html">Next: Dispensary →</a></sc-if></div>
+  </sc-if>
+  <div aria-hidden="true" style="display: none"><a data-kp-next="Dispensary" href="Pharmacy.dc.html" tabindex="-1">Dispensary</a></div>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}">
+    <div class="kp-scrim">
+      <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" class="kp-dialog">
+        <h2 id="kp-cf-title" class="h2">{{cfTitle}}</h2>
+        <p style="margin: 0; font-size: 14px; color: #3a3a3c">{{cfBody}}</p>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
+          <button type="button" class="btn" onClick="{{cfCancel}}">Go back</button>
+          <button type="button" class="btn-d" style="{{cfOkStyle}}" onClick="{{cfOk}}">{{cfOkLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  kit(nexts) {
+    const self = this;
+    const s = this.state || {};
+    const done = (ev, msg, next) => {
+      let root = document;
+      try { if (ev && ev.currentTarget && ev.currentTarget.getRootNode) root = ev.currentTarget.getRootNode(); } catch (e) { root = document; }
+      const n = ((self.state && self.state.tn) || 0) + 1;
+      self.setState({ toast: msg, toastNext: next || '', tn: n });
+      if (next) {
+        setTimeout(() => {
+          const sel = 'a[data-kp-next="' + next + '"]';
+          const a = (root && root.querySelector && root.querySelector(sel)) || document.querySelector(sel);
+          if (a) a.click();
+        }, 1200);
+      }
+    };
+    const ask = (title, body, ok, fn, neutral) => { self._cfOk = fn; self.setState({ cf: { title, body, ok, neutral: !!neutral, fn } }); };
+    const holes = {
+      toastOn: !!s.toast,
+      toastMsg: 'Done (demo): ' + (s.toast || ''),
+      toastStyle: 'animation:' + (((s.tn || 0) % 2) ? 'kpfadeA' : 'kpfadeB') + ' 4.2s ease forwards;',
+      cfOn: !!s.cf,
+      cfTitle: s.cf ? s.cf.title : '',
+      cfBody: s.cf ? s.cf.body : '',
+      cfOkLabel: s.cf ? s.cf.ok : '',
+      cfOkStyle: (s.cf && s.cf.neutral) ? 'background:#007aff;color:#ffffff;' : '',
+      cfCancel: () => self.setState({ cf: null }),
+      cfOk: (ev) => { const f = (self.state && self.state.cf && self.state.cf.fn) || self._cfOk; self._cfOk = null; self.setState({ cf: null }); if (f) f(ev); }
+    };
+    (nexts || []).forEach(t => { holes['nx' + t] = s.toastNext === t; });
+    const tab = on => 'display:inline-flex;align-items:center;gap:7px;border:0;border-radius:980px;padding:0 14px;min-height:40px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:transparent;color:#3a3a3c;');
+    const pill = on => 'display:inline-flex;align-items:center;gap:6px;border:0;border-radius:980px;padding:0 14px;min-height:44px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const zone = z => ({ green: 'background:#e9f8ee;color:#1d7a3a;', yellow: 'background:#fff4dc;color:#8a5a00;', red: 'background:#f5f5f7;color:#d70015;' }[z] || 'background:#f5f5f7;color:#6e6e73;');
+    const zdot = z => 'background:' + ({ green: '#34c759', yellow: '#ff9f0a', red: '#ff3b30' }[z] || '#c7c7cc') + ';';
+    const zword = z => ({ green: 'Green', yellow: 'Yellow', red: 'Red' }[z] || 'Not triaged');
+    const tone = t => ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', hold: 'background:#f1ecfd;color:#5a32a8;' }[t] || 'background:#f5f5f7;color:#6e6e73;');
+    const av = (ini) => { const P = [['#e8f0fe', '#1a4fa0'], ['#f5f5f7', '#c00013'], ['#fff4e5', '#8a4b00'], ['#e7f6ea', '#1f6b33'], ['#f1ecfd', '#5b3fa6']]; const p = P[(ini.charCodeAt(0) + ini.charCodeAt(1)) % P.length]; return 'flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + p[0] + ';color:' + p[1] + ';'; };
+    const rowSel = on => on ? 'background:rgba(0,122,255,0.08);' : '';
+    return { done, ask, holes, s, tab, pill, zone, zdot, zword, tone, av, rowSel };
+  }
+
+  renderVals() {
+    return Object.assign({}, this.__kpBase(), this.__kpFrame());
+  }
+  __kpFrame() {
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const accent = (this.props && this.props.accent) || '#007AFF';
+    const on = st.kpInfoHide !== true;
+    const sec = st.kpSec || {};
+    const mk = (key, title, def, text, items, tips) => {
+      const o = sec[key] === undefined ? def : sec[key];
+      return { title, open: o, openS: String(o), text, hasText: !!text, items, tips,
+        toggle: () => set({ kpSec: Object.assign({}, sec, { [key]: !o }) }),
+        chevI: 'width:16px;height:16px;flex:none;fill:none;stroke:#6e6e73;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;transition:transform 160ms ease;transform:rotate(' + (o ? '180' : '0') + 'deg);' };
+    };
+    return {
+      kpAccent: accent, kpInfoOn: on, kpInfoOnS: String(on),
+      kpInfoLabel: on ? 'Hide helpful info' : 'Show helpful info',
+      kpInfoToggle: () => set({ kpInfoHide: on }),
+      kpInfo: [
+        mk('about', 'About this page', true, "Settles one patient's invoice at the counter: lines, payments, and a Panel or pay later share.", [], []),
+        mk('rel', 'Related pages', false, '', [{"k":"Billing","href":"Billing.dc.html"},{"k":"Invoice view","href":"InvoiceView.dc.html"},{"k":"Family bill","href":"FamilyBill.dc.html"},{"k":"Registration","href":"Registration.dc.html"},{"k":"Dispensary","href":"Pharmacy.dc.html"}], []),
+        mk('tips', 'Good to know', false, '', [], ["Proposing only sends the request; someone with approval rights approves it.","The first print is labelled ORIGINAL."])
+      ]
+    };
+  }
+  __kpBase() {
+    const K = this.kit(['Dispensary']);
+    const { done, ask, s, tab, pill, zone, zdot, zword, tone, av, rowSel } = K;
+    const accent = this.props.accent ?? '#007aff';
+    const set = o => this.setState(o);
+
+    const B = {
+      'A-012': { no: 'A-012', name: 'Ahmad Ismail', sub: 'Dr. Farah N. · just now', inv: 'INV-KP-CHR-004230', state: 'draft', family: true, items: [['Consultation', 'Dr. Farah N.', 35], ['Paracetamol 500 mg', '24 tablets', 5], ['Cetirizine 10 mg', '5 tablets', 4], ['Diphenhydramine cough syrup', '1 bottle', 4]], panel: 0 },
+      'A-011': { no: 'A-011', name: 'Mohd Faizal bin Hassan', sub: 'Dr. Amir · 10:10', inv: 'INV-KP-CHR-004228', state: 'draft', family: false, items: [['Consultation', 'Dr. Amir', 35], ['Diclofenac 50 mg', '10 tablets', 15], ['Orphenadrine 100 mg', '10 tablets', 15]], panel: 0 },
+      'A-013': { no: 'A-013', name: 'Nur Aisyah binti Razak', sub: 'Dr. Farah N. · Panel · AIA', inv: 'INV-KP-CHR-004231', state: 'draft', family: true, items: [['Consultation (child)', 'Dr. Farah N.', 35], ['Paracetamol 120 mg/5 ml syrup', '1 bottle', 12], ['Erythromycin 200 mg/5 ml syrup', '1 bottle, penicillin allergy', 38], ['Full blood count', 'In-clinic test', 80]], panel: 150 }
+    };
+    const rm = n => 'RM ' + n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const selNo = s.sel || 'A-012';
+    const b = B[selNo];
+    const paid = s.paid || [];
+    const total = b.items.reduce((a, i) => a + i[2], 0);
+    const panel = Math.min(b.panel, total);
+    const due = total - panel;
+    const tb = s.tb || 'items';
+    const tool = s.tool || '';
+    const TOOLS = { adj: ['Add adjustment', 'Discount RM 0.00', 'A discount or surcharge needs a reason. Above the branch limit it needs an override.'], bill: ['Bill to', 'Ahmad Ismail', 'Document addressing only. It does not change who pays.'], note: ['Add note', 'Patient will return for NS1 result if needed.', 'Internal note. Never printed. No diagnoses or IC numbers.'] };
+    const meth = s.m || 'cash';
+    const ML = { cash: 'Cash', card: 'Card', qr: 'DuitNow QR' };
+    const queue = Object.keys(B).filter(k => paid.indexOf(k) < 0);
+    return {
+      ...K.holes, accent,
+      waitN: String(queue.length),
+      queue: queue.map(k => { const x = B[k]; const t = x.items.reduce((a, i) => a + i[2], 0); return { no: x.no, name: x.name, sub: x.sub, due: rm(t - Math.min(x.panel, t)), on: String(k === selNo), pick: () => set({ sel: k, tool: '', panel: false }), style: rowSel(k === selNo) }; }),
+      p: { name: b.name, no: b.no, inv: b.inv, state: paid.indexOf(selNo) >= 0 ? 'paid' : b.state, family: b.family, total: rm(total), panel: rm(panel) + (b.panel ? ' (AIA, limit RM 150.00)' : ''), due: rm(due), dueRaw: due.toFixed(2) },
+      tabs: [['items', 'Items'], ['docs', 'Documents'], ['log', 'Activity']].map(([k, label]) => ({ label, on: String(tb === k), pick: () => set({ tb: k }), style: tab(tb === k) })),
+      isItems: tb === 'items', isDocs: tb === 'docs', isLog: tb === 'log',
+      items: b.items.map(i => ({ name: i[0], detail: i[1], amount: rm(i[2]) })),
+      log: [{ what: 'Invoice built from the dispensary lines', at: '10:33' }, { what: 'Consultation completed by ' + (selNo === 'A-011' ? 'Dr. Amir' : 'Dr. Farah N.'), at: '10:31' }, { what: 'Visit registered', at: '09:40' }],
+      tools: Object.keys(TOOLS).map(k => ({ label: TOOLS[k][0], on: String(tool === k), pick: () => set({ tool: tool === k ? '' : k }) })),
+      toolOpen: !!tool, toolTitle: tool ? TOOLS[tool][0] : '', toolValue: tool ? TOOLS[tool][1] : '', toolHint: tool ? TOOLS[tool][2] : '',
+      toolClose: () => set({ tool: '' }),
+      toolSave: (ev) => { if (!tool) return; const t = TOOLS[tool][0]; set({ tool: '' }); done(ev, t + ' saved on ' + b.inv + '.'); },
+      methods: Object.keys(ML).map(k => ({ label: ML[k], on: String(meth === k), pick: () => set({ m: k }), style: pill(meth === k) + 'justify-content:center;padding:0 8px;' })),
+      panelOn: String(!!s.panel), panelOpen: !!s.panel, togglePanel: () => set({ panel: !s.panel }),
+      propose: (ev) => done(ev, 'Panel or pay-later request of ' + rm(due) + ' sent for approval.'),
+      printInv: (ev) => done(ev, b.inv + ' printed and recorded as ORIGINAL.'),
+      payLabel: 'Take ' + rm(due) + ' ' + ML[meth].toLowerCase().replace('duitnow qr', 'by DuitNow QR'),
+      pay: (ev) => { set({ paid: paid.concat([selNo]) }); done(ev, rm(due) + ' received from ' + b.name + ' by ' + ML[meth] + ' · receipt issued.', 'Dispensary'); }
+    };
+
+  }
+}
+</script>
+</body>
+</html>

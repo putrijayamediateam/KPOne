@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Consultation queue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+[style*="overflow: auto"]:not([style*="padding"]),[style*="overflow:auto"]:not([style*="padding"]),[style*="overflow-y: auto"]:not([style*="padding"]),[style*="overflow-x: auto"]:not([style*="padding"]){padding:4px;margin:-4px}
+.kp-page{container-type:inline-size;container-name:kppage}
+.kp-work>*{min-width:0}
+@container kppage (max-width: 1180px){
+  .kp-work.kp-3{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-3>.kp-left,.kp-work.kp-3>.kp-mid{max-height:none !important;flex:1 1 100% !important}
+  .kp-work.kp-3>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+}
+@container kppage (max-width: 900px){
+  .kp-work.kp-2{flex-wrap:wrap !important;overflow-y:auto !important;align-content:flex-start !important}
+  .kp-work.kp-2>.kp-mid,.kp-work.kp-2>.kp-right{flex:1 1 100% !important;min-height:auto !important;overflow:visible !important}
+  .kp-head{flex-wrap:wrap}
+}
+body{margin:0;background:#f5f5f7}
+a{color:inherit;text-decoration:none}
+.kp-head{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 28px;background:rgba(244,244,246,0.78);backdrop-filter:saturate(160%) blur(14px);-webkit-backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid rgba(0,0,0,0.05)}
+.crumb{font-size:13px;color:#6e6e73}.crumb-b{font-size:13px;font-weight:600}.sep{color:#c7c7cc}
+.card{background:#ffffff;border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)}
+.h1{margin:0;font-size:20px;font-weight:600;letter-spacing:-0.015em}
+.h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-0.01em}
+.muted{font-size:12.5px;color:#6e6e73}
+.lbl{font-size:12px;font-weight:600;color:#86868b;letter-spacing:0.03em}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-w{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#ffffff;color:#1d1d1f;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer;white-space:nowrap;box-sizing:border-box;box-shadow:0 1px 2px rgba(0,0,0,0.06),0 0 0 1px rgba(0,0,0,0.06)}
+.btn-p{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#007aff;color:#ffffff;border-radius:980px;padding:0 20px;min-height:48px;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn-d{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;background:#f5f5f7;color:#d70015;border-radius:980px;padding:0 16px;min-height:44px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;white-space:nowrap;box-sizing:border-box}
+.btn:focus-visible,.btn-w:focus-visible,.btn-p:focus-visible,.btn-d:focus-visible,.rowbtn:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+.tag-p{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#f5f3ff;color:#6d28d9;border:1px solid #ddd6fe;white-space:nowrap;line-height:1.4}
+.tag-b{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#eef4ff;color:#1a4fa0;border:1px solid #c9dafc;white-space:nowrap;line-height:1.4}
+.tag-ok{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:#e9f8ee;color:#1d7a3a;border:1px solid #bfe8cc;white-space:nowrap;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:980px;padding:3px 10px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;display:inline-block}
+.rowbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:12px;min-height:44px;padding:6px 10px;border-radius:12px;width:100%}
+.prop{border:1px dashed #ddd6fe;background:#fcfbff;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.inp{box-sizing:border-box;border:0;background:#f5f5f7;border-radius:14px;min-height:44px;padding:0 14px;font:inherit;color:#1d1d1f;width:100%}
+.inp:focus{outline:2px solid #1d1d1f}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #f2f2f5;font-size:13.5px}
+.kp-toast{position:fixed;left:50%;bottom:28px;z-index:60;display:flex;align-items:center;gap:14px;background:#1d1d1f;color:#ffffff;border-radius:12px;padding:12px 18px;font-size:13.5px;box-shadow:0 18px 40px rgba(0,0,0,0.28);max-width:min(560px,90vw)}
+.kp-toast a{color:#8ec5ff;font-weight:600;white-space:nowrap;text-decoration:underline}
+@keyframes kpfadeA{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+@keyframes kpfadeB{0%{opacity:0;transform:translate(-50%,10px);visibility:visible}8%{opacity:1;transform:translate(-50%,0)}82%{opacity:1}100%{opacity:0;visibility:hidden}}
+.kp-scrim{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;padding:20px}
+.kp-dialog{background:#ffffff;border-radius:14px;padding:22px;width:min(440px,100%);display:flex;flex-direction:column;gap:12px;box-shadow:0 24px 60px rgba(0,0,0,0.3)}
+@media (prefers-reduced-motion: reduce){*{transition:none !important;animation-duration:0.01s !important}}
+</style>
+</helmet>
+<div style="height: 100vh; min-height: 720px; overflow: hidden; background: #f5f5f7; color: #1d1d1f; font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; font-size: 14px; line-height: 1.45; display: flex">
+  <div style="flex: none; position: sticky; top: 0; align-self: flex-start; background: #f5f5f7"><dc-import name="Sidebar" page="QueueBoard.dc.html" active="front" accent="{{accent}}" branch="Cheras" user-name="Aina R." user-role="CA Supervisor" user-ini="AR" duty="07:55" start-collapsed="{{true}}" hint-size="100px,1080px"></dc-import></div>
+  <div class="kp-page" style="flex: 1 1 0; min-width: 0; height: 100vh; min-height: 720px; display: flex; flex-direction: column">
+    <header class="kp-head">
+      <a href="Registration.dc.html" class="crumb">Front desk</a><span aria-hidden="true" class="sep">/</span><span class="crumb-b">Consultation queue</span>
+      <span class="tag-ok">Built</span>
+      <span class="muted">/queue · Director, CA, CA Supervisor · live, every 3 seconds</span>
+      <div style="margin-left: auto; display: flex; gap: 8px">
+        <a href="Registration.dc.html" class="btn-w">Visits today</a>
+        <a href="WaitingRoomTv.dc.html" class="btn-w">Waiting-room TV</a>
+      </div>
+    </header>
+
+    <div class="kp-work kp-2" style="flex: 1; min-height: 0; padding: 16px 20px 20px; display: flex; gap: 16px; align-items: stretch">
+      <main class="kp-mid card" style="flex: 1 1 0; min-width: 0; min-height: 0; overflow: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 6px">
+        <div style="display: flex; align-items: center; gap: 10px; margin: 0 6px 6px; flex-wrap: wrap">
+          <h1 class="h1">{{title}}</h1>
+          <div role="tablist" aria-label="Queue" style="margin-left: auto; display: flex; gap: 2px; background: #f5f5f7; border-radius: 980px; padding: 4px; overflow-x: auto">
+            <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4"><button type="button" role="tab" aria-selected="{{t.on}}" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}} <span style="opacity: 0.7">{{t.n}}</span></button></sc-for>
+          </div>
+        </div>
+        <span class="muted" style="margin: 0 8px 6px">Urgent first, then by arrival. Today before carry-over.</span>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 2px 6px 2px 2px; border-radius: 12px; border-top: 1px solid #f2f2f5">
+            <span class="rowbtn" style="flex: 1; min-width: 0; cursor: default">
+              <span style="flex: none; min-width: 58px; text-align: center; font-weight: 700; background: #f5f5f7; border-radius: 12px; padding: 7px 0">{{r.no}}</span>
+              <span style="{{r.av}}">{{r.ini}}</span>
+              <span style="flex: 1; min-width: 0"><span style="display: block; font-weight: 600">{{r.name}}</span><span class="muted">{{r.sub}}</span></span>
+              <span class="chip" style="{{r.chipStyle}}">{{r.chip}}</span>
+            </span>
+            <sc-if value="{{r.canCall}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn-w" onClick="{{r.call}}">Call in</button></sc-if>
+            <a href="VisitDetails.dc.html" class="btn">Details</a>
+          </div>
+        </sc-for>
+      </main>
+      <aside class="kp-right" style="flex: 0 0 330px; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: 14px">
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 10px">
+          <h2 class="h2">Call next</h2>
+          <span class="muted">Choose a doctor, then press Apply. KPOne names the next patient and you confirm.</span>
+          <div role="group" aria-label="Doctor" style="display: flex; flex-direction: column; gap: 6px"><sc-for list="{{docs}}" as="d" hint-placeholder-count="2"><button type="button" aria-pressed="{{d.on}}" onClick="{{d.pick}}" style="{{d.style}}">{{d.label}}</button></sc-for></div>
+          <button type="button" class="btn" onClick="{{apply}}">Apply</button>
+          <div style="background: #f8f8fa; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px">
+            <span class="muted">Next for {{docName}}</span>
+            <span style="font-size: 26px; font-weight: 700; letter-spacing: -0.03em">{{nextNo}}</span>
+            <span style="font-size: 13px">{{nextNote}}</span>
+          </div>
+          <button type="button" class="btn-p" onClick="{{callNext}}">Call next</button>
+        </div>
+        <div class="card" style="padding: 18px; display: flex; flex-direction: column; gap: 8px">
+          <span class="lbl">ROOMS TODAY</span>
+          <div class="kv"><span>Dr. Farah N.</span><span>Room 2 · serving A-012</span></div>
+          <div class="kv"><span>Dr. Amir</span><span>Room 1 · free</span></div>
+          <span class="muted">From the approved roster. Shown on the waiting-room TV.</span>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <sc-if value="{{toastOn}}" hint-placeholder-val="{{ false }}">
+    <div role="status" aria-live="polite" class="kp-toast" style="{{toastStyle}}"><span>{{toastMsg}}</span></div>
+  </sc-if>
+  <div aria-hidden="true" style="display: none"></div>
+  <sc-if value="{{cfOn}}" hint-placeholder-val="{{ false }}">
+    <div class="kp-scrim">
+      <div role="dialog" aria-modal="true" aria-labelledby="kp-cf-title" class="kp-dialog">
+        <h2 id="kp-cf-title" class="h2">{{cfTitle}}</h2>
+        <p style="margin: 0; font-size: 14px; color: #3a3a3c">{{cfBody}}</p>
+        <div style="display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap">
+          <button type="button" class="btn" onClick="{{cfCancel}}">Go back</button>
+          <button type="button" class="btn-d" style="{{cfOkStyle}}" onClick="{{cfOk}}">{{cfOkLabel}}</button>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007aff","options":["#007aff","#1d1d1f","#007aff"]},"$preview":{"width":1440,"height":1080}}'>
+class Component extends DCLogic {
+
+  kit(nexts) {
+    const self = this;
+    const s = this.state || {};
+    const done = (ev, msg, next) => {
+      let root = document;
+      try { if (ev && ev.currentTarget && ev.currentTarget.getRootNode) root = ev.currentTarget.getRootNode(); } catch (e) { root = document; }
+      const n = ((self.state && self.state.tn) || 0) + 1;
+      self.setState({ toast: msg, toastNext: next || '', tn: n });
+      if (next) {
+        setTimeout(() => {
+          const sel = 'a[data-kp-next="' + next + '"]';
+          const a = (root && root.querySelector && root.querySelector(sel)) || document.querySelector(sel);
+          if (a) a.click();
+        }, 1200);
+      }
+    };
+    const ask = (title, body, ok, fn, neutral) => { self._cfOk = fn; self.setState({ cf: { title, body, ok, neutral: !!neutral, fn } }); };
+    const holes = {
+      toastOn: !!s.toast,
+      toastMsg: 'Done (demo): ' + (s.toast || ''),
+      toastStyle: 'animation:' + (((s.tn || 0) % 2) ? 'kpfadeA' : 'kpfadeB') + ' 4.2s ease forwards;',
+      cfOn: !!s.cf,
+      cfTitle: s.cf ? s.cf.title : '',
+      cfBody: s.cf ? s.cf.body : '',
+      cfOkLabel: s.cf ? s.cf.ok : '',
+      cfOkStyle: (s.cf && s.cf.neutral) ? 'background:#007aff;color:#ffffff;' : '',
+      cfCancel: () => self.setState({ cf: null }),
+      cfOk: (ev) => { const f = (self.state && self.state.cf && self.state.cf.fn) || self._cfOk; self._cfOk = null; self.setState({ cf: null }); if (f) f(ev); }
+    };
+    (nexts || []).forEach(t => { holes['nx' + t] = s.toastNext === t; });
+    const tab = on => 'display:inline-flex;align-items:center;gap:7px;border:0;border-radius:980px;padding:0 14px;min-height:40px;font:inherit;font-size:13px;white-space:nowrap;cursor:pointer;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03);' : 'background:transparent;color:#3a3a3c;');
+    const pill = on => 'display:inline-flex;align-items:center;gap:6px;border:0;border-radius:980px;padding:0 14px;min-height:44px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap;' + (on ? 'background:#ffffff;color:#1d1d1f;font-weight:600;box-shadow:inset 0 0 0 1.5px #1d1d1f;' : 'background:#f5f5f7;color:#3a3a3c;');
+    const zone = z => ({ green: 'background:#e9f8ee;color:#1d7a3a;', yellow: 'background:#fff4dc;color:#8a5a00;', red: 'background:#f5f5f7;color:#d70015;' }[z] || 'background:#f5f5f7;color:#6e6e73;');
+    const zdot = z => 'background:' + ({ green: '#34c759', yellow: '#ff9f0a', red: '#ff3b30' }[z] || '#c7c7cc') + ';';
+    const zword = z => ({ green: 'Green', yellow: 'Yellow', red: 'Red' }[z] || 'Not triaged');
+    const tone = t => ({ ok: 'background:#e9f8ee;color:#1d7a3a;', warn: 'background:#fff4dc;color:#8a5a00;', bad: 'background:#f5f5f7;color:#d70015;', info: 'background:#e8f0fe;color:#1a4fa0;', hold: 'background:#f1ecfd;color:#5a32a8;' }[t] || 'background:#f5f5f7;color:#6e6e73;');
+    const av = (ini) => { const P = [['#e8f0fe', '#1a4fa0'], ['#f5f5f7', '#c00013'], ['#fff4e5', '#8a4b00'], ['#e7f6ea', '#1f6b33'], ['#f1ecfd', '#5b3fa6']]; const p = P[(ini.charCodeAt(0) + ini.charCodeAt(1)) % P.length]; return 'flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;background:' + p[0] + ';color:' + p[1] + ';'; };
+    const rowSel = on => on ? 'background:#f5f5f7;box-shadow:inset 3px 0 0 #007aff,inset 0 0 0 1px rgba(0,0,0,0.12);' : '';
+    return { done, ask, holes, s, tab, pill, zone, zdot, zword, tone, av, rowSel };
+  }
+
+  renderVals() {
+    const K = this.kit([]);
+    const { done, ask, s, tab, pill, zone, zdot, zword, tone, av, rowSel } = K;
+    const accent = this.props.accent ?? '#007aff';
+    const set = o => this.setState(o);
+
+    const Q = {
+      waiting: [
+        { no: 'A-013', name: 'Nur Aisyah binti Razak', ini: 'NA', sub: 'Dr. Farah N. · Panel · AIA · waiting 26 min', chip: 'Urgent', t: 'bad', d: 'farah' },
+        { no: 'A-016', name: 'Siti Hajar binti Osman', ini: 'SH', sub: 'Dr. Farah N. · Self-pay · waiting 31 min', chip: 'Waiting 31 min', t: 'warn', d: 'farah' },
+        { no: 'A-014', name: 'Tan Mei Ling', ini: 'TM', sub: 'Dr. Farah N. · Panel · PMCare · waiting 18 min', chip: 'Waiting 18 min', t: 'mute', d: 'farah' }
+      ],
+      serving: [{ no: 'A-012', name: 'Ahmad Ismail', ini: 'AI', sub: 'Dr. Farah N. · Room 2 · since 10:02', chip: 'Serving', t: 'info', d: 'farah' }],
+      hold: [{ no: 'A-015', name: 'Rajesh a/l Kumar', ini: 'RK', sub: 'Dr. Farah N. · treatment step: nebuliser, started 10:18', chip: 'On hold 14 min', t: 'hold', d: 'farah' }],
+      done: [
+        { no: 'A-011', name: 'Mohd Faizal bin Hassan', ini: 'MF', sub: 'Dr. Amir · consultation completed 10:10 · at billing', chip: 'Completed', t: 'ok', d: 'amir' },
+        { no: 'A-010', name: 'Kavitha d/o Raman', ini: 'KR', sub: 'Dr. Amir · consultation completed 09:58 · at dispensary', chip: 'Completed', t: 'ok', d: 'amir' }
+      ]
+    };
+    const T = [['waiting', 'Waiting'], ['serving', 'Serving now'], ['hold', 'On hold'], ['done', 'Completed']];
+    const cur = s.tab || 'waiting';
+    const called = s.called || [];
+    const dsel = s.doc || '';
+    const applied = s.applied || '';
+    const nextFor = applied === 'farah' ? Q.waiting.find(x => called.indexOf(x.no) < 0) : null;
+    return {
+      ...K.holes, accent,
+      title: { waiting: 'Waiting', serving: 'Serving now', hold: 'On hold', done: 'Completed today' }[cur],
+      tabs: T.map(([k, label]) => ({ label, n: String(Q[k].length), on: String(cur === k), pick: () => set({ tab: k }), style: tab(cur === k) })),
+      rows: Q[cur].map(r => ({ no: r.no, name: r.name, ini: r.ini, av: av(r.ini), sub: called.indexOf(r.no) >= 0 ? 'Called just now · Room 2' : r.sub, chip: called.indexOf(r.no) >= 0 ? 'Called' : r.chip, chipStyle: tone(called.indexOf(r.no) >= 0 ? 'info' : r.t), canCall: cur === 'waiting', call: (ev) => { set({ called: called.concat([r.no]) }); done(ev, r.no + ' ' + r.name + ' called in to Room 2 · on the TV now.'); } })),
+      docs: [['farah', 'Dr. Farah N. · Room 2'], ['amir', 'Dr. Amir · Room 1']].map(([k, label]) => ({ label, on: String(dsel === k), pick: () => set({ doc: k }), style: pill(dsel === k) + 'justify-content:flex-start;' })),
+      apply: () => set({ applied: dsel || 'none' }),
+      docName: applied === 'farah' ? 'Dr. Farah N.' : applied === 'amir' ? 'Dr. Amir' : 'no doctor yet',
+      nextNo: nextFor ? nextFor.no : '—',
+      nextNote: applied === '' || applied === 'none' ? 'Choose a doctor and press Apply.' : (applied === 'amir' ? 'Nobody waiting for Dr. Amir.' : (nextFor ? nextFor.name + (nextFor.chip === 'Urgent' ? ' · Urgent' : '') : 'Nobody left to call.')),
+      callNext: (ev) => {
+        if (!nextFor) { ask('No patient to call', applied === 'amir' ? 'Nobody is waiting for Dr. Amir.' : 'Choose a doctor and press Apply first.', 'OK', () => {}, true); return; }
+        ask('Call ' + nextFor.no + ' ' + nextFor.name + '?', 'They are called to Room 2 for Dr. Farah N. and shown on the waiting-room TV.', 'Call ' + nextFor.no, (e2) => { set({ called: called.concat([nextFor.no]) }); done(e2, nextFor.no + ' called to Room 2.'); }, true);
+      }
+    };
+
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Branch manager home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+.kpbm-card{transition:transform .18s ease, box-shadow .18s ease}
+.kpbm-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,0.08),0 1px 2px rgba(0,0,0,0.04)}
+.kpbm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+.kpbm-s2{grid-column:span 2}
+.kpbm-full{grid-column:1 / -1}
+.kpbm-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.kpbm-ov{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+@media (max-width: 900px){.kpbm-grid{grid-template-columns:minmax(0,1fr)}.kpbm-s2{grid-column:auto}}
+@keyframes kpbmIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes kpbmPop{0%{transform:scale(0.4);opacity:0}60%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes kpbmDraw{from{stroke-dashoffset:24}to{stroke-dashoffset:0}}
+@keyframes kpbmPulseO{0%{box-shadow:0 0 0 0 rgba(255,159,10,0.45)}70%{box-shadow:0 0 0 8px rgba(255,159,10,0)}100%{box-shadow:0 0 0 0 rgba(255,159,10,0)}}
+@keyframes kpbmPulseG{0%{box-shadow:0 0 0 0 rgba(52,199,89,0.4)}70%{box-shadow:0 0 0 8px rgba(52,199,89,0)}100%{box-shadow:0 0 0 0 rgba(52,199,89,0)}}
+@keyframes kpbmToast{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.kpbm-in{animation:kpbmIn 560ms cubic-bezier(.22,.8,.24,1) backwards}
+.kpbm-row{transition:transform 200ms ease,box-shadow 200ms ease,background-color 200ms ease}
+.kpbm-row:hover{transform:translateY(-1px);background:#ffffff !important;box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kpbm-tile{transition:transform 200ms ease,box-shadow 200ms ease}
+.kpbm-tile:hover{transform:translateY(-1px);box-shadow:0 1px 2px rgba(0,0,0,0.04),0 8px 22px rgba(0,0,0,0.07)}
+.kpbm-tick{display:inline-flex;align-items:center;justify-content:center;animation:kpbmPop 420ms cubic-bezier(.22,.8,.24,1) backwards}
+.kpbm-tick path{stroke-dasharray:24;animation:kpbmDraw 360ms ease-out 180ms backwards}
+.kpbm-pill{transition:background-color 260ms ease,color 260ms ease,box-shadow 260ms ease,transform 160ms ease}
+.kpbm-pill:active{transform:scale(0.97)}
+.kpbm-chk{transition:background-color 220ms ease,box-shadow 220ms ease,transform 160ms ease}
+.kpbm-chk:hover{transform:scale(1.06)}
+#kpbm-root button:focus-visible,#kpbm-root a:focus-visible{outline:2px solid #007aff;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.kpbm-in,.kpbm-tick,.kpbm-tick path,[style*="animation:"]{animation:none !important}.kpbm-card,.kpbm-card:hover,.kpbm-row,.kpbm-row:hover,.kpbm-tile,.kpbm-tile:hover,.kpbm-pill,.kpbm-chk,.kpbm-chk:hover,[style*="transition"]{transition:none !important;transform:none !important}}
+</style>
+</helmet>
+<div id="kpbm-root" style="font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, 'Segoe UI', sans-serif; color: #1d1d1f; font-size: 14px; line-height: 1.45; min-width: 0">
+<div class="kpbm-grid">
+
+  <section class="kpbm-card kpbm-in kpbm-s2" aria-labelledby="kpbm-h" style="position: relative; overflow: hidden; border-radius: 14px; padding: 24px 26px 22px; background: linear-gradient(135deg, #ffffff 0%, #ffffff 45%, #eef5ff 100%); box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 14px; min-width: 0">
+    <div aria-hidden="true" style="position: absolute; right: -70px; top: -90px; width: 260px; height: 260px; border-radius: 50%; background: radial-gradient(circle, rgba(0,122,255,0.10), rgba(0,122,255,0) 70%)"></div>
+    <div style="position: relative; display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+      <div style="flex: 1 1 260px; min-width: 0">
+        <h1 id="kpbm-h" style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.025em">{{greet}}</h1>
+        <p style="margin: 4px 0 0; font-size: 13px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: kpbmPulseG 2.4s ease-out infinite"></span>{{dateLine}}</p>
+      </div>
+      <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px">
+        <button type="button" class="kpbm-pill" aria-describedby="kpbm-clk-note" onClick="{{clk.press}}" aria-disabled="{{clk.disabled}}" style="{{clk.s}}"><span aria-hidden="true" style="{{clk.dotS}}"></span>{{clk.label}}</button>
+        <span id="kpbm-clk-note" style="font-size: 11.5px; color: #6e6e73">{{clk.note}}</span>
+        <sc-if value="{{clk.canReset}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{clk.reset}}" style="border: 0; cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: #f5f5f7; color: #3a3a3c">Mock-up: start the day again</button></sc-if>
+      </div>
+    </div>
+    <sc-if value="{{clk.confirming}}" hint-placeholder-val="{{ false }}">
+      <div role="alertdialog" aria-labelledby="kpbm-cf" style="position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 14px; background: #fff8e6; box-shadow: inset 0 0 0 1px rgba(138,90,0,0.18); animation: kpbmIn 300ms cubic-bezier(.22,.8,.24,1)">
+        <span id="kpbm-cf" style="flex: 1 1 220px; font-size: 13px; color: #5c3d00">{{clk.cfText}}</span>
+        <button type="button" onClick="{{clk.cancel}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 14px; border-radius: 980px; background: rgba(0,0,0,0.07); color: #1d1d1f">Cancel</button>
+        <button type="button" onClick="{{clk.confirm}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 34px; padding: 0 16px; border-radius: 980px; background: #1d1d1f; color: #ffffff">Clock out</button>
+      </div>
+    </sc-if>
+    <div style="position: relative; display: flex; gap: 26px; flex-wrap: wrap">
+      <sc-for list="{{shiftFacts}}" as="f" hint-placeholder-count="4"><div style="min-width: 0"><div style="font-size: 12px; color: #6e6e73">{{f.k}}</div><div style="{{f.vS}}">{{f.v}}</div></div></sc-for>
+    </div>
+    <div style="position: relative; display: flex; flex-direction: column; gap: 6px">
+      <div role="progressbar" aria-label="{{shiftBarLabel}}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{shiftPct}}" style="height: 8px; border-radius: 980px; background: rgba(0,0,0,0.06); overflow: hidden"><div style="{{shiftBarS}}"></div></div>
+      <div style="display: flex; justify-content: space-between; font-size: 11.5px; color: #6e6e73; font-variant-numeric: tabular-nums"><span>{{shiftFrom}}</span><span>{{shiftMid}}</span><span>{{shiftTo}}</span></div>
+    </div>
+    <div style="position: relative; display: flex; gap: 8px; flex-wrap: wrap">
+      <sc-for list="{{quick}}" as="q" hint-placeholder-count="3"><a href="{{q.href}}" style="display: inline-flex; align-items: center; min-height: 36px; padding: 0 14px; border-radius: 980px; background: #ffffff; font-size: 13px; font-weight: 600; box-shadow: 0 0 0 1px rgba(0,0,0,0.08)">{{q.label}} →</a></sc-for>
+    </div>
+  </section>
+
+  <section class="kpbm-card kpbm-in" aria-labelledby="kpbm-rt" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 80ms">
+    <div style="display: flex; align-items: center; gap: 14px">
+      <svg role="img" aria-label="{{rtRingLabel}}" viewBox="0 0 84 84" style="flex: none; width: 84px; height: 84px">
+        <defs><linearGradient id="kpbm-rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0062cc"/></linearGradient></defs>
+        <circle cx="42" cy="42" r="34" fill="none" stroke="#f0f0f3" stroke-width="9"/>
+        <circle cx="42" cy="42" r="34" fill="none" stroke="{{rtStroke}}" stroke-width="9" stroke-linecap="round" stroke-dasharray="{{rtDash}}" transform="rotate(-90 42 42)" style="transition: stroke-dasharray 600ms cubic-bezier(.22,.8,.24,1), stroke 300ms ease"/>
+        <text x="42" y="47" text-anchor="middle" font-size="16" font-weight="700" fill="#1d1d1f" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif">{{rtCount}}</text>
+      </svg>
+      <div style="min-width: 0">
+        <h2 id="kpbm-rt" style="margin: 0; font-size: 16px; font-weight: 600">{{rtTitle}}</h2>
+        <p role="status" aria-live="polite" style="margin: 2px 0 0; font-size: 12.5px; color: #6e6e73">{{rtSub}}</p>
+      </div>
+    </div>
+    <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+      <sc-for list="{{ring}}" as="r" hint-placeholder-count="3">
+        <li style="display: flex; align-items: center; gap: 10px; min-height: 52px; border-top: 1px solid #f2f2f5">
+          <button type="button" class="kpbm-chk" role="checkbox" aria-checked="{{r.checked}}" aria-label="{{r.aria}}" onClick="{{r.tog}}" style="{{r.boxS}}"><sc-if value="{{r.done}}" hint-placeholder-val="{{ false }}"><span class="kpbm-tick"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></sc-if></button>
+          <span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="{{r.kS}}">{{r.k}}</span><span style="{{r.vS}}">{{r.v}}</span></span>
+          <a href="{{r.href}}" style="{{r.btnS}}">{{r.btn}}</a>
+        </li>
+      </sc-for>
+    </ul>
+    <span style="font-size: 11.5px; color: #86868b">{{rtNote}} The button opens the right desk; the tick here is for the mock-up.</span>
+  </section>
+
+  <section class="kpbm-card kpbm-in kpbm-full" aria-labelledby="kpbm-now" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 160ms">
+    <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+      <h2 id="kpbm-now" style="margin: 0; font-size: 16px; font-weight: 600">{{liveTitle}}</h2>
+      <span style="font-size: 12.5px; color: #6e6e73"><span aria-hidden="true" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #34c759; margin-right: 6px; vertical-align: 1px; animation: kpbmPulseG 2.4s ease-out infinite"></span>{{liveNote}}</span>
+      <a href="{{liveHref}}" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">{{liveLinkLabel}} →</a>
+    </div>
+    <div class="kpbm-tiles">
+      <sc-for list="{{tiles}}" as="t" hint-placeholder-count="4">
+        <a href="{{t.href}}" class="kpbm-tile" aria-label="{{t.aria}}" style="{{t.s}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="{{t.dotS}}"></span><span style="font-size: 12.5px; font-weight: 500; color: #3a3a3c">{{t.k}}</span></span>
+          <span style="font-size: 34px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap">{{t.v}}</span>
+          <span style="{{t.subS}}">{{t.sub}}</span>
+        </a>
+      </sc-for>
+    </div>
+  </section>
+
+  <div class="kpbm-s2" style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+    <sc-for list="{{lists}}" as="l" hint-placeholder-count="1">
+      <section class="kpbm-card kpbm-in" aria-label="{{l.title}}" style="background: #ffffff; border-radius: 14px; padding: 22px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 240ms">
+        <div style="display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap">
+          <h2 style="margin: 0; font-size: 16px; font-weight: 600">{{l.title}}</h2>
+          <span style="display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 980px; background: rgba(0,122,255,0.08); color: #0062cc; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums">{{l.n}}</span>
+          <span style="font-size: 12.5px; color: #6e6e73">{{l.note}}</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <sc-for list="{{l.items}}" as="i" hint-placeholder-count="3">
+            <div class="kpbm-row" style="{{i.rowS}}">
+              <span aria-hidden="true" style="{{i.dotS}}"></span>
+              <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px"><span style="font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{i.k}}</span><span style="font-size: 12.5px; color: #6e6e73; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{i.v}}</span></span>
+              <sc-if value="{{i.hasBtn}}" hint-placeholder-val="{{ true }}"><a href="{{i.href}}" style="{{i.btnS}}">{{i.btn}}</a></sc-if>
+              <sc-if value="{{i.locked}}" hint-placeholder-val="{{ false }}"><span style="flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; border-radius: 980px; padding: 3px 10px; background: #f5f5f7; color: #6e6e73"><svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3.5" y="7" width="9" height="6.5" rx="1.5" fill="none" stroke="#86868b" stroke-width="1.6"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="#86868b" stroke-width="1.6"/></svg>Not on your role</span></sc-if>
+            </div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-for>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 16px; min-width: 0">
+    <section class="kpbm-card kpbm-in" aria-labelledby="kpbm-ov" style="background: #ffffff; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 300ms">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kpbm-ov" style="margin: 0; font-size: 16px; font-weight: 600">{{ovTitle}}</h2><sc-if value="{{hasOv}}" hint-placeholder-val="{{ true }}"><sc-if value="{{hasOvLink}}" hint-placeholder-val="{{ true }}"><a href="{{ovHref}}" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">{{ovLinkLabel}} →</a></sc-if></sc-if></div>
+      <span style="font-size: 12.5px; color: #6e6e73">{{ovScope}}</span>
+      <sc-if value="{{hasOv}}" hint-placeholder-val="{{ true }}"><div class="kpbm-ov">
+        <sc-for list="{{ov}}" as="o" hint-placeholder-count="3"><div style="{{o.s}}"><span style="font-size: 12px; font-weight: 500; color: #6e6e73">{{o.l}}</span><span style="font-size: 20px; font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums">{{o.v}}</span><span style="{{o.subS}}">{{o.sub}}</span></div></sc-for>
+      </div></sc-if>
+      <p style="margin: 0; font-size: 12px; color: #6e6e73">{{ovNote}}</p>
+    </section>
+
+    <section class="kpbm-card kpbm-in" aria-labelledby="kpbm-wk" style="background: #ffffff; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 1px 2px rgba(0,0,0,0.05), 0 0 0 1px rgba(0,0,0,0.04); min-width: 0; animation-delay: 360ms">
+      <div style="display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap"><h2 id="kpbm-wk" style="margin: 0; font-size: 16px; font-weight: 600">My week</h2><span style="font-size: 12.5px; color: #6e6e73">{{wkHours}}</span><a href="HR.dc.html" style="margin-left: auto; font-size: 12.5px; font-weight: 600; color: #3a3a3c; display: inline-flex; align-items: center; min-height: 32px">Roster →</a></div>
+      <div role="list" aria-label="Approved shifts this week" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px">
+        <sc-for list="{{week}}" as="d" hint-placeholder-count="7">
+          <div role="listitem" aria-label="{{d.aria}}" title="{{d.aria}}" style="{{d.s}}">
+            <span style="font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em; opacity: 0.8">{{d.dow}}</span>
+            <span style="font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums">{{d.dn}}</span>
+            <span aria-hidden="true" style="{{d.barS}}"></span>
+            <span style="display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0.85"><span>{{d.t1}}</span><span>{{d.t2}}</span></span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+
+</div>
+<div role="status" aria-live="polite" style="{{toastWrapS}}">
+  <sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><span class="kpbm-tick" style="width: 20px; height: 20px; border-radius: 50%; background: #34c759"><svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>{{toastMsg}}</span><sc-if value="{{toastCanUndo}}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{toastUndo}}" style="border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; min-height: 32px; padding: 0 12px; border-radius: 980px; background: rgba(255,255,255,0.16); color: #ffffff">Undo</button></sc-if></sc-if>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#007AFF","options":["#007AFF","#1d1d1f","#34c759"]},"replay":{"editor":null,"default":""},"$preview":{"width":1180,"height":1300}}'>
+class Component extends DCLogic {
+  renderVals() {
+    /* Branch manager home. Synthetic snapshot: Monday 23 Nov 2026, 10:42. Content = this role's home profile in build_home.py,
+       restyled like HomeCA. Uses only delivered or owner-approved KPOne features: attendance button (HR-3a, server
+       time), approved roster (HR-1) and the role's existing desks. No new data types. */
+    const CFG = {"file": "HomeBM", "pfx": "kpbm", "title": "Branch manager home", "name": "Haslina", "role": "Branch manager", "where": "Cheras · branch manager", "branch": "Cheras", "shift": ["09:00", "18:00"], "inAt": "08:52", "whereFact": "Cheras · branch office", "quick": [["Billing", "Billing.dc.html"], ["Reports", "Reports.dc.html"], ["My attendance", "HR.dc.html"]], "ring": {"title": "Needs your decision", "verb": "decided", "doneWord": "Decided", "note": "Voids and refunds over RM 300 go to Finance first. You never decide your own.", "items": [["void", "Void invoice", "INV-KP-CHR-004188 · wrong patient", "Review", "Billing.dc.html"], ["rf", "Refund", "RM 120.00 · patient reaction", "Review", "Billing.dc.html"]]}, "liveTitle": "Cheras this month", "liveNote": "Day 23 of 30 · from the boards and your branch reports", "liveLink": ["Reports", "Reports.dc.html"], "tiles": [["Patients this month", "1,104", "48 today", "#007aff", false, "Reports.dc.html", ""], ["Panel still to claim", "RM 2,140", "17 invoices", "#af52de", false, "Reports.dc.html", ""], ["Voids or refunds to decide", "2", "over RM 300 go to Finance first", "#ff9f0a", true, "Billing.dc.html", "warn"]], "lists": [["Reports", "Your branch only", [["Daily summary", "your branch, by day", "Open", "Reports.dc.html", "#007aff"], ["Cash closing", "yesterday approved", "Open", "Billing.dc.html", "#34c759"], ["Stock value", "Director only", "", "", "#c7c7cc"]]]], "ovNone": "No branch money overview for the Branch Manager (owner, 23 Nov). Your own branch reports stay under Reports.", "week": [["MON", "23", "09:00–18:00", 9, true], ["TUE", "24", "09:00–18:00", 9, false], ["WED", "25", "09:00–18:00", 9, false], ["THU", "26", "09:00–18:00", 9, false], ["FRI", "27", "09:00–18:00", 9, false], ["SAT", "28", "Rest day", 0, false], ["SUN", "29", "Off", 0, false]]};
+    const accent = this.props.accent ?? '#007AFF';
+    const st = this.state || {};
+    const set = o => this.setState(Object.assign({}, this.state || {}, o));
+    const NOW = '10:42';
+    const P = 'kpbm';
+
+    /* ---------- one tween for count-ups and growing bars ---------- */
+    const WIN = typeof window !== 'undefined' ? window : null;
+    let reduce = false; try { reduce = !!(WIN && WIN.matchMedia && WIN.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { reduce = false; }
+    const rafFn = WIN && typeof WIN.requestAnimationFrame === 'function' ? WIN.requestAnimationFrame.bind(WIN) : null;
+    const replay = String(this.props.replay ?? '');
+    const canAnim = !!rafFn && !reduce && replay !== 'off';
+    const now = () => (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const DUR = 1000;
+    if (this._rp !== replay) { this._rp = replay; this._t0 = now(); }
+    const prog = canAnim ? Math.min(1, Math.max(0, (now() - this._t0 - 150) / DUR)) : 1;
+    if (prog < 1 && canAnim && !this._raf) {
+      this._raf = true;
+      rafFn(() => { this._raf = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); });
+      if (!this._safe) { this._safe = true; setTimeout(() => { this._safe = false; set({ tw: ((this.state || {}).tw || 0) + 1 }); }, DUR + 300); }
+    }
+    const e = 1 - Math.pow(1 - prog, 3);
+    /* count up the first number in a value such as "RM 2,140", "19 min" or "1,104"; words stay as they are */
+    const cu = s => String(s).replace(/\d[\d,]*(\.\d+)?/, m => {
+      const dec = (m.split('.')[1] || '').length;
+      const n = parseFloat(m.replace(/,/g, '')) * e;
+      return n.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+    });
+
+    /* ---------- toast ---------- */
+    const toast = (msg, undo) => {
+      const seq = ((this.state || {}).toastSeq || 0) + 1;
+      set({ toast: { msg, undo: undo || null }, toastSeq: seq });
+      setTimeout(() => { if (((this.state || {}).toastSeq || 0) === seq) set({ toast: null }); }, 4200);
+    };
+    const T = st.toast || null;
+
+    /* ---------- greeting, shift and clock (HR-3a: one button, server time only) ---------- */
+    const mins = t => parseInt(t, 10) * 60 + parseInt(t.slice(3), 10);
+    const [S0, S1] = CFG.shift;
+    const clk = st.clk || 'in';
+    const inAt = st.inAt || CFG.inAt;
+    const outAt = st.outAt || '';
+    const confirming = !!st.cfOut && clk === 'in';
+    const pillBase = 'display:inline-flex;align-items:center;gap:8px;border:0;cursor:pointer;font:inherit;font-size:14px;font-weight:600;min-height:44px;padding:0 20px;border-radius:980px;';
+    const CLK = {
+      out: { label: 'Clock in', s: pillBase + 'background:' + accent + ';color:#ffffff;box-shadow:0 6px 16px rgba(0,122,255,0.28);', dot: '#ffffff', note: 'Records the server time for ' + CFG.branch, pulse: false },
+      in: { label: 'Clock out', s: pillBase + 'background:#e9f8ee;color:#1d7a3a;box-shadow:inset 0 0 0 1px rgba(29,122,58,0.18);', dot: '#34c759', note: 'Clocked in at ' + inAt + ' · server time', pulse: true },
+      done: { label: 'Done for today', s: pillBase + 'cursor:default;background:#f5f5f7;color:#6e6e73;', dot: '#86868b', note: 'In ' + inAt + ' · out ' + outAt, pulse: false }
+    }[clk];
+    const press = () => {
+      if (clk === 'out') { set({ clk: 'in', inAt: NOW, cfOut: false }); toast('Clocked in at ' + NOW + ' (server time).'); }
+      else if (clk === 'in') { set({ cfOut: true }); }
+    };
+    const hm = m => Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+    const onTime = inAt <= S0;
+    const shiftPct = Math.max(0, Math.min(100, Math.round((mins(NOW) - mins(S0)) * 100 / (mins(S1) - mins(S0)))));
+    const facts = [
+      ['Shift today', S0 + ' – ' + S1],
+      ['Where', CFG.whereFact],
+      clk === 'out' ? ['Attendance', 'Not clocked in'] : clk === 'done' ? ['Attendance', 'In ' + inAt + ' · out ' + outAt] : ['Clocked in', inAt + (onTime ? ' · on time' : '')],
+      clk === 'in' ? ['So far today', hm(Math.max(0, mins(NOW) - mins(inAt)))] : ['Shift ends', S1]
+    ];
+
+    /* ---------- ring: the role's own work list, ticked off ---------- */
+    const RG = CFG.ring;
+    const rd = st.rd || {};
+    const nDone = RG.items.filter(r => rd[r[0]]).length;
+    const nAll = RG.items.length;
+    const C = 2 * Math.PI * 34;
+    const tickRing = (id, label) => {
+      const cur = (this.state || {}).rd || {};
+      const was = cur[id];
+      const nx = Object.assign({}, cur, { [id]: was ? '' : NOW });
+      set({ rd: nx });
+      if (!was) toast(RG.doneWord + ': ' + label + ' · ' + NOW, () => set({ rd: Object.assign({}, nx, { [id]: '' }) }));
+    };
+    const ring = RG.items.map(r => {
+      const d = !!rd[r[0]];
+      return {
+        k: r[1], v: d ? RG.verb + ' ' + rd[r[0]] + ' · ' + r[2] : r[2], btn: r[3], href: r[4], done: d, checked: String(d),
+        aria: r[1] + ', ' + r[2] + (d ? ', ' + RG.verb + ' at ' + rd[r[0]] : ', not ' + RG.verb + ' yet'),
+        tog: () => tickRing(r[0], r[1]),
+        kS: 'font-size:13.5px;' + (d ? 'color:#86868b;text-decoration:line-through;text-decoration-color:rgba(0,0,0,0.25);' : 'color:#1d1d1f;font-weight:500;'),
+        vS: 'font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;' + (d ? 'color:#1d7a3a;' : 'color:#6e6e73;'),
+        boxS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;padding:0;border:0;cursor:pointer;' + (d ? 'background:#34c759;' : 'background:#ffffff;box-shadow:inset 0 0 0 1.5px #c7c7cc;'),
+        btnS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:80px;min-height:34px;padding:0 12px;border-radius:980px;font-size:12.5px;font-weight:600;white-space:nowrap;' + (d ? 'background:rgba(0,0,0,0.07);color:#1d1d1f;' : 'background:' + accent + ';color:#ffffff;')
+      };
+    });
+
+    /* ---------- live tiles ---------- */
+    const PULSE = { '#ff9f0a': P + 'PulseO', '#34c759': P + 'PulseG' };
+    const dot = (c, pulse) => 'width:9px;height:9px;border-radius:50%;flex:none;background:' + c + ';' + (pulse && PULSE[c] ? 'animation:' + PULSE[c] + ' 2.4s ease-out infinite;' : 'box-shadow:0 0 0 4px ' + c + '22;');
+    const tiles = CFG.tiles.map((t, i) => ({
+      k: t[0], v: cu(t[1]), sub: t[2], href: t[5], aria: t[0] + ': ' + t[1] + ', ' + t[2],
+      dotS: dot(t[3], t[4]),
+      subS: 'font-size:12px;font-variant-numeric:tabular-nums;' + (t[6] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: 'display:flex;flex-direction:column;gap:4px;min-width:0;padding:14px 16px;border-radius:14px;color:inherit;background:' + (t[6] === 'warn' ? '#fffaf0' : '#f7f7f9') + ';' + (t[6] === 'warn' ? 'box-shadow:inset 0 0 0 1px rgba(255,159,10,0.25);' : '') + 'animation:' + P + 'In 520ms cubic-bezier(.22,.8,.24,1) ' + (220 + i * 70) + 'ms backwards;'
+    }));
+
+    /* ---------- lists ---------- */
+    const lists = CFG.lists.map(l => ({
+      title: l[0], note: l[1], n: String(l[2].length),
+      items: l[2].map((i, ii) => ({
+        k: i[0], v: i[1], btn: i[2], href: i[3] || '#', hasBtn: !!i[2], locked: !i[2],
+        dotS: 'flex:none;width:10px;height:10px;border-radius:50%;background:' + i[4] + ';box-shadow:0 0 0 4px ' + i[4] + '22;margin:0 4px;',
+        btnS: 'flex:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-width:84px;min-height:36px;padding:0 14px;border-radius:980px;font-size:13px;font-weight:600;white-space:nowrap;background:rgba(0,0,0,0.07);color:#1d1d1f;',
+        rowS: 'display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 12px;border-radius:14px;background:#f7f7f9;animation:' + P + 'In 520ms cubic-bezier(.22,.8,.24,1) ' + (300 + ii * 70) + 'ms backwards;'
+      }))
+    }));
+
+    /* ---------- overview (role scope) ---------- */
+    const OV = CFG.ov || null;
+    const ov = OV ? OV.cards.map((o, i) => ({
+      v: cu(o[0]), l: o[1], sub: o[2],
+      subS: 'font-size:12px;' + (o[3] === 'warn' ? 'color:#8a5a00;font-weight:600;' : 'color:#6e6e73;'),
+      s: 'display:flex;flex-direction:column;gap:3px;min-width:0;padding:12px 14px;border-radius:14px;background:' + (o[3] === 'warn' ? '#fffaf0' : '#f7f7f9') + ';animation:' + P + 'In 480ms cubic-bezier(.22,.8,.24,1) ' + (340 + i * 60) + 'ms backwards;'
+    })) : [];
+
+    /* ---------- my week (approved roster) ---------- */
+    const week = CFG.week.map((d, i) => ({
+      dow: d[0], dn: d[1], t1: d[3] ? d[2].split('–')[0] : d[2], t2: d[3] ? d[2].split('–')[1] : ' ', aria: (d[4] ? 'Today, ' : '') + d[0] + ' ' + d[1] + ' Nov: ' + d[2],
+      s: 'display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 2px;border-radius:12px;min-width:0;' + (d[4] ? 'background:rgba(0,122,255,0.08);color:#0062cc;' : d[3] ? 'background:#f7f7f9;color:#1d1d1f;' : 'background:transparent;color:#86868b;') + 'animation:' + P + 'In 420ms cubic-bezier(.22,.8,.24,1) ' + (380 + i * 45) + 'ms backwards;',
+      barS: 'display:block;width:70%;height:4px;border-radius:980px;background:' + (d[3] ? (d[4] ? accent : '#c7d9f5') : 'transparent') + ';transform-origin:left center;transform:scaleX(' + (d[3] ? (0.2 + 0.8 * e).toFixed(3) : 1) + ');'
+    }));
+    const hours = CFG.week.reduce((a, d) => a + d[3], 0);
+
+    return {
+      greet: 'Good morning, ' + CFG.name,
+      dateLine: 'Monday, 23 Nov 2026 · ' + NOW + ' · ' + CFG.role + ' · ' + CFG.where,
+      clk: {
+        label: CLK.label, s: CLK.s, note: CLK.note, disabled: String(clk === 'done'),
+        dotS: 'width:8px;height:8px;border-radius:50%;background:' + CLK.dot + ';' + (CLK.pulse ? 'animation:' + P + 'PulseG 2.4s ease-out infinite;' : ''),
+        press, confirming, cfText: 'Clock out at ' + NOW + '? Your shift ends at ' + S1 + '. KPOne keeps both presses; a correction goes to HR.',
+        cancel: () => set({ cfOut: false }),
+        canReset: clk === 'done', reset: () => set({ clk: 'out', inAt: '', outAt: '', cfOut: false }),
+        confirm: () => { set({ clk: 'done', outAt: NOW, cfOut: false }); toast('Clocked out at ' + NOW + '. Done for today.', () => set({ clk: 'in', outAt: '' })); }
+      },
+      shiftFacts: facts.map((f, i) => ({ k: f[0], v: f[1], vS: 'font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;' + (i === 2 && clk === 'in' && onTime ? 'color:#1d7a3a;' : '') })),
+      shiftPct: String(shiftPct), shiftFrom: S0, shiftTo: S1, shiftMid: 'now ' + NOW + ' · ' + hm(Math.max(0, mins(S1) - mins(NOW))) + ' left',
+      shiftBarLabel: 'Shift progress: ' + shiftPct + '% of ' + S0 + ' to ' + S1,
+      shiftBarS: 'height:100%;border-radius:980px;background:linear-gradient(90deg,#5ac8fa,' + accent + ');width:' + (shiftPct * e).toFixed(1) + '%;',
+      quick: CFG.quick.map(q => ({ label: q[0], href: q[1] })),
+      rtTitle: RG.title, rtNote: RG.note,
+      rtRingLabel: RG.title + ': ' + nDone + ' of ' + nAll + ' ' + RG.verb,
+      rtStroke: nDone === nAll ? '#34c759' : 'url(#' + P + '-rg)',
+      rtDash: (C * (nDone / nAll) * e).toFixed(1) + ' ' + C.toFixed(1),
+      rtCount: nDone + '/' + nAll,
+      rtSub: nDone === nAll ? 'All ' + RG.verb + '. Nice work.' : (nAll - nDone) + ' left · next: ' + (RG.items.find(r => !rd[r[0]]) || [0, ''])[1],
+      ring,
+      liveTitle: CFG.liveTitle, liveNote: CFG.liveNote, liveHref: CFG.liveLink[1], liveLinkLabel: CFG.liveLink[0],
+      tiles, lists,
+      ovTitle: OV ? OV.title : 'Branch money and targets', ovScope: OV ? OV.scope : 'Not shown for your role',
+      hasOv: !!OV, ov, ovNote: OV ? OV.note : CFG.ovNone,
+      ovHref: OV && OV.link ? OV.link[1] : '#', ovLinkLabel: OV && OV.link ? OV.link[0] : '', hasOvLink: !!(OV && OV.link),
+      wkHours: hours + ' h planned this week', week,
+      hasToast: !!T, toastMsg: T ? T.msg : '', toastCanUndo: !!(T && T.undo), toastUndo: () => { if (T && T.undo) { T.undo(); set({ toast: null }); } },
+      toastWrapS: T ? 'position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:50;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 14px;border-radius:980px;background:rgba(29,29,31,0.94);color:#ffffff;font-size:13px;box-shadow:0 12px 32px rgba(0,0,0,0.22);animation:' + P + 'Toast 320ms cubic-bezier(.22,.8,.24,1);max-width:calc(100vw - 32px);' : 'position:fixed;left:-9999px;'
+    };
+  }
+}
+</script>
+</body>
+</html>
