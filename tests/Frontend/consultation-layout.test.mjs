@@ -137,8 +137,11 @@ test('Payment badge is read-only, Panel note is conditional, and visit metadata 
     assert.ok(show.includes(':deep(button[class])'));
     assert.ok(show.includes('font-size: 12px'));
     assert.equal(
-        (treatment.match(/space-y-1 border-b border-border\/60 py-2/g) ?? [])
-            .length,
+        (
+            treatment.match(
+                /space-y-1 rounded-\[12px\] bg-card-quiet px-3 py-2\.5/g,
+            ) ?? []
+        ).length,
         2,
     );
     assert.doesNotMatch(
@@ -158,14 +161,15 @@ test('Yezza grid aligns patient halves and groups the full record into one card'
         show.indexOf('</form>'),
     );
 
-    for (const label of [
-        'Visit note',
-        'Vital signs',
-        'Clinical Note',
-        'Diagnoses',
-    ]) {
+    for (const label of ['Visit note', 'Clinical Note', 'Diagnoses']) {
         assert.ok(card.includes(label));
     }
+
+    // Demo Consultation (owner, 1 Dec 2026): vitals are their own card in the left column.
+    assert.ok(
+        show.indexOf('data-testid="consultation-vitals-bar"') <
+            show.indexOf('data-testid="consultation-record-column"'),
+    );
 
     assert.ok(card.includes('Save clinical record'));
     assert.doesNotMatch(card, />\s*Priority\s*</);

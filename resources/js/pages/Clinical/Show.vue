@@ -21,6 +21,7 @@ import WaitingPatientsButton from '@/components/clinical/WaitingPatientsButton.v
 import SupervisorCheckNote from '@/components/dispensary/SupervisorCheckNote.vue';
 import InputError from '@/components/InputError.vue';
 import HeldCallNext from '@/components/queue/HeldCallNext.vue';
+import HelpfulInfoPanel from '@/components/queue/HelpfulInfoPanel.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
 import TreatmentProgressActions from '@/components/queue/TreatmentProgressActions.vue';
 import TreatmentProgressBadge from '@/components/queue/TreatmentProgressBadge.vue';
@@ -71,6 +72,49 @@ const page = usePage();
 const user = computed(() => page.props.auth.user!);
 // Show the authorized visit note only when non-empty.
 const panelNote = computed(() => props.clinical.visit.panelNote);
+// Demo Consultation: the allergy status as one line under the patient card. Display only; the Review, Record and
+// Declare controls stay in the allergy panel below, and the medicine rule (a current review) is unchanged.
+const allergyLine = computed(() => {
+    const allergies = props.clinical.allergies;
+
+    if (!allergies) {
+        return null;
+    }
+
+    const reviewed = allergies.encounterReview?.isCurrent === true;
+
+    if (allergies.status === 'unknown') {
+        return {
+            text: 'Allergy status not yet reviewed',
+            tone: 'border border-warning/25 bg-warning/10 text-warning-strong',
+            warn: true,
+        };
+    }
+
+    const suffix = reviewed
+        ? ' · reviewed for this consultation'
+        : ' · review required';
+
+    if (allergies.status === 'no_known_allergies') {
+        return {
+            text: `No known allergies${suffix}`,
+            tone: reviewed
+                ? 'bg-muted text-foreground'
+                : 'border border-warning/25 bg-warning/10 text-warning-strong',
+            warn: !reviewed,
+        };
+    }
+
+    return {
+        text: `Allergies: ${allergies.records.map((record) => record.allergen).join(', ')}${suffix}`,
+        tone: 'border border-destructive/25 bg-destructive/10 text-destructive',
+        warn: true,
+    };
+});
+// Demo Consultation: "N waiting" on the My queue card, from the count the waiting-patients button already reads.
+const ownWaiting = ref<number | null>(null);
+// Demo Consultation: the helpful-info panel on the right, shown or hidden from the header.
+const showHelpfulInfo = ref(true);
 const consultationCompleted = computed(
     () => props.clinical.treatmentPlan.checkout !== null,
 );
@@ -638,6 +682,33 @@ const continueWithoutSaving = () => {
     treatmentPlanPanelRef.value?.openComplete();
 };
 
+// Demo Consultation: the four vitals tiles, read from the same form values as before (unsaved edits show at once).
+const vitalTiles = computed(() => [
+    {
+        label: 'BP',
+        title: 'Blood pressure',
+        value: `${form.vitals.systolic_bp || '—'}/${form.vitals.diastolic_bp || '—'}`,
+        unit: '',
+    },
+    {
+        label: 'Temperature',
+        title: 'Temperature',
+        value: `${form.vitals.temperature_celsius || '—'}`,
+        unit: '°C',
+    },
+    {
+        label: 'Pulse',
+        title: 'Pulse',
+        value: `${form.vitals.pulse_bpm || '—'}`,
+        unit: 'bpm',
+    },
+    {
+        label: 'SpO₂',
+        title: 'Oxygen saturation',
+        value: `${form.vitals.spo2_percent || '—'}`,
+        unit: '%',
+    },
+]);
 const bmi = computed(() => {
     const weight = Number(form.vitals.weight_kg);
     const height = Number(form.vitals.height_cm);
@@ -753,19 +824,22 @@ const changeHoldState = (action: 'hold' | 'resume') => {
             :branch-id="clinical.branch.id"
             :from-visit="clinical.visit.visitNumber"
         />
+        <!-- Demo Consultation (owner, 1 Dec 2026): one header line, the page's main actions on the right. The waiting-
+             patients button moved to the My queue card and the treatment-room call and step to the Treatment room card. -->
         <header
-            class="flex flex-wrap items-center justify-between gap-3 px-1 py-1"
+            class="flex flex-col gap-1 px-1 py-1"
+            data-testid="consultation-header"
         >
-            <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <BackLink href="/queue" label="My queue" />
+            <BackLink href="/queue" label="My queue" />
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <p
-                    class="w-full text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
+                    class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
                     data-testid="consultation-page-title"
                 >
                     Consultation
                 </p>
-                <span class="rounded-full bg-muted px-2.5 py-1 text-xs">{{
-                    clinical.encounter.attendingClinician
+                <span class="text-[13px] text-muted-foreground tabular-nums">{{
+                    clinical.queue.queueNumber
                 }}</span>
                 <span
                     v-if="
@@ -777,21 +851,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     data-testid="consultation-serving-chip"
                     >Serving · {{ clinical.hold.activeMinutes }} min</span
                 >
-                <span class="text-[11px] text-muted-foreground"
-                    >{{ clinical.visit.visitNumber }} ·
-                    {{
-                        consultationCompleted
-                            ? 'Completed'
-                            : clinical.hold.isHeld
-                              ? 'On Hold'
-                              : 'In progress'
-                    }}</span
-                >
-                <span class="text-[11px] text-muted-foreground"
-                    >{{ waitedDurationLabel(waitedMinutes) }} · Active
-                    {{ clinical.hold.activeMinutes }} min · Held
-                    {{ clinical.hold.heldMinutes }} min</span
-                >
                 <span
                     v-if="treatmentProgress?.state"
                     class="inline-flex max-w-full"
@@ -801,184 +860,142 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         live
                     />
                 </span>
-                <p
-                    v-if="consultationCompleted"
-                    class="w-full text-xs text-muted-foreground"
-                >
-                    Completed means the consultation was handed off, not that
-                    payment is finished.
-                </p>
-            </div>
-            <div
-                class="flex flex-wrap items-center justify-end gap-2 text-right text-xs text-muted-foreground max-sm:justify-start max-sm:text-left"
-            >
-                <!-- BIL-37 (Daniel): the doctor's read-only bill, same tab, so no external-link icon. -->
-                <Button
-                    v-if="billViewUrl"
-                    variant="outline"
-                    size="sm"
-                    class="h-9 text-[14px] max-lg:h-11"
-                    as-child
-                >
-                    <Link
-                        :href="billViewUrl"
-                        data-testid="consultation-view-bill"
-                        >View bill</Link
-                    ></Button
-                >
-                <WaitingPatientsButton
-                    v-if="
-                        page.props.auth.permissions.some((permission) =>
-                            ['queue.view.own', 'queue.view.branch'].includes(
-                                permission,
-                            ),
-                        )
-                    "
-                    :branch-id="clinical.branch.id"
-                    :can-view-branch="
-                        page.props.auth.permissions.includes(
-                            'queue.view.branch',
-                        )
-                    "
-                />
-                <Button
-                    v-if="clinical.hold.canHold"
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    :disabled="holdProcessing || callNextProcessing"
-                    @click="requestHold"
-                >
-                    <PauseCircle class="size-4" /> On Hold
-                </Button>
-                <Button
-                    v-if="clinical.hold.canResume"
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    :disabled="holdProcessing || callNextProcessing"
-                    @click="changeHoldState('resume')"
-                >
-                    <PlayCircle class="size-4" /> Resume Consultation
-                </Button>
-                <Button
-                    v-if="clinical.queue.canRecall"
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    :disabled="recallProcessing || callNextProcessing"
-                    data-testid="recall-patient"
-                    @click="recallPatient"
-                >
-                    <Megaphone class="size-4" /> Call again
-                </Button>
-                <Button
-                    v-if="
-                        clinical.treatmentPlan.canCompleteConsultation &&
-                        !consultationCompleted
-                    "
-                    type="button"
-                    size="sm"
-                    class="h-11 lg:h-9"
-                    data-testid="header-complete-consultation"
-                    @click="requestComplete"
-                    >Complete consultation</Button
-                >
                 <div
-                    v-if="
-                        clinical.queue.canRecall &&
-                        (treatmentRooms?.length ?? 0) > 0
-                    "
-                    class="flex flex-col gap-1"
+                    class="ml-auto flex flex-wrap items-center justify-end gap-2 max-sm:ml-0 max-sm:justify-start"
                 >
-                    <div class="flex items-center gap-2">
-                        <OperationalSelect
-                            v-if="(treatmentRooms?.length ?? 0) > 1"
-                            v-model="treatmentRoomId"
-                            label="Treatment room"
-                            placeholder="Treatment room"
-                            trigger-class="h-8 w-40"
-                            :describedby="
-                                treatmentError ? 'recall-error' : undefined
-                            "
-                            :invalid="treatmentError"
-                            :options="
-                                (treatmentRooms ?? []).map((room) => ({
-                                    value: room.id,
-                                    label: room.name,
-                                }))
-                            "
-                        />
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            :disabled="recallProcessing || callNextProcessing"
-                            :aria-describedby="
-                                treatmentError ? 'recall-error' : undefined
-                            "
-                            data-testid="call-treatment"
-                            @click="callToTreatment"
-                        >
-                            <Megaphone class="size-4" /> Call to treatment room
-                        </Button>
-                    </div>
+                    <!-- BIL-37 (Daniel): the doctor's read-only bill, same tab, so no external-link icon. -->
+                    <Button
+                        v-if="billViewUrl"
+                        variant="outline"
+                        size="sm"
+                        class="h-9 text-[14px] max-lg:h-11"
+                        as-child
+                    >
+                        <Link
+                            :href="billViewUrl"
+                            data-testid="consultation-view-bill"
+                            >View bill</Link
+                        ></Button
+                    >
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        class="rounded-full bg-muted text-foreground hover:bg-muted/70"
+                        :aria-expanded="showHelpfulInfo"
+                        data-testid="consultation-helpful-info-toggle"
+                        @click="showHelpfulInfo = !showHelpfulInfo"
+                        >{{
+                            showHelpfulInfo
+                                ? 'Hide helpful info'
+                                : 'Show helpful info'
+                        }}</Button
+                    >
+                    <Button
+                        v-if="clinical.hold.canHold"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="holdProcessing || callNextProcessing"
+                        @click="requestHold"
+                    >
+                        <PauseCircle class="size-4" /> On Hold
+                    </Button>
+                    <Button
+                        v-if="clinical.hold.canResume"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="holdProcessing || callNextProcessing"
+                        @click="changeHoldState('resume')"
+                    >
+                        <PlayCircle class="size-4" /> Resume Consultation
+                    </Button>
+                    <Button
+                        v-if="clinical.queue.canRecall"
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        :disabled="recallProcessing || callNextProcessing"
+                        data-testid="recall-patient"
+                        @click="recallPatient"
+                    >
+                        <Megaphone class="size-4" /> Call again
+                    </Button>
+                    <Button
+                        v-if="
+                            clinical.treatmentPlan.canCompleteConsultation &&
+                            !consultationCompleted
+                        "
+                        type="button"
+                        size="sm"
+                        class="h-11 lg:h-9"
+                        data-testid="header-complete-consultation"
+                        @click="requestComplete"
+                        >Complete consultation</Button
+                    >
                     <InputError
-                        v-if="treatmentError"
-                        id="recall-error"
-                        class="max-w-72"
+                        v-if="recallError && !treatmentError"
+                        class="max-w-56 text-right"
                         :message="recallError"
                     />
-                </div>
-                <InputError
-                    v-if="recallError && !treatmentError"
-                    class="max-w-56 text-right"
-                    :message="recallError"
-                />
-                <TreatmentProgressActions
-                    v-if="
-                        treatmentProgress?.canManage && !consultationCompleted
-                    "
-                    :progress="treatmentProgress"
-                    :visit-number="clinical.visit.visitNumber"
-                    :branch-id="clinical.branch.id"
-                    from="consultation"
-                    inline="always"
-                    compact
-                    :subject="clinical.patient.name"
-                />
-                <div
-                    class="flex shrink-0 items-center gap-2"
-                    data-testid="consultation-focus-controls"
-                >
-                    <WorkspaceBranchSwitcher />
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                class="w-8 rounded-full px-0"
-                                aria-label="Open user menu"
-                            >
-                                <Avatar class="size-7"
-                                    ><AvatarFallback
-                                        class="bg-muted text-xs font-semibold"
-                                        >{{
-                                            getInitials(user.name)
-                                        }}</AvatarFallback
-                                    ></Avatar
+                    <div
+                        class="flex shrink-0 items-center gap-2"
+                        data-testid="consultation-focus-controls"
+                    >
+                        <WorkspaceBranchSwitcher />
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    class="w-8 rounded-full px-0"
+                                    aria-label="Open user menu"
                                 >
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent
-                            align="end"
-                            class="w-60 rounded-xl border-border/70 p-1.5"
-                        >
-                            <UserMenuContent :user="user" />
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                                    <Avatar class="size-7"
+                                        ><AvatarFallback
+                                            class="bg-muted text-xs font-semibold"
+                                            >{{
+                                                getInitials(user.name)
+                                            }}</AvatarFallback
+                                        ></Avatar
+                                    >
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                class="w-60 rounded-xl border-border/70 p-1.5"
+                            >
+                                <UserMenuContent :user="user" />
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </div>
+            <p
+                class="text-[11.5px] text-muted-foreground"
+                data-testid="consultation-meta-line"
+            >
+                {{ clinical.encounter.attendingClinician }} ·
+                {{ clinical.visit.visitNumber }} ·
+                {{
+                    consultationCompleted
+                        ? 'Completed'
+                        : clinical.hold.isHeld
+                          ? 'On Hold'
+                          : 'In progress'
+                }}
+                · {{ waitedDurationLabel(waitedMinutes) }} · Active
+                {{ clinical.hold.activeMinutes }} min · Held
+                {{ clinical.hold.heldMinutes }} min
+            </p>
+            <p
+                v-if="consultationCompleted"
+                class="text-xs text-muted-foreground"
+            >
+                Completed means the consultation was handed off, not that
+                payment is finished.
+            </p>
         </header>
         <!-- Panel notes are read-only in the consultation. -->
         <div
@@ -992,9 +1009,9 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     class="min-w-0 space-y-3"
                     data-testid="consultation-patient-column"
                 >
-                    <section
-                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
-                    >
+                    <!-- Demo Consultation (owner, 1 Dec 2026: the demo's design, KPOne's words): the gradient patient card stands on
+                         its own, the allergy status is one line under it, and the allergy and condition controls follow. -->
+                    <div class="overflow-hidden rounded-[14px] shadow-card">
                         <div
                             class="space-y-3 bg-gradient-to-br from-[#5ac8fa] via-[#007aff] to-[#0062cc] p-5 text-white"
                             data-testid="consultation-patient-grid"
@@ -1096,7 +1113,287 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 </span>
                             </div>
                         </div>
-                        <div class="border-t">
+                    </div>
+                    <p
+                        v-if="allergyLine"
+                        class="flex items-start gap-2 rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold"
+                        :class="allergyLine.tone"
+                        role="status"
+                        data-testid="consultation-allergy-line"
+                    >
+                        <AlertTriangle
+                            v-if="allergyLine.warn"
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span class="min-w-0 break-words">{{
+                            allergyLine.text
+                        }}</span>
+                    </p>
+                    <section
+                        class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                        data-testid="consultation-vitals-bar"
+                    >
+                        <div
+                            class="flex flex-wrap items-center gap-x-3 gap-y-2"
+                        >
+                            <h2
+                                class="shrink-0 font-semibold"
+                                title="Enter the measurements available for this consultation."
+                            >
+                                Vital signs
+                            </h2>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                class="ml-auto shrink-0"
+                                title="Record vital signs"
+                                :aria-expanded="vitalsExpanded"
+                                @click="vitalsExpanded = !vitalsExpanded"
+                                >Record new</Button
+                            >
+                        </div>
+                        <!-- TRI-1c: the vitals were copied from triage when the consultation started. TRI-1d (Daniel): while the
+                         doctor has unsaved changes the label stays, marked "(edited)" ("Not saved yet" stays on the summary
+                         line); saving a change clears the triage source on the server, so the label goes. -->
+                        <p
+                            v-if="clinical.vitals.fromTriage"
+                            class="text-xs text-muted-foreground"
+                            data-testid="vitals-from-triage"
+                        >
+                            From triage, last taken by
+                            {{
+                                clinical.vitals.fromTriage.recordedBy ??
+                                'a clinic assistant'
+                            }}
+                            at {{ clinical.vitals.fromTriage.recordedAt
+                            }}<span
+                                v-if="vitalsUnsaved"
+                                class="font-medium text-warning-strong"
+                                data-testid="vitals-from-triage-edited"
+                            >
+                                (edited)</span
+                            >.
+                        </p>
+                        <!-- Demo Consultation: BP, temperature, pulse and SpO₂ as four tiles; weight, height and BMI on one line. -->
+                        <div
+                            v-if="hasVitals"
+                            class="min-w-0 space-y-2"
+                            data-testid="vitals-summary"
+                        >
+                            <span
+                                v-if="vitalsUnsaved"
+                                class="text-xs font-medium text-warning-strong"
+                                data-testid="vitals-unsaved"
+                                >Not saved yet</span
+                            >
+                            <div
+                                class="grid grid-cols-2 gap-2"
+                                data-testid="vitals-tiles"
+                            >
+                                <div
+                                    v-for="tile in vitalTiles"
+                                    :key="tile.label"
+                                    class="flex min-w-0 flex-col gap-0.5 rounded-[12px] bg-card-quiet px-3 py-2"
+                                >
+                                    <span
+                                        class="text-[12px] text-muted-foreground"
+                                        :title="tile.title"
+                                        >{{ tile.label }}</span
+                                    >
+                                    <strong
+                                        class="text-[17px] leading-6 font-semibold tabular-nums"
+                                        >{{ tile.value
+                                        }}<span
+                                            v-if="tile.unit"
+                                            class="ml-0.5 text-xs font-normal text-muted-foreground"
+                                            >{{ tile.unit }}</span
+                                        ></strong
+                                    >
+                                </div>
+                            </div>
+                            <div
+                                class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs"
+                            >
+                                <span class="inline-flex items-baseline gap-1"
+                                    ><span class="text-muted-foreground"
+                                        >Weight</span
+                                    ><strong class="font-medium"
+                                        >{{
+                                            form.vitals.weight_kg || '—'
+                                        }}
+                                        kg</strong
+                                    ></span
+                                >
+                                <span class="inline-flex items-baseline gap-1"
+                                    ><span class="text-muted-foreground"
+                                        >Height</span
+                                    ><strong class="font-medium"
+                                        >{{
+                                            form.vitals.height_cm || '—'
+                                        }}
+                                        cm</strong
+                                    ></span
+                                >
+                                <span class="inline-flex items-baseline gap-1"
+                                    ><span
+                                        class="text-muted-foreground"
+                                        title="Derived BMI"
+                                        >BMI</span
+                                    ><strong class="font-medium">{{
+                                        bmi
+                                    }}</strong></span
+                                >
+                            </div>
+                        </div>
+                        <p
+                            class="text-[11.5px] text-muted-foreground"
+                            data-testid="vitals-save-hint"
+                        >
+                            Saved with Save clinical record.
+                        </p>
+                        <div
+                            v-if="!hasVitals"
+                            class="min-w-0 flex-1 text-xs text-muted-foreground"
+                        >
+                            No vital signs recorded.
+                        </div>
+
+                        <div
+                            v-show="
+                                vitalsExpanded ||
+                                Object.keys(form.errors).some((key) =>
+                                    key.startsWith('vitals.'),
+                                )
+                            "
+                            class="grid grid-cols-2 gap-2"
+                        >
+                            <label class="text-sm"
+                                >Systolic BP
+                                <input
+                                    v-model="form.vitals.systolic_bp"
+                                    data-vitals-field="systolic_bp"
+                                    inputmode="numeric"
+                                    type="number"
+                                    min="1"
+                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                />
+                                <InputError
+                                    :message="form.errors['vitals.systolic_bp']"
+                                />
+                            </label>
+                            <label class="text-sm"
+                                >Diastolic BP
+                                <input
+                                    v-model="form.vitals.diastolic_bp"
+                                    data-vitals-field="diastolic_bp"
+                                    inputmode="numeric"
+                                    type="number"
+                                    min="1"
+                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                />
+                                <InputError
+                                    :message="
+                                        form.errors['vitals.diastolic_bp']
+                                    "
+                                />
+                            </label>
+                            <label class="text-sm"
+                                >Pulse (bpm)
+                                <input
+                                    v-model="form.vitals.pulse_bpm"
+                                    data-vitals-field="pulse_bpm"
+                                    inputmode="numeric"
+                                    type="number"
+                                    min="1"
+                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                />
+                                <InputError
+                                    :message="form.errors['vitals.pulse_bpm']"
+                                />
+                            </label>
+                            <label class="text-sm"
+                                >Temperature (°C)
+                                <input
+                                    v-model="form.vitals.temperature_celsius"
+                                    data-vitals-field="temperature_celsius"
+                                    inputmode="decimal"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                />
+                                <InputError
+                                    :message="
+                                        form.errors[
+                                            'vitals.temperature_celsius'
+                                        ]
+                                    "
+                                />
+                            </label>
+                            <label class="text-sm"
+                                >SpO₂ (%)
+                                <input
+                                    v-model="form.vitals.spo2_percent"
+                                    data-vitals-field="spo2_percent"
+                                    inputmode="decimal"
+                                    type="number"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                />
+                                <InputError
+                                    :message="
+                                        form.errors['vitals.spo2_percent']
+                                    "
+                                />
+                            </label>
+                            <label class="text-sm"
+                                >Weight (kg)
+                                <input
+                                    v-model="form.vitals.weight_kg"
+                                    data-vitals-field="weight_kg"
+                                    inputmode="decimal"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                />
+                                <InputError
+                                    :message="form.errors['vitals.weight_kg']"
+                                />
+                            </label>
+                            <label class="text-sm"
+                                >Height (cm)
+                                <input
+                                    v-model="form.vitals.height_cm"
+                                    data-vitals-field="height_cm"
+                                    inputmode="decimal"
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
+                                />
+                                <InputError
+                                    :message="form.errors['vitals.height_cm']"
+                                />
+                            </label>
+                            <div class="rounded-md bg-card-quiet p-3 text-sm">
+                                <div class="text-xs text-muted-foreground">
+                                    Derived BMI
+                                </div>
+                                <div class="mt-1 text-lg font-semibold">
+                                    {{ bmi }}
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    <section
+                        class="overflow-hidden rounded-[14px] border bg-card shadow-card"
+                    >
+                        <div>
                             <AllergyProblemPanel
                                 :visit-number="clinical.visit.visitNumber"
                                 :branch-id="clinical.branch.id"
@@ -1346,7 +1643,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     </div>
 
                     <form
-                        class="space-y-4 rounded-lg border bg-card p-4"
+                        class="space-y-4 rounded-[14px] border bg-card p-5 shadow-card"
                         data-testid="consultation-record-card"
                         @submit.prevent="save"
                     >
@@ -1363,283 +1660,6 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                                 'No reason recorded'
                             }}</span>
                         </div>
-                        <section
-                            class="space-y-1 rounded-md border bg-card-quiet px-3 py-2"
-                            data-testid="consultation-vitals-bar"
-                        >
-                            <div
-                                class="flex flex-wrap items-center gap-x-3 gap-y-2"
-                            >
-                                <h2
-                                    class="shrink-0 font-semibold"
-                                    title="Enter the measurements available for this consultation."
-                                >
-                                    Vital signs
-                                </h2>
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    class="ml-auto shrink-0"
-                                    title="Record vital signs"
-                                    :aria-expanded="vitalsExpanded"
-                                    @click="vitalsExpanded = !vitalsExpanded"
-                                    >Record new</Button
-                                >
-                            </div>
-                            <!-- TRI-1c: the vitals were copied from triage when the consultation started. TRI-1d (Daniel): while the
-                             doctor has unsaved changes the label stays, marked "(edited)" ("Not saved yet" stays on the summary
-                             line); saving a change clears the triage source on the server, so the label goes. -->
-                            <p
-                                v-if="clinical.vitals.fromTriage"
-                                class="text-xs text-muted-foreground"
-                                data-testid="vitals-from-triage"
-                            >
-                                From triage, last taken by
-                                {{
-                                    clinical.vitals.fromTriage.recordedBy ??
-                                    'a clinic assistant'
-                                }}
-                                at {{ clinical.vitals.fromTriage.recordedAt
-                                }}<span
-                                    v-if="vitalsUnsaved"
-                                    class="font-medium text-warning-strong"
-                                    data-testid="vitals-from-triage-edited"
-                                >
-                                    (edited)</span
-                                >.
-                            </p>
-                            <div
-                                v-if="hasVitals"
-                                class="flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs"
-                                data-testid="vitals-summary"
-                            >
-                                <span
-                                    v-if="vitalsUnsaved"
-                                    class="font-medium text-warning-strong"
-                                    data-testid="vitals-unsaved"
-                                    >Not saved yet</span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span
-                                        class="text-muted-foreground"
-                                        title="Blood pressure"
-                                        >BP</span
-                                    ><strong class="font-medium"
-                                        >{{ form.vitals.systolic_bp || '—' }}/{{
-                                            form.vitals.diastolic_bp || '—'
-                                        }}</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >Pulse</span
-                                    ><strong class="font-medium">{{
-                                        form.vitals.pulse_bpm || '—'
-                                    }}</strong></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span
-                                        class="text-muted-foreground"
-                                        title="Temperature"
-                                        >Temp</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.temperature_celsius ||
-                                            '—'
-                                        }}
-                                        °C</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >SpO₂</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.spo2_percent || '—'
-                                        }}%</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >Weight</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.weight_kg || '—'
-                                        }}
-                                        kg</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span class="text-muted-foreground"
-                                        >Height</span
-                                    ><strong class="font-medium"
-                                        >{{
-                                            form.vitals.height_cm || '—'
-                                        }}
-                                        cm</strong
-                                    ></span
-                                >
-                                <span class="inline-flex items-baseline gap-1"
-                                    ><span
-                                        class="text-muted-foreground"
-                                        title="Derived BMI"
-                                        >BMI</span
-                                    ><strong class="font-medium">{{
-                                        bmi
-                                    }}</strong></span
-                                >
-                            </div>
-                            <div
-                                v-if="!hasVitals"
-                                class="min-w-0 flex-1 text-xs text-muted-foreground"
-                            >
-                                No vital signs recorded.
-                            </div>
-
-                            <div
-                                v-show="
-                                    vitalsExpanded ||
-                                    Object.keys(form.errors).some((key) =>
-                                        key.startsWith('vitals.'),
-                                    )
-                                "
-                                class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4"
-                            >
-                                <label class="text-sm"
-                                    >Systolic BP
-                                    <input
-                                        v-model="form.vitals.systolic_bp"
-                                        data-vitals-field="systolic_bp"
-                                        inputmode="numeric"
-                                        type="number"
-                                        min="1"
-                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors['vitals.systolic_bp']
-                                        "
-                                    />
-                                </label>
-                                <label class="text-sm"
-                                    >Diastolic BP
-                                    <input
-                                        v-model="form.vitals.diastolic_bp"
-                                        data-vitals-field="diastolic_bp"
-                                        inputmode="numeric"
-                                        type="number"
-                                        min="1"
-                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors['vitals.diastolic_bp']
-                                        "
-                                    />
-                                </label>
-                                <label class="text-sm"
-                                    >Pulse (bpm)
-                                    <input
-                                        v-model="form.vitals.pulse_bpm"
-                                        data-vitals-field="pulse_bpm"
-                                        inputmode="numeric"
-                                        type="number"
-                                        min="1"
-                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors['vitals.pulse_bpm']
-                                        "
-                                    />
-                                </label>
-                                <label class="text-sm"
-                                    >Temperature (°C)
-                                    <input
-                                        v-model="
-                                            form.vitals.temperature_celsius
-                                        "
-                                        data-vitals-field="temperature_celsius"
-                                        inputmode="decimal"
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors[
-                                                'vitals.temperature_celsius'
-                                            ]
-                                        "
-                                    />
-                                </label>
-                                <label class="text-sm"
-                                    >SpO₂ (%)
-                                    <input
-                                        v-model="form.vitals.spo2_percent"
-                                        data-vitals-field="spo2_percent"
-                                        inputmode="decimal"
-                                        type="number"
-                                        min="0"
-                                        max="100"
-                                        step="0.01"
-                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors['vitals.spo2_percent']
-                                        "
-                                    />
-                                </label>
-                                <label class="text-sm"
-                                    >Weight (kg)
-                                    <input
-                                        v-model="form.vitals.weight_kg"
-                                        data-vitals-field="weight_kg"
-                                        inputmode="decimal"
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors['vitals.weight_kg']
-                                        "
-                                    />
-                                </label>
-                                <label class="text-sm"
-                                    >Height (cm)
-                                    <input
-                                        v-model="form.vitals.height_cm"
-                                        data-vitals-field="height_cm"
-                                        inputmode="decimal"
-                                        type="number"
-                                        min="0.01"
-                                        step="0.01"
-                                        class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
-                                    />
-                                    <InputError
-                                        :message="
-                                            form.errors['vitals.height_cm']
-                                        "
-                                    />
-                                </label>
-                                <div
-                                    class="rounded-md bg-card-quiet p-3 text-sm"
-                                >
-                                    <div class="text-xs text-muted-foreground">
-                                        Derived BMI
-                                    </div>
-                                    <div class="mt-1 text-lg font-semibold">
-                                        {{ bmi }}
-                                    </div>
-                                </div>
-                            </div>
-                        </section>
-
                         <section class="space-y-2">
                             <div>
                                 <h2
@@ -1956,9 +1976,113 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                     >
                         MY QUEUE
                     </h2>
+                    <p
+                        v-if="ownWaiting !== null"
+                        class="flex items-baseline gap-2"
+                        data-testid="consultation-my-queue-count"
+                    >
+                        <span
+                            class="text-[34px] leading-none font-bold tabular-nums"
+                            >{{ ownWaiting }}</span
+                        >
+                        <span class="text-[12.5px] text-muted-foreground"
+                            >waiting</span
+                        >
+                    </p>
+                    <WaitingPatientsButton
+                        v-if="
+                            page.props.auth.permissions.some((permission) =>
+                                [
+                                    'queue.view.own',
+                                    'queue.view.branch',
+                                ].includes(permission),
+                            )
+                        "
+                        :branch-id="clinical.branch.id"
+                        :can-view-branch="
+                            page.props.auth.permissions.includes(
+                                'queue.view.branch',
+                            )
+                        "
+                        @own-count="ownWaiting = $event"
+                    />
                     <Button as-child variant="outline" class="w-full">
                         <Link href="/queue">Open my queue</Link>
                     </Button>
+                </section>
+                <!-- The treatment-room call and the treatment step (moved from the header; same controls and guards). -->
+                <section
+                    v-if="
+                        (clinical.queue.canRecall &&
+                            (treatmentRooms?.length ?? 0) > 0) ||
+                        (treatmentProgress?.canManage && !consultationCompleted)
+                    "
+                    class="space-y-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    data-testid="consultation-treatment-room"
+                >
+                    <h2
+                        class="text-xs font-semibold tracking-wide text-muted-foreground"
+                    >
+                        TREATMENT ROOM
+                    </h2>
+                    <div
+                        v-if="
+                            clinical.queue.canRecall &&
+                            (treatmentRooms?.length ?? 0) > 0
+                        "
+                        class="flex flex-col gap-1"
+                    >
+                        <div class="flex items-center gap-2">
+                            <OperationalSelect
+                                v-if="(treatmentRooms?.length ?? 0) > 1"
+                                v-model="treatmentRoomId"
+                                label="Treatment room"
+                                placeholder="Treatment room"
+                                trigger-class="h-8 w-40"
+                                :describedby="
+                                    treatmentError ? 'recall-error' : undefined
+                                "
+                                :invalid="treatmentError"
+                                :options="
+                                    (treatmentRooms ?? []).map((room) => ({
+                                        value: room.id,
+                                        label: room.name,
+                                    }))
+                                "
+                            />
+                            <!-- prettier-ignore -->
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                :disabled="recallProcessing || callNextProcessing"
+                                :aria-describedby="treatmentError ? 'recall-error' : undefined"
+                                data-testid="call-treatment"
+                                @click="callToTreatment"
+                            >
+                                <Megaphone class="size-4" /> Call to treatment room
+                            </Button>
+                        </div>
+                        <InputError
+                            v-if="treatmentError"
+                            id="recall-error"
+                            class="max-w-72"
+                            :message="recallError"
+                        />
+                    </div>
+                    <TreatmentProgressActions
+                        v-if="
+                            treatmentProgress?.canManage &&
+                            !consultationCompleted
+                        "
+                        :progress="treatmentProgress"
+                        :visit-number="clinical.visit.visitNumber"
+                        :branch-id="clinical.branch.id"
+                        from="consultation"
+                        inline="always"
+                        compact
+                        :subject="clinical.patient.name"
+                    />
                 </section>
                 <section
                     v-if="hasDocuments"
@@ -2037,15 +2161,26 @@ const changeHoldState = (action: 'hold' | 'resume') => {
                         ></Button
                     >
                 </section>
+
                 <div
                     data-testid="consultation-history-pane"
-                    class="min-h-0 rounded-[14px] border bg-card p-4 shadow-card lg:h-[calc(100dvh-12rem)] lg:[&>div]:h-full"
+                    class="min-h-0 rounded-[14px] border bg-card p-4 shadow-card lg:max-h-[calc(100dvh-12rem)] lg:overflow-y-auto"
                 >
                     <ClinicalHistoryPanel
                         :history="clinical.history"
                         :time-zone="clinical.branch.timezone"
                     />
                 </div>
+                <HelpfulInfoPanel
+                    v-if="showHelpfulInfo"
+                    class="flex"
+                    about-title="About this page"
+                    tab-label=""
+                    note="The doctor's working page for the patient being served: vitals, note, diagnoses and medicines, with your queue on the right."
+                    :glance="[]"
+                    :related="[{ href: '/queue', label: 'My queue' }]"
+                    tip="New or changed medicines need a current allergy review for this consultation. Complete consultation sends the medicines to the Dispensary."
+                />
             </aside>
         </div>
 
@@ -2103,8 +2238,8 @@ const changeHoldState = (action: 'hold' | 'resume') => {
 .consultation-workspace :deep(button:not(:focus-visible)) {
     box-shadow: none;
 }
+/* Demo Consultation: Withdraw on a medicine or service row card is now a word, so it keeps its own width. */
 .consultation-workspace :deep(button[aria-label^='Move ']),
-.consultation-workspace :deep(button[aria-label^='Withdraw ']),
 .consultation-workspace :deep(button[aria-label='Remove diagnosis']) {
     width: 28px;
     padding-inline: 4px;
