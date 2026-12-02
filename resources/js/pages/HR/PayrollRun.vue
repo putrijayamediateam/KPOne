@@ -5,6 +5,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import AccountantNote from '@/components/hr/payroll/AccountantNote.vue';
+import NetPayLine from '@/components/hr/payroll/NetPayLine.vue';
 import RmInput from '@/components/hr/payroll/RmInput.vue';
 import { on, runWords } from '@/components/hr/payroll/types';
 import InputError from '@/components/InputError.vue';
@@ -1092,6 +1093,7 @@ const strip = computed(() => [
                             </p>
                         </div>
                     </template>
+                    <NetPayLine :totals="current.totals" />
 
                     <form
                         v-if="run.canEdit && current.needsMtd"

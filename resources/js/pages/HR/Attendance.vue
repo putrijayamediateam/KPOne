@@ -393,8 +393,7 @@ const {
                                 data-test="privacy-line"
                             >
                                 KPOne records the time and a photo of you at
-                                each press. HR can see it. Kept for 7 years (to
-                                confirm).
+                                each press. HR can see it. Kept for 7 years.
                             </p>
                             <!-- HR month dry run S1 (owner, 16 Nov 2026): the break comes off the worked time, so nobody clocks out for it. -->
                             <p

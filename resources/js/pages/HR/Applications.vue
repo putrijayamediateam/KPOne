@@ -1053,9 +1053,9 @@ const {
                                     ? 'If the candidate does not choose times,'
                                     : 'Without a decision,'
                             }}
-                            KPOne closes this as Auto-rejected on
-                            {{ viewing.autoRejectOn }} and tells the
-                            candidate.</span
+                            KPOne closes this application on
+                            {{ viewing.autoRejectOn }} and lets the candidate
+                            know it was not successful.</span
                         >
                     </p>
                     <!-- HR-17c follow-up (b): HR gives more time; the count restarts from today. -->

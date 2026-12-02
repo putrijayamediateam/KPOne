@@ -152,7 +152,10 @@ test('the notice says why, that faces are not compared, what Not now does, and t
         text,
         /If you choose Not now, nothing is recorded and you are not clocked in or out\. Only a live photo counts\. If you can't use the camera, ask HR to add your time as a correction\./,
     );
-    assert.match(text, /\(to confirm in the PDPA review\)/);
+    assert.match(
+        text,
+        /kept for 7 years with your attendance record, then deleted\./,
+    );
     assert.match(notice, /mode === 'first-use'/);
     assert.match(notice, /data-test="clock-photo-notice-close"/);
 });

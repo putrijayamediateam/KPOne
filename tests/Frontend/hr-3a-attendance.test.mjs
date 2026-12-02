@@ -59,7 +59,7 @@ test('the privacy line says the time and a photo are recorded', () => {
     // HR-PHOTO (owner-approved change, 2026-11-12): every press carries a live photo, so the line says so.
     assert.match(
         template,
-        /KPOne\s+records\s+the\s+time\s+and\s+a\s+photo\s+of\s+you\s+at\s+each\s+press\.\s+HR\s+can\s+see\s+it\.\s+Kept\s+for\s+7\s+years\s+\(to\s+confirm\)\./,
+        /KPOne\s+records\s+the\s+time\s+and\s+a\s+photo\s+of\s+you\s+at\s+each\s+press\.\s+HR\s+can\s+see\s+it\.\s+Kept\s+for\s+7\s+years\./,
     );
     // One Clock in: the camera lives in the shared ClockPhotoDialog and opens from Me; this page never opens it and
     // never takes a file upload.
