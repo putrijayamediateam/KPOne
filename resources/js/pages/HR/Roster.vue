@@ -431,7 +431,7 @@ const isPlannerMonth = computed(
             aria-labelledby="planner-title"
             class="flex flex-col gap-3"
         >
-            <h2 id="planner-title" class="sr-only">Planner</h2>
+            <h2 id="planner-title" class="sr-only">Week planner</h2>
             <div class="flex flex-wrap items-end gap-3">
                 <div class="grid w-full gap-2 sm:w-56">
                     <Label for="planner-branch">Branch</Label>
