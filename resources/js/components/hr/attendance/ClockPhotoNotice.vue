@@ -43,7 +43,7 @@ defineEmits<{ continue: []; cancel: [] }>();
             <span
                 >The Director and the HR Manager can see it, and each time they
                 open it is recorded. It is kept for 7 years with your attendance
-                record, then deleted (to confirm in the PDPA review).</span
+                record, then deleted.</span
             >
             <span
                 v-if="mode === 'first-use'"
