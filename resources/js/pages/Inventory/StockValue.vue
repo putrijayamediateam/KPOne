@@ -460,7 +460,7 @@ const lossHelp: Record<string, string> = {
             class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-4 pb-5 lg:px-5"
         >
             <p
-                class="flex items-start gap-2 rounded-[22px] bg-[#fff4dc] px-4 py-2.5 text-sm font-medium text-[#8a5a00]"
+                class="flex items-start gap-2 rounded-[22px] bg-[#fff4dc] px-4 py-2.5 text-sm font-medium text-[#8a5a00] dark:bg-amber-950/70 dark:text-amber-200"
                 data-testid="valuation-banner"
             >
                 <Info
@@ -1298,7 +1298,7 @@ const lossHelp: Record<string, string> = {
                             >
                                 <button
                                     type="button"
-                                    class="inline-flex h-11 w-full items-center justify-center rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:w-fit"
+                                    class="inline-flex h-11 w-full items-center justify-center rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:bg-foreground/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 sm:w-fit dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                                     :disabled="downloading"
                                     :aria-busy="downloading"
                                     data-testid="journal-button"

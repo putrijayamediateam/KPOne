@@ -38,7 +38,7 @@ const chip =
         </div>
 
         <div
-            class="flex flex-col gap-1 rounded-[14px] bg-[#f8f8fa] px-4 py-3.5"
+            class="flex flex-col gap-1 rounded-[14px] bg-[#f8f8fa] px-4 py-3.5 dark:bg-muted/60"
         >
             <span class="text-xs text-[#86868b]"
                 >Allegation · date it happened {{ report.incidentOn }}</span
@@ -76,7 +76,9 @@ const chip =
                         ><span
                             class="mt-1.5 size-2.5 rounded-full bg-primary"
                         ></span
-                        ><span class="w-0.5 flex-1 bg-[#f0f0f3]"></span
+                        ><span
+                            class="w-0.5 flex-1 bg-[#f0f0f3] dark:bg-muted"
+                        ></span
                     ></span>
                     <span class="min-w-0 flex-1 pb-3"
                         ><span class="block font-medium"

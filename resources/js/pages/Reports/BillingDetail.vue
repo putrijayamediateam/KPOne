@@ -292,7 +292,7 @@ function applyTime() {
                                 :disabled="busy"
                                 :echo="false" /></label
                         ><Button
-                            class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90"
+                            class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                             :disabled="busy"
                             @click="perform()"
                             >{{ busy ? 'Preparing…' : 'Run report' }}</Button

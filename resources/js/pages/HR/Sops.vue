@@ -117,7 +117,7 @@ const percent = (done: number, all: number) =>
             <nav
                 v-if="tabs.length > 1"
                 aria-label="SOP sections"
-                class="ml-3 flex gap-0.5 rounded-full bg-[#e9e9ee] p-[3px]"
+                class="ml-3 flex gap-0.5 rounded-full bg-[#e9e9ee] p-[3px] dark:bg-muted"
             >
                 <button
                     v-for="t in tabs"
@@ -383,7 +383,7 @@ const percent = (done: number, all: number) =>
                                     ></span
                                 ><span class="mt-1 flex items-center gap-2"
                                     ><span
-                                        class="h-[5px] flex-1 overflow-hidden rounded-full bg-[#f2f2f5]"
+                                        class="h-[5px] flex-1 overflow-hidden rounded-full bg-[#f2f2f5] dark:bg-muted"
                                         ><span
                                             class="block h-full rounded-full bg-primary"
                                             :style="{
@@ -451,7 +451,7 @@ const percent = (done: number, all: number) =>
                         </div>
                         <div class="flex flex-wrap gap-2.5">
                             <div
-                                class="flex-[1_1_140px] rounded-xl bg-[#f8f8fa] px-3.5 py-2.5"
+                                class="flex-[1_1_140px] rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60"
                             >
                                 <span
                                     class="block text-xs text-muted-foreground"
@@ -461,7 +461,7 @@ const percent = (done: number, all: number) =>
                                 }}</span>
                             </div>
                             <div
-                                class="flex-[1_1_140px] rounded-xl bg-[#f8f8fa] px-3.5 py-2.5"
+                                class="flex-[1_1_140px] rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60"
                             >
                                 <span
                                     class="block text-xs text-muted-foreground"
@@ -474,7 +474,7 @@ const percent = (done: number, all: number) =>
                                 >
                             </div>
                             <div
-                                class="flex-[1_1_140px] rounded-xl bg-[#f8f8fa] px-3.5 py-2.5"
+                                class="flex-[1_1_140px] rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60"
                             >
                                 <span
                                     class="block text-xs text-muted-foreground"
@@ -693,7 +693,7 @@ const percent = (done: number, all: number) =>
                             <InputError :message="errors.roles" />
                         </fieldset>
                         <div
-                            class="rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 text-[13px]"
+                            class="rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 text-[13px] dark:bg-muted/60"
                         >
                             Who will see this:
                             <span class="font-semibold">—</span>

@@ -215,7 +215,7 @@ const canDownload = computed(() => props.ready && props.total > 0);
                 <div class="flex flex-wrap items-end gap-2 md:col-span-4">
                     <Button
                         type="submit"
-                        class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90"
+                        class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                         >Show invoices</Button
                     >
                     <Button type="button" variant="outline" @click="reset">

@@ -43,11 +43,11 @@ const CHIP = {
     mute: 'bg-background text-muted-foreground',
 } as const;
 const TINT = [
-    'bg-[#e3f6f5] text-[#0b6f69]',
-    'bg-[#f1ecfd] text-[#5a32a8]',
+    'bg-[#e3f6f5] text-[#0b6f69] dark:bg-teal-950/70 dark:text-teal-200',
+    'bg-[#f1ecfd] text-[#5a32a8] dark:bg-violet-950/70 dark:text-violet-200',
     'bg-warning-wash text-warning',
     'bg-info-wash text-info',
-    'bg-[#fde7ef] text-brand',
+    'bg-[#fde7ef] dark:bg-brand/20 text-brand',
 ];
 const chip =
     'flex-none whitespace-nowrap rounded-full px-[9px] py-0.5 text-[11.5px] font-semibold';
@@ -161,7 +161,7 @@ const attention = computed(() => [
                 <ActionLink
                     v-if="dashboard.can.roster"
                     href="/hr/roster"
-                    class="min-h-[38px] rounded-full bg-foreground px-5 text-[14px] font-semibold text-background max-lg:min-h-11"
+                    class="min-h-[38px] rounded-full bg-foreground px-5 text-[14px] font-semibold text-background max-lg:min-h-11 dark:bg-primary dark:text-primary-foreground"
                     >Open roster planner</ActionLink
                 >
             </div>
@@ -527,7 +527,7 @@ const attention = computed(() => [
                                         class="min-h-8 cursor-pointer rounded-full px-3 text-[12.5px] font-medium max-lg:min-h-11"
                                         :class="
                                             overtimeBranch === b.id
-                                                ? 'bg-foreground text-background'
+                                                ? 'bg-foreground text-background dark:bg-primary dark:text-primary-foreground'
                                                 : 'bg-background text-muted-foreground'
                                         "
                                         @click="
@@ -1080,12 +1080,12 @@ const attention = computed(() => [
                     <div class="flex flex-wrap gap-1.5">
                         <Link
                             href="/hr/payroll"
-                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold max-lg:min-h-11"
+                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold max-lg:min-h-11 dark:bg-muted"
                             >Payroll runs</Link
                         >
                         <Link
                             href="/hr/locum-pay"
-                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold max-lg:min-h-11"
+                            class="inline-flex min-h-9 items-center rounded-full bg-[#f0f0f3] px-3 text-[12.5px] font-semibold max-lg:min-h-11 dark:bg-muted"
                             >Locum pay</Link
                         >
                     </div>

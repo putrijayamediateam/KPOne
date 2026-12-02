@@ -154,7 +154,7 @@ const requestThese = () => {
             <template v-if="suggestions.canRequest" #actions>
                 <Button
                     type="button"
-                    class="min-h-11 w-full rounded-full border-foreground bg-foreground text-background hover:bg-foreground/85 sm:w-auto lg:min-h-9"
+                    class="min-h-11 w-full rounded-full border-foreground bg-foreground text-background hover:bg-foreground/85 sm:w-auto lg:min-h-9 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                     :disabled="!ticked.length || !oneLocation"
                     data-testid="reorder-request-these"
                     @click="requestThese"

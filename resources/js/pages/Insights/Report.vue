@@ -549,7 +549,7 @@ const occupancyMax = computed(() =>
                     </label>
                     <Button
                         type="submit"
-                        class="rounded-full bg-foreground px-5 font-semibold text-background hover:bg-foreground/90"
+                        class="rounded-full bg-foreground px-5 font-semibold text-background hover:bg-foreground/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                         >Apply filters</Button
                     >
                 </form>

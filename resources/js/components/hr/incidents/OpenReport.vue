@@ -36,7 +36,7 @@ const statusTone = (status: string) =>
             }}</span>
             <span
                 v-if="report.needsClinicalReview"
-                :class="[chip, 'bg-[#fde7ef] text-brand']"
+                :class="[chip, 'bg-[#fde7ef] text-brand dark:bg-brand/20']"
                 >Needs clinical review</span
             >
             <span
@@ -46,28 +46,31 @@ const statusTone = (status: string) =>
             >
         </div>
         <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5">
+            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60">
                 <span class="block text-xs text-[#86868b]">Branch</span
                 ><span class="font-medium">{{ report.branch }}</span>
             </div>
-            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5">
+            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60">
                 <span class="block text-xs text-[#86868b]">Happened</span
                 ><span class="font-medium">{{ report.occurredAt ?? '—' }}</span>
             </div>
-            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5">
+            <div class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60">
                 <span class="block text-xs text-[#86868b]">Reported</span
                 ><span class="font-medium">{{ report.reportedOn ?? '—' }}</span>
             </div>
             <div
                 v-if="report.manager && report.reporter"
-                class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5"
+                class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60"
             >
                 <span class="block text-xs text-[#86868b]">Reported by</span
                 ><span class="font-medium">{{ report.reporter }}</span>
             </div>
         </div>
 
-        <p v-if="report.ownRefusal" class="rounded-xl bg-[#f8f8fa] p-3 text-sm">
+        <p
+            v-if="report.ownRefusal"
+            class="rounded-xl bg-[#f8f8fa] p-3 text-sm dark:bg-muted/60"
+        >
             {{ report.ownRefusal }}
         </p>
 
@@ -172,7 +175,7 @@ const statusTone = (status: string) =>
                     <li
                         v-for="(n, i) in report.notes"
                         :key="i"
-                        class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5"
+                        class="rounded-xl bg-[#f8f8fa] px-3.5 py-2.5 dark:bg-muted/60"
                     >
                         <span class="block text-xs text-[#86868b]"
                             >{{ n.by }} · {{ n.on }}</span

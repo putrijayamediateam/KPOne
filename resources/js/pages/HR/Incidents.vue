@@ -39,7 +39,7 @@ const TONE = {
     warn: 'bg-warning-wash text-warning',
     info: 'bg-info-wash text-info',
     mute: 'bg-background text-muted-foreground',
-    bad: 'bg-[#fde7ef] text-brand',
+    bad: 'bg-[#fde7ef] dark:bg-brand/20 text-brand',
 } as const;
 const statusTone = (status: string) =>
     status === 'reported'
@@ -53,7 +53,7 @@ const card = 'rounded-[14px] bg-card shadow-card ring-1 ring-foreground/[0.04]';
 const pill =
     'inline-flex min-h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold max-lg:min-h-11';
 const ghost =
-    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] px-4 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-50';
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] dark:bg-muted px-4 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-50';
 const countOf = (status: 'reported' | 'acknowledged') =>
     rows.value.filter((r) => r.status === status).length;
 </script>
@@ -133,7 +133,7 @@ const countOf = (status: 'reported' | 'acknowledged') =>
                             pill,
                             incidents.tab === t.value
                                 ? 'bg-card text-foreground ring-1 ring-foreground/[0.16]'
-                                : 'bg-[#f0f0f3] text-muted-foreground',
+                                : 'bg-[#f0f0f3] text-muted-foreground dark:bg-muted',
                         ]"
                         @click="selectTab(t.value)"
                     >

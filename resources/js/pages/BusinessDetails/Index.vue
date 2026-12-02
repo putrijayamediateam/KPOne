@@ -650,7 +650,7 @@ const reload = () =>
                                 :class="
                                     t.on
                                         ? 'justify-end bg-[#34c759]'
-                                        : 'justify-start bg-[#e5e5ea]'
+                                        : 'justify-start bg-[#e5e5ea] dark:bg-muted'
                                 "
                             >
                                 <span
