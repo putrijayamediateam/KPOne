@@ -2,7 +2,7 @@
 
 KPOne is Klinik Putrijaya's internal clinic system: PHP 8.4, Laravel 13, Inertia 3, Vue 3 with TypeScript, Tailwind 4 and PostgreSQL 18.
 These rules come from `AGENTS.md` and `CLAUDE.md`, which apply in full. If this file and `AGENTS.md` disagree, `AGENTS.md` wins.
-Read `docs/HANDOVER-2026-12-01.md` before you start any work.
+Read `docs/HANDOVER-2026-12-02.md` (the latest handover) before you start any work; `docs/HANDOVER-2026-12-01.md` holds the earlier history.
 
 ## Never
 - Never open, print, create, edit or commit a real `.env` file. Use `.env.example` only.

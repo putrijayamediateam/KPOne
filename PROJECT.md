@@ -1,11 +1,16 @@
 # KPOne project
 
-Latest merged delivery (1 Dec 2026): PR #1622 — Insights Overview in the demo look, merged as `49f609c61`, the last
-PR of the 1:1 demo port. This list is short on purpose. Every merge from PR #209 onwards, and the owner decisions behind
+Latest merged delivery (2 Dec 2026): PR #1641 — `/inventory` tables fit 1366, merged as `29f7ec7e2`, after the doctor
+screens in the demo look (#1634, #1635), CLOCK-5 (#1636), owner wording (#1637, #1638), QA polish (#1639) and DARK-2
+(#1640). Start with [docs/HANDOVER-2026-12-02.md](docs/HANDOVER-2026-12-02.md). The 1:1 demo port itself ended with
+PR #1622 (Insights Overview, `49f609c61`, 1 Dec). This list is short on purpose. Every merge from PR #209 onwards, and the owner decisions behind
 them, are in [docs/BASELINE.md](docs/BASELINE.md) and [docs/BASELINE-HISTORY.md](docs/BASELINE-HISTORY.md).
 
 Main merges since the 3 Nov list below, newest first:
 
+- PRs #1634 to #1641 (2 Dec) — the doctor's Consultation queue and Consultation page in the demo look, CLOCK-5 (four
+  clock-dependent tests), owner wording, QA polish, DARK-2 (dark variants for the demo's fixed light colours) and the
+  `/inventory` tables at 1366. See docs/HANDOVER-2026-12-02.md.
 - PR #1623 (`ff7f641e3`) — CLOCK-4: two tests failed after Kuala Lumpur midnight on the 1st of a month. Test only.
 - PRs #1526 to #1622 (29 Nov to 1 Dec) — the 1:1 demo port: every screen laid out like the owner's demo, layout and
   look only, partly through group PRs #1558, #1570, #1594, #1608, #1610 and #1616. KPOne names are kept except the
