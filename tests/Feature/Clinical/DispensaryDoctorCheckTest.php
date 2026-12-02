@@ -544,6 +544,9 @@ class DispensaryDoctorCheckTest extends ClinicalTestCase
 
     public function test_cl3_settings_show_who_last_changed_the_switch_and_the_waiting_link_only_to_the_supervisor(): void
     {
+        // CLOCK-5: start on the hand-checked day, before the accounts are built, so their branch assignments are
+        // already effective when the test travels to 02:41 UTC below.
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 00:00:00', 'UTC'));
         $supervisor = $this->actor('ca_supervisor');
         $this->selectBranch($supervisor, $this->branch);
         // Never changed: the starting row has no person.
