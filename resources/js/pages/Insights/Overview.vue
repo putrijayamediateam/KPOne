@@ -117,13 +117,14 @@ const unit = (kind: string, count: number) =>
         : `${count} waiting`;
 
 // Neutral dot for "never due", amber for a close that needs work; no red.
+// QA polish (handover, 1 Dec): a colour per state; the word beside the dot always says it, never colour alone.
 const closeTone: Record<string, string> = {
-    approved: 'bg-muted-foreground/40',
-    open: 'bg-muted-foreground/40',
+    approved: 'bg-success',
+    open: 'bg-info',
     before_start: 'bg-muted-foreground/40',
     waiting: 'bg-warning',
-    returned: 'bg-warning',
-    not_counted: 'bg-warning',
+    returned: 'bg-destructive',
+    not_counted: 'bg-destructive',
 };
 
 const panelTotal = computed(() =>
@@ -700,25 +701,25 @@ const firstRow = computed(() => props.overview.branches[0]);
                                         </th>
                                         <th
                                             scope="col"
-                                            class="py-2 text-right font-medium"
+                                            class="py-2 pl-6 text-right font-medium"
                                         >
                                             Today so far
                                         </th>
                                         <th
                                             scope="col"
-                                            class="py-2 text-right font-medium"
+                                            class="py-2 pl-6 text-right font-medium"
                                         >
                                             Month to yesterday
                                         </th>
                                         <th
                                             scope="col"
-                                            class="py-2 text-right font-medium"
+                                            class="py-2 pl-6 text-right font-medium"
                                         >
                                             Same days last month
                                         </th>
                                         <th
                                             scope="col"
-                                            class="py-2 text-right font-medium"
+                                            class="py-2 pl-6 text-right font-medium"
                                         >
                                             Difference
                                         </th>
@@ -737,7 +738,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             {{ row.branch }}
                                         </th>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 myrNoBreak(
@@ -746,7 +747,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             }}
                                         </td>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 row.sales
@@ -760,7 +761,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             }}
                                         </td>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 row.sales
@@ -774,7 +775,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             }}
                                         </td>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 row.sales
@@ -798,7 +799,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             Total
                                         </th>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 totals.today === null
@@ -807,7 +808,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             }}
                                         </td>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 totals.monthToYesterday === null
@@ -818,7 +819,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             }}
                                         </td>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 totals.lastMonth === null
@@ -827,7 +828,7 @@ const firstRow = computed(() => props.overview.branches[0]);
                                             }}
                                         </td>
                                         <td
-                                            class="py-2 text-right tabular-nums"
+                                            class="py-2 pl-6 text-right tabular-nums"
                                         >
                                             {{
                                                 totals.monthToYesterday ===

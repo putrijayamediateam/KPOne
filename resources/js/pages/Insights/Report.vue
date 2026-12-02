@@ -1087,7 +1087,7 @@ const occupancyMax = computed(() =>
                                             class="p-2 font-medium max-sm:[overflow-wrap:anywhere]"
                                         >
                                             <span
-                                                class="line-clamp-2"
+                                                class="sm:line-clamp-2"
                                                 :title="row.name"
                                                 >{{ row.name }}</span
                                             >

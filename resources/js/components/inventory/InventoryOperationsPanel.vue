@@ -1993,7 +1993,7 @@ const saveReorder = () =>
                                 </td>
                                 <td
                                     data-label="Requested"
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:pr-0 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -2004,7 +2004,7 @@ const saveReorder = () =>
                                 </td>
                                 <td
                                     data-label="Sent"
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:pr-0 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
