@@ -85,7 +85,7 @@ const selectedShift = computed(
             <h1 class="text-[13px] font-semibold">Open shifts</h1>
             <Button
                 v-if="openShifts.canManage && openShifts.tab === 'open'"
-                class="ml-auto min-h-[38px] bg-foreground px-5 text-[14px] font-semibold text-background hover:bg-foreground/85 max-lg:min-h-11"
+                class="ml-auto min-h-[38px] bg-foreground px-5 text-[14px] font-semibold text-background hover:bg-foreground/85 max-lg:min-h-11 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                 data-test="open-shift-new"
                 @click="startPost"
                 >Post an open shift</Button

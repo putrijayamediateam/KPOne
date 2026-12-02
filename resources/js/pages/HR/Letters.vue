@@ -107,7 +107,7 @@ const card = 'rounded-[14px] bg-card shadow-card ring-1 ring-foreground/[0.04]';
 const pill =
     'inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] max-lg:min-h-11';
 const ghost =
-    'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] px-3.5 text-[13px] font-semibold text-foreground hover:bg-accent disabled:opacity-50 max-lg:min-h-11';
+    'inline-flex min-h-10 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] dark:bg-muted px-3.5 text-[13px] font-semibold text-foreground hover:bg-accent disabled:opacity-50 max-lg:min-h-11';
 const templateRow = (t: { id: string }) => issue.template === t.id;
 </script>
 
@@ -126,7 +126,7 @@ const templateRow = (t: { id: string }) => issue.template === t.id;
             <nav
                 v-if="tabs.length > 1"
                 aria-label="Letter sections"
-                class="ml-3 flex flex-wrap gap-0.5 rounded-full bg-[#e9e9ee] p-[3px]"
+                class="ml-3 flex flex-wrap gap-0.5 rounded-full bg-[#e9e9ee] p-[3px] dark:bg-muted"
             >
                 <button
                     v-for="t in tabs"
@@ -391,7 +391,7 @@ const templateRow = (t: { id: string }) => issue.template === t.id;
             </aside>
 
             <main
-                class="flex min-w-0 flex-col items-center gap-3 rounded-[14px] bg-[#ebebef] p-[18px]"
+                class="flex min-w-0 flex-col items-center gap-3 rounded-[14px] bg-[#ebebef] p-[18px] dark:bg-muted"
             >
                 <div class="flex flex-wrap items-center gap-2.5 self-stretch">
                     <h2 class="text-[17px] font-semibold tracking-[-0.01em]">

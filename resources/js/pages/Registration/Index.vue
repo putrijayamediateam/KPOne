@@ -1002,7 +1002,7 @@ const relatedPages = computed(() =>
                                 class="inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] font-medium transition-colors lg:min-h-8"
                                 :class="
                                     String(form.doctor_id) === String(doctor.id)
-                                        ? 'border-foreground bg-foreground text-background'
+                                        ? 'border-foreground bg-foreground text-background dark:bg-primary dark:text-primary-foreground'
                                         : 'border-border bg-card text-foreground hover:bg-muted/60'
                                 "
                                 :aria-pressed="

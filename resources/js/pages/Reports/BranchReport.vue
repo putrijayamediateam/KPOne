@@ -667,7 +667,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                             @pending="pending.visit_types = $event"
                         />
                         <Button
-                            class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90"
+                            class="min-h-10 rounded-full bg-foreground px-[22px] font-semibold text-background hover:bg-foreground/90 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                             :disabled="busy"
                             @click="perform()"
                             >Run report</Button
@@ -1065,7 +1065,7 @@ function applySelection(key: 'methods' | 'visit_types', value: string[]) {
                                                 j === 3
                                                     ? 'font-semibold text-[#c2185b]'
                                                     : j === 2
-                                                      ? 'text-[#8a5a00]'
+                                                      ? 'text-[#8a5a00] dark:text-amber-200'
                                                       : ''
                                             "
                                         >
