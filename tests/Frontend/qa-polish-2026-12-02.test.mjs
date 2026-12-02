@@ -50,8 +50,11 @@ test('Transfers line values share one right edge on a phone', () => {
     );
 
     assert.equal(
-        (panel.match(/max-sm:py-0\.5 max-sm:pr-0 max-sm:text-left/g) ?? [])
-            .length,
+        (
+            panel.match(
+                /@max-\[420px\]:py-0\.5 @max-\[420px\]:pr-0 @max-\[420px\]:text-left/g,
+            ) ?? []
+        ).length,
         2,
     );
 });

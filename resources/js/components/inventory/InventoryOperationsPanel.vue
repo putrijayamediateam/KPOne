@@ -1924,7 +1924,7 @@ const saveReorder = () =>
                     v-for="row in operations.stockRequests"
                     v-show="selectedStockRequestId === row.publicId"
                     :key="row.publicId"
-                    class="min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
+                    class="@container min-w-0 space-y-2 rounded-[10px] border border-border p-3.5"
                 >
                     <div class="flex flex-wrap items-center gap-2.5">
                         <span
@@ -1937,7 +1937,7 @@ const saveReorder = () =>
                     </p>
                     <table
                         v-if="row.lines.length"
-                        class="w-full text-sm max-sm:block"
+                        class="w-full text-sm @max-[420px]:block"
                         data-testid="transfer-lines"
                     >
                         <caption class="sr-only">
@@ -1946,7 +1946,7 @@ const saveReorder = () =>
                                 row.number
                             }}
                         </caption>
-                        <thead class="max-sm:sr-only">
+                        <thead class="@max-[420px]:sr-only">
                             <tr
                                 class="text-left text-[12.5px] text-muted-foreground"
                             >
@@ -1973,11 +1973,11 @@ const saveReorder = () =>
                                 </th>
                             </tr>
                         </thead>
-                        <tbody class="max-sm:block">
+                        <tbody class="@max-[420px]:block">
                             <tr
                                 v-for="line in row.lines"
                                 :key="`transfer-line-${line.publicId}`"
-                                class="border-b border-border align-top last:border-0 max-sm:block max-sm:py-2"
+                                class="border-b border-border align-top last:border-0 @max-[420px]:block @max-[420px]:py-2"
                             >
                                 <td class="py-2 pr-2 break-words">
                                     <span class="block font-medium">{{
@@ -1993,7 +1993,7 @@ const saveReorder = () =>
                                 </td>
                                 <td
                                     data-label="Requested"
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:pr-0 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums @max-[420px]:flex @max-[420px]:justify-between @max-[420px]:gap-2 @max-[420px]:py-0.5 @max-[420px]:pr-0 @max-[420px]:text-left @max-[420px]:before:text-[12.5px] @max-[420px]:before:text-muted-foreground @max-[420px]:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -2004,7 +2004,7 @@ const saveReorder = () =>
                                 </td>
                                 <td
                                     data-label="Sent"
-                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:pr-0 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+                                    class="py-2 pr-2 text-right whitespace-nowrap tabular-nums @max-[420px]:flex @max-[420px]:justify-between @max-[420px]:gap-2 @max-[420px]:py-0.5 @max-[420px]:pr-0 @max-[420px]:text-left @max-[420px]:before:text-[12.5px] @max-[420px]:before:text-muted-foreground @max-[420px]:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
@@ -2015,7 +2015,7 @@ const saveReorder = () =>
                                 </td>
                                 <td
                                     data-label="Received"
-                                    class="py-2 text-right whitespace-nowrap tabular-nums max-sm:flex max-sm:justify-between max-sm:gap-2 max-sm:py-0.5 max-sm:text-left max-sm:before:text-[12.5px] max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-label)]"
+                                    class="py-2 text-right whitespace-nowrap tabular-nums @max-[420px]:flex @max-[420px]:justify-between @max-[420px]:gap-2 @max-[420px]:py-0.5 @max-[420px]:text-left @max-[420px]:before:text-[12.5px] @max-[420px]:before:text-muted-foreground @max-[420px]:before:content-[attr(data-label)]"
                                 >
                                     {{
                                         transferQuantity(
