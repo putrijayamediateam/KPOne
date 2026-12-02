@@ -182,7 +182,7 @@ const {
             <div
                 role="tablist"
                 aria-label="Leave sections"
-                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px]"
+                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px] dark:bg-muted"
             >
                 <button
                     v-for="t in tabs"
@@ -228,7 +228,7 @@ const {
                     Waiting for your approval
                 </h2>
                 <span
-                    class="rounded-full bg-[#fde7ef] px-[9px] py-0.5 text-xs font-semibold text-brand"
+                    class="rounded-full bg-[#fde7ef] px-[9px] py-0.5 text-xs font-semibold text-brand dark:bg-brand/20"
                     >{{ leave.approvals.pending.length }}</span
                 >
             </div>
@@ -386,7 +386,7 @@ const {
                             <button
                                 v-if="r.evidence"
                                 type="button"
-                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
                                 @click="openEvidence(r)"
                             >
                                 Evidence ({{ r.evidence.files.length }})<span
@@ -398,7 +398,7 @@ const {
                             </button>
                             <button
                                 type="button"
-                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                                class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
                                 @click="openAction('manager-cancel', r)"
                             >
                                 Cancel approved leave
@@ -453,7 +453,9 @@ const {
                     >
                 </div>
                 <div class="flex gap-2">
-                    <div class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5">
+                    <div
+                        class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 dark:bg-muted/60"
+                    >
                         <div class="text-[11.5px] text-muted-foreground">
                             Balance now
                         </div>
@@ -461,7 +463,9 @@ const {
                             {{ selectedPending.balanceNow ?? '—' }}
                         </div>
                     </div>
-                    <div class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5">
+                    <div
+                        class="flex-1 rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 dark:bg-muted/60"
+                    >
                         <div class="text-[11.5px] text-muted-foreground">
                             Left after this
                         </div>
@@ -497,7 +501,7 @@ const {
                     <button
                         v-if="selectedPending.evidence.files.length > 0"
                         type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
                         @click="openEvidence(selectedPending)"
                     >
                         View<span class="sr-only">
@@ -508,7 +512,7 @@ const {
                     <button
                         v-if="selectedPending.evidence.canAdd"
                         type="button"
-                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9"
+                        class="inline-flex min-h-11 cursor-pointer items-center rounded-full bg-[#f4f4f6] px-3.5 text-[12.5px] font-semibold sm:min-h-9 dark:bg-muted"
                         @click="openEvidence(selectedPending)"
                     >
                         Add file<span class="sr-only">
@@ -536,14 +540,14 @@ const {
                 <div class="flex gap-2">
                     <button
                         type="button"
-                        class="min-h-11 flex-1 cursor-pointer rounded-full bg-[#f4f4f6] font-medium"
+                        class="min-h-11 flex-1 cursor-pointer rounded-full bg-[#f4f4f6] font-medium dark:bg-muted"
                         @click="openAction('reject', selectedPending)"
                     >
                         Reject…
                     </button>
                     <button
                         type="button"
-                        class="min-h-11 flex-[2] cursor-pointer rounded-full bg-foreground font-semibold text-background"
+                        class="min-h-11 flex-[2] cursor-pointer rounded-full bg-foreground font-semibold text-background dark:bg-primary dark:text-primary-foreground"
                         @click="openAction('approve', selectedPending)"
                     >
                         Approve
@@ -934,7 +938,7 @@ const {
                             >
                                 <span
                                     v-if="row.cells[day.date]"
-                                    class="inline-block rounded-full bg-[#fde7ef] px-1 font-semibold text-brand"
+                                    class="inline-block rounded-full bg-[#fde7ef] px-1 font-semibold text-brand dark:bg-brand/20"
                                     :title="
                                         cellName(
                                             row.name,

@@ -33,11 +33,11 @@ const statusTone = (status: string) =>
         ? 'bg-warning-wash text-warning'
         : 'bg-background text-muted-foreground';
 const TINT = [
-    'bg-[#e3f6f5] text-[#0b6f69]',
-    'bg-[#f1ecfd] text-[#5a32a8]',
+    'bg-[#e3f6f5] text-[#0b6f69] dark:bg-teal-950/70 dark:text-teal-200',
+    'bg-[#f1ecfd] text-[#5a32a8] dark:bg-violet-950/70 dark:text-violet-200',
     'bg-warning-wash text-warning',
     'bg-info-wash text-info',
-    'bg-[#fde7ef] text-brand',
+    'bg-[#fde7ef] dark:bg-brand/20 text-brand',
 ];
 const initials = (name: string) =>
     name
@@ -51,7 +51,7 @@ const card = 'rounded-[14px] bg-card shadow-card ring-1 ring-foreground/[0.04]';
 const pill =
     'inline-flex min-h-[34px] items-center rounded-full px-3.5 text-[13px] font-semibold max-lg:min-h-11';
 const ghost =
-    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] px-4 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-50';
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-[#f0f0f3] dark:bg-muted px-4 text-sm font-semibold text-foreground hover:bg-accent disabled:opacity-50';
 </script>
 
 <template>
@@ -67,7 +67,7 @@ const ghost =
             <span aria-hidden="true" class="text-[#c7c7cc]">/</span>
             <h1 class="text-[13px] font-semibold">Discipline</h1>
             <span
-                class="ml-2 rounded-full bg-[#f1ecfd] px-2.5 py-1 text-xs font-semibold text-[#5a32a8]"
+                class="ml-2 rounded-full bg-[#f1ecfd] px-2.5 py-1 text-xs font-semibold text-[#5a32a8] dark:bg-violet-950/70 dark:text-violet-200"
                 >Restricted · Director and HR Manager</span
             >
             <button
@@ -130,7 +130,7 @@ const ghost =
                             pill,
                             discipline.tab === t.value
                                 ? 'bg-card text-foreground ring-1 ring-foreground/[0.16]'
-                                : 'bg-[#f0f0f3] text-muted-foreground',
+                                : 'bg-[#f0f0f3] text-muted-foreground dark:bg-muted',
                         ]"
                         @click="selectTab(t.value)"
                     >

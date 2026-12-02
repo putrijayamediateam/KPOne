@@ -143,7 +143,7 @@ const tick =
             <nav
                 v-if="tabs.length > 1"
                 aria-label="Memo sections"
-                class="ml-3 flex gap-0.5 rounded-full bg-[#e9e9ee] p-[3px]"
+                class="ml-3 flex gap-0.5 rounded-full bg-[#e9e9ee] p-[3px] dark:bg-muted"
             >
                 <button
                     v-for="t in tabs"
@@ -875,7 +875,7 @@ const tick =
                             <InputError :message="errors.file" />
                         </div>
                         <div
-                            class="rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 text-[13px]"
+                            class="rounded-[14px] bg-[#f8f8fa] px-3 py-2.5 text-[13px] dark:bg-muted/60"
                             role="status"
                             data-test="memo-audience-count"
                         >

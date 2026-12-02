@@ -165,7 +165,7 @@ const {
             >
             <Button
                 v-if="claims.setUp"
-                class="ml-auto min-h-[38px] bg-foreground px-5 text-[14px] font-semibold text-background hover:bg-foreground/85 max-lg:min-h-11"
+                class="ml-auto min-h-[38px] bg-foreground px-5 text-[14px] font-semibold text-background hover:bg-foreground/85 max-lg:min-h-11 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
                 data-test="claim-new"
                 @click="newClaim"
                 >New claim</Button
@@ -228,7 +228,7 @@ const {
                             class="rounded-full px-2 py-0.5 text-[11.5px] font-semibold tabular-nums"
                             :class="
                                 claims.tab === t.value
-                                    ? 'bg-[#fde7ef] text-brand'
+                                    ? 'bg-[#fde7ef] text-brand dark:bg-brand/20'
                                     : 'bg-background text-muted-foreground'
                             "
                             >{{ tabCount(t.value) }}</span

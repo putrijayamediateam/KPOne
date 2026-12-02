@@ -191,7 +191,7 @@ const {
             <div
                 role="tablist"
                 aria-label="Attendance sections"
-                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px]"
+                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px] dark:bg-muted"
             >
                 <button
                     v-for="t in tabs"
