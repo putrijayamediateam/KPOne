@@ -2,6 +2,9 @@
 
 These rules apply to the entire repository.
 
+Every tool (Claude Code, opencode, Copilot or a person) starts by reading `CLAUDE.md` (working rules, quality gate and
+release flow; they apply to all tools) and the latest handover, `docs/HANDOVER-2026-12-02.md`.
+
 ## Non-negotiable boundaries
 
 - KPOne is independent. Do not modify, import code from, or add a runtime dependency on `MiniWeb_KlinikPutrijaya_Fullstack`.
