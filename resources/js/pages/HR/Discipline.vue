@@ -77,7 +77,7 @@ const ghost =
                 data-test="case-new"
                 @click="startCase"
             >
-                Open a case
+                Open a disciplinary case
             </button>
         </header>
         <div class="flex flex-col gap-1 px-5 pt-3">
@@ -221,11 +221,11 @@ const ghost =
             <aside class="flex min-w-0 flex-col gap-3.5">
                 <section
                     v-if="form.open"
-                    aria-label="Open a case"
+                    aria-label="Open a disciplinary case"
                     class="flex flex-col gap-2.5 rounded-[14px] bg-card px-4 py-[18px] shadow-[0_0_0_2px_#1d1d1f]"
                 >
                     <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                        Open a case
+                        Open a disciplinary case
                     </h2>
                     <p class="text-xs text-[#86868b]">
                         The allegation is kept as written and cannot be edited.
@@ -336,7 +336,7 @@ const ghost =
                     data-test="case-actions"
                 >
                     <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                        Outcome
+                        Decision
                     </h2>
                     <p
                         v-if="discipline.open.outcome"

@@ -225,7 +225,7 @@ const {
                     id="approvals-title"
                     class="text-[17px] font-semibold tracking-[-0.01em]"
                 >
-                    Waiting for you
+                    Waiting for your approval
                 </h2>
                 <span
                     class="rounded-full bg-[#fde7ef] px-[9px] py-0.5 text-xs font-semibold text-brand"

@@ -88,7 +88,7 @@ const {
             class="flex flex-col gap-1 rounded-xl border bg-card p-4"
             data-test="case-outcome"
         >
-            <h2 id="outcome-title" class="text-sm font-semibold">Outcome</h2>
+            <h2 id="outcome-title" class="text-sm font-semibold">Decision</h2>
             <p class="font-medium">{{ props.case.outcome.label }}</p>
             <p v-if="props.case.outcome.letter" class="text-sm">
                 Letter
@@ -372,7 +372,7 @@ const {
             @confirm="close"
         >
             <div class="flex flex-col gap-2">
-                <Label id="outcome-label">Outcome</Label>
+                <Label id="outcome-label">Decision</Label>
                 <OperationalSelect
                     :model-value="outcome.code"
                     :options="
@@ -381,7 +381,7 @@ const {
                             label: o.label,
                         }))
                     "
-                    label="Outcome"
+                    label="Decision"
                     labelledby="outcome-label"
                     placeholder="Choose the outcome"
                     trigger-class="max-lg:min-h-11"
