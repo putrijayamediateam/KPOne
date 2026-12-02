@@ -74,6 +74,9 @@ class DrugLabelPrintLogTest extends VisitTestCase
 
     public function test_cl3_the_labels_page_shows_the_print_log_newest_first_and_the_label_limits(): void
     {
+        // CLOCK-5: start on the hand-checked day, before the fixture is built, so the staff assignments it creates are
+        // already effective when the test travels to 02:41 and 02:50 UTC below.
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 00:00:00', 'UTC'));
         [$f, $case] = $this->ready();
         $url = route('dispensary.labels', $case);
         $labels = app(DrugLabelService::class)->preview($f['ca'], $case);
