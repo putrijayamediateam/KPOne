@@ -22,11 +22,12 @@ class DispensaryCaseFactsTest extends ClinicalTestCase
 
     public function test_the_case_page_shows_age_coverage_queue_number_and_the_latest_tv_call(): void
     {
+        // Hand-checked example, at 02:41 UTC = 10:41 AM in Kuala Lumpur on 30 Nov 2026: today is the patient's 38th
+        // birthday (born 30 Nov 1988), so the age is 38, not 37. CLOCK-5: travel before the fixture is built, so the
+        // staff assignments it creates are already effective then.
+        $this->travelTo(CarbonImmutable::parse('2026-11-30 02:41:00', 'UTC'));
         $f = $this->prepared();
         $branch = $f['visit']->branch;
-        // Hand-checked example, at 02:41 UTC = 10:41 AM in Kuala Lumpur on 30 Nov 2026: today is the patient's 38th
-        // birthday (born 30 Nov 1988), so the age is 38, not 37.
-        $this->travelTo(CarbonImmutable::parse('2026-11-30 02:41:00', 'UTC'));
         $this->assertSame('Asia/Kuala_Lumpur', $branch->timezone);
         $born = '1988-11-30';
         DB::table('patients')->where('id', $f['visit']->patient_id)->update(['date_of_birth' => $born]);

@@ -65,10 +65,11 @@ class VisitHistoryTest extends BillingTestCase
     public function test_the_age_counts_the_full_year_on_the_birthday_morning(): void
     {
         // Hand-checked example: at 07:00 in Kuala Lumpur on 30 Nov 2026 a patient born 30 Nov 1988 is 38 years old.
+        // CLOCK-5: travel before the fixture is built, so the staff assignments it creates are already effective then.
+        $this->travelTo(CarbonImmutable::parse('2026-11-29 23:00:00', 'UTC'));
         [$visit, $ca] = $this->completedVisit();
         $this->assertSame('Asia/Kuala_Lumpur', $visit->branch->timezone);
         DB::table('patients')->where('id', $visit->patient_id)->update(['date_of_birth' => '1988-11-30']);
-        $this->travelTo(CarbonImmutable::parse('2026-11-29 23:00:00', 'UTC'));
 
         $this->actingAs($ca)->get(route('visits.history', $visit))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->where('history.patient.age', '38 years'));
