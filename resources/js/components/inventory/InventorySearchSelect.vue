@@ -349,7 +349,7 @@ onBeforeUnmount(() => clearTimeout(timer));
                 role="presentation"
                 class="px-3 py-2 text-xs text-muted-foreground"
             >
-                No matches.
+                No matches. Try another name or code.
             </li>
             <li
                 v-if="tooMany"
