@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
-import { ChevronDown } from '@lucide/vue';
+import { ChevronDown, Info } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
 import DifferenceRowMenu from '@/components/inventory/DifferenceRowMenu.vue';
 import InventoryOperationsPanel from '@/components/inventory/InventoryOperationsPanel.vue';
@@ -33,6 +33,7 @@ import { inventoryFilterError } from '@/types/inventory-operations';
 import type {
     InventoryOperations,
     InventoryReceiptMemoryContext,
+    StoreRequestDay,
 } from '@/types/inventory-operations';
 
 type InventoryRow = Record<
@@ -106,9 +107,17 @@ const props = defineProps<{
         expectedBranchId?: number;
         myReports?: { rows: MyDifferenceReport[]; total: number };
     };
+    // STK-60: the store's request day and the reminder (null without a store or the request permission).
+    storeDay?: StoreRequestDay | null;
+    // STK-47: the Central store link, for warehouse holders only.
+    canViewCentralStore?: boolean;
     errors?: Record<string, unknown>;
 }>();
 const canReport = computed(() => props.differences?.canReport === true);
+// STK-60: the reminder's button opens the stock request form in the panel below.
+const operationsPanel = ref<InstanceType<
+    typeof InventoryOperationsPanel
+> | null>(null);
 const reportTarget = ref<DifferenceTarget | null>(null);
 let reportTrigger: HTMLElement | null = null;
 const reportReturnQuery = computed(() => {
@@ -403,6 +412,25 @@ const clearFilters = () => {
             To report a difference, find the item below and open its row menu,
             then choose Report a difference.
         </p>
+
+        <!-- STK-60: the store request day reminder, inside KPOne only. It goes away once the branch has sent. -->
+        <div
+            v-if="storeDay?.reminder"
+            role="status"
+            class="flex flex-wrap items-center gap-3 rounded-xl border border-info/25 bg-info-wash px-4 py-2.5 text-[13px]"
+            data-testid="store-request-reminder"
+        >
+            <Info class="size-4 shrink-0 text-info" aria-hidden="true" />
+            <span class="min-w-0 flex-1">{{ storeDay.reminder.message }}</span>
+            <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                class="min-h-11 lg:min-h-9"
+                @click="operationsPanel?.openStoreRequest()"
+                >Start a store request</Button
+            >
+        </div>
 
         <!-- CL3 (demo layout): group pills, then one row of links for the chosen group. Every link stays in the page
              (v-show), in the same order as before; the controlled register still shows only to its viewers. -->
@@ -1237,8 +1265,11 @@ const clearFilters = () => {
         <InventoryReferenceDataPanel :reference-data="referenceData" />
 
         <InventoryOperationsPanel
+            ref="operationsPanel"
             :operations="operations"
             :receipt-memory-context="receiptMemoryContext"
+            :store-day="storeDay ?? null"
+            :can-view-central-store="canViewCentralStore === true"
         />
     </main>
 </template>
