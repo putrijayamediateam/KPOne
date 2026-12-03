@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Domain\Agents\Ask\AskSwitch;
 use App\Domain\Shared\Services\ClinicInsightsReportService;
 use App\Domain\Shared\Services\ClinicInsightsService;
 use App\Domain\Shared\Services\DailyReportExportService;
@@ -49,7 +48,6 @@ class ClinicInsightsController extends Controller
         return Inertia::render('Insights/Overview', [
             'canOverview' => true,
             'overview' => $overview->page($actor),
-            'askKpone' => AskSwitch::pathsFor($actor),
         ]);
     }
 

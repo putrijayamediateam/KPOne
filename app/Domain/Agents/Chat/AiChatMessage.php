@@ -21,6 +21,8 @@ use LogicException;
  * @property int $tokens_in
  * @property int $tokens_out
  * @property int $cost_sen
+ * @property bool $refused
+ * @property string|null $refused_topic
  * @property CarbonInterface $created_at
  * @property CarbonInterface|null $purged_at
  */
@@ -44,6 +46,6 @@ class AiChatMessage extends Model
 
     protected function casts(): array
     {
-        return ['body' => 'encrypted', 'figures' => 'encrypted:array', 'tools' => 'array', 'created_at' => 'datetime', 'purged_at' => 'datetime'];
+        return ['body' => 'encrypted', 'figures' => 'encrypted:array', 'tools' => 'array', 'refused' => 'boolean', 'created_at' => 'datetime', 'purged_at' => 'datetime'];
     }
 }

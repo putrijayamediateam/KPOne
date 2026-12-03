@@ -4,6 +4,7 @@ namespace App\Domain\Agents\Connector;
 
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Agents\AgentPermissions;
+use App\Domain\Agents\Models\AiAgent;
 use App\Domain\Agents\Models\AiAgentRun;
 use App\Domain\Agents\Services\AgentRunRecorder;
 use App\Domain\Agents\Tools\AgentToolGateway;
@@ -34,6 +35,17 @@ final class ConnectorToolRunner
 
     public const STATEMENT_TIMEOUT_MS = 10000;
 
+    /** @var (Closure(int): AiAgent)|null the agent each call runs as; null means the Claude connector */
+    private ?Closure $agent = null;
+
+    private string $permission = AgentPermissions::CONNECTOR_USE;
+
+    private string $auditEvent = 'ai_connector.tool_called';
+
+    private string $limitKey = 'connector-day:';
+
+    private string $refusedNoun = 'connector';
+
     public function __construct(
         private AgentRunRecorder $recorder,
         private AgentToolGateway $gateway,
@@ -41,6 +53,24 @@ final class ConnectorToolRunner
         private BranchAccessService $branches,
         private AggregatePayloadGuard $guard,
     ) {}
+
+    /**
+     * The same checks for another registered agent (Iris, docs/agents/AI-CHATBOX-DESIGN.md section 0.4): its own run, permission,
+     * audit event and daily-limit counter, and its own allowlist on the agent row.
+     *
+     * @param  Closure(int): AiAgent  $agent
+     */
+    public function asAgent(Closure $agent, string $permission, string $auditEvent, string $limitKey, string $noun): self
+    {
+        $copy = clone $this;
+        $copy->agent = $agent;
+        $copy->permission = $permission;
+        $copy->auditEvent = $auditEvent;
+        $copy->limitKey = $limitKey;
+        $copy->refusedNoun = $noun;
+
+        return $copy;
+    }
 
     /**
      * One data source with no branch of its own (`list_branches`).
@@ -112,17 +142,17 @@ final class ConnectorToolRunner
             }
         }
         // Only a request that is valid and allowed uses the daily limit.
-        if (RateLimiter::hit('connector-day:'.$user->id, 86400) > self::DAILY_LIMIT) {
+        if (RateLimiter::hit($this->limitKey.$user->id, 86400) > self::DAILY_LIMIT) {
             $this->audit($user, $toolCode, null, 'refused', 'rate_limited_day', 0, $params);
-            throw new ConnectorRefused('rate_limited_day', 'The daily limit of connector calls was reached. Try again tomorrow.');
+            throw new ConnectorRefused('rate_limited_day', 'The daily limit of '.$this->refusedNoun.' calls was reached. Try again tomorrow.');
         }
 
         try {
-            $agent = ConnectorAgent::ensure($user->organisation_id);
-            $run = $this->recorder->start($agent, 'connector_call', null, $user, AgentPermissions::CONNECTOR_USE);
+            $agent = $this->agent ? ($this->agent)($user->organisation_id) : ConnectorAgent::ensure($user->organisation_id);
+            $run = $this->recorder->start($agent, $this->agent ? 'tool_call' : 'connector_call', null, $user, $this->permission);
         } catch (AuthorizationException|ValidationException) {
             $this->audit($user, $toolCode, $branch, 'refused', 'agent_unavailable', 0, $params);
-            throw new ConnectorRefused('agent_unavailable', 'The connector is not available right now.');
+            throw new ConnectorRefused('agent_unavailable', 'The '.$this->refusedNoun.' is not available right now.');
         }
 
         try {
@@ -180,7 +210,7 @@ final class ConnectorToolRunner
     /** @param array<string, mixed> $params */
     private function finish(AiAgentRun $run, User $user, string $toolCode, ?Branch $branch, string $outcome, string $reason, array $params): void
     {
-        $this->recorder->fail($run, 'connector.'.$reason);
+        $this->recorder->fail($run, ($this->agent ? 'tool.' : 'connector.').$reason);
         $this->audit($user, $toolCode, $branch, $outcome, $reason, 0, $params);
     }
 
@@ -208,7 +238,7 @@ final class ConnectorToolRunner
     /** @param array<string, mixed> $params */
     private function audit(User $user, string $toolCode, ?Branch $branch, string $outcome, ?string $reason, int $rows = 0, array $params = []): mixed
     {
-        return $this->audit->record('ai_connector.tool_called', null, array_filter([
+        return $this->audit->record($this->auditEvent, null, array_filter([
             'tool' => $toolCode,
             'client_id' => $this->clientId($user),
             'branch_code' => $branch?->code,

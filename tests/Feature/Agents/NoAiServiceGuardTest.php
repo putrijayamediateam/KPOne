@@ -19,6 +19,8 @@ class NoAiServiceGuardTest extends TestCase
     private const FORBIDDEN_TEXT = [
         'anthropic', 'openai', 'api.anthropic.com', 'ANTHROPIC_', 'api.openai.com', 'OPENAI_', 'generativelanguage.googleapis.com', 'GEMINI_API',
         'api.mistral.ai', 'api.cohere', 'bedrock-runtime', 'api.groq.com', 'huggingface.co', 'aiplatform.googleapis.com',
+        // Iris (owner approval 2026-12-03): the local model runtime and its port are named only in the adapter folder and its settings file.
+        'ollama', '11434',
     ];
 
     private const FORBIDDEN_PACKAGES = [

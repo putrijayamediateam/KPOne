@@ -20,6 +20,7 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             branchContext: BranchContext;
+            iris?: { enabled: boolean };
             workspace: {
                 defaultUrl: string;
                 canEnterClinic: boolean;

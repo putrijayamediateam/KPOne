@@ -24,6 +24,8 @@ import {
     ref,
     watch,
 } from 'vue';
+import IrisPanel from '@/components/agents/IrisPanel.vue';
+import IrisSparkle from '@/components/agents/IrisSparkle.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -47,6 +49,7 @@ import UserMenuContent from '@/components/UserMenuContent.vue';
 import WorkspaceBranchSwitcher from '@/components/workspace/WorkspaceBranchSwitcher.vue';
 import { useApprovalCount } from '@/composables/useApprovalCount';
 import { getInitials } from '@/composables/useInitials';
+import { useIris } from '@/composables/useIris';
 
 // Clean Look shell (docs/design/CLEAN-LOOK-SPEC.md section 6): a 72 px icon rail, a 248 px menu panel that opens on hover or
 // focus, and a drawer below 1024 px. The menu comes from the server (ShellMenu, built from the permission-filtered Clinic
@@ -59,6 +62,12 @@ const workspace = computed(() => page.props.workspace);
 const areas = computed(() => workspace.value?.shellMenu ?? []);
 const branch = computed(() => page.props.branchContext?.active ?? null);
 const { count: approvalCount, label: approvalLabel } = useApprovalCount();
+// Iris (docs/agents/AI-CHATBOX-DESIGN.md section 0.8): above Settings on the rail, next to the profile button below 1024 px.
+const irisEnabled = computed(() => page.props.iris?.enabled === true);
+const hasSettingsArea = computed(() =>
+    areas.value.some((area) => area.key === 'settings'),
+);
+const { open: irisOpen, toggleIris } = useIris();
 
 const ICONS: Record<string, unknown> = {
     home: House,
@@ -318,7 +327,35 @@ const closeDrawer = () => {
                     class="my-1 h-px w-8 bg-border"
                     aria-hidden="true"
                 />
-                <div v-if="area.key === 'settings'" class="flex-1" />
+                <template v-if="area.key === 'settings'">
+                    <div class="flex-1" />
+                    <Tooltip v-if="irisEnabled">
+                        <TooltipTrigger as-child>
+                            <button
+                                type="button"
+                                class="mb-1 flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#4d94ff]/15 to-[#e05bd8]/15 shadow-[inset_0_0_0_1px_rgb(139_108_255_/_0.45)] transition-colors hover:from-[#4d94ff]/25 hover:to-[#e05bd8]/25 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                aria-label="Iris, AI helper"
+                                aria-haspopup="dialog"
+                                :aria-expanded="irisOpen"
+                                data-iris-trigger="rail"
+                                @click="toggleIris"
+                            >
+                                <IrisSparkle :size="22" />
+                            </button>
+                        </TooltipTrigger>
+                        <TooltipContent
+                            side="right"
+                            class="flex items-center gap-2 text-[12.5px]"
+                        >
+                            Iris
+                            <span
+                                class="rounded-full border border-current/30 px-1.5 text-[10px] font-semibold"
+                                >AI</span
+                            >
+                            <kbd class="text-[11px] opacity-70">⌘J</kbd>
+                        </TooltipContent>
+                    </Tooltip>
+                </template>
                 <Tooltip>
                     <TooltipTrigger as-child>
                         <Link
@@ -362,6 +399,20 @@ const closeDrawer = () => {
                         {{ area.title }}
                     </TooltipContent>
                 </Tooltip>
+            </template>
+            <template v-if="irisEnabled && !hasSettingsArea">
+                <div class="flex-1" />
+                <button
+                    type="button"
+                    class="mb-1 flex size-11 items-center justify-center rounded-xl bg-gradient-to-br from-[#4d94ff]/15 to-[#e05bd8]/15 shadow-[inset_0_0_0_1px_rgb(139_108_255_/_0.45)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    aria-label="Iris, AI helper"
+                    aria-haspopup="dialog"
+                    :aria-expanded="irisOpen"
+                    data-iris-trigger="rail"
+                    @click="toggleIris"
+                >
+                    <IrisSparkle :size="22" />
+                </button>
             </template>
             <Tooltip v-if="branch">
                 <TooltipTrigger as-child>
@@ -516,6 +567,18 @@ const closeDrawer = () => {
             />
         </Link>
         <WorkspaceBranchSwitcher />
+        <button
+            v-if="irisEnabled"
+            type="button"
+            class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#4d94ff]/15 to-[#e05bd8]/15 shadow-[inset_0_0_0_1px_rgb(139_108_255_/_0.45)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            aria-label="Iris, AI helper"
+            aria-haspopup="dialog"
+            :aria-expanded="irisOpen"
+            data-iris-trigger="bar"
+            @click="toggleIris"
+        >
+            <IrisSparkle :size="22" />
+        </button>
         <DropdownMenu>
             <DropdownMenuTrigger as-child>
                 <Button
@@ -631,4 +694,5 @@ const closeDrawer = () => {
             </nav>
         </SheetContent>
     </Sheet>
+    <IrisPanel />
 </template>

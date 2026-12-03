@@ -60,18 +60,27 @@ class ChatTest extends VisitTestCase
         $this->assertCount(0, $this->model->calls);
     }
 
-    public function test_only_the_director_may_use_it(): void
+    public function test_every_staff_role_may_ask_iris_except_the_tv_account_and_the_locum(): void
     {
-        foreach (['ca_supervisor', 'finance_officer', 'technical_admin', 'administrator', 'ca'] as $role) {
+        foreach (['queue_display', 'locum'] as $role) {
             $user = $this->actor($role);
             $this->actingAs($user)->getJson('/agents/chat')->assertForbidden();
             $this->ask($user, 'Hello')->assertForbidden();
         }
         $this->assertCount(0, $this->model->calls);
+        foreach (['ca', 'medical_assistant', 'ca_supervisor', 'finance_officer', 'technical_admin', 'administrator', 'branch_manager', 'resident_doctor'] as $role) {
+            $this->actingAs($this->actor($role))->getJson('/agents/chat')->assertOk()->assertJsonPath('maxChars', 1000);
+        }
         $holders = AgentPermissions::grants();
-        $this->assertSame(['director'], $holders[AgentPermissions::CHAT_USE]);
-        $this->assertSame(['director'], $holders[AgentPermissions::CHAT_HISTORY]);
-        $this->actingAs($this->actor('director'))->getJson('/agents/chat')->assertOk()->assertJsonPath('maxChars', 1000)->assertJsonCount(3, 'examples');
+        $this->assertSame(AgentPermissions::CHAT_USERS, $holders[AgentPermissions::CHAT_USE_OWN]);
+        $this->assertNotContains('queue_display', $holders[AgentPermissions::CHAT_USE_OWN]);
+        $this->assertNotContains('locum', $holders[AgentPermissions::CHAT_USE_OWN]);
+        $this->assertSame(['director', 'finance_officer'], $holders[AgentPermissions::CHAT_SQL]);
+        $this->assertSame(['director', 'finance_officer', 'store_admin', 'administrator', 'hr_manager'], $holders[AgentPermissions::CHAT_HISTORY]);
+        $this->assertSame(['branch_manager'], $holders[AgentPermissions::CHAT_HISTORY_BRANCH]);
+        $this->assertSame(['technical_admin'], $holders[AgentPermissions::CHAT_HISTORY_METADATA]);
+        $this->assertFalse($this->actor('technical_admin')->can(AgentPermissions::CHAT_HISTORY));
+        $this->actingAs($this->actor('director'))->getJson('/agents/chat')->assertOk()->assertJsonPath('historyMode', 'organisation')->assertJsonCount(3, 'examples');
     }
 
     public function test_a_question_runs_a_connector_tool_and_the_answer_carries_figures_from_the_tool_not_the_model(): void
@@ -160,6 +169,8 @@ class ChatTest extends VisitTestCase
 
     public function test_the_monthly_cap_stops_new_questions_with_the_reset_date(): void
     {
+        // A paid provider (the owner's later option F) reserves against the cap; the local model costs nothing.
+        config(['ai_chat.reserve_sen' => 100]);
         $director = $this->actor('director');
         $thread = AiChatThread::query()->create(['organisation_id' => $director->organisation_id, 'user_id' => $director->id, 'surface' => 'director_overview', 'title' => 'Old', 'is_archived' => false, 'created_at' => now(), 'last_used_at' => now()]);
         AiChatUsage::query()->create(['organisation_id' => $director->organisation_id, 'user_id' => $director->id, 'state' => 'settled', 'cost_sen' => 4950, 'created_at' => now(), 'settled_at' => now()]);
@@ -262,7 +273,7 @@ class ChatTest extends VisitTestCase
     public function test_a_person_cannot_open_or_continue_someone_elses_thread_and_others_history_is_audited(): void
     {
         $director = $this->actor('director');
-        $other = $this->actor('technical_admin');
+        $other = $this->actor('ca');
         $thread = AiChatThread::query()->create(['organisation_id' => $other->organisation_id, 'user_id' => $other->id, 'surface' => 'director_overview', 'title' => 'Theirs', 'is_archived' => false, 'created_at' => now(), 'last_used_at' => now()]);
         AiChatMessage::query()->create(['thread_id' => $thread->id, 'organisation_id' => $other->organisation_id, 'user_id' => $other->id, 'role' => 'user', 'body' => 'Their question', 'created_at' => now()]);
 

@@ -3,6 +3,7 @@
 namespace App\Domain\Agents\Services;
 
 use App\Domain\Access\TransactionalActorAuthority;
+use App\Domain\Agents\AgentPermissions;
 use App\Domain\Agents\Models\AiAgent;
 use App\Domain\Agents\Models\AiAgentMessage;
 use App\Domain\Agents\Models\AiAgentRun;
@@ -26,6 +27,9 @@ use Illuminate\Validation\ValidationException;
  */
 final class AgentRunRecorder
 {
+    /** `.own` permissions that may start a branchless run for the person's own question (see authoriseRequester). */
+    private const OWN_QUESTION_PERMISSIONS = [AgentPermissions::CHAT_USE_OWN];
+
     /** Allowed status changes; finished statuses never change again. */
     private const TRANSITIONS = [
         'queued' => ['working', 'failed', 'cancelled'],
@@ -216,7 +220,10 @@ final class AgentRunRecorder
         if ($branch !== null) {
             return $this->authority->lock($requester, $branch, $permission);
         }
-        if (! str_ends_with($permission, '.organisation')) {
+        // Iris (owner, 2026-12-03): a person's own question is a branchless run under their own `.own` permission. It grants no
+        // reach of its own: the gateway still checks the person's permission and branch on every read, and refuses a branchless
+        // read to anyone who does not see the whole organisation.
+        if (! str_ends_with($permission, '.organisation') && ! in_array($permission, self::OWN_QUESTION_PERMISSIONS, true)) {
             throw new AuthorizationException('A branch is needed for this request.');
         }
         $locked = User::query()->whereKey($requester->id)->where('organisation_id', $organisationId)->lockForUpdate()->first();
