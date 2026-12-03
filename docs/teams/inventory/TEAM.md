@@ -76,7 +76,7 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
 | `inventory.medicine_sales.view.organisation` | Director, Finance Officer | The medicine sales page (STK-44, P9) |
 | `inventory.purchase_orders.approve.organisation` | Director, Finance Officer | Approve purchase orders, never one they raised or submitted (STK-19) |
 | `inventory.purchase_requests.create.branch` | CA, CA Supervisor | Raise purchase requests; converting one uses the purchase order create permission (STK-18) |
-| `inventory.supplier_invoices.record.branch` / `.approve.branch` | record: CA Supervisor, Finance Officer; approve: Finance Officer, Director | Supplier invoice match; the recorder never decides (STK-22) |
+| `inventory.supplier_invoices.record.branch` / `.approve.branch` | record: Account Assistant, Finance Officer; approve: Finance Officer | Supplier invoice match; the recorder never decides (STK-22; STK-51 removed the Director, who sees the list read only through `finance.work.view.branch`) |
 | `inventory.controlled_register.view.branch` / `.check.branch` | CA Supervisor, Finance Officer, Director | Draft controlled-drug register and its second-person checks (STK-24) |
 | `inventory.recalls.manage.organisation` / `.lift.organisation` | start: Director; lift: Director, Finance Officer | Recalls across branches; never lifted by the starter (STK-25) |
 
@@ -133,6 +133,7 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
 | DD tiles | Inventory summary tiles (SKUs with stock, Total batches, Expired batches) stay in one row at every width, sentence case; fits 320 px | #633 (in batch #634) |
 | CL2-STOCK-A | Clean Look Stage 2, restyled in place (classes only): Inventory hub, the hub's operations panel outside the purchasing and transfer sections, Stock health, Stock count and Write-off, Batch holds, Recalls, Treatment room usage, Controlled register and its detail, Stock review | #1270, merged 27 Nov as `228446747` |
 | CL2-STOCK-A2 | Clean Look for Pilot readiness, Medicine sales and the difference row menu (classes only) | #1275, merged 27 Nov as `d4a42f8a5` |
+| STK-51 | Only a Finance Officer who did not record it accepts or rejects a supplier invoice mismatch; the Director loses `inventory.supplier_invoices.approve.branch` (migration `2026_12_03_100100`, `down()` gives it back) and sees the invoice list read only. Purchase order approval unchanged (Director and Finance Officer). Rebuilt from `main`; the old `feature/stk-50-51-*` branches were not merged | this PR |
 
 **1 Dec 2026 update (coordinator docs refresh).** Merged since the CL2-STOCK notes: Clean Look stage 3 stock pages (the CL3-STOCK PRs from #1327 to #1488); the 1:1 demo port: stock B screens and forms (#1528, #1544), Stock health and Stock other branches need (#1537), stock safety pages (#1550), Inventory hub (#1552), Stock count sheet (#1560), Fast moving and Slow moving labels (#1567), Supplier invoices at 1366 px (#1576), Purchase orders with the owner's approval sentence (#1604), Receiving (#1605), Treatment usage (#1606), one search-as-you-type picker (#1607), SKUs (#1609), Write-off cards (#1613), New purchase order dialog (#1614), Pilot readiness (#1615), Transfers (#1618) and Stock value and cost (#1619). **Owner decisions:** the two receipt forms both stay, headed "Quick receipt" and "Split lots and exceptions" (28 Nov); purchase order approval stays with the Director and the Finance Officer (27 Nov); Fast moving and Slow moving reuse the cycle-count ABC classes over 90 days (30 Nov); the picker keeps its 25-result limit (30 Nov); the clinic's real inventory and prices may go on kpjaya.com for the Puchong test (25 Nov, written exception; patients stay fictional). The roles review of 30 Nov: the Branch Manager gets `inventory.variances.approve.branch` and the controlled register view; the CA Supervisor loses organisation-wide master data, purchase order create, warehouse and organisation transfer and supplier invoice recording; the Store Admin loses the legacy `inventory.stocktake.branch`; the Finance Officer keeps purchase order approve and create. That permissions PR is not built yet. Left out of the port: InventoryFlow, InvMyWork and HqView (demo proposals). Open owner questions from 28 Nov: should the opening import's `unit_cost` column be limited to Finance and Store Admin, and may a branch-only person see other branches' stock through the analyst?
 
@@ -367,6 +368,19 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     published; each value is filed through PanelPriceProposalService as a proposal for the default Panel book, as a
     named Panel Officer (`--panel-proposer`, `--panel-reference`, today's date), and a Director or Finance Officer
     approves it (decision 27 unchanged). Opening stock and its unit cost stay with the STK-35 opening import and its STK-1 sign-off.
+52. STK-51 only (owner, 2-3 Dec 2026, option (b) for the `feature/stk-50-51-*` branches): keep only the supplier bill
+    half. Only a Finance Officer who did not record it accepts or rejects a supplier invoice mismatch; the Director role
+    loses `inventory.supplier_invoices.approve.branch` (revoke migration `2026_12_03_100100`; decisions already recorded
+    keep their decider). STK-50 is dropped: purchase order approval, cancelling an approved order and closing the rest
+    stay with the Director **and** the Finance Officer (decisions of 27 and 30 Nov). The owner accepted the risk that a
+    mismatch waits when a branch has only one Finance Officer and that officer recorded it. The Director still sees the
+    invoice list and amounts, read only, through the existing `finance.work.view.branch` (Director and Finance Officer);
+    Store Admin and Account Assistant visibility is unchanged. Owner-approved existing assertion changes:
+    `SupplierInvoiceTest.php` (approve holders; the decider in four tests becomes a second Finance Officer),
+    `ApprovalSourceContractTest.php:64` (the waiting count is for a second Finance Officer) and
+    `stk22-supplier-invoices.test.mjs:33` (the sentence drops "or Director"). Rebuilt from `main`; the old branches are
+    not merged. A Director account given the Finance Officer role as well would decide as a Finance Officer; only another
+    Director can change a Director's roles.
 
 ## 7. Open items and known limits
 
@@ -385,7 +399,7 @@ only when B.E.R.N.I.S.S calls its turn):**
 
 | Slice | Branch | Head | State |
 |---|---|---|---|
-| STK-50 + STK-51 (Director-only PO approval, close and short-close; Finance-only supplier bill decisions) | `feature/stk-50-51-approver-narrowing` | `4e1bed537` | Built; Mei Ling code OK. Owner ticked it and every listed assertion. **Open:** owner tick for `tests/Feature/InventoryWalkSeederTest.php:87-90` (approver Finance Officer → Director); that one test fails until then. Adds TEAM.md decision 52 on the branch. Pre-deploy check: `model_has_permissions` has no rows for the two narrowed permissions. |
+| STK-50 + STK-51 (Director-only PO approval, close and short-close; Finance-only supplier bill decisions) | `feature/stk-50-51-approver-narrowing` | `4e1bed537` | **Superseded 3 Dec 2026 (decision 52):** STK-50 dropped, STK-51 rebuilt from `main`; do not merge this branch. Was: Built; Mei Ling code OK. Owner ticked it and every listed assertion. **Open:** owner tick for `tests/Feature/InventoryWalkSeederTest.php:87-90` (approver Finance Officer → Director); that one test fails until then. Adds TEAM.md decision 52 on the branch. Pre-deploy check: `model_has_permissions` has no rows for the two narrowed permissions. |
 | STK-47 + STK-60 (central store HQ page, Thursday request day) | `feature/stk-47-60-central-store` | `a3d41c388` | Built; Mei Ling code OK. **To do:** change "No dispensing data" to Daniel's "No use in 30 days" (muted, no colour); shots 1440 and 390, light and dark; owner answers (below); TEAM.md decision. |
 | STK-48 (RFQ before the PO) | `feature/stk-48-rfq` | `caf642d0c` | Built incl. Mei Ling's fixes (edit form keeps estimates for cost-view holders, two-process races). **To do:** Mei Ling's re-check of `a4852e0e8..caf642d0c` (cut off by the usage limit); shots; owner link answer; TEAM.md decision. |
 | STK-46 (cost typed by hand, second-person check) | `feature/stk-46-hand-typed-cost` | `b62d84357` | Design note final (rev 2 + Daniel); **not built** (the build was cut off before any commit). |

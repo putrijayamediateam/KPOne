@@ -3,6 +3,7 @@
 namespace Tests\Feature\Approvals;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Approvals\ApprovalSources;
 use App\Domain\Approvals\Sources\CashCloseSource;
 use App\Domain\Approvals\Sources\PurchaseRequestSource;
 use App\Domain\Approvals\Sources\SupplierInvoiceSource;
@@ -61,7 +62,12 @@ final class ApprovalSourceContractTest extends VisitTestCase
 
         $this->assertSame(1, $service->page($finance, $this->branch, [])['counts']['waiting']);
         $this->assertSame(0, app(SupplierInvoiceSource::class)->count($finance, $this->branch), 'the recorder does not decide their own invoice');
-        $this->assertSame(1, app(SupplierInvoiceSource::class)->count($f['director'], $this->branch));
+        $second = $this->staff('finance_officer');
+        $this->assertSame(1, app(SupplierInvoiceSource::class)->count($second, $this->branch));
+        // STK-51: the Director no longer decides supplier invoices, so the source is not in the Director's inbox.
+        $visible = fn (User $actor): bool => in_array(SupplierInvoiceSource::class, array_map(fn (object $source): string => $source::class, app(ApprovalSources::class)->visibleTo($actor, $this->branch)), true);
+        $this->assertTrue($visible($second));
+        $this->assertFalse($visible($f['director']));
     }
 
     public function test_a_waiting_cash_count_is_counted_for_another_approver_and_not_the_counter(): void
