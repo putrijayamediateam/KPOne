@@ -55,6 +55,14 @@ Panel". The pass rule adds this: at least 8 of 10 SQL items return the right fig
 schema is refused rather than guessed. The items and runner are `docs/agents/local-ai-test/sql_items.json` and
 `run_sql_test.py`, and the MacBook steps are in that folder's README.
 
+**Slice 0 result (3 Dec, [report](local-ai-test/SLICE0-REPORT-2026-12-03.md)):** both models pass.
+- `gpt-oss:20b`: SQL 10 / 10, about 6 s per answer, 12 GB.
+- `gemma4:12b`: SQL 8 / 10, about 30 s per answer with one timeout, 8 GB.
+- Language checks: 30 / 30 for both.
+
+**Recommended: `gpt-oss:20b` for slices 1 and 2,** with `gemma4:12b` kept for the image slice. Still open: the owner's
+choice, the human language scores, and a second SQL round on the real `ai_read` schema before slice 1.
+
 ### 0.4 How a question is answered
 
 ```
