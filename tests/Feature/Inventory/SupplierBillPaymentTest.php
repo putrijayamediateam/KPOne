@@ -179,6 +179,12 @@ final class SupplierBillPaymentTest extends VisitTestCase
 
         $row = collect($this->props($finance, ['pay' => 'paid'])['invoices']['rows'])->firstWhere('publicId', $id);
         $this->assertSame(['paid', 'BUKKU-PV-001'], [$row['due']['state'], $row['payment']['reference']]);
+        // Owner, 3 Dec 2026: the Bukku reference is for the people who work in Bukku (Finance Officer and Account
+        // Assistant); the Director's read-only view shows the date paid but not the reference.
+        $assistant = collect($this->props($this->staff('account_assistant'), ['pay' => 'paid'])['invoices']['rows'])->firstWhere('publicId', $id);
+        $this->assertSame('BUKKU-PV-001', $assistant['payment']['reference']);
+        $director = collect($this->props($this->staff('director'), ['pay' => 'paid'])['invoices']['rows'])->firstWhere('publicId', $id);
+        $this->assertSame([$row['payment']['paidOn'], null], [$director['payment']['paidOn'], $director['payment']['reference']]);
 
         // Undo: a reason is required, Other needs a note, and the record is kept with its encrypted note.
         $undo = fn (array $extra) => app(SupplierBillPaymentService::class)->undo($this->as($finance), $payment, ['expected_branch_id' => $this->branch->id,
