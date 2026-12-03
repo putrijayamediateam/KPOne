@@ -404,6 +404,9 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     (Finance Officer only after STK-51) with no second person; payment terms are changed by holders of both the
     settings page permission and `inventory.suppliers.manage.organisation`; bills recorded before STK-49 show "Terms not
     set" and nothing is backfilled. No existing assertion changed.
+57. STK-49 Bukku reference (owner, 3 Dec 2026: "Bukku is where the Finance Officer works with their assistant"): the
+    reference on a bill marked paid is sent only to holders of the bill record or decision permission (Finance Officer,
+    Account Assistant); the Director's read-only view shows the date paid without the reference.
 
 56. STK-46 hand-typed cost (owner, 26 Nov 2026, relayed by B.E.R.N.I.S.S, and confirmed by the owner on 3 Dec 2026):
     two new permissions, `inventory.cost.enter.organisation` (Finance Officer, Store Admin) and

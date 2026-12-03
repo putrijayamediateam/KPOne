@@ -277,7 +277,7 @@ final class SupplierInvoiceService
                 'recordedBy' => $names->get((int) $row->recorded_by_user_id, 'Staff member'), 'recordedOn' => $local((string) $row->recorded_at), 'recordedByYou' => (int) $row->recorded_by_user_id === $actor->id,
                 'decidedBy' => $row->decided_by_user_id === null ? null : $names->get((int) $row->decided_by_user_id, 'Staff member'), 'decidedOn' => $local($row->decided_at),
                 'decisionReason' => $row->decision_reason, 'decisionNote' => $row->decision_note,
-                ...$this->dueAndPayment($row, collect($payments->get($row->id, [])), $today, $names, $branch->timezone),
+                ...$this->dueAndPayment($row, collect($payments->get($row->id, [])), $today, $names, $branch->timezone, $can['record'] || $can['approve']),
                 ...($cost ? ['totalSen' => (int) $row->lines_total_sen] : []),
                 'lines' => collect($lines->get($row->id, []))->map(fn (stdClass $line): array => [
                     'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
@@ -297,9 +297,11 @@ final class SupplierInvoiceService
      *
      * @param  Collection<int, stdClass>  $payments
      * @param  Collection<int|string, mixed>  $names
+     *                                                The Bukku reference goes only to the people who work in Bukku (owner, 3 Dec 2026: the Finance Officer and their
+     *                                                assistant), that is holders of the bill record or decision permission; a read-only viewer sees the date only.
      * @return array<string, mixed>
      */
-    private function dueAndPayment(stdClass $row, Collection $payments, string $today, Collection $names, string $timezone): array
+    private function dueAndPayment(stdClass $row, Collection $payments, string $today, Collection $names, string $timezone, bool $showReference): array
     {
         $date = fn (?string $value): ?string => $value === null ? null : CarbonImmutable::parse($value)->format('j M Y');
         $live = $payments->first(fn (stdClass $p): bool => $p->undone_at === null);
@@ -316,7 +318,7 @@ final class SupplierInvoiceService
         return [
             'termsDays' => $row->payment_terms_days === null ? null : (int) $row->payment_terms_days, 'dueDate' => $date($due),
             'due' => ['state' => $state, 'days' => in_array($state, ['overdue', 'due'], true) ? (int) $days : null],
-            'payment' => $live === null ? null : ['publicId' => $live->public_id, 'paidOn' => $date((string) $live->paid_on), 'reference' => $live->reference,
+            'payment' => $live === null ? null : ['publicId' => $live->public_id, 'paidOn' => $date((string) $live->paid_on), 'reference' => $showReference ? $live->reference : null,
                 'by' => $names->get((int) $live->recorded_by_user_id, 'Staff member'), 'lockVersion' => (int) $live->lock_version],
             'paymentHistory' => $payments->filter(fn (stdClass $p): bool => $p->undone_at !== null)->map(fn (stdClass $p): array => [
                 'paidOn' => $date((string) $p->paid_on), 'by' => $names->get((int) $p->recorded_by_user_id, 'Staff member'),
