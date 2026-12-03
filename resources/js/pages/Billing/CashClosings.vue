@@ -295,7 +295,7 @@ const decide = (closing: Closing, decision: 'approved' | 'returned') => {
 
 <template>
     <Head title="Daily cash closing" />
-    <main class="mx-auto w-full max-w-7xl space-y-4 px-4 py-6 md:px-6 lg:px-8">
+    <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
         <PageHeader
             title="Daily cash closing"
             :description="`${day.branch} · Count the day's cash takings, then someone else approves the closing`"

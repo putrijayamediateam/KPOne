@@ -229,9 +229,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
 
 <template>
     <Head title="Dispensing" />
-    <main
-        class="mx-auto flex w-full max-w-[1500px] min-w-0 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8"
-    >
+    <main class="flex w-full min-w-0 flex-col gap-4 px-4 py-6 md:px-6 lg:px-8">
         <PageHeader title="Dispensing" :description="list.branchName" />
 
         <OperationalTabs

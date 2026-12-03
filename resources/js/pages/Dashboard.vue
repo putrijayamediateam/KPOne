@@ -44,9 +44,7 @@ const icons: Record<WorkspaceDestination['icon'], Component> = {
 
 <template>
     <Head title="Clinic Management" />
-    <main
-        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-4 md:p-6 lg:p-8"
-    >
+    <main class="flex w-full flex-1 flex-col gap-6 p-4 md:p-6 lg:p-8">
         <header>
             <h1
                 class="text-[26px] leading-tight font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"

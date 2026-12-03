@@ -90,7 +90,7 @@ const hasVitals = Object.entries(props.review.vitals).some(
 
 <template>
     <Head title="Consultation (read only)" />
-    <main class="mx-auto grid w-full max-w-5xl gap-4 px-4 py-6">
+    <main class="grid w-full gap-4 px-4 py-6">
         <BackLink
             :href="visitUrl"
             label="Back to visit"

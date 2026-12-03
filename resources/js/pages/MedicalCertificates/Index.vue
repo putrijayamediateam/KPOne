@@ -138,9 +138,7 @@ const days = computed(() => {
 
 <template>
     <Head title="Medical certificates" />
-    <main
-        class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 p-4 md:p-6"
-    >
+    <main class="flex w-full flex-1 flex-col gap-5 p-4 md:p-6">
         <Link href="/queue" class="text-sm text-link underline"
             >Back to Queue</Link
         >

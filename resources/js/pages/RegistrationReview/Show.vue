@@ -347,9 +347,7 @@ watch(
 
 <template>
     <Head title="Registration Review" />
-    <main
-        class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8"
-    >
+    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
         <header
             class="flex flex-col justify-between gap-3 md:flex-row md:items-start"
         >

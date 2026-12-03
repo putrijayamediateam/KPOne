@@ -166,7 +166,7 @@ const emptyTitle = computed(() =>
 <template>
     <Head title="Prescribing phrases" />
     <main
-        class="mx-auto grid w-full max-w-[1600px] gap-8 px-4 py-6 md:grid-cols-[220px_minmax(0,1fr)]"
+        class="grid w-full gap-8 px-4 py-6 md:grid-cols-[220px_minmax(0,1fr)]"
     >
         <nav
             aria-label="Clinic settings"

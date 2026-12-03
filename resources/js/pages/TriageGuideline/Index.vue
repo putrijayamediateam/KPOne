@@ -311,7 +311,7 @@ const firstError = (prefix: string) =>
 <template>
     <Head title="Triage guideline" />
     <main
-        class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-6 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6"
+        class="flex w-full flex-1 flex-col gap-6 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6"
     >
         <PageHeader
             title="Triage guideline"

@@ -584,7 +584,7 @@ const {
         </aside>
     </div>
 
-    <div class="mx-auto flex w-full max-w-7xl flex-col gap-4 px-4 py-4 md:px-5">
+    <div class="flex w-full flex-col gap-4 px-4 py-4 md:px-5">
         <!-- My leave -->
         <section
             v-if="leave.tab === 'my' && leave.my"

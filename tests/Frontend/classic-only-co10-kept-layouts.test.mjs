@@ -22,8 +22,7 @@ const CLASSIC_ADMIN = squash(`<WorkspaceRail context="admin" />
         <div
             ref="content"
             id="main-content"
-            class="mx-auto flex min-h-0 w-full flex-1 flex-col lg:pl-[var(--shell-offset,72px)]"
-            :class="wide ? 'max-w-[1900px]' : 'max-w-7xl'"
+            class="flex min-h-0 w-full flex-1 flex-col lg:pl-[var(--shell-offset,72px)]"
             :role="role"
         >
             <slot />

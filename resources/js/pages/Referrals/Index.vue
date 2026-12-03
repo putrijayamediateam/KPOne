@@ -246,7 +246,7 @@ async function voidReferral() {
 
 <template>
     <Head title="Referral letters" />
-    <main class="mx-auto w-full max-w-7xl space-y-6 p-4 sm:p-6">
+    <main class="w-full space-y-6 p-4 sm:p-6">
         <!-- Port of the demo letter dialog header: 19px title, visit under it -->
         <header class="flex flex-wrap items-center gap-2.5">
             <div class="flex min-w-0 flex-col gap-0.5">

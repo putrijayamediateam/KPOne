@@ -127,9 +127,7 @@ const emptyDescription = computed(() =>
 </script>
 
 <template>
-    <main
-        class="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-4 px-4 py-6 md:px-6"
-    >
+    <main class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-6 md:px-6">
         <BackLink :href="back.href" :label="back.label" data-action="back" />
         <PageHeader title="Price history" :description="subtitle" />
 

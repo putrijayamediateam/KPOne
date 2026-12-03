@@ -342,7 +342,7 @@ const triageTextClass = (zone: TriageZone | null) =>
                         >
                             <span
                                 v-if="row.durationLabel !== '—'"
-                                class="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 whitespace-nowrap tabular-nums"
+                                class="inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums"
                                 :class="durationClass(rowWaitingTone(row))"
                                 :data-waiting-tone="rowWaitingTone(row)"
                             >

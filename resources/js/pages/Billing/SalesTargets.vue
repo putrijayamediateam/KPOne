@@ -164,7 +164,7 @@ const submit = () => {
 
 <template>
     <Head title="Sales targets" />
-    <main class="mx-auto w-full max-w-6xl space-y-4 px-4 py-6 md:px-6">
+    <main class="w-full space-y-4 px-4 py-6 md:px-6">
         <PageHeader
             title="Sales targets"
             description="Each month's target for every branch, and for its doctors. Achieved is net sales, the same figure as Insights."

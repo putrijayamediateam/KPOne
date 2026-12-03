@@ -92,9 +92,7 @@ const legend: Light[] = ['green', 'yellow', 'red', 'grey'];
 
 <template>
     <Head title="AI Agent Office" />
-    <main
-        class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 lg:px-8"
-    >
+    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:px-8">
         <div class="flex flex-col gap-1">
             <Link
                 href="/agents"

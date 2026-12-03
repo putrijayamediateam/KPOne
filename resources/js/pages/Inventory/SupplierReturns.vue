@@ -535,9 +535,7 @@ watch(
 
 <template>
     <Head title="Supplier returns" />
-    <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:px-8"
-    >
+    <main class="flex w-full flex-col gap-6 px-4 py-6 text-sm lg:px-8">
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader
             title="Supplier returns"

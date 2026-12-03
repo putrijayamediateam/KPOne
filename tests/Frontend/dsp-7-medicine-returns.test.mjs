@@ -14,7 +14,8 @@ const flat = (text) => text.replace(/\s+/g, ' ');
 test('the completed page uses PageHeader, a wider layout and the separate returns prop', () => {
     assert.ok(completed.includes('<PageHeader'));
     assert.ok(completed.includes('title="Dispensary completed"'));
-    assert.ok(completed.includes('max-w-5xl'));
+    assert.ok(completed.includes('w-full'));
+    assert.ok(!completed.includes('max-w-5xl'));
     assert.ok(completed.includes('returns?: DispensaryReturnsPanel;'));
     assert.ok(completed.includes('<MedicineReturnsSection'));
     // Continue to Billing stays the only primary action; the other two are outline.

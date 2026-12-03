@@ -75,9 +75,7 @@ const help = `${props.branch.name} · Cases waiting for the doctor's check, olde
 
 <template>
     <Head title="Waiting for doctor's check" />
-    <main
-        class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 px-4 py-6 md:px-6"
-    >
+    <main class="flex w-full min-w-0 flex-col gap-4 px-4 py-6 md:px-6">
         <BackLink
             href="/dispensary"
             label="Dispensary"

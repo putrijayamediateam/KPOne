@@ -147,9 +147,7 @@ const clearLimit = (row: ApproverRow, capability: 'panel' | 'deferment') => {
 </script>
 
 <template>
-    <main
-        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8"
-    >
+    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8">
         <PageHeader
             title="Approval Limits"
             description="Set branch-specific maximum approval amounts (in sen) for Panel and Pay later approvals."

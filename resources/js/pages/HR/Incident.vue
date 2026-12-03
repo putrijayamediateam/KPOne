@@ -43,7 +43,7 @@ const {
 
 <template>
     <Head title="Incident report" />
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 lg:p-6">
+    <div class="flex w-full flex-col gap-4 p-4 lg:p-6">
         <Link
             :href="r.manager ? '/hr/incidents' : '/hr/incidents?tab=mine'"
             class="text-sm underline underline-offset-4 max-lg:py-2"

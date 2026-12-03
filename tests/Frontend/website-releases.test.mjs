@@ -39,7 +39,7 @@ test('Private release components compile with exact hash confirmation and respon
     assert.match(page, /action.action === 'approved'/);
     assert.match(page, /lg:grid-cols-2/);
     assert.match(page, /break-all/);
-    assert.match(page, /max-w-7xl min-w-0/);
+    assert.match(page, /w-full min-w-0/);
     assert.match(page, /noindex,nofollow/);
     assert.doesNotMatch(
         page + value,

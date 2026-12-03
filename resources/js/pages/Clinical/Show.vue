@@ -812,7 +812,7 @@ const changeHoldState = (action: 'hold' | 'resume') => {
 <template>
     <Head title="Clinical Encounter" />
     <main
-        class="consultation-workspace mx-auto flex w-full max-w-[1800px] flex-1 flex-col gap-3 bg-neutral-100 px-3 py-3 md:px-5 dark:bg-background"
+        class="consultation-workspace flex w-full flex-1 flex-col gap-3 bg-neutral-100 px-3 py-3 md:px-5 dark:bg-background"
     >
         <RedZoneAlertBanner
             v-if="

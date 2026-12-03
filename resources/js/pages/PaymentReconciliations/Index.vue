@@ -298,9 +298,7 @@ const recordClose = () => {
 </script>
 
 <template>
-    <main
-        class="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8"
-    >
+    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 md:px-6 lg:px-8">
         <PageHeader
             title="Card Terminal Reconciliation"
             description="Record a terminal closing summary and compare approved sales with KPOne receipts."

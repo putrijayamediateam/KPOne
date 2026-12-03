@@ -248,7 +248,7 @@ const errorFor = (field: string) =>
 <template>
     <Head title="SKUs" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
+        class="flex w-full flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-cols-[320px_minmax(0,1fr)] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
     >
         <BackLink
             class="justify-self-start"

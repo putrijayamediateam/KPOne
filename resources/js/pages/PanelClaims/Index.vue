@@ -712,7 +712,7 @@ const visitTypeLabel = (value: string) =>
 <template>
     <Head title="Claim Management" />
     <main
-        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:grid xl:gap-4 xl:space-y-0 xl:[&>*]:col-span-full"
+        class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:grid xl:gap-4 xl:space-y-0 xl:[&>*]:col-span-full"
         :class="
             work.selected || invoiceMode
                 ? 'xl:grid-cols-[12rem_minmax(0,1fr)_20rem]'

@@ -193,7 +193,7 @@ const goTo = (month: string | null) => {
     <!-- CL3 (demo CashClosing): from xl the month bar and the month summary sit side by side above the full-width days.
          main is the grid (placed by child selectors) so nothing nests deeper. -->
     <main
-        class="mx-auto grid w-full max-w-7xl items-start gap-4 px-4 py-6 md:px-6 lg:px-8 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)] xl:[&>*:not(nav):not([data-testid=month-summary])]:col-span-2 xl:[&>[data-testid=month-summary]]:col-start-2 xl:[&>[data-testid=month-summary]]:row-start-3 xl:[&>nav]:col-start-1 xl:[&>nav]:row-start-3"
+        class="grid w-full items-start gap-4 px-4 py-6 md:px-6 lg:px-8 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)] xl:[&>*:not([data-testid=month-nav]):not([data-testid=month-summary])]:col-span-2 xl:[&>[data-testid=month-nav]]:col-start-1 xl:[&>[data-testid=month-nav]]:row-start-4 xl:[&>[data-testid=month-summary]]:col-start-2 xl:[&>[data-testid=month-summary]]:row-start-4"
     >
         <PageHeader
             title="Monthly cash closing"
@@ -218,6 +218,7 @@ const goTo = (month: string | null) => {
 
         <nav
             aria-label="Month"
+            data-testid="month-nav"
             class="flex items-center justify-between gap-2 rounded-xl border bg-card p-2"
         >
             <button

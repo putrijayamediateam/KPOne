@@ -805,9 +805,7 @@ onBeforeUnmount(() => {
 
 <template>
     <Head title="Consultation" />
-    <main
-        class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8"
-    >
+    <main class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8">
         <!-- Clean Look: visible page header (PageHeader classes). Demo MyQueue: on the doctor's own queue the branch and the
              doctor's room today sit beside the title; the branch board keeps the branch under the title. -->
         <header class="flex flex-wrap items-start justify-between gap-4">
