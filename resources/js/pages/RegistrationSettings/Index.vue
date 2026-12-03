@@ -136,7 +136,7 @@ const submit = () => {
     <PageFrame width="narrow">
         <nav
             aria-label="Clinic settings"
-            class="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-muted p-[3px]"
+            class="inline-flex max-w-full [scrollbar-width:none] items-center gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-[3px] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
         >
             <span
                 aria-current="page"

@@ -161,7 +161,7 @@ const help = computed(() =>
                     v-for="option in filters"
                     :key="option.value"
                     type="button"
-                    class="rounded-full px-2 text-center text-sm leading-tight transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11 sm:px-3 lg:h-8"
+                    class="rounded-full px-1.5 text-center text-[13px] leading-tight whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring max-lg:min-h-11 sm:px-3 sm:text-sm lg:h-8"
                     :class="
                         controlled === option.value
                             ? 'bg-background font-medium text-foreground shadow-sm'

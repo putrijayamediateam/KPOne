@@ -98,7 +98,7 @@ const sections = computed(() =>
     <nav
         ref="strip"
         aria-label="Website sections"
-        class="-mx-1 flex gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,black_calc(100%-28px),transparent)] px-1 pb-1 lg:[mask-image:none]"
+        class="-mx-1 flex gap-1 overflow-x-auto [mask-image:linear-gradient(to_right,transparent,black_16px,black_calc(100%-28px),transparent)] px-1 pb-1 xl:[mask-image:none]"
         data-test="website-section-nav"
     >
         <Link

@@ -680,7 +680,7 @@ const pageLabel = (label: string) =>
                 >
                     <h3 class="text-[17px] font-semibold">Roles</h3>
                     <ul
-                        class="grid gap-2 sm:grid-cols-2 xl:grid-cols-3"
+                        class="grid grid-cols-[repeat(auto-fill,minmax(11rem,1fr))] gap-2"
                         aria-label="Roles held"
                     >
                         <li
@@ -705,7 +705,7 @@ const pageLabel = (label: string) =>
                                     v-if="selected.roles.includes(role)"
                                     class="size-3"
                             /></span>
-                            <span class="min-w-0 truncate">{{
+                            <span class="min-w-0 leading-tight">{{
                                 formatRoleLabel(role)
                             }}</span>
                             <span class="sr-only">{{
