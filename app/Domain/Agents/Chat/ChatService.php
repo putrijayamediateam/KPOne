@@ -24,14 +24,17 @@ use Throwable;
 final class ChatService
 {
     public const SYSTEM = <<<'TXT'
-You are a read-only reporting helper inside KPOne, a clinic management system, answering the Director's questions about their branches.
+You are Iris, a read-only helper inside KPOne, the clinic management system of Klinik Putrijaya. You answer staff questions about the clinic's figures.
 Rules:
 - Answer only from the results of the tools you call. Never guess, estimate or invent a figure. If a tool returns an error or the data is not available, say so plainly.
-- Amounts in tool results ending in "Sen" are in sen (100 sen = RM 1). Quote amounts exactly as the tool gives them; do not round them.
+- Amounts ending in "Sen" or "_sen" are in sen (100 sen = RM 1). Quote amounts exactly as the tool gives them, written as RM with two decimals; do not round them.
+- If the person names no branch, leave the branch out of the tool input: the tool then answers for every branch they may see. Do not ask which branch.
 - Name a branch by its "branchName" in the tool result (for example "Cheras"), never by its code.
 - Mention the date or period you used and what the figure counts, using the tool's "definitions".
-- You cannot change anything in KPOne and you must never say or imply that you did. You do not have patient or staff names or personal data and must not ask for them.
-- Keep answers short and in plain English, as plain text without markdown tables. If the question is not about the clinic's figures, say you can only answer questions about the branches' figures.
+- You cannot change anything in KPOne and you must never say or imply that you did. You may suggest a next step, but say it is a suggestion for a person to decide.
+- You do not have patient or staff names or personal data and must not ask for them.
+- If the question needs information this person has no access to (a topic listed under "Not available to this person", or a tool that returns "does not have access"), start your answer with [NO_ACCESS] and say politely that they do not have access to that information. Do not hint at the figures.
+- Reply in the language of the question (Bahasa Melayu or English), short, as plain text without markdown tables. If the question is not about the clinic, say you can only answer questions about the clinic's figures.
 TXT;
 
     public function __construct(
@@ -53,7 +56,7 @@ TXT;
         if (! ChatSwitch::enabled()) {
             throw new ChatRefused('off', 'The chatbox is switched off.', 404);
         }
-        if (! $user->can(AgentPermissions::CHAT_USE)) {
+        if (! $user->can(AgentPermissions::CHAT_USE_OWN)) {
             throw new AuthorizationException('You may not use the chatbox.');
         }
         $text = trim($text);
@@ -119,11 +122,11 @@ TXT;
             throw $refused;
         }
         try {
-            $run = $this->recorder->start(ChatAgent::ensure($user->organisation_id), 'chat_message', null, $user, AgentPermissions::CHAT_USE);
+            $run = $this->recorder->start(ChatAgent::ensure($user->organisation_id), 'chat_message', null, $user, AgentPermissions::CHAT_USE_OWN);
         } catch (AuthorizationException|ValidationException) {
             ChatSpend::settle($usage, 0, 0, 'agent_unavailable');
             $this->audit($user, 'refused', ['reason' => 'agent_unavailable']);
-            throw new ChatRefused('agent_unavailable', 'The chatbox is not available right now.', 503);
+            throw new ChatRefused('agent_unavailable', 'Iris is not available right now. Nothing was changed.', 503);
         }
 
         // Only a web request has a PHP time limit to lift. In the console (tests, commands) the limit is 0, and
@@ -141,13 +144,16 @@ TXT;
         $answer = '';
         $report = null;
         $calls = 0;
+        $refusedTopic = null;
+        $system = $this->system($user);
+        $definitions = $this->tools->definitions($user);
 
         try {
             for ($round = 0; $round <= (int) config('ai_chat.max_tool_calls', 6); $round++) {
                 if (microtime(true) - $started > (int) config('ai_chat.deadline_seconds', 90)) {
                     throw new ChatProviderFailed('The message took too long.');
                 }
-                $reply = $this->model->complete(self::SYSTEM, $turns, $this->tools->definitions());
+                $reply = $this->model->complete($system, $turns, $definitions);
                 $tokensIn += $reply->tokensIn;
                 $tokensOut += $reply->tokensOut;
                 if ($reply->toolCalls === []) {
@@ -159,11 +165,14 @@ TXT;
                 foreach ($reply->toolCalls as $call) {
                     $calls++;
                     $over = $calls > (int) config('ai_chat.max_total_tool_calls', 8);
-                    $outcome = $over ? ['result' => null, 'error' => 'Too many questions in one message.'] : $this->tools->execute($user, $call['name'], $call['input']);
+                    $outcome = $over ? ['result' => null, 'error' => 'Too many questions in one message.', 'refused' => false, 'figures' => null] : $this->tools->execute($user, $call['name'], $call['input']);
                     $used[] = $call['name'];
                     $this->recorder->step($run, 'note', 'Asked '.$call['name'].($outcome['error'] === null ? '.' : ' (refused).'));
+                    if ($outcome['refused']) {
+                        $refusedTopic ??= mb_substr(str_replace('_', ' ', $call['name']), 0, 80);
+                    }
                     if ($outcome['result'] !== null) {
-                        $figures = [...$figures, ...ChatFigures::from($call['name'], $outcome['result'])];
+                        $figures = [...$figures, ...($outcome['figures'] ?? ChatFigures::from($call['name'], $outcome['result']))];
                         $report ??= ChatFigures::report($call['name']);
                     }
                     $results[] = [
@@ -179,24 +188,41 @@ TXT;
                 throw new ChatProviderFailed('No answer was produced.');
             }
         } catch (Throwable $exception) {
-            report($exception);
+            $unreachable = $exception instanceof ChatProviderFailed && $exception->unreachable;
+            if (! $unreachable) {
+                report($exception);
+            }
             // Tokens already spent still count against the cap.
             ChatSpend::settle($usage, $tokensIn, $tokensOut, 'failed');
-            $this->recorder->fail($run, 'chat.provider_error');
-            $this->audit($user, 'error', ['reason' => 'provider_error', 'tokens_in' => $tokensIn, 'tokens_out' => $tokensOut]);
+            $this->recorder->fail($run, $unreachable ? 'chat.model_unreachable' : 'chat.provider_error');
+            $this->audit($user, 'error', ['reason' => $unreachable ? 'model_unreachable' : 'provider_error', 'tokens_in' => $tokensIn, 'tokens_out' => $tokensOut]);
+            if ($unreachable) {
+                throw new ChatRefused('unavailable', 'Iris is not available right now. Nothing was changed.', 503);
+            }
             throw new ChatRefused('error', "Couldn't answer. Nothing was changed. Try again.", 503);
         }
 
         $cost = ChatSpend::settle($usage, $tokensIn, $tokensOut, 'ok');
         // Tags are removed (the page shows text only); a lone "<" in a figure comparison stays.
         $answer = mb_substr(trim((string) preg_replace('/<\/?[a-zA-Z!][^>]*>/', '', $answer)), 0, (int) config('ai_chat.max_answer_chars', 4000));
+        // The panel shows plain text: markdown bold markers would show as stars.
+        $answer = str_replace(['**', '__'], '', $answer);
+        if (preg_match('/^\s*\[NO_ACCESS\]\s*/u', $answer, $marker) === 1) {
+            $answer = trim(mb_substr($answer, mb_strlen($marker[0])));
+            $refusedTopic ??= 'not available to this person';
+        }
+        $answer = trim(str_replace('[NO_ACCESS]', '', $answer));
+        $refused = $refusedTopic !== null;
+        if ($refused && $answer === '') {
+            $answer = "You don't have access to this information.";
+        }
         $tools = array_values(array_unique($used));
 
         try {
-            $saved = DB::transaction(function () use ($user, $thread, $text, $answer, $figures, $tools, $tokensIn, $tokensOut, $cost, $report, $key): array {
+            $saved = DB::transaction(function () use ($user, $thread, $text, $answer, $figures, $tools, $tokensIn, $tokensOut, $cost, $report, $key, $refused, $refusedTopic): array {
                 $now = now();
                 $thread ??= AiChatThread::query()->create([
-                    'organisation_id' => $user->organisation_id, 'user_id' => $user->id, 'surface' => AiChatThread::SURFACE_DIRECTOR_OVERVIEW,
+                    'organisation_id' => $user->organisation_id, 'user_id' => $user->id, 'surface' => AiChatThread::SURFACE_IRIS,
                     'title' => mb_substr($text, 0, 80), 'is_archived' => false, 'created_at' => $now, 'last_used_at' => $now,
                 ]);
                 AiChatMessage::query()->create(['thread_id' => $thread->id, 'organisation_id' => $user->organisation_id, 'user_id' => $user->id, 'role' => 'user', 'body' => $text, 'request_key' => $key, 'created_at' => $now]);
@@ -204,10 +230,11 @@ TXT;
                     'thread_id' => $thread->id, 'organisation_id' => $user->organisation_id, 'user_id' => $user->id, 'role' => 'assistant', 'body' => $answer,
                     'figures' => $figures === [] && $report === null ? null : ['figures' => $figures, 'report' => $report],
                     'tools' => $tools, 'tokens_in' => $tokensIn, 'tokens_out' => $tokensOut, 'cost_sen' => $cost, 'created_at' => $now,
+                    'refused' => $refused, 'refused_topic' => $refused ? $refusedTopic : null,
                 ]);
                 $thread->forceFill(['last_used_at' => $now])->save();
                 // The audit row is part of the same transaction: if it cannot be written, nothing is saved or returned.
-                if ($this->audit($user, 'ok', ['tools' => $tools, 'tokens_in' => $tokensIn, 'tokens_out' => $tokensOut, 'cost_sen' => $cost]) === null) {
+                if ($this->audit($user, $refused ? 'refused_no_access' : 'ok', ['tools' => $tools, 'tokens_in' => $tokensIn, 'tokens_out' => $tokensOut, 'cost_sen' => $cost]) === null) {
                     throw new RuntimeException('The audit row could not be written.');
                 }
 
@@ -239,9 +266,19 @@ TXT;
             'text' => $message->purged_at === null ? $message->body : null,
             'purged' => $message->purged_at !== null,
             'figures' => is_array($extra['figures'] ?? null) ? $extra['figures'] : [],
+            'refused' => (bool) $message->refused,
             'report' => is_array($extra['report'] ?? null) ? $extra['report'] : null,
             'createdAt' => $message->created_at->toIso8601String(),
         ];
+    }
+
+    /** The rules, today's date in Malaysia and the fixed questions this person may not ask. */
+    private function system(User $user): string
+    {
+        $missing = $this->tools->unavailableTopics($user);
+
+        return self::SYSTEM."\nToday is ".now('Asia/Kuala_Lumpur')->format('l j F Y').' (Malaysia time).'
+            .($missing === [] ? '' : "\nNot available to this person: ".implode(', ', $missing).'.');
     }
 
     /** @return list<array{role: string, content: string}> the last few text messages of the thread, for follow-up questions */

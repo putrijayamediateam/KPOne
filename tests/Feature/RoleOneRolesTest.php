@@ -23,6 +23,9 @@ class RoleOneRolesTest extends VisitTestCase
     {
         return [
             'branch_manager' => [
+                // Iris (owner, 3 Dec 2026): ask Iris; history as approved.
+                'ai_chat.history.view.branch',
+                'ai_chat.use.own',
                 'billing.summary.branch',
                 'billing.view.branch',
                 'branch_context.switch.branch',
@@ -66,6 +69,8 @@ class RoleOneRolesTest extends VisitTestCase
                 'visits.view.branch',
             ],
             'account_assistant' => [
+                // Iris (owner, 3 Dec 2026): ask Iris; history as approved.
+                'ai_chat.use.own',
                 'audit.view.organisation',
                 'branch_context.switch.organisation',
                 'branches.view.organisation',
@@ -94,6 +99,9 @@ class RoleOneRolesTest extends VisitTestCase
                 'staff.view.own',
             ],
             'store_admin' => [
+                // Iris (owner, 3 Dec 2026): ask Iris; history as approved.
+                'ai_chat.history.view.organisation',
+                'ai_chat.use.own',
                 'branch_context.switch.organisation',
                 'branches.view.organisation',
                 'dashboard.view.own',

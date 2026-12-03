@@ -5,7 +5,7 @@ namespace App\Providers;
 use App\Domain\Access\BranchAccessService;
 use App\Domain\Agents\Ask\AskSwitch;
 use App\Domain\Agents\Chat\ChatModel;
-use App\Domain\Agents\Chat\Providers\HttpChatModel;
+use App\Domain\Agents\Chat\Providers\ConfiguredChatModel;
 use App\Domain\Agents\Connector\ConnectorTools;
 use App\Domain\Agents\Health\SystemHealthTool;
 use App\Domain\Agents\Proposals\ProposalPreparers;
@@ -62,8 +62,8 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(AccessChangeActorContext::class);
-        // CHAT-1: the one adapter to the AI provider (tests bind a fake).
-        $this->app->bind(ChatModel::class, HttpChatModel::class);
+        // CHAT-1 / Iris: the one model adapter named by config/ai_chat.php (tests bind a fake).
+        $this->app->bind(ChatModel::class, fn (): ChatModel => ConfiguredChatModel::make());
         $this->app->scoped(BranchAccessService::class);
         // AG-10: the tenth agent data source joins the registry by tag (AgentToolRegistry stays unchanged).
         $this->app->tag([SystemHealthTool::class], AgentToolRegistry::TAG);
