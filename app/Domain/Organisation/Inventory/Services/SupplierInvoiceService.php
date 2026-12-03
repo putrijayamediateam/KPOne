@@ -11,6 +11,7 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -31,6 +32,11 @@ final class SupplierInvoiceService
     public const RECORD = 'inventory.supplier_invoices.record.branch';
 
     public const APPROVE = 'inventory.supplier_invoices.approve.branch';
+
+    /** STK-49: bills that can be paid outside KPOne, and the payment filter on the page. */
+    public const PAYABLE = ['matched', 'accepted'];
+
+    public const PAY_FILTERS = ['all', 'unpaid', 'overdue', 'paid'];
 
     /** STK-51 (owner, 3 Dec 2026): the Director, who no longer decides, still sees the list read only. */
     public const VIEW = 'finance.work.view.branch';
@@ -148,11 +154,17 @@ final class SupplierInvoiceService
                     'invoiced_quantity' => StockUnitQuantity::format($input['quantity']), 'invoiced_total_sen' => $input['total'], 'expected_total_sen' => $expected, 'price_basis' => $basis, 'result' => $result];
             }
             $status = $matched ? 'matched' : 'waiting';
+            // STK-49: the supplier's payment terms are frozen on the bill with its due date (read under a share lock, so a
+            // terms change waits for this bill or comes after it). No terms: no due date, "Terms not set".
+            $terms = DB::table('inventory_suppliers')->where('id', $order->supplier_id)->sharedLock()->value('payment_terms_days');
+            $terms = $terms === null ? null : (int) $terms;
+            $due = $terms === null ? null : CarbonImmutable::parse((string) $data['invoice_date'])->addDays($terms)->toDateString();
             $publicId = (string) Str::uuid();
             $id = DB::table('inventory_supplier_invoices')->insertGetId([
                 'public_id' => $publicId, 'organisation_id' => $actor->organisation_id, 'branch_id' => $branch->id, 'purchase_order_id' => $order->id, 'supplier_id' => $order->supplier_id,
                 'invoice_number' => $number, 'invoice_key' => $invoiceKey, 'invoice_date' => $data['invoice_date'], 'lines_total_sen' => $linesTotal, 'stated_total_sen' => $stated,
                 'status' => $status, 'recorded_by_user_id' => $actor->id, 'recorded_at' => now()->utc(), 'idempotency_key' => $key, 'request_hash' => $hash, 'lock_version' => 1,
+                'payment_terms_days' => $terms, 'due_date' => $due,
             ]);
             DB::table('inventory_supplier_invoice_lines')->insert(array_map(fn (array $row): array => ['supplier_invoice_id' => $id, ...$row], $rows));
             // Ids and codes only: no amounts, numbers or names in the audit.
@@ -209,20 +221,34 @@ final class SupplierInvoiceService
     public function page(User $actor, Branch $branch, array $query): array
     {
         $tab = in_array($query['tab'] ?? null, ['waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $query['tab'] : 'waiting';
+        // STK-49: the payment filter looks at payable bills (matched or accepted) only; "all" keeps the status tabs.
+        $pay = in_array($query['pay'] ?? null, self::PAY_FILTERS, true) ? (string) $query['pay'] : 'all';
         $can = ['record' => $actor->can(self::RECORD), 'approve' => $actor->can(self::APPROVE)];
         $can['view'] = $can['record'] || $can['approve'] || $actor->can(self::VIEW);
         // Anyone who views Inventory reaches the page from its task row, but only recorders, approvers and finance viewers see invoices.
         if (! $can['view']) {
-            return ['expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'showAmounts' => false, 'counts' => ['waiting' => 0, 'matched' => 0, 'accepted' => 0, 'rejected' => 0],
-                'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
+            return ['expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'showAmounts' => false, 'counts' => ['waiting' => 0, 'matched' => 0, 'accepted' => 0, 'rejected' => 0],
+                'payCounts' => ['all' => 0, 'unpaid' => 0, 'overdue' => 0, 'paid' => 0], 'today' => CarbonImmutable::now($branch->timezone)->toDateString(), 'canPay' => false, 'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
         }
         $cost = $actor->can(SupplierTermsService::COST_PERMISSION);
         $base = DB::table('inventory_supplier_invoices as i')->join('inventory_purchase_orders as po', 'po.id', '=', 'i.purchase_order_id')->join('inventory_suppliers as s', 's.id', '=', 'i.supplier_id')
             ->where('i.organisation_id', $actor->organisation_id)->where('i.branch_id', $branch->id);
         $counts = (clone $base)->groupBy('i.status')->selectRaw('i.status, count(*) as total')->pluck('total', 'status');
-        $page = (clone $base)->where('i.status', $tab)->orderByDesc('i.recorded_at')->orderByDesc('i.id')
+        $today = CarbonImmutable::now($branch->timezone)->toDateString();
+        $paid = fn ($q) => $q->selectRaw('1')->from('inventory_supplier_invoice_payments as p')->whereColumn('p.supplier_invoice_id', 'i.id')->whereNull('p.undone_at');
+        $payable = fn () => (clone $base)->whereIn('i.status', self::PAYABLE);
+        $payCounts = ['all' => $payable()->count(), 'unpaid' => $payable()->whereNotExists($paid)->count(),
+            'overdue' => $payable()->whereNotExists($paid)->where('i.due_date', '<', $today)->count(), 'paid' => $payable()->whereExists($paid)->count()];
+        $list = match ($pay) {
+            // Overdue first, then due soonest; bills with no terms last.
+            'unpaid', 'overdue' => $payable()->whereNotExists($paid)->when($pay === 'overdue', fn ($q) => $q->where('i.due_date', '<', $today))
+                ->orderByRaw('i.due_date IS NULL')->orderBy('i.due_date')->orderBy('i.id'),
+            'paid' => $payable()->whereExists($paid)->orderByDesc(DB::raw('(SELECT max(p.paid_on) FROM inventory_supplier_invoice_payments p WHERE p.supplier_invoice_id = i.id AND p.undone_at IS NULL)'))->orderByDesc('i.id'),
+            default => (clone $base)->where('i.status', $tab)->orderByDesc('i.recorded_at')->orderByDesc('i.id'),
+        };
+        $page = $list
             ->paginate(self::PAGE_SIZE, ['i.id', 'i.public_id', 'i.invoice_number', 'i.invoice_date', 'i.lines_total_sen', 'i.status', 'i.lock_version', 'i.recorded_by_user_id', 'i.recorded_at',
-                'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
+                'i.decided_by_user_id', 'i.decided_at', 'i.decision_reason', 'i.decision_note', 'i.payment_terms_days', 'i.due_date', 'po.order_number', 's.name as supplier'], 'page', max(1, (int) ($query['page'] ?? 1)));
         /** @var list<stdClass> $invoices */
         $invoices = $page->items();
         $ids = array_map(fn (stdClass $row): int => (int) $row->id, $invoices);
@@ -231,20 +257,27 @@ final class SupplierInvoiceService
             ->whereIn('l.supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('l.id')
             ->get(['l.supplier_invoice_id', 'item.generic_name as item', 'sku.sku_code as sku', 'sku.stock_unit', 'l.ordered_quantity', 'l.received_quantity', 'l.invoiced_quantity', 'l.invoiced_total_sen', 'l.expected_total_sen', 'l.price_basis', 'l.result'])
             ->groupBy('supplier_invoice_id');
-        $people = array_values(array_unique(array_filter(array_merge(array_map(fn (stdClass $r): int => (int) $r->recorded_by_user_id, $invoices), array_map(fn (stdClass $r): int => (int) $r->decided_by_user_id, $invoices)))));
+        $payments = DB::table('inventory_supplier_invoice_payments')->whereIn('supplier_invoice_id', $ids === [] ? [0] : $ids)->orderBy('recorded_at')->orderBy('id')
+            ->get(['id', 'public_id', 'supplier_invoice_id', 'paid_on', 'reference', 'recorded_by_user_id', 'recorded_at', 'undone_by_user_id', 'undone_at', 'undo_reason', 'lock_version'])
+            ->groupBy('supplier_invoice_id');
+        $payers = $payments->flatten()->flatMap(fn (stdClass $p): array => [(int) $p->recorded_by_user_id, (int) $p->undone_by_user_id])->all();
+        $people = array_values(array_unique(array_filter(array_merge(array_map(fn (stdClass $r): int => (int) $r->recorded_by_user_id, $invoices), array_map(fn (stdClass $r): int => (int) $r->decided_by_user_id, $invoices), $payers))));
         $names = $people === [] ? collect() : $this->staff->visibleUsers($actor)->whereIn('id', $people)->pluck('name', 'id');
         $local = fn (?string $value): ?string => $value === null ? null : CarbonImmutable::parse($value, 'UTC')->setTimezone($branch->timezone)->format('j M Y');
 
         return [
-            'expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'showAmounts' => $cost,
+            'expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'pay' => $pay, 'payCounts' => $payCounts, 'today' => $today, 'showAmounts' => $cost,
+            // STK-49: Paid in Bukku uses the bill decision permission (Finance Officer only after STK-51).
+            'canPay' => $actor->can(SupplierBillPaymentService::PERMISSION),
             'counts' => ['waiting' => (int) ($counts['waiting'] ?? 0), 'matched' => (int) ($counts['matched'] ?? 0), 'accepted' => (int) ($counts['accepted'] ?? 0), 'rejected' => (int) ($counts['rejected'] ?? 0)],
             'can' => $can,
             'invoices' => ['page' => $page->currentPage(), 'lastPage' => $page->lastPage(), 'total' => $page->total(), 'rows' => array_map(fn (stdClass $row): array => [
-                'publicId' => $row->public_id, 'number' => $row->invoice_number, 'invoiceDate' => CarbonImmutable::parse((string) $row->invoice_date)->format('j M Y'), 'orderNumber' => $row->order_number,
+                'publicId' => $row->public_id, 'number' => $row->invoice_number, 'invoiceDate' => CarbonImmutable::parse((string) $row->invoice_date)->format('j M Y'), 'invoiceIso' => substr((string) $row->invoice_date, 0, 10), 'orderNumber' => $row->order_number,
                 'supplier' => $row->supplier, 'status' => $row->status, 'lockVersion' => (int) $row->lock_version,
                 'recordedBy' => $names->get((int) $row->recorded_by_user_id, 'Staff member'), 'recordedOn' => $local((string) $row->recorded_at), 'recordedByYou' => (int) $row->recorded_by_user_id === $actor->id,
                 'decidedBy' => $row->decided_by_user_id === null ? null : $names->get((int) $row->decided_by_user_id, 'Staff member'), 'decidedOn' => $local($row->decided_at),
                 'decisionReason' => $row->decision_reason, 'decisionNote' => $row->decision_note,
+                ...$this->dueAndPayment($row, collect($payments->get($row->id, [])), $today, $names, $branch->timezone),
                 ...($cost ? ['totalSen' => (int) $row->lines_total_sen] : []),
                 'lines' => collect($lines->get($row->id, []))->map(fn (stdClass $line): array => [
                     'item' => $line->item, 'sku' => $line->sku, 'stockUnit' => $line->stock_unit,
@@ -255,6 +288,40 @@ final class SupplierInvoiceService
                 ])->values()->all(),
             ], $invoices)],
             'orders' => $actor->can(self::RECORD) ? $this->invoiceableOrders($actor, $branch) : [],
+        ];
+    }
+
+    /**
+     * STK-49: a bill's frozen terms and due date, its state in words for payable bills (overdue, due, paid, terms not set),
+     * the live "paid in Bukku" record and the undone ones as history. Days count in the branch's own dates. No money.
+     *
+     * @param  Collection<int, stdClass>  $payments
+     * @param  Collection<int|string, mixed>  $names
+     * @return array<string, mixed>
+     */
+    private function dueAndPayment(stdClass $row, Collection $payments, string $today, Collection $names, string $timezone): array
+    {
+        $date = fn (?string $value): ?string => $value === null ? null : CarbonImmutable::parse($value)->format('j M Y');
+        $live = $payments->first(fn (stdClass $p): bool => $p->undone_at === null);
+        $due = $row->due_date === null ? null : substr((string) $row->due_date, 0, 10);
+        $state = match (true) {
+            ! in_array($row->status, self::PAYABLE, true) => 'not_payable',
+            $live !== null => 'paid',
+            $due === null => 'not_set',
+            $due < $today => 'overdue',
+            default => 'due',
+        };
+        $days = $due === null ? null : abs(CarbonImmutable::parse($today)->diffInDays(CarbonImmutable::parse($due), false));
+
+        return [
+            'termsDays' => $row->payment_terms_days === null ? null : (int) $row->payment_terms_days, 'dueDate' => $date($due),
+            'due' => ['state' => $state, 'days' => in_array($state, ['overdue', 'due'], true) ? (int) $days : null],
+            'payment' => $live === null ? null : ['publicId' => $live->public_id, 'paidOn' => $date((string) $live->paid_on), 'reference' => $live->reference,
+                'by' => $names->get((int) $live->recorded_by_user_id, 'Staff member'), 'lockVersion' => (int) $live->lock_version],
+            'paymentHistory' => $payments->filter(fn (stdClass $p): bool => $p->undone_at !== null)->map(fn (stdClass $p): array => [
+                'paidOn' => $date((string) $p->paid_on), 'by' => $names->get((int) $p->recorded_by_user_id, 'Staff member'),
+                'undoneOn' => CarbonImmutable::parse((string) $p->undone_at, 'UTC')->setTimezone($timezone)->format('j M Y'), 'undoneBy' => $names->get((int) $p->undone_by_user_id, 'Staff member'), 'reason' => $p->undo_reason,
+            ])->values()->all(),
         ];
     }
 

@@ -46,11 +46,16 @@ final class SupplierSettingsDirectoryService
                     $people[] = ['name' => $contact->name, 'phone' => $contact->phone];
                 }
 
+                $terms = $supplier->getAttribute('payment_terms_days');
+
                 return ['publicId' => $supplier->public_id, 'name' => $supplier->name, 'contacts' => $people,
-                    'active' => $supplier->is_active, 'lockVersion' => $supplier->lock_version];
+                    'active' => $supplier->is_active, 'lockVersion' => $supplier->lock_version,
+                    // STK-49: payment terms in days, or null when not set.
+                    'paymentTermsDays' => $terms === null ? null : (int) $terms];
             })->all();
 
             return ['branchId' => $branch->id, 'q' => $search, 'suppliers' => $rows,
+                'canEditTerms' => $actor->can(SupplierAdministrationService::PERMISSION),
                 'pagination' => ['currentPage' => $paginator->currentPage(), 'lastPage' => $paginator->lastPage(), 'total' => $paginator->total()]];
         });
     }

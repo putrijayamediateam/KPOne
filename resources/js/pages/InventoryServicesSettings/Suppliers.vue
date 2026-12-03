@@ -4,6 +4,7 @@ import { getCountries, getCountryCallingCode } from 'libphonenumber-js/max';
 import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
@@ -16,11 +17,14 @@ type Supplier = {
     contacts: { name: string | null; phone: string | null }[];
     active: boolean;
     lockVersion: number;
+    // STK-49: payment terms in days, or null when not set.
+    paymentTermsDays: number | null;
 };
 const props = defineProps<{
     branchId: number;
     q: string;
     suppliers: Supplier[];
+    canEditTerms?: boolean;
     pagination: { currentPage: number; lastPage: number; total: number };
 }>();
 const page = usePage();
@@ -140,6 +144,52 @@ const applyToggle = (supplier: Supplier) => {
             },
         },
     );
+};
+// STK-49: payment terms for the selected supplier (holders of supplier management only; the server checks too).
+const termsForm = useForm({
+    expected_branch_id: props.branchId,
+    idempotency_key: crypto.randomUUID(),
+    lock_version: 0,
+    fields: { payment_terms_days: '' as string | number },
+});
+watch(
+    () => [selected.value?.publicId, selected.value?.lockVersion],
+    () => {
+        termsForm.clearErrors();
+        termsForm.idempotency_key = crypto.randomUUID();
+        termsForm.lock_version = selected.value?.lockVersion ?? 0;
+        termsForm.fields.payment_terms_days =
+            selected.value?.paymentTermsDays ?? '';
+    },
+    { immediate: true },
+);
+const termsError = computed(
+    () =>
+        termsForm.errors['fields.payment_terms_days' as 'fields'] ??
+        termsForm.errors.fields ??
+        (termsForm.errors as Record<string, string>).supplier,
+);
+const saveTerms = () => {
+    const supplier = selected.value;
+
+    if (!supplier) {
+        return;
+    }
+
+    termsForm
+        .transform((data) => ({
+            ...data,
+            fields: {
+                payment_terms_days:
+                    data.fields.payment_terms_days === ''
+                        ? null
+                        : Number(data.fields.payment_terms_days),
+            },
+        }))
+        .patch(
+            `/inventory-services-settings/suppliers/${encodeURIComponent(supplier.publicId)}`,
+            { preserveScroll: true },
+        );
 };
 // Owner decision 2026-11-29: archiving asks first (same pattern as Payment methods); activating does not.
 const archiving = ref<Supplier | null>(null);
@@ -600,6 +650,68 @@ const generalError = computed(
                                     }}</span>
                                 </li>
                             </ul>
+                            <form
+                                v-if="canEditTerms"
+                                class="mt-4 space-y-1.5"
+                                data-testid="supplier-payment-terms"
+                                @submit.prevent="saveTerms"
+                            >
+                                <label
+                                    for="supplier-payment-terms"
+                                    class="block text-[13px] font-medium"
+                                    >Payment terms (days)</label
+                                >
+                                <div class="flex items-center gap-2">
+                                    <Input
+                                        id="supplier-payment-terms"
+                                        v-model="
+                                            termsForm.fields.payment_terms_days
+                                        "
+                                        type="number"
+                                        inputmode="numeric"
+                                        min="0"
+                                        max="365"
+                                        step="1"
+                                        class="min-h-11 w-28 tabular-nums lg:min-h-9"
+                                        aria-describedby="supplier-payment-terms-help"
+                                        :aria-invalid="
+                                            termsError ? 'true' : undefined
+                                        "
+                                    />
+                                    <span class="text-sm text-muted-foreground"
+                                        >days</span
+                                    >
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        class="min-h-11 rounded-full lg:min-h-9"
+                                        :disabled="termsForm.processing"
+                                        >Save terms</Button
+                                    >
+                                </div>
+                                <p
+                                    id="supplier-payment-terms-help"
+                                    class="text-[12.5px] text-muted-foreground"
+                                >
+                                    0 means cash on delivery. Leave blank if not
+                                    set. Bills already recorded keep their old
+                                    terms.
+                                </p>
+                                <InputError :message="termsError" />
+                            </form>
+                            <p
+                                v-else
+                                class="mt-4 text-[12.5px] text-muted-foreground"
+                            >
+                                Payment terms:
+                                {{
+                                    selected.paymentTermsDays === null
+                                        ? 'not set'
+                                        : selected.paymentTermsDays === 0
+                                          ? 'cash on delivery'
+                                          : `${selected.paymentTermsDays} days`
+                                }}
+                            </p>
                             <Button
                                 type="button"
                                 variant="outline"
