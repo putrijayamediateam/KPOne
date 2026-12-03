@@ -45,6 +45,19 @@ class SupplierSettingsController extends Controller
         return to_route('supplier-settings.index');
     }
 
+    public function update(Request $request, InventorySupplier $supplier, SupplierSettingsService $service): RedirectResponse
+    {
+        try {
+            $service->update($this->actor($request), $supplier, $request->all());
+        } catch (ValidationException $e) {
+            throw $e->redirectTo(route('supplier-settings.index'));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Payment terms saved.']);
+
+        return to_route('supplier-settings.index');
+    }
+
     private function actor(Request $request): User
     {
         $actor = $request->user();
