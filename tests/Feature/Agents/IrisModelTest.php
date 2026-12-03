@@ -7,6 +7,7 @@ use App\Domain\Agents\Chat\ChatProviderFailed;
 use App\Domain\Agents\Chat\Providers\ConfiguredChatModel;
 use App\Domain\Agents\Chat\Providers\HttpChatModel;
 use App\Domain\Agents\Chat\Providers\OllamaChatModel;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -15,6 +16,10 @@ use Tests\TestCase;
 /** Iris's local model adapter (docs/agents/AI-CHATBOX-DESIGN.md section 0.2), with the HTTP client faked. No network. */
 class IrisModelTest extends TestCase
 {
+    // A plain TestCase without this trait rebuilds the committed schema (the contention-test path), which collides with other
+    // such classes in a parallel shard.
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
