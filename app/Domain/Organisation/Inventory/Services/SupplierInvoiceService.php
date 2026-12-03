@@ -19,17 +19,21 @@ use Illuminate\Validation\ValidationException;
 use stdClass;
 
 /**
- * STK-22 (approved by B.E.R.N.I.S.S for the owner, 2026-11-11): three-way match of a supplier invoice. A CA Supervisor
- * or Finance Officer records the invoice against one purchase order; each line is compared with what was received
+ * STK-22 (approved by B.E.R.N.I.S.S for the owner, 2026-11-11): three-way match of a supplier invoice. An Account
+ * Assistant or Finance Officer records the invoice against one purchase order; each line is compared with what was received
  * (quantity, exact) and with the cost recorded at receipt, or the order's estimate when no actual cost was recorded
  * (price, to the sen; zero tolerance in v1). Every line matching makes the invoice Matched; anything else waits for a
- * Finance Officer or Director who did not record it to accept or reject it. KPOne pays nothing.
+ * Finance Officer who did not record it to accept or reject it (STK-51: Finance only; the Director sees the list read
+ * only). KPOne pays nothing.
  */
 final class SupplierInvoiceService
 {
     public const RECORD = 'inventory.supplier_invoices.record.branch';
 
     public const APPROVE = 'inventory.supplier_invoices.approve.branch';
+
+    /** STK-51 (owner, 3 Dec 2026): the Director, who no longer decides, still sees the list read only. */
+    public const VIEW = 'finance.work.view.branch';
 
     public const ACCEPT_REASONS = ['price_agreed', 'credit_note_expected', 'rounding', 'other'];
 
@@ -185,7 +189,7 @@ final class SupplierInvoiceService
                 throw ValidationException::withMessages(['status' => 'Only an invoice waiting for approval can be accepted or rejected.']);
             }
             if ((int) $invoice->recorded_by_user_id === $actor->id) {
-                throw new AuthorizationException('You recorded this invoice, so a different Finance Officer or Director must decide it.');
+                throw new AuthorizationException('You recorded this invoice, so a different Finance Officer must decide it.');
             }
             DB::table('inventory_supplier_invoices')->where('id', $invoice->id)->update(['status' => $decision, 'decided_by_user_id' => $actor->id, 'decided_at' => now()->utc(),
                 'decision_reason' => $data['reason'], 'decision_note' => $note === '' ? null : $note, 'lock_version' => (int) $invoice->lock_version + 1]);
@@ -206,8 +210,9 @@ final class SupplierInvoiceService
     {
         $tab = in_array($query['tab'] ?? null, ['waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $query['tab'] : 'waiting';
         $can = ['record' => $actor->can(self::RECORD), 'approve' => $actor->can(self::APPROVE)];
-        // Anyone who views Inventory reaches the page from its task row, but only recorders and approvers see invoices.
-        if (! $can['record'] && ! $can['approve']) {
+        $can['view'] = $can['record'] || $can['approve'] || $actor->can(self::VIEW);
+        // Anyone who views Inventory reaches the page from its task row, but only recorders, approvers and finance viewers see invoices.
+        if (! $can['view']) {
             return ['expectedBranchId' => $branch->id, 'branchName' => $branch->name, 'tab' => $tab, 'showAmounts' => false, 'counts' => ['waiting' => 0, 'matched' => 0, 'accepted' => 0, 'rejected' => 0],
                 'can' => $can, 'invoices' => ['page' => 1, 'lastPage' => 1, 'total' => 0, 'rows' => []], 'orders' => []];
         }

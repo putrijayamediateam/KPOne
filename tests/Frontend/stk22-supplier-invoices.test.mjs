@@ -30,7 +30,7 @@ test('the recorder is never offered Accept or Reject', () => {
     assert.match(page, /<template v-if="!current\.recordedByYou">/);
     assert.match(
         flat,
-        /You recorded this invoice, so a different Finance Officer or Director must decide it\./,
+        /You recorded this invoice, so a different Finance Officer must decide it\./,
     );
 });
 
@@ -80,4 +80,18 @@ test('design round 2: our error pattern, no browser bubbles, money that never wr
     );
     assert.match(page, /Pick a reason to continue\./);
     assert.match(page, /This cannot be undone\./);
+});
+
+test('STK-51: only a Finance Officer decides; the Director sees the list read only', () => {
+    assert.match(page, /v-if="!invoices\.can\.view"/);
+    assert.match(page, /data-testid="read-only-decision"/);
+    assert.match(
+        flat,
+        /A Finance Officer who did not record this invoice decides it\. You can see it, but not accept or reject it\./,
+    );
+    assert.match(
+        flat,
+        /recorded by an Account Assistant or Finance Officer and approved by a Finance Officer\./,
+    );
+    assert.doesNotMatch(flat, /Finance Officer or Director/);
 });

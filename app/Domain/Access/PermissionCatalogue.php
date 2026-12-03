@@ -626,12 +626,11 @@ final class PermissionCatalogue
         $roles['finance_officer'][] = 'inventory.purchase_orders.approve.organisation';
 
         // STK-22 (owner decisions 2026-11-11, "agree all"): a CA Supervisor or Finance Officer records a supplier
-        // invoice; a Finance Officer or Director, never the recorder, accepts or rejects a mismatch.
+        // invoice; a Finance Officer, never the recorder, accepts or rejects a mismatch.
         // Roles review (owner, 30 Nov 2026): no longer the CA Supervisor; the Account Assistant records them too (above).
+        // STK-51 (owner, 2-3 Dec 2026): no longer the Director, who sees the list read only (SupplierInvoiceService::VIEW).
         $roles['finance_officer'][] = 'inventory.supplier_invoices.record.branch';
-        foreach (['finance_officer', 'director'] as $holder) {
-            $roles[$holder][] = 'inventory.supplier_invoices.approve.branch';
-        }
+        $roles['finance_officer'][] = 'inventory.supplier_invoices.approve.branch';
 
         // STK-18 (owner decision 2026-11-12, "agree purchase requests"): a CA or CA Supervisor asks for stock with a
         // purchase request; converting it into a draft order uses the existing purchase order permission.

@@ -171,7 +171,7 @@ Gunakan halaman ini untuk meminta stok; orang lain menukarnya kepada draf pesana
 
 1. Pada “Inventory” > “Orders and suppliers”, buka “Supplier invoices”. Halaman ini membandingkan setiap baris invois dengan apa yang diterima dan kosnya. KPOne tidak membuat sebarang pembayaran: invois yang “matched” atau “accepted” sedia dibayar di luar KPOne.
 2. Pada “Record an invoice”, pilih “Purchase order (required)” (hanya pesanan yang telah menerima stok dan menunggu invois), isi “Invoice number (required)”, “Invoice date (required)” dan “Invoice total, RM (optional)”. Untuk setiap baris, isi “Invoiced quantity” dan “Line total, RM” seperti pada invois; masukkan 0 untuk baris yang tiada pada invois. Pilih “Record invoice”.
-3. Jika semua sepadan, invois muncul di “Matched”. Jika ada beza, ia menunggu di “Waiting for approval” untuk Finance Officer atau Director yang bukan orang yang merekodnya. Tab lain: “Accepted” dan “Rejected”.
+3. Jika semua sepadan, invois muncul di “Matched”. Jika ada beza, ia menunggu di “Waiting for approval” untuk Finance Officer yang bukan orang yang merekodnya. Director boleh melihat senarai ini tetapi tidak membuat keputusan. Tab lain: “Accepted” dan “Rejected”.
 4. Amaun hanya dipaparkan kepada Director atau Finance Officer.
 
 ## Semak daftar ubat terkawal (“Controlled register”)

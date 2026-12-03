@@ -72,7 +72,7 @@ const props = defineProps<{
         tab: Tab;
         showAmounts: boolean;
         counts: Record<Tab, number>;
-        can: { record: boolean; approve: boolean };
+        can: { record: boolean; approve: boolean; view: boolean };
         invoices: {
             page: number;
             lastPage: number;
@@ -406,18 +406,18 @@ const decisionError = computed(() =>
             Record the supplier's invoice against its purchase order. KPOne
             compares each line with what was ordered, what was received and what
             it cost (three-way match). Any difference waits for a Finance
-            Officer or Director who did not record it.
+            Officer who did not record it.
             <strong>KPOne pays nothing:</strong> a matched or accepted invoice
             is ready to pay outside KPOne.
         </p>
 
         <p
-            v-if="!invoices.can.record && !invoices.can.approve"
+            v-if="!invoices.can.view"
             class="rounded-xl bg-card-quiet p-4 text-sm"
             data-testid="no-invoice-access"
         >
-            Supplier invoices are recorded by a CA Supervisor or Finance Officer
-            and approved by a Finance Officer or Director.
+            Supplier invoices are recorded by an Account Assistant or Finance
+            Officer and approved by a Finance Officer.
         </p>
 
         <!-- Port (demo SupplierInvoices): list | invoice or record form | decide column. -->
@@ -1001,9 +1001,21 @@ const decisionError = computed(() =>
                         </template>
                         <p v-else class="text-[12.5px]">
                             You recorded this invoice, so a different Finance
-                            Officer or Director must decide it.
+                            Officer must decide it.
                         </p>
                     </template>
+                    <p
+                        v-else-if="
+                            !recordOpen &&
+                            current &&
+                            current.status === 'waiting'
+                        "
+                        class="text-[12.5px] text-muted-foreground"
+                        data-testid="read-only-decision"
+                    >
+                        A Finance Officer who did not record this invoice
+                        decides it. You can see it, but not accept or reject it.
+                    </p>
                     <p v-else class="text-[12.5px] text-muted-foreground">
                         Nothing to decide here. Only an invoice waiting for
                         approval can be accepted or rejected.
@@ -1014,9 +1026,9 @@ const decisionError = computed(() =>
                 >
                     <h2 class="text-base font-semibold">Who does what</h2>
                     <p class="text-[12.5px]">
-                        Supplier invoices are recorded by a CA Supervisor or
-                        Finance Officer and approved by a Finance Officer or
-                        Director.
+                        Supplier invoices are recorded by an Account Assistant
+                        or Finance Officer and approved by a Finance Officer.
+                        The Director sees them without deciding.
                     </p>
                     <p
                         v-if="!invoices.showAmounts"
