@@ -49,6 +49,7 @@ type Invoice = {
     publicId: string;
     number: string;
     invoiceDate: string;
+    invoiceIso: string;
     orderNumber: string;
     supplier: string;
     status: Tab;
@@ -62,17 +63,42 @@ type Invoice = {
     decisionNote: string | null;
     totalSen?: number;
     lines: InvoiceLine[];
+    // STK-49: terms and due date frozen when recorded, and the "paid in Bukku" record.
+    termsDays: number | null;
+    dueDate: string | null;
+    due: { state: DueState; days: number | null };
+    payment: {
+        publicId: string;
+        paidOn: string;
+        reference: string | null;
+        by: string;
+        lockVersion: number;
+    } | null;
+    paymentHistory: {
+        paidOn: string;
+        by: string;
+        undoneOn: string;
+        undoneBy: string;
+        reason: UndoReason;
+    }[];
 };
 type Tab = 'waiting' | 'matched' | 'accepted' | 'rejected';
+type PayFilter = 'all' | 'unpaid' | 'overdue' | 'paid';
+type DueState = 'not_payable' | 'paid' | 'not_set' | 'overdue' | 'due';
+type UndoReason = 'ticked_by_mistake' | 'payment_bounced' | 'other';
 
 const props = defineProps<{
     invoices: {
         expectedBranchId: number;
         branchName: string;
         tab: Tab;
+        pay: PayFilter;
+        payCounts: Record<PayFilter, number>;
+        today: string;
         showAmounts: boolean;
         counts: Record<Tab, number>;
         can: { record: boolean; approve: boolean; view: boolean };
+        canPay: boolean;
         invoices: {
             page: number;
             lastPage: number;
@@ -185,12 +211,183 @@ const pick = (invoice: Invoice) => {
 const lineGrid =
     'grid grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)_minmax(0,1.05fr)_minmax(0,1.6fr)] gap-x-3';
 
-const visit = (tab: Tab, pageNumber = 1) =>
+const visit = (tab: Tab, pageNumber = 1, pay: PayFilter = 'all') =>
     router.get(
         '/inventory/supplier-invoices',
-        { tab, page: pageNumber },
+        { tab, page: pageNumber, pay: pay === 'all' ? undefined : pay },
         { preserveScroll: true, preserveState: true },
     );
+
+// STK-49: the payment filter looks at matched and accepted bills; All keeps the status tabs.
+const payFilters: { value: PayFilter; label: string }[] = [
+    { value: 'all', label: 'All' },
+    { value: 'unpaid', label: 'Unpaid' },
+    { value: 'overdue', label: 'Overdue' },
+    { value: 'paid', label: 'Paid' },
+];
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+/** The Due line in words, with its tone: never colour alone, and no money. */
+const dueWords = (
+    invoice: Invoice,
+): {
+    text: string;
+    tone: 'danger' | 'warning' | 'neutral' | 'success';
+} | null => {
+    switch (invoice.due.state) {
+        case 'paid':
+            return {
+                text: `Paid on ${invoice.payment?.paidOn ?? ''}`,
+                tone: 'success',
+            };
+        case 'not_set':
+            return { text: 'Terms not set', tone: 'neutral' };
+        case 'overdue':
+            return {
+                text: `Overdue by ${plural(invoice.due.days ?? 0, 'day')}`,
+                tone: 'danger',
+            };
+        case 'due':
+            return {
+                text:
+                    invoice.due.days === 0
+                        ? 'Due today'
+                        : `Due in ${plural(invoice.due.days ?? 0, 'day')}`,
+                tone: (invoice.due.days ?? 0) <= 3 ? 'warning' : 'neutral',
+            };
+        default:
+            return null;
+    }
+};
+const undoReasons: { value: UndoReason; label: string }[] = [
+    { value: 'ticked_by_mistake', label: 'Ticked by mistake' },
+    { value: 'payment_bounced', label: 'Payment bounced' },
+    { value: 'other', label: 'Other' },
+];
+const undoLabel = (value: UndoReason) =>
+    undoReasons.find((r) => r.value === value)?.label ?? '';
+
+// Paid in Bukku: the date paid (from the invoice date to today) and an optional reference.
+const paying = reactive<{
+    invoice: Invoice | null;
+    paidOn: string;
+    reference: string;
+    key: string;
+}>({ invoice: null, paidOn: '', reference: '', key: crypto.randomUUID() });
+const paidOnError = ref('');
+const openPaying = (invoice: Invoice) => {
+    Object.assign(paying, {
+        invoice,
+        paidOn: props.invoices.today,
+        reference: '',
+        key: crypto.randomUUID(),
+    });
+    paidOnError.value = '';
+};
+const submitPaying = () => {
+    const invoice = paying.invoice;
+
+    if (!invoice) {
+        return;
+    }
+
+    paidOnError.value = paying.paidOn ? '' : 'Choose the date you paid it.';
+
+    if (paidOnError.value) {
+        return;
+    }
+
+    router.post(
+        `/inventory/supplier-invoices/${invoice.publicId}/paid`,
+        {
+            expected_branch_id: props.invoices.expectedBranchId,
+            idempotency_key: paying.key,
+            paid_on: paying.paidOn,
+            reference: paying.reference.trim() || null,
+            tab: props.invoices.tab,
+            pay: props.invoices.pay,
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (busy.value = true),
+            onFinish: () => (busy.value = false),
+            onSuccess: () => (paying.invoice = null),
+        },
+    );
+};
+const payingError = computed(() =>
+    paying.invoice
+        ? (errors.value.paid_on ??
+          errors.value.reference ??
+          errors.value.status ??
+          errors.value.idempotency_key ??
+          '')
+        : '',
+);
+
+// Undo paid: a fixed reason, and a note for Other. Both records are kept.
+const undoing = reactive<{
+    invoice: Invoice | null;
+    reason: UndoReason | '';
+    note: string;
+    key: string;
+}>({ invoice: null, reason: '', note: '', key: crypto.randomUUID() });
+const undoReasonError = ref('');
+const undoNoteError = ref('');
+const openUndo = (invoice: Invoice) => {
+    Object.assign(undoing, {
+        invoice,
+        reason: '',
+        note: '',
+        key: crypto.randomUUID(),
+    });
+    undoReasonError.value = '';
+    undoNoteError.value = '';
+};
+const submitUndo = () => {
+    const payment = undoing.invoice?.payment;
+
+    if (!payment) {
+        return;
+    }
+
+    undoReasonError.value = undoing.reason ? '' : 'Pick a reason to continue.';
+    undoNoteError.value =
+        undoing.reason === 'other' && undoing.note.trim() === ''
+            ? 'Add a note to explain why.'
+            : '';
+
+    if (undoReasonError.value || undoNoteError.value) {
+        return;
+    }
+
+    router.post(
+        `/inventory/supplier-invoice-payments/${payment.publicId}/undo`,
+        {
+            expected_branch_id: props.invoices.expectedBranchId,
+            idempotency_key: undoing.key,
+            lock_version: payment.lockVersion,
+            reason: undoing.reason,
+            note: undoing.note.trim() || null,
+            tab: props.invoices.tab,
+            pay: props.invoices.pay,
+        },
+        {
+            preserveScroll: true,
+            onStart: () => (busy.value = true),
+            onFinish: () => (busy.value = false),
+            onSuccess: () => (undoing.invoice = null),
+        },
+    );
+};
+const undoError = computed(() =>
+    undoing.invoice
+        ? (errors.value.lock_version ??
+          errors.value.reason ??
+          errors.value.note ??
+          errors.value.idempotency_key ??
+          '')
+        : '',
+);
 
 // Recording an invoice.
 const form = reactive({
@@ -440,18 +637,73 @@ const decisionError = computed(() =>
                         type="button"
                         class="min-h-11 cursor-pointer rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
                         :class="
-                            tab.value === invoices.tab
+                            invoices.pay === 'all' && tab.value === invoices.tab
                                 ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]'
                                 : 'bg-muted text-foreground'
                         "
                         :aria-current="
-                            tab.value === invoices.tab ? 'page' : undefined
+                            invoices.pay === 'all' && tab.value === invoices.tab
+                                ? 'page'
+                                : undefined
                         "
                         @click="visit(tab.value)"
                     >
                         {{ tab.label }} · {{ invoices.counts[tab.value] }}
                     </button>
                 </nav>
+                <!-- STK-49 (Daniel): the payment filter, a segmented control with counts; a select on a phone. -->
+                <div class="px-1.5 pb-2" data-testid="pay-filter">
+                    <div
+                        role="group"
+                        aria-label="Payment"
+                        class="hidden w-full gap-0.5 rounded-full bg-muted p-0.5 lg:flex"
+                    >
+                        <button
+                            v-for="filter in payFilters"
+                            :key="filter.value"
+                            type="button"
+                            class="min-h-9 flex-1 cursor-pointer rounded-full px-2 text-[12.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                invoices.pay === filter.value
+                                    ? 'bg-card font-semibold shadow-card'
+                                    : 'text-foreground/80'
+                            "
+                            :aria-pressed="invoices.pay === filter.value"
+                            @click="visit(invoices.tab, 1, filter.value)"
+                        >
+                            {{ filter.label }}
+                            {{ invoices.payCounts[filter.value] }}
+                        </button>
+                    </div>
+                    <label class="grid gap-1 text-[13px] font-medium lg:hidden"
+                        >Payment
+                        <select
+                            :value="invoices.pay"
+                            class="h-11 w-full rounded-[10px] border border-input bg-field-fill px-3 text-foreground"
+                            @change="
+                                (event) =>
+                                    visit(
+                                        invoices.tab,
+                                        1,
+                                        (event.target as HTMLSelectElement)
+                                            .value as PayFilter,
+                                    )
+                            "
+                        >
+                            <option
+                                v-for="filter in payFilters"
+                                :key="filter.value"
+                                :value="filter.value"
+                            >
+                                {{ filter.label }} ·
+                                {{ invoices.payCounts[filter.value] }}
+                            </option>
+                        </select>
+                    </label>
+                    <p class="mt-1 text-[12px] text-muted-foreground">
+                        Overdue = unpaid and past the due date.
+                    </p>
+                </div>
                 <p
                     v-if="invoices.invoices.rows.length === 0"
                     class="mx-2 my-1.5 text-muted-foreground"
@@ -482,6 +734,14 @@ const decisionError = computed(() =>
                                 · {{ money(invoice.totalSen) }}</template
                             ></span
                         >
+                        <StatusBadge
+                            v-if="dueWords(invoice)"
+                            class="mt-0.5"
+                            status="due"
+                            :label="dueWords(invoice)?.text ?? ''"
+                            :tone="dueWords(invoice)?.tone"
+                            dot
+                        />
                     </span>
                     <StatusBadge
                         :status="invoice.status"
@@ -494,7 +754,7 @@ const decisionError = computed(() =>
                     :current-page="invoices.invoices.page"
                     :last-page="invoices.invoices.lastPage"
                     :total="invoices.invoices.total"
-                    @change="(n) => visit(invoices.tab, n)"
+                    @change="(n) => visit(invoices.tab, n, invoices.pay)"
                 />
             </aside>
 
@@ -754,6 +1014,28 @@ const decisionError = computed(() =>
                         }}<template v-if="invoices.showAmounts">
                             · total {{ money(current.totalSen) }}</template
                         >
+                    </p>
+                    <p
+                        class="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground"
+                        data-testid="invoice-due"
+                    >
+                        <span>{{
+                            current.termsDays === null
+                                ? 'Terms not set'
+                                : current.termsDays === 0
+                                  ? `Cash on delivery · due ${current.dueDate}`
+                                  : `${current.termsDays}-day terms · due ${current.dueDate}`
+                        }}</span>
+                        <StatusBadge
+                            v-if="
+                                dueWords(current) &&
+                                current.due.state !== 'not_set'
+                            "
+                            status="due"
+                            :label="dueWords(current)?.text ?? ''"
+                            :tone="dueWords(current)?.tone"
+                            dot
+                        />
                     </p>
                     <ul
                         class="divide-y sm:hidden"
@@ -1021,6 +1303,65 @@ const decisionError = computed(() =>
                         approval can be accepted or rejected.
                     </p>
                 </section>
+                <!-- STK-49: paid in Bukku. KPOne pays nothing; Finance records that it was paid there. -->
+                <section
+                    v-if="
+                        !recordOpen &&
+                        current &&
+                        current.due.state !== 'not_payable'
+                    "
+                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                    data-testid="invoice-payment"
+                >
+                    <h2 class="text-base font-semibold">Payment</h2>
+                    <template v-if="current.payment">
+                        <p class="text-[12.5px]">
+                            Paid in Bukku on {{ current.payment.paidOn }} ·
+                            recorded by {{ current.payment.by
+                            }}<template v-if="current.payment.reference">
+                                · ref {{ current.payment.reference }}</template
+                            >
+                        </p>
+                        <button
+                            v-if="invoices.canPay"
+                            type="button"
+                            class="min-h-11 self-start text-[13px] text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                            data-testid="undo-paid"
+                            @click="openUndo(current)"
+                        >
+                            Undo paid
+                        </button>
+                    </template>
+                    <template v-else>
+                        <p class="text-[12.5px] text-muted-foreground">
+                            Not marked paid. Pay the supplier in Bukku, then
+                            record it here.
+                        </p>
+                        <Button
+                            v-if="invoices.canPay"
+                            type="button"
+                            variant="outline"
+                            class="min-h-11 self-start rounded-full lg:min-h-9"
+                            data-testid="mark-paid"
+                            @click="openPaying(current)"
+                            >Paid in Bukku</Button
+                        >
+                    </template>
+                    <ul
+                        v-if="current.paymentHistory.length"
+                        class="space-y-1 text-[12px] text-muted-foreground"
+                        aria-label="Payment history"
+                    >
+                        <li
+                            v-for="(entry, index) in current.paymentHistory"
+                            :key="index"
+                        >
+                            Paid {{ entry.paidOn }} by {{ entry.by }}, undone
+                            {{ entry.undoneOn }} by {{ entry.undoneBy }}:
+                            {{ undoLabel(entry.reason).toLowerCase() }}
+                        </li>
+                    </ul>
+                </section>
                 <section
                     class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
                 >
@@ -1158,6 +1499,121 @@ const decisionError = computed(() =>
                         class="text-sm text-destructive"
                         >{{ noteError }}</span
                     >
+                </label>
+            </div>
+        </OperationalConfirmDialog>
+
+        <OperationalConfirmDialog
+            :open="paying.invoice !== null"
+            :title="`Record invoice ${paying.invoice?.number ?? ''} as paid?`"
+            description="This only records that you paid it in Bukku. KPOne does not pay or send anything."
+            confirm-label="Record as paid"
+            :processing="busy"
+            :error="payingError"
+            @update:open="(open) => !open && (paying.invoice = null)"
+            @confirm="submitPaying"
+        >
+            <div class="space-y-3" data-testid="paid-form">
+                <div class="grid gap-1.5">
+                    <label for="paid-on" class="text-[13px] font-medium"
+                        >Date paid (required)</label
+                    >
+                    <DateField
+                        id="paid-on"
+                        v-model="paying.paidOn"
+                        :min="paying.invoice?.invoiceIso"
+                        :max="invoices.today"
+                        :aria-invalid="paidOnError !== '' || undefined"
+                    />
+                    <span class="text-[12.5px] text-muted-foreground"
+                        >Between the invoice date
+                        {{ paying.invoice?.invoiceDate }} and today.</span
+                    >
+                    <InputError :message="paidOnError || errors.paid_on" />
+                </div>
+                <label
+                    class="grid gap-1.5 text-[13px] font-medium"
+                    for="paid-reference"
+                    >Bukku reference (optional)
+                    <Input
+                        id="paid-reference"
+                        v-model="paying.reference"
+                        maxlength="60"
+                        class="h-11 lg:h-9"
+                    />
+                    <span
+                        class="text-[12.5px] font-normal text-muted-foreground"
+                        >{{ paying.reference.length }} / 60</span
+                    >
+                </label>
+            </div>
+        </OperationalConfirmDialog>
+
+        <OperationalConfirmDialog
+            :open="undoing.invoice !== null"
+            :title="`Undo paid for invoice ${undoing.invoice?.number ?? ''}?`"
+            description="The paid record stays in the history with your reason. The bill shows as unpaid again."
+            confirm-label="Undo paid"
+            :processing="busy"
+            :error="undoError"
+            @update:open="(open) => !open && (undoing.invoice = null)"
+            @confirm="submitUndo"
+        >
+            <div class="space-y-3" data-testid="undo-paid-form">
+                <fieldset class="space-y-1">
+                    <legend class="mb-1 text-sm font-medium">
+                        Reason (required)
+                    </legend>
+                    <label
+                        v-for="reason in undoReasons"
+                        :key="reason.value"
+                        class="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"
+                    >
+                        <input
+                            v-model="undoing.reason"
+                            type="radio"
+                            name="undo-reason"
+                            :value="reason.value"
+                            class="size-4"
+                            @change="undoReasonError = ''"
+                        />
+                        {{ reason.label }}
+                    </label>
+                    <p
+                        v-if="undoReasonError"
+                        role="alert"
+                        class="text-sm text-destructive"
+                    >
+                        {{ undoReasonError }}
+                    </p>
+                    <p
+                        v-else-if="!undoing.reason"
+                        class="text-sm text-muted-foreground"
+                    >
+                        Pick a reason to continue.
+                    </p>
+                </fieldset>
+                <label
+                    class="grid gap-1.5 text-[13px] font-medium"
+                    for="undo-note"
+                    >Note{{
+                        undoing.reason === 'other'
+                            ? ' (required)'
+                            : ' (optional)'
+                    }}
+                    <Input
+                        id="undo-note"
+                        v-model="undoing.note"
+                        maxlength="200"
+                        class="h-11 lg:h-9"
+                        @input="undoNoteError = ''"
+                    />
+                    <span
+                        class="text-[12.5px] font-normal text-muted-foreground"
+                        >{{ undoing.note.length }} / 200 · no patient
+                        details</span
+                    >
+                    <InputError :message="undoNoteError" />
                 </label>
             </div>
         </OperationalConfirmDialog>

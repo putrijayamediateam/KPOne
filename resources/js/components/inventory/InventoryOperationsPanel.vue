@@ -191,9 +191,15 @@ const purchaseOrderEdits = reactive<
             supplier: string;
             destination: string;
             quantities: Record<string, string>;
+            costs: Record<string, string>;
         }
     >
 >({});
+// STK-48: a saved estimate in RM for the draft edit form (cost-view holders only receive one).
+const senToRm = (sen: number | null | undefined): string =>
+    sen === null || sen === undefined
+        ? ''
+        : `${Math.trunc(sen / 100)}.${String(sen % 100).padStart(2, '0')}`;
 const stockRequest = reactive({
     source: '',
     destination: '',
@@ -628,6 +634,12 @@ watchEffect(() => {
                     line.orderedQuantity ?? '',
                 ]),
             ),
+            costs: Object.fromEntries(
+                row.lines.map((line) => [
+                    line.publicId,
+                    senToRm(line.estimatedUnitSen),
+                ]),
+            ),
         };
 
         for (const line of row.lines) {
@@ -808,6 +820,10 @@ const updatePurchaseOrder = (row: DocumentRow) => {
         lines: row.lines.map((line) => ({
             sku_public_id: line.skuPublicId,
             quantity: edit.quantities[line.publicId],
+            // STK-48: a cost-view holder sends the estimate back, so saving a draft never clears it by accident.
+            ...(props.operations.permissions.viewCost
+                ? { unit_cost_sen: rmToSen(edit.costs[line.publicId] ?? '') }
+                : {}),
         })),
     });
 };
@@ -1155,14 +1171,26 @@ const saveReorder = () =>
                     <h3 class="text-[17px] font-semibold tracking-tight">
                         Purchase Orders & Receiving
                     </h3>
-                    <Button
+                    <div
                         v-if="operations.permissions.createPurchaseOrders"
-                        type="button"
-                        class="min-h-11 rounded-full lg:min-h-9"
-                        data-testid="po-new"
-                        @click="poDialogOpen = true"
-                        >New purchase order</Button
+                        class="flex flex-wrap gap-2"
                     >
+                        <!-- STK-48: optional quotes first; a purchase order can still be raised without one. -->
+                        <ActionLink
+                            href="/inventory/rfqs"
+                            variant="outline"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            data-testid="po-rfq-link"
+                            >Ask for quotes (RFQs)</ActionLink
+                        >
+                        <Button
+                            type="button"
+                            class="min-h-11 rounded-full lg:min-h-9"
+                            data-testid="po-new"
+                            @click="poDialogOpen = true"
+                            >New purchase order</Button
+                        >
+                    </div>
                 </div>
                 <dl
                     v-if="purchaseOrderStrip.length"
@@ -1253,6 +1281,13 @@ const saveReorder = () =>
                         data-testid="po-from-request"
                     >
                         From purchase request {{ row.fromRequest }}
+                    </p>
+                    <p
+                        v-if="row.fromRfq"
+                        class="text-sm text-muted-foreground"
+                        data-testid="po-from-rfq"
+                    >
+                        From quote {{ row.fromRfq }}
                     </p>
                     <div
                         v-for="line in row.lines"
@@ -1358,6 +1393,30 @@ const saveReorder = () =>
                                 required
                             />
                         </label>
+                        <template v-if="operations.permissions.viewCost">
+                            <label
+                                v-for="line in row.lines"
+                                :key="`edit-cost-${line.publicId}`"
+                                class="grid gap-1 text-xs"
+                            >
+                                <span
+                                    >{{ line.sku }} estimated cost per stock
+                                    unit (RM)</span
+                                >
+                                <Input
+                                    v-model="
+                                        purchaseOrderEdits[row.publicId].costs[
+                                            line.publicId
+                                        ]
+                                    "
+                                    :aria-label="`${line.sku} estimated cost per stock unit RM`"
+                                    type="number"
+                                    inputmode="decimal"
+                                    min="0"
+                                    step="0.01"
+                                />
+                            </label>
+                        </template>
                         <Button
                             type="submit"
                             size="sm"
@@ -1756,6 +1815,7 @@ const saveReorder = () =>
                                         Lines
                                     </legend>
                                     <p
+                                        v-if="operations.permissions.viewCost"
                                         id="po-estimate-help"
                                         class="text-[12.5px] text-muted-foreground"
                                     >
@@ -1800,7 +1860,13 @@ const saveReorder = () =>
                                                 required
                                             />
                                         </div>
-                                        <div class="space-y-1">
+                                        <!-- STK-48: estimated cost is cost, so only a cost-view holder sees or types it. -->
+                                        <div
+                                            v-if="
+                                                operations.permissions.viewCost
+                                            "
+                                            class="space-y-1"
+                                        >
                                             <label
                                                 :for="`po-cost-${index}`"
                                                 class="block text-[13px] font-medium text-muted-foreground"

@@ -7,6 +7,7 @@ use App\Domain\Audit\AuditRecorder;
 use App\Domain\Organisation\Inventory\Models\InventorySupplier;
 use App\Domain\Organisation\Models\Organisation;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -18,6 +19,9 @@ use libphonenumber\PhoneNumberUtil;
 final class SupplierSettingsService
 {
     public const PERMISSION = 'catalogue.settings.manage.organisation';
+
+    /** STK-49: the fields the update route may change. */
+    public const UPDATABLE = ['payment_terms_days'];
 
     public function __construct(
         private TransactionalActorAuthority $authority,
@@ -106,6 +110,57 @@ final class SupplierSettingsService
                     ['is_active' => $active, 'lock_version' => $supplier->lock_version], $actor);
             }
             $this->remember($actor, $branchId, $supplier, $data['idempotency_key'], 'status', $hash);
+
+            return $supplier;
+        }, 3);
+    }
+
+    /**
+     * STK-49 (Adlina, 25 Nov 2026): one update with a field map, so later fields (contacts) can follow without reusing
+     * the status route. Today it holds only the payment terms in days (0 to 365, 0 = cash on delivery, null = not set),
+     * which also need the supplier management permission. Bills already recorded keep the terms frozen on them.
+     *
+     * @param  array<string, mixed>  $a
+     */
+    public function update(User $actor, InventorySupplier $routeSupplier, array $a): InventorySupplier
+    {
+        $data = Validator::make($a, [
+            'expected_branch_id' => ['required', 'integer', 'min:1'],
+            'idempotency_key' => ['required', 'uuid'],
+            'lock_version' => ['required', 'integer', 'min:1'],
+            'fields' => ['required', 'array', 'min:1'],
+            'fields.payment_terms_days' => ['present', 'nullable', 'integer', 'between:0,365'],
+        ], [
+            'fields.payment_terms_days.integer' => 'Enter whole days from 0 to 365, or leave it blank.',
+            'fields.payment_terms_days.between' => 'Enter whole days from 0 to 365, or leave it blank.',
+        ])->validate();
+        if (! is_array($a['fields'] ?? null) || array_diff(array_keys($a['fields']), self::UPDATABLE) !== []) {
+            throw ValidationException::withMessages(['fields' => 'Only the payment terms can be changed here.']);
+        }
+        $terms = $data['fields']['payment_terms_days'] === null ? null : (int) $data['fields']['payment_terms_days'];
+        $hash = hash('sha256', json_encode([$routeSupplier->id, $terms, (int) $data['lock_version'], (int) $data['expected_branch_id']], JSON_THROW_ON_ERROR));
+
+        return DB::transaction(function () use ($actor, $routeSupplier, $data, $terms, $hash): InventorySupplier {
+            [$actor, $branchId] = $this->context($actor, $data['expected_branch_id']);
+            if (! $actor->can(SupplierAdministrationService::PERMISSION)) {
+                throw new AuthorizationException('Changing payment terms needs supplier management.');
+            }
+            $existing = $this->replay($actor, $branchId, $data['idempotency_key'], 'update', $hash);
+            if ($existing !== null) {
+                return $existing;
+            }
+            $supplier = InventorySupplier::query()->whereKey($routeSupplier->id)
+                ->where('organisation_id', $actor->organisation_id)->lockForUpdate()->firstOrFail();
+            if ($supplier->lock_version !== (int) $data['lock_version']) {
+                throw ValidationException::withMessages(['supplier' => 'This supplier has changed. Reload before continuing.']);
+            }
+            $current = $supplier->getAttribute('payment_terms_days');
+            if (($current === null ? null : (int) $current) !== $terms) {
+                $supplier->forceFill(['payment_terms_days' => $terms, 'lock_version' => $supplier->lock_version + 1])->save();
+                // Field names only: never the old or new value.
+                $this->audit->record('inventory.supplier.updated', $supplier, ['changed_fields' => ['payment_terms_days'], 'lock_version' => $supplier->lock_version], $actor);
+            }
+            $this->remember($actor, $branchId, $supplier, $data['idempotency_key'], 'update', $hash);
 
             return $supplier;
         }, 3);

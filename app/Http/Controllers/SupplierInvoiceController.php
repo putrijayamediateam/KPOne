@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Access\BranchAccessService;
+use App\Domain\Organisation\Inventory\Services\SupplierBillPaymentService;
 use App\Domain\Organisation\Inventory\Services\SupplierInvoiceService;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\RedirectResponse;
@@ -49,5 +50,41 @@ final class SupplierInvoiceController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $decision === 'accepted' ? 'Invoice accepted.' : 'Invoice rejected.']);
 
         return to_route('inventory.supplier-invoices', ['tab' => $decision]);
+    }
+
+    /** STK-49: a matched or accepted bill was paid in Bukku. */
+    public function paid(Request $request, string $supplierInvoice, SupplierBillPaymentService $service): RedirectResponse
+    {
+        try {
+            $service->markPaid($request->user(), $supplierInvoice, $request->only(['expected_branch_id', 'idempotency_key', 'paid_on', 'reference']));
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($this->back($request));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Recorded as paid in Bukku.']);
+
+        return redirect()->to($this->back($request));
+    }
+
+    public function undoPaid(Request $request, string $payment, SupplierBillPaymentService $service): RedirectResponse
+    {
+        try {
+            $service->undo($request->user(), $payment, $request->only(['expected_branch_id', 'idempotency_key', 'lock_version', 'reason', 'note']));
+        } catch (ValidationException $e) {
+            throw $e->redirectTo($this->back($request));
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Paid in Bukku undone.']);
+
+        return redirect()->to($this->back($request));
+    }
+
+    /** Back to the list the person was on: only a known tab and payment filter, never a supplied URL. */
+    private function back(Request $request): string
+    {
+        $tab = in_array($request->input('tab'), ['waiting', 'matched', 'accepted', 'rejected'], true) ? (string) $request->input('tab') : null;
+        $pay = in_array($request->input('pay'), SupplierInvoiceService::PAY_FILTERS, true) ? (string) $request->input('pay') : null;
+
+        return route('inventory.supplier-invoices', array_filter(['tab' => $tab, 'pay' => $pay === 'all' ? null : $pay]));
     }
 }
