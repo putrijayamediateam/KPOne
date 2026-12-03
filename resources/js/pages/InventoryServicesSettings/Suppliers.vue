@@ -175,7 +175,7 @@ const generalError = computed(
     <PageFrame>
         <nav
             aria-label="Inventory and services settings"
-            class="inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-muted p-[3px]"
+            class="inline-flex max-w-full [scrollbar-width:none] items-center gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-[3px] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
         >
             <Link
                 href="/inventory-services-settings/medicine-details"

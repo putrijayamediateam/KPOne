@@ -580,17 +580,21 @@ const reverse = (receipt: Receipt) =>
                 <section
                     class="overflow-hidden rounded-[14px] border bg-card max-lg:[&>div:first-child+div]:border-t-0"
                 >
-                    <div class="flex items-start gap-3 p-4 max-lg:hidden">
+                    <div
+                        class="flex flex-wrap items-start gap-3 p-4 max-lg:hidden"
+                    >
                         <div
                             class="flex h-14 w-12 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
                         >
                             <UserRound class="size-6" />
                         </div>
-                        <div class="min-w-0 flex-1">
+                        <div class="min-w-[8rem] flex-1">
                             <h2 class="text-sm font-semibold break-words">
                                 {{ billing.patient.name }}
                             </h2>
-                            <div class="mt-1 text-xs text-muted-foreground">
+                            <div
+                                class="mt-1 text-xs whitespace-nowrap text-muted-foreground"
+                            >
                                 {{ billing.patient.patientNumber }}
                             </div>
                             <ForeignPatientNote

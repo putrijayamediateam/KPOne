@@ -167,8 +167,8 @@ const submit = () => {
         aria-labelledby="create-patient-title"
         class="relative z-30 mx-auto my-10 flex max-h-[calc(100vh-72px)] w-[min(920px,calc(100%-32px))] flex-col gap-4 overflow-y-auto rounded-[20px] border border-white/65 bg-card/95 px-6 pt-[22px] pb-6 shadow-[0_24px_64px_rgba(0,0,0,0.18),0_2px_8px_rgba(0,0,0,0.06)] backdrop-blur-xl max-sm:rounded-b-none max-sm:px-4"
     >
-        <header class="flex items-start gap-3">
-            <div class="flex min-w-0 flex-col gap-1">
+        <header class="flex flex-wrap items-start gap-3">
+            <div class="flex min-w-0 flex-[1_1_14rem] flex-col gap-1">
                 <h1
                     id="create-patient-title"
                     class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"

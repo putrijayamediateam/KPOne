@@ -261,7 +261,7 @@ const identifierLabel = (result: Result) =>
                             id="patient-search-type"
                             role="radiogroup"
                             aria-label="Search type"
-                            class="flex w-fit flex-wrap items-center gap-0.5 rounded-full bg-muted p-[3px] md:col-span-2 lg:col-span-4"
+                            class="flex w-fit max-w-full [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px] md:col-span-2 lg:col-span-4 [&>*]:shrink-0 [&>*]:whitespace-nowrap"
                         >
                             <button
                                 v-for="option in searchTypeOptions"
@@ -340,7 +340,7 @@ const identifierLabel = (result: Result) =>
                             v-if="results.length > 1"
                             role="radiogroup"
                             aria-label="Sort this page by"
-                            class="flex flex-wrap items-center gap-1 rounded-full bg-muted p-[3px]"
+                            class="flex w-fit max-w-full [scrollbar-width:none] items-center gap-1 overflow-x-auto rounded-full bg-muted p-[3px] [&>*]:shrink-0 [&>*]:whitespace-nowrap"
                         >
                             <button
                                 v-for="option in sortOptions"
