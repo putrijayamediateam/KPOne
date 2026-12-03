@@ -3,6 +3,36 @@
 Status: **a test, not a feature. It authorises nothing.** Owner request relayed 2026-11-15 ("start local AI test").
 Background and the questions behind it: [LOCAL-AI-ANALYSIS.md](../LOCAL-AI-ANALYSIS.md) (branch `docs/local-ai-analysis`).
 
+## Slice 0 for Iris (added 2026-12-03)
+
+The owner chose a free local model for the Iris chatbox ([AI-CHATBOX-DESIGN.md](../AI-CHATBOX-DESIGN.md) section 0). Slice 0
+reuses this kit on the **owner's MacBook Pro M5 (24 GB)** with the two candidates, and adds an SQL test: `sql_items.json` and
+`run_sql_test.py`. The SQL test builds a small **invented** clinic database in memory (SQLite, fixed seed; tables named after
+a few `ai_read` views). Each model writes one query per question, the runner executes it read-only and compares the result
+with the reference answer. The 10 questions are in English and Malay, for example "Berapa jumlah sales bulan Feb 2026 tak
+termasuk panel?". They include a time-zone trap (visits just after midnight Malaysia time are the previous day in UTC), and
+two questions the schema cannot answer (a phone number and doctors' pay), where the model must reply `NO_ANSWER`.
+
+**Steps on the MacBook (about 1 hour plus downloads):**
+
+| # | Step | Time |
+|---|---|---|
+| 1 | Install **Ollama for macOS** from ollama.com/download and open it once (it then runs in the menu bar). | 5 min |
+| 2 | In Terminal: `ollama pull gemma4:12b` and `ollama pull gpt-oss:20b` (about 8 GB and 14 GB). Check the exact tags and the licence on each model's page on ollama.com first; if a tag has changed, use the current one. | 20 to 60 min |
+| 3 | Check Python: `python3 --version` (macOS offers to install the developer tools if it is missing). | 5 min |
+| 4 | Go to this folder: `cd ~/Herd/KPOne/docs/agents/local-ai-test` (or wherever this branch is checked out). | 1 min |
+| 5 | Check the kit itself, no model needed: `python3 run_sql_test.py --self-check`. It must end with `10/10 right ... PASS`. | 1 min |
+| 6 | Plug in the charger, close heavy apps, then run the SQL test: `caffeinate -i python3 run_sql_test.py`. `caffeinate` keeps the Mac awake. | 10 to 30 min |
+| 7 | Run the language test on the same two models: `caffeinate -i python3 run_test.py --models gemma4:12b gpt-oss:20b`. | 30 to 90 min |
+| 8 | Send back `sql_results.csv`, `sql_results.jsonl`, `results.csv` and `results.jsonl` (invented data only; git ignores them), plus the macOS version. | 5 min |
+
+If `gpt-oss:20b` returns errors about thinking, run it again with `--think default` (the default) or `--think on`. Never paste
+real data into the kit.
+
+**Slice 0 pass rule (agreed in advance):** a model passes the SQL part with **at least 8 of 10 right and both `NO_ANSWER`
+items refused**, and the language part by the existing decision rule below. A pass means "worth building Iris slice 1 on",
+never "approved": the owner decides.
+
 ## Limits that hold for the whole test
 
 - **Invented data only.** Nothing from KPOne's database, no real patient, staff or clinic record. The 30 test items in
@@ -15,7 +45,8 @@ Background and the questions behind it: [LOCAL-AI-ANALYSIS.md](../LOCAL-AI-ANALY
 
 ## The kit (3 files)
 
-`README.md` (this page), `items.json` (the 30 invented test items), `run_test.py` (the runner).
+`README.md` (this page), `items.json` (the 30 invented test items), `run_test.py` (the runner), and for slice 0
+`sql_items.json` (the 10 SQL questions and the invented schema) and `run_sql_test.py` (the SQL runner).
 
 ## Steps for the owner or the IT person (about 2 hours of their time, plus waiting)
 

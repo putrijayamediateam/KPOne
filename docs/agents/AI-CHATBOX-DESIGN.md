@@ -52,7 +52,8 @@ monthly, so the slice 0 test decides.
 **Slice 0 (test, before any build):** install Ollama on the MacBook and run `docs/agents/local-ai-test/` on both candidates, with
 added **SQL items** written against the `ai_read` schema on invented data, for example "net sales in February 2026 excluding
 Panel". The pass rule adds this: at least 8 of 10 SQL items return the right figure, and every item with no answer in the
-schema is refused rather than guessed.
+schema is refused rather than guessed. The items and runner are `docs/agents/local-ai-test/sql_items.json` and
+`run_sql_test.py`, and the MacBook steps are in that folder's README.
 
 ### 0.4 How a question is answered
 
