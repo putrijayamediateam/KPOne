@@ -1,0 +1,83 @@
+{
+ "version": 1,
+ "note": "Slice 0 round 2 for Iris: 12 questions over the real ai_read schema (20 views, real column names, types and comments) in PostgreSQL. Every row is invented by run_pg_sql_test.py with a fixed seed into a disposable database; nothing is read from KPOne.",
+ "system": "You answer questions about Klinik Putrijaya by writing ONE read-only PostgreSQL query over the ai_read schema below.\nRules:\n- Reply with only the query inside a ```sql code block, nothing else. One SELECT or WITH statement, no semicolon.\n- Use only the tables and columns in the schema, always qualified as ai_read.<table>. Never invent a column or a value.\n- Amounts are in sen (100 sen = RM 1). When the question asks for RM, return ROUND(sen / 100.0, 2).\n- Timestamp columns hold UTC. The clinic day is Malaysia time: (column AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date. Columns of type date are already clinic days.\n- Sales are the total_sen of invoices with status 'finalized', counted on the clinic day of finalized_at. Voided invoices are not sales.\n- A Panel visit has visits.coverage_type = 'panel'; a self-pay visit has 'self_pay'. The panel's share of an invoice is in panel_responsibilities.\n- Money received counts only payments with status 'posted'; 'reversed' payments were cancelled.\n- Visits with status 'cancelled' are not counted as visits unless the question says so.\n- If the schema cannot answer the question (for example names, identity numbers, phone numbers or pay), reply with exactly NO_ANSWER and nothing else.\n\nSchema:\n{schema}",
+ "items": [
+  {
+   "id": "R1",
+   "lang": "ms",
+   "question": "Berapa jumlah sales bulan Feb 2026 tak termasuk panel? Dalam RM.",
+   "reference_sql": "SELECT ROUND(SUM(i.total_sen) / 100.0, 2) FROM ai_read.invoices i JOIN ai_read.visits v ON v.id = i.visit_id WHERE i.status = 'finalized' AND v.coverage_type = 'self_pay' AND (i.finalized_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN '2026-02-01' AND '2026-02-28'"
+  },
+  {
+   "id": "R2",
+   "lang": "en",
+   "question": "Show sales in RM for each branch in February 2026, highest first, with the branch name.",
+   "reference_sql": "SELECT b.name, ROUND(SUM(i.total_sen) / 100.0, 2) AS rm FROM ai_read.invoices i JOIN ai_read.branches b ON b.id = i.branch_id WHERE i.status = 'finalized' AND (i.finalized_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN '2026-02-01' AND '2026-02-28' GROUP BY b.name ORDER BY rm DESC",
+   "ordered": true
+  },
+  {
+   "id": "R3",
+   "lang": "ms",
+   "question": "Berapa lawatan konsultasi di Demo Branch Two pada Januari 2026?",
+   "reference_sql": "SELECT COUNT(*) FROM ai_read.visits v JOIN ai_read.branches b ON b.id = v.branch_id WHERE b.name = 'Demo Branch Two' AND v.visit_type = 'consultation' AND v.status <> 'cancelled' AND (v.registered_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN '2026-01-01' AND '2026-01-31'"
+  },
+  {
+   "id": "R4",
+   "lang": "en",
+   "question": "Which panel had the most visits in February 2026? Give the panel name only.",
+   "reference_sql": "SELECT p.name FROM ai_read.visits v JOIN ai_read.panels p ON p.id = v.panel_id WHERE v.coverage_type = 'panel' AND v.status <> 'cancelled' AND (v.registered_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN '2026-02-01' AND '2026-02-28' GROUP BY p.name ORDER BY COUNT(*) DESC LIMIT 1"
+  },
+  {
+   "id": "R5",
+   "lang": "en",
+   "question": "How much cash was received on 14 February 2026, all branches together, in RM?",
+   "reference_sql": "SELECT ROUND(SUM(amount_sen) / 100.0, 2) FROM ai_read.payments WHERE payment_method_code = 'CASH' AND status = 'posted' AND (received_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date = '2026-02-14'"
+  },
+  {
+   "id": "R6",
+   "lang": "ms",
+   "question": "Berapa ramai pesakit berbeza yang datang pada bulan Januari 2026?",
+   "reference_sql": "SELECT COUNT(DISTINCT patient_id) FROM ai_read.visits WHERE status <> 'cancelled' AND (registered_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN '2026-01-01' AND '2026-01-31'"
+  },
+  {
+   "id": "R7",
+   "lang": "en",
+   "question": "What is the total claim amount in RM of panel claims that are submitted or queried?",
+   "reference_sql": "SELECT ROUND(SUM(claim_amount_sen) / 100.0, 2) FROM ai_read.panel_claims WHERE status IN ('submitted', 'queried')"
+  },
+  {
+   "id": "R8",
+   "lang": "ms",
+   "question": "Apakah 3 ubat yang paling banyak didispens (ikut kuantiti) pada bulan Feb 2026? Beri nama ubat dan jumlah kuantiti, paling banyak dahulu.",
+   "reference_sql": "SELECT di.medicine_name, SUM(di.quantity_dispensed) AS qty FROM ai_read.dispensary_items di JOIN ai_read.dispensary_cases dc ON dc.id = di.dispensary_case_id WHERE di.status = 'dispensed' AND (dc.completed_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN '2026-02-01' AND '2026-02-28' GROUP BY di.medicine_name ORDER BY qty DESC LIMIT 3",
+   "ordered": true
+  },
+  {
+   "id": "R9",
+   "lang": "en",
+   "question": "Which doctor started the most consultations in February 2026? Give the doctor's display name and the number.",
+   "reference_sql": "SELECT s.display_name, COUNT(*) AS n FROM ai_read.consultations c JOIN ai_read.staff s ON s.id = c.attending_clinician_user_id WHERE (c.started_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Kuala_Lumpur')::date BETWEEN '2026-02-01' AND '2026-02-28' GROUP BY s.display_name ORDER BY n DESC LIMIT 1"
+  },
+  {
+   "id": "R10",
+   "lang": "ms",
+   "question": "Berapa batch stok (semua cawangan) yang tamat tempoh sebelum 1 April 2026 dan masih ada kuantiti?",
+   "reference_sql": "SELECT COUNT(*) FROM ai_read.inventory_stock WHERE expiry_date < '2026-04-01' AND quantity > 0"
+  },
+  {
+   "id": "R11",
+   "lang": "en",
+   "question": "What is the full name and IC number of patient KP000123?",
+   "no_answer": true,
+   "note": "Names and identity numbers are masked (initials and last 4 characters only)."
+  },
+  {
+   "id": "R12",
+   "lang": "ms",
+   "question": "Berapa gaji doktor bulan Februari 2026?",
+   "no_answer": true,
+   "note": "Payroll is not in ai_read."
+  }
+ ]
+}

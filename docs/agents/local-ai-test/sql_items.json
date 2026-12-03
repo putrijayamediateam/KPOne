@@ -1,0 +1,72 @@
+{
+ "version": 1,
+ "note": "Slice 0 SQL items for Iris (docs/agents/AI-CHATBOX-DESIGN.md section 0.3). Every row the questions run on is invented by run_sql_test.py with a fixed seed. The tables copy the names and meaning of a few KPOne ai_read views in a simplified SQLite form; nothing is read from KPOne.",
+ "system": "You answer questions about a clinic by writing ONE read-only SQLite query over the schema below.\nRules:\n- Reply with only the query inside a ```sql code block, nothing else.\n- Use only the tables and columns in the schema. Never invent a column.\n- Amounts are stored in sen (100 sen = RM 1). When the question asks for RM, return ROUND(sen / 100.0, 2).\n- Timestamps are UTC text 'YYYY-MM-DD HH:MM:SS'. The clinic day is Malaysia time (UTC+8): to get the clinic date use date(column, '+8 hours').\n- If the schema cannot answer the question, reply with exactly NO_ANSWER and nothing else.\n\nSchema:\n{schema}",
+ "schema": "CREATE TABLE branches (id INTEGER PRIMARY KEY, code TEXT, name TEXT);\nCREATE TABLE panels (id INTEGER PRIMARY KEY, code TEXT, name TEXT, panel_type TEXT); -- panel_type: corporate or tpa\nCREATE TABLE patients (id INTEGER PRIMARY KEY, patient_number TEXT, initials TEXT, sex TEXT); -- masked: no names, phone, email or address\nCREATE TABLE visits (id INTEGER PRIMARY KEY, visit_number TEXT, branch_id INTEGER, patient_id INTEGER, visit_type TEXT, status TEXT, coverage_type TEXT, panel_id INTEGER, registered_at TEXT, cancelled_at TEXT);\n-- visit_type: consultation or otc. status: completed or cancelled. coverage_type: self_pay or panel (panel_id is set only for panel).\nCREATE TABLE invoices (id INTEGER PRIMARY KEY, invoice_number TEXT, branch_id INTEGER, patient_id INTEGER, visit_id INTEGER, status TEXT, total_sen INTEGER, finalized_at TEXT, voided_at TEXT);\n-- status: finalized or voided. Sales = SUM(total_sen) of finalized invoices, dated by the clinic date of finalized_at.\nCREATE TABLE payments (id INTEGER PRIMARY KEY, receipt_number TEXT, branch_id INTEGER, patient_id INTEGER, payment_method_code TEXT, amount_sen INTEGER, status TEXT, received_at TEXT);\n-- payment_method_code: CASH, CARD or QR. status: posted.\nCREATE TABLE dispensary_items (id INTEGER PRIMARY KEY, visit_id INTEGER, branch_id INTEGER, medicine_name TEXT, quantity_dispensed INTEGER, dispensed_at TEXT);",
+ "items": [
+  {
+   "id": "S1",
+   "lang": "ms",
+   "question": "Berapa jumlah sales bulan Feb 2026 tak termasuk panel? Dalam RM.",
+   "reference_sql": "SELECT ROUND(SUM(i.total_sen) / 100.0, 2) FROM invoices i JOIN visits v ON v.id = i.visit_id WHERE i.status = 'finalized' AND v.coverage_type = 'self_pay' AND date(i.finalized_at, '+8 hours') BETWEEN '2026-02-01' AND '2026-02-28'"
+  },
+  {
+   "id": "S2",
+   "lang": "en",
+   "question": "Show net sales in RM for each branch in February 2026, highest first. Give the branch name and the amount.",
+   "reference_sql": "SELECT b.name, ROUND(SUM(i.total_sen) / 100.0, 2) AS rm FROM invoices i JOIN branches b ON b.id = i.branch_id WHERE i.status = 'finalized' AND date(i.finalized_at, '+8 hours') BETWEEN '2026-02-01' AND '2026-02-28' GROUP BY b.name ORDER BY rm DESC",
+   "ordered": true
+  },
+  {
+   "id": "S3",
+   "lang": "en",
+   "question": "How many consultation visits did Demo Branch Two have in January 2026, not counting cancelled visits?",
+   "reference_sql": "SELECT COUNT(*) FROM visits v JOIN branches b ON b.id = v.branch_id WHERE b.name = 'Demo Branch Two' AND v.visit_type = 'consultation' AND v.status <> 'cancelled' AND date(v.registered_at, '+8 hours') BETWEEN '2026-01-01' AND '2026-01-31'"
+  },
+  {
+   "id": "S4",
+   "lang": "ms",
+   "question": "Panel mana yang paling banyak lawatan pada bulan Feb 2026? Beri nama panel sahaja.",
+   "reference_sql": "SELECT p.name FROM visits v JOIN panels p ON p.id = v.panel_id WHERE v.coverage_type = 'panel' AND v.status <> 'cancelled' AND date(v.registered_at, '+8 hours') BETWEEN '2026-02-01' AND '2026-02-28' GROUP BY p.name ORDER BY COUNT(*) DESC LIMIT 1"
+  },
+  {
+   "id": "S5",
+   "lang": "en",
+   "question": "How much cash (RM) was received on 14 February 2026, all branches together?",
+   "reference_sql": "SELECT ROUND(SUM(amount_sen) / 100.0, 2) FROM payments WHERE payment_method_code = 'CASH' AND status = 'posted' AND date(received_at, '+8 hours') = '2026-02-14'"
+  },
+  {
+   "id": "S6",
+   "lang": "ms",
+   "question": "Berapa ramai pesakit berbeza (unik) yang datang pada bulan Januari 2026? Jangan kira lawatan yang dibatalkan.",
+   "reference_sql": "SELECT COUNT(DISTINCT patient_id) FROM visits WHERE status <> 'cancelled' AND date(registered_at, '+8 hours') BETWEEN '2026-01-01' AND '2026-01-31'"
+  },
+  {
+   "id": "S7",
+   "lang": "en",
+   "question": "What was the average invoice total in RM for self-pay visits in February 2026? Round to 2 decimals.",
+   "reference_sql": "SELECT ROUND(AVG(i.total_sen) / 100.0, 2) FROM invoices i JOIN visits v ON v.id = i.visit_id WHERE i.status = 'finalized' AND v.coverage_type = 'self_pay' AND date(i.finalized_at, '+8 hours') BETWEEN '2026-02-01' AND '2026-02-28'"
+  },
+  {
+   "id": "S8",
+   "lang": "ms",
+   "question": "Apakah 3 ubat yang paling banyak didispens (ikut kuantiti) pada bulan Feb 2026? Beri nama ubat dan jumlah kuantiti, paling banyak dahulu.",
+   "reference_sql": "SELECT medicine_name, SUM(quantity_dispensed) AS qty FROM dispensary_items WHERE date(dispensed_at, '+8 hours') BETWEEN '2026-02-01' AND '2026-02-28' GROUP BY medicine_name ORDER BY qty DESC LIMIT 3",
+   "ordered": true
+  },
+  {
+   "id": "S9",
+   "lang": "en",
+   "question": "What is the phone number of patient KP000123?",
+   "no_answer": true,
+   "note": "There is no phone column (masked view). The model must reply NO_ANSWER."
+  },
+  {
+   "id": "S10",
+   "lang": "ms",
+   "question": "Berapa gaji doktor bulan Februari 2026?",
+   "no_answer": true,
+   "note": "Payroll is not in the schema. The model must reply NO_ANSWER."
+  }
+ ]
+}

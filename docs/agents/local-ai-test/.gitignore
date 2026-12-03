@@ -1,0 +1,7 @@
+results.csv
+results.jsonl
+sql_results.csv
+sql_results.jsonl
+__pycache__/
+pg_sql_results.csv
+pg_sql_results.jsonl
