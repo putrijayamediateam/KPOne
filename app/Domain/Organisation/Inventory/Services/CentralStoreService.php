@@ -30,6 +30,15 @@ final class CentralStoreService
 
     public const SETTING_PERMISSION = InventoryReferenceAdministrationService::PERMISSION;
 
+    /**
+     * Owner, 3 Dec 2026: the request day's setters (Director, Administrator, CA Supervisor) open the page too, so they can
+     * reach the setting; warehouse holders (CA Supervisor, Store Admin) open it as before. Read only apart from the day.
+     */
+    public static function canOpen(User $actor): bool
+    {
+        return $actor->can(self::PAGE_PERMISSION) || $actor->can(self::SETTING_PERMISSION);
+    }
+
     /** Thursday, ISO weekday. */
     public const DEFAULT_WEEKDAY = 4;
 
@@ -59,7 +68,7 @@ final class CentralStoreService
     public function page(User $actor, array $input): array
     {
         $actor = $actor->fresh()?->load(['roles.permissions', 'permissions']);
-        abort_unless($actor && $actor->is_active && $actor->can(self::PAGE_PERMISSION), 403);
+        abort_unless($actor && $actor->is_active && self::canOpen($actor), 403);
         $data = Validator::make($input, [
             'tab' => ['nullable', 'in:store,branches,requests'],
             'q' => ['nullable', 'string', 'max:100'],

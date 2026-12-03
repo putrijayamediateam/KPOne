@@ -72,7 +72,7 @@ class InventoryController extends Controller
             // anyone who cannot start a stock request, or when there is no store.
             'storeDay' => app(CentralStoreService::class)->requestFormContext($actor, $activeBranch),
             // STK-47: the Central store link, for holders of the warehouse permission only.
-            'canViewCentralStore' => $actor->can(CentralStoreService::PAGE_PERMISSION),
+            'canViewCentralStore' => CentralStoreService::canOpen($actor),
         ]);
     }
 

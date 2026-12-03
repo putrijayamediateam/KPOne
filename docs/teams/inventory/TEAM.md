@@ -390,9 +390,7 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     is unchanged). The request-day reminder and the off-day warning go only to someone who can actually send a request
     to the store: `inventory.stock_requests.create.branch` **and** `inventory.warehouse.organisation` (today the CA
     Supervisor). CAs and Medical Assistants do not see them and still cannot request from the store; no permission
-    changes. Daniel's "No use in 30 days" replaces "No dispensing data". Known limits: the request day is changed on the
-    Central store page, so of the holders of `inventory.references.manage.organisation` only the CA Supervisor reaches it
-    today (the Director and Administrator lack the warehouse permission); the Store Admin home's "Thursday requests"
+    changes. Daniel's "No use in 30 days" replaces "No dispensing data". Known limits: the Store Admin home's "Thursday requests"
     ring from the demo is not built; an "Open" link reaches only requests the Inventory panel lists (the branch's 50
     newest).
 54. STK-48 RFQ port (3 Dec 2026): no new permission (decision 21 and the design note); the "Ask for quotes (RFQs)" link
@@ -418,6 +416,10 @@ Source of truth: `app/Domain/Access/PermissionCatalogue.php`. Key ones:
     by the owner: `RoleOneRolesTest` store_admin list (+2 permissions), `dd-12-inventory-headers.test.mjs` (Costs to fill
     in before Stock value; the Reports and checks count adds the `canFillCosts` link) and
     `classic-only-co6-kept-v2-inventory-home.test.mjs` (the guarded link is not one of the 16 common links).
+58. Central store access (owner, 3 Dec 2026: "bagi akses jugak kepada dorang"): the page opens for holders of
+    `inventory.warehouse.organisation` **or** `inventory.references.manage.organisation`, so the Director and the
+    Administrator reach the request-day setting (and see the page's stock quantities, never cost). No new permission.
+    Owner-approved existing assertion change: `CentralStoreTest` no longer expects the Director to be refused.
 
 ## 7. Open items and known limits
 
