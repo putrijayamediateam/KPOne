@@ -336,7 +336,7 @@ final class RfqTest extends VisitTestCase
         $order = app(ProcurementService::class)->updateDraft($supervisor, $order, ['expected_branch_id' => $this->branch->id, 'lock_version' => $order->lock_version,
             'supplier_public_id' => $f['suppliers'][0]->public_id, 'destination_location_public_id' => $f['location']->public_id, 'lines' => [
                 ['sku_public_id' => $f['sku']->public_id, 'quantity' => '250'], ['sku_public_id' => $f['second']->public_id, 'quantity' => '20'], ['sku_public_id' => $third->public_id, 'quantity' => '5']]]);
-        $estimates = $order->lines()->get()->mapWithKeys(fn ($l) => [(int) $l->inventory_sku_id => $l->estimated_unit_cost_sen === null ? null : (int) $l->estimated_unit_cost_sen])->all();
+        $estimates = $order->lines()->orderBy('id')->get()->mapWithKeys(fn ($l) => [(int) $l->inventory_sku_id => $l->estimated_unit_cost_sen === null ? null : (int) $l->estimated_unit_cost_sen])->all();
         $this->assertSame([$f['sku']->id => 40, $f['second']->id => 500, $third->id => null], $estimates);
 
         // A cost-view holder's request stays final, so they can clear an estimate.
@@ -365,7 +365,7 @@ final class RfqTest extends VisitTestCase
         $this->actingAs($storeAdmin)->patch(route('inventory.purchase-orders.update', ['purchaseOrder' => $orderId]), ['expected_branch_id' => $this->branch->id, 'lock_version' => $row['lockVersion'],
             'supplier_public_id' => $f['suppliers'][0]->public_id, 'destination_location_public_id' => $f['location']->public_id, 'lines' => $lines])->assertSessionHasNoErrors();
         $order = PurchaseOrder::query()->where('public_id', $orderId)->sole();
-        $estimates = fn () => $order->lines()->get()->mapWithKeys(fn ($l) => [(int) $l->inventory_sku_id => $l->estimated_unit_cost_sen === null ? null : (int) $l->estimated_unit_cost_sen])->all();
+        $estimates = fn () => $order->lines()->orderBy('id')->get()->mapWithKeys(fn ($l) => [(int) $l->inventory_sku_id => $l->estimated_unit_cost_sen === null ? null : (int) $l->estimated_unit_cost_sen])->all();
         $this->assertSame([$f['sku']->id => 40, $f['second']->id => 500], $estimates());
         $this->assertSame('250.000', (string) $order->lines()->where('inventory_sku_id', $f['sku']->id)->value('ordered_quantity'));
 
