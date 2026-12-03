@@ -60,8 +60,14 @@ schema is refused rather than guessed. The items and runner are `docs/agents/loc
 - `gemma4:12b`: SQL 8 / 10, about 30 s per answer with one timeout, 8 GB.
 - Language checks: 30 / 30 for both.
 
-**Recommended: `gpt-oss:20b` for slices 1 and 2,** with `gemma4:12b` kept for the image slice. Still open: the owner's
-choice, the human language scores, and a second SQL round on the real `ai_read` schema before slice 1.
+**Chosen: `gpt-oss:20b` for slices 1 and 2** (owner, 3 Dec), with `gemma4:12b` kept for the image slice.
+
+Round 2 on the real `ai_read` schema in PostgreSQL scored **11 / 12, PASS**. Its one miss, a filter on a value that does not
+exist, adds two build rules:
+- the model is given the allowed values of the short code columns, read from KPOne;
+- an empty or null result is checked and corrected once before Iris answers "no data found".
+
+Still open: the human language scores.
 
 ### 0.4 How a question is answered
 

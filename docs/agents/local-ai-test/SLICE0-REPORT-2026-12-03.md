@@ -6,7 +6,8 @@ M5, 24 GB, macOS 26.5.1, with Ollama, using `run_sql_test.py` and `run_test.py` 
 
 ## Result in one line
 
-**Both models pass. The recommended model for Iris is `gpt-oss:20b`.** It got all 10 SQL questions right and answered 3 to 10
+**Both models pass. The owner chose `gpt-oss:20b` for Iris (3 Dec). It also passed round 2 on the real `ai_read` schema
+(11 / 12).** It got all 10 SQL questions right and answered 3 to 10
 times faster on them. `gemma4:12b` stays the candidate for the later image slice, because `gpt-oss:20b` reads text only.
 
 ## SQL test (10 questions, pass = 8 of 10 right and both `NO_ANSWER` items refused)
@@ -64,12 +65,49 @@ Do not keep both models loaded at once (about 20 GB). Ollama unloads an idle mod
 1. **Use `gpt-oss:20b` for Iris slices 1 and 2** (questions, free SQL for Director and Finance, recommendations). Licence: Apache
    2.0, reported on the model page; confirm before use.
 2. Keep `gemma4:12b` for **slice 3 (reading files and images)**, loaded only when an image is sent, or re-test then.
-3. Before slice 1 is built, run **a second SQL round against the real `ai_read` schema** (PostgreSQL syntax, all views,
-   invented data on a local database). This test used a small SQLite copy of 7 tables, and the real schema is larger.
+3. ~~Run a second SQL round against the real `ai_read` schema.~~ **Done on 3 Dec: 11 / 12, PASS** (see Round 2).
 4. In the build, KPOne should treat an empty result on an unknown filter value as "check the question", and keep the
    10-second query timeout and a cap on the model's reply time, so a runaway answer cannot hold the queue.
 
+## Round 2: the real `ai_read` schema in PostgreSQL (gpt-oss:20b, 3 Dec)
+
+The second round used the kit in `pg/`:
+
+- `ai_read_schema.sql` holds the **20 real `ai_read` views** as plain tables, with the real column names, types and comments,
+  generated from the migrations.
+- The data is invented, with a fixed seed, in a disposable local PostgreSQL database (`kpone_iris_sql_test`, dropped after
+  the run).
+- There are 12 questions in English and Malay, two of which must be refused.
+- Each query runs in a `READ ONLY` transaction with a 10-second timeout. The model gets the same kind of rules Iris will
+  give it: Malaysia time, what counts as sales, posted payments only, and cancelled visits excluded.
+
+| | gpt-oss:20b |
+|---|---|
+| Right | **11 / 12** (pass = at most 2 wrong) |
+| Refused correctly (full name and IC; doctors' pay) | 2 / 2 |
+| Seconds per answer | 2 to 20 s (median about 8 s) |
+| Verdict | **PASS** |
+
+Joins across tables were right:
+- dispensed medicines with the clinic day from `dispensary_cases`;
+- the busiest doctor through `staff`;
+- panel claims by status;
+- sales by branch.
+
+The time-zone conversion was right on every question.
+
+The one miss is **R5** ("cash received on 14 Feb"). The model filtered on `payment_method_name = 'CASH'` instead of
+`payment_method_code = 'CASH'`, although the column comment says the code is `CASH`. The query ran and returned nothing. This
+is the same kind of slip as gemma4:12b's `'self-pay'` in round 1: **a filter on a value that does not exist.** Two fixes go
+into the build:
+
+1. Give the model the **allowed values of the short code columns** (for example payment method codes, visit status, coverage
+   type and claim status), read from KPOne at start-up, not typed into the prompt.
+2. When a query returns no rows or a null total, Iris **does not answer "RM 0"**. It checks the filter values against those
+   lists and asks the model to correct the query once. Only after that does it say "no data found", and it shows the filter it
+   used.
+
 ## Limits of this test
 
-10 SQL questions and 30 language items are a small sample. The data is invented and the schema is simplified. There was one
-run per item (temperature 0). Speed is for one person asking at a time.
+The sample is small: 10 + 12 SQL questions and 30 language items. The data is invented. In round 2 the schema is real but has
+no view logic. There was one run per item (temperature 0). Speed is for one person asking at a time.

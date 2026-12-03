@@ -29,6 +29,16 @@ two questions the schema cannot answer (a phone number and doctors' pay), where 
 If `gpt-oss:20b` returns errors about thinking, run it again with `--think default` (the default) or `--think on`. Never paste
 real data into the kit.
 
+**Round 2 (real `ai_read` schema, PostgreSQL):** `pg/run_pg_sql_test.py` with `pg/pg_sql_items.json` (12 questions) and
+`pg/ai_read_schema.sql` (the 20 views as tables, with real names, types and comments; regenerate it after any migration that
+changes an `ai_read` view).
+
+- It needs a local PostgreSQL server and the `psql`, `createdb` and `dropdb` commands. Homebrew PostgreSQL is enough.
+- It builds invented data in the disposable database `kpone_iris_sql_test`, which it drops and rebuilds on every run.
+- Run `cd pg`, then `python3 run_pg_sql_test.py --self-check`, then `caffeinate -i python3 run_pg_sql_test.py`. Add
+  `--pg-user` or `--pg-host` if your server needs them, and run `dropdb kpone_iris_sql_test` afterwards.
+- Pass: at most 2 wrong and both `NO_ANSWER` items refused.
+
 **Slice 0 pass rule (agreed in advance):** a model passes the SQL part with **at least 8 of 10 right and both `NO_ANSWER`
 items refused**, and the language part by the existing decision rule below. A pass means "worth building Iris slice 1 on",
 never "approved": the owner decides.
