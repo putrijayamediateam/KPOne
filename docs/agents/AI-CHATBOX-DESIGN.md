@@ -4,6 +4,149 @@ Status: **design only. Nothing here is built or approved to build.** Written by 
 2026-11-24 from the owner's request and answers of 24 Nov. The build starts only after the owner's ship-it. Where this note
 and [CONTRACT.md](CONTRACT.md) differ, the contract wins until the owner approves the changes listed in section 9.
 
+**Revision 2026-12-03 (owner answers of 3 Dec).** Section 0 below replaces the provider, audience, data-access and history rules
+of sections 3 to 7 and 10 where they differ. Everything else in sections 4 to 11 still applies.
+
+## 0. Revision 2026-12-03: a free local model, all staff, free SQL for Director and Finance
+
+### 0.1 Owner decisions (3 Dec)
+
+| Question | Answer |
+|---|---|
+| Model | **A free, open-weight model run locally**, with no paid API. Replaces "Anthropic API, RM 50 cap" (24 Nov). |
+| Where it runs (pilot) | The owner's **MacBook Pro M5, 24 GB unified memory, 1 TB**. |
+| Who may use the chatbox | **All staff**. Each person gets answers only within what their permissions and branches already allow. A question outside that is refused and recorded. |
+| Free SQL over `ai_read` | **Director and Finance Officer** (`director`, `finance_officer`). Everyone else gets the fixed tools only. |
+| Who sees others' history, including refused questions | `director`, `finance_officer`, `store_admin`, `branch_manager`, `technical_admin`, `administrator`, `hr_manager` (see 0.5 for limits). |
+| Technical Admin | Sees **metadata only** (who, when, surface, tools used or refused, outcome), **never the question or answer text**. |
+
+### 0.2 Where the model runs and what happens when it is off
+
+KPOne runs on the Forge server (kpjaya.com). The model runs in **Ollama** on the MacBook. KPOne's chat adapter calls Ollama's HTTP
+endpoint over a **private Tailscale link** between the Forge server and the MacBook. Ollama is never exposed to the internet, and
+the endpoint and any key live only in the server's environment secrets.
+
+- **When the MacBook is off, asleep or away, the chatbox is unavailable.** The drawer shows "Iris is not available right now.
+  Nothing was changed." and the rest of KPOne is unaffected. A short connect timeout keeps a dead link from slowing pages.
+- The MacBook is therefore a **pilot** host. After the pilot the owner chooses one of the following:
+  - **B**: a dedicated always-on machine in the clinic, for example a Mac mini on Tailscale. It stays free and no data leaves the
+    clinic.
+  - **F**: a paid provider API with the monthly cap from section 10. It is always available, and the data goes to the provider.
+- Running the model on the Forge server (no GPU; it would slow KPOne for every user), a rented GPU server (costlier than an API)
+  and free-tier cloud APIs (data may be used for training; PDPA risk) are **rejected**.
+- The `ChatModel` interface (section 5) keeps this a configuration change: `OllamaChatModel` now, and a provider adapter only if
+  the owner picks F.
+
+### 0.3 Model choice (to be confirmed by the slice 0 test)
+
+| Model | Size | Role | Note |
+|---|---|---|---|
+| **Gemma 4 12B** (`gemma4:12b`) | ~8 GB | **Default candidate** | Tool calling and image input, Apache 2.0, and room left in 24 GB for several queued questions. |
+| gpt-oss 20B (`gpt-oss:20b`) | ~14 GB | Candidate for free SQL | Often stronger at SQL and reasoning. Text only. |
+| Gemma 4 26B | 16 to 19 GB | Not for this MacBook | Too tight beside macOS on 24 GB. Reconsider on a 32 GB or larger host. |
+
+Image **generation** needs a second model and more GPU memory than the MacBook can spare alongside the chat model, so it stays in
+slice 5 and is not planned on this host. The licence of each model is checked on its model page before use. Model lists change
+monthly, so the slice 0 test decides.
+
+**Slice 0 (test, before any build):** install Ollama on the MacBook and run `docs/agents/local-ai-test/` on both candidates, with
+added **SQL items** written against the `ai_read` schema on invented data, for example "net sales in February 2026 excluding
+Panel". The pass rule adds this: at least 8 of 10 SQL items return the right figure, and every item with no answer in the
+schema is refused rather than guessed.
+
+### 0.4 How a question is answered
+
+```
+Staff → "Iris" drawer → KPOne → Ollama (MacBook, via Tailscale)
+                               ↑  the model asks for a tool
+                               └─ KPOne checks the asker's permission and branch, then runs one of:
+                                    • a fixed tool, through AgentToolGateway (everyone, by permission)
+                                    • free SQL, through AiReadQueryRunner (Director and Finance only)
+```
+
+- **The chatbox does not use the MCP protocol or the `ask-kpone` skill.** The MCP connector stays the door for outside apps
+  (Claude), and `kpone:read` stays the owner's command-line tool. The chatbox reuses their **engines** in process:
+  - the fixed tools in `app/Domain/Agents/Tools/` through `AgentToolGateway`, with the same allowlist, permission check, branch
+    check, validation and `AggregatePayloadGuard`;
+  - `App\Domain\Agents\AskKpone\AiReadQueryRunner` for free SQL: one `SELECT`/`WITH` only, over the masked `ai_read` views only,
+    through the read-only `kpone_ai_reader` login, with a 10 s timeout, at most 500 rows and audit by hash.
+- **The tool list sent to the model is filtered by the asker's permissions.** A tool the person may not use is never offered.
+  When the person asks about something outside their access, the model answers "You don't have access to this information",
+  and the question is recorded as **refused** with the tool or topic it would have needed.
+- **Free SQL is organisation-wide** (the `ai_read` views carry no per-user or per-branch filter). That is why it is limited to
+  Director and Finance. Opening it to branch-scoped roles would need PostgreSQL row-level security by branch, as a separate
+  reviewed slice.
+- **New fixed tools** are added slice by slice so that ordinary staff can ask common questions. The first is a sales tool split
+  by payer type, so that "sales in February 2026 excluding Panel" works for permitted non-SQL roles. Today
+  `insights.sales_summary` takes a date range of at most 92 days but has no Panel or cash split.
+- **Recommendations** follow the existing agent rule: the AI suggests, a person approves in the Approval inbox, and the approval
+  only records the decision. The chatbox never writes clinic data.
+
+### 0.5 History and refused questions
+
+- Everyone sees their own threads.
+- The seven roles in 0.1 may open others' history through the audited "view others' history" action (each open is recorded),
+  with these limits:
+  - `technical_admin`: **metadata only**, never question or answer text (AGENTS.md: no clinical content by implication).
+  - `branch_manager`: **staff of the branches they are assigned to** only (proposed; owner to confirm).
+  - `director`, `finance_officer`, `store_admin`, `administrator`, `hr_manager`: full text, organisation-wide.
+- A **Refused** filter lists questions the AI refused for lack of access (who, when, the tool or topic needed, the text for
+  full-text viewers).
+- Encryption, append-only storage, the 90-day text retention and audit without text stay as in section 6.
+
+### 0.6 Permissions (replacing section 7)
+
+| Permission | Held by |
+|---|---|
+| `ai_chat.use.own` | Every active staff role except `queue_display` |
+| `ai_chat.sql.organisation` | `director`, `finance_officer` |
+| `ai_chat.history.view.organisation` | `director`, `finance_officer`, `store_admin`, `administrator`, `hr_manager` |
+| `ai_chat.history.view.branch` | `branch_manager` |
+| `ai_chat.history.metadata.organisation` | `technical_admin` |
+
+These are new permissions and need the owner's approval, added by the usual additive migration (`firstOrCreate`; a missing
+role is logged and skipped; any grant to `ca` also goes to `medical_assistant`).
+
+### 0.7 Limits for a local model
+
+The RM spending cap does not apply to a local model. It returns only if the owner picks F. Per-person limits stay: 10 messages
+a minute and 30 a day (still to be confirmed), one question in flight per person, a queue position shown while waiting, and a
+maximum number of tool calls per message. These protect the single MacBook.
+
+### 0.8 One AI entry point (owner, 3 Dec)
+
+Staff must see **one** place to ask questions, with one name, one look and one history. KPOne already has several overlapping
+"ask" surfaces with near-identical names, which reads as unplanned. Agreed by the owner:
+
+| Today | Decision |
+|---|---|
+| "Ask KPOne" drawer on the Director overview (CHAT-1), with two modes | Becomes **the single chat entry point**: one button in the **app header on every page**, for every holder of `ai_chat.use.own`, named **Iris** (see the note under this table). |
+| The drawer's "Answered by Claude" mode (`AskClaudePanel`, `/agents/ask`, `AskThroughClaudeController`) | **Removed from the staff UI.** The owner uses the Claude app directly if wanted. The MCP connector itself stays (it is off on kpjaya.com). |
+| "Ask KPJaya" page and menu item (`agents/assistant`, `ai_assistant.use.organisation`) | **Folded into the drawer.** Its preset questions become example-question chips in the drawer, and the page and menu item are removed. |
+| "Quick questions" panel in each department Space (`SpaceAskPanel`, `spaces/{space}/ask`, DS-3a) | **Removed** and replaced by a few example-question chips that open the drawer with the question filled in. |
+| AI agents, AI daily summary, Approval inbox, Office, Connected apps | **Kept** as one "AI" group in Clinic management for managers. These are reports and approvals, not chat. |
+| `kpone:read` / the `ask-kpone` skill, the MCP connector | **Kept, invisible to staff.** They share the chatbox's engines (`AiReadQueryRunner`, `AgentToolGateway`), so there is no duplicate logic. |
+
+**Name: "Iris"** (owner, 3 Dec). The owner did not want an "Ask …" name or the system's own name. "Iris" does not clash with
+the named AI agents in CONTRACT.md (Dato' Arif, Hana, Rizal, Lina, Faris) or with any existing screen label. It reads like a
+person's name, so the header button and the drawer title always carry the outline **"AI"** chip (as on the Agents page),
+for example "✨ Iris [AI]", and the first line in the drawer reads "Iris is an AI. Answers come from KPOne's reports." Every
+reference to "Ask KPOne" as an on-screen name in sections 4 to 11 now means **Iris**. This replaces the 24 Nov rule of
+"no AI assistant names on screen" for this entry point only.
+
+Removing the old surfaces is its own slice, after the new drawer works for the same people. Nobody loses a way to get an answer
+in between, and permissions that become unused are retired by a migration only with the owner's approval.
+
+### 0.9 Approvals still needed before any build
+
+1. The section 9 items reworded for a **local model**. The proposed `AGENTS.md` wording changes "send questions to one
+   configured AI provider" to "send questions to one configured AI model, run locally on clinic-owned hardware over a private
+   link (or, if the owner later chooses, one paid provider)". The rest stays.
+2. `NoAiServiceGuardTest`: the allowlist in section 9 item 4 covers the Ollama adapter path and `config/ai_chat.php`.
+3. The new permissions in 0.6 and the `branch_manager` history limit in 0.5.
+4. The slice 0 test result and the owner's ship-it.
+5. The Lead UI/UX Designer's look at the "Iris" header button and drawer on every page.
+
 ## 1. What the owner asked for
 
 An AI chatbox **inside KPOne**, for now only on (a) the Director's overview and (b) the doctor's consultation page. It should
@@ -145,7 +288,8 @@ as OK with these changes and will do a full look on the screenshots (a new kind 
 
 ## 10. Owner's answers (24 Nov) and what is still open
 
-Answered by the owner: **"A, RM 50, Director only, 90 days, BIL-31 page."**
+Answered by the owner: **"A, RM 50, Director only, 90 days, BIL-31 page."** The provider, cap, audience and history rows below
+are **superseded by section 0 (3 Dec)**. Retention, page and the open items still apply.
 
 | Question | Answer |
 |---|---|
