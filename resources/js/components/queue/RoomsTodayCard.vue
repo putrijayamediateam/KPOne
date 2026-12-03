@@ -86,12 +86,12 @@ onBeforeUnmount(() => {
             <li
                 v-for="row in rows"
                 :key="row.doctorId"
-                class="flex items-start justify-between gap-3 border-b py-2.5 text-[13.5px] last:border-b-0"
+                class="flex flex-wrap items-start justify-between gap-x-3 gap-y-0.5 border-b py-2.5 text-[13.5px] last:border-b-0"
             >
-                <span class="min-w-0 font-medium break-words">{{
+                <span class="min-w-[7rem] flex-1 font-medium">{{
                     row.doctorName
                 }}</span>
-                <span class="shrink-0 text-right text-muted-foreground">
+                <span class="ml-auto text-right text-muted-foreground">
                     {{ row.roomName ?? 'No room chosen' }} ·
                     {{ stateLabel(row) }}
                     <span class="block text-[12.5px] tabular-nums"

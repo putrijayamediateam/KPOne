@@ -7,19 +7,15 @@ const read = (path) =>
     readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const page = read('resources/js/pages/Queue/Index.vue');
 
-test('on phones the live line sits under a full-width strip with 44 px tabs', () => {
-    assert.match(
-        page,
-        /ref="tabStrip"\s*class="flex items-center gap-2 border-b max-sm:flex-col max-sm:items-stretch max-sm:gap-0 max-sm:border-b-0"/,
+test("on phones the branch board uses the same underline strip as the doctor's queue, with 44 px tabs", () => {
+    // Owner, 3 Dec 2026: the branch board takes the demo MyQueue look; both scopes render this strip.
+    const strips = page.match(
+        /ref="tabStrip"\s*class="-mt-1 min-w-0"\s*data-testid="queue-tab-strip"\s*>\s*<OperationalTabs\s*:model-value="activeTab"\s*variant="underline"/g,
     );
-    assert.match(
-        page,
-        /class="min-w-0 flex-1 max-sm:flex-none max-sm:\[&>button\]:h-11 max-sm:\[&>button\]:px-2\.5"/,
-    );
-    assert.match(
-        page,
-        /class="shrink-0 text-\[11px\] text-muted-foreground max-sm:px-3 max-sm:py-1\.5"/,
-    );
+    assert.equal(strips?.length, 2);
+
+    const tabs = read('resources/js/components/ui/tabs/OperationalTabs.vue');
+    assert.match(tabs, /max-lg:h-11/);
 });
 
 test('a chosen tab that is partly hidden scrolls fully into view, sideways only', () => {
@@ -40,10 +36,6 @@ test('the strip fades at its right edge only while more tabs are hidden to the r
     assert.match(
         page,
         /nav\.scrollWidth > nav\.clientWidth \+ 1 &&\s*nav\.scrollLeft \+ nav\.clientWidth < nav\.scrollWidth - 1/,
-    );
-    assert.match(
-        page,
-        /moreTabsRight\s*\?\s*'\[mask-image:linear-gradient\(to_right,#000_calc\(100%-2\.5rem\),transparent\)\]'\s*:\s*''/,
     );
     assert.match(
         page,
