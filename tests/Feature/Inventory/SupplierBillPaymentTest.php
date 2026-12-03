@@ -25,6 +25,14 @@ use Tests\Support\VerifiedReceivingFixture;
  */
 final class SupplierBillPaymentTest extends VisitTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // CLOCK rule: travel before any fixture is built (branch assignments start "today"). 10:00 in Kuala Lumpur, so
+        // "today" and the day counts never cross a branch-local midnight during the test.
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 10:00:00', $this->branch->timezone));
+    }
+
     private function as(User $actor): User
     {
         app(BranchAccessService::class)->select($actor, $this->branch);
@@ -177,7 +185,11 @@ final class SupplierBillPaymentTest extends VisitTestCase
             'idempotency_key' => (string) Str::uuid(), 'lock_version' => 1, ...$extra]);
         $this->assertThrows(fn () => $undo([]), ValidationException::class);
         $this->assertThrows(fn () => $undo(['reason' => 'other']), ValidationException::class, 'note');
-        $undo(['reason' => 'other', 'note' => 'Paid the wrong supplier in Bukku']);
+        $undoKey = (string) Str::uuid();
+        $undo(['reason' => 'other', 'note' => 'Paid the wrong supplier in Bukku', 'idempotency_key' => $undoKey]);
+        // The same press again is quiet; the same form with another reason is refused.
+        $undo(['reason' => 'other', 'note' => 'Paid the wrong supplier in Bukku', 'idempotency_key' => $undoKey, 'lock_version' => 1]);
+        $this->assertThrows(fn () => $undo(['reason' => 'ticked_by_mistake', 'idempotency_key' => $undoKey]), ValidationException::class, 'already used');
         $record = DB::table('inventory_supplier_invoice_payments')->where('public_id', $payment)->sole();
         $this->assertSame(['other', 2, 'Paid the wrong supplier in Bukku'], [$record->undo_reason, (int) $record->lock_version, Crypt::decryptString((string) $record->undo_note)]);
         $this->assertStringNotContainsString('wrong supplier', (string) DB::table('audit_logs')->where('event', 'inventory.supplier_invoice.payment_undone')->sole()->metadata);
@@ -188,6 +200,19 @@ final class SupplierBillPaymentTest extends VisitTestCase
         $this->assertSame(['due', 1, 'other'], [$row['due']['state'], count($row['paymentHistory']), $row['paymentHistory'][0]['reason']]);
         $this->pay($finance, $id);
         $this->assertSame(2, DB::table('inventory_supplier_invoice_payments')->where('supplier_invoice_id', $this->row($id)->id)->count());
+    }
+
+    public function test_the_due_line_turns_overdue_at_the_branch_local_midnight(): void
+    {
+        $f = $this->received(5);
+        $id = $this->record($f, $this->today()->subDays(5)->toDateString());
+        $state = fn () => collect($this->props($this->staff('finance_officer'), ['tab' => 'matched'])['invoices']['rows'])->firstWhere('publicId', $id)['due'];
+        $this->assertSame(['state' => 'due', 'days' => 0], $state());
+        // 23:59 in Kuala Lumpur is still the due date; one minute later (16:00 UTC) it is overdue by one day.
+        $this->travelTo($this->today()->setTime(23, 59));
+        $this->assertSame(['state' => 'due', 'days' => 0], $state());
+        $this->travelTo($this->today()->addDay()->setTime(0, 0, 30));
+        $this->assertSame(['state' => 'overdue', 'days' => 1], $state());
     }
 
     public function test_only_matched_or_accepted_bills_are_paid_and_the_filters_count_them(): void

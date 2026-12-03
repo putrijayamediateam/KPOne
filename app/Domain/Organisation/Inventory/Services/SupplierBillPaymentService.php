@@ -51,7 +51,11 @@ final class SupplierBillPaymentService
         try {
             return $this->markPaidLocked($actor, $branch, $invoicePublicId, (string) $data['paid_on'], $reference, $key, $hash);
         } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['status' => 'This bill is already marked paid in Bukku. Reload the page.']);
+            // Two first uses at once: the same form on another bill, or a second tick on this bill.
+            $keyUsed = DB::table('inventory_supplier_invoice_payments')->where('organisation_id', $actor->organisation_id)->where('idempotency_key', $key)->exists();
+            throw ValidationException::withMessages($keyUsed
+                ? ['idempotency_key' => 'This form was already used for a different bill. Reload the page and try again.']
+                : ['status' => 'This bill is already marked paid in Bukku. Reload the page.']);
         }
     }
 
@@ -116,7 +120,13 @@ final class SupplierBillPaymentService
                 abort_unless($invoice !== null, 404);
                 $payment = DB::table('inventory_supplier_invoice_payments')->where('public_id', strtolower($paymentPublicId))->lockForUpdate()->first();
                 abort_unless($payment !== null, 404);
-                if ($payment->undone_at !== null && $payment->undo_idempotency_key === $key && (int) $payment->undone_by_user_id === $actor->id) {
+                if ($payment->undone_at !== null && $payment->undo_idempotency_key === $key) {
+                    // The same press again returns quietly; the same form with other details is refused.
+                    $sameNote = ($payment->undo_note === null ? '' : Crypt::decryptString((string) $payment->undo_note)) === $note;
+                    if ((int) $payment->undone_by_user_id !== $actor->id || $payment->undo_reason !== $data['reason'] || ! $sameNote) {
+                        throw ValidationException::withMessages(['idempotency_key' => 'This form was already used. Reload the page and try again.']);
+                    }
+
                     return;
                 }
                 if ((int) $payment->lock_version !== (int) $data['lock_version'] || $payment->undone_at !== null) {
