@@ -312,8 +312,13 @@ final class CentralStoreTest extends VisitTestCase
 
     public function test_the_page_is_refused_without_the_warehouse_permission(): void
     {
-        foreach (['ca', 'director', 'finance_officer', 'resident_doctor', 'marketing'] as $role) {
+        foreach (['ca', 'finance_officer', 'resident_doctor', 'marketing'] as $role) {
             $this->actingAs($this->staff($role))->get(route('inventory.central-store'))->assertForbidden();
+        }
+        // Owner, 3 Dec 2026: the Director and the Administrator hold the request-day setting, so they open the page too.
+        foreach (['director', 'administrator'] as $role) {
+            $this->actingAs($this->staff($role))->get(route('inventory.central-store'))->assertOk();
+            $this->assertTrue($this->page($this->staff($role))['canChangeDay'], $role);
         }
         $this->actingAs($this->staff('store_admin'))->get(route('inventory.central-store'))->assertOk();
         $this->assertFalse($this->page($this->staff('store_admin'))['canChangeDay']);
