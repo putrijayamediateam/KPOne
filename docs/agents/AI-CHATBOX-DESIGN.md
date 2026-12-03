@@ -120,7 +120,7 @@ Staff must see **one** place to ask questions, with one name, one look and one h
 
 | Today | Decision |
 |---|---|
-| "Ask KPOne" drawer on the Director overview (CHAT-1), with two modes | Becomes **the single chat entry point**: one button in the **app header on every page**, for every holder of `ai_chat.use.own`, named **Iris** (see the note under this table). |
+| "Ask KPOne" drawer on the Director overview (CHAT-1), with two modes | Becomes **the single chat entry point** on every page, for every holder of `ai_chat.use.own`, named **Iris** (placement and name in the notes under this table). |
 | The drawer's "Answered by Claude" mode (`AskClaudePanel`, `/agents/ask`, `AskThroughClaudeController`) | **Removed from the staff UI.** The owner uses the Claude app directly if wanted. The MCP connector itself stays (it is off on kpjaya.com). |
 | "Ask KPJaya" page and menu item (`agents/assistant`, `ai_assistant.use.organisation`) | **Folded into the drawer.** Its preset questions become example-question chips in the drawer, and the page and menu item are removed. |
 | "Quick questions" panel in each department Space (`SpaceAskPanel`, `spaces/{space}/ask`, DS-3a) | **Removed** and replaced by a few example-question chips that open the drawer with the question filled in. |
@@ -129,10 +129,22 @@ Staff must see **one** place to ask questions, with one name, one look and one h
 
 **Name: "Iris"** (owner, 3 Dec). The owner did not want an "Ask …" name or the system's own name. "Iris" does not clash with
 the named AI agents in CONTRACT.md (Dato' Arif, Hana, Rizal, Lina, Faris) or with any existing screen label. It reads like a
-person's name, so the header button and the drawer title always carry the outline **"AI"** chip (as on the Agents page),
+person's name, so the button's tooltip and the drawer title always carry the outline **"AI"** chip (as on the Agents page),
 for example "✨ Iris [AI]", and the first line in the drawer reads "Iris is an AI. Answers come from KPOne's reports." Every
 reference to "Ask KPOne" as an on-screen name in sections 4 to 11 now means **Iris**. This replaces the 24 Nov rule of
 "no AI assistant names on screen" for this entry point only.
+
+**Placement** (owner, 3 Dec, after a trial inside the real KPOne shell on kpone.test). KPOne's desktop layout has no top header,
+only the 72 px left rail, so a header search bar would add a new bar to every page and is not used. Instead:
+
+- **Desktop (lg and up):** one **Iris** button in the left rail, directly **above Settings**. It has the same 44 px size and
+  10 to 12 px radius as the other rail items, the sparkle icon, a soft blue-to-violet tint and a thin violet inset border so it
+  can be found without shouting. Its tooltip reads "Iris · AI · ⌘J". **⌘J / Ctrl+J** opens it from any page.
+- **Below lg (phone and tablet):** a 44 px sparkle button in the top bar, **next to the profile button**, so the KP logo stays
+  centred and the branch selector keeps its place. On a phone, Iris opens as a full-screen sheet.
+- **The panel** floats on the right at 440 px (12 px from the edges, radius about 22 px, the card colour of the current theme, a
+  soft shadow and a 3 px blue-to-violet line on top). It never blocks the page behind it. Everything else uses the existing
+  theme tokens (card, border, muted, primary), in light and dark.
 
 Removing the old surfaces is its own slice, after the new drawer works for the same people. Nobody loses a way to get an answer
 in between, and permissions that become unused are retired by a migration only with the owner's approval.
@@ -145,7 +157,7 @@ in between, and permissions that become unused are retired by a migration only w
 2. `NoAiServiceGuardTest`: the allowlist in section 9 item 4 covers the Ollama adapter path and `config/ai_chat.php`.
 3. The new permissions in 0.6 and the `branch_manager` history limit in 0.5.
 4. The slice 0 test result and the owner's ship-it.
-5. The Lead UI/UX Designer's look at the "Iris" header button and drawer on every page.
+5. The Lead UI/UX Designer's look at the "Iris" rail button, the small-screen top-bar button and the panel, in light and dark.
 
 ## 1. What the owner asked for
 
