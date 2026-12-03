@@ -176,7 +176,7 @@ const identifierLabel = (result: Result) =>
     <Head title="Patient directory" />
     <!-- Clean Look port (demo PatientDirectory): the Registration frame with the Patients tab active, the directory card, results, and Today beside them. -->
     <main
-        class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <header class="flex flex-col gap-3.5">
             <div class="flex flex-wrap items-center gap-3">

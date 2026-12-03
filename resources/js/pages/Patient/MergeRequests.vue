@@ -81,7 +81,7 @@ const decide = (
     <Head title="Merge requests" />
     <!-- Clean Look port (demo PatientMerge, the Merge requests tab): title, two tiles, guidance, list cards, side cards. -->
     <main
-        class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <header class="flex flex-wrap items-center gap-3">
             <h1

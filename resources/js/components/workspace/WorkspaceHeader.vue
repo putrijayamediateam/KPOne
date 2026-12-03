@@ -54,9 +54,7 @@ useResizeObserver([desktopNav, desktopLinks], () => {
 
 <template>
     <header class="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
-        <div
-            class="mx-auto flex h-13 w-full max-w-[1600px] items-center gap-3 px-3 md:px-5"
-        >
+        <div class="flex h-13 w-full items-center gap-3 px-3 md:px-5">
             <Sheet v-model:open="mobileNavOpen">
                 <SheetTrigger as-child>
                     <Button

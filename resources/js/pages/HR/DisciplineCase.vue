@@ -43,7 +43,7 @@ const {
 
 <template>
     <Head title="Discipline case" />
-    <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 lg:p-6">
+    <div class="flex w-full flex-col gap-4 p-4 lg:p-6">
         <Link
             href="/hr/discipline"
             class="text-sm underline underline-offset-4 max-lg:py-2"

@@ -72,7 +72,7 @@ const statusLabel = (totals: Totals): string =>
 
 <template>
     <Head title="Bill (read only)" />
-    <main class="mx-auto grid w-full max-w-4xl gap-4 px-4 py-6">
+    <main class="grid w-full gap-4 px-4 py-6">
         <BackLink :href="backUrl" label="Back" data-testid="review-back" />
         <ReadOnlyBanner />
 

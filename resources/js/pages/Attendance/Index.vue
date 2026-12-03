@@ -230,7 +230,7 @@ async function voidAttendance() {
 
 <template>
     <Head title="Attendance confirmation" />
-    <main class="mx-auto w-full max-w-7xl space-y-6 px-4 py-4 md:px-5">
+    <main class="w-full space-y-6 px-4 py-4 md:px-5">
         <!-- Port of the demo letter dialog header: 19px title, visit under it -->
         <header class="flex flex-wrap items-center gap-2.5">
             <div class="flex min-w-0 flex-col gap-0.5">

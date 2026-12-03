@@ -170,7 +170,7 @@ const record = () => {
 <template>
     <Head title="Import opening stock" />
     <main
-        class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-flow-row-dense lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
+        class="flex w-full flex-col gap-6 px-4 py-6 text-sm lg:grid lg:grid-flow-row-dense lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:px-8 lg:[&>*]:col-span-2"
     >
         <BackLink
             href="/inventory/readiness"

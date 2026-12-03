@@ -375,9 +375,7 @@ const decisionError = computed(() =>
 
 <template>
     <Head title="Supplier invoices" />
-    <main
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-6 text-sm lg:px-8"
-    >
+    <main class="flex w-full flex-col gap-4 px-4 py-6 text-sm lg:px-8">
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader
             title="Supplier invoices"

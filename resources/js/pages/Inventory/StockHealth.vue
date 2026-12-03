@@ -103,9 +103,7 @@ const plural = (count: number, one: string, many: string) =>
 
 <template>
     <Head title="Stock health" />
-    <main
-        class="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
-    >
+    <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
         <BackLink href="/inventory" label="Inventory" />
         <PageHeader
             title="Stock health"

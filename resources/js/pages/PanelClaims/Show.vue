@@ -354,7 +354,7 @@ const eventTitle = (type: string) =>
 <template>
     <Head :title="`Panel claim · ${claim.claimNo}`" />
     <main
-        class="mx-auto w-full max-w-[1500px] space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 print:max-w-none print:px-0"
+        class="w-full space-y-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 print:max-w-none print:px-0"
     >
         <PageHeader
             :title="`Panel Claims ${claim.claimNo}`"

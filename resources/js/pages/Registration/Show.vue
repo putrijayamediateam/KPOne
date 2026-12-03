@@ -101,9 +101,7 @@ const dispensaryStatusLabel: Record<string, string> = {
 
 <template>
     <Head :title="visit.visitNumber" />
-    <main
-        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 p-4 md:p-6"
-    >
+    <main class="flex w-full flex-1 flex-col gap-4 p-4 md:p-6">
         <BackLink href="/registration" label="Registration" />
         <!-- Clean Look port (demo VisitDetails): title row, a blue visit banner, then the cards. -->
         <div class="flex flex-wrap items-center gap-3">

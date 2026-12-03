@@ -6,9 +6,7 @@ defineProps<{ module: string }>();
 
 <template>
     <Head :title="module" />
-    <main
-        class="mx-auto flex w-full max-w-5xl flex-1 flex-col px-4 py-8 md:px-6"
-    >
+    <main class="flex w-full flex-1 flex-col px-4 py-8 md:px-6">
         <section class="border-t pt-6">
             <p
                 class="text-xs font-semibold tracking-wide text-emerald-800 uppercase"

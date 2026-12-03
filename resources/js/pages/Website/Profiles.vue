@@ -102,7 +102,7 @@ const inputClass =
 <template>
     <Head title="Branch public profiles" />
     <main
-        class="mx-auto flex w-full max-w-7xl min-w-0 flex-1 flex-col gap-6 px-4 py-6 [overflow-wrap:anywhere] lg:px-8"
+        class="flex w-full min-w-0 flex-1 flex-col gap-6 px-4 py-6 [overflow-wrap:anywhere] lg:px-8"
     >
         <Link
             href="/clinic-management"

@@ -38,7 +38,10 @@ test('HR-2a leave page compiles with one page header and the four tabs', () => {
         assert.ok(source.includes(label), label);
     }
 
-    assert.match(template, /max-w-7xl/);
+    assert.match(
+        template,
+        /class="flex w-full flex-col gap-4 px-4 py-4 md:px-5"/,
+    );
     assert.doesNotMatch(source, /MySyarikat/);
 });
 

@@ -164,7 +164,7 @@ const handleKeydown = (event: KeyboardEvent, index: number) => {
         class="flex min-w-0 gap-1 overflow-x-auto pb-1"
         :class="[
             variant === 'segmented'
-                ? 'w-fit gap-0.5 rounded-full bg-muted p-0.5 pb-0.5'
+                ? 'w-fit max-w-full gap-0.5 rounded-full bg-muted p-0.5 pb-0.5'
                 : '',
             variant === 'pill' ? 'gap-1.5' : '',
             variant === 'underline' ? 'gap-[22px] border-b pb-0' : '',

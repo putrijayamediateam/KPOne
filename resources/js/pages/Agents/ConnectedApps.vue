@@ -66,9 +66,7 @@ const disconnect = () => {
 
 <template>
     <Head title="Connected apps" />
-    <main
-        class="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-6 lg:px-8"
-    >
+    <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:px-8">
         <div ref="heading" tabindex="-1" class="outline-none">
             <PageHeader
                 title="Connected apps"

@@ -171,7 +171,7 @@ const removePoster = (posterId: string) => {
 
 <template>
     <main
-        class="mx-auto flex w-full max-w-[1280px] flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:[&>*:not(aside)]:col-start-1"
+        class="flex w-full flex-1 flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8 xl:grid xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start xl:[&>*:not(aside)]:col-start-1"
     >
         <!-- Port of the demo top bar: title, branch tabs, version line, Preview screen and Save screen content. -->
         <header

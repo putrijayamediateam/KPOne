@@ -338,7 +338,7 @@ const clearFilters = () => {
 <template>
     <Head title="Procurement & Inventory" />
     <main
-        class="mx-auto w-full max-w-[1600px] space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:[&>*]:col-start-1"
+        class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6 xl:[&>*]:col-start-1"
         :class="
             helpOpen
                 ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_300px] xl:gap-x-6'
@@ -865,8 +865,11 @@ const clearFilters = () => {
                         </div>
                     </td>
                     <td data-label="Status">
-                        <div class="min-w-0 max-lg:text-right">
+                        <div
+                            class="flex min-w-0 flex-wrap gap-1 max-lg:justify-end"
+                        >
                             <StatusBadge
+                                class="max-w-full whitespace-normal!"
                                 :status="
                                     row.available ? 'available' : 'inactive'
                                 "
@@ -886,7 +889,6 @@ const clearFilters = () => {
                             />
                             <StatusBadge
                                 v-if="row.difference?.openCount"
-                                class="mt-1"
                                 status="count_open"
                                 label="Count open"
                                 tone="neutral"

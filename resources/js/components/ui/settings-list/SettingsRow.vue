@@ -16,7 +16,7 @@ defineProps<{
             <label :for="$props.for" class="flex-none text-sm">{{
                 label
             }}<span v-if="required" aria-hidden="true"> *</span></label>
-            <div class="flex min-w-0 flex-1 justify-end max-sm:w-full max-sm:justify-start [&>*]:max-sm:w-full">
+            <div class="flex min-w-0 flex-1 justify-end max-sm:w-full max-sm:justify-start [&>*:not(.sr-only)]:max-sm:w-full">
                 <slot />
             </div>
         </div>

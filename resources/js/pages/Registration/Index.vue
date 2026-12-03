@@ -852,7 +852,7 @@ const relatedPages = computed(() =>
 <template>
     <Head title="Patient Registration" />
     <main
-        class="mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
         <!-- CL3 (demo Registration): title, branch and date line, the one main action; then the view tabs. -->
         <header class="flex flex-col gap-3.5">

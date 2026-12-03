@@ -141,7 +141,7 @@ const submit = () => {
 <template>
     <Head :title="editing ? 'Edit panel' : 'Add panel'" />
     <form
-        class="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="flex w-full flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
         @submit.prevent="submit"
     >
         <PageHeader :title="editing ? 'Edit panel' : 'Add panel'">
