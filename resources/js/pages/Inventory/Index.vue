@@ -99,6 +99,7 @@ const props = defineProps<{
         }>;
         branches: Array<{ id: number; name: string }>;
         canViewStockValue?: boolean;
+        canFillCosts?: boolean;
         canViewMedicineSales?: boolean;
     };
     // STK-45: Report a difference and "My reports", for P10 holders only.
@@ -174,6 +175,7 @@ const reportsCount = computed(
     () =>
         3 +
         (props.referenceData.canViewStockValue ? 1 : 0) +
+        (props.referenceData.canFillCosts ? 1 : 0) +
         (props.referenceData.canViewMedicineSales ? 1 : 0),
 );
 // CL3 (demo layout): one row of group pills picks which row of task links shows; "Inventory" shows this page's own views.
@@ -600,6 +602,13 @@ const clearFilters = () => {
                         variant="outline"
                         :class="taskLinkClass"
                         >Pilot readiness</ActionLink
+                    >
+                    <ActionLink
+                        href="/inventory/hand-costs"
+                        variant="outline"
+                        v-if="referenceData.canFillCosts"
+                        :class="taskLinkClass"
+                        >Costs to fill in</ActionLink
                     >
                     <ActionLink
                         href="/inventory/stock-value"

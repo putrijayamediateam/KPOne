@@ -46,6 +46,7 @@ type LossRow = {
 };
 type Report = {
     banner: string;
+    handCostChanges?: { id: number; message: string }[];
     filters: {
         branch: string;
         from: string;
@@ -469,6 +470,27 @@ const lossHelp: Record<string, string> = {
                 />
                 <span>{{ report.banner }}</span>
             </p>
+
+            <!-- STK-46: a month restated by an accepted hand-typed cost says so (owner rule (a), from the start). -->
+            <section
+                v-if="report.handCostChanges?.length"
+                aria-labelledby="hand-cost-changes-title"
+                class="rounded-xl bg-info-wash px-4 py-2.5 text-[13px] text-foreground"
+                data-testid="hand-cost-changes"
+            >
+                <h2 id="hand-cost-changes-title" class="font-semibold">
+                    Historical figures updated
+                </h2>
+                <ul class="mt-1.5 grid gap-1.5">
+                    <li
+                        v-for="change in report.handCostChanges"
+                        :key="change.id"
+                        class="break-words"
+                    >
+                        {{ change.message }}
+                    </li>
+                </ul>
+            </section>
 
             <p
                 v-if="refused.length"

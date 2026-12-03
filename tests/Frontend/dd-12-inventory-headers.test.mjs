@@ -45,6 +45,7 @@ test('the Inventory page opens with its header, then one row of task links', () 
         '/inventory/stock-review',
         '/inventory/stock-health',
         '/inventory/readiness',
+        '/inventory/hand-costs',
         '/inventory/stock-value',
         '/inventory/medicine-sales',
     ];
@@ -78,7 +79,7 @@ test('DD-75: the link layout shows the controlled register only to its viewers, 
     // STK-44 (owner-approved assertion change): the count adds the Medicine sales link for its holders.
     assert.match(
         read('resources/js/pages/Inventory/Index.vue'),
-        /const reportsCount = computed\(\s*\(\) =>\s*3 \+\s*\(props\.referenceData\.canViewStockValue \? 1 : 0\) \+\s*\(props\.referenceData\.canViewMedicineSales \? 1 : 0\),\s*\);/,
+        /const reportsCount = computed\(\s*\(\) =>\s*3 \+\s*\(props\.referenceData\.canViewStockValue \? 1 : 0\) \+\s*\(props\.referenceData\.canFillCosts \? 1 : 0\) \+\s*\(props\.referenceData\.canViewMedicineSales \? 1 : 0\),\s*\);/,
     );
     assert.equal(
         [
