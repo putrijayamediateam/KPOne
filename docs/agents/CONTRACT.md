@@ -118,15 +118,16 @@ request has its own approval, dispatch and receiving steps.
   surplus. Restock is still proposed for any shortage left.
 - Slow-moving: positive quantity and no dispensing for 60 days or more.
 
-## 7. No AI service, except the chatbox (owner decisions 2026-11-05 and 2026-11-24)
+## 7. No AI service, except Iris (owner decisions 2026-11-05, 2026-11-24 and 2026-12-03)
 
-- **The rule.** KPOne makes no call to any AI service **except through the one chatbox adapter** (section 17), which the owner authorised
-  on 2026-11-24 slice by slice. Nothing else in KPOne calls an AI service, holds an AI key or depends on an AI SDK package.
+- **The rule.** KPOne makes no call to any AI service **except through Iris's one model adapter** (section 17), which the owner authorised
+  on 2026-11-24 and revised on 2026-12-03 (a free local model on clinic-owned hardware over a private link; a paid provider only if the
+  owner later chooses it). Nothing else in KPOne calls an AI service, holds an AI key or depends on an AI SDK package.
 - **The guard.** `NoAiServiceGuardTest` fails if any application code, configuration, route, frontend file or `.env.example` names an AI
   provider endpoint or setting, or if an AI SDK package is required or locked, **except** `app/Domain/Agents/Chat/Providers/` and
-  `config/ai_chat.php`. A second check fails if any code outside the chatbox's own controller, middleware, command, binding and routes
+  `config/ai_chat.php`; since 2026-12-03 the local model runtime (`ollama`) and its port (`11434`) are on the same list. A second check fails if any code outside the chatbox's own controller, middleware, command, binding and routes
   uses the chat classes (so no clinical, patient, billing or inventory code can call the AI).
-- **The key.** The provider key is `AI_CHAT_API_KEY` in the server's environment secrets only, never in code, `.env.example` values, a commit or
+- **The endpoint and key.** The local model's private address is `AI_CHAT_ENDPOINT` in the server's environment (never exposed to the internet). A paid provider's key, if ever used, is `AI_CHAT_API_KEY` in the server's environment secrets only, never in code, `.env.example` values, a commit or
   chat. The chatbox is off (`AGENTS_CHAT_ENABLED=false`) until the owner turns it on. The PDPA and lawyer review is approved (owner-confirmed, verbal, 25 Nov 2026; the owner keeps the written copy), so it no longer limits the chatbox to fictional data; the owner still decides when and where to turn it on.
 - The KPOne connector (section 16) is a door that the owner's AI app calls; KPOne still calls nothing for it and holds no key for it.
 - Any further AI feature (consultation, files, voice, images) needs its own owner decision and a contract change.
@@ -402,9 +403,26 @@ the Director's AI app can use as a custom connector. **Claude calls KPOne; KPOne
   [CONNECTOR-TRIAL-CHECKLIST.md](CONNECTOR-TRIAL-CHECKLIST.md) (switching it on and off on the trial server).
 - **Data rule:** the PDPA and lawyer review is approved (owner-confirmed, verbal, 25 Nov 2026), but the connector keeps its own switch: it stays off on a server with real patient data until the owner gives a separate written OK at switch-on, naming the server and the date (REL-AG.md, design note section 8).
 
-## 17. The AI chatbox (CHAT-1, owner decision 2026-11-24)
+## 17. Iris, the AI chatbox (CHAT-1, owner decisions 2026-11-24 and 2026-12-03)
 
-Design: [AI-CHATBOX-DESIGN.md](AI-CHATBOX-DESIGN.md). Slice 1: an "Ask KPOne" drawer on the Director overview page for the Director only.
+Design: [AI-CHATBOX-DESIGN.md](AI-CHATBOX-DESIGN.md) section 0. **Iris (2026-12-03) supersedes the Director-only slice below where they differ:**
+
+- **Who and where:** one panel for the whole app, opened from the rail button above Settings, the top-bar button below 1024 px or ⌘J / Ctrl+J, for every holder of
+  `ai_chat.use.own` (every staff role except `queue_display` and `locum`). Page prop `iris.enabled` = switch on and permission held. Routes as below, behind `ai_chat.use.own`.
+- **Model:** `config('ai_chat.provider')`, default `ollama` (`OllamaChatModel`, `gpt-oss:20b` at `AI_CHAT_ENDPOINT`, 3 s connect and 45 s answer timeouts, 55 s per message,
+  price 0 so the cap is never reached); `anthropic` (`HttpChatModel`) only if the owner picks it. A model that cannot be reached answers 503 `unavailable`, "Iris is not available right now. Nothing was changed."
+- **Tools:** the connector's fixed questions run as the `ai_chatbox` agent ("Iris", allowlist = the connector's data sources) through `ConnectorToolRunner::asAgent`, audited as
+  `ai_chat.tool_called` with their own 500 a day counter; a question is offered only when the asker holds every permission its sources need, and the gateway still checks
+  permission and branch on every read. `query_database` (free SQL through `AiReadQueryRunner`, masked `ai_read` views, read-only, 10 s, audited by hash) only for
+  `ai_chat.sql.organisation` (Director, Finance Officer) and only where the `kpone_ai_reader` login is configured; the model is given the allowed values of the code
+  columns, and an empty result comes back with "check your filters, never answer RM 0".
+- **Refused:** a question outside the person's access is answered politely and saved with `refused` and `refused_topic` (no text in the topic); audit outcome `refused_no_access`.
+- **History:** threads use surface `iris`. Others' history: `ai_chat.history.view.organisation` (Director, Finance Officer, Store Admin, Administrator, HR Manager; full text),
+  `ai_chat.history.view.branch` (Branch Manager; staff with an assignment effective today at the viewer's branches), `ai_chat.history.metadata.organisation` (Technical Admin;
+  never title or text, only times, tools, refused mark and topic). `GET /agents/chat/others?refused=1` lists only threads with a refused answer. Every list and open is audited with its mode.
+- **Runs:** `AgentRunRecorder` accepts `ai_chat.use.own` for a branchless run of the person's own question (the only `.own` exception); it grants no reach of its own.
+
+The Director-only slice 1 as first built:
 
 - **Switch:** `agents.chat_enabled` (`AGENTS_CHAT_ENABLED`), default OFF, read on every request. Off: the chatbox routes answer 404 and the drawer does not appear.
 - **Permissions:** `ai_chat.use.organisation` (Director only) and `ai_chat.history.view.organisation` (Director only in slice 1). Not people or access authority; none for Technical Admin.

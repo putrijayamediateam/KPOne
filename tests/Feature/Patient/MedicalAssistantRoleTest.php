@@ -43,6 +43,8 @@ class MedicalAssistantRoleTest extends VisitTestCase
 
     /** The approved list: the CA's 72 permissions on 23 Nov 2026 plus the two the CA does not hold. */
     private const EXPECTED = [
+        // Iris (owner, 3 Dec 2026): every staff role may ask Iris; reaches the MA through the CA's list.
+        'ai_chat.use.own',
         'allergies.record_otc.branch',
         'attendance_documents.print.branch',
         'attendance_documents.view.branch',

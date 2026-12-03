@@ -23,6 +23,9 @@ class AiChatThread extends Model
 {
     public const SURFACE_DIRECTOR_OVERVIEW = 'director_overview';
 
+    /** Iris, the app-wide panel (owner, 2026-12-03). */
+    public const SURFACE_IRIS = 'iris';
+
     public $timestamps = false;
 
     protected $table = 'ai_chat_threads';

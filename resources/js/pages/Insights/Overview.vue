@@ -2,7 +2,6 @@
 import { Head } from '@inertiajs/vue3';
 import { ChevronDown, ChevronRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import AskKponeDrawer from '@/components/agents/AskKponeDrawer.vue';
 import { useScrollStrip } from '@/composables/useScrollStrip';
 import { myr, myrNoBreak } from '@/types/billing';
 
@@ -54,7 +53,6 @@ type BranchRow = {
 
 const props = defineProps<{
     canOverview?: boolean;
-    askKpone?: { chat: boolean; claude: boolean };
     overview: {
         month: string;
         branches: BranchRow[];
@@ -284,13 +282,6 @@ const firstRow = computed(() => props.overview.branches[0]);
                             Every branch, as it stands now. Each figure links to
                             the page that holds the detail.
                         </p>
-                    </div>
-                    <!-- Reserved for one header action (the Agent platform's "Ask KPOne", Director only, coordinator 24 Nov 2026). -->
-                    <div
-                        class="flex shrink-0 items-center gap-2 empty:hidden"
-                        data-testid="overview-header-actions"
-                    >
-                        <AskKponeDrawer :paths="props.askKpone" />
                     </div>
                 </header>
 

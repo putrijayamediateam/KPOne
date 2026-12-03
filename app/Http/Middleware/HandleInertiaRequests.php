@@ -7,6 +7,7 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Access\ClinicManagementNavigation;
 use App\Domain\Access\ShellMenu;
 use App\Domain\Access\WorkspaceLandingService;
+use App\Domain\Agents\AgentPermissions;
 use App\Domain\DepartmentSpace\AccountMenuLinks;
 use App\Domain\Patient\Models\PublicPatientIntake;
 use Closure;
@@ -162,6 +163,8 @@ class HandleInertiaRequests extends Middleware
             'branchContext' => $branchContext,
             'workspace' => $workspace,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // Iris (docs/agents/AI-CHATBOX-DESIGN.md section 0.8): the app-wide panel shows only when switched on and the person may ask.
+            'iris' => ['enabled' => $user !== null && (bool) config('agents.chat_enabled', false) && $user->can(AgentPermissions::CHAT_USE_OWN)],
         ];
     }
 

@@ -6,12 +6,13 @@ import {
     branchLabel,
     groupFigures,
     isLongAnswer,
+    METADATA_TEXT,
     REMOVED_MESSAGE,
 } from '@/lib/ask-kpone';
 import type { AskMessage } from '@/lib/ask-kpone';
 import { formatDateTime } from '@/lib/presentation';
 
-const props = defineProps<{ message: AskMessage }>();
+const props = defineProps<{ message: AskMessage; metadataOnly?: boolean }>();
 
 const expanded = ref(false);
 const text = computed(() => props.message.text ?? '');
@@ -26,9 +27,12 @@ const groups = computed(() => groupFigures(props.message.figures));
         data-ask-message="user"
         :data-ask-id="message.id"
     >
+        <p v-if="metadataOnly" class="text-xs text-muted-foreground">
+            Question · {{ METADATA_TEXT }}
+        </p>
         <p
-            v-if="!message.purged"
-            class="max-w-[85%] rounded-lg bg-muted px-3 py-2 text-sm break-words whitespace-pre-wrap text-foreground"
+            v-else-if="!message.purged"
+            class="max-w-[85%] rounded-2xl rounded-br-md bg-muted px-3 py-2 text-sm break-words whitespace-pre-wrap text-foreground"
         >
             {{ text }}
         </p>
@@ -42,8 +46,31 @@ const groups = computed(() => groupFigures(props.message.figures));
         data-ask-message="assistant"
         :data-ask-id="message.id"
     >
-        <p v-if="message.purged" class="text-xs text-muted-foreground">
+        <div
+            v-if="metadataOnly"
+            class="space-y-1 text-xs text-muted-foreground"
+            data-ask-metadata
+        >
+            <p>
+                Answer · {{ METADATA_TEXT }}
+                <Badge v-if="message.refused" variant="outline">Refused</Badge>
+            </p>
+            <p v-if="message.tools?.length">
+                Reports read: {{ message.tools.join(', ') }}
+            </p>
+            <p v-if="message.refusedTopic">
+                Needed access to: {{ message.refusedTopic }}
+            </p>
+        </div>
+        <p v-else-if="message.purged" class="text-xs text-muted-foreground">
             {{ REMOVED_MESSAGE }}
+        </p>
+        <p
+            v-else-if="message.refused"
+            class="rounded-md bg-muted px-3 py-2 break-words whitespace-pre-wrap text-foreground"
+            data-ask-refused
+        >
+            {{ text }}
         </p>
         <template v-else>
             <div>

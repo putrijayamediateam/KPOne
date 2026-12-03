@@ -164,7 +164,40 @@ only the 72 px left rail, so a header search bar would add a new bar to every pa
 Removing the old surfaces is its own slice, after the new drawer works for the same people. Nobody loses a way to get an answer
 in between, and permissions that become unused are retired by a migration only with the owner's approval.
 
-### 0.9 Approvals still needed before any build
+### 0.9 Approvals (granted in writing by the owner, 3 Dec 2026)
+
+**All approved on 3 Dec 2026:**
+- items 1 to 3 and 5;
+- the five permissions;
+- the Branch Manager limit (own branches' staff);
+- 30 messages a day and 10 a minute;
+- the look from the screenshots in the real KPOne shell.
+
+The owner also asked for Iris to be switched on locally and on kpjaya.com once the private link to the MacBook is in place. The slice 0 test (item 4) passed with `gpt-oss:20b`.
+
+**Built in Iris slice 1 (PR `feature/chat-iris-1-local-model`):**
+- the local model adapter;
+- the permissions;
+- permission-filtered questions;
+- free SQL for the Director and Finance Officer;
+- refused answers;
+- the three history modes;
+- the rail and top-bar button, the floating panel and ⌘J;
+- the removal of the drawer, its "Ask through Claude" mode and the overview mount.
+
+Ask KPJaya and the Space quick questions go in the next slice.
+
+**Note for the owner:** Iris follows the permissions KPOne already has. Today every staff role holds the Insights permission, and the
+Branch Manager, CA, CA Supervisor, Resident Doctor and Medical Assistant hold it **for the branches where they work** (INS-BM-2, owner
+27 Nov 2026). So a CA asking "sales today" gets her own branch's sales, not a refusal. Refusals today come from:
+- free SQL, for anyone other than the Director and Finance Officer;
+- another branch, for staff who work at one branch;
+- stock questions, for roles without inventory access (for example Resident Doctor, HR Manager, Marketing);
+- system health, which needs `ai_agents.view.organisation`.
+
+Narrowing sales for some roles would be a change to the Insights permission, not to Iris.
+
+The original list, kept for reference:
 
 1. The section 9 items reworded for a **local model**. The proposed `AGENTS.md` wording changes "send questions to one
    configured AI provider" to "send questions to one configured AI model, run locally on clinic-owned hardware over a private

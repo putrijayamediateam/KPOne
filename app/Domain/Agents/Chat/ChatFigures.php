@@ -51,6 +51,44 @@ final class ChatFigures
     }
 
     /**
+     * The Figures block for a free SQL answer (Iris, Director and Finance): the first rows exactly as the database returned them. Text
+     * cells name the row; number cells become figures. A column ending in `_sen` with a whole number is shown as ringgit.
+     *
+     * @param  list<string>  $columns
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array{tool: string, group: string|null, label: string, text: string, asOf: string|null}>
+     */
+    public static function fromQuery(string $tool, array $columns, array $rows, string $asOf): array
+    {
+        $figures = [];
+        foreach (array_slice($rows, 0, 12) as $row) {
+            $names = [];
+            $numbers = [];
+            foreach ($columns as $column) {
+                $value = $row[$column] ?? null;
+                if (is_int($value) || is_float($value) || (is_string($value) && is_numeric($value) && ! preg_match('/^0\d/', $value))) {
+                    $numbers[$column] = $value;
+                } elseif ($value !== null && $value !== '') {
+                    $names[] = mb_substr(is_scalar($value) ? (string) $value : '', 0, 60);
+                }
+            }
+            $group = $names === [] ? null : implode(' · ', $names);
+            foreach ($numbers as $column => $value) {
+                $label = ucfirst(str_replace('_', ' ', (string) preg_replace('/_sen$/', '', $column)));
+                $text = str_ends_with($column, '_sen') && (is_int($value) || ctype_digit(ltrim((string) $value, '-')))
+                    ? self::format('valueSen', (int) $value)
+                    : (string) $value;
+                $figures[] = ['tool' => $tool, 'group' => $group, 'label' => $label, 'text' => $text, 'asOf' => $asOf];
+                if (count($figures) >= self::MAX) {
+                    return $figures;
+                }
+            }
+        }
+
+        return $figures;
+    }
+
+    /**
      * @param  list<array{tool: string, group: string|null, label: string, text: string, asOf: string|null}>  $figures
      * @param  array<string, mixed>  $values
      */

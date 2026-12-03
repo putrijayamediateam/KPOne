@@ -1434,16 +1434,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::delete('{client}', [ConnectedAppsController::class, 'destroy'])->whereUuid('client')->middleware('throttle:10,1')->name('agents.connected-apps.disconnect');
         });
 
-        // CHAT-1: the AI chatbox (Director only). Behind its own kill switch: off means 404.
-        Route::middleware([ChatEnabled::class, 'permission:ai_chat.use.organisation', 'sensitive.no-store'])->prefix('agents/chat')->group(function () {
+        // CHAT-1 / Iris: the app-wide question panel (every staff member with ai_chat.use.own). Behind its own kill switch: off means 404.
+        Route::middleware([ChatEnabled::class, 'permission:ai_chat.use.own', 'sensitive.no-store'])->prefix('agents/chat')->group(function () {
             Route::get('/', [AgentChatController::class, 'state'])->middleware('throttle:60,1')->name('agents.chat.state');
             Route::post('messages', [AgentChatController::class, 'ask'])->middleware('throttle:10,1')->name('agents.chat.ask');
             Route::get('threads/{thread}', [AgentChatController::class, 'thread'])->whereNumber('thread')->middleware('throttle:60,1')->name('agents.chat.thread');
             Route::post('threads/{thread}/archive', [AgentChatController::class, 'archive'])->whereNumber('thread')->middleware('throttle:30,1')->name('agents.chat.archive');
-            Route::middleware(['permission:ai_chat.history.view.organisation'])->group(function () {
-                Route::get('others', [AgentChatController::class, 'others'])->middleware('throttle:30,1')->name('agents.chat.others');
-                Route::get('others/{thread}', [AgentChatController::class, 'otherThread'])->whereNumber('thread')->middleware('throttle:30,1')->name('agents.chat.others.thread');
-            });
+            // Full text, own-branch full text or metadata only: the controller picks the mode from the three history permissions.
+            Route::get('others', [AgentChatController::class, 'others'])->middleware('throttle:30,1')->name('agents.chat.others');
+            Route::get('others/{thread}', [AgentChatController::class, 'otherThread'])->whereNumber('thread')->middleware('throttle:30,1')->name('agents.chat.others.thread');
         });
 
         // CHAT-2: Ask through Claude (Director only). Behind its own kill switch: off means 404.
