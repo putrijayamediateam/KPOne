@@ -41,9 +41,11 @@ const props = defineProps<{
     // events and routes. The Queue board keeps this table.
     layout?: 'table' | 'rows';
     // The doctor's own queue (demo MyQueue, owner 1 Dec 2026): the quiet MyQueueBoardRows layout with an expand
-    // chevron per row, the same events and the same row menu. The branch Queue board keeps this table, whose
-    // `compact` branches below are no longer reached and are left untouched on purpose.
+    // chevron per row, the same events and the same row menu. The branch Queue board uses it too (owner, 3 Dec
+    // 2026); this table's `compact` branches below are no longer reached and are left untouched on purpose.
     compact?: boolean;
+    // The branch Queue board in the same MyQueue look (owner, 3 Dec 2026): each row also names its doctor.
+    showDoctor?: boolean;
 }>();
 
 // CL3: loaded only where the Registration layout is used, so the Queue board and its tests load nothing new.
@@ -297,6 +299,7 @@ const triageTextClass = (zone: TriageZone | null) =>
         v-else-if="compact"
         :rows="rows"
         :branch-id="branchId"
+        :show-doctor="showDoctor"
         :busy-key="busyKey"
         :empty-message="emptyMessage"
         @call="$emit('call', $event)"

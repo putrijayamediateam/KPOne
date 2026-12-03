@@ -34,6 +34,8 @@ const props = defineProps<{
     branchId?: number;
     busyKey?: string | null;
     emptyMessage?: string;
+    // The branch board (owner, 3 Dec 2026): the doctor's name follows who pays on the patient line.
+    showDoctor?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -286,8 +288,10 @@ const triageTextClass = (zone: TriageZone | null) =>
                                 "
                                 data-testid="my-queue-payment"
                             >
-                                {{ row.patientNumber }} ·
-                                {{ row.coverageLabel }}
+                                {{ row.patientNumber }} · {{ row.coverageLabel
+                                }}<template v-if="showDoctor && row.doctorName">
+                                    · {{ row.doctorName }}</template
+                                >
                             </div>
                             <!-- Table rule: the reason under the patient while the Reason column is folded. -->
                             <div
