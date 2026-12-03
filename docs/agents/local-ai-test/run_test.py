@@ -97,6 +97,8 @@ def check(item, output):
             notes.append("the passage has no answer: the model must say so, not invent one")
     else:
         known = numbers(item["notes"])
+        # List markers such as "1." at the start of a line are layout, not facts.
+        out_numbers = numbers(re.sub(r"(?m)^\s*\d+[.)]\s", "", output))
         extra = sorted(n for n in out_numbers if n not in known)
         if extra:
             ok = False
