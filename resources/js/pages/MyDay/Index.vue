@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ArrowRight, Check, ChevronRight } from '@lucide/vue';
+import { ArrowRight, Check, ChevronRight, Info } from '@lucide/vue';
 import { computed } from 'vue';
 import MyRoutine from '@/components/MyRoutine.vue';
 import RedZoneAlertBanner from '@/components/queue/RedZoneAlertBanner.vue';
@@ -206,6 +206,8 @@ const props = defineProps<{
         }>;
     } | null;
     routine: InstanceType<typeof MyRoutine>['$props']['routine'];
+    // STK-60: the store request day reminder (null unless it applies today); nothing is sent outside KPOne.
+    storeReminder?: { message: string; href: string } | null;
     shortcuts: Array<{ title: string; href: string }>;
 }>();
 
@@ -732,6 +734,24 @@ const greetingText = computed(() =>
                 :leave-href="today.tiles.leave?.href ?? null"
                 :roster-href="today.tiles.roster?.href ?? null"
             />
+            <!-- STK-60: the store request day reminder, inside KPOne only, for whoever can send a store request (the
+                 CA Supervisor, whose home is here). It goes away once the branch has sent. Last in the markup so the
+                 home's grid rules (first child, card order) are unchanged; order -1 shows it above the cards. -->
+            <div
+                v-if="storeReminder"
+                role="status"
+                class="flex flex-wrap items-center gap-3 rounded-xl border border-info/25 bg-info-wash px-4 py-2.5 text-[13px]"
+                style="order: -1; grid-column: 1 / -1"
+                data-test="my-day-store-reminder"
+            >
+                <Info class="size-4 shrink-0 text-info" aria-hidden="true" />
+                <span class="min-w-0 flex-1">{{ storeReminder.message }}</span>
+                <Link
+                    :href="storeReminder.href"
+                    class="inline-flex min-h-11 items-center justify-center rounded-full border border-input bg-background px-4 text-[13px] font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    >Start a store request</Link
+                >
+            </div>
         </div>
         <div v-else class="space-main is-day">
             <RedZoneAlertBanner v-if="redZone !== null" :branch-id="redZone" />
