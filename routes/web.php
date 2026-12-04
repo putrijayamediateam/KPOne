@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\AccessControlController;
-use App\Http\Controllers\AgentAssistantController;
 use App\Http\Controllers\AgentChatController;
 use App\Http\Controllers\AgentDailySummaryController;
 use App\Http\Controllers\AgentInboxController;
@@ -128,7 +127,6 @@ use App\Http\Controllers\RfqController;
 use App\Http\Controllers\RoomCallController;
 use App\Http\Controllers\SalesTargetController;
 use App\Http\Controllers\SkuEditController;
-use App\Http\Controllers\SpaceAskController;
 use App\Http\Controllers\StaffBranchAssignmentController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffRoleController;
@@ -234,7 +232,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // DS-1 department spaces. Classic only (CO-1, 19 Nov 2026): shown in the Classic layout and reached from the account
     // menu's Spaces and Me rows; the "Try the new layout" switch (PUT spaces/preference) is gone.
-    Route::post('spaces/{space}/ask', [SpaceAskController::class, 'ask'])->where('space', '[a-z_]+')->middleware(['sensitive.no-store', 'throttle:60,1'])->name('spaces.ask');
     // DS-13: the Me home lives at /spaces/me; /me is a plain redirect to it.
     Route::get('me', fn () => to_route('my-day'))->middleware('sensitive.no-store')->name('me');
     // APPR-1a: the number for the account button; read only, human accounts only.
@@ -1421,10 +1418,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('{proposal}/approve', [AgentInboxController::class, 'approve'])->whereNumber('proposal')->middleware('throttle:30,1')->name('agents.inbox.approve');
             Route::post('{proposal}/reject', [AgentInboxController::class, 'reject'])->whereNumber('proposal')->middleware('throttle:30,1')->name('agents.inbox.reject');
         });
-
-        // AG-5: each answer is one agent run (a GET that records the run, as an explicit Answer press), so it is throttled.
-        Route::middleware(['permission:ai_assistant.use.organisation', 'sensitive.no-store'])
-            ->get('agents/assistant', [AgentAssistantController::class, 'index'])->middleware('throttle:30,1')->name('agents.assistant');
 
         Route::get('agents/daily-summary', [AgentDailySummaryController::class, 'index'])
             ->middleware(['permission:ai_daily_summary.view.branch', 'sensitive.no-store', 'throttle:60,1'])->name('agents.daily-summary');

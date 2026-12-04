@@ -125,7 +125,6 @@ export const HUB_EXTRA_WORDS: Record<string, string[]> = {
     ],
     'AI Approval Inbox': ['AI', 'assistant', 'suggestions'],
     'All agents': ['AI', 'assistant', 'suggestions'],
-    'Ask KPJaya': ['AI', 'assistant', 'suggestions'],
 };
 
 /** The hidden words for a page, or none. */

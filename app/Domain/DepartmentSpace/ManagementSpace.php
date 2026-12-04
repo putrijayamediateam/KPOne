@@ -6,13 +6,10 @@ use App\Domain\Access\BranchAccessService;
 use App\Domain\Identity\Services\StaffDirectoryService;
 use App\Domain\Organisation\BusinessDetails\DocumentReadinessService;
 use App\Models\User;
-use Carbon\CarbonImmutable;
-use Illuminate\Support\Collection;
 
 /**
  * DS-10: the Management space home. Every widget calls the page's own service under that page's own permission: the staff
- * directory (counts only), Document readiness (a summary line) and the Clinic Management hub's own links. A staff row
- * shows a short name, role and branch only; no email, phone or staff number is read from it. No patient data.
+ * directory (counts only), Document readiness (a summary line) and the Clinic Management hub's own links. No patient data.
  */
 final class ManagementSpace
 {
@@ -89,32 +86,6 @@ final class ManagementSpace
             'active' => $this->staff->search($actor, ['status' => 'active'])->total(),
             'inactive' => $this->staff->search($actor, ['status' => 'inactive'])->total(),
         ];
-    }
-
-    /**
-     * Inactive staff accounts (first 10 of the directory's own inactive list): short name, role and branch only.
-     *
-     * @return list<array{name: string, role: string, branch: string, since: string|null}>|null
-     */
-    public function inactiveStaff(User $actor): ?array
-    {
-        if ($this->branches->activeBranch($actor) === null || ! $actor->can('staff.view.organisation')) {
-            return null;
-        }
-        $rows = [];
-        $zone = (string) $this->branches->activeBranch($actor)->timezone;
-        foreach ($this->staff->search($actor, ['status' => 'inactive'])->items() as $r) {
-            $roles = $r['roles'];
-            $first = $roles instanceof Collection ? $roles->first() : (is_array($roles) ? ($roles[0] ?? null) : null);
-            $rows[] = [
-                'name' => SpaceDisplay::shortName((string) $r['name']),
-                'role' => ucfirst(str_replace('_', ' ', is_string($first) ? $first : '')),
-                'branch' => (string) (($r['primaryBranch']['name'] ?? null) ?? 'No current branch'),
-                'since' => ($r['deactivatedAt'] ?? null) === null ? null : CarbonImmutable::parse((string) $r['deactivatedAt'])->setTimezone($zone)->format('j M Y'),
-            ];
-        }
-
-        return array_slice($rows, 0, 10);
     }
 
     /**

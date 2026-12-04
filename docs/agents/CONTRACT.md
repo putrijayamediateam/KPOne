@@ -42,7 +42,7 @@ All tables carry `organisation_id`. Mutations follow the KPOne rule: backend per
 | `ai_proposals` | `organisation_id`, `branch_id`, `ai_agent_run_id`, `ai_agent_id`, `type`, `payload` (encrypted JSON), `payload_hash`, `status`, `decided_by_user_id`, `decided_at`, `decision_reason` (max 500), `lock_version`, `idempotency_key` (unique per organisation) | The approval inbox. |
 
 Quick answers for the Director are **not stored**: each answer is one run; the run and its steps are kept,
-the figures are recomputed on demand.
+the figures are recomputed on demand. (CHAT-IRIS-2, 2026-12-04: the quick answers page, Ask KPJaya, is removed; see section 17.)
 
 ## 3. Status names
 
@@ -59,7 +59,7 @@ the figures are recomputed on demand.
 |---|---|---|
 | `ai_agents.view.organisation` | `director`, `administrator`, `technical_admin` | Agent office and registry (no patient data on these pages). |
 | `ai_agents.manage.organisation` | `director` | Enable or disable an agent; change its tool allowlist. |
-| `ai_assistant.use.organisation` | `director` | Use the Director quick answers page. |
+| `ai_assistant.use.organisation` | `director` | Used the Director quick answers page (Ask KPJaya), removed in CHAT-IRIS-2 (2026-12-04). **Unused**, kept until the owner approves a migration that retires it. |
 | `ai_proposals.view.branch` | `director`, `ca_supervisor`, `finance_officer` | See the approval inbox for their branches. |
 | `ai_daily_summary.view.branch` | `director`, `ca_supervisor`, `finance_officer`, `administrator` | Open the daily summary page for their branches (sections are filtered further, section 14). |
 | `ai_connector.use.organisation` | `director` | Use the KPOne connector (section 16): the Director's own read-only door for the Director's AI app. Added by migration `2026_11_21_100100` (owner decision 2026-11-21). |
@@ -143,7 +143,8 @@ request has its own approval, dispatch and receiving steps.
 | `technical_admin_agent` | Faris | Technical Admin (AI agent) | Technology | `system.health` |
 
 Dato' Arif's quick answers cover four groups (owner decision 2026-11-05): **Clinic today**, **Money**,
-**Panel** and **Stock**, using the data sources above.
+**Panel** and **Stock**, using the data sources above. The quick answers page was removed in CHAT-IRIS-2 (2026-12-04); Dato' Arif
+and his tool allowlist stay as agent-platform records (the Office, the run log and the daily summary use them).
 
 Build agent (shown in the office only, no tools): `qa_reviewer` Nadia. Faris is a runtime agent from
 wave 1 (owner decision 2026-11-05).
@@ -172,7 +173,7 @@ credentials in these files**; that data lives in KPOne's database and reaches an
 | AG-2 approval inbox | `2026_11_05_210000` to `210900` | `app/Domain/Agents/Proposals/` |
 | AG-3 agent office page | none | `resources/js/pages/Agents/Office.vue` and its components |
 | AG-4 data sources | none | `app/Domain/Agents/Tools/` and the no-AI guard test |
-| AG-5 Director quick answers | none | `app/Domain/Agents/Assistant/`, `resources/js/pages/Agents/Assistant.vue` |
+| AG-5 Director quick answers | none | Removed in CHAT-IRIS-2 (2026-12-04): was `app/Domain/Agents/Assistant/` and `resources/js/pages/Agents/Assistant.vue` |
 | AG-6 Inventory analyst | none | `app/Domain/Agents/Inventory/`, an Artisan command `agents:inventory-review` |
 | AG-8 Daily summary and Lina | `2026_11_11_000200` (the team range moved to `2026_11_11_000100` onward on 2026-11-06) | `app/Domain/Agents/DailySummary/`, `resources/js/pages/Agents/DailySummary.vue`, the `agents:daily-run` command and its scheduler entry |
 | AG-9 Rizal | none | `app/Domain/Agents/Stocktake/` |
@@ -421,6 +422,11 @@ Design: [AI-CHATBOX-DESIGN.md](AI-CHATBOX-DESIGN.md) section 0. **Iris (2026-12-
   `ai_chat.history.view.branch` (Branch Manager; staff with an assignment effective today at the viewer's branches), `ai_chat.history.metadata.organisation` (Technical Admin;
   never title or text, only times, tools, refused mark and topic). `GET /agents/chat/others?refused=1` lists only threads with a refused answer. Every list and open is audited with its mode.
 - **Runs:** `AgentRunRecorder` accepts `ai_chat.use.own` for a branchless run of the person's own question (the only `.own` exception); it grants no reach of its own.
+- **One entry point (CHAT-IRIS-2, 2026-12-04):** Ask KPJaya is removed: no `GET /agents/assistant` route, no Clinic management row and no
+  `Agents/Assistant` page; its best preset questions became the panel's example questions. The department Spaces' Quick questions panel and
+  `POST /spaces/{space}/ask` are removed too; a Space now shows at most 3 example chips (`irisExamples`, from `App\Domain\Agents\Chat\SpaceExamples` through `AgentChatController::spaceExamples`), only when
+  Iris is on and only for Iris questions the person may ask. A chip opens Iris with the text typed and never sends it. `ai_assistant.use.organisation`
+  is unused and stays until the owner approves a migration that retires it.
 
 The Director-only slice 1 as first built:
 

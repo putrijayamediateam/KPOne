@@ -3,8 +3,8 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { ChevronRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import MeHome from '@/components/spaces/MeHome.vue';
-import SpaceAskPanel from '@/components/spaces/SpaceAskPanel.vue';
 import SpaceAsOf from '@/components/spaces/SpaceAsOf.vue';
+import SpaceIrisExamples from '@/components/spaces/SpaceIrisExamples.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
@@ -328,7 +328,7 @@ const props = defineProps<{
     space: Space;
     spaces: Space[];
     existing?: { title: string; href: string } | null;
-    questions?: Array<{ key: string; label: string }>;
+    irisExamples?: string[];
     pharmacy?: Pharmacy | null;
     frontDesk?: FrontDesk | null;
     billing?: Billing | null;
@@ -2080,11 +2080,7 @@ const { measure, fadeStyle } = useScrollStrip(side, '[aria-current="page"]');
                     >
                 </p>
             </section>
-            <SpaceAskPanel
-                v-if="questions && questions.length"
-                :space="space.key"
-                :questions="questions"
-            />
+            <SpaceIrisExamples :examples="irisExamples ?? []" />
             <section
                 class="space-card space-recent shadow-card"
                 aria-labelledby="recent"

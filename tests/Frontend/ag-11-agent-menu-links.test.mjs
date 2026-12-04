@@ -20,10 +20,8 @@ test('the AI agents group lists the registry, the office and the inbox under the
         nav,
         /\[\$actor->can\('ai_agents\.view\.organisation'\), 'All agents', .*'agents\.index'\]/,
     );
-    assert.match(
-        nav,
-        /\[\$actor->can\('ai_assistant\.use\.organisation'\), 'Ask KPJaya', .*'agents\.assistant'\]/,
-    );
+    // CHAT-IRIS-2: Ask KPJaya is gone; Iris is the one place to ask.
+    assert.doesNotMatch(nav, /Ask KPJaya|agents\.assistant/);
     assert.match(
         nav,
         /\[\$actor->can\('ai_agents\.view\.organisation'\), 'AI Agent Office', .*'agents\.office'\]/,

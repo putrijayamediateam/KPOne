@@ -140,7 +140,8 @@ const loadState = async () => {
     }
 };
 
-watch(open, (now) => {
+// A page may hand over a question while the panel is closed or already open (an "Ask Iris" chip): it is typed, never sent.
+watch([open, draft], ([now]) => {
     if (now && state.value === null && !loading.value) {
         void loadState();
     }

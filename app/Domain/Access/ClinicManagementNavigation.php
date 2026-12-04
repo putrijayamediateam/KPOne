@@ -143,7 +143,6 @@ final class ClinicManagementNavigation
         $add('AI agents', 'agents', [
             [$actor->can('ai_agents.view.organisation'), 'All agents', 'See each AI agent, what it reads and its latest runs.', 'agents.index'],
             [$actor->can('ai_agents.view.organisation'), 'AI Agent Office', 'Watch the AI agents at work in the office view.', 'agents.office'],
-            [$actor->can('ai_assistant.use.organisation'), 'Ask KPJaya', 'Ask preset questions about today, money, Panel and stock.', 'agents.assistant'],
             // AG-8's page lists every branch the viewer works at today, so it needs no active branch.
             [$actor->can('ai_daily_summary.view.branch'), 'AI daily summary', 'Read the 07:00 report and the 14:00 update from the AI agents.', 'agents.daily-summary'],
             [$activeBranch !== null && $actor->can('ai_proposals.view.branch') && (! $exact || $this->branches->hasEffectiveAssignment($actor, $activeBranch)), 'AI Approval Inbox', 'Approve or reject AI agent suggestions for this branch. Approving changes nothing in stock.', 'agents.inbox'],

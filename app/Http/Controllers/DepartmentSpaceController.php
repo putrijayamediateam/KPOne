@@ -11,7 +11,6 @@ use App\Domain\DepartmentSpace\ManagementSpace;
 use App\Domain\DepartmentSpace\MeSpace;
 use App\Domain\DepartmentSpace\PanelSpace;
 use App\Domain\DepartmentSpace\PharmacySpace;
-use App\Domain\DepartmentSpace\SpaceAskService;
 use App\Domain\DepartmentSpace\StockSpace;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +28,7 @@ final class DepartmentSpaceController extends Controller
         return to_route('my-day');
     }
 
-    public function show(Request $request, string $space, DepartmentSpaceNavigation $navigation, PharmacySpace $pharmacy, SpaceAskService $ask, FrontDeskSpace $frontDesk, BillingSpace $billing, ConsultationSpace $consultation, PanelSpace $panel, StockSpace $stock, HrSpace $hr, ManagementSpace $management, MeSpace $me): Response
+    public function show(Request $request, string $space, DepartmentSpaceNavigation $navigation, PharmacySpace $pharmacy, FrontDeskSpace $frontDesk, BillingSpace $billing, ConsultationSpace $consultation, PanelSpace $panel, StockSpace $stock, HrSpace $hr, ManagementSpace $management, MeSpace $me): Response
     {
         abort_unless(array_key_exists($space, DepartmentSpaceNavigation::SPACES) || $space === 'me', 404);
         abort_unless($navigation->canEnter($request->user(), $space), 403);
@@ -48,7 +47,7 @@ final class DepartmentSpaceController extends Controller
             'hr' => $space === 'hr' ? $hr->home($request->user()) : null,
             'management' => $space === 'management' ? $management->home($request->user()) : null,
             'me' => $space === 'me' ? $me->home($request->user()) : null,
-            'questions' => $ask->offered($request->user(), $space),
+            'irisExamples' => AgentChatController::spaceExamples($request->user(), $space),
             'existing' => $navigation->existingHome($request->user(), $space),
         ]);
     }

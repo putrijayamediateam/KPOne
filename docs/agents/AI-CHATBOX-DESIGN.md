@@ -137,8 +137,8 @@ Staff must see **one** place to ask questions, with one name, one look and one h
 |---|---|
 | "Ask KPOne" drawer on the Director overview (CHAT-1), with two modes | Becomes **the single chat entry point** on every page, for every holder of `ai_chat.use.own`, named **Iris** (placement and name in the notes under this table). |
 | The drawer's "Answered by Claude" mode (`AskClaudePanel`, `/agents/ask`, `AskThroughClaudeController`) | **Removed from the staff UI.** The owner uses the Claude app directly if wanted. The MCP connector itself stays (it is off on kpjaya.com). |
-| "Ask KPJaya" page and menu item (`agents/assistant`, `ai_assistant.use.organisation`) | **Folded into the drawer.** Its preset questions become example-question chips in the drawer, and the page and menu item are removed. |
-| "Quick questions" panel in each department Space (`SpaceAskPanel`, `spaces/{space}/ask`, DS-3a) | **Removed** and replaced by a few example-question chips that open the drawer with the question filled in. |
+| "Ask KPJaya" page and menu item (`agents/assistant`, `ai_assistant.use.organisation`) | **Done (CHAT-IRIS-2, 4 Dec).** **Folded into the drawer.** Its preset questions become example-question chips in the drawer, and the page and menu item are removed. |
+| "Quick questions" panel in each department Space (`SpaceAskPanel`, `spaces/{space}/ask`, DS-3a) | **Done (CHAT-IRIS-2, 4 Dec).** **Removed** and replaced by a few example-question chips that open the drawer with the question filled in. |
 | AI agents, AI daily summary, Approval inbox, Office, Connected apps | **Kept** as one "AI" group in Clinic management for managers. These are reports and approvals, not chat. |
 | `kpone:read` / the `ask-kpone` skill, the MCP connector | **Kept, invisible to staff.** They share the chatbox's engines (`AiReadQueryRunner`, `AgentToolGateway`), so there is no duplicate logic. |
 
@@ -186,6 +186,15 @@ The owner also asked for Iris to be switched on locally and on kpjaya.com once t
 - the removal of the drawer, its "Ask through Claude" mode and the overview mount.
 
 Ask KPJaya and the Space quick questions go in the next slice.
+
+**Done in CHAT-IRIS-2 (4 Dec 2026, [brief](CHAT-IRIS-2-BRIEF.md)):**
+- **Ask KPJaya removed:** the `agents/assistant` page, route and Clinic management row, and `App\Domain\Agents\Assistant\*`. Its best preset
+  questions became the panel's example questions. Dato' Arif (`director_assistant`) and his allowlist stay as agent records.
+  `ai_assistant.use.organisation` is unused and waits for a retiring migration with the owner's approval.
+- **Space quick questions removed:** `SpaceAskPanel`, `POST spaces/{space}/ask`, `SpaceAskService`, `SpaceQuestions`, and the code only they
+  used (the Front Desk wait explainers and seven Space read methods). Each Space shows at most 3 "Ask Iris" example chips that open Iris with the
+  question typed, only when Iris is on and only for questions the person may ask. HR, Management and Me show none: Iris has no HR or staff
+  question yet.
 
 **Note for the owner:** Iris follows the permissions KPOne already has. Today every staff role holds the Insights permission, and the
 Branch Manager, CA, CA Supervisor, Resident Doctor and Medical Assistant hold it **for the branches where they work** (INS-BM-2, owner
