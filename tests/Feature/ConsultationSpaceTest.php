@@ -43,18 +43,12 @@ class ConsultationSpaceTest extends QueueTestCase
         $this->assertStringNotContainsString('Ismail', json_encode($props));
     }
 
-    public function test_the_ask_answers_follow_the_same_permission_and_a_ca_is_refused_the_space(): void
+    public function test_a_ca_is_refused_the_space(): void
     {
-        $doctor = $this->doctor();
-        $this->selectBranch($doctor);
-        $this->get('/spaces/consultation')->assertInertia(fn (Assert $p) => $p->has('questions', 2));
-        $this->postJson('/spaces/consultation/ask', ['question' => 'consultation.longest_waiting'])
-            ->assertOk()->assertJsonPath('sentence', 'Nobody is waiting for you.')->assertJsonPath('href', '/queue');
-        $this->postJson('/spaces/consultation/ask', ['question' => 'consultation.not_ready'])
-            ->assertOk()->assertJsonPath('sentence', 'None of your waiting patients is marked not ready to call.');
+        $this->selectBranch($this->doctor());
+        $this->get('/spaces/consultation')->assertInertia(fn (Assert $p) => $p->where('irisExamples', []));
 
         $this->selectBranch($this->actor('ca'));
         $this->get('/spaces/consultation')->assertForbidden();
-        $this->postJson('/spaces/consultation/ask', ['question' => 'consultation.longest_waiting'])->assertForbidden();
     }
 }

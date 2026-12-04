@@ -12,6 +12,7 @@ final class AgentPermissions
 
     public const MANAGE = 'ai_agents.manage.organisation';
 
+    /** CHAT-IRIS-2: no page uses it since Ask KPJaya was removed; kept until the owner approves a migration that retires it. */
     public const ASSISTANT = 'ai_assistant.use.organisation';
 
     public const PROPOSALS_VIEW = 'ai_proposals.view.branch';

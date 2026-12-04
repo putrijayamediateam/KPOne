@@ -21,19 +21,12 @@ class HrSpaceTest extends VisitTestCase
             ->where('hr.roster.shortDays', 0)
             ->where('hr.primaryAction.title', 'Open roster')
             ->has('hr.links')
-            ->has('questions', 2));
+            ->where('irisExamples', []));
     }
 
-    public function test_the_questions_answer_in_plain_sentences_and_a_ca_is_refused_the_space(): void
+    public function test_a_ca_is_refused_the_space(): void
     {
-        $this->selectBranch($this->actor('hr_manager'));
-        $this->postJson('/spaces/hr/ask', ['question' => 'hr.away_this_week'])
-            ->assertOk()->assertJsonPath('sentence', 'Nobody is away this week.')->assertJsonPath('href', '/hr/leave?tab=calendar');
-        $this->postJson('/spaces/hr/ask', ['question' => 'hr.credentials_due'])
-            ->assertOk()->assertJsonPath('sentence', 'No credential is due for renewal soon.');
-
         $this->selectBranch($this->actor('ca'));
         $this->get('/spaces/hr')->assertForbidden();
-        $this->postJson('/spaces/hr/ask', ['question' => 'hr.away_this_week'])->assertForbidden();
     }
 }

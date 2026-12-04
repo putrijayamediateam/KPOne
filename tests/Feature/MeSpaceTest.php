@@ -27,7 +27,7 @@ class MeSpaceTest extends VisitTestCase
             ->where('me.payslip', null)
             ->where('me.primaryAction.title', 'Open attendance')
             ->where('me.links', fn ($l) => collect($l)->pluck('title')->all() === ['My roster', 'My leave', 'My claims', 'My HR details', 'My payslips'])
-            ->has('questions', 3));
+            ->where('irisExamples', []));
     }
 
     public function test_the_me_home_shows_the_ring_week_and_tiles_from_the_servers_facts_and_the_me_url_redirects(): void
@@ -56,23 +56,9 @@ class MeSpaceTest extends VisitTestCase
         }
     }
 
-    public function test_the_questions_answer_in_plain_sentences_without_repeating_the_cards(): void
-    {
-        $this->selectBranch($this->actor('ca'));
-
-        $this->postJson('/spaces/me/ask', ['question' => 'me.next_day_off'])->assertOk()
-            ->assertJsonPath('sentence', 'No shift is planned in the next two weeks, so there is no day off to show.')
-            ->assertJsonPath('href', '/hr/roster');
-        $this->postJson('/spaces/me/ask', ['question' => 'me.leave_taken'])->assertOk()
-            ->assertJsonPath('sentence', 'Leave is not set up yet.');
-        $this->postJson('/spaces/me/ask', ['question' => 'me.leave_requests'])->assertOk()
-            ->assertJsonPath('sentence', 'You have no leave request waiting or coming up.');
-    }
-
     public function test_the_tv_account_gets_no_me_space(): void
     {
         $this->selectBranch($this->actor('queue_display'));
         $this->get('/spaces/me')->assertForbidden();
-        $this->postJson('/spaces/me/ask', ['question' => 'me.leave_taken'])->assertForbidden();
     }
 }

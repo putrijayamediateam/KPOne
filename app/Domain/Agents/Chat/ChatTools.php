@@ -121,6 +121,12 @@ TXT;
         return $tools;
     }
 
+    /** @return list<string> the names of the fixed questions this person may ask (free SQL not included) */
+    public function askable(User $user): array
+    {
+        return array_keys($this->allowedQueries($user));
+    }
+
     /** @return list<string> plain names of the fixed questions this person may not ask, so the model can say so honestly */
     public function unavailableTopics(User $user): array
     {

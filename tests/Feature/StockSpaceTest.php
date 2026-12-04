@@ -19,7 +19,7 @@ class StockSpaceTest extends VisitTestCase
             ->where('stock.watch.lists.0.total', 0)
             ->where('stock.overdueReviews.total', 0)
             ->where('stock.primaryAction', ['title' => 'Open Stock review', 'href' => '/inventory/stock-review'])
-            ->has('questions', 3));
+            ->where('irisExamples', []));
     }
 
     public function test_the_expiring_list_is_titled_soon_because_each_item_has_its_own_alert_days(): void
@@ -41,18 +41,5 @@ class StockSpaceTest extends VisitTestCase
 
         $this->selectBranch($this->actor('ca'));
         $this->get('/spaces/stock')->assertForbidden();
-        $this->postJson('/spaces/stock/ask', ['question' => 'stock.held_batches'])->assertForbidden();
-    }
-
-    public function test_the_three_questions_answer_in_plain_sentences_and_link_to_their_pages(): void
-    {
-        $this->selectBranch($this->actor('ca_supervisor'));
-        $this->postJson('/spaces/stock/ask', ['question' => 'stock.held_batches'])
-            ->assertOk()->assertJsonPath('sentence', 'No batch is on hold.')->assertJsonPath('href', '/inventory/batch-holds');
-        $month = now('Asia/Kuala_Lumpur')->format('F Y'); // the page counts the branch-local month (CLOCK-4)
-        $this->postJson('/spaces/stock/ask', ['question' => 'stock.written_off'])
-            ->assertOk()->assertJsonPath('sentence', 'Nothing was written off in '.$month.'.');
-        $this->postJson('/spaces/stock/ask', ['question' => 'stock.no_order'])
-            ->assertOk()->assertJsonPath('sentence', 'Every low-stock item needing an order already has one on its way.');
     }
 }

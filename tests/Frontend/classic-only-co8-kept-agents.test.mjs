@@ -1,5 +1,6 @@
 // Classic only, CO-8: the Classic half of ag-15-v2-inbox, ag-16-v2-agents-list, ag-17-v2-daily-summary,
-// ag-18-v2-quick-answers and ag-23-v2-office, kept when their V2 pages were removed.
+// ag-18-v2-quick-answers and ag-23-v2-office, kept when their V2 pages were removed. The quick answers page itself
+// (Ask KPJaya) was removed in CHAT-IRIS-2: Iris is the one place to ask.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -71,23 +72,6 @@ test('Classic daily summary draws only the parts the server sent (ag-17)', () =>
     ]) {
         assert.ok(page.includes(guard), guard);
     }
-});
-
-test('Classic quick answers asks on its own route with the question, branch and an optional date, and says nothing is changed (ag-18)', () => {
-    const page = read('resources/js/pages/Agents/Assistant.vue');
-
-    assert.match(page, /'\/agents\/assistant'/);
-    assert.match(page, /question: selected\.value\.key/);
-    assert.match(page, /branch: branch\.value/);
-    assert.match(
-        page,
-        /\.\.\.\(usesDate\.value \? \{ date: date\.value \} : \{\}\)/,
-    );
-    assert.match(page, /@submit\.prevent="ask"/);
-    assert.match(page, /value: 'all', label: 'All branches'/);
-    assert.match(page, /label="AI agent"/);
-    assert.match(page, /not generated text/);
-    assert.match(page, /Nothing is changed\./);
 });
 
 test('Classic office is Classic only and gets its live behaviour from the one composable with one poll (ag-23)', () => {

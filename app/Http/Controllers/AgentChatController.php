@@ -9,6 +9,7 @@ use App\Domain\Agents\Chat\ChatRefused;
 use App\Domain\Agents\Chat\ChatService;
 use App\Domain\Agents\Chat\ChatSpend;
 use App\Domain\Agents\Chat\ChatTools;
+use App\Domain\Agents\Chat\SpaceExamples;
 use App\Domain\Audit\AuditRecorder;
 use App\Domain\Identity\Models\StaffBranchAssignment;
 use App\Domain\Identity\Models\StaffProfile;
@@ -24,14 +25,17 @@ use Illuminate\Http\Request;
  */
 class AgentChatController extends Controller
 {
-    /** Example questions, each shown only when the person may ask the question behind it. */
+    /**
+     * Example questions, each shown only when the person may ask the question behind it. CHAT-IRIS-2: the wording follows the
+     * removed Ask KPJaya preset questions.
+     */
     public const EXAMPLES = [
         'queue_now' => 'How many patients are waiting now?',
-        'clinic_day_summary' => 'How many patients were registered today?',
-        'sales_summary' => 'What were last month’s sales?',
-        'money_day_summary' => 'What were yesterday’s receipts?',
-        'panel_claims_outstanding' => 'Which Panel claims are overdue?',
-        'stock_alerts' => 'Which medicines are low in stock?',
+        'clinic_day_summary' => 'How many patients were seen today, per branch?',
+        'sales_summary' => 'What were this week’s sales against last week?',
+        'money_day_summary' => 'What were yesterday’s receipts, cash and non-cash?',
+        'panel_claims_outstanding' => 'Which Panel invoices are overdue for claiming?',
+        'stock_alerts' => 'Which items are low in stock, expiring soon or expired?',
         'query_database' => 'Sales in February 2026 excluding Panel',
     ];
 
@@ -123,6 +127,17 @@ class AgentChatController extends Controller
         abort_if(app(AuditRecorder::class)->record('ai_chat.history_opened', null, ['thread_id' => $found->id, 'owner_user_id' => $found->user_id, 'mode' => $mode], $user, null, $user->organisation_id) === null, 503, 'Unable to record this view. Try again later.');
 
         return response()->json($this->conversation($found, $mode === 'metadata'));
+    }
+
+    /**
+     * CHAT-IRIS-2: a department Space's "Ask Iris" example chips for this person (empty while Iris is off). The one door from Space
+     * code to the chat classes, so the Spaces stay outside the Iris allowlist.
+     *
+     * @return list<string>
+     */
+    public static function spaceExamples(User $user, string $space): array
+    {
+        return app(SpaceExamples::class)->for($user, $space);
     }
 
     /** 'organisation' (full text), 'branch' (full text, own branches' staff), 'metadata' (never text) or null. */

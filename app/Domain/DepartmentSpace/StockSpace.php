@@ -3,8 +3,6 @@
 namespace App\Domain\DepartmentSpace;
 
 use App\Domain\Access\BranchAccessService;
-use App\Domain\Organisation\Inventory\Services\GovernedStockService;
-use App\Domain\Organisation\Inventory\Services\InventoryBatchHoldService;
 use App\Domain\Organisation\Inventory\Services\InventoryReadinessService;
 use App\Domain\Organisation\Inventory\Services\InventoryStockReviewService;
 use App\Domain\Organisation\Inventory\Services\ReorderSuggestionService;
@@ -29,8 +27,6 @@ final class StockSpace
         private InventoryStockReviewService $review,
         private ReorderSuggestionService $reorder,
         private InventoryReadinessService $readiness,
-        private InventoryBatchHoldService $holds,
-        private GovernedStockService $governed,
     ) {}
 
     /**
@@ -196,86 +192,5 @@ final class StockSpace
         $page = $this->readiness->page($actor, []);
 
         return ['openings' => count((array) $page['pending']), 'limited' => (bool) $page['pendingLimited']];
-    }
-
-    /**
-     * Batches on hold at this branch, from the Batch holds page's own rows (read up to four pages of 25 batches).
-     *
-     * @return array{rows: list<array<string, string>>, complete: bool}|null
-     */
-    public function heldBatches(User $actor): ?array
-    {
-        if ($this->branches->activeBranch($actor) === null || ! $actor->can('inventory.view.branch')) {
-            return null;
-        }
-        $held = [];
-        $complete = true;
-        for ($page = 1; $page <= self::PAGES; $page++) {
-            $result = $this->holds->page($actor, ['page' => $page]);
-            foreach ((array) $result['rows'] as $r) {
-                if (($r['reason'] ?? null) !== null) {
-                    $held[] = ['key' => (string) $r['public_id'], 'sku' => (string) $r['sku_code'], 'batch' => (string) $r['batch_number'], 'reason' => ucfirst(str_replace('_', ' ', (string) $r['reason'])), 'since' => ''];
-                }
-            }
-            if ($page >= (int) $result['lastPage']) {
-                break;
-            }
-            if ($page === self::PAGES) {
-                $complete = false;
-            }
-        }
-
-        if ($held !== []) {
-            $branch = $this->branches->activeBranch($actor);
-            $since = DB::table('inventory_batch_hold_states as h')->join('inventory_batch_hold_actions as a', 'a.id', '=', 'h.active_action_id')
-                ->join('inventory_batches as b', 'b.id', '=', 'h.inventory_batch_id')
-                ->where('h.branch_id', $branch->id)->where('b.organisation_id', $actor->organisation_id)
-                ->whereIn('b.public_id', array_column($held, 'key'))->pluck('a.created_at', 'b.public_id');
-            foreach ($held as &$h) {
-                $at = $since[$h['key']] ?? null;
-                $h['since'] = $at === null ? '' : CarbonImmutable::parse((string) $at, 'UTC')->setTimezone($branch->timezone)->format('j M Y');
-            }
-            unset($h);
-        }
-
-        return ['rows' => $held, 'complete' => $complete];
-    }
-
-    /**
-     * Posted write-offs this branch month, counted per reason from the governed write-off page's own cases (read up to
-     * four pages of 25). No quantity value and no cost.
-     *
-     * @return array{month: string, byReason: array<string, int>, total: int, complete: bool}|null
-     */
-    public function writtenOffThisMonth(User $actor): ?array
-    {
-        $branch = $this->branches->activeBranch($actor);
-        if ($branch === null || ! $actor->can('inventory.view.branch')) {
-            return null;
-        }
-        $start = CarbonImmutable::now($branch->timezone)->startOfMonth()->utc();
-        $by = [];
-        $complete = true;
-        for ($page = 1; $page <= self::PAGES; $page++) {
-            $result = $this->governed->page($actor, 'writeoff', ['state' => 'posted', 'page' => $page]);
-            foreach ((array) $result['cases']['rows'] as $c) {
-                if (($c['kind'] ?? '') !== 'writeoff') {
-                    continue;
-                }
-                $approved = collect((array) $c['history'])->firstWhere('action', 'approved');
-                $at = is_object($approved) ? ($approved->created_at ?? null) : ($approved['created_at'] ?? null);
-                if ($at !== null && CarbonImmutable::parse((string) $at)->greaterThanOrEqualTo($start)) {
-                    $by[(string) $c['reason']] = ($by[(string) $c['reason']] ?? 0) + 1;
-                }
-            }
-            if ($page >= (int) $result['cases']['lastPage']) {
-                break;
-            }
-            if ($page === self::PAGES) {
-                $complete = false;
-            }
-        }
-
-        return ['month' => CarbonImmutable::now($branch->timezone)->format('F Y'), 'byReason' => $by, 'total' => array_sum($by), 'complete' => $complete];
     }
 }
