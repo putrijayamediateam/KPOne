@@ -4,8 +4,10 @@ KPOne is Klinik Putrijaya's internal digital operating platform (PHP 8.4, Larave
 The repository rules below were written for Codex and apply unchanged to Claude.
 
 @AGENTS.md
-@PROJECT.md
 @docs/BASELINE.md
+
+`PROJECT.md` (vision, roadmap and the merge list up to PR #208) is not loaded at session start, to save context;
+open it when a task needs it.
 
 ## Precedence
 
