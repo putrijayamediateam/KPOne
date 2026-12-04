@@ -1,16 +1,18 @@
 # KPOne project
 
-Latest merged delivery (3 Dec 2026): PR #1651 — STK-46 hand-typed cost, merged as `40ee575e0`, after STK-51 (#1646),
-the central store and request day (#1648), RFQs (#1649, #1652) and supplier bill due dates with Paid in Bukku (#1650).
+Latest merged delivery (3 Dec 2026): PR #1655 — Central store access for the Director and Administrator, merged as
+`215f56658`, after STK-51 (#1646), the central store and request day (#1648), RFQs (#1649, #1652), supplier bill due
+dates with Paid in Bukku (#1650, #1654) and hand-typed cost (#1651).
 Start with [docs/HANDOVER-2026-12-03.md](docs/HANDOVER-2026-12-03.md). The 1:1 demo port itself ended with
 PR #1622 (Insights Overview, `49f609c61`, 1 Dec). This list is short on purpose. Every merge from PR #209 onwards, and the owner decisions behind
 them, are in [docs/BASELINE.md](docs/BASELINE.md) and [docs/BASELINE-HISTORY.md](docs/BASELINE-HISTORY.md).
 
 Main merges since the 3 Nov list below, newest first:
 
-- PRs #1646 to #1652 (3 Dec) — inventory: STK-51 Finance-only supplier bill decisions, the central store page and
+- PRs #1646 to #1655 (3 Dec) — inventory: STK-51 Finance-only supplier bill decisions, the central store page and
   Thursday request day (STK-47/60), requests for quotation (STK-48), supplier payment terms, due dates and Paid in
-  Bukku (STK-49), and hand-typed cost with a second-person check (STK-46). All with migrations. See
+  Bukku (STK-49), hand-typed cost with a second-person check (STK-46), the Bukku reference for Finance only and Central
+  store access for the Director and Administrator. Migrations in #1646 to #1651. See
   docs/HANDOVER-2026-12-03.md.
 - PRs #1634 to #1641 (2 Dec) — the doctor's Consultation queue and Consultation page in the demo look, CLOCK-5 (four
   clock-dependent tests), owner wording, QA polish, DARK-2 (dark variants for the demo's fixed light colours) and the
