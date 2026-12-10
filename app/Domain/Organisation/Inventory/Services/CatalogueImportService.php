@@ -302,10 +302,12 @@ class CatalogueImportService
     }
 
     /**
+     * Also used by IMP-2 (SupplierServiceImportService), so both imports read files the same way.
+     *
      * @param  list<string>  $columns
      * @return array{0:array<int,array<string,string>>,1:list<string>}
      */
-    private function readCsv(string $path, array $columns, string $label): array
+    public function readCsv(string $path, array $columns, string $label): array
     {
         if (! is_file($path) || ! is_readable($path)) {
             return [[], ["The {$label} file was not found or can't be read."]];
@@ -370,7 +372,7 @@ class CatalogueImportService
      *
      * @param  list<string>  $errors
      */
-    private function sen(string $value, string $where, array &$errors): ?int
+    public function sen(string $value, string $where, array &$errors): ?int
     {
         if ($value === '') {
             return null;
@@ -449,7 +451,7 @@ class CatalogueImportService
      * @param  list<string>  $errors
      * @return list<string>
      */
-    private function limit(array $errors): array
+    public function limit(array $errors): array
     {
         return count($errors) > self::ERROR_LIMIT ? [...array_slice($errors, 0, self::ERROR_LIMIT), (count($errors) - self::ERROR_LIMIT).' more problems not shown.'] : $errors;
     }
