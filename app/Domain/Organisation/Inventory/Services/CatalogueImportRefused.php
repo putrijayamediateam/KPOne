@@ -8,8 +8,8 @@ use RuntimeException;
 final class CatalogueImportRefused extends RuntimeException
 {
     /** @param list<string> $problems */
-    public function __construct(public readonly array $problems)
+    public function __construct(public readonly array $problems, string $message = 'The catalogue import was refused. Nothing was written.')
     {
-        parent::__construct('The catalogue import was refused. Nothing was written.');
+        parent::__construct($message);
     }
 }
