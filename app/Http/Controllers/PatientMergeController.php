@@ -6,6 +6,7 @@ use App\Domain\Patient\Models\Patient;
 use App\Domain\Patient\Models\PatientMergeRequest;
 use App\Domain\Patient\Services\PatientMergeDirectoryService;
 use App\Domain\Patient\Services\PatientMergeService;
+use App\Http\Controllers\Concerns\PatientDirectoryProps;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ use Inertia\Response;
 /** REG-3: two-person patient merge screens and actions. Business rules live in PatientMergeService. */
 class PatientMergeController extends Controller
 {
+    use PatientDirectoryProps;
+
     public function compare(Request $request, Patient $patient, PatientMergeDirectoryService $directory): JsonResponse
     {
         $validated = $request->validate(['other_patient_number' => ['required', 'string', 'max:20']]);
@@ -40,7 +43,11 @@ class PatientMergeController extends Controller
 
     public function index(Request $request, PatientMergeDirectoryService $directory): Response
     {
-        return Inertia::render('Patient/MergeRequests', ['requests' => $directory->inbox($request->user())]);
+        return Inertia::render('Patient/MergeRequests', [
+            'requests' => $directory->inbox($request->user()),
+            // Page review (owner, 4 Dec 2026): a popup over the blurred Patient directory.
+            'directory' => Inertia::defer(fn () => $this->patientDirectoryProps($request)),
+        ]);
     }
 
     public function approve(Request $request, PatientMergeRequest $mergeRequest, PatientMergeService $merges): RedirectResponse

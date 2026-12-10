@@ -41,13 +41,17 @@ test('approved Patient controls use OperationalSelect without changing submitted
         assert.match(patientFields, new RegExp(`value: '${value}'`));
     }
 
+    // Page review (owner, 4 Dec 2026): the identifier type is always chips (a radiogroup), as on Register visit.
     assert.match(
         patientCreate,
-        /<OperationalSelect[\s\S]*:model-value="identifier\.identifier_type"/,
+        /:aria-checked="\s*identifier\.identifier_type\s*===\s*option\.value\s*"/,
     );
     assert.match(patientCreate, /value: 'nric', label: 'Malaysian IC'/);
     assert.match(patientCreate, /value: 'passport', label: 'Passport'/);
-    assert.match(patientCreate, /updateIdentifierType\(identifier, \$event\)/);
+    assert.match(
+        patientCreate,
+        /updateIdentifierType\(\s*identifier,\s*option\.value,?\s*\)/,
+    );
     assert.doesNotMatch(patientCreate, /<select\b/);
 });
 
@@ -57,7 +61,7 @@ test('Patient custom selects retain explicit and unique accessible labels', () =
     assert.match(patientFields, /id="patient-gender"/);
     assert.match(patientFields, /id="patient-gender-label"/);
     assert.match(patientCreate, /'patient-identifier-type-' \+ index/);
-    assert.match(patientCreate, /'patient-identifier-type-label-' \+ index/);
+    assert.match(patientCreate, /'patient-identifier-type-label-' \+\s*index/);
 });
 
 test('Staff directory filters use the shared custom select with unchanged criteria', () => {
@@ -85,13 +89,17 @@ test('Staff directory filters use the shared custom select with unchanged criter
 });
 
 test('Register Visit uses theme-aware Clean Look selection and readable semantic text', () => {
-    assert.match(registerVisit, /bg-success-wash/);
-    assert.match(registerVisit, /border-success\/25/);
+    // Page review (owner, 4 Dec 2026): the chosen patient sits on a pale blue card with an initials circle, not a green wash.
+    assert.match(
+        registerVisit,
+        /rounded-\[14px\] bg-primary\/6 px-3\.5 py-3 dark:bg-primary\/12/,
+    );
     assert.match(registerVisit, /text-foreground/);
     assert.match(registerVisit, /text-muted-foreground/);
     assert.match(registerVisit, /selectedPatient\.fullName/);
     assert.match(registerVisit, /selectedPatient\.patientNumber/);
-    assert.match(registerVisit, /selectedPatient\.dateOfBirth/);
-    assert.match(registerVisit, /selectedPatient\.identifier\?\.maskedValue/);
+    assert.match(registerVisit, /patientLine\(selectedPatient\)/);
+    assert.match(registerVisit, /patient\.dateOfBirth/);
+    assert.match(registerVisit, /patient\.identifier\?\.maskedValue/);
     assert.doesNotMatch(registerVisit, /dark:bg-emerald-(?:50|100|200)/);
 });

@@ -55,7 +55,7 @@ test('Daniel: one filled button per view, neutral waiting chip, the window said 
     assert.match(view, /Between \{\{ using\.item\?\.startLabel \}\} and/);
     assert.match(composable, /Keep the shift between/);
     assert.match(view, /Note from the locum:/);
-    assert.match(view, /max-sm:sticky max-sm:bottom-0/);
+    assert.match(view, /sticky bottom-0 z-10/);
     assert.match(
         page,
         /Free times offered by locums\. Use one to add a draft shift, or decline it\./,

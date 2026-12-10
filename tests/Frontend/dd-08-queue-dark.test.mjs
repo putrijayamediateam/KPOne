@@ -39,8 +39,6 @@ test('the "My room today" notice uses the warning tokens when no room is chosen'
         /roomChoice\.currentRoomId === null\s*\?\s*'([^']*)'/,
     );
     assert.ok(block, 'room choice notice found');
-    assert.equal(
-        block[1],
-        'border-warning/25 bg-warning/10 text-warning-strong',
-    );
+    // Page review 17 (owner, 7 Dec 2026, layout C): the room is a borderless chip; the warning tokens stay.
+    assert.equal(block[1], 'bg-warning/10 text-warning-strong');
 });

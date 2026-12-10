@@ -34,6 +34,7 @@ final class PatientChangeHistoryService
         'patient.demographics.updated' => 'Personal details changed',
         'patient.contact.updated' => 'Contact details changed',
         'patient.address.updated' => 'Address changed',
+        'patient.emergency_contact.updated' => 'Emergency contact changed',
         'patient.identifier.added' => 'Identifier added',
         'patient.identifier.retired' => 'Identifier retired',
         'patient.guardian.saved' => 'Guardian contact saved',
@@ -55,6 +56,9 @@ final class PatientChangeHistoryService
         'city' => 'City',
         'state' => 'State',
         'country_code' => 'Country',
+        'emergency_contact_name' => 'Emergency contact name',
+        'emergency_contact_relationship' => 'Emergency contact relation',
+        'emergency_contact_phone' => 'Emergency contact phone',
     ];
 
     private const IDENTIFIER_TYPES = ['nric' => 'NRIC', 'passport' => 'Passport'];

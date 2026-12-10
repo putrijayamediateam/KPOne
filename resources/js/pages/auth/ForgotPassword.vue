@@ -12,7 +12,7 @@ import { email } from '@/routes/password';
 defineOptions({
     layout: {
         title: 'Forgot password',
-        description: 'Enter your email to receive a password reset link',
+        description: "Enter your work email and we'll send you a reset link.",
     },
 });
 
@@ -26,7 +26,8 @@ defineProps<{
 
     <div
         v-if="status"
-        class="mb-4 text-center text-sm font-medium text-success"
+        role="status"
+        class="rounded-xl bg-success-wash px-3 py-2.5 text-sm font-medium text-success"
     >
         {{ status }}
     </div>
@@ -41,7 +42,7 @@ defineProps<{
                     name="email"
                     autocomplete="off"
                     autofocus
-                    placeholder="email@example.com"
+                    placeholder="Your work email"
                 />
                 <InputError :message="errors.email" />
             </div>
@@ -53,14 +54,18 @@ defineProps<{
                     data-test="email-password-reset-link-button"
                 >
                     <Spinner v-if="processing" />
-                    Email password reset link
+                    Send reset link
                 </Button>
             </div>
         </Form>
 
-        <div class="space-x-1 text-center text-sm text-muted-foreground">
-            <span>Or, return to</span>
-            <TextLink :href="login()" class="text-primary">log in</TextLink>
+        <div class="text-center text-sm">
+            <!-- 44 px tap area on phones; the negative margin keeps the spacing. -->
+            <TextLink
+                :href="login()"
+                class="-my-3 inline-flex min-h-11 items-center sm:my-0 sm:min-h-0"
+                >‹ Back to sign in</TextLink
+            >
         </div>
     </div>
 </template>

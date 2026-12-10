@@ -37,6 +37,10 @@ const chip = computed(() =>
         ? '1 compliance warning'
         : `${count.value} compliance warnings`,
 );
+const groupCount = (kind: string) =>
+    props.compliance.warnings
+        .filter((w) => w.kind === kind)
+        .reduce((n, w) => n + (w.count ?? 1), 0);
 const groups: { kind: string; title: string }[] = [
     { kind: 'coverage', title: 'Doctor cover' },
     { kind: 'days_in_row', title: 'Days in a row' },
@@ -74,23 +78,59 @@ const groups: { kind: string; title: string }[] = [
 
     <Sheet v-model:open="open">
         <SheetContent
-            class="w-full overflow-y-auto sm:max-w-lg"
+            class="w-full gap-0 overflow-y-auto sm:max-w-lg"
             data-test="compliance-sheet"
         >
-            <SheetHeader>
+            <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                 <SheetTitle>Compliance · {{ branch }}</SheetTitle>
-                <SheetDescription
+                <SheetDescription class="sr-only"
                     >Warnings only. They don't stop you saving or sending the
                     roster. Other branches and other weeks count only once
                     approved.</SheetDescription
                 >
             </SheetHeader>
-            <div class="flex flex-col gap-5 px-4 pb-6 text-sm">
-                <p v-if="!compliance.setUp" class="text-muted-foreground">
+            <div class="flex flex-1 flex-col gap-3 px-4 pb-4 text-sm">
+                <!-- Owner picked A (9 Dec 2026): a blue band, each group in a soft box with its count. -->
+                <div
+                    class="rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                    data-test="compliance-band"
+                >
+                    <p class="text-[12.5px] text-white/85">
+                        Compliance · {{ branch }}
+                    </p>
+                    <p class="text-xl font-extrabold">
+                        {{
+                            !compliance.setUp
+                                ? 'Rules not set up yet'
+                                : count > 0
+                                  ? chip
+                                  : 'No compliance warnings'
+                        }}
+                    </p>
+                    <p class="mt-1.5 flex flex-wrap gap-1.5">
+                        <span
+                            v-for="c in [
+                                'Warnings only',
+                                'They don\'t stop you saving or sending',
+                                'Other branches count once approved',
+                            ]"
+                            :key="c"
+                            class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                            >{{ c }}</span
+                        >
+                    </p>
+                </div>
+                <p
+                    v-if="!compliance.setUp"
+                    class="rounded-[18px] bg-muted/50 px-4 py-3 text-muted-foreground"
+                >
                     Director or HR Manager set the opening hours, doctor cover
                     and work-hour limits under Minimum staffing.
                 </p>
-                <p v-else-if="count === 0" class="text-muted-foreground">
+                <p
+                    v-else-if="count === 0"
+                    class="rounded-[18px] bg-muted/50 px-4 py-3 text-muted-foreground"
+                >
                     Nothing in this week goes against the rules set.
                 </p>
                 <template v-for="g in groups" :key="g.kind">
@@ -99,26 +139,33 @@ const groups: { kind: string; title: string }[] = [
                             compliance.warnings.some((w) => w.kind === g.kind)
                         "
                         :aria-label="g.title"
+                        class="flex flex-col gap-1 rounded-[18px] bg-muted/50 px-4 py-3"
                     >
-                        <h3 class="mb-1 font-semibold">{{ g.title }}</h3>
-                        <ul
-                            class="flex flex-col gap-1"
-                            data-test="compliance-list"
-                        >
+                        <h3 class="flex items-center gap-2 font-semibold">
+                            {{ g.title }}
+                            <span
+                                class="rounded-full bg-primary px-2 text-[11px] font-semibold text-primary-foreground tabular-nums"
+                                >{{ groupCount(g.kind) }}</span
+                            >
+                        </h3>
+                        <ul class="flex flex-col" data-test="compliance-list">
                             <li
                                 v-for="w in compliance.warnings.filter(
                                     (x) => x.kind === g.kind,
                                 )"
                                 :key="w.message"
-                                class="break-words"
+                                class="border-b border-border/60 py-1.5 break-words last:border-0"
                             >
                                 {{ w.message }}
                             </li>
                         </ul>
                     </section>
                 </template>
-
-                <section aria-labelledby="rotation-title" data-test="rotation">
+                <section
+                    aria-labelledby="rotation-title"
+                    data-test="rotation"
+                    class="flex flex-col gap-1 rounded-[18px] bg-muted/50 px-4 py-3"
+                >
                     <h3 id="rotation-title" class="font-semibold">
                         Fair rotation · {{ compliance.rotation.month }}
                     </h3>
@@ -128,73 +175,77 @@ const groups: { kind: string; title: string }[] = [
                     </p>
                     <p
                         v-if="!compliance.rotation.rows.length"
-                        class="mt-2 text-muted-foreground"
+                        class="mt-1 text-muted-foreground"
                     >
                         No resident doctor shifts this month yet.
                     </p>
-                    <div v-else class="mt-2 overflow-x-auto">
-                        <table class="w-full text-left">
-                            <caption class="sr-only">
-                                Fair rotation counts
-                            </caption>
-                            <thead>
-                                <tr class="border-b">
-                                    <th
-                                        scope="col"
-                                        class="py-1.5 pr-3 font-medium"
-                                    >
-                                        Doctor
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="py-1.5 pr-3 text-right font-medium"
-                                    >
-                                        Weekends
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="py-1.5 pr-3 text-right font-medium"
-                                    >
-                                        Public holidays
-                                    </th>
-                                    <th
-                                        scope="col"
-                                        class="py-1.5 text-right font-medium"
-                                    >
-                                        Nights
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <tr
-                                    v-for="r in compliance.rotation.rows"
-                                    :key="r.name"
-                                    class="border-b last:border-0"
+                    <table v-else class="mt-1 w-full table-fixed text-left">
+                        <caption class="sr-only">
+                            Fair rotation counts
+                        </caption>
+                        <thead>
+                            <tr class="text-xs text-muted-foreground">
+                                <th scope="col" class="py-1.5 pr-2 font-normal">
+                                    Doctor
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="w-[4.5rem] py-1.5 pr-2 text-right font-normal"
                                 >
-                                    <th
-                                        scope="row"
-                                        class="py-1.5 pr-3 font-normal"
-                                    >
-                                        {{ r.name }}
-                                    </th>
-                                    <td
-                                        class="py-1.5 pr-3 text-right tabular-nums"
-                                    >
-                                        {{ r.weekends }}
-                                    </td>
-                                    <td
-                                        class="py-1.5 pr-3 text-right tabular-nums"
-                                    >
-                                        {{ r.holidays }}
-                                    </td>
-                                    <td class="py-1.5 text-right tabular-nums">
-                                        {{ r.nights }}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                    Weekends
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="w-[4.5rem] py-1.5 pr-2 text-right font-normal"
+                                >
+                                    Public holidays
+                                </th>
+                                <th
+                                    scope="col"
+                                    class="w-12 py-1.5 text-right font-normal"
+                                >
+                                    Nights
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr
+                                v-for="r in compliance.rotation.rows"
+                                :key="r.name"
+                                class="border-t border-border/60"
+                            >
+                                <th
+                                    scope="row"
+                                    class="truncate py-1.5 pr-2 font-normal"
+                                    :title="r.name"
+                                >
+                                    {{ r.name }}
+                                </th>
+                                <td class="py-1.5 pr-2 text-right tabular-nums">
+                                    {{ r.weekends }}
+                                </td>
+                                <td class="py-1.5 pr-2 text-right tabular-nums">
+                                    {{ r.holidays }}
+                                </td>
+                                <td class="py-1.5 text-right tabular-nums">
+                                    {{ r.nights }}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
                 </section>
+            </div>
+            <div
+                class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                data-test="compliance-foot"
+            >
+                <Button
+                    type="button"
+                    variant="secondary"
+                    class="min-h-11 flex-1"
+                    @click="open = false"
+                    >Close</Button
+                >
             </div>
         </SheetContent>
     </Sheet>

@@ -3,6 +3,7 @@
 // HR-4b). Sensitive values arrive masked; only Show (audited) releases one. HR-PLAN 11.2, 11.3 and 11.6.
 import { Head, Link } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import WorkPermitWarnings from '@/components/hr/credentials/WorkPermitWarnings.vue';
 import ChecklistTab from '@/components/hr/records/ChecklistTab.vue';
 import DocumentList from '@/components/hr/records/DocumentList.vue';
@@ -23,9 +24,9 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTabs } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 
 import { useStaffFilePage } from '@/composables/hr/useStaffFilePage';
@@ -113,6 +114,114 @@ const {
     sendBankDecision,
     bankDialog,
 } = useStaffFilePage(props);
+
+// Layout B (owner, 9 Dec 2026): the rail's one-line summary, and each attention reason jumps to its section.
+const summaryLine = computed(() => {
+    const p =
+        props.file.periods.find((x) => !x.endsOn) ?? props.file.periods[0];
+
+    if (!p) {
+        return null;
+    }
+
+    if (p.endsOn) {
+        return `${p.typeLabel}, ended ${dateLabel(p.endsOn)}`;
+    }
+
+    if (w.value.probationEndsOn) {
+        return `${p.typeLabel} since ${dateLabel(p.startsOn)}, probation ends ${dateLabel(w.value.probationEndsOn)}`;
+    }
+
+    return `${p.typeLabel} since ${dateLabel(p.startsOn)}`;
+});
+const attentionTab = (reason: string) =>
+    reason.startsWith('Bank')
+        ? 'bank'
+        : reason.startsWith('Correction')
+          ? personalCorrections.value.length
+              ? 'personal'
+              : 'bank'
+          : 'employment';
+const fileHelpAbout =
+    "One person's staff file: employment, personal details, bank, documents and the onboarding checklist.";
+const fileHelpTips = [
+    'A bank change waits until a second person confirms it.',
+    'Opening a document is recorded.',
+    'Nothing here changes the KPOne account.',
+];
+
+// Side panels, option A (owner, 9 Dec 2026): the Open shifts style, a blue band repeating what is typed, soft groups
+// and Cancel with the main button fixed at the bottom.
+const SF_BAND =
+    'rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
+const SF_CHIP = 'rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]';
+const SF_GROUP = 'flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3';
+const SF_FOOT =
+    'sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3';
+const sfPill = (on: boolean) =>
+    on
+        ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+        : 'text-muted-foreground';
+const labelOf = (
+    options: { value: string | number; label: string }[],
+    value: string,
+) => options.find((o) => String(o.value) === value)?.label ?? '';
+// Only the last four digits of an account show in the band.
+const lastFour = (v: string) => {
+    const clean = v.replace(/\s+/g, '');
+
+    return clean.length > 4 ? `••••${clean.slice(-4)}` : clean;
+};
+const periodTitle = computed(() => {
+    const type = labelOf(props.file.options.types, period.type);
+
+    if (!type) {
+        return 'Choose the type';
+    }
+
+    return period.startsOn
+        ? `${type} · from ${dateLabel(period.startsOn)}`
+        : type;
+});
+const periodChips = computed(() =>
+    [
+        period.probationEndsOn
+            ? `Probation ends ${dateLabel(period.probationEndsOn)}`
+            : '',
+        period.endsOn ? `Ends ${dateLabel(period.endsOn)}` : '',
+        'Ending it changes nothing on the KPOne account',
+    ].filter(Boolean),
+);
+const positionChips = computed(() =>
+    [
+        props.file.options.departments.find(
+            (d) => String(d.id) === position.departmentId,
+        )?.name ?? '',
+        position.reportsTo
+            ? `Reports to ${props.file.workers.find((x) => String(x.id) === String(position.reportsTo))?.name ?? ''}`
+            : '',
+        'Directory title not changed',
+    ].filter(Boolean),
+);
+const bankTitle = computed(
+    () =>
+        [bankForm.bankName.trim(), lastFour(bankForm.account)]
+            .filter(Boolean)
+            .join(' · ') || 'New bank details',
+);
+const personalIdentityKinds = [
+    { value: '', label: 'Keep what is recorded' },
+    { value: 'ic', label: 'IC (MyKad)' },
+    { value: 'passport', label: 'Passport' },
+];
+const personalAddress = [
+    { key: 'line1', label: 'Address line 1', span: 'col-span-6' },
+    { key: 'line2', label: 'Address line 2 (optional)', span: 'col-span-6' },
+    { key: 'postcode', label: 'Postcode', span: 'col-span-2' },
+    { key: 'city', label: 'City', span: 'col-span-4' },
+    { key: 'state', label: 'State', span: 'col-span-3' },
+    { key: 'country', label: 'Country', span: 'col-span-3' },
+] as const;
 </script>
 
 <template>
@@ -127,12 +236,11 @@ const {
             <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
             <div class="text-[13px] font-semibold">{{ w.name }}</div>
         </header>
-        <div
-            class="grid w-full items-start gap-4 px-5 pt-4 pb-5 xl:grid-cols-[330px_minmax(0,1fr)]"
-        >
+        <!-- Layout B (owner, 9 Dec 2026): the staff list, the file and a side rail from 1280 px; file and rail from 1024 px; one column on a phone. -->
+        <div class="file-layout w-full gap-4 px-5 pt-4 pb-5">
             <!-- The people with a staff file, as in the demo: beside the file from 1280 px, after it below that. Same people as the Staff files tab. -->
             <aside
-                class="flex h-fit flex-col gap-2 rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04] max-xl:order-last"
+                class="file-list-area flex h-fit flex-col gap-2 rounded-[26px] bg-card p-3 shadow-card ring-1 ring-foreground/[0.04]"
                 aria-labelledby="file-list-heading"
                 data-test="file-list"
             >
@@ -152,19 +260,20 @@ const {
                     class="rounded-full"
                 />
                 <div
-                    class="flex flex-wrap gap-1 pb-1"
+                    class="relative mb-1 inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-muted p-1"
                     role="group"
                     aria-label="Show"
                 >
+                    <SlidingPill />
                     <button
                         v-for="opt in listStatuses"
                         :key="opt.value"
                         type="button"
-                        class="min-h-8 rounded-full px-3 text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                         :class="
                             listStatus === opt.value
-                                ? 'bg-primary/10 font-medium text-foreground'
-                                : 'text-muted-foreground'
+                                ? 'font-semibold text-foreground'
+                                : ''
                         "
                         :aria-pressed="listStatus === opt.value"
                         @click="listStatus = opt.value"
@@ -219,65 +328,41 @@ const {
                     everyone.
                 </p>
             </aside>
-            <div class="flex min-w-0 flex-col gap-4">
+            <div class="file-head-area flex min-w-0 flex-col gap-3">
                 <div class="flex flex-col gap-2">
                     <Link
                         href="/hr/records?tab=files"
                         class="min-h-11 content-center self-start text-sm text-muted-foreground underline-offset-4 hover:underline lg:min-h-0"
                         >← Staff files</Link
                     >
-                    <section
-                        class="rounded-[26px] bg-card shadow-card ring-1 ring-foreground/[0.04]"
-                        aria-label="Staff file"
-                        data-test="file-card"
+                    <h1 class="text-2xl font-semibold text-balance">
+                        {{ w.name }}
+                    </h1>
+                    <nav
+                        class="relative inline-flex max-w-full items-center gap-0.5 self-start overflow-x-auto rounded-full bg-muted p-1 lg:flex-wrap"
+                        aria-label="Staff file sections"
+                        data-test="file-sections"
                     >
-                        <div
-                            class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 md:px-5 md:pt-5"
+                        <SlidingPill remember="hr-staff-file-tabs" />
+                        <button
+                            v-for="t in tabs"
+                            :key="t.value"
+                            type="button"
+                            class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                            :class="
+                                file.tab === t.value
+                                    ? 'font-semibold text-foreground'
+                                    : ''
+                            "
+                            :aria-current="
+                                file.tab === t.value ? 'page' : undefined
+                            "
+                            :data-test="`file-section-${t.value}`"
+                            @click="selectTab(t.value)"
                         >
-                            <span
-                                class="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold"
-                                aria-hidden="true"
-                                >{{ initials }}</span
-                            >
-                            <div class="min-w-0 flex-1">
-                                <h1 class="text-xl font-semibold text-balance">
-                                    {{ w.name }}
-                                </h1>
-                                <span class="text-sm text-muted-foreground">{{
-                                    w.role
-                                }}</span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-2">
-                                <StatusBadge
-                                    :status="w.status"
-                                    :label="w.statusLabel"
-                                    :tone="statusTone(w.status)"
-                                />
-                                <StatusBadge
-                                    v-if="w.kind === 'locum'"
-                                    status="locum"
-                                    :label="
-                                        file.signIn?.state === 'linked'
-                                            ? file.signIn.role ===
-                                              'locum_doctor'
-                                                ? 'Locum doctor with a KPOne sign-in'
-                                                : 'Locum with a KPOne sign-in'
-                                            : 'Locum, no KPOne sign-in'
-                                    "
-                                    tone="neutral"
-                                />
-                            </div>
-                        </div>
-                        <div class="px-4 pt-3 pb-3 md:px-5">
-                            <OperationalTabs
-                                :model-value="file.tab"
-                                :tabs="tabs"
-                                label="Staff file sections"
-                                class="min-w-0 max-lg:[&>button]:h-11 [&>button[aria-selected=true]]:text-foreground"
-                                @update:model-value="selectTab"
-                            />
-                        </div>
-                    </section>
+                            {{ t.label }}
+                        </button>
+                    </nav>
                     <SyntheticNote />
                     <WorkPermitWarnings
                         :items="file.workPermits.map((line) => ({ line }))"
@@ -299,26 +384,90 @@ const {
                         HR details for your contact details and corrections.
                     </p>
                 </div>
+            </div>
 
-                <div
+            <aside
+                class="file-rail-area flex min-w-0 flex-col gap-4"
+                aria-label="About this person"
+                data-test="file-rail"
+            >
+                <section
+                    class="rounded-[26px] bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                    aria-label="Staff file summary"
+                    data-test="file-summary"
+                >
+                    <div class="flex items-center gap-3">
+                        <span
+                            class="flex size-12 shrink-0 items-center justify-center rounded-full bg-background/70 text-sm font-semibold"
+                            aria-hidden="true"
+                            >{{ initials }}</span
+                        >
+                        <div class="min-w-0">
+                            <p class="font-semibold">{{ w.role }}</p>
+                            <div
+                                class="mt-1 flex flex-wrap items-center gap-1.5"
+                            >
+                                <StatusBadge
+                                    :status="w.status"
+                                    :label="w.statusLabel"
+                                    :tone="statusTone(w.status)"
+                                />
+                                <StatusBadge
+                                    v-if="w.kind === 'locum'"
+                                    status="locum"
+                                    :label="
+                                        file.signIn?.state === 'linked'
+                                            ? file.signIn.role ===
+                                              'locum_doctor'
+                                                ? 'Locum doctor with a KPOne sign-in'
+                                                : 'Locum with a KPOne sign-in'
+                                            : 'Locum, no KPOne sign-in'
+                                    "
+                                    tone="neutral"
+                                />
+                            </div>
+                        </div>
+                    </div>
+                    <p
+                        v-if="summaryLine"
+                        class="mt-3 text-sm text-muted-foreground"
+                        data-test="file-summary-line"
+                    >
+                        {{ summaryLine }}
+                    </p>
+                </section>
+
+                <section
                     v-if="file.attention.length"
-                    class="rounded-xl border border-warning/30 bg-warning/5 p-3 text-sm"
+                    class="rounded-[26px] bg-warning/10 p-4 text-sm dark:bg-warning/15"
+                    aria-labelledby="attention-title"
                     data-test="attention"
                 >
-                    <p class="font-medium">
+                    <h2 id="attention-title" class="font-semibold">
                         {{
                             file.attention.length === 1
                                 ? 'Needs attention'
                                 : `${file.attention.length} things need attention`
                         }}
-                    </p>
-                    <ul class="mt-1 list-disc pl-5">
+                    </h2>
+                    <ul class="mt-2 flex flex-col items-start gap-1.5">
                         <li v-for="reason in file.attention" :key="reason">
-                            {{ reason }}
+                            <button
+                                type="button"
+                                class="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full bg-background/70 px-3 text-[13px] font-medium hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                                data-test="attention-jump"
+                                @click="selectTab(attentionTab(reason))"
+                            >
+                                {{ reason }} <span aria-hidden="true">→</span>
+                            </button>
                         </li>
                     </ul>
-                </div>
+                </section>
 
+                <HelpfulInfo :about="fileHelpAbout" :tips="fileHelpTips" />
+            </aside>
+
+            <div class="file-body-area flex min-w-0 flex-col gap-4">
                 <ErrorState
                     v-if="
                         (errors.records || errors.bank || errors.correction) &&
@@ -1135,74 +1284,149 @@ const {
                 <!-- Upload sheet -->
                 <Sheet v-model:open="upload.open">
                     <SheetContent
-                        class="w-full overflow-y-auto sm:max-w-md"
+                        class="w-full gap-0 overflow-y-auto sm:max-w-md"
                         data-test="document-sheet"
                     >
-                        <SheetHeader>
+                        <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                             <SheetTitle>Add a document</SheetTitle>
-                            <SheetDescription
+                            <SheetDescription class="sr-only"
                                 >PDF, JPG or PNG, up to 10 MB. The file is
                                 checked and stored encrypted; its name is not
                                 kept.</SheetDescription
                             >
                         </SheetHeader>
                         <form
-                            class="flex flex-col gap-4 px-4 pb-6"
+                            id="document-form"
+                            class="flex flex-1 flex-col gap-3 px-4 pb-4"
                             @submit.prevent="sendUpload"
                         >
-                            <div class="grid gap-1.5">
-                                <Label for="document-category"
-                                    ><span id="document-category-label"
-                                        >Type *</span
-                                    ></Label
-                                >
-                                <OperationalSelect
-                                    id="document-category"
-                                    labelledby="document-category-label"
-                                    v-model="upload.category"
-                                    trigger-class="max-lg:h-11"
-                                    label="Type"
-                                    placeholder="Choose the type"
-                                    :options="file.options.documentCategories"
-                                    :invalid="!!errors.category"
-                                />
-                                <InputError :message="errors.category" />
+                            <div :class="SF_BAND" data-test="document-band">
+                                <p class="text-[12.5px] text-white/85">
+                                    Add a document
+                                </p>
+                                <p class="truncate text-xl font-extrabold">
+                                    {{
+                                        labelOf(
+                                            file.options.documentCategories,
+                                            upload.category,
+                                        ) || 'Choose the type'
+                                    }}
+                                </p>
+                                <p class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <span :class="SF_CHIP"
+                                        >PDF, JPG or PNG, up to 10 MB</span
+                                    >
+                                    <span :class="SF_CHIP"
+                                        >Stored encrypted</span
+                                    >
+                                    <span :class="SF_CHIP"
+                                        >File name not kept</span
+                                    >
+                                </p>
                             </div>
-                            <div class="grid gap-1.5">
-                                <Label for="document-issued"
-                                    >Issue date (optional)</Label
-                                >
-                                <DateField
-                                    id="document-issued"
-                                    v-model="upload.issuedOn"
-                                />
-                                <InputError :message="errors.issued_on" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="document-expires"
-                                    >Expiry date (optional)</Label
-                                >
-                                <DateField
-                                    id="document-expires"
-                                    v-model="upload.expiresOn"
-                                />
-                                <InputError :message="errors.expires_on" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="document-file">File *</Label>
-                                <input
-                                    id="document-file"
-                                    type="file"
-                                    accept="application/pdf,image/jpeg,image/png"
-                                    class="min-h-11 text-sm file:mr-3 file:rounded-md file:border file:bg-card file:px-3 file:py-2"
-                                    :aria-invalid="!!errors.file"
-                                    @change="onFile"
-                                />
-                                <InputError :message="errors.file" />
-                            </div>
+                            <section :class="SF_GROUP">
+                                <div class="grid gap-1.5">
+                                    <!-- prettier-ignore -->
+                                    <Label for="document-category"><span id="document-category-label">Type *</span></Label>
+                                    <div
+                                        id="document-category"
+                                        role="group"
+                                        aria-labelledby="document-category-label"
+                                        class="relative grid grid-cols-2 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:grid-cols-3"
+                                    >
+                                        <SlidingPill />
+                                        <Button
+                                            v-for="c in file.options
+                                                .documentCategories"
+                                            :key="c.value"
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
+                                            :class="
+                                                sfPill(
+                                                    upload.category ===
+                                                        String(c.value),
+                                                )
+                                            "
+                                            :aria-pressed="
+                                                upload.category ===
+                                                String(c.value)
+                                            "
+                                            @click="
+                                                upload.category = String(
+                                                    c.value,
+                                                )
+                                            "
+                                            >{{ c.label }}</Button
+                                        >
+                                    </div>
+                                    <InputError :message="errors.category" />
+                                </div>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="document-issued"
+                                            >Issue date (optional)</Label
+                                        >
+                                        <DateField
+                                            id="document-issued"
+                                            v-model="upload.issuedOn"
+                                        />
+                                        <InputError
+                                            :message="errors.issued_on"
+                                        />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="document-expires"
+                                            >Expiry date (optional)</Label
+                                        >
+                                        <DateField
+                                            id="document-expires"
+                                            v-model="upload.expiresOn"
+                                        />
+                                        <InputError
+                                            :message="errors.expires_on"
+                                        />
+                                    </div>
+                                </div>
+                            </section>
+                            <section :class="SF_GROUP">
+                                <div class="grid gap-1.5">
+                                    <Label for="document-file">File *</Label>
+                                    <input
+                                        id="document-file"
+                                        type="file"
+                                        accept="application/pdf,image/jpeg,image/png"
+                                        class="peer sr-only"
+                                        :aria-invalid="!!errors.file"
+                                        @change="onFile"
+                                    />
+                                    <label
+                                        for="document-file"
+                                        class="flex min-h-11 cursor-pointer items-center justify-center rounded-[16px] border border-dashed border-muted-foreground/40 px-3 py-3 text-center text-sm font-medium text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+                                        data-test="document-file-pick"
+                                        >{{
+                                            upload.file
+                                                ? upload.file.name
+                                                : '+ Choose a file'
+                                        }}</label
+                                    >
+                                    <InputError :message="errors.file" />
+                                </div>
+                            </section>
+                        </form>
+                        <div :class="SF_FOOT" data-test="document-foot">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                class="min-h-11 flex-1"
+                                @click="upload.open = false"
+                                >Cancel</Button
+                            >
                             <Button
                                 type="submit"
-                                class="max-lg:min-h-11"
+                                form="document-form"
+                                class="min-h-11 flex-[2]"
                                 :disabled="upload.processing || !upload.file"
                                 data-test="document-save"
                             >
@@ -1212,7 +1436,7 @@ const {
                                         : 'Add document'
                                 }}
                             </Button>
-                        </form>
+                        </div>
                     </SheetContent>
                 </Sheet>
 
@@ -1257,99 +1481,196 @@ const {
                 <!-- Period sheet -->
                 <Sheet v-model:open="period.open">
                     <SheetContent
-                        class="w-full overflow-y-auto sm:max-w-md"
+                        class="w-full gap-0 overflow-y-auto sm:max-w-md"
                         data-test="period-sheet"
                     >
-                        <SheetHeader>
+                        <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                             <SheetTitle>{{
                                 period.editing
                                     ? 'Change employment period'
                                     : 'Add employment period'
                             }}</SheetTitle>
-                            <SheetDescription
+                            <SheetDescription class="sr-only"
                                 >Ending a period changes nothing on the KPOne
                                 account.</SheetDescription
                             >
                         </SheetHeader>
                         <form
-                            class="flex flex-col gap-4 px-4 pb-6"
+                            id="period-form"
+                            class="flex flex-1 flex-col gap-3 px-4 pb-4"
                             @submit.prevent="savePeriod"
                         >
                             <ErrorState
                                 v-if="errors.records"
                                 :message="errors.records"
                             />
-                            <div class="grid gap-1.5">
-                                <Label for="period-type">Type</Label>
-                                <OperationalSelect
-                                    trigger-class="max-lg:h-11"
-                                    id="period-type"
-                                    v-model="period.type"
-                                    label="Type"
-                                    placeholder="Choose the type"
-                                    :options="file.options.types"
-                                    :invalid="!!errors.type"
-                                />
-                                <InputError :message="errors.type" />
+                            <div :class="SF_BAND" data-test="period-band">
+                                <p class="text-[12.5px] text-white/85">
+                                    Employment period
+                                </p>
+                                <p class="truncate text-xl font-extrabold">
+                                    {{ periodTitle }}
+                                </p>
+                                <p class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="chip in periodChips"
+                                        :key="chip"
+                                        :class="SF_CHIP"
+                                        >{{ chip }}</span
+                                    >
+                                </p>
                             </div>
-                            <div class="grid gap-1.5">
-                                <Label for="period-start">Start date</Label>
-                                <DateField
-                                    id="period-start"
-                                    v-model="period.startsOn"
-                                    :aria-invalid="!!errors.starts_on"
-                                />
-                                <InputError :message="errors.starts_on" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="period-probation"
-                                    >Probation ends (optional)</Label
+                            <section :class="SF_GROUP">
+                                <div class="grid gap-1.5">
+                                    <Label for="period-type"
+                                        ><span id="period-type-label"
+                                            >Type</span
+                                        ></Label
+                                    >
+                                    <div
+                                        id="period-type"
+                                        role="group"
+                                        aria-labelledby="period-type-label"
+                                        class="relative grid grid-cols-3 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:grid-cols-5 sm:rounded-full"
+                                    >
+                                        <SlidingPill />
+                                        <Button
+                                            v-for="t in file.options.types"
+                                            :key="t.value"
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            class="min-h-11 rounded-full px-1 sm:min-h-8"
+                                            :class="
+                                                sfPill(
+                                                    period.type ===
+                                                        String(t.value),
+                                                )
+                                            "
+                                            :aria-pressed="
+                                                period.type === String(t.value)
+                                            "
+                                            @click="
+                                                period.type = String(t.value)
+                                            "
+                                            >{{ t.label }}</Button
+                                        >
+                                    </div>
+                                    <InputError :message="errors.type" />
+                                </div>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="period-start"
+                                            >Start date</Label
+                                        >
+                                        <DateField
+                                            id="period-start"
+                                            v-model="period.startsOn"
+                                            :aria-invalid="!!errors.starts_on"
+                                        />
+                                        <InputError
+                                            :message="errors.starts_on"
+                                        />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="period-end"
+                                            >End date (optional)</Label
+                                        >
+                                        <DateField
+                                            id="period-end"
+                                            v-model="period.endsOn"
+                                            :aria-invalid="!!errors.ends_on"
+                                        />
+                                        <InputError :message="errors.ends_on" />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="period-probation"
+                                            >Probation ends (optional)</Label
+                                        >
+                                        <DateField
+                                            id="period-probation"
+                                            v-model="period.probationEndsOn"
+                                        />
+                                        <InputError
+                                            :message="errors.probation_ends_on"
+                                        />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="period-confirmed"
+                                            >Confirmed on (optional)</Label
+                                        >
+                                        <DateField
+                                            id="period-confirmed"
+                                            v-model="period.confirmedOn"
+                                        />
+                                        <InputError
+                                            :message="errors.confirmed_on"
+                                        />
+                                    </div>
+                                </div>
+                            </section>
+                            <section
+                                v-for="list in [
+                                    {
+                                        show: !!period.endsOn,
+                                        id: 'period-end-reason',
+                                        label: 'Why it ended',
+                                        options: file.options.endReasons,
+                                        field: 'endReason',
+                                        error: errors.end_reason,
+                                    },
+                                    {
+                                        show: needsEditReason,
+                                        id: 'period-edit-reason',
+                                        label: 'Why this is being changed',
+                                        options: file.options.editReasons,
+                                        field: 'editReason',
+                                        error: errors.edit_reason,
+                                    },
+                                ] as const"
+                                v-show="list.show"
+                                :key="list.id"
+                                class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
+                            >
+                                <Label :for="list.id">{{ list.label }}</Label>
+                                <div
+                                    :id="list.id"
+                                    role="radiogroup"
+                                    :aria-label="list.label"
+                                    class="flex flex-col"
                                 >
-                                <DateField
-                                    id="period-probation"
-                                    v-model="period.probationEndsOn"
-                                />
-                                <InputError
-                                    :message="errors.probation_ends_on"
-                                />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="period-confirmed"
-                                    >Confirmed on (optional)</Label
-                                >
-                                <DateField
-                                    id="period-confirmed"
-                                    v-model="period.confirmedOn"
-                                />
-                                <InputError :message="errors.confirmed_on" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="period-end"
-                                    >End date (optional)</Label
-                                >
-                                <DateField
-                                    id="period-end"
-                                    v-model="period.endsOn"
-                                    :aria-invalid="!!errors.ends_on"
-                                />
-                                <InputError :message="errors.ends_on" />
-                            </div>
-                            <div v-if="period.endsOn" class="grid gap-1.5">
-                                <Label for="period-end-reason"
-                                    >Why it ended</Label
-                                >
-                                <OperationalSelect
-                                    trigger-class="max-lg:h-11"
-                                    id="period-end-reason"
-                                    v-model="period.endReason"
-                                    label="Why it ended"
-                                    placeholder="Choose a reason"
-                                    :options="file.options.endReasons"
-                                    :invalid="!!errors.end_reason"
-                                />
-                                <InputError :message="errors.end_reason" />
-                            </div>
-                            <div class="grid gap-1.5">
+                                    <button
+                                        v-for="r in list.options"
+                                        :key="r.value"
+                                        type="button"
+                                        role="radio"
+                                        :aria-checked="
+                                            period[list.field] ===
+                                            String(r.value)
+                                        "
+                                        class="flex min-h-11 items-center justify-between gap-3 border-b border-border/60 text-left text-sm last:border-b-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        @click="
+                                            period[list.field] = String(r.value)
+                                        "
+                                    >
+                                        {{ r.label }}
+                                        <span
+                                            class="size-[18px] shrink-0 rounded-full border-2"
+                                            :class="
+                                                period[list.field] ===
+                                                String(r.value)
+                                                    ? 'border-[5px] border-primary'
+                                                    : 'border-muted-foreground/40'
+                                            "
+                                            aria-hidden="true"
+                                        ></span>
+                                    </button>
+                                </div>
+                                <InputError :message="list.error" />
+                            </section>
+                            <section
+                                class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
+                            >
                                 <Label for="period-note">Note (optional)</Label>
                                 <Textarea
                                     id="period-note"
@@ -1367,110 +1688,147 @@ const {
                                     >
                                 </p>
                                 <InputError :message="errors.note" />
-                            </div>
-                            <div v-if="needsEditReason" class="grid gap-1.5">
-                                <Label for="period-edit-reason"
-                                    >Why this is being changed</Label
-                                >
-                                <OperationalSelect
-                                    trigger-class="max-lg:h-11"
-                                    id="period-edit-reason"
-                                    v-model="period.editReason"
-                                    label="Why this is being changed"
-                                    placeholder="Choose a reason"
-                                    :options="file.options.editReasons"
-                                    :invalid="!!errors.edit_reason"
-                                />
-                                <InputError :message="errors.edit_reason" />
-                            </div>
+                            </section>
+                        </form>
+                        <div :class="SF_FOOT" data-test="period-foot">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                class="min-h-11 flex-1"
+                                @click="period.open = false"
+                                >Cancel</Button
+                            >
                             <Button
                                 type="submit"
-                                class="max-lg:min-h-11"
+                                form="period-form"
+                                class="min-h-11 flex-[2]"
                                 :disabled="period.processing"
                                 data-test="period-save"
                             >
                                 {{ period.processing ? 'Saving…' : 'Save' }}
                             </Button>
-                        </form>
+                        </div>
                     </SheetContent>
                 </Sheet>
 
                 <!-- Position sheet -->
                 <Sheet v-model:open="position.open">
-                    <SheetContent class="w-full overflow-y-auto sm:max-w-md">
-                        <SheetHeader>
+                    <SheetContent
+                        class="w-full gap-0 overflow-y-auto sm:max-w-md"
+                        data-test="position-sheet"
+                    >
+                        <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                             <SheetTitle>Add position</SheetTitle>
-                            <SheetDescription
+                            <SheetDescription class="sr-only"
                                 >The directory job title in Staff and access is
                                 not changed.</SheetDescription
                             >
                         </SheetHeader>
                         <form
-                            class="flex flex-col gap-4 px-4 pb-6"
+                            id="position-form"
+                            class="flex flex-1 flex-col gap-3 px-4 pb-4"
                             @submit.prevent="savePosition"
                         >
-                            <div class="grid gap-1.5">
-                                <Label for="position-title">Title</Label>
-                                <Input
-                                    id="position-title"
-                                    v-model="position.title"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.title"
-                                />
-                                <InputError :message="errors.title" />
+                            <div :class="SF_BAND" data-test="position-band">
+                                <p class="text-[12.5px] text-white/85">
+                                    Add position
+                                </p>
+                                <p class="truncate text-xl font-extrabold">
+                                    {{
+                                        position.title.trim() || 'New position'
+                                    }}
+                                </p>
+                                <p class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <span
+                                        v-for="chip in positionChips"
+                                        :key="chip"
+                                        :class="SF_CHIP"
+                                        >{{ chip }}</span
+                                    >
+                                </p>
                             </div>
-                            <div class="grid gap-1.5">
-                                <Label for="position-department"
-                                    >Department (optional)</Label
-                                >
-                                <OperationalSelect
-                                    trigger-class="max-lg:h-11"
-                                    id="position-department"
-                                    v-model="position.departmentId"
-                                    label="Department (optional)"
-                                    :options="[
-                                        { value: '', label: 'None' },
-                                        ...file.options.departments.map(
-                                            (d) => ({
-                                                value: String(d.id),
-                                                label: d.name,
-                                            }),
-                                        ),
-                                    ]"
-                                />
-                                <InputError :message="errors.department_id" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="position-reports-to"
-                                    >Reports to (optional)</Label
-                                >
-                                <OperationalSelect
-                                    trigger-class="max-lg:h-11"
-                                    id="position-reports-to"
-                                    v-model="position.reportsTo"
-                                    label="Reports to (optional)"
-                                    :options="[
-                                        { value: '', label: 'Nobody' },
-                                        ...file.workers.map((x) => ({
-                                            value: x.id,
-                                            label: x.name,
-                                        })),
-                                    ]"
-                                />
-                                <InputError :message="errors.reports_to" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="position-from">Applies from</Label>
-                                <DateField
-                                    id="position-from"
-                                    v-model="position.fromDate"
-                                    :aria-invalid="!!errors.from_date"
-                                />
-                                <InputError :message="errors.from_date" />
-                            </div>
+                            <section :class="SF_GROUP">
+                                <div class="grid gap-1.5">
+                                    <Label for="position-title">Title</Label>
+                                    <Input
+                                        id="position-title"
+                                        v-model="position.title"
+                                        class="max-lg:h-11"
+                                        :aria-invalid="!!errors.title"
+                                    />
+                                    <InputError :message="errors.title" />
+                                </div>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="position-department"
+                                            >Department (optional)</Label
+                                        >
+                                        <OperationalSelect
+                                            trigger-class="max-lg:h-11"
+                                            id="position-department"
+                                            v-model="position.departmentId"
+                                            label="Department (optional)"
+                                            :options="[
+                                                { value: '', label: 'None' },
+                                                ...file.options.departments.map(
+                                                    (d) => ({
+                                                        value: String(d.id),
+                                                        label: d.name,
+                                                    }),
+                                                ),
+                                            ]"
+                                        />
+                                        <InputError
+                                            :message="errors.department_id"
+                                        />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="position-reports-to"
+                                            >Reports to (optional)</Label
+                                        >
+                                        <OperationalSelect
+                                            trigger-class="max-lg:h-11"
+                                            id="position-reports-to"
+                                            v-model="position.reportsTo"
+                                            label="Reports to (optional)"
+                                            :options="[
+                                                { value: '', label: 'Nobody' },
+                                                ...file.workers.map((x) => ({
+                                                    value: x.id,
+                                                    label: x.name,
+                                                })),
+                                            ]"
+                                        />
+                                        <InputError
+                                            :message="errors.reports_to"
+                                        />
+                                    </div>
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label for="position-from"
+                                        >Applies from</Label
+                                    >
+                                    <DateField
+                                        id="position-from"
+                                        v-model="position.fromDate"
+                                        :aria-invalid="!!errors.from_date"
+                                    />
+                                    <InputError :message="errors.from_date" />
+                                </div>
+                            </section>
+                        </form>
+                        <div :class="SF_FOOT" data-test="position-foot">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                class="min-h-11 flex-1"
+                                @click="position.open = false"
+                                >Cancel</Button
+                            >
                             <Button
                                 type="submit"
-                                class="max-lg:min-h-11"
+                                form="position-form"
+                                class="min-h-11 flex-[2]"
                                 :disabled="position.processing"
                             >
                                 {{
@@ -1479,219 +1837,292 @@ const {
                                         : 'Add position'
                                 }}
                             </Button>
-                        </form>
+                        </div>
                     </SheetContent>
                 </Sheet>
 
                 <!-- Personal sheet -->
                 <Sheet v-model:open="personal.open">
                     <SheetContent
-                        class="w-full overflow-y-auto sm:max-w-md"
+                        class="w-full gap-0 overflow-y-auto sm:max-w-md"
                         data-test="personal-sheet"
                     >
-                        <SheetHeader>
+                        <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                             <SheetTitle>Edit personal details</SheetTitle>
-                            <SheetDescription
+                            <SheetDescription class="sr-only"
                                 >Hidden values are not filled in. Leave a field
                                 empty to keep what is
                                 recorded.</SheetDescription
                             >
                         </SheetHeader>
                         <form
-                            class="flex flex-col gap-4 px-4 pb-6"
+                            id="personal-form"
+                            class="flex flex-1 flex-col gap-3 px-4 pb-4"
                             @submit.prevent="savePersonal"
                         >
                             <ErrorState
                                 v-if="errors.records"
                                 :message="errors.records"
                             />
-                            <div class="grid gap-1.5">
-                                <Label for="personal-legal">Legal name</Label>
-                                <Input
-                                    id="personal-legal"
-                                    v-model="personal.legalName"
-                                    autocomplete="off"
-                                    class="max-lg:h-11"
-                                />
-                                <InputError :message="errors.legal_name" />
+                            <div :class="SF_BAND" data-test="personal-band">
+                                <p class="text-[12.5px] text-white/85">
+                                    Edit personal details
+                                </p>
+                                <p class="truncate text-xl font-extrabold">
+                                    {{ personal.legalName.trim() || w.name }}
+                                </p>
+                                <p class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <span :class="SF_CHIP"
+                                        >Hidden values are not filled in</span
+                                    >
+                                    <span :class="SF_CHIP"
+                                        >Leave empty to keep what is
+                                        recorded</span
+                                    >
+                                </p>
                             </div>
-                            <div class="grid gap-1.5">
-                                <Label for="personal-preferred"
-                                    >Preferred name</Label
-                                >
-                                <Input
-                                    id="personal-preferred"
-                                    v-model="personal.preferredName"
-                                    class="max-lg:h-11"
-                                />
-                                <InputError :message="errors.preferred_name" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="personal-identity-kind"
-                                    >Identity document</Label
-                                >
-                                <OperationalSelect
-                                    trigger-class="max-lg:h-11"
-                                    id="personal-identity-kind"
-                                    v-model="personal.identityKind"
-                                    label="Identity document"
-                                    :options="[
-                                        {
-                                            value: '',
-                                            label: 'Keep what is recorded',
-                                        },
-                                        { value: 'ic', label: 'IC (MyKad)' },
-                                        {
-                                            value: 'passport',
-                                            label: 'Passport',
-                                        },
-                                    ]"
-                                />
-                                <InputError :message="errors.identity_kind" />
-                            </div>
-                            <template v-if="personal.identityKind">
+                            <section :class="SF_GROUP">
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="personal-legal"
+                                            >Legal name</Label
+                                        >
+                                        <Input
+                                            id="personal-legal"
+                                            v-model="personal.legalName"
+                                            class="max-lg:h-11"
+                                            autocomplete="off"
+                                        />
+                                        <InputError
+                                            :message="errors.legal_name"
+                                        />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="personal-preferred"
+                                            >Preferred name</Label
+                                        >
+                                        <Input
+                                            id="personal-preferred"
+                                            v-model="personal.preferredName"
+                                            class="max-lg:h-11"
+                                        />
+                                        <InputError
+                                            :message="errors.preferred_name"
+                                        />
+                                    </div>
+                                </div>
                                 <div class="grid gap-1.5">
-                                    <Label for="personal-identity-number">{{
-                                        personal.identityKind === 'ic'
-                                            ? 'IC number'
-                                            : 'Passport number'
-                                    }}</Label>
-                                    <Input
-                                        id="personal-identity-number"
-                                        v-model="personal.identityNumber"
-                                        autocomplete="off"
-                                        class="max-lg:h-11"
-                                        :aria-invalid="!!errors.identity_number"
-                                    />
+                                    <Label for="personal-identity-kind"
+                                        ><span id="personal-identity-kind-label"
+                                            >Identity document</span
+                                        ></Label
+                                    >
+                                    <div
+                                        id="personal-identity-kind"
+                                        role="group"
+                                        aria-labelledby="personal-identity-kind-label"
+                                        class="relative grid grid-cols-3 gap-0.5 rounded-[18px] bg-muted p-[3px] sm:inline-flex sm:w-fit sm:max-w-full sm:rounded-full"
+                                    >
+                                        <SlidingPill />
+                                        <Button
+                                            v-for="k in personalIdentityKinds"
+                                            :key="k.value"
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            class="h-auto min-h-11 rounded-full whitespace-normal sm:min-h-8"
+                                            :class="
+                                                sfPill(
+                                                    personal.identityKind ===
+                                                        k.value,
+                                                )
+                                            "
+                                            :aria-pressed="
+                                                personal.identityKind ===
+                                                k.value
+                                            "
+                                            @click="
+                                                personal.identityKind = k.value
+                                            "
+                                            >{{ k.label }}</Button
+                                        >
+                                    </div>
                                     <InputError
-                                        :message="errors.identity_number"
+                                        :message="errors.identity_kind"
                                     />
                                 </div>
                                 <div
-                                    v-if="personal.identityKind === 'passport'"
-                                    class="grid gap-1.5"
+                                    v-if="personal.identityKind"
+                                    class="grid items-end gap-3"
+                                    :class="
+                                        personal.identityKind === 'passport' &&
+                                        'grid-cols-[minmax(0,1fr)_7rem]'
+                                    "
                                 >
-                                    <Label for="personal-passport-country"
-                                        >Issuing country (2-letter code)</Label
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="personal-identity-number">{{
+                                            personal.identityKind === 'ic'
+                                                ? 'IC number'
+                                                : 'Passport number'
+                                        }}</Label>
+                                        <Input
+                                            id="personal-identity-number"
+                                            v-model="personal.identityNumber"
+                                            class="max-lg:h-11"
+                                            autocomplete="off"
+                                            :aria-invalid="
+                                                !!errors.identity_number
+                                            "
+                                        />
+                                        <InputError
+                                            :message="errors.identity_number"
+                                        />
+                                    </div>
+                                    <div
+                                        v-if="
+                                            personal.identityKind === 'passport'
+                                        "
+                                        class="grid min-w-0 gap-1.5"
+                                    >
+                                        <Label for="personal-passport-country"
+                                            >Issuing country (2-letter
+                                            code)</Label
+                                        >
+                                        <Input
+                                            id="personal-passport-country"
+                                            v-model="personal.passportCountry"
+                                            maxlength="2"
+                                            class="uppercase max-lg:h-11"
+                                        />
+                                        <InputError
+                                            :message="errors.passport_country"
+                                        />
+                                    </div>
+                                </div>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="personal-dob"
+                                            >Date of birth</Label
+                                        >
+                                        <DateField
+                                            id="personal-dob"
+                                            v-model="personal.dateOfBirth"
+                                        />
+                                        <InputError
+                                            :message="errors.date_of_birth"
+                                        />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="personal-nationality"
+                                            >Nationality</Label
+                                        >
+                                        <Input
+                                            id="personal-nationality"
+                                            v-model="personal.nationality"
+                                            class="max-lg:h-11"
+                                        />
+                                        <InputError
+                                            :message="errors.nationality"
+                                        />
+                                    </div>
+                                </div>
+                                <div class="grid gap-1.5">
+                                    <Label for="personal-phone"
+                                        >Personal phone</Label
                                     >
                                     <Input
-                                        id="personal-passport-country"
-                                        v-model="personal.passportCountry"
-                                        maxlength="2"
+                                        id="personal-phone"
+                                        v-model="personal.personalPhone"
                                         class="max-lg:h-11"
+                                        type="tel"
                                     />
                                     <InputError
-                                        :message="errors.passport_country"
+                                        :message="errors.personal_phone"
                                     />
                                 </div>
-                            </template>
-                            <div class="grid gap-1.5">
-                                <Label for="personal-dob">Date of birth</Label>
-                                <DateField
-                                    id="personal-dob"
-                                    v-model="personal.dateOfBirth"
-                                />
-                                <InputError :message="errors.date_of_birth" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="personal-nationality"
-                                    >Nationality</Label
+                            </section>
+                            <fieldset :class="SF_GROUP">
+                                <legend class="sr-only">Address</legend>
+                                <p
+                                    class="text-xs text-muted-foreground"
+                                    aria-hidden="true"
                                 >
-                                <Input
-                                    id="personal-nationality"
-                                    v-model="personal.nationality"
-                                    class="max-lg:h-11"
-                                />
-                                <InputError :message="errors.nationality" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="personal-phone"
-                                    >Personal phone</Label
-                                >
-                                <Input
-                                    id="personal-phone"
-                                    v-model="personal.personalPhone"
-                                    type="tel"
-                                    class="max-lg:h-11"
-                                />
-                                <InputError :message="errors.personal_phone" />
-                            </div>
-                            <fieldset class="grid gap-3">
-                                <legend class="mb-1 text-sm font-semibold">
                                     Address
-                                </legend>
-                                <div
-                                    v-for="part in [
-                                        {
-                                            key: 'line1',
-                                            label: 'Address line 1',
-                                        },
-                                        {
-                                            key: 'line2',
-                                            label: 'Address line 2 (optional)',
-                                        },
-                                        { key: 'city', label: 'City' },
-                                        { key: 'state', label: 'State' },
-                                        { key: 'postcode', label: 'Postcode' },
-                                        { key: 'country', label: 'Country' },
-                                    ] as const"
-                                    :key="part.key"
-                                    class="grid gap-1.5"
-                                >
-                                    <Label :for="`personal-${part.key}`">{{
-                                        part.label
-                                    }}</Label>
-                                    <Input
-                                        :id="`personal-${part.key}`"
-                                        v-model="personal[part.key]"
-                                        class="max-lg:h-11"
-                                    />
-                                    <InputError
-                                        :message="errors[`address.${part.key}`]"
-                                    />
+                                </p>
+                                <div class="grid grid-cols-6 gap-3">
+                                    <div
+                                        v-for="part in personalAddress"
+                                        :key="part.key"
+                                        class="grid min-w-0 content-start gap-1.5"
+                                        :class="part.span"
+                                    >
+                                        <Label :for="`personal-${part.key}`">{{
+                                            part.label
+                                        }}</Label>
+                                        <Input
+                                            :id="`personal-${part.key}`"
+                                            v-model="personal[part.key]"
+                                            class="max-lg:h-11"
+                                        />
+                                        <InputError
+                                            :message="
+                                                errors[`address.${part.key}`]
+                                            "
+                                        />
+                                    </div>
                                 </div>
                             </fieldset>
-                            <fieldset class="grid gap-3">
-                                <legend class="mb-1 text-sm font-semibold">
+                            <fieldset :class="SF_GROUP">
+                                <legend class="sr-only">
                                     Emergency contact
                                 </legend>
-                                <div class="grid gap-1.5">
-                                    <Label for="personal-em-name">Name</Label>
-                                    <Input
-                                        id="personal-em-name"
-                                        v-model="personal.emName"
-                                        class="max-lg:h-11"
-                                    />
-                                    <InputError
-                                        :message="
-                                            errors['emergency_contact.name']
-                                        "
-                                    />
-                                </div>
-                                <div class="grid gap-1.5">
-                                    <Label for="personal-em-rel"
-                                        >Relationship</Label
-                                    >
-                                    <Input
-                                        id="personal-em-rel"
-                                        v-model="personal.emRelationship"
-                                        class="max-lg:h-11"
-                                    />
-                                    <InputError
-                                        :message="
-                                            errors[
-                                                'emergency_contact.relationship'
-                                            ]
-                                        "
-                                    />
+                                <p
+                                    class="text-xs text-muted-foreground"
+                                    aria-hidden="true"
+                                >
+                                    Emergency contact
+                                </p>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="personal-em-name"
+                                            >Name</Label
+                                        >
+                                        <Input
+                                            id="personal-em-name"
+                                            v-model="personal.emName"
+                                            class="max-lg:h-11"
+                                        />
+                                        <InputError
+                                            :message="
+                                                errors['emergency_contact.name']
+                                            "
+                                        />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="personal-em-rel"
+                                            >Relationship</Label
+                                        >
+                                        <Input
+                                            id="personal-em-rel"
+                                            v-model="personal.emRelationship"
+                                            class="max-lg:h-11"
+                                        />
+                                        <InputError
+                                            :message="
+                                                errors[
+                                                    'emergency_contact.relationship'
+                                                ]
+                                            "
+                                        />
+                                    </div>
                                 </div>
                                 <div class="grid gap-1.5">
                                     <Label for="personal-em-phone">Phone</Label>
                                     <Input
                                         id="personal-em-phone"
                                         v-model="personal.emPhone"
-                                        type="tel"
                                         class="max-lg:h-11"
+                                        type="tel"
                                     />
                                     <InputError
                                         :message="
@@ -1700,78 +2131,123 @@ const {
                                     />
                                 </div>
                             </fieldset>
+                        </form>
+                        <div :class="SF_FOOT" data-test="personal-foot">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                class="min-h-11 flex-1"
+                                @click="personal.open = false"
+                                >Cancel</Button
+                            >
                             <Button
                                 type="submit"
-                                class="max-lg:min-h-11"
+                                form="personal-form"
+                                class="min-h-11 flex-[2]"
                                 :disabled="personal.processing"
                                 data-test="personal-save"
                             >
                                 {{ personal.processing ? 'Saving…' : 'Save' }}
                             </Button>
-                        </form>
+                        </div>
                     </SheetContent>
                 </Sheet>
 
                 <!-- Bank sheet -->
                 <Sheet v-model:open="bankForm.open">
                     <SheetContent
-                        class="w-full overflow-y-auto sm:max-w-md"
+                        class="w-full gap-0 overflow-y-auto sm:max-w-md"
                         data-test="bank-sheet"
                     >
-                        <SheetHeader>
+                        <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                             <SheetTitle>{{
                                 file.bank.confirmed
                                     ? 'Change bank details'
                                     : 'Enter bank details'
                             }}</SheetTitle>
-                            <SheetDescription
+                            <SheetDescription class="sr-only"
                                 >Saved as waiting. Someone other than you and
                                 the staff member confirms it.</SheetDescription
                             >
                         </SheetHeader>
                         <form
-                            class="flex flex-col gap-4 px-4 pb-6"
+                            id="bank-form"
+                            class="flex flex-1 flex-col gap-3 px-4 pb-4"
                             @submit.prevent="saveBank"
                         >
                             <ErrorState
                                 v-if="errors.bank || errors.records"
                                 :message="errors.bank ?? errors.records ?? ''"
                             />
-                            <div class="grid gap-1.5">
-                                <Label for="bank-name">Bank name</Label>
-                                <Input
-                                    id="bank-name"
-                                    v-model="bankForm.bankName"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.bank_name"
-                                />
-                                <InputError :message="errors.bank_name" />
+                            <div :class="SF_BAND" data-test="bank-band">
+                                <p class="text-[12.5px] text-white/85">
+                                    Bank details
+                                </p>
+                                <p class="truncate text-xl font-extrabold">
+                                    {{ bankTitle }}
+                                </p>
+                                <p class="mt-1.5 flex flex-wrap gap-1.5">
+                                    <span :class="SF_CHIP"
+                                        >Saved as waiting</span
+                                    >
+                                    <span :class="SF_CHIP"
+                                        >Someone else confirms it</span
+                                    >
+                                </p>
                             </div>
-                            <div class="grid gap-1.5">
-                                <Label for="bank-holder">Account holder</Label>
-                                <Input
-                                    id="bank-holder"
-                                    v-model="bankForm.holder"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.holder"
-                                />
-                                <InputError :message="errors.holder" />
-                            </div>
-                            <div class="grid gap-1.5">
-                                <Label for="bank-account">Account number</Label>
-                                <Input
-                                    id="bank-account"
-                                    v-model="bankForm.account"
-                                    inputmode="numeric"
-                                    autocomplete="off"
-                                    class="max-lg:h-11"
-                                    :aria-invalid="!!errors.account"
-                                />
-                                <InputError :message="errors.account" />
-                            </div>
+                            <section :class="SF_GROUP">
+                                <div class="grid gap-1.5">
+                                    <Label for="bank-name">Bank name</Label>
+                                    <Input
+                                        id="bank-name"
+                                        v-model="bankForm.bankName"
+                                        class="max-lg:h-11"
+                                        :aria-invalid="!!errors.bank_name"
+                                    />
+                                    <InputError :message="errors.bank_name" />
+                                </div>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="bank-holder"
+                                            >Account holder</Label
+                                        >
+                                        <Input
+                                            id="bank-holder"
+                                            v-model="bankForm.holder"
+                                            class="max-lg:h-11"
+                                            :aria-invalid="!!errors.holder"
+                                        />
+                                        <InputError :message="errors.holder" />
+                                    </div>
+                                    <div class="grid min-w-0 gap-1.5">
+                                        <Label for="bank-account"
+                                            >Account number</Label
+                                        >
+                                        <Input
+                                            id="bank-account"
+                                            v-model="bankForm.account"
+                                            inputmode="numeric"
+                                            autocomplete="off"
+                                            class="max-lg:h-11"
+                                            :aria-invalid="!!errors.account"
+                                        />
+                                        <InputError :message="errors.account" />
+                                    </div>
+                                </div>
+                            </section>
+                        </form>
+                        <div :class="SF_FOOT" data-test="bank-foot">
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                class="min-h-11 flex-1"
+                                @click="bankForm.open = false"
+                                >Cancel</Button
+                            >
                             <Button
                                 type="submit"
-                                class="max-lg:min-h-11"
+                                form="bank-form"
+                                class="min-h-11 flex-[2]"
                                 :disabled="bankForm.processing"
                                 data-test="bank-save"
                             >
@@ -1781,7 +2257,7 @@ const {
                                         : 'Save for confirmation'
                                 }}
                             </Button>
-                        </form>
+                        </div>
                     </SheetContent>
                 </Sheet>
 
@@ -1875,3 +2351,38 @@ const {
         </div>
     </div>
 </template>
+
+<style scoped>
+.file-layout {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'head' 'rail' 'body' 'list';
+}
+.file-list-area {
+    grid-area: list;
+}
+.file-head-area {
+    grid-area: head;
+}
+.file-rail-area {
+    grid-area: rail;
+}
+.file-body-area {
+    grid-area: body;
+}
+@media (min-width: 1024px) {
+    .file-layout {
+        grid-template-columns: minmax(0, 1fr) 16rem;
+        grid-template-rows: auto 1fr auto;
+        grid-template-areas: 'head rail' 'body rail' 'list list';
+    }
+}
+@media (min-width: 1280px) {
+    .file-layout {
+        grid-template-columns: 19.5rem minmax(0, 1fr) 16rem;
+        grid-template-rows: auto 1fr;
+        grid-template-areas: 'list head rail' 'list body rail';
+    }
+}
+</style>

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Queue;
 
+use App\Domain\Patient\Models\Patient;
 use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\Services\QueueEntryService;
@@ -62,6 +63,55 @@ class RegisterAndSendToWaitingTest extends QueueTestCase
         $this->assertSame(1, Visit::query()->count());
         $this->assertSame(1, QueueEntry::query()->count());
         $this->assertSame($audits, DB::table('audit_logs')->count());
+    }
+
+    public function test_register_opened_from_a_patient_profile_returns_to_that_profile(): void
+    {
+        // Page review (owner, 4 Dec 2026): Register visit opened from the profile stays with the profile.
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $payload = $this->consultationPayload($ca, $this->doctor(), ['return_to_patient' => true]);
+        $patient = Patient::query()->where('patient_number', $payload['patient_number'])->sole();
+
+        $this->post(route('registration.store'), $payload)
+            ->assertRedirect(route('patients.show', $patient))
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'Visit KPV-00000001 registered · A-001 is waiting']);
+        $this->assertSame(1, QueueEntry::query()->count());
+    }
+
+    public function test_register_can_mark_the_consultation_not_ready_in_the_same_step_once(): void
+    {
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $payload = $this->consultationPayload($ca, $this->doctor(), ['not_ready' => true]);
+
+        $this->post(route('registration.store'), $payload)->assertRedirect(route('registration.index'))->assertSessionHasNoErrors();
+        $entry = QueueEntry::query()->sole();
+        $this->assertSame(QueueEntry::STATUS_WAITING, $entry->status);
+        $hold = DB::table('queue_call_holds')->where('queue_entry_id', $entry->id)->sole();
+        $this->assertSame(['active', 'awaiting_panel_confirmation', $ca->id], [$hold->state, $hold->reason_code, (int) $hold->set_by_user_id]);
+        $this->assertSame(1, DB::table('audit_logs')->where('event', 'queue.call_hold.set')->count());
+
+        // A retry with the same key writes nothing new, and no second flag.
+        $audits = DB::table('audit_logs')->count();
+        $this->post(route('registration.store'), $payload)->assertRedirect(route('registration.index'));
+        $this->assertSame(1, DB::table('queue_call_holds')->count());
+        $this->assertSame($audits, DB::table('audit_logs')->count());
+    }
+
+    public function test_not_ready_is_refused_for_otc_and_for_an_account_that_may_not_set_the_flag(): void
+    {
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $this->post(route('registration.store'), $this->visitAttributes($this->patient($ca), ['not_ready' => true]))->assertSessionHasErrors('not_ready');
+        $this->assertSame(0, Visit::query()->count());
+
+        Role::findByName('ca')->revokePermissionTo('queue.call_hold.set.branch');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $this->post(route('registration.store'), $this->consultationPayload($ca->fresh(), $this->doctor(), ['not_ready' => true]))->assertSessionHasErrors('not_ready');
+        $this->assertSame(0, Visit::query()->count());
+        $this->assertSame(0, DB::table('queue_call_holds')->count());
     }
 
     public function test_otc_is_registered_and_joins_the_b_list(): void

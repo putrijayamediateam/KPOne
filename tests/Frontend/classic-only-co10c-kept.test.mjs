@@ -25,8 +25,9 @@ test('the inventory panel always shows orders and requests', () => {
 
     assert.doesNotMatch(panel, /hideOrders|hideRequests/);
     assert.match(panel, /<div class="flex min-w-0 flex-col gap-4">/);
-    assert.match(panel, /Purchase Orders & Receiving/);
-    assert.match(panel, /Stock Requests & Transfers/);
+    // Page 44 (owner pick C, 8 Dec 2026): the headings are sentence case.
+    assert.match(panel, /Purchase orders and receiving/);
+    assert.match(panel, /Stock requests and transfers/);
 });
 
 test('ScanInput keeps its per-context help and the disabled camera button with its reason', () => {

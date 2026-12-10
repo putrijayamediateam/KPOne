@@ -47,7 +47,7 @@ class SecurityHardeningTest extends TestCase
     {
         $user = $this->createStaff('ca', [$this->cheras]);
 
-        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->actingAs($user)->get(route('profile.edit'))->assertOk();
         $this->get(route('profile.edit'))->assertOk();
 
         $this->assertAuthenticatedAs($user);
@@ -58,13 +58,13 @@ class SecurityHardeningTest extends TestCase
         $administrator = $this->createStaff('director');
         $user = $this->createStaff('ca', [$this->cheras]);
 
-        $this->actingAs($user)->get(route('dashboard'))->assertOk();
+        $this->actingAs($user)->get(route('profile.edit'))->assertOk();
         $this->assertAuthenticatedAs($user);
         $csrfToken = session()->token();
 
         app(StaffAdministrationService::class)->setActive($user, false, $administrator);
 
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('profile.edit'))->assertRedirect(route('login'));
         $this->assertGuest();
         $this->assertNotSame($csrfToken, session()->token());
         $this->assertDatabaseHas('audit_logs', [

@@ -8,6 +8,7 @@ import type {
     HomeTile,
 } from '@/components/spaces/HomeCardView.vue';
 import type { NextBlock, NextThing } from '@/components/spaces/NextThings.vue';
+import { waitDuration } from '@/lib/waiting-time';
 
 // MYDAY-PORT (owner, 1 Dec 2026: My day must match the demo for every role): the demo's role homes (HomeDoctor, HomeMA, HomeSup,
 // ...) all share the CA home's frame: the hero, one card beside it, a wide "right now" card, the work list, then My week and For
@@ -226,7 +227,9 @@ const thingRow = (t: NextThing, i: number): HomeRow => {
         sub: t.notReady ? `Not ready to call · ${t.notReady}` : t.detail,
         chip:
             t.minutes > 0
-                ? `${t.minutes} min`
+                ? t.kind === 'held'
+                    ? 'Held too long'
+                    : waitDuration(t.minutes)
                 : t.kind === 'payment'
                   ? 'Bill'
                   : null,
@@ -276,7 +279,7 @@ const doctor = computed(() => {
             v: next.live?.myWaiting ?? 0,
             sub:
                 (next.live?.myWaiting ?? 0) > 0
-                    ? `longest ${longest} min`
+                    ? `longest ${waitDuration(longest)}`
                     : 'nobody waiting',
             dot:
                 longest >= 60
@@ -338,7 +341,6 @@ const doctor = computed(() => {
                       },
                   ]
                 : [],
-        foot: 'Only you and your managers see your target.',
     };
     const forYouExtra = c.value.mmc
         ? [
@@ -375,13 +377,11 @@ const doctor = computed(() => {
                 key: 'patients',
                 title: 'My patients right now',
                 live: true,
-                note: `Live · your own queue at ${place.value}, like My queue`,
+                note: `Live · your queue at ${place.value}`,
                 href: linkTo('My queue'),
                 hrefLabel: 'Open my queue',
                 tiles,
                 listTitle: 'Waiting for me, longest first',
-                listHint:
-                    'Amber from 30 minutes, red from 60 · triage zone shown',
                 rows: consult.map((t, i) => ({
                     key: `w${i}${t.href}`,
                     tag: t.title.split(' ')[0] ?? '',
@@ -391,7 +391,7 @@ const doctor = computed(() => {
                         : t.notReady
                           ? `Not ready · ${t.notReady}`
                           : null,
-                    chip: `Waiting ${t.minutes} min`,
+                    chip: `Waiting ${waitDuration(t.minutes)}`,
                     chipCls: waitChip(t.minutes),
                     href: t.href,
                 })),
@@ -406,7 +406,6 @@ const doctor = computed(() => {
                 note: 'Most urgent first · from your own queue',
                 rows: needs,
                 empty: 'Nothing needs you right now.',
-                foot: 'The button opens My queue. A row clears by itself once the work is saved there.',
             },
         ] as HomeCard[],
         sides: [] as HomeCard[],
@@ -467,7 +466,6 @@ const ma = computed(() => {
                 note: `Most urgent first · from the boards at ${place.value}`,
                 rows,
                 empty: 'All clear for now. New work shows here as it arrives on the boards.',
-                foot: 'The button opens the right board. A row clears by itself once the work is saved there.',
             },
         ] as HomeCard[],
         sides: [] as HomeCard[],
@@ -674,7 +672,6 @@ const sup = computed(() => {
                 btn: 'Review',
                 href: src.href,
             })),
-            foot: 'The button opens the right desk. A row clears by itself once it is decided there.',
         } as HomeCard,
         wide: [
             {
@@ -1373,7 +1370,7 @@ const store = computed(() => {
 });
 
 // ---- Office homes (HomeHR, HomeAdm, HomeOffice) ----
-// "Read today" beside the hero and "To read" below: the memos, SOPs, credentials and claims For you already lists.
+// "To read": the memos, SOPs, credentials and claims For you already lists (My routine sits beside the hero, as on the CA home).
 const readRows = (): HomeRow[] =>
     c.value.forYou.map((f) => ({
         key: f.kind + f.title,
@@ -1397,31 +1394,24 @@ const readRows = (): HomeRow[] =>
         btn: 'Open',
         href: f.href,
     }));
-const readAside = (): HomeCard => {
-    const rows = readRows();
+// Only the links the hero pills do not already show (the hero lists every shortcut today, so this is usually hidden).
+const shortcutsCard = (): HomeCard | null => {
+    const extra = c.value.shortcuts.filter(
+        (s) => !links.value.some((l) => l.href === s.href),
+    );
 
-    return {
-        key: 'read',
-        title: 'Read today',
-        ring: { pct: 0, text: String(rows.length), sub: 'to read' },
-        note: rows.length
-            ? `${rows.length} left · next: ${rows[0]?.title}`
-            : 'Nothing for you to read or renew.',
-        rows: rows.map((r) => ({ ...r, tag: undefined })),
-    };
-};
-const shortcutsCard = (): HomeCard | null =>
-    c.value.shortcuts.length
+    return extra.length
         ? {
               key: 'shortcuts',
               title: 'Shortcuts',
-              rows: c.value.shortcuts.map((l) => ({
+              rows: extra.map((l) => ({
                   key: l.href,
                   title: l.title,
                   href: l.href,
               })),
           }
         : null;
+};
 const toReadCard = (): HomeCard => {
     const rows = readRows();
 
@@ -1432,7 +1422,6 @@ const toReadCard = (): HomeCard => {
         note: 'Memos, SOPs and renewals sent to you',
         rows,
         empty: 'Nothing for you to read or renew.',
-        foot: 'The button opens the right page. A row clears by itself once it is read there.',
     };
 };
 
@@ -1582,13 +1571,13 @@ const admin = computed(() => {
 
     return {
         place: null,
-        aside: readAside(),
+        aside: null,
         wide: tiles.length
             ? ([
                   {
                       key: 'totals',
                       title: 'Clinic totals',
-                      note: 'All branches · totals only, no targets, claims, cash or cost',
+                      note: 'All branches',
                       href: t?.href ?? null,
                       hrefLabel: 'Reports',
                       tiles,
@@ -1608,7 +1597,7 @@ const office = computed(() => {
 
     return {
         place: null,
-        aside: readAside(),
+        aside: null,
         wide: [] as HomeCard[],
         mains: [toReadCard()],
         sides: short ? [short] : ([] as HomeCard[]),

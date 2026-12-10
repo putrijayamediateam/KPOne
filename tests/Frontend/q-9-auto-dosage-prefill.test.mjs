@@ -130,7 +130,7 @@ test('the prefill note is announced, tied to the indication field, and the summa
     );
     assert.match(
         panel,
-        /class="text-xs break-words text-muted-foreground sm:truncate"/,
+        /class="text-xs break-words text-muted-foreground sm:truncate( sm:pl-12)?"/,
     );
     // a saved row has its own id and no catalogue id, so its key no longer matches and the note goes
     assert.match(

@@ -1,5 +1,5 @@
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 
 /**
  * The SOPs page's state and actions (HR-5c) for `pages/HR/Sops.vue`: every request, lock version and idempotency key.
@@ -79,8 +79,20 @@ export function useSopsPage(props: SopsPageProps) {
                     : tabLabels[value],
         })),
     );
-    const selectTab = (value: string | number) =>
-        router.get('/hr/sops', { tab: value }, { preserveScroll: true });
+    // The pill moves on the click; the page keeps its state while the server answers, so the slide stays smooth.
+    const shownTab = ref<string>(props.sops.tab);
+    watch(
+        () => props.sops.tab,
+        (t) => (shownTab.value = t),
+    );
+    const selectTab = (value: string | number) => {
+        shownTab.value = String(value);
+        router.get(
+            '/hr/sops',
+            { tab: value },
+            { preserveScroll: true, preserveState: true },
+        );
+    };
 
     // ---- SOPs to read ----
     // The download opens in the browser; the server records the open first. Until the page reloads, the button below
@@ -216,6 +228,7 @@ export function useSopsPage(props: SopsPageProps) {
         failure,
         tabs,
         selectTab,
+        shownTab,
         toRead,
         openUrl,
         markOpened,

@@ -16,18 +16,14 @@ test('Summary counts read "1 claim" or "N claims", Pending counts invoices and O
         index,
         /const countLabel = \(count: number, noun: 'claim' \| 'invoice'\) =>\s*`\$\{count\} \$\{noun\}\$\{count === 1 \? '' : 's'\}`;/,
     );
+    // Page review 8 Dec 2026 (owner picked C): the tiles carry their noun in the label ("Invoices with no claim",
+    // "Approved · 4"), so only the big Outstanding figure uses countLabel.
     assert.match(
         index,
-        /countLabel\(\s*work\.summary\.pending\.count,\s*'invoice',?\s*\)/,
+        /countLabel\(\s*work\.summary\.outstanding\.count,\s*'claim',?\s*\)/,
     );
-    assert.match(
-        index,
-        /countLabel\(\s*work\.summary\.overdue\.count,\s*'claim',?\s*\)/,
-    );
-    assert.match(
-        index,
-        /countLabel\(\s*work\.summary\[key\]\.count,\s*'claim',?\s*\)/,
-    );
+    assert.match(index, /Invoices with no claim/);
+    assert.match(index, /\{\{ work\.summary\.overdue\.count \}\} overdue/);
     assert.doesNotMatch(index, /count \}\} claims/);
 });
 

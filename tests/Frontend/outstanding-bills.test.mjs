@@ -8,47 +8,104 @@ import ts from 'typescript';
 import { nextTick, reactive } from 'vue';
 
 const require = createRequire(import.meta.url);
-const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const read = (path) =>
+    readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const source = read('resources/js/components/billing/OutstandingBills.vue');
-const compiled = compileScript(parse(source).descriptor, { id: 'outstanding-test' });
-const javascript = ts.transpileModule(compiled.content, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-const groups = { branchId: 1, patient: { count: 12, totalSen: 36000, url: '/patient-bills' }, panel: { count: 12, totalSen: 12000, url: '/panel-bills' } };
-const rows = (url) => ({ count: 12, totalSen: 36000, currentPage: 1, lastPage: 2, data: [{ invoiceNumber: 'SYN-001', amountSen: 3000, visitDate: '15 Oct', reviewRequired: false, url }] });
+const compiled = compileScript(parse(source).descriptor, {
+    id: 'outstanding-test',
+});
+const javascript = ts.transpileModule(compiled.content, {
+    compilerOptions: {
+        module: ts.ModuleKind.CommonJS,
+        target: ts.ScriptTarget.ES2022,
+    },
+}).outputText;
+const groups = {
+    branchId: 1,
+    patient: { count: 12, totalSen: 36000, url: '/patient-bills' },
+    panel: { count: 12, totalSen: 12000, url: '/panel-bills' },
+};
+const rows = (url) => ({
+    count: 12,
+    totalSen: 36000,
+    currentPage: 1,
+    lastPage: 2,
+    data: [
+        {
+            invoiceNumber: 'SYN-001',
+            amountSen: 3000,
+            visitDate: '15 Oct',
+            reviewRequired: false,
+            url,
+        },
+    ],
+});
 const harness = () => {
-    const requests = [], visits = [];
+    const requests = [],
+        visits = [];
     let start;
     const module = { exports: {} };
     const props = reactive({ groups });
     const page = reactive({ props: { branchContext: { active: { id: 1 } } } });
-    runInNewContext(javascript, { exports: module.exports, AbortController, require: (name) => {
-        if (name === '@inertiajs/vue3') {
-return { usePage: () => page, router: { on: (event, callback) => {
- start = callback;
+    runInNewContext(javascript, {
+        exports: module.exports,
+        AbortController,
+        require: (name) => {
+            if (name === '@inertiajs/vue3') {
+                return {
+                    usePage: () => page,
+                    router: {
+                        on: (event, callback) => {
+                            start = callback;
 
- return () => {}; 
-}, visit: (url) => visits.push(url) } };
-}
+                            return () => {};
+                        },
+                        visit: (url) => visits.push(url),
+                    },
+                };
+            }
 
-        if (name === '@/lib/json-client') {
-return { requestJson: (url, options) => new Promise((resolve, reject) => requests.push({ url, options, resolve, reject })) };
-}
+            if (name === '@/lib/json-client') {
+                return {
+                    requestJson: (url, options) =>
+                        new Promise((resolve, reject) =>
+                            requests.push({ url, options, resolve, reject }),
+                        ),
+                };
+            }
 
-        if (name === 'vue') {
-return { ...require('vue'), onBeforeUnmount: () => {} };
-}
+            if (name === 'vue') {
+                return { ...require('vue'), onBeforeUnmount: () => {} };
+            }
 
-        if (name.startsWith('@/')) {
-return {};
-}
+            if (name.startsWith('@/')) {
+                return {};
+            }
 
-        return require(name);
-    } });
+            return require(name);
+        },
+    });
     const api = module.exports.default.setup(props, { expose() {} });
 
-    return { api, requests, visits, props, page, start: () => start({ detail: { visit: { url: new URL('http://synthetic.test/branch-context') } } }) };
+    return {
+        api,
+        requests,
+        visits,
+        props,
+        page,
+        start: () =>
+            start({
+                detail: {
+                    visit: {
+                        url: new URL('http://synthetic.test/branch-context'),
+                    },
+                },
+            }),
+    };
 };
 const flush = async () => {
- await Promise.resolve(); await nextTick(); 
+    await Promise.resolve();
+    await nextTick();
 };
 
 test('Confirm only navigates to a selected row returned by the authorized endpoint', async () => {
@@ -96,7 +153,10 @@ test('CA projection exposes one group and endpoint failure cannot leave a confir
     const h = harness();
     h.props.groups = { branchId: 1, patient: groups.patient, panel: null };
     await flush();
-    assert.deepEqual(Array.from(h.api.groups.value, (g) => g.key), ['patient']);
+    assert.deepEqual(
+        Array.from(h.api.groups.value, (g) => g.key),
+        ['patient'],
+    );
     h.api.show('patient');
     h.requests[0].reject(new Error('Refused'));
     await flush();
@@ -107,6 +167,12 @@ test('CA projection exposes one group and endpoint failure cannot leave a confir
     await flush();
     assert.equal(h.api.blocked.value, true);
     assert.equal(h.api.open.value, false);
-    assert.match(read('resources/js/components/billing/BillingWorkspace.vue'), /<OutstandingBills :groups="billing.outstanding"/);
-    assert.match(read('resources/js/pages/Billing/Invoice.vue'), /<OutstandingBills :groups="invoice.outstanding"/);
+    assert.match(
+        read('resources/js/components/billing/BillingWorkspace.vue'),
+        /<OutstandingBills :groups="billing.outstanding"/,
+    );
+    assert.match(
+        read('resources/js/pages/Billing/Invoice.vue'),
+        /<OutstandingBills :groups="invoice.outstanding"/,
+    );
 });

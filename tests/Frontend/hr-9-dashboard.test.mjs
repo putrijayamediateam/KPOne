@@ -138,7 +138,8 @@ test('HR demo port: the rules are a footnote under the branch column, the month 
     assert.match(page, /@min-\[760px\]:hidden/);
     assert.match(page, /@min-\[760px\]:block/);
     assert.match(page, /data-test="month-cards"/);
-    assert.match(page, /xl:grid-cols-\[300px_minmax\(0,1fr\)_320px\]/);
+    // Page review 2026-12-08 (owner picked layout C): the work column and the helpful-info column.
+    assert.match(page, /xl:grid-cols-\[minmax\(0,1fr\)_340px\]/);
     assert.match(page, /\/hr\/roster\?tab=minimums&branch=\$\{branch\.id\}/);
     assert.match(page, /v-if="dashboard\.can\.roster"/);
     assert.match(page, /max-lg:min-h-11/);

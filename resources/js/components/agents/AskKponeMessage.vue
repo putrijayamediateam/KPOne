@@ -32,7 +32,7 @@ const groups = computed(() => groupFigures(props.message.figures));
         </p>
         <p
             v-else-if="!message.purged"
-            class="max-w-[85%] rounded-2xl rounded-br-md bg-muted px-3 py-2 text-sm break-words whitespace-pre-wrap text-foreground"
+            class="max-w-[85%] rounded-[18px] rounded-br-md bg-primary/10 px-3.5 py-2 text-sm break-words whitespace-pre-wrap text-foreground"
         >
             {{ text }}
         </p>
@@ -42,7 +42,7 @@ const groups = computed(() => groupFigures(props.message.figures));
     </div>
     <div
         v-else
-        class="min-w-0 space-y-3 rounded-lg border border-border bg-card px-3 py-3 text-sm text-card-foreground"
+        class="min-w-0 space-y-3 rounded-[18px] bg-card px-3.5 py-3 text-sm text-card-foreground shadow-[0_6px_18px_-10px_rgba(30,60,140,0.45)] dark:shadow-none dark:ring-1 dark:ring-white/10"
         data-ask-message="assistant"
         :data-ask-id="message.id"
     >
@@ -67,7 +67,7 @@ const groups = computed(() => groupFigures(props.message.figures));
         </p>
         <p
             v-else-if="message.refused"
-            class="rounded-md bg-muted px-3 py-2 break-words whitespace-pre-wrap text-foreground"
+            class="rounded-[14px] bg-muted px-3 py-2 break-words whitespace-pre-wrap text-foreground"
             data-ask-refused
         >
             {{ text }}
@@ -94,9 +94,9 @@ const groups = computed(() => groupFigures(props.message.figures));
             <section
                 v-if="message.figures.length"
                 aria-label="Figures"
-                class="rounded-md border border-border bg-muted/40 px-3 py-2"
+                class="rounded-[14px] bg-muted/50 px-3 py-2"
             >
-                <h3 class="text-xs font-semibold text-muted-foreground">
+                <h3 class="text-xs font-semibold text-foreground/75">
                     Figures
                 </h3>
                 <div
@@ -125,9 +125,10 @@ const groups = computed(() => groupFigures(props.message.figures));
                             <span class="min-w-0 break-words">{{
                                 f.label
                             }}</span>
-                            <span class="font-semibold tabular-nums">{{
-                                f.text
-                            }}</span>
+                            <span
+                                class="font-semibold text-link tabular-nums"
+                                >{{ f.text }}</span
+                            >
                         </li>
                     </ul>
                 </div>

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import AgentHub from '@/components/agents/AgentHub.vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
-import { PageHeader } from '@/components/ui/page-header';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
 import { Textarea } from '@/components/ui/textarea';
 import { formatDateTime } from '@/lib/presentation';
@@ -193,10 +194,7 @@ const pageLink = (page: number) =>
 <template>
     <Head title="AI Approval Inbox" />
     <main class="flex w-full flex-1 flex-col gap-6 px-4 py-6 lg:px-8">
-        <PageHeader
-            title="AI Approval Inbox"
-            :description="`Suggestions from AI agents for ${branch.label}.`"
-        />
+        <AgentHub current="inbox" />
         <p
             v-if="!anyPrepare"
             class="text-sm text-muted-foreground"
@@ -217,31 +215,32 @@ const pageLink = (page: number) =>
         </p>
 
         <nav
-            class="flex flex-wrap gap-2"
+            class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 self-start rounded-full bg-muted p-1"
             aria-label="Proposal status"
             data-test="inbox-tabs"
         >
+            <SlidingPill remember="agents-inbox-status" />
             <Link
                 v-for="item in tabs"
                 :key="item.key"
                 :href="`/agents/inbox?tab=${item.key}`"
                 preserve-scroll
-                class="inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm"
-                :class="
-                    tab === item.key
-                        ? 'border-brand bg-brand/10 font-semibold text-brand-strong'
-                        : 'text-muted-foreground'
-                "
+                class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                :class="tab === item.key ? 'font-semibold text-foreground' : ''"
                 :aria-current="tab === item.key ? 'page' : undefined"
             >
                 {{ item.label }}
-                <span class="text-[12.5px]">{{ counts[item.key] }}</span>
+                <!-- Owner rule (8 Dec 2026): a count on a pill is a solid blue badge with a white number. -->
+                <span
+                    class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                    >{{ counts[item.key] }}</span
+                >
             </Link>
         </nav>
 
         <div
             v-if="proposals.length === 0"
-            class="rounded-[14px] border border-dashed p-6 text-sm text-muted-foreground"
+            class="rounded-2xl bg-card p-6 text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
         >
             {{ emptyText[tab] }}
         </div>
@@ -249,7 +248,7 @@ const pageLink = (page: number) =>
             <li
                 v-for="proposal in proposals"
                 :key="proposal.id"
-                class="min-w-0 rounded-[14px] border bg-card p-4"
+                class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 :data-test="`proposal-${proposal.id}`"
             >
                 <div class="flex flex-wrap items-center gap-2">

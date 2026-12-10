@@ -1,12 +1,22 @@
 <script setup lang="ts">
-import { Head, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import AgePyramid from '@/components/insights/charts/AgePyramid.vue';
+import AreaLineChart from '@/components/insights/charts/AreaLineChart.vue';
+import CalendarHeatmap from '@/components/insights/charts/CalendarHeatmap.vue';
+import ColumnChart from '@/components/insights/charts/ColumnChart.vue';
+import DonutChart from '@/components/insights/charts/DonutChart.vue';
+import RankingBars from '@/components/insights/charts/RankingBars.vue';
+import { labelStep } from '@/components/insights/charts/shades';
+import SparkTile from '@/components/insights/charts/SparkTile.vue';
+import StackedColumnChart from '@/components/insights/charts/StackedColumnChart.vue';
 import DateRangePicker from '@/components/insights/DateRangePicker.vue';
 import SalesReconciliation from '@/components/insights/SalesReconciliation.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { useScrollStrip } from '@/composables/useScrollStrip';
 import { formatDayMonth } from '@/lib/presentation';
 import type {
@@ -99,11 +109,6 @@ const searchPlaceholder = (title: string) =>
             : title.startsWith('Provider')
               ? 'Search providers'
               : `Search ${title.toLocaleLowerCase()}`;
-
-// Under a long trend (a month of bars) only every 2nd or 5th date and its number is shown, so the labels never run together.
-const labelStep = computed(() =>
-    chartPoints.value.length > 24 ? 5 : chartPoints.value.length > 12 ? 2 : 1,
-);
 
 const sections = [
     { id: 'today', title: 'Today', href: '/insights/today' },
@@ -373,9 +378,6 @@ const chartPoints = computed<ChartPoint[]>(() => {
 
     return [];
 });
-const chartMax = computed(() =>
-    Math.max(1, ...chartPoints.value.map((point) => point.value)),
-);
 const hourlyPatients = computed(() =>
     report.value.kind === 'in-clinic'
         ? report.value.hourlyPatients.map((point) => ({
@@ -383,27 +385,6 @@ const hourlyPatients = computed(() =>
               value: point.patients,
               detail: `${point.patients} visits`,
           }))
-        : [],
-);
-const hourlyMax = computed(() =>
-    Math.max(1, ...hourlyPatients.value.map((point) => point.value)),
-);
-const timeTrends = computed(() =>
-    report.value.kind === 'in-clinic'
-        ? [
-              {
-                  title: 'In-clinic time trend',
-                  points: report.value.time.inClinic.trend,
-              },
-              {
-                  title: 'Waiting time trend',
-                  points: report.value.time.waiting.trend,
-              },
-              {
-                  title: 'Serving time trend',
-                  points: report.value.time.serving.trend,
-              },
-          ]
         : [],
 );
 
@@ -463,57 +444,209 @@ const occupancyMax = computed(() =>
         ),
     ),
 );
+
+// Page review (owner pick, 9 Dec 2026): charts you can press. Every figure is the server's own; the charts only
+// draw it. The summary tiles carry a small trend line where the report has one.
+const tileTrends = computed((): Record<string, number[]> => {
+    const value = report.value;
+
+    if (value.kind === 'sales') {
+        return {
+            'Net invoice sales': value.dailyTrend.map(
+                (point) => point.salesSen,
+            ),
+            Patients: value.dailyTrend.map((point) => point.patients),
+        };
+    }
+
+    if (value.kind === 'in-clinic') {
+        return {
+            'Average in-clinic time': value.time.inClinic.trend.map(
+                (point) => point.minutes,
+            ),
+            'Average waiting time': value.time.waiting.trend.map(
+                (point) => point.minutes,
+            ),
+            'Average serving time': value.time.serving.trend.map(
+                (point) => point.minutes,
+            ),
+        };
+    }
+
+    return {};
+});
+const timeKeys: Record<string, 'inClinic' | 'waiting' | 'serving'> = {
+    'Average in-clinic time': 'inClinic',
+    'Average waiting time': 'waiting',
+    'Average serving time': 'serving',
+};
+const timeMetric = ref<'inClinic' | 'waiting' | 'serving'>('inClinic');
+const timeChart = computed(() => {
+    if (report.value.kind !== 'in-clinic') {
+        return null;
+    }
+
+    const time = report.value.time[timeMetric.value];
+    const title = {
+        inClinic: 'In-clinic time trend',
+        waiting: 'Waiting time trend',
+        serving: 'Serving time trend',
+    }[timeMetric.value];
+
+    return {
+        title,
+        previousAverage: time.previousAverage,
+        points: time.trend.map((point) => ({
+            label: formatDayMonth(point.date),
+            value: point.minutes,
+            detail: `${point.minutes} min`,
+        })),
+    };
+});
+
+// Sales and In-clinic draw each day; the same day can be picked on the columns or the calendar.
+const dailyView = ref<'columns' | 'calendar'>('columns');
+const selectedDay = ref<number | null>(null);
+const calendarDays = computed(() => {
+    const value = report.value;
+
+    if (value.kind === 'sales') {
+        return value.dailyTrend.map((point) => ({
+            date: point.date,
+            value: point.salesSen,
+            detail: `${money(point.salesSen)} · ${point.patients} ${patientNoun(point.patients)}`,
+        }));
+    }
+
+    if (value.kind === 'in-clinic') {
+        return value.dailyVisits.map((point) => ({
+            date: point.date,
+            value: point.patients,
+            detail: `${point.patients} visits`,
+        }));
+    }
+
+    return [];
+});
+const pickedDay = computed(() => {
+    if (selectedDay.value === null) {
+        return null;
+    }
+
+    const value = report.value;
+
+    if (value.kind === 'sales') {
+        const point = value.dailyTrend[selectedDay.value];
+
+        return point
+            ? {
+                  date: formatDate(point.date),
+                  lines: [
+                      {
+                          label: 'Net invoice sales',
+                          value: money(point.salesSen),
+                      },
+                      { label: 'Patients', value: String(point.patients) },
+                  ],
+              }
+            : null;
+    }
+
+    if (value.kind === 'in-clinic') {
+        const point = value.dailyVisits[selectedDay.value];
+
+        return point
+            ? {
+                  date: formatDate(point.date),
+                  lines: [{ label: 'Visits', value: String(point.patients) }],
+              }
+            : null;
+    }
+
+    return null;
+});
+
+const receiptChart = computed(() => {
+    if (report.value.kind !== 'payments') {
+        return null;
+    }
+
+    const rows = visibleReceiptRows.value.filter(
+        (row) => row.methodCode !== '(none)',
+    );
+    const methods = [...new Set(rows.map((row) => row.method))];
+    const dates = [...new Set(rows.map((row) => row.date))].sort();
+
+    return {
+        series: methods,
+        columns: dates.map((date) => ({
+            label: formatDayMonth(date),
+            parts: methods.map((method) =>
+                rows
+                    .filter((row) => row.date === date && row.method === method)
+                    .reduce((sum, row) => sum + row.netSen, 0),
+            ),
+        })),
+    };
+});
+const methodSlices = computed(() =>
+    report.value.kind === 'payments'
+        ? report.value.paymentMethods.map((row) => {
+              const amount = row.salesSen ?? row.amountSen ?? 0;
+
+              return { label: row.name, value: amount, display: money(amount) };
+          })
+        : [],
+);
+const countSlices = (counts: Record<string, number>) =>
+    Object.entries(counts).map(([label, count]) => ({
+        label,
+        value: count,
+        display: String(count),
+    }));
+const countTotal = (counts: Record<string, number>) =>
+    String(Object.values(counts).reduce((sum, count) => sum + count, 0));
 </script>
 
 <template>
     <Head :title="`Insights · ${title}`" />
     <div class="flex min-w-0 flex-1 flex-col">
-        <header
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-foreground/5 bg-background/80 px-5 py-3.5 backdrop-blur lg:px-7"
-        >
-            <div class="text-[13px] text-muted-foreground">Insights</div>
-            <span aria-hidden="true" class="text-muted-foreground/60">/</span>
-            <div class="text-[13px] font-semibold">{{ title }}</div>
-            <span
-                class="w-full text-[12.5px] text-muted-foreground sm:ml-auto sm:w-auto"
-                >Aggregates only. No patient list or patient-level
-                ranking.</span
-            >
-        </header>
         <div
-            class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-4 pb-5 lg:px-5"
+            class="flex min-w-0 flex-1 flex-col gap-3.5 px-4 pt-6 pb-5 md:px-6 lg:px-8"
         >
             <main class="flex min-w-0 flex-1 flex-col gap-5 md:gap-6">
                 <PageHeader
+                    eyebrow="Insights"
                     :title="title"
                     :description="`${formatDate(data.from)}${data.from === data.to ? '' : ` – ${formatDate(data.to)}`} · Compared with ${formatDate(data.previousFrom)}${data.previousFrom === data.previousTo ? '' : ` – ${formatDate(data.previousTo)}`}`"
                 />
 
                 <nav
                     ref="reportTabs"
-                    class="flex w-fit max-w-full gap-1 overflow-x-auto rounded-full bg-muted p-[3px]"
+                    class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
                     :style="reportTabsFade"
                     aria-label="Insights reports"
                     @scroll.passive="measureReportTabs"
                 >
-                    <a
+                    <SlidingPill remember="insights" />
+                    <Link
                         v-for="item in sections"
                         :key="item.id"
                         :href="item.href"
+                        prefetch
                         :aria-current="item.id === section ? 'page' : undefined"
-                        class="inline-flex items-center rounded-full px-4 py-1.5 text-sm whitespace-nowrap max-lg:min-h-11"
+                        class="inline-flex shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11 lg:min-h-9"
                         :class="
                             item.id === section
-                                ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]'
-                                : 'text-foreground hover:bg-accent'
+                                ? 'bg-card text-foreground shadow-card'
+                                : 'text-muted-foreground hover:text-foreground'
                         "
+                        >{{ item.title }}</Link
                     >
-                        {{ item.title }}
-                    </a>
                 </nav>
 
                 <form
-                    class="flex flex-wrap items-end gap-3 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    class="flex flex-wrap items-end gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                     @submit.prevent="applyFilters"
                 >
                     <label class="grid gap-1 text-xs font-medium">
@@ -539,7 +672,9 @@ const occupancyMax = computed(() =>
                             trigger-class="h-10 min-w-52"
                         />
                     </label>
-                    <label class="grid gap-1 text-xs font-medium">
+                    <label
+                        class="grid gap-1 text-xs font-medium max-lg:[&_button]:h-11"
+                    >
                         Date range
                         <DateRangePicker
                             :from="from"
@@ -556,7 +691,7 @@ const occupancyMax = computed(() =>
 
                 <div
                     v-if="section === 'sales' && summaryDownloadUrl"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                     aria-label="Sales summary download"
                 >
                     <div class="min-w-0 text-sm">
@@ -594,7 +729,7 @@ const occupancyMax = computed(() =>
                 <section
                     v-if="dailyDownloadUrl"
                     aria-label="Daily aggregate download"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 >
                     <div class="min-w-0 text-sm">
                         <h2 class="font-semibold">
@@ -645,7 +780,7 @@ const occupancyMax = computed(() =>
                 <section
                     v-if="report.kind === 'payments'"
                     aria-label="Receipt-date reconciliation"
-                    class="min-w-0 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 >
                     <h2 class="font-semibold">
                         Receipts by local business date and payment method
@@ -710,30 +845,34 @@ const occupancyMax = computed(() =>
                     class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3"
                     :aria-label="`${title} summary`"
                 >
-                    <article
+                    <SparkTile
                         v-for="card in cardRows"
                         :key="card.label"
-                        class="min-h-28 rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        :label="card.label"
+                        :value="card.value"
+                        :delta="
+                            'previous' in card
+                                ? `Previous period: ${card.previous}`
+                                : undefined
+                        "
+                        :points="tileTrends[card.label]"
+                        :selectable="
+                            report.kind === 'in-clinic' &&
+                            timeKeys[card.label] !== undefined
+                        "
+                        :active="
+                            report.kind === 'in-clinic' &&
+                            timeKeys[card.label] === timeMetric
+                        "
+                        @select="timeMetric = timeKeys[card.label]"
                     >
-                        <p class="text-xs text-muted-foreground">
-                            {{ card.label }}
-                        </p>
-                        <p class="mt-2 text-2xl font-semibold tabular-nums">
-                            {{ card.value }}
-                        </p>
-                        <p
-                            v-if="'previous' in card"
-                            class="mt-1 text-xs text-muted-foreground"
-                        >
-                            Previous period: {{ card.previous }}
-                        </p>
                         <p
                             v-if="'note' in card"
                             class="mt-1 text-xs text-muted-foreground"
                         >
                             {{ card.note }}
                         </p>
-                    </article>
+                    </SparkTile>
                 </section>
 
                 <SalesReconciliation
@@ -743,17 +882,48 @@ const occupancyMax = computed(() =>
 
                 <section
                     v-if="chartPoints.length"
-                    class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="insights-daily-title"
                 >
-                    <h2 class="font-semibold">
-                        {{
-                            section === 'sales'
-                                ? 'Net invoice sales trend'
-                                : section === 'patients'
-                                  ? 'Patient age distribution'
-                                  : 'Daily patient visits'
-                        }}
-                    </h2>
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-3"
+                    >
+                        <h2 id="insights-daily-title" class="font-semibold">
+                            {{
+                                section === 'sales'
+                                    ? 'Net invoice sales trend'
+                                    : section === 'patients'
+                                      ? 'Patient age distribution'
+                                      : 'Daily patient visits'
+                            }}
+                        </h2>
+                        <div
+                            v-if="calendarDays.length"
+                            class="flex w-fit gap-0.5 rounded-full bg-muted p-[3px]"
+                            role="group"
+                            aria-label="Chart view"
+                        >
+                            <SlidingPill />
+                            <button
+                                v-for="view in [
+                                    { id: 'columns', label: 'Columns' },
+                                    { id: 'calendar', label: 'Calendar' },
+                                ] as const"
+                                :key="view.id"
+                                type="button"
+                                :aria-pressed="dailyView === view.id"
+                                class="inline-flex items-center rounded-full px-3.5 text-[13px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11 lg:min-h-8"
+                                :class="
+                                    dailyView === view.id
+                                        ? 'bg-card text-foreground shadow-card'
+                                        : 'text-muted-foreground hover:text-foreground'
+                                "
+                                @click="dailyView = view.id"
+                            >
+                                {{ view.label }}
+                            </button>
+                        </div>
+                    </div>
                     <p
                         v-if="report.kind === 'sales'"
                         class="mt-2 text-sm text-muted-foreground"
@@ -766,42 +936,99 @@ const occupancyMax = computed(() =>
                         sum to the period distinct count.
                     </p>
                     <div
-                        class="mt-5 flex h-56 items-end gap-1 overflow-x-auto border-b border-l px-2"
+                        class="mt-4 grid min-w-0 gap-4"
+                        :class="
+                            calendarDays.length
+                                ? 'lg:grid-cols-[minmax(0,1fr)_15rem]'
+                                : ''
+                        "
                     >
-                        <div
-                            v-for="(point, pointIndex) in chartPoints"
-                            :key="point.label"
-                            class="group flex h-full min-w-5 flex-1 flex-col justify-end"
-                        >
+                        <div class="min-w-0">
+                            <CalendarHeatmap
+                                v-if="
+                                    calendarDays.length &&
+                                    dailyView === 'calendar'
+                                "
+                                v-model:selected="selectedDay"
+                                :label="
+                                    section === 'sales'
+                                        ? 'Net invoice sales by day'
+                                        : 'Visits by day'
+                                "
+                                :from="data.from"
+                                :to="data.to"
+                                :days="calendarDays"
+                                selectable
+                            />
+                            <ColumnChart
+                                v-else
+                                v-model:selected="selectedDay"
+                                :label="
+                                    section === 'patients'
+                                        ? 'Patients by age group'
+                                        : 'Each day'
+                                "
+                                :bars="chartPoints"
+                                :selectable="calendarDays.length > 0"
+                            />
                             <div
-                                class="relative w-full rounded-t bg-primary/75 hover:bg-primary"
-                                :style="{
-                                    height: `${Math.max(point.value > 0 ? 3 : 0, (point.value / chartMax) * 100)}%`,
-                                }"
-                                :aria-label="`${point.label}: ${point.detail}`"
+                                v-if="
+                                    report.kind === 'sales' &&
+                                    dailyView === 'columns'
+                                "
+                                class="flex justify-center gap-1 px-1"
+                                aria-hidden="true"
                             >
                                 <span
-                                    class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background group-hover:block"
-                                    >{{ point.label }} ·
-                                    {{ point.detail }}</span
+                                    v-for="(point, pointIndex) in chartPoints"
+                                    :key="`patients-${pointIndex}`"
+                                    class="max-w-16 min-w-0 flex-1 truncate text-center text-[11px] text-muted-foreground"
+                                    :class="
+                                        pointIndex %
+                                        labelStep(chartPoints.length)
+                                            ? 'invisible'
+                                            : ''
+                                    "
+                                    >{{ point.patients }}</span
                                 >
                             </div>
-                            <span
-                                class="mt-1 truncate text-center text-[10px] text-muted-foreground"
-                                :class="
-                                    pointIndex % labelStep ? 'invisible' : ''
-                                "
-                                >{{ point.label }}</span
-                            >
-                            <span
-                                v-if="point.patients !== undefined"
-                                class="text-center text-[10px] text-muted-foreground"
-                                :class="
-                                    pointIndex % labelStep ? 'invisible' : ''
-                                "
-                                >{{ point.patients }}</span
-                            >
                         </div>
+                        <aside
+                            v-if="calendarDays.length"
+                            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))]"
+                            aria-live="polite"
+                            data-testid="insights-picked-day"
+                        >
+                            <template v-if="pickedDay">
+                                <p class="text-xs text-muted-foreground">
+                                    Picked day
+                                </p>
+                                <p class="mt-0.5 font-semibold">
+                                    {{ pickedDay.date }}
+                                </p>
+                                <dl class="mt-3 grid gap-2">
+                                    <div
+                                        v-for="line in pickedDay.lines"
+                                        :key="line.label"
+                                    >
+                                        <dt
+                                            class="text-xs text-muted-foreground"
+                                        >
+                                            {{ line.label }}
+                                        </dt>
+                                        <dd
+                                            class="text-xl font-semibold tabular-nums"
+                                        >
+                                            {{ line.value }}
+                                        </dd>
+                                    </div>
+                                </dl>
+                            </template>
+                            <p v-else class="text-sm text-muted-foreground">
+                                Press a day on the chart to see its figures
+                                here.
+                            </p>
+                        </aside>
                     </div>
                 </section>
 
@@ -816,78 +1043,95 @@ const occupancyMax = computed(() =>
                     and do not change Invoice balances.
                 </p>
 
+                <div
+                    v-if="receiptChart"
+                    class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
+                >
+                    <section
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
+                        aria-labelledby="insights-receipts-chart"
+                    >
+                        <h2 id="insights-receipts-chart" class="font-semibold">
+                            Net received each day, by payment method
+                        </h2>
+                        <p class="mt-1 mb-4 text-xs text-muted-foreground">
+                            Receipt date, from the receipts table below. Point
+                            at a day for its breakdown.
+                        </p>
+                        <StackedColumnChart
+                            v-if="receiptChart.columns.length"
+                            label="Net received each day, by payment method"
+                            :series="receiptChart.series"
+                            :columns="receiptChart.columns"
+                            :format="money"
+                        />
+                        <p
+                            v-else
+                            class="py-6 text-center text-sm text-muted-foreground"
+                        >
+                            No receipts for this period.
+                        </p>
+                    </section>
+                    <section
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
+                        aria-labelledby="insights-method-share"
+                    >
+                        <h2
+                            id="insights-method-share"
+                            class="mb-4 font-semibold"
+                        >
+                            Payment method share
+                        </h2>
+                        <DonutChart
+                            v-if="methodSlices.length"
+                            label="Payment method share"
+                            :slices="methodSlices"
+                            total-label="Payments received"
+                            :total-display="
+                                report.kind === 'payments'
+                                    ? money(report.summary.receivedSen)
+                                    : ''
+                            "
+                        />
+                        <p
+                            v-else
+                            class="py-6 text-center text-sm text-muted-foreground"
+                        >
+                            No payments for this period.
+                        </p>
+                    </section>
+                </div>
+
                 <section
                     v-if="hourlyPatients.length"
-                    class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] md:p-5"
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
                 >
-                    <h2 class="font-semibold">Average hourly patients</h2>
-                    <div
-                        class="mt-5 flex h-48 items-end gap-1 overflow-x-auto border-b border-l px-2"
-                    >
-                        <div
-                            v-for="point in hourlyPatients"
-                            :key="point.label"
-                            class="group flex h-full min-w-5 flex-1 flex-col justify-end"
-                        >
-                            <div
-                                class="relative w-full rounded-t bg-primary/75 hover:bg-primary"
-                                :style="{
-                                    height: `${Math.max(point.value > 0 ? 3 : 0, (point.value / hourlyMax) * 100)}%`,
-                                }"
-                                :aria-label="`${point.label}: ${point.detail}`"
-                            >
-                                <span
-                                    class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background group-hover:block"
-                                    >{{ point.label }} ·
-                                    {{ point.detail }}</span
-                                >
-                            </div>
-                            <span
-                                class="mt-1 text-center text-[10px] text-muted-foreground"
-                                >{{ point.label }}</span
-                            >
-                        </div>
-                    </div>
+                    <h2 class="mb-4 font-semibold">Average hourly patients</h2>
+                    <ColumnChart
+                        label="Average hourly patients"
+                        :bars="hourlyPatients"
+                        height-class="h-48"
+                    />
                 </section>
 
                 <section
-                    v-if="timeTrends.length"
-                    class="grid gap-4 xl:grid-cols-3"
+                    v-if="timeChart"
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="insights-time-chart"
                 >
-                    <article
-                        v-for="trend in timeTrends"
-                        :key="trend.title"
-                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                    >
-                        <h2 class="font-semibold">{{ trend.title }}</h2>
-                        <div
-                            class="mt-4 flex h-36 items-end gap-1 overflow-x-auto border-b border-l px-2"
-                        >
-                            <div
-                                v-for="point in trend.points"
-                                :key="point.date"
-                                class="group flex h-full min-w-5 flex-1 flex-col justify-end"
-                            >
-                                <div
-                                    class="relative w-full rounded-t bg-primary/75 hover:bg-primary"
-                                    :style="{
-                                        height: `${Math.max(point.minutes > 0 ? 3 : 0, (point.minutes / Math.max(1, ...trend.points.map((item) => item.minutes))) * 100)}%`,
-                                    }"
-                                    :aria-label="`${formatDate(point.date)}: ${point.minutes} minutes`"
-                                >
-                                    <span
-                                        class="pointer-events-none absolute bottom-full left-1/2 z-10 mb-1 hidden -translate-x-1/2 rounded bg-foreground px-2 py-1 text-xs whitespace-nowrap text-background group-hover:block"
-                                        >{{ formatDate(point.date) }} ·
-                                        {{ point.minutes }} min</span
-                                    >
-                                </div>
-                                <span
-                                    class="mt-1 truncate text-center text-[10px] text-muted-foreground"
-                                    >{{ formatDayMonth(point.date) }}</span
-                                >
-                            </div>
-                        </div>
-                    </article>
+                    <h2 id="insights-time-chart" class="font-semibold">
+                        {{ timeChart.title }}
+                    </h2>
+                    <p class="mt-1 mb-4 text-xs text-muted-foreground">
+                        Press a time tile above to change this chart.
+                    </p>
+                    <AreaLineChart
+                        :label="timeChart.title"
+                        :points="timeChart.points"
+                        :average="timeChart.previousAverage"
+                        :average-label="`Previous period average, ${timeChart.previousAverage} min`"
+                        :format="(value: number) => `${value} min`"
+                    />
                 </section>
 
                 <section
@@ -895,16 +1139,34 @@ const occupancyMax = computed(() =>
                     class="grid gap-4 xl:grid-cols-2"
                 >
                     <article
-                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                     >
-                        <h2 class="font-semibold">Visit priority</h2>
-                        <p class="mt-2 text-sm text-muted-foreground">
-                            Urgent {{ report.priority.urgent }} · Normal
-                            {{ report.priority.normal }}
-                        </p>
+                        <h2 class="mb-4 font-semibold">Visit priority</h2>
+                        <DonutChart
+                            label="Visit priority"
+                            :slices="[
+                                {
+                                    label: 'Urgent',
+                                    value: report.priority.urgent,
+                                    display: String(report.priority.urgent),
+                                },
+                                {
+                                    label: 'Normal',
+                                    value: report.priority.normal,
+                                    display: String(report.priority.normal),
+                                },
+                            ]"
+                            total-label="Visits"
+                            :total-display="
+                                String(
+                                    report.priority.urgent +
+                                        report.priority.normal,
+                                )
+                            "
+                        />
                     </article>
                     <article
-                        class="overflow-x-auto rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] xl:col-span-2"
+                        class="overflow-x-auto rounded-2xl bg-card p-4 shadow-card xl:col-span-2 dark:ring-1 dark:ring-white/5"
                     >
                         <h2 class="font-semibold">
                             Clinic activity by weekday and hour
@@ -960,38 +1222,39 @@ const occupancyMax = computed(() =>
                     class="grid gap-4 xl:grid-cols-2"
                 >
                     <article
-                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 xl:col-span-2 dark:ring-1 dark:ring-white/5"
                     >
-                        <h2 class="font-semibold">Gender</h2>
-                        <dl class="mt-3 space-y-2 text-sm">
-                            <div
-                                v-for="(count, label) in report.gender"
-                                :key="label"
-                                class="flex justify-between border-b py-2"
-                            >
-                                <dt class="capitalize">{{ label }}</dt>
-                                <dd class="font-medium tabular-nums">
-                                    {{ count }}
-                                </dd>
-                            </div>
-                        </dl>
+                        <h2 class="mb-4 font-semibold">Age and gender</h2>
+                        <AgePyramid :bands="report.ageByGender" />
                     </article>
                     <article
-                        class="rounded-[22px] bg-card p-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                     >
-                        <h2 class="font-semibold">Visits per patient</h2>
-                        <dl class="mt-3 space-y-2 text-sm">
-                            <div
-                                v-for="(count, label) in report.visitFrequency"
-                                :key="label"
-                                class="flex justify-between border-b py-2"
-                            >
-                                <dt>{{ label }}</dt>
-                                <dd class="font-medium tabular-nums">
-                                    {{ count }}
-                                </dd>
-                            </div>
-                        </dl>
+                        <h2 class="mb-4 font-semibold">Gender</h2>
+                        <DonutChart
+                            label="Gender"
+                            :slices="countSlices(report.gender)"
+                            total-label="Patients"
+                            :total-display="countTotal(report.gender)"
+                        />
+                    </article>
+                    <article
+                        class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                    >
+                        <h2 class="mb-4 font-semibold">Visits per patient</h2>
+                        <ColumnChart
+                            label="Visits per patient"
+                            :bars="
+                                Object.entries(report.visitFrequency).map(
+                                    ([label, count]) => ({
+                                        label,
+                                        value: count,
+                                        detail: `${count} patients`,
+                                    }),
+                                )
+                            "
+                            height-class="h-44"
+                        />
                     </article>
                     <p
                         class="rounded-xl border border-dashed p-4 text-sm text-muted-foreground xl:col-span-2"
@@ -1002,6 +1265,26 @@ const occupancyMax = computed(() =>
                 </section>
 
                 <section
+                    v-if="report.kind === 'inventory'"
+                    class="min-w-0 rounded-2xl bg-card p-4 shadow-card md:p-5 dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="insights-top-medicines"
+                >
+                    <h2 id="insights-top-medicines" class="mb-4 font-semibold">
+                        Top medicines · gross item sales
+                    </h2>
+                    <RankingBars
+                        label="Top medicines"
+                        :items="
+                            report.medicineSales.map((row) => ({
+                                name: row.name,
+                                value: row.salesSen ?? 0,
+                                display: money(row.salesSen ?? 0),
+                            }))
+                        "
+                    />
+                </section>
+
+                <section
                     v-if="tableGroups.length"
                     class="grid gap-4 xl:grid-cols-2"
                     aria-label="Rankings"
@@ -1009,7 +1292,7 @@ const occupancyMax = computed(() =>
                     <article
                         v-for="group in visibleGroups"
                         :key="group.title"
-                        class="min-w-0 overflow-hidden rounded-[22px] bg-card shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+                        class="min-w-0 overflow-hidden rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     >
                         <div
                             class="flex flex-wrap items-center justify-between gap-3 border-b p-4"
@@ -1214,37 +1497,30 @@ const occupancyMax = computed(() =>
                     not supported by the current billing catalogue.
                 </p>
             </main>
-            <aside
-                class="flex min-w-0 flex-none flex-col gap-3.5"
-                aria-label="About this page"
+            <details
+                class="rounded-2xl bg-card px-4 py-3 shadow-card md:px-5 dark:ring-1 dark:ring-white/5"
+                aria-label="How this tab counts"
             >
-                <section
-                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                    aria-label="How this tab counts"
+                <summary
+                    class="cursor-pointer text-[15px] font-semibold marker:text-muted-foreground"
                 >
-                    <h2 class="text-[15px] font-semibold">
-                        How this tab counts
-                    </h2>
-                    <p class="rounded-xl bg-muted px-2.5 py-2 text-[12.5px]">
+                    How this tab counts
+                </summary>
+                <ul class="mt-2 grid gap-1.5 text-[13px] text-muted-foreground">
+                    <li>
                         Each figure is compared with the previous period of the
                         same length.
-                    </p>
-                    <p class="rounded-xl bg-muted px-2.5 py-2 text-[12.5px]">
+                    </li>
+                    <li>
                         Sales are net of invoice adjustments; item rankings stay
                         gross.
-                    </p>
-                </section>
-                <section
-                    class="flex flex-col gap-2 rounded-[26px] bg-card px-[18px] py-4 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-                    aria-label="About this page"
-                >
-                    <h2 class="text-[15px] font-semibold">About this page</h2>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Aggregate reports across the clinic. Aggregates only. No
-                        patient list or patient-level ranking.
-                    </p>
-                </section>
-            </aside>
+                    </li>
+                    <li>
+                        Aggregates only. No patient list or patient-level
+                        ranking.
+                    </li>
+                </ul>
+            </details>
         </div>
     </div>
 </template>

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { ChevronDown } from '@lucide/vue';
+import { ChevronDown, Info, Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
-import { ActionLink } from '@/components/ui/action-link';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -14,7 +14,9 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { trimQuantity } from '@/lib/supplier-terms';
 
 type Row = {
@@ -94,6 +96,15 @@ const visibleRows = computed(() =>
               (row) => row.to.branch === branchFilter.value,
           ),
 );
+const methodOpen = ref(false);
+const oneBranchHint = 'Tick suggestions for one branch at a time.';
+// One string so Prettier keeps the method sentence whole.
+const methodText =
+    'Their need is what brings them up to their maximum (or reorder level). What we can spare is our usable stock above our own level, less what is already waiting to be sent. The suggestion is the smaller of the two, in whole units.';
+const branchCount = (name: string | null) =>
+    name === null
+        ? props.suggestions.rows.length
+        : props.suggestions.rows.filter((row) => row.to.branch === name).length;
 const openKeys = ref<string[]>([]);
 const toggleOpen = (key: string) => {
     openKeys.value = openKeys.value.includes(key)
@@ -262,316 +273,336 @@ const generalError = computed(
 <template>
     <Head title="Stock other branches need" />
     <main
-        class="grid w-full min-w-0 content-start items-start gap-x-4 gap-y-3.5 px-4 py-4 text-sm lg:grid-cols-[minmax(0,1fr)_320px] lg:px-5 [&>*]:min-w-0 [&>*]:lg:col-start-1"
+        class="flex w-full min-w-0 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
         data-testid="replenishment-layout"
     >
-        <header
-            class="flex flex-wrap items-center gap-x-2 gap-y-2 border-b border-border pb-3 lg:col-span-2"
-        >
-            <BackLink href="/inventory" label="Inventory" />
-            <span aria-hidden="true" class="text-muted-foreground">/</span>
-            <span class="text-[13px] font-semibold"
-                >Stock other branches need</span
-            >
-            <Button
-                v-if="suggestions.canRequest && suggestions.rows.length"
-                type="button"
-                class="ms-auto min-h-11 max-lg:hidden lg:min-h-9"
-                :disabled="!ticked.length || !onePair"
-                data-testid="replenishment-request-these"
-                @click="requestThese"
-                >Request these</Button
-            >
-        </header>
-        <aside
-            v-if="suggestions.canRequest && suggestions.rows.length"
-            class="flex flex-col gap-3 rounded-xl bg-card p-4 shadow-card lg:col-start-2! lg:row-span-2 lg:row-start-2"
-            data-testid="replenishment-request-bar"
-            aria-label="New stock request"
-        >
-            <h2 class="text-[17px] font-semibold tracking-tight">
-                New stock request
-            </h2>
-            <p class="min-w-0 text-sm">
-                <template v-if="!ticked.length"
-                    >Tick suggestions to send them in a stock request.</template
-                >
-                <template v-else-if="onePair"
-                    >{{ ticked.length }}
-                    {{ ticked.length === 1 ? 'suggestion' : 'suggestions' }}
-                    ticked.</template
-                >
-                <template v-else-if="!oneDestination"
-                    >Tick suggestions for one branch at a time.</template
-                >
-                <template v-else
-                    >Tick suggestions sent from one of our locations at a
-                    time.</template
-                >
-            </p>
-            <ul
-                v-if="tickedRows.length"
-                class="flex flex-col divide-y divide-border"
-            >
-                <li
-                    v-for="row in tickedRows"
-                    :key="`ticked-${row.key}`"
-                    class="flex min-h-11 items-center justify-between gap-3 py-1.5"
-                >
-                    <span class="min-w-0 flex-1 break-words"
-                        >{{ row.skuCode }} · {{ row.itemName }}</span
-                    >
-                    <span
-                        v-if="stepLimits(row)"
-                        class="flex shrink-0 items-center gap-1"
-                        data-testid="replenishment-stepper"
-                    >
-                        <button
-                            type="button"
-                            class="inline-flex size-11 items-center justify-center rounded-full border border-input text-base font-semibold hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:size-9"
-                            :aria-label="`One less ${row.skuCode}`"
-                            :disabled="sideQuantity(row) === '1'"
-                            @click="step(row, -1)"
-                        >
-                            −
-                        </button>
-                        <span
-                            class="flex min-w-10 flex-col items-center text-center"
-                            aria-live="polite"
-                            ><span class="font-semibold tabular-nums">{{
-                                sideQuantity(row)
-                            }}</span
-                            ><span
-                                v-if="
-                                    sideQuantity(row) !==
-                                    trimQuantity(row.suggestedQuantity)
-                                "
-                                class="text-[12px] whitespace-nowrap text-muted-foreground"
-                                data-testid="replenishment-changed"
-                                >{{
-                                    `Changed from ${trimQuantity(row.suggestedQuantity)}`
-                                }}</span
-                            ></span
-                        >
-                        <button
-                            type="button"
-                            class="inline-flex size-11 items-center justify-center rounded-full border border-input text-base font-semibold hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:size-9"
-                            :aria-label="`One more ${row.skuCode}`"
-                            :disabled="
-                                Number(sideQuantity(row)) >=
-                                (stepLimits(row)?.max ?? 0)
-                            "
-                            @click="step(row, 1)"
-                        >
-                            +
-                        </button>
-                    </span>
-                    <span
-                        v-else
-                        class="font-semibold whitespace-nowrap tabular-nums"
-                        >{{
-                            quantity(row.suggestedQuantity, row.stockUnit)
-                        }}</span
-                    >
-                </li>
-            </ul>
-            <p class="text-xs text-muted-foreground">
-                Press <strong>Request these</strong> at the top. It is approved
-                and sent from this branch in Transfers, and received by the
-                other branch.
-            </p>
-            <Button
-                type="button"
-                variant="secondary"
-                :disabled="!ticked.length"
-                class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
-                data-testid="replenishment-clear"
-                @click="
-                    ticked = [];
-                    sideQuantities = {};
-                "
-                >Clear ticks</Button
-            >
-            <nav
-                class="flex flex-col gap-1 border-t border-border pt-3"
-                aria-label="Related"
-                data-testid="replenishment-related"
-            >
-                <h3 class="text-[13px] font-semibold text-muted-foreground">
-                    Related
-                </h3>
-                <ActionLink
-                    href="/inventory"
-                    variant="secondary"
-                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
-                    >Inventory operations</ActionLink
-                >
-                <ActionLink
-                    href="/inventory/reorder-suggestions"
-                    variant="secondary"
-                    class="min-h-11 rounded-full border-0 bg-muted hover:bg-accent lg:min-h-10"
-                    >Reorder suggestions</ActionLink
-                >
-            </nav>
-        </aside>
+        <!-- Page 49 (owner pick C, 8 Dec 2026): the Other branches tab of the Purchasing hub. -->
+        <PageHeader title="Purchasing" :description="suggestions.branchName">
+            <template #actions>
+                <InventoryHubLinks current="purchasing" />
+            </template>
+        </PageHeader>
+        <InventoryHubTabs hub="purchasing" current="replenishment" />
 
+        <!-- Page 49 (owner pick B, 9 Dec 2026): one slim blue card holds the branch pills, search, method, the counts
+             line and Request these; one line a medicine below, the whole row opens its details. -->
         <section
-            class="flex flex-col gap-3 rounded-xl bg-card px-5 py-4 shadow-card"
-            aria-labelledby="replenishment-title"
+            class="flex flex-col gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="Summary"
+            data-testid="replenishment-hero"
         >
-            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <h1
-                    id="replenishment-title"
-                    class="text-[17px] font-semibold tracking-tight"
-                >
-                    Stock other branches need
-                </h1>
-                <span class="text-[12.5px] text-muted-foreground">{{
-                    `What ${suggestions.branchName} can spare${branchNames.length ? ` for ${branchNames.join(' and ')}` : ''}`
-                }}</span>
-            </div>
-            <p class="sr-only">
-                {{
-                    `${suggestions.branchName} · Other branches at or below their reorder level, and stock this branch can spare. Nothing is sent from this page.`
-                }}
-            </p>
-            <p
-                class="text-[12.5px] text-muted-foreground"
-                data-testid="replenishment-method"
-            >
-                Their need is what brings them up to their maximum (or reorder
-                level). What we can spare is our usable stock above our own
-                level, less what is already waiting to be sent. The suggestion
-                is the smaller of the two, in whole units.
-            </p>
             <form
                 class="flex flex-wrap items-center gap-2"
                 role="search"
                 @submit.prevent="visit()"
             >
-                <label class="min-w-0 basis-full sm:flex-1 sm:basis-auto"
-                    ><span class="sr-only"
-                        >Search SKU, item, branch or location</span
-                    >
-                    <Input
-                        v-model="q"
-                        maxlength="100"
-                        placeholder="Search SKU, item, branch or location"
-                        class="h-11 border-0 bg-muted lg:h-10"
-                    />
-                </label>
                 <div
-                    class="flex flex-wrap items-center gap-1.5"
+                    v-if="branchNames.length"
+                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-[3px]"
                     role="group"
                     aria-label="Branch"
                     data-testid="replenishment-branches"
                 >
+                    <SlidingPill />
                     <button
                         v-for="name in [null, ...branchNames]"
                         :key="name ?? 'all'"
                         type="button"
                         :aria-pressed="branchFilter === name"
-                        class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-7"
                         :class="
                             branchFilter === name
-                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_currentColor]'
-                                : 'bg-muted text-foreground/80 hover:bg-accent'
+                                ? 'font-semibold text-foreground'
+                                : ''
                         "
                         @click="branchFilter = name"
                     >
                         {{ name ?? 'All branches' }}
+                        <span
+                            class="inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold text-primary-foreground tabular-nums"
+                            >{{ branchCount(name) }}</span
+                        >
                     </button>
                 </div>
-                <Button type="submit" variant="outline" class="sr-only"
-                    >Search</Button
+                <div class="relative min-w-[14rem] flex-1">
+                    <label class="sr-only" for="replenishment-search"
+                        >Search medicine, branch or location</label
+                    >
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <Input
+                        id="replenishment-search"
+                        v-model="q"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Search medicine, branch or location"
+                        class="h-11 rounded-full bg-background pl-10 lg:h-8"
+                    />
+                </div>
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[12.5px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                    :aria-expanded="methodOpen"
+                    aria-controls="replenishment-method-panel"
+                    @click="methodOpen = !methodOpen"
                 >
+                    <Info class="size-4" aria-hidden="true" />
+                    {{ methodOpen ? 'Hide' : "How it's worked out" }}
+                </button>
+                <Button type="submit" class="sr-only">Search</Button>
             </form>
+            <section
+                v-show="methodOpen"
+                id="replenishment-method-panel"
+                class="flex flex-col gap-2 rounded-xl bg-card/70 px-4 py-3 text-[12.5px]"
+                aria-label="How it is worked out"
+            >
+                <p class="leading-relaxed" data-testid="replenishment-method">
+                    {{ methodText }}
+                </p>
+                <p class="text-muted-foreground">
+                    Other branches at or below their reorder level, and stock
+                    {{ suggestions.branchName }} can spare.
+                </p>
+                <p class="text-muted-foreground">
+                    Nothing is sent from this page.
+                </p>
+            </section>
+            <div
+                class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-1"
+            >
+                <p
+                    class="text-[12.5px] text-muted-foreground tabular-nums"
+                    data-testid="replenishment-strip"
+                >
+                    <span
+                        :class="
+                            suggestions.total > 0
+                                ? 'font-medium text-foreground'
+                                : ''
+                        "
+                        >{{ suggestions.total }}
+                        {{
+                            suggestions.total === 1
+                                ? 'suggestion'
+                                : 'suggestions'
+                        }}</span
+                    >
+                    · {{ branchNames.length }}
+                    {{
+                        branchNames.length === 1
+                            ? 'branch in need'
+                            : 'branches in need'
+                    }}<template v-if="suggestions.lastPage > 1">
+                        on this page</template
+                    >
+                </p>
+                <div
+                    v-if="suggestions.canRequest && suggestions.rows.length"
+                    class="flex flex-wrap items-center gap-x-3 gap-y-1"
+                    data-testid="replenishment-request-bar"
+                >
+                    <p class="text-xs text-muted-foreground">
+                        <template v-if="!ticked.length"
+                            >Tick suggestions to send them in a stock request;
+                            it is approved and sent from this branch in
+                            Transfers.</template
+                        >
+                        <template v-else-if="onePair"
+                            >{{ ticked.length }} ticked · to
+                            {{ tickedRows[0].to.branch }} ·
+                            {{ tickedRows[0].to.location }}</template
+                        >
+                        <template v-else-if="!oneDestination">{{
+                            oneBranchHint
+                        }}</template>
+                        <template v-else
+                            >Tick suggestions sent from one of our locations at
+                            a time.</template
+                        >
+                        <template v-if="ticked.length">
+                            ·
+                            <button
+                                type="button"
+                                class="font-medium text-link underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                data-testid="replenishment-clear"
+                                @click="
+                                    ticked = [];
+                                    sideQuantities = {};
+                                "
+                            >
+                                Clear ticks
+                            </button></template
+                        >
+                    </p>
+                    <Button
+                        type="button"
+                        class="min-h-11 w-full rounded-full px-5 sm:w-auto lg:min-h-8"
+                        :disabled="!ticked.length || !onePair"
+                        data-testid="replenishment-request-these"
+                        @click="requestThese"
+                        >Request these<template v-if="ticked.length">
+                            ({{ ticked.length }})</template
+                        ></Button
+                    >
+                </div>
+            </div>
+        </section>
+
+        <section
+            class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card px-3.5 pt-3 pb-2.5 shadow-card dark:ring-1 dark:ring-white/5"
+            aria-label="Stock other branches need"
+        >
             <p
                 v-if="suggestions.rows.length === 0"
-                class="rounded-xl bg-card p-6 text-center text-sm text-muted-foreground shadow-card"
+                class="mx-1 my-2 text-sm text-muted-foreground"
             >
                 No other branch needs stock this branch can spare.
             </p>
             <ul
-                v-else
-                class="divide-y divide-border"
+                v-if="suggestions.rows.length"
+                class="text-sm"
                 aria-label="Stock other branches need"
             >
                 <li
                     v-for="row in visibleRows"
                     :key="row.key"
-                    class="space-y-3 px-2 py-2.5"
+                    class="border-b border-border/60 last:border-b-0"
                 >
+                    <!-- The whole row opens the details; the tick box, the − / + and the chevron keep their own click. -->
                     <div
-                        class="flex flex-wrap items-center justify-between gap-2"
+                        class="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 px-1 py-1.5 lg:min-h-12"
+                        data-testid="replenishment-row"
+                        @click="toggleOpen(row.key)"
                     >
                         <component
                             :is="suggestions.canRequest ? 'label' : 'div'"
-                            class="flex min-h-11 min-w-0 cursor-pointer items-start gap-3 lg:min-h-0"
+                            v-if="suggestions.canRequest"
+                            class="flex min-h-11 min-w-0 cursor-pointer items-center justify-center px-2.5 lg:min-h-0"
                             data-testid="replenishment-card-header"
+                            @click.stop
                         >
                             <input
-                                v-if="suggestions.canRequest"
                                 v-model="ticked"
                                 type="checkbox"
-                                class="mt-0.5 size-6 shrink-0 lg:size-4"
+                                class="size-6 shrink-0 lg:size-4"
                                 :value="row.key"
                                 :aria-label="`Send ${row.skuCode} to ${row.to.branch}, ${row.to.location}`"
                             />
-                            <span class="min-w-0">
-                                <span class="block font-medium break-words">
-                                    {{ row.skuCode }} · {{ row.itemName }}
-                                </span>
-                                <span
-                                    class="block text-sm text-muted-foreground"
-                                >
-                                    From {{ row.from.location }} to
-                                    {{ row.to.branch }} · {{ row.to.location }}
-                                </span>
-                            </span>
                         </component>
-                        <div class="flex items-center gap-4 sm:text-right">
-                            <span
-                                class="rounded-full bg-info-wash px-2.5 py-0.5 text-xs font-semibold text-info"
-                                >{{ row.to.branch }}</span
+                        <div class="min-w-0 flex-1">
+                            <p
+                                class="min-w-0 truncate max-lg:whitespace-normal"
+                                :title="`${row.itemName} · ${row.skuCode}`"
                             >
-                            <div>
-                                <p
-                                    class="text-[15px] font-semibold tabular-nums"
+                                <span class="font-medium">{{
+                                    row.itemName
+                                }}</span
+                                ><span
+                                    class="ml-1.5 text-xs text-muted-foreground"
+                                    >{{ row.skuCode }}</span
                                 >
-                                    {{
-                                        quantity(
-                                            row.suggestedQuantity,
-                                            row.stockUnit,
-                                        )
-                                    }}
-                                </p>
-                                <p class="text-[12.5px] text-muted-foreground">
-                                    Suggested to send
-                                </p>
-                            </div>
-                            <button
-                                type="button"
-                                class="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-8"
-                                :aria-expanded="openKeys.includes(row.key)"
-                                :aria-label="`Details for ${row.skuCode}`"
-                                @click="toggleOpen(row.key)"
+                            </p>
+                            <p
+                                class="text-[13px] text-muted-foreground tabular-nums"
+                                data-testid="replenishment-line"
                             >
-                                <ChevronDown
-                                    class="size-4 transition-transform"
-                                    :class="{
-                                        'rotate-180': openKeys.includes(
-                                            row.key,
-                                        ),
-                                    }"
-                                    aria-hidden="true"
-                                />
-                            </button>
+                                {{ row.from.location }} →
+                                <span class="font-medium text-foreground">{{
+                                    row.to.branch
+                                }}</span>
+                                · {{ row.to.location }} · they need
+                                {{ quantity(row.to.need, row.stockUnit) }} · we
+                                can spare
+                                {{ quantity(row.from.spare, row.stockUnit) }}
+                            </p>
                         </div>
+                        <!-- On a phone the amount takes its own line under the name. -->
+                        <div
+                            class="flex shrink-0 max-sm:order-last max-sm:w-full sm:justify-end"
+                            :class="
+                                suggestions.canRequest ? 'max-sm:pl-[52px]' : ''
+                            "
+                            @click.stop
+                        >
+                            <span
+                                v-if="
+                                    ticked.includes(row.key) && stepLimits(row)
+                                "
+                                class="flex shrink-0 items-center gap-1"
+                                data-testid="replenishment-stepper"
+                            >
+                                <button
+                                    type="button"
+                                    class="inline-flex size-11 items-center justify-center rounded-full border border-input text-base font-semibold hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:size-8"
+                                    :aria-label="`One less ${row.skuCode}`"
+                                    :disabled="sideQuantity(row) === '1'"
+                                    @click="step(row, -1)"
+                                >
+                                    −
+                                </button>
+                                <span
+                                    class="min-w-9 text-center font-semibold tabular-nums"
+                                    aria-live="polite"
+                                    :title="
+                                        sideQuantity(row) !==
+                                        trimQuantity(row.suggestedQuantity)
+                                            ? `Changed from ${trimQuantity(row.suggestedQuantity)}`
+                                            : undefined
+                                    "
+                                    :data-testid="
+                                        sideQuantity(row) !==
+                                        trimQuantity(row.suggestedQuantity)
+                                            ? 'replenishment-changed'
+                                            : undefined
+                                    "
+                                    >{{ sideQuantity(row) }}</span
+                                >
+                                <button
+                                    type="button"
+                                    class="inline-flex size-11 items-center justify-center rounded-full border border-input text-base font-semibold hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 lg:size-8"
+                                    :aria-label="`One more ${row.skuCode}`"
+                                    :disabled="
+                                        Number(sideQuantity(row)) >=
+                                        (stepLimits(row)?.max ?? 0)
+                                    "
+                                    @click="step(row, 1)"
+                                >
+                                    +
+                                </button>
+                            </span>
+                            <span
+                                v-else
+                                class="font-semibold whitespace-nowrap tabular-nums"
+                                >{{
+                                    quantity(
+                                        row.suggestedQuantity,
+                                        row.stockUnit,
+                                    )
+                                }}</span
+                            >
+                        </div>
+                        <button
+                            type="button"
+                            class="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:size-8"
+                            :aria-expanded="openKeys.includes(row.key)"
+                            :aria-label="`Details for ${row.skuCode}`"
+                            @click.stop="toggleOpen(row.key)"
+                        >
+                            <ChevronDown
+                                class="size-4 transition-transform"
+                                :class="{
+                                    'rotate-180': openKeys.includes(row.key),
+                                }"
+                                aria-hidden="true"
+                            />
+                        </button>
                     </div>
                     <div
                         v-if="openKeys.includes(row.key)"
-                        class="grid gap-3 text-sm md:grid-cols-2"
+                        class="grid gap-3 px-1 pb-2.5 text-sm md:grid-cols-2"
                     >
                         <section
                             class="min-w-0 rounded-[10px] bg-card-quiet p-3"
@@ -755,29 +786,14 @@ const generalError = computed(
                     </div>
                 </li>
             </ul>
+            <CompactPagination
+                v-if="suggestions.lastPage > 1"
+                :current-page="suggestions.page"
+                :last-page="suggestions.lastPage"
+                :total="suggestions.total"
+                @change="(page) => visit(page)"
+            />
         </section>
-        <CompactPagination
-            v-if="suggestions.total > 0"
-            :current-page="suggestions.page"
-            :last-page="suggestions.lastPage"
-            :total="suggestions.total"
-            @change="(page) => visit(page)"
-        />
-
-        <div
-            v-if="suggestions.canRequest && suggestions.rows.length"
-            class="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur lg:hidden"
-        >
-            <Button
-                type="button"
-                class="min-h-11 w-full"
-                :disabled="!ticked.length || !onePair"
-                data-testid="replenishment-request-these-mobile"
-                @click="requestThese"
-                >Request these</Button
-            >
-        </div>
-
         <Dialog v-model:open="sendOpen">
             <DialogContent
                 class="max-h-[90vh] overflow-x-hidden overflow-y-auto sm:max-w-3xl"
@@ -791,8 +807,8 @@ const generalError = computed(
                     >
                     <DialogDescription
                         >From {{ draft.fromName }} to {{ draft.toName }}. It is
-                        approved and sent from this branch in Inventory
-                        operations, and received by
+                        approved and sent from this branch in Transfers, and
+                        received by
                         {{ draft.toName.split(' · ')[0] }}.</DialogDescription
                     >
                 </DialogHeader>

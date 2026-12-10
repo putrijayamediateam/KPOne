@@ -267,6 +267,57 @@
     --sidebar: #141416;
 }
 
+/*
+ * Page review (owner, 7 Dec 2026, option C "modern, bold, cards with shadows"): the patient QR pages (check-in form
+ * and status) are light, with a solid brand-pink band behind the header and white cards that overlap it and cast a
+ * clear shadow. No navy and no pattern. The page puts the class on <html> while it is open, so pop-ups (the date
+ * picker) match; staff pages never get it. White on the pink #c92a62 is 5.3:1; muted text on white is 5.8:1 and on
+ * the field fill 5.2:1; the field edge #857a75 is 3.7:1 on the field fill.
+ */
+.kp-patient {
+    color-scheme: light;
+    --background: #f8f4f2;
+    --foreground: #1c1917;
+    --card: #ffffff;
+    --card-quiet: #f6f0ee;
+    --card-foreground: #1c1917;
+    --popover: #ffffff;
+    --popover-foreground: #1c1917;
+    --primary: #c92a62;
+    --primary-foreground: #ffffff;
+    --secondary: #f6f0ee;
+    --secondary-foreground: #1c1917;
+    --muted: #efe7e4;
+    --muted-foreground: #6b6460;
+    --accent: #f6f0ee;
+    --accent-foreground: #1c1917;
+    --brand: #c92a62;
+    --brand-strong: #a8204f;
+    --success: #17703c;
+    --success-wash: #e4f4ea;
+    --warning: #8a5300;
+    --warning-wash: #fbf0dc;
+    --destructive: #b4233c;
+    --border: #ebe3df;
+    --input: #857a75;
+    --field-fill: #ffffff;
+    --ring: #c92a62;
+    --link: #a8204f;
+    --shadow-card:
+        0 1px 2px rgb(28 25 23 / 0.06), 0 14px 34px -14px rgb(28 25 23 / 0.28);
+    --shadow-tile:
+        0 1px 2px rgb(28 25 23 / 0.05), 0 8px 18px -10px rgb(28 25 23 / 0.24);
+    color: var(--foreground);
+}
+
+/* The pink band: full width behind the header, so the first card overlaps it. */
+html.kp-patient body {
+    background:
+        linear-gradient(var(--primary), var(--primary)) top / 100% 196px
+            no-repeat,
+        var(--background);
+}
+
 @layer base {
     * {
         @apply border-border outline-ring;
@@ -308,6 +359,87 @@
     }
 }
 
+/* Owner, 7 Dec 2026: bordered fields are never square. Every hand-made single-line field and list with a border is
+   a pill and every bordered text box has soft corners, on every page, without touching each page. Fields joined to a
+   neighbour (one side flat) and the patient underline look keep their own corners. */
+@layer utilities {
+    :is(
+            input:not(
+                [type='checkbox'],
+                [type='radio'],
+                [type='range'],
+                [type='file'],
+                [type='color'],
+                [type='hidden']
+            ),
+            select
+        ).border:not(
+            .rounded-none,
+            [class*='rounded-l-'],
+            [class*='rounded-r-'],
+            [class*='rounded-t-'],
+            [class*='rounded-b-'],
+            .border-0
+        ) {
+        border-radius: 9999px;
+    }
+
+    textarea.border:not(
+            .rounded-none,
+            [class*='rounded-t-'],
+            [class*='rounded-b-'],
+            .border-0
+        ) {
+        border-radius: 1rem;
+    }
+
+    /* Owner, 8 Dec 2026: the browser's own dropdown arrow sits against the edge and clips a round field, so a
+       rounded native select draws its own chevron with room inside the curve. */
+    select.border:not(
+            [multiple],
+            [size],
+            .rounded-none,
+            [class*='rounded-l-'],
+            [class*='rounded-r-'],
+            [class*='rounded-t-'],
+            [class*='rounded-b-'],
+            .border-0
+        ) {
+        appearance: none;
+        padding-right: 2.25rem;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg' viewBox='0 0 24 24' fill='none' stroke='%238a8a93' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 0.85rem center;
+        background-size: 1rem;
+    }
+}
+
+/* SlidingPill (owner, 7 Dec 2026): once the shared pill sits under the chosen option, the option drops its own
+   highlight so the pill can slide; the options paint above it. In the utilities layer so it outranks `bg-card!`. */
+@layer utilities {
+    .kp-sliding {
+        position: relative;
+    }
+
+    .kp-sliding > :not(.kp-pill, .absolute, .sr-only) {
+        position: relative;
+        z-index: 1;
+    }
+
+    .kp-sliding
+        > :is(
+            [aria-pressed='true'],
+            [aria-checked='true'],
+            [aria-selected='true'],
+            [aria-current='page'],
+            [aria-current='true'],
+            :has(input:checked)
+        ) {
+        background-color: transparent !important;
+        box-shadow: none !important;
+    }
+}
+
 @layer components {
     .kp-page {
         @apply mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-4 px-4 py-4 md:px-5;
@@ -335,7 +467,63 @@
 
     /* Demo PublicQrForm: each step is its own white card on the grey page. */
     .kp-step-card {
-        @apply space-y-5 rounded-[14px] border bg-card p-[18px] shadow-card;
+        @apply space-y-5 rounded-3xl border border-border/60 bg-card p-[18px] shadow-card;
+    }
+
+    /* Page review (owner, 7 Dec 2026): the patient QR form's fields, tap options, chips and sticky buttons. */
+    .kp-field {
+        @apply min-h-12 w-full min-w-0 rounded-xl border border-input bg-field-fill px-3 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:ring-2 focus-visible:ring-ring/40 focus-visible:outline-none aria-invalid:border-destructive;
+    }
+
+    .kp-option {
+        @apply flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-2xl border border-border bg-card p-4 text-left shadow-[var(--shadow-tile)] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none has-[:checked]:border-2 has-[:checked]:border-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/60 aria-pressed:border-2 aria-pressed:border-primary;
+    }
+
+    .kp-chip {
+        @apply inline-flex min-h-11 cursor-pointer items-center rounded-full border border-border px-4 text-sm transition-colors has-[:checked]:border-primary has-[:checked]:bg-primary has-[:checked]:font-semibold has-[:checked]:text-primary-foreground has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/60;
+    }
+
+    /* Layout B (owner, 7 Dec 2026): filled fields with the label inside; an empty text box shows its label as a placeholder. */
+    .kp-fl {
+        @apply h-14 w-full min-w-0 rounded-t-[10px] rounded-b-[4px] border-0 border-b-2 border-input bg-card-quiet px-3 pt-5 pb-1 text-base text-foreground transition-colors placeholder:text-muted-foreground focus-visible:border-foreground focus-visible:outline-none aria-invalid:border-destructive;
+    }
+
+    .kp-fl-label {
+        @apply pointer-events-none absolute top-2 left-3 z-10 text-[11px] font-medium text-muted-foreground transition-all;
+    }
+
+    .kp-fl-wrap:has(> input:placeholder-shown:not(:focus)) > .kp-fl-label,
+    .kp-fl-wrap:has(> textarea:placeholder-shown:not(:focus)) > .kp-fl-label {
+        @apply top-[17px] text-[15px] font-normal;
+    }
+
+    .kp-seg {
+        @apply inline-flex rounded-[10px] bg-card-quiet p-0.5;
+    }
+
+    .kp-seg-item {
+        @apply cursor-pointer rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors has-[:checked]:bg-card has-[:checked]:font-semibold has-[:checked]:text-foreground has-[:checked]:shadow-[var(--shadow-tile)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/60;
+    }
+
+    .kp-step-actions {
+        @apply sticky bottom-0 z-10 -mx-[18px] -mb-[18px] flex gap-3 rounded-b-3xl border-t border-border bg-card/95 px-[18px] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur;
+    }
+
+    .kp-cta {
+        @apply flex min-h-14 flex-1 items-center justify-center gap-2 rounded-2xl bg-primary px-5 text-base font-bold text-primary-foreground shadow-[0_10px_24px_-10px_rgb(201_42_98/0.7)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card focus-visible:outline-none disabled:opacity-50;
+    }
+
+    /* The status page's big action tiles (option C). */
+    .kp-tile {
+        @apply flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-2xl border border-border/60 bg-card p-3 text-center text-sm leading-tight font-bold text-foreground shadow-[var(--shadow-tile)] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:opacity-60;
+    }
+
+    .kp-tile-primary {
+        @apply border-primary bg-primary text-primary-foreground shadow-[0_10px_24px_-10px_rgb(201_42_98/0.7)];
+    }
+
+    .kp-back {
+        @apply grid min-h-14 min-w-14 place-items-center rounded-2xl border border-border text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none;
     }
 }
 
@@ -364,4 +552,100 @@
 main:focus,
 [role='main']:focus {
     outline: none;
+}
+
+/* Owner, 4 Dec 2026 (page review): Show/Hide helpful info slides the side panel in and out instead of jumping.
+   Use <Transition name="helpful-panel"> around the panel. Beside the content (lg and up) it slides sideways and the
+   content widens with it; stacked under the content (phones) it fades and slides down. */
+.helpful-panel-enter-active,
+.helpful-panel-leave-active {
+    overflow: hidden;
+    transition:
+        opacity 220ms ease,
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        max-width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+        flex-basis 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.helpful-panel-enter-from,
+.helpful-panel-leave-to {
+    opacity: 0;
+    transform: translateY(-8px);
+}
+@media (min-width: 64rem) {
+    .helpful-panel-enter-from,
+    .helpful-panel-leave-to {
+        transform: translateX(24px);
+        max-width: 0 !important;
+        flex-basis: 0 !important;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .helpful-panel-enter-active,
+    .helpful-panel-leave-active {
+        transition: opacity 120ms linear;
+    }
+    .helpful-panel-enter-from,
+    .helpful-panel-leave-to {
+        transform: none;
+    }
+}
+
+/* Owner, 9 Dec 2026 ("option 2"): one look for the chosen row in every list: a faint blue tint and a short rounded blue
+   pill just inside the left edge. Put `row-chosen` on the chosen row and font-semibold on its name. */
+@utility row-chosen {
+    position: relative;
+    background-color: color-mix(in srgb, var(--accent-blue) 8%, transparent);
+
+    &::before {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 9px;
+        bottom: 9px;
+        width: 3px;
+        border-radius: 3px;
+        background-color: var(--accent-blue);
+    }
+
+    &:is(.dark *) {
+        background-color: color-mix(
+            in srgb,
+            var(--accent-blue) 16%,
+            transparent
+        );
+    }
+
+    /* A table row's ::before becomes an extra cell in Chrome, so on a <tr> the pill sits in the first cell instead. */
+    &:is(tr)::before {
+        content: none;
+    }
+
+    &:is(tr) > :first-child {
+        position: relative;
+    }
+
+    &:is(tr) > :first-child::before {
+        content: '';
+        position: absolute;
+        left: 4px;
+        top: 9px;
+        bottom: 9px;
+        width: 3px;
+        border-radius: 3px;
+        background-color: var(--accent-blue);
+    }
+}
+
+/* Page change from the side menu (Inertia view-transition): a soft cross-fade with the menu's close timing. */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
 }

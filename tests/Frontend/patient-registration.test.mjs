@@ -16,7 +16,26 @@ runInNewContext(
     }).outputText,
     { exports, require: createRequire(import.meta.url) },
 );
-const { phoneError, identityError } = exports;
+const { phoneError, identityError, nricDetails } = exports;
+
+test('page review: the IC fills date of birth and gender only from a real, past date', () => {
+    const today = '2026-12-04';
+    assert.deepEqual(
+        { ...nricDetails('900101-01-1235', today) },
+        { dateOfBirth: '1990-01-01', sex: 'male' },
+    );
+    assert.deepEqual(
+        { ...nricDetails('050315 10 1234', today) },
+        { dateOfBirth: '2005-03-15', sex: 'female' },
+    );
+    // 26 is this year, so 2026; a later day this year is in the future.
+    assert.equal(nricDetails('261231011234', today), null);
+    assert.equal(nricDetails('260101011234', today)?.dateOfBirth, '2026-01-01');
+    assert.equal(nricDetails('270101011234', today)?.dateOfBirth, '1927-01-01');
+    assert.equal(nricDetails('900230011234', today), null);
+    assert.equal(nricDetails('90010101123', today), null);
+    assert.equal(nricDetails('A90101011234', today), null);
+});
 
 test('passport validation matches released PHP Unicode whitespace and issuer normalization', () => {
     for (const [value, issuer] of [
@@ -245,10 +264,8 @@ test('phone component retains typed input, uses tel semantics and linked inline 
 });
 
 test('visible Gender labels keep released sex API field', () => {
-    for (const file of [
-        'components/patient/PatientFormFields.vue',
-        'pages/Registration/Create.vue',
-    ]) {
+    // Register visit no longer has its own patient form (page review, 4 Dec 2026): Create patient holds it.
+    for (const file of ['components/patient/PatientFormFields.vue']) {
         const page = readFileSync(
             new URL('../../resources/js/' + file, import.meta.url),
             'utf8',

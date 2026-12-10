@@ -230,6 +230,9 @@ export type ClinicalEncounterPage = {
         triage?: TriageZoneSummary | null;
         /** TRI-1e: the own doctor's read-only triage view. */
         triageViewUrl?: string | null;
+        currentMedicalCertificate?: { id: number; number: string } | null;
+        currentReferral?: { id: number; number: string } | null;
+        currentAttendance?: { id: number; number: string } | null;
         isPanel: boolean;
         panelNote: string | null;
         /** PNL-26c: the Panel total so far against the Panel's limit per visit; null when there is no limit. */
@@ -260,6 +263,8 @@ export type ClinicalEncounterPage = {
         startedAt: string;
         attendingClinician: string;
         canChooseDiagnosisPreset: boolean;
+        // Iris slice 2: "Ask Iris" for the attending doctor while Iris is switched on.
+        canAskIris?: boolean;
         lockVersion: number;
         updatedAt: string;
     };
@@ -319,4 +324,29 @@ export type ClinicalVitalLimits = {
         limit_value: string;
         zone: 'yellow' | 'red';
     }[];
+};
+
+/** Iris slice 2 (docs/agents/AI-CONSULTATION-DESIGN.md): suggestions only; medicines are catalogue rows. */
+export type IrisConsultationSuggestions = {
+    diagnoses: string[];
+    medicines: {
+        item: {
+            publicId: string;
+            code: string;
+            displayName: string;
+            strength: string | null;
+            dosageForm: string | null;
+            unit: string;
+            usualQuantity?: string | null;
+            defaultDosageAmount?: string | null;
+            defaultDosageUnit?: string | null;
+            defaultFrequency?: string | null;
+            defaultDuration?: string | null;
+            defaultInstruction?: string | null;
+            defaultPrecaution?: string | null;
+            defaultIndication?: string | null;
+        };
+        allergen: string | null;
+    }[];
+    missing: string[];
 };

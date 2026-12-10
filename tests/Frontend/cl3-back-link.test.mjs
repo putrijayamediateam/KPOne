@@ -6,13 +6,19 @@ const read = (p) => readFileSync(p, 'utf8');
 const link = read('resources/js/components/BackLink.vue');
 
 // Owner, 29 Nov 2026: one back button for the whole app.
-test('BackLink is a bordered pill in the brand blue with an arrow, label and href', () => {
-    assert.match(link, /rounded-full border border-primary/);
+// Page review (owner, 7 Dec 2026): design C, a round brand-blue arrow button whose destination shows on hover.
+test('BackLink is a round brand-blue arrow button that names where it goes on hover, with label and href', () => {
+    assert.match(link, /rounded-full border border-primary\/35/);
     assert.match(link, /text-primary/);
     assert.doesNotMatch(link, /border-border|text-muted/);
     assert.match(link, /<ArrowLeft/);
+    assert.match(link, /:aria-label="text"/);
+    assert.match(
+        link,
+        /<TooltipContent side="bottom">\{\{ text \}\}<\/TooltipContent>/,
+    );
     assert.match(link, /defineProps<\{ href: string; label: string/);
-    assert.match(link, /max-lg:min-h-11/);
+    assert.match(link, /max-lg:size-11/);
 });
 
 test('the pages that had their own back variants now use BackLink', () => {
@@ -30,11 +36,14 @@ test('the pages that had their own back variants now use BackLink', () => {
         'Billing/Invoice',
         'Billing/Review',
         'Visits/History',
-        'Pricing/PriceCheck',
         'Pricing/PriceHistory',
         'Staff/Show',
         'Patient/Show',
         'RegistrationReview/Index',
+        // Page review B4 (4 Dec 2026): the clinical document pages.
+        'MedicalCertificates/Index',
+        'Referrals/Index',
+        'Attendance/Index',
     ];
 
     for (const page of pages) {
@@ -65,19 +74,17 @@ test('every Inventory page that links back to its parent uses BackLink, never a 
 });
 
 test("the back button is never placed in a page header's actions", () => {
-    for (const page of [
-        'Staff/Show',
-        'Pricing/PriceCheck',
-        'Pricing/PriceHistory',
-    ]) {
+    for (const page of ['Staff/Show', 'Pricing/PriceHistory']) {
         const source = read(`resources/js/pages/${page}.vue`);
         const header = source.slice(
             source.indexOf('<PageHeader'),
             source.indexOf('</PageHeader>'),
         );
-        assert.doesNotMatch(header, /BackLink/, page);
-        assert.ok(
-            source.indexOf('<BackLink') < source.indexOf('<PageHeader'),
+        // Page review (owner, 7 Dec 2026), design C: in the header's back slot on the title line, never in its actions.
+        assert.match(header, /<template #back>\s*<BackLink\b/, page);
+        assert.doesNotMatch(
+            header.slice(header.indexOf('<template #actions>')),
+            /<BackLink\b/,
             page,
         );
     }

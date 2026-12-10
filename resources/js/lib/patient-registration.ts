@@ -109,6 +109,43 @@ function normalizePassportIssuer(value: string): string {
     ).toUpperCase();
 }
 
+/**
+ * Date of birth and gender read from a Malaysian IC (YYMMDD-PB-###G), only as a starting value the CA checks:
+ * a year not later than this year is 20YY, otherwise 19YY; an odd last digit is male, even is female.
+ * Returns null unless the value is 12 digits holding a real date that is not in the future.
+ */
+export function nricDetails(
+    value: string,
+    today: string,
+): { dateOfBirth: string; sex: 'male' | 'female' } | null {
+    const digits = value.replace(/[\s-]/g, '');
+
+    if (!/^\d{12}$/.test(digits)) {
+        return null;
+    }
+
+    const yy = Number(digits.slice(0, 2));
+    const year = yy <= Number(today.slice(2, 4)) ? 2000 + yy : 1900 + yy;
+    const month = Number(digits.slice(2, 4));
+    const day = Number(digits.slice(4, 6));
+    const date = new Date(Date.UTC(year, month - 1, day));
+
+    if (date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) {
+        return null;
+    }
+
+    const dateOfBirth = `${year}-${digits.slice(2, 4)}-${digits.slice(4, 6)}`;
+
+    if (dateOfBirth > today) {
+        return null;
+    }
+
+    return {
+        dateOfBirth,
+        sex: Number(digits[11]) % 2 === 1 ? 'male' : 'female',
+    };
+}
+
 export function identifierIssuer(type: string, issuer: string): string {
     return type === 'nric' ? 'MY' : issuer;
 }

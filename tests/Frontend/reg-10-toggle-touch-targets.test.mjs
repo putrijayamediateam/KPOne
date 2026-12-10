@@ -11,12 +11,24 @@ const source = readFileSync(
     'utf8',
 );
 
-test('the four Coverage and Urgency toggle buttons grow to 44 px below 1024 px', () => {
-    const buttons = source.match(/class="h-9 [^"]*rounded-sm[^"]*"/g);
-
-    assert.equal(buttons?.length, 4);
-
-    for (const button of buttons) {
-        assert.match(button, /max-lg:h-11/);
-    }
+// Clean Look port (owner, 4 Dec 2026): Coverage is the demo's choice chips and Urgent is a tick row; both stay 44 px below 1024 px.
+test('the Coverage choices, the Urgent pill and the Not ready tick row are 44 px below 1024 px', () => {
+    // Owner, 7 Dec 2026: every pill choice slides (SlidingPill).
+    assert.match(source, /const choiceClass = [^;]*min-h-11 [^;]*lg:min-h-8/);
+    assert.equal(
+        source.match(
+            /choiceClass\(\s*form\.coverage_type ===\s*'(?:self_pay|panel)',?\s*\)/g,
+        )?.length,
+        2,
+    );
+    assert.match(source, /const checkRowClass =\s*'flex min-h-11 /);
+    // Redesign round 2 (owner, 9 Dec 2026, layout B): Urgent is a Normal / Urgent pill, as on Edit visit.
+    assert.match(
+        source,
+        /:aria-pressed="\s*form\.priority === option\.value\s*"\s*:class="\s*choiceClass\(\s*form\.priority === option\.value,?\s*\)\s*"/,
+    );
+    assert.match(
+        source,
+        /role="checkbox"\s*:aria-checked="form\.not_ready"\s*:class="checkRowClass"/,
+    );
 });

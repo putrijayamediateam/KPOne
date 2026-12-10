@@ -78,7 +78,7 @@ class SupervisorPricingTest extends ClinicalTestCase
         $administrator = $this->actor('administrator');
         $this->selectBranch($administrator);
 
-        $this->get('/dashboard')->assertOk()
+        $this->get('/settings/profile')->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->missing('workspace.navigation.pricing')
                 ->where('workspace.navigation.clinicalServiceCatalogue', true));

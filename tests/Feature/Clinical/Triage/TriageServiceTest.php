@@ -63,6 +63,18 @@ class TriageServiceTest extends TriageTestCase
         }
     }
 
+    public function test_a_visit_registered_more_than_three_days_ago_is_refused_in_words_not_with_a_database_error(): void
+    {
+        $this->approvedGuideline();
+        [$ca, $visit] = $this->waitingFixture();
+        $visit->forceFill(['registered_at' => now()->subDays(4)])->saveQuietly();
+        $this->refused(fn () => $this->triage($ca, $visit->refresh()), 'more than three days ago');
+        $this->assertSame(0, VisitTriageAssessment::query()->where('visit_id', $visit->id)->count());
+
+        $visit->forceFill(['registered_at' => now()->subDays(2)])->saveQuietly();
+        $this->assertSame(1, $this->triage($ca, $visit->refresh())->sequence);
+    }
+
     public function test_every_other_role_is_refused_and_writes_nothing(): void
     {
         [, $visit] = $this->waitingFixture();

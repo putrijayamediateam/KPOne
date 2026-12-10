@@ -26,7 +26,7 @@ test('the treatment room error sits inside the treatment room group, after its c
     );
     assert.match(
         page,
-        /:describedby="\s*treatmentError \? 'recall-error' : undefined\s*"/,
+        /:describedby="\s*treatmentError\s*\?\s*'recall-error'\s*:\s*undefined\s*"/,
     );
     assert.match(
         page,

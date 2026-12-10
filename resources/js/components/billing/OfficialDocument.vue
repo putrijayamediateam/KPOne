@@ -200,7 +200,11 @@ const quantity = (value: string) =>
                     <span class="font-bold">{{
                         receipt ? 'Receipt No:' : 'Invoice No:'
                     }}</span>
-                    {{ receipt?.number ?? invoice.number }}
+                    <!-- Page review 36: a document number never breaks across lines on a phone. -->
+                    {{ ' '
+                    }}<span class="whitespace-nowrap">{{
+                        receipt?.number ?? invoice.number
+                    }}</span>
                 </p>
                 <p>
                     <span class="font-bold">Date:</span>
@@ -208,7 +212,10 @@ const quantity = (value: string) =>
                 </p>
                 <p v-if="receipt">
                     <span class="font-bold">Invoice No:</span>
-                    {{ invoice.number }}
+                    {{ ' '
+                    }}<span class="whitespace-nowrap">{{
+                        invoice.number
+                    }}</span>
                 </p>
             </div>
         </section>

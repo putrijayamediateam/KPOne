@@ -19,7 +19,7 @@ const presets = templateOf(
     read('resources/js/pages/ConsultationSettings/Index.vue'),
 );
 
-test('Business details uses PageHeader, with the shared BackLink pill above it (owner standard, 29 Nov 2026)', () => {
+test('Business details uses PageHeader, with the shared back button on its title line (owner, 7 Dec 2026)', () => {
     assert.equal((businessTemplate.match(/<PageHeader/g) ?? []).length, 1);
     assert.doesNotMatch(businessTemplate, /<h1/);
     const header = businessTemplate.slice(
@@ -27,8 +27,8 @@ test('Business details uses PageHeader, with the shared BackLink pill above it (
         businessTemplate.indexOf('</PageHeader>'),
     );
     assert.match(
-        businessTemplate,
-        /<BackLink href="\/clinic-management" label="Clinic Management" \/>\s*<PageHeader/,
+        header,
+        /<template #back>\s*<BackLink href="\/clinic-management" label="Clinic Management" \/>\s*<\/template>/,
     );
     assert.match(
         header,

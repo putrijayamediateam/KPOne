@@ -2,6 +2,10 @@
 // HR-10b /hr/appraisals: your own appraisals (everyone), and appraisal cycles and criteria (Director, HR Manager).
 // No ranking and no total score: each criterion is rated on its own.
 import { Head, Link } from '@inertiajs/vue3';
+import { Check } from '@lucide/vue';
+import { computed } from 'vue';
+import ConductHero from '@/components/hr/conduct/ConductHero.vue';
+import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -9,6 +13,7 @@ import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageHeader } from '@/components/ui/page-header';
 import {
     Sheet,
     SheetContent,
@@ -16,13 +21,18 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 
 import { useAppraisalsPage } from '@/composables/hr/useAppraisalsPage';
 import type { AppraisalsPageProps } from '@/composables/hr/useAppraisalsPage';
+import { useChosenPillInView } from '@/composables/hr/useChosenPillInView';
+import { openRow } from '@/composables/useRowLink';
+import { formatDate } from '@/lib/presentation';
 
 const props = defineProps<AppraisalsPageProps>();
+const { pillRow } = useChosenPillInView();
 const {
     errors,
     failure,
@@ -46,57 +56,115 @@ const {
     sendClose,
     textareaClass,
 } = useAppraisalsPage(props);
+
+// Open a cycle panel: Everyone picks every listed person, Choose clears the list so names can be tapped one by one.
+const staffModes = [
+    { value: 'everyone', label: 'Everyone' },
+    { value: 'choose', label: 'Choose' },
+] as const;
+const staffMode = computed(() => (allChosen.value ? 'everyone' : 'choose'));
+const chooseStaffMode = (mode: 'everyone' | 'choose') => {
+    if ((mode === 'everyone') !== allChosen.value) {
+        toggleAll();
+    }
+};
+const cyclePeriod = computed(() =>
+    cycleForm.start && cycleForm.end
+        ? `${formatDate(cycleForm.start)} – ${formatDate(cycleForm.end)}`
+        : 'Choose the first and last day',
+);
+
+// Layout B (owner, 9 Dec 2026): pill counts and the blue summary come only from the lists the server sends. Counts of
+// appraisals and cycles, never a score: there is no total and no ranking.
+const pillCount = (tab: string) =>
+    tab === 'mine'
+        ? props.appraisals.mine.length
+        : tab === 'cycles'
+          ? props.appraisals.cycles.length
+          : (props.appraisals.criteria?.items.length ?? 0);
+const hero = computed(() => {
+    const a = props.appraisals;
+
+    if (a.canManage) {
+        const open = a.cycles.filter((c) => c.status === 'open').length;
+
+        return {
+            headline: `${open} open ${open === 1 ? 'cycle' : 'cycles'}`,
+            line: 'Enter the criteria, open a cycle for chosen staff and rate each criterion from 1 to 5. A Director signs each appraisal off.',
+            tiles: [
+                {
+                    label: a.criteria
+                        ? `Criteria · version ${a.criteria.version}`
+                        : 'Criteria',
+                    value: a.criteria ? a.criteria.items.length : 'Not entered',
+                },
+                ...(a.tabs.includes('mine')
+                    ? [{ label: 'My appraisals', value: a.mine.length }]
+                    : []),
+            ],
+        };
+    }
+
+    const waiting = a.mine.filter(
+        (m) => m.status === 'sent' && !m.commented,
+    ).length;
+
+    return {
+        headline: `${a.mine.length} ${a.mine.length === 1 ? 'appraisal' : 'appraisals'} for you`,
+        line: 'Your appraisals from HR. Read each one and add your own comment.',
+        tiles: [{ label: 'Waiting for your comment', value: waiting }],
+    };
+});
 </script>
 
 <template>
     <Head title="Appraisals" />
-    <header
-        class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 text-[14px] leading-[1.45] backdrop-blur max-sm:px-4"
+    <div
+        class="flex w-full min-w-0 flex-1 flex-col gap-4 px-4 py-4 text-[14px] leading-[1.45] md:px-5"
         data-test="hr-appraisals"
     >
-        <div class="text-[13px] text-muted-foreground">Human Capital</div>
-        <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
-        <h1 class="text-[13px] font-semibold">Appraisals</h1>
-        <div v-if="tabs.length > 1" class="min-w-0">
-            <div
-                role="tablist"
-                aria-label="Appraisal sections"
-                class="ml-3 inline-flex flex-wrap rounded-full bg-[#e9e9ee] p-[3px] dark:bg-muted"
-            >
-                <button
-                    v-for="t in tabs"
-                    :key="t.value"
-                    type="button"
-                    role="tab"
-                    :aria-selected="appraisals.tab === t.value"
-                    :class="[
-                        'inline-flex min-h-8 items-center rounded-full px-3 text-[12.5px] max-lg:min-h-11',
-                        appraisals.tab === t.value
-                            ? 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.1)]'
-                            : 'font-medium text-muted-foreground',
-                    ]"
-                    @click="selectTab(t.value)"
+        <PageHeader eyebrow="Human Capital" title="Appraisals">
+            <template #title-extra>
+                <HrHubTabs hub="conduct" current="appraisals" />
+            </template>
+            <template v-if="tabs.length > 1" #actions>
+                <div
+                    ref="pillRow"
+                    role="tablist"
+                    aria-label="Appraisal sections"
+                    class="relative inline-flex max-w-[calc(100vw-2rem)] [scrollbar-width:none] items-center gap-0.5 overflow-x-auto rounded-full bg-muted p-1 sm:max-w-full sm:flex-wrap"
                 >
-                    {{ t.label }}
-                </button>
-            </div>
-        </div>
-        <span
-            class="rounded-full bg-card px-2.5 py-1 text-xs font-semibold text-muted-foreground ring-1 ring-foreground/[0.06]"
-            >1 to 5 per criterion · no total · no ranking</span
-        >
-    </header>
-    <div class="flex flex-col gap-4 px-5 pt-4 pb-5 max-sm:px-4">
-        <div class="flex flex-col gap-1">
-            <p class="text-[12.5px] text-[#86868b]">
-                {{
-                    appraisals.canManage
-                        ? "Enter the clinic's criteria, open a cycle for chosen staff, and rate each criterion from 1 to 5. A Director signs each appraisal off. There is no ranking and no total score."
-                        : 'Your appraisals from HR. Read each one and add your own comment.'
-                }}
-            </p>
-            <SyntheticNote />
-        </div>
+                    <SlidingPill remember="hr-appraisals-tabs" />
+                    <button
+                        v-for="t in tabs"
+                        :key="t.value"
+                        type="button"
+                        role="tab"
+                        :aria-selected="appraisals.tab === t.value"
+                        :class="[
+                            'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8',
+                            appraisals.tab === t.value
+                                ? 'font-semibold text-foreground'
+                                : '',
+                        ]"
+                        @click="selectTab(t.value)"
+                    >
+                        {{ t.label
+                        }}<span
+                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                            >{{ pillCount(t.value) }}</span
+                        >
+                    </button>
+                </div>
+            </template>
+        </PageHeader>
+        <ConductHero
+            label="Appraisals · 1 to 5 per criterion · no total · no ranking"
+            :headline="hero.headline"
+            :line="hero.line"
+            :tiles="hero.tiles"
+        />
+        <SyntheticNote />
 
         <ErrorState
             v-if="
@@ -125,8 +193,9 @@ const {
                 <li
                     v-for="a in appraisals.mine"
                     :key="a.id"
-                    class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    class="flex cursor-pointer flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-muted/40"
                     data-test="my-appraisal"
+                    @click="openRow($event, `/hr/appraisals/${a.id}`)"
                 >
                     <div class="min-w-0">
                         <div
@@ -271,7 +340,16 @@ const {
                             v-for="p in appraisals.cycle.people"
                             :key="p.id"
                             class="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                            :class="
+                                !p.refusal && 'cursor-pointer hover:bg-muted/40'
+                            "
                             data-test="cycle-person"
+                            @click="
+                                openRow(
+                                    $event,
+                                    p.refusal ? null : `/hr/appraisals/${p.id}`,
+                                )
+                            "
                         >
                             <div class="min-w-0">
                                 <div
@@ -471,98 +549,190 @@ const {
             </form>
         </section>
 
-        <!-- Open a cycle -->
+        <!-- Open a cycle (side-panel review, layout B, 9 Dec): live preview band, soft groups, staff as tap-to-toggle
+             name chips, sticky Cancel / Open cycle footer. The fields and what it saves are unchanged. -->
         <Sheet v-model:open="cycleForm.open">
             <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
+                side="right"
+                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
                 data-test="cycle-sheet"
             >
-                <SheetHeader>
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>Open a cycle</SheetTitle>
-                    <SheetDescription
+                    <SheetDescription class="sr-only"
                         >It uses the current criteria (version
                         {{ appraisals.criteria?.version }}). Its name, dates and
                         criteria never change.</SheetDescription
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="cycle-form"
+                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
                     @submit.prevent="saveCycle"
                 >
                     <ErrorState v-if="failure" :message="failure" />
-                    <div class="grid gap-1.5">
-                        <Label for="cycle-name">Name *</Label>
-                        <Input
-                            id="cycle-name"
-                            v-model="cycleForm.name"
-                            maxlength="80"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors.name"
-                        />
-                        <InputError :message="errors.name" />
+                    <!-- The cycle as it will be opened; it follows the form. -->
+                    <div
+                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                        aria-live="polite"
+                        data-test="cycle-preview"
+                    >
+                        <p class="truncate text-base font-semibold">
+                            {{ cycleForm.name.trim() || 'New cycle' }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ cyclePeriod }} · criteria version
+                            {{ appraisals.criteria?.version }}
+                        </p>
+                        <p class="mt-1 flex flex-wrap gap-1.5">
+                            <span
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px] tabular-nums"
+                                >{{ cycleForm.workers.length }} of
+                                {{ appraisals.workers.length }} staff</span
+                            >
+                            <span
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >Name, dates and criteria never change</span
+                            >
+                        </p>
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label for="cycle-start">First day *</Label>
-                        <DateField
-                            id="cycle-start"
-                            v-model="cycleForm.start"
-                            :aria-invalid="!!errors.period_start"
-                        />
-                        <InputError :message="errors.period_start" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="cycle-end">Last day *</Label>
-                        <DateField
-                            id="cycle-end"
-                            v-model="cycleForm.end"
-                            :min="cycleForm.start || undefined"
-                            :aria-invalid="!!errors.period_end"
-                        />
-                        <InputError :message="errors.period_end" />
-                    </div>
-                    <fieldset class="flex flex-col gap-1">
-                        <legend class="mb-1 text-sm font-medium">
-                            Staff to appraise *
-                        </legend>
-                        <label
-                            class="flex min-h-11 items-center gap-2 text-sm font-medium lg:min-h-0"
-                        >
-                            <input
-                                type="checkbox"
-                                class="size-4"
-                                :checked="allChosen"
-                                @change="toggleAll"
+
+                    <section
+                        class="flex flex-col gap-3 rounded-[18px] bg-muted/50 px-4 py-3"
+                    >
+                        <h3 class="text-sm font-semibold">Cycle</h3>
+                        <div class="grid gap-1.5">
+                            <Label for="cycle-name">Name *</Label>
+                            <Input
+                                id="cycle-name"
+                                v-model="cycleForm.name"
+                                maxlength="80"
+                                class="max-lg:h-11"
+                                :aria-invalid="!!errors.name"
                             />
-                            Everyone ({{ appraisals.workers.length }})
-                        </label>
-                        <label
-                            v-for="w in appraisals.workers"
-                            :key="w.id"
-                            class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
+                            <InputError :message="errors.name" />
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="grid gap-1.5">
+                                <Label for="cycle-start">First day *</Label>
+                                <DateField
+                                    id="cycle-start"
+                                    v-model="cycleForm.start"
+                                    :aria-invalid="!!errors.period_start"
+                                />
+                                <InputError :message="errors.period_start" />
+                            </div>
+                            <div class="grid gap-1.5">
+                                <Label for="cycle-end">Last day *</Label>
+                                <DateField
+                                    id="cycle-end"
+                                    v-model="cycleForm.end"
+                                    :min="cycleForm.start || undefined"
+                                    :aria-invalid="!!errors.period_end"
+                                />
+                                <InputError :message="errors.period_end" />
+                            </div>
+                        </div>
+                    </section>
+
+                    <section
+                        class="flex flex-col gap-2.5 rounded-[18px] bg-muted/50 px-4 py-3"
+                        aria-labelledby="cycle-staff-label"
+                    >
+                        <div
+                            class="flex flex-wrap items-center justify-between gap-2"
                         >
-                            <input
-                                v-model="cycleForm.workers"
-                                type="checkbox"
-                                :value="w.id"
-                                class="size-4"
-                            />
-                            {{ w.name }}
-                        </label>
-                        <p class="text-xs text-muted-foreground">
-                            Staff with an open staff file and an active account.
-                            Locums are not appraised in KPOne.
+                            <h3
+                                id="cycle-staff-label"
+                                class="text-sm font-semibold"
+                            >
+                                Staff to appraise *
+                            </h3>
+                            <div
+                                class="relative inline-flex rounded-full bg-muted p-[3px]"
+                                role="group"
+                                aria-label="Who to appraise"
+                                data-test="cycle-staff-mode"
+                            >
+                                <SlidingPill />
+                                <Button
+                                    v-for="m in staffModes"
+                                    :key="m.value"
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    class="min-h-11 rounded-full sm:min-h-8"
+                                    :class="
+                                        staffMode === m.value
+                                            ? 'bg-card text-foreground shadow-card hover:bg-card hover:text-foreground'
+                                            : 'text-muted-foreground'
+                                    "
+                                    :aria-pressed="staffMode === m.value"
+                                    @click="chooseStaffMode(m.value)"
+                                    >{{ m.label }}</Button
+                                >
+                            </div>
+                        </div>
+                        <ul
+                            class="flex flex-wrap gap-1.5"
+                            data-test="cycle-staff"
+                        >
+                            <li v-for="w in appraisals.workers" :key="w.id">
+                                <label
+                                    class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring sm:min-h-8"
+                                    :class="
+                                        cycleForm.workers.includes(w.id)
+                                            ? 'bg-primary/10 font-semibold text-foreground'
+                                            : 'bg-card text-muted-foreground shadow-card hover:text-foreground'
+                                    "
+                                >
+                                    <input
+                                        v-model="cycleForm.workers"
+                                        type="checkbox"
+                                        :value="w.id"
+                                        class="sr-only"
+                                    />
+                                    <Check
+                                        v-if="cycleForm.workers.includes(w.id)"
+                                        class="size-3.5 text-link"
+                                        aria-hidden="true"
+                                    />{{ w.name }}
+                                </label>
+                            </li>
+                        </ul>
+                        <p class="text-xs text-foreground/75">
+                            Tap a name to add or remove it. Staff with an open
+                            staff file and an active account. Locums are not
+                            appraised in KPOne.
                         </p>
                         <InputError :message="errors.worker_ids" />
-                    </fieldset>
+                    </section>
+                </form>
+                <div
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    data-test="cycle-foot"
+                >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="cycleForm.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="max-lg:min-h-11"
+                        form="cycle-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="cycleForm.processing"
                         data-test="cycle-save"
                     >
-                        {{ cycleForm.processing ? 'Opening…' : 'Open cycle' }}
+                        {{
+                            cycleForm.processing
+                                ? 'Opening…'
+                                : `Open cycle · ${cycleForm.workers.length} staff`
+                        }}
                     </Button>
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
 

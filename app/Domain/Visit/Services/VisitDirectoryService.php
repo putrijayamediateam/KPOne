@@ -368,9 +368,10 @@ class VisitDirectoryService
         Gate::forUser($actor)->authorize('view', $visit);
         $visit->load([
             'branch:id,code,name,timezone',
-            'patient:id,patient_number,full_name,date_of_birth,sex',
+            // organisation_id: the patient policy reads it for the profile link; it is not sent to the page.
+            'patient:id,organisation_id,patient_number,full_name,date_of_birth,sex',
             'assignedDoctor:id,name',
-            'queueEntry:id,organisation_id,branch_id,visit_id,operational_date,queue_number,status,queued_at,called_at,returned_from_dispensary_at,lock_version',
+            'queueEntry:id,organisation_id,branch_id,visit_id,operational_date,queue_number,status,queued_at,called_at,returned_from_dispensary_at,removal_reason,lock_version',
             'otcQueueEntry:id,visit_id,queue_number,status,queued_at',
             'reasonAssignments.reason:id,public_id,name',
         ]);
@@ -430,9 +431,18 @@ class VisitDirectoryService
                 'status' => $visibleQueueEntry->status,
                 'queuedAt' => $visibleQueueEntry->queued_at->toIso8601String(),
                 'calledAt' => $visibleQueueEntry->called_at?->toIso8601String(),
+                // Page review (owner, 7 Dec 2026, layout B): why the patient left the queue (sent to dispensary or
+                // billing), so the journey line and the queue card name the next step; no clinical content.
+                'removalReason' => $visibleQueueEntry->removal_reason,
                 'lockVersion' => $visibleQueueEntry->lock_version,
             ] : null,
             'can' => [
+                // Layout B links, each only where the viewer may already open that page.
+                'viewPatient' => Gate::forUser($actor)->allows('view', $visit->patient),
+                'history' => $actor->can('visits.history.view.branch'),
+                'openBilling' => ($actor->can('billing.view.branch') || $actor->can('billing.summary.branch'))
+                    && ($visit->status === Visit::STATUS_COMPLETED
+                        || ($visit->queueEntry?->status === QueueEntry::STATUS_REMOVED && $visit->queueEntry->removal_reason === 'sent_to_billing')),
                 'update' => $actor->can('update', $visit),
                 'cancel' => $actor->can('cancel', $visit),
                 'sendToWaiting' => $canSendToWaiting,
@@ -450,6 +460,10 @@ class VisitDirectoryService
         $branch = $this->activeBranch($actor);
         $date = now()->setTimezone($branch->timezone)->toDateString();
         $auto = $rosterOnly && $this->assignment->isAvailable($branch, CarbonImmutable::now());
+        // Page review (owner, 6 Dec 2026): with Auto off the doctor cards still say who is free, how many wait and who
+        // has no room, as the demo does; never sales or targets.
+        $eligible = $auto ? null : $this->doctors->eligibleDoctors($branch, $date)->keyBy('id');
+        $status = $eligible === null ? [] : $this->assignment->todayStatus($branch, $eligible);
 
         return [
             'branch' => $branch->only(['id', 'code', 'name', 'timezone']),
@@ -460,7 +474,10 @@ class VisitDirectoryService
                 : ['available' => false, 'enabled' => $rosterOnly && $this->assignment->isEnabled($branch), 'overrideReasons' => []],
             'doctors' => $auto
                 ? collect($this->assignment->recommend($actor, $branch, CarbonImmutable::now(), null)['list'])->values()
-                : $this->doctors->eligibleDoctors($branch, $date)->map->only(['id', 'name'])->values(),
+                : $eligible->map(fn (User $doctor, int $id): array => [
+                    'id' => $id, 'name' => (string) $doctor->name, ...$status[$id],
+                    'free' => $status[$id]['free'] && $status[$id]['room'],
+                ])->values(),
             'panels' => Panel::query()->where('organisation_id', $actor->organisation_id)
                 ->where('is_active', true)->orderBy('name')->get(['id', 'name']),
         ];
@@ -484,6 +501,23 @@ class VisitDirectoryService
         $doctor = collect($pick['list'])->firstWhere('id', $pick['doctorId']);
 
         return $doctor === null ? null : ['id' => (int) $doctor['id'], 'name' => (string) $doctor['name']];
+    }
+
+    /**
+     * Clean Look: the Registration board drawn blurred and inert behind the Register visit dialog (and its New patient
+     * step). Read only, and only for an account that may see the board; no other-branch counts and no QR intakes.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function backdropBoard(User $actor): ?array
+    {
+        return $actor->can('viewAny', Visit::class) ? [
+            'visits' => $this->search($actor, []),
+            'options' => $this->consoleOptions($actor),
+            'canCreate' => true,
+            'branchesToday' => null,
+            'qrIntakes' => null,
+        ] : null;
     }
 
     /** @return array<string, mixed> */
@@ -570,7 +604,8 @@ class VisitDirectoryService
         $to = filled($criteria['date_to'] ?? null)
             ? $today->createFromFormat('Y-m-d', (string) $criteria['date_to'], $branch->timezone)->endOfDay()
             : $from->endOfDay();
-        if ($to->lt($from) || $from->diffInDays($to) > 30) {
+        // Whole days, so a full 31-day month is accepted as the message says (page review, 4 Dec 2026).
+        if ($to->lt($from) || $from->diffInDays($to->startOfDay()) > 30) {
             throw ValidationException::withMessages(['date_to' => 'Registration Console date range may not exceed 31 days.']);
         }
 

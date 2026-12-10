@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { Head, router, usePage } from '@inertiajs/vue3';
+import { Info } from '@lucide/vue';
 import { computed, nextTick, reactive, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { trimQuantity } from '@/lib/supplier-terms';
 
@@ -195,6 +199,7 @@ const errors = computed(
 const busy = ref(false);
 // Port (demo SupplierInvoices): Record an invoice opens in the middle card; the list picks the invoice shown there.
 const recordOpen = ref(false);
+const aboutOpen = ref(false);
 const selectedId = ref<string | null>(null);
 const current = computed(
     () =>
@@ -572,92 +577,87 @@ const decisionError = computed(() =>
 
 <template>
     <Head title="Supplier invoices" />
-    <main class="flex w-full flex-col gap-4 px-4 py-6 text-sm lg:px-8">
-        <BackLink href="/inventory" label="Inventory" />
+    <main
+        class="flex w-full flex-col gap-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6"
+    >
         <PageHeader
-            title="Supplier invoices"
+            class="text-base"
+            title="Purchasing"
             :description="invoices.branchName"
         >
-            <template v-if="invoices.can.record" #actions>
-                <Button
-                    v-if="!recordOpen"
-                    type="button"
-                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
-                    data-testid="record-invoice-open"
-                    @click="recordOpen = true"
-                    >Record an invoice</Button
-                >
-                <Button
-                    v-else
-                    type="submit"
-                    form="record-invoice-body"
-                    class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
-                    :disabled="busy"
-                    >Record invoice</Button
-                >
+            <template #actions>
+                <InventoryHubLinks current="purchasing" />
+                <template v-if="invoices.can.record">
+                    <Button
+                        v-if="!recordOpen"
+                        type="button"
+                        class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                        data-testid="record-invoice-open"
+                        @click="recordOpen = true"
+                        >Record an invoice</Button
+                    >
+                    <Button
+                        v-else
+                        type="submit"
+                        form="record-invoice-body"
+                        class="min-h-11 w-full rounded-full sm:w-auto lg:min-h-9"
+                        :disabled="busy"
+                        >Record invoice</Button
+                    >
+                </template>
             </template>
         </PageHeader>
-        <p
-            class="rounded-[14px] border bg-card px-4 py-2.5 text-[13px] shadow-card"
+        <InventoryHubTabs hub="purchasing" current="bills" />
+        <section
+            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="Supplier invoices by status"
+            data-testid="bill-hero"
         >
-            Record the supplier's invoice against its purchase order. KPOne
-            compares each line with what was ordered, what was received and what
-            it cost (three-way match). Any difference waits for a Finance
-            Officer who did not record it.
-            <strong>KPOne pays nothing:</strong> a matched or accepted invoice
-            is ready to pay outside KPOne.
-        </p>
-
-        <p
-            v-if="!invoices.can.view"
-            class="rounded-xl bg-card-quiet p-4 text-sm"
-            data-testid="no-invoice-access"
-        >
-            Supplier invoices are recorded by an Account Assistant or Finance
-            Officer and approved by a Finance Officer.
-        </p>
-
-        <!-- Port (demo SupplierInvoices): list | invoice or record form | decide column. -->
-        <div v-else class="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <aside
-                class="flex w-full min-w-0 flex-col gap-1 rounded-[14px] border bg-card p-3 shadow-card lg:w-[290px] lg:shrink-0"
-                aria-label="Invoices"
+            <nav
+                v-if="invoices.can.view"
+                aria-label="Invoice status"
+                data-testid="invoice-tabs"
             >
-                <h2 class="mx-2 mt-1 mb-1.5 text-[17px] font-semibold">
-                    Supplier invoices
-                </h2>
-                <nav
-                    aria-label="Invoice status"
-                    class="flex flex-wrap gap-1.5 px-1.5 pb-2"
-                    data-testid="invoice-tabs"
-                >
-                    <button
-                        v-for="tab in tabs"
-                        :key="tab.value"
-                        type="button"
-                        class="min-h-11 cursor-pointer rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                        :class="
-                            invoices.pay === 'all' && tab.value === invoices.tab
-                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]'
-                                : 'bg-muted text-foreground'
-                        "
-                        :aria-current="
-                            invoices.pay === 'all' && tab.value === invoices.tab
-                                ? 'page'
-                                : undefined
-                        "
-                        @click="visit(tab.value)"
-                    >
-                        {{ tab.label }} · {{ invoices.counts[tab.value] }}
-                    </button>
-                </nav>
+                <ul class="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+                    <li v-for="tab in tabs" :key="tab.value" class="flex">
+                        <button
+                            type="button"
+                            class="flex w-full min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :class="
+                                invoices.pay === 'all' &&
+                                tab.value === invoices.tab
+                                    ? 'bg-card ring-2 ring-primary/60'
+                                    : 'bg-card/70 hover:bg-card'
+                            "
+                            :aria-current="
+                                invoices.pay === 'all' &&
+                                tab.value === invoices.tab
+                                    ? 'page'
+                                    : undefined
+                            "
+                            data-testid="invoice-tile"
+                            @click="visit(tab.value)"
+                        >
+                            <span
+                                class="text-xl font-semibold tracking-[-0.02em] tabular-nums sm:text-2xl"
+                                >{{ invoices.counts[tab.value] }}</span
+                            >
+                            <span class="text-xs text-muted-foreground">{{
+                                tab.label
+                            }}</span>
+                        </button>
+                    </li>
+                </ul>
+            </nav>
+            <div v-if="invoices.can.view">
                 <!-- STK-49 (Daniel): the payment filter, a segmented control with counts; a select on a phone. -->
-                <div class="px-1.5 pb-2" data-testid="pay-filter">
+                <div class="mt-3 lg:max-w-md" data-testid="pay-filter">
                     <div
                         role="group"
                         aria-label="Payment"
                         class="hidden w-full gap-0.5 rounded-full bg-muted p-0.5 lg:flex"
                     >
+                        <SlidingPill />
                         <button
                             v-for="filter in payFilters"
                             :key="filter.value"
@@ -704,6 +704,84 @@ const decisionError = computed(() =>
                         Overdue = unpaid and past the due date.
                     </p>
                 </div>
+            </div>
+            <p
+                v-if="invoices.can.view && !invoices.showAmounts"
+                class="mt-2 text-[12.5px] text-muted-foreground"
+                data-testid="amounts-hidden-note"
+            >
+                Invoice amounts are shown only to a Director or Finance Officer.
+            </p>
+            <div class="mt-3 flex flex-col items-start gap-2">
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                    :aria-expanded="aboutOpen"
+                    aria-controls="bill-about"
+                    @click="aboutOpen = !aboutOpen"
+                >
+                    <Info class="size-4" aria-hidden="true" />
+                    {{ aboutOpen ? 'Hide' : 'About this page' }}
+                </button>
+                <div
+                    v-show="aboutOpen"
+                    id="bill-about"
+                    class="grid gap-2 rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground"
+                    data-testid="hub-page-note"
+                >
+                    <p>
+                        Record the supplier's invoice against its purchase
+                        order. KPOne compares each line with what was ordered,
+                        what was received and what it cost (three-way match).
+                        Any difference waits for a Finance Officer who did not
+                        record it. <strong>KPOne pays nothing:</strong> a
+                        matched or accepted invoice is ready to pay outside
+                        KPOne.
+                    </p>
+                    <p>
+                        Supplier invoices are recorded by an Account Assistant
+                        or Finance Officer and approved by a Finance Officer.
+                        The Director sees them without deciding.
+                    </p>
+                    <p class="flex flex-wrap gap-2">
+                        <Button
+                            as-child
+                            variant="outline"
+                            class="h-11 rounded-full lg:h-9"
+                            ><a href="/inventory/supplier-terms"
+                                >Supplier price list</a
+                            ></Button
+                        >
+                        <Button
+                            as-child
+                            variant="outline"
+                            class="h-11 rounded-full lg:h-9"
+                            ><a href="/inventory">Purchase orders</a></Button
+                        >
+                    </p>
+                </div>
+            </div>
+        </section>
+
+        <EmptyState
+            v-if="!invoices.can.view"
+            title="You cannot open supplier invoices"
+            description="Supplier invoices are recorded by an Account Assistant or Finance Officer and approved by a Finance Officer."
+            data-testid="no-invoice-access"
+        />
+
+        <!-- Page review 65 (owner pick 9 Dec 2026, layout B): list | the invoice, with its decision and payment inside it. -->
+        <div
+            v-else
+            class="grid items-start gap-4 lg:grid-cols-[300px_minmax(0,1fr)]"
+        >
+            <aside
+                class="flex w-full min-w-0 flex-col gap-1 rounded-2xl bg-card p-3 shadow-card dark:ring-1 dark:ring-white/5"
+                aria-label="Invoices"
+            >
+                <h2 class="mx-2 mt-1 mb-1 text-[15px] font-semibold">
+                    Supplier invoices
+                </h2>
                 <p
                     v-if="invoices.invoices.rows.length === 0"
                     class="mx-2 my-1.5 text-muted-foreground"
@@ -717,7 +795,7 @@ const decisionError = computed(() =>
                     class="flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-[14px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     :class="
                         !recordOpen && current?.publicId === invoice.publicId
-                            ? 'bg-muted shadow-[inset_3px_0_0_var(--accent-blue)]'
+                            ? 'row-chosen'
                             : ''
                     "
                     :aria-pressed="current?.publicId === invoice.publicId"
@@ -725,29 +803,37 @@ const decisionError = computed(() =>
                     @click="pick(invoice)"
                 >
                     <span class="min-w-0 flex-1">
-                        <span class="block font-medium whitespace-nowrap">{{
-                            invoice.number
-                        }}</span>
-                        <span class="text-xs text-muted-foreground"
+                        <span
+                            class="block whitespace-nowrap"
+                            :class="
+                                !recordOpen &&
+                                current?.publicId === invoice.publicId
+                                    ? 'font-semibold'
+                                    : 'font-medium'
+                            "
+                            >{{ invoice.number }}</span
+                        >
+                        <span class="block text-xs text-muted-foreground"
                             >{{ invoice.supplier
                             }}<template v-if="invoices.showAmounts">
                                 · {{ money(invoice.totalSen) }}</template
                             ></span
                         >
-                        <StatusBadge
-                            v-if="dueWords(invoice)"
-                            class="mt-0.5"
-                            status="due"
-                            :label="dueWords(invoice)?.text ?? ''"
-                            :tone="dueWords(invoice)?.tone"
-                            dot
-                        />
+                        <span class="mt-1 flex flex-wrap gap-1">
+                            <StatusBadge
+                                :status="invoice.status"
+                                :label="statusLabel[invoice.status]"
+                                :tone="statusTone[invoice.status]"
+                            />
+                            <StatusBadge
+                                v-if="dueWords(invoice)"
+                                status="due"
+                                :label="dueWords(invoice)?.text ?? ''"
+                                :tone="dueWords(invoice)?.tone"
+                                dot
+                            />
+                        </span>
                     </span>
-                    <StatusBadge
-                        :status="invoice.status"
-                        :label="statusLabel[invoice.status]"
-                        :tone="statusTone[invoice.status]"
-                    />
                 </button>
                 <CompactPagination
                     v-if="invoices.invoices.total > 0"
@@ -759,7 +845,7 @@ const decisionError = computed(() =>
             </aside>
 
             <section
-                class="flex min-w-0 flex-1 flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
+                class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 :aria-label="recordOpen ? 'Record an invoice' : 'Invoice'"
             >
                 <template v-if="recordOpen">
@@ -997,24 +1083,95 @@ const decisionError = computed(() =>
                     </form>
                 </template>
                 <template v-else-if="current">
-                    <div class="flex flex-wrap items-center gap-2.5">
-                        <h2 class="text-[17px] font-semibold">
-                            Invoice {{ current.number }}
-                        </h2>
-                        <StatusBadge
-                            :status="current.status"
-                            :label="statusLabel[current.status]"
-                            :tone="statusTone[current.status]"
-                        />
-                    </div>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        {{ current.supplier }} · invoice date
-                        {{ current.invoiceDate }} · Order
-                        {{ current.orderNumber
-                        }}<template v-if="invoices.showAmounts">
-                            · total {{ money(current.totalSen) }}</template
+                    <div
+                        class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                    >
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex flex-wrap items-center gap-2.5">
+                                <h2 class="text-[17px] font-semibold">
+                                    Invoice {{ current.number }}
+                                </h2>
+                                <StatusBadge
+                                    :status="current.status"
+                                    :label="statusLabel[current.status]"
+                                    :tone="statusTone[current.status]"
+                                />
+                            </div>
+                            <p class="text-[12.5px] text-muted-foreground">
+                                {{ current.supplier }} · invoice date
+                                {{ current.invoiceDate }} · Order
+                                {{ current.orderNumber
+                                }}<template v-if="invoices.showAmounts">
+                                    · total
+                                    {{ money(current.totalSen) }}</template
+                                >
+                            </p>
+                        </div>
+                        <div
+                            v-if="!recordOpen && current.status === 'waiting'"
+                            class="flex min-w-0 flex-col gap-2 sm:max-w-[320px] sm:items-end sm:text-right"
+                            data-testid="invoice-decision"
                         >
-                    </p>
+                            <template
+                                v-if="
+                                    !recordOpen &&
+                                    current &&
+                                    current.status === 'waiting' &&
+                                    invoices.can.approve
+                                "
+                            >
+                                <template v-if="!current.recordedByYou">
+                                    <p class="text-[12.5px]">
+                                        A difference is waiting. Accept it
+                                        (ready to pay outside KPOne) or send the
+                                        invoice back to the supplier. Stock does
+                                        not change either way.
+                                    </p>
+                                    <div class="flex flex-wrap gap-2">
+                                        <Button
+                                            class="h-11 rounded-full px-[22px] font-semibold lg:h-9"
+                                            data-testid="decide-accept"
+                                            @click="
+                                                openDecision(
+                                                    current,
+                                                    'accepted',
+                                                )
+                                            "
+                                            >Accept</Button
+                                        >
+                                        <Button
+                                            variant="secondary"
+                                            class="h-11 rounded-full border-0 bg-destructive/10 text-destructive hover:bg-destructive/20 lg:h-9"
+                                            @click="
+                                                openDecision(
+                                                    current,
+                                                    'rejected',
+                                                )
+                                            "
+                                            >Reject</Button
+                                        >
+                                    </div>
+                                </template>
+                                <p v-else class="text-[12.5px]">
+                                    You recorded this invoice, so a different
+                                    Finance Officer must decide it.
+                                </p>
+                            </template>
+                            <p
+                                v-else-if="
+                                    !recordOpen &&
+                                    current &&
+                                    current.status === 'waiting'
+                                "
+                                class="text-[12.5px] text-muted-foreground"
+                                data-testid="read-only-decision"
+                            >
+                                A Finance Officer who did not record this
+                                invoice decides it. You can see it, but not
+                                accept or reject it.
+                            </p>
+                        </div>
+                    </div>
                     <p
                         class="flex flex-wrap items-center gap-2 text-[12.5px] text-muted-foreground"
                         data-testid="invoice-due"
@@ -1103,7 +1260,7 @@ const decisionError = computed(() =>
                     <!-- Owner rule (30 Nov): no table scrolls sideways at 1366 px. Related figures share one cell. -->
                     <div class="hidden sm:block">
                         <div
-                            class="hidden px-2.5 pb-1.5 text-[11px] font-semibold text-muted-foreground uppercase sm:grid"
+                            class="hidden px-2.5 pb-1.5 text-xs font-medium text-muted-foreground sm:grid"
                             :class="lineGrid"
                             aria-hidden="true"
                         >
@@ -1239,162 +1396,68 @@ const decisionError = computed(() =>
                             ></template
                         >
                     </p>
+                    <!-- STK-49: paid in Bukku. KPOne pays nothing; Finance records that it was paid there. -->
+                    <div
+                        v-if="current.due.state !== 'not_payable'"
+                        class="mt-2 flex flex-col gap-2 rounded-xl bg-muted/50 p-3"
+                        data-testid="invoice-payment"
+                    >
+                        <h3 class="text-[13px] font-semibold">Payment</h3>
+                        <template v-if="current.payment">
+                            <p class="text-[12.5px]">
+                                Paid in Bukku on {{ current.payment.paidOn }} ·
+                                recorded by {{ current.payment.by
+                                }}<template v-if="current.payment.reference">
+                                    · ref
+                                    {{ current.payment.reference }}</template
+                                >
+                            </p>
+                            <button
+                                v-if="invoices.canPay"
+                                type="button"
+                                class="min-h-11 self-start text-[13px] text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                                data-testid="undo-paid"
+                                @click="openUndo(current)"
+                            >
+                                Undo paid
+                            </button>
+                        </template>
+                        <template v-else>
+                            <p class="text-[12.5px] text-muted-foreground">
+                                Not marked paid. Pay the supplier in Bukku, then
+                                record it here.
+                            </p>
+                            <Button
+                                v-if="invoices.canPay"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11 self-start rounded-full lg:min-h-9"
+                                data-testid="mark-paid"
+                                @click="openPaying(current)"
+                                >Paid in Bukku</Button
+                            >
+                        </template>
+                        <ul
+                            v-if="current.paymentHistory.length"
+                            class="space-y-1 text-[12px] text-muted-foreground"
+                            aria-label="Payment history"
+                        >
+                            <li
+                                v-for="(entry, index) in current.paymentHistory"
+                                :key="index"
+                            >
+                                Paid {{ entry.paidOn }} by {{ entry.by }},
+                                undone {{ entry.undoneOn }} by
+                                {{ entry.undoneBy }}:
+                                {{ undoLabel(entry.reason).toLowerCase() }}
+                            </li>
+                        </ul>
+                    </div>
                 </template>
                 <p v-else class="text-muted-foreground">
                     No invoice is selected.
                 </p>
             </section>
-
-            <aside
-                class="flex w-full min-w-0 flex-col gap-4 lg:w-[300px] lg:shrink-0"
-            >
-                <section
-                    class="flex flex-col gap-2.5 rounded-[14px] border bg-card p-4 shadow-card"
-                >
-                    <h2 class="text-base font-semibold">Decide this invoice</h2>
-                    <template
-                        v-if="
-                            !recordOpen &&
-                            current &&
-                            current.status === 'waiting' &&
-                            invoices.can.approve
-                        "
-                    >
-                        <template v-if="!current.recordedByYou">
-                            <p class="text-[12.5px]">
-                                A difference is waiting. Accept it (ready to pay
-                                outside KPOne) or send the invoice back to the
-                                supplier. Stock does not change either way.
-                            </p>
-                            <div class="flex flex-wrap gap-2">
-                                <Button
-                                    variant="secondary"
-                                    class="h-11 rounded-full border-0 bg-muted hover:bg-muted/70 lg:h-9"
-                                    @click="openDecision(current, 'accepted')"
-                                    >Accept</Button
-                                >
-                                <Button
-                                    variant="secondary"
-                                    class="h-11 rounded-full border-0 bg-destructive/10 text-destructive hover:bg-destructive/20 lg:h-9"
-                                    @click="openDecision(current, 'rejected')"
-                                    >Reject</Button
-                                >
-                            </div>
-                        </template>
-                        <p v-else class="text-[12.5px]">
-                            You recorded this invoice, so a different Finance
-                            Officer must decide it.
-                        </p>
-                    </template>
-                    <p
-                        v-else-if="
-                            !recordOpen &&
-                            current &&
-                            current.status === 'waiting'
-                        "
-                        class="text-[12.5px] text-muted-foreground"
-                        data-testid="read-only-decision"
-                    >
-                        A Finance Officer who did not record this invoice
-                        decides it. You can see it, but not accept or reject it.
-                    </p>
-                    <p v-else class="text-[12.5px] text-muted-foreground">
-                        Nothing to decide here. Only an invoice waiting for
-                        approval can be accepted or rejected.
-                    </p>
-                </section>
-                <!-- STK-49: paid in Bukku. KPOne pays nothing; Finance records that it was paid there. -->
-                <section
-                    v-if="
-                        !recordOpen &&
-                        current &&
-                        current.due.state !== 'not_payable'
-                    "
-                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
-                    data-testid="invoice-payment"
-                >
-                    <h2 class="text-base font-semibold">Payment</h2>
-                    <template v-if="current.payment">
-                        <p class="text-[12.5px]">
-                            Paid in Bukku on {{ current.payment.paidOn }} ·
-                            recorded by {{ current.payment.by
-                            }}<template v-if="current.payment.reference">
-                                · ref {{ current.payment.reference }}</template
-                            >
-                        </p>
-                        <button
-                            v-if="invoices.canPay"
-                            type="button"
-                            class="min-h-11 self-start text-[13px] text-link underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
-                            data-testid="undo-paid"
-                            @click="openUndo(current)"
-                        >
-                            Undo paid
-                        </button>
-                    </template>
-                    <template v-else>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Not marked paid. Pay the supplier in Bukku, then
-                            record it here.
-                        </p>
-                        <Button
-                            v-if="invoices.canPay"
-                            type="button"
-                            variant="outline"
-                            class="min-h-11 self-start rounded-full lg:min-h-9"
-                            data-testid="mark-paid"
-                            @click="openPaying(current)"
-                            >Paid in Bukku</Button
-                        >
-                    </template>
-                    <ul
-                        v-if="current.paymentHistory.length"
-                        class="space-y-1 text-[12px] text-muted-foreground"
-                        aria-label="Payment history"
-                    >
-                        <li
-                            v-for="(entry, index) in current.paymentHistory"
-                            :key="index"
-                        >
-                            Paid {{ entry.paidOn }} by {{ entry.by }}, undone
-                            {{ entry.undoneOn }} by {{ entry.undoneBy }}:
-                            {{ undoLabel(entry.reason).toLowerCase() }}
-                        </li>
-                    </ul>
-                </section>
-                <section
-                    class="flex flex-col gap-2 rounded-[14px] border bg-card p-4 shadow-card"
-                >
-                    <h2 class="text-base font-semibold">Who does what</h2>
-                    <p class="text-[12.5px]">
-                        Supplier invoices are recorded by an Account Assistant
-                        or Finance Officer and approved by a Finance Officer.
-                        The Director sees them without deciding.
-                    </p>
-                    <p
-                        v-if="!invoices.showAmounts"
-                        class="text-[12.5px] text-muted-foreground"
-                        data-testid="amounts-hidden-note"
-                    >
-                        Invoice amounts are shown only to a Director or Finance
-                        Officer.
-                    </p>
-                    <Button
-                        as-child
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
-                        ><a href="/inventory/supplier-terms"
-                            >Supplier price list</a
-                        ></Button
-                    >
-                    <Button
-                        as-child
-                        variant="outline"
-                        class="h-11 rounded-full lg:h-9"
-                        ><a href="/inventory">Purchase orders</a></Button
-                    >
-                </section>
-            </aside>
         </div>
 
         <OperationalConfirmDialog

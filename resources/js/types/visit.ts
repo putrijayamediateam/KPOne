@@ -39,6 +39,8 @@ export type PatientRegistrationSummary = {
     identifier: { type: string; maskedValue: string } | null;
     maskedPhone: string | null;
     mergedFrom?: string[];
+    /** Page review (6 Dec 2026): the last visit at the viewer's active branch, or null. */
+    lastVisitAt?: string | null;
 };
 
 export type VisitRow = {
@@ -131,6 +133,8 @@ export type VisitDetail = {
         status: 'waiting' | 'serving' | 'removed';
         queuedAt: string;
         calledAt: string | null;
+        /** Page review (7 Dec 2026): sent_to_dispensary, sent_to_billing, cancelled or null. */
+        removalReason?: string | null;
         lockVersion: number;
     } | null;
     can: {
@@ -138,5 +142,8 @@ export type VisitDetail = {
         cancel: boolean;
         sendToWaiting: boolean;
         triage?: boolean;
+        viewPatient?: boolean;
+        history?: boolean;
+        openBilling?: boolean;
     };
 };

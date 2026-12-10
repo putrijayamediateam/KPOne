@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import EmptyState from '@/components/ui/state/EmptyState.vue';
 import StatusBadge from '@/components/ui/status/StatusBadge.vue';
+import { openRow } from '@/composables/useRowLink';
 import type { IssuedCopy } from '@/types/billing';
 
 /** BIL-5: every issued version of this visit's invoices and receipts, with a COPY reprint. */
@@ -129,7 +130,18 @@ const name = (copy: IssuedCopy) =>
                             v-for="copy in copies"
                             :key="copy.publicId"
                             class="border-t"
+                            :class="
+                                copy.viewUrl
+                                    ? 'cursor-pointer hover:bg-muted/40'
+                                    : ''
+                            "
                             data-testid="issued-copy"
+                            @click="
+                                openRow(
+                                    $event,
+                                    copy.viewUrl ? viewHref(copy) : null,
+                                )
+                            "
                         >
                             <td
                                 class="max-w-48 truncate px-2 py-2 whitespace-nowrap"
@@ -194,6 +206,12 @@ const name = (copy: IssuedCopy) =>
                     v-for="copy in copies"
                     :key="copy.publicId"
                     class="rounded-md border p-3 text-xs"
+                    :class="
+                        copy.viewUrl ? 'cursor-pointer hover:bg-muted/40' : ''
+                    "
+                    @click="
+                        openRow($event, copy.viewUrl ? viewHref(copy) : null)
+                    "
                 >
                     <p class="flex flex-wrap items-center gap-2 font-medium">
                         {{ name(copy) }} · version {{ copy.version }}

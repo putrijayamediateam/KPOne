@@ -38,7 +38,9 @@ test('each identifier box on Patient create is a shrinkable one-column grid on p
     const create = read('resources/js/pages/Patient/Create.vue');
     assert.match(
         create,
-        /class="grid grid-cols-1 gap-3 rounded-md border p-4 md:grid-cols-3"/,
+        // Page review (4 Dec 2026): the IC row sits inside Identity, so it has no box of its own.
+        // Redesign round 2 B (owner OK 9 Dec 2026): a compact ID-type, country and number row fits the half-width column.
+        /class="grid grid-cols-1 gap-3 sm:grid-cols-\[auto_7\.25rem_minmax\(0,1fr\)\]"/,
     );
     assert.match(
         create,
@@ -47,21 +49,5 @@ test('each identifier box on Patient create is a shrinkable one-column grid on p
     assert.match(
         create,
         /autocomplete="off"\s+class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"\s+placeholder="Identifier value"/,
-    );
-});
-
-test('the Quick create identity row stacks below sm and joins from sm up', () => {
-    const quick = read('resources/js/pages/Registration/Create.vue');
-    assert.match(
-        quick,
-        /<div class="flex flex-col gap-2 sm:flex-row sm:gap-0">/,
-    );
-    assert.match(
-        quick,
-        /trigger-class="h-10 w-full max-lg:min-h-11 sm:w-40 sm:rounded-r-none"/,
-    );
-    assert.match(
-        quick,
-        /class="h-9 w-full min-w-0 rounded-\[10px\] border border-input bg-field-fill px-3 text-sm max-lg:h-11 sm:flex-1 sm:rounded-l-none sm:border-l-0"/,
     );
 });

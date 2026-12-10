@@ -41,10 +41,10 @@ test('design round 2: ten rows, phone row pattern, overdue tones in words', () =
         page,
         /index === 0\s*\?\s*'bg-primary text-primary-foreground'\s*:\s*'border border-input hover:bg-accent'/,
     );
-    assert.match(
-        page,
-        /inline-flex min-h-11 items-center px-2 underline lg:min-h-9/,
-    );
+    // Owner, 9 Dec 2026 (page review 54): the underlined "Evidence history" text button became a clock icon button,
+    // and a click anywhere on the case row opens the history.
+    assert.match(page, /aria-label="Evidence history"/);
+    assert.match(page, /@click="openHistory\(\$event, row\)"/);
 });
 
 test('STK-23: never counted is amber, red only from 30 days overdue, with a legend', () => {

@@ -267,6 +267,12 @@ test('tabs and pagination provide active, focus and disabled states', () => {
 test('operational tabs mount with roving focus and automatic keyboard activation', async () => {
     const OperationalTabs = compileComponent(
         'resources/js/components/ui/tabs/OperationalTabs.vue',
+        {
+            // The shared sliding pill (owner, 7 Dec 2026) is decoration only; it renders nothing here.
+            '@/components/ui/sliding-pill/SlidingPill.vue': {
+                default: { render: () => null },
+            },
+        },
     );
     const selected = ref('waiting');
     const emitted = [];

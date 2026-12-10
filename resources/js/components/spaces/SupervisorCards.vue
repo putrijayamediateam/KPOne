@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { openRow } from '@/composables/useRowLink';
 
 // Clean Look CA Supervisor home: the demo's layout (approvals ring, "<branch> today" tiles, Branch watch, branch money). Every figure is
 // one the page already carries behind its own permission; a block the server did not send is simply not drawn.
@@ -256,7 +257,12 @@ const money = computed(() => {
                 >
             </div>
             <ul class="scards-list">
-                <li v-for="w in watch" :key="w.key" class="scards-watchrow">
+                <li
+                    v-for="w in watch"
+                    :key="w.key"
+                    class="scards-watchrow cursor-pointer hover:bg-muted/40"
+                    @click="openRow($event, w.href)"
+                >
                     <span
                         class="scards-dot"
                         :class="w.tone === 'amber' ? 'is-amber' : 'is-green'"

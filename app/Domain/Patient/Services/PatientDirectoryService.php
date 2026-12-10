@@ -11,7 +11,7 @@ use Illuminate\Support\Str;
 
 class PatientDirectoryService
 {
-    public function __construct(private PatientIdentityService $identity) {}
+    public function __construct(private PatientIdentityService $identity, private PatientVisitListService $visits) {}
 
     /**
      * @param  array<string, mixed>  $criteria
@@ -86,12 +86,14 @@ class PatientDirectoryService
             ->get()
             ->keyBy('id');
 
-        $merged = $this->mergedFrom($actor, array_values(array_map('intval', $patients->keys()->all())));
+        $keptIds = array_values(array_map('intval', $patients->keys()->all()));
+        $merged = $this->mergedFrom($actor, $keptIds);
+        $lastVisits = $this->visits->lastVisitAt($actor, $keptIds);
         $summaries = [];
         foreach ($ids as $id) {
             $patient = $patients->get($id);
             if ($patient instanceof Patient) {
-                $summaries[] = $this->projectPatient($actor, $patient, $merged[$patient->id] ?? []);
+                $summaries[] = $this->projectPatient($actor, $patient, $merged[$patient->id] ?? [], $lastVisits[$patient->id] ?? null);
             }
         }
 
@@ -137,6 +139,11 @@ class PatientDirectoryService
             ],
             'guardian' => app(PatientGuardianService::class)->contact($patient),
             'contact' => ['mobilePhone' => $patient->mobile_phone, 'email' => $patient->email],
+            'emergencyContact' => $patient->emergency_contact_name === null ? null : [
+                'name' => $patient->emergency_contact_name,
+                'relationship' => $patient->emergency_contact_relationship,
+                'phone' => $patient->emergency_contact_phone,
+            ],
             'address' => [
                 'line1' => $patient->address_line_1,
                 'line2' => $patient->address_line_2,
@@ -185,10 +192,12 @@ class PatientDirectoryService
      */
     private function projectPaginator(User $actor, LengthAwarePaginator $paginator): array
     {
-        $merged = $this->mergedFrom($actor, array_values(array_map('intval', collect($paginator->items())->pluck('id')->all())));
+        $keptIds = array_values(array_map('intval', collect($paginator->items())->pluck('id')->all()));
+        $merged = $this->mergedFrom($actor, $keptIds);
+        $lastVisits = $this->visits->lastVisitAt($actor, $keptIds);
 
         return [
-            'data' => collect($paginator->items())->map(fn (Patient $patient): array => $this->projectPatient($actor, $patient, $merged[$patient->id] ?? []))->values()->all(),
+            'data' => collect($paginator->items())->map(fn (Patient $patient): array => $this->projectPatient($actor, $patient, $merged[$patient->id] ?? [], $lastVisits[$patient->id] ?? null))->values()->all(),
             'currentPage' => $paginator->currentPage(),
             'lastPage' => $paginator->lastPage(),
             'perPage' => $paginator->perPage(),
@@ -224,7 +233,7 @@ class PatientDirectoryService
      * @param  list<string>  $mergedFrom
      * @return array<string, mixed>
      */
-    private function projectPatient(User $actor, Patient $patient, array $mergedFrom = []): array
+    private function projectPatient(User $actor, Patient $patient, array $mergedFrom = [], ?string $lastVisitAt = null): array
     {
         $identifier = $patient->identifiers->first();
 
@@ -240,6 +249,7 @@ class PatientDirectoryService
             ] : null,
             'maskedPhone' => $this->identity->maskPhone($patient->mobile_phone),
             'mergedFrom' => $mergedFrom,
+            'lastVisitAt' => $lastVisitAt,
         ];
     }
 

@@ -23,10 +23,10 @@ test('UX-5: desktop consultation-page toasts show at the bottom left', () => {
 
     assert.ok(placement);
     assert.doesNotMatch(placement, /offset|\btop/);
-    // Bottom left is clear because the action bar sits in the right-hand column.
+    // Bottom left is clear because the finish bar sits in the right-hand column (page review 20: two panes).
     assert.match(
         read('resources/js/pages/Clinical/Show.vue'),
-        /lg:grid-cols-\[minmax\(0,55fr\)_minmax\(0,45fr\)\]/,
+        /lg:grid-cols-\[minmax\(0,2fr\)_minmax\(0,3fr\)\]/,
     );
 });
 

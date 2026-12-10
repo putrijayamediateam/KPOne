@@ -18,7 +18,7 @@ test('REG-5: search rows and the Registration picker show who was merged in', ()
     for (const source of [index, picker]) {
         assert.match(
             source,
-            /<MergedFromNote\s+:numbers="patient\.mergedFrom \?\? \[\]"/,
+            /<MergedFromNote\s+:numbers="\s*patient\.mergedFrom \?\? \[\]\s*"/,
         );
     }
 

@@ -30,7 +30,10 @@ const showBranchLine = computed(
 
 <template>
     <header class="flex flex-wrap items-start justify-between gap-4">
-        <div class="min-w-0 space-y-1">
+        <!-- Page review (owner, 7 Dec 2026), back button design C: the round back button sits on the title line. -->
+        <div class="flex min-w-0 items-start gap-3">
+            <slot name="back" />
+            <div class="min-w-0 space-y-1">
             <p
                 v-if="eyebrow"
                 class="text-[12.5px] font-medium text-muted-foreground"
@@ -69,6 +72,7 @@ const showBranchLine = computed(
             >
                 {{ branchName }}
             </p>
+            </div>
         </div>
         <div v-if="$slots.actions" class="kp-control-group">
             <slot name="actions" />

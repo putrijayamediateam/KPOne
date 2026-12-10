@@ -30,7 +30,7 @@ test('2a: the Classic panel always shows suppliers and purchase orders', () => {
     );
     assert.match(
         classicPanel,
-        /data-testid="po-layout"\s*>[\s\S]*?<h3\s+class="text-\[17px\] font-semibold tracking-tight"\s*>\s*Purchase Orders & Receiving\s*<\/h3>/,
+        /data-testid="po-layout"\s*>[\s\S]*?<h3\s+class="text-\[17px\] font-semibold tracking-tight"\s*>\s*Purchase orders and receiving\s*<\/h3>/,
     );
     assert.ok(
         !read('resources/js/pages/Inventory/Index.vue').includes('hide-orders'),

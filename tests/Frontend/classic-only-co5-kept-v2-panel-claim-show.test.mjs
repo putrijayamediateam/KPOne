@@ -54,8 +54,8 @@ test('Classic claim page keeps its wording', () => {
         'Payments',
         'Remarks',
         'Logs',
-        'Billed to',
-        'Patient details',
+        // Page review 109 (owner, 8 Dec 2026): Billed to and Patient details became one Patient block.
+        'Patient',
         'Member reference:',
         'Panel claim number',
         'Invoice number',

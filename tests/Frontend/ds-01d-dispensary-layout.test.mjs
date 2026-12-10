@@ -7,11 +7,11 @@ const read = (path) =>
 const page = read('resources/js/pages/Dispensary/Show.vue');
 const invoices = read('resources/js/pages/Visits/History.vue');
 
-const THREE_COLUMNS =
-    'lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)]';
-
 test('Dispensary retains three regions and uses three columns from xl while Invoices keeps lg', () => {
-    assert.ok(invoices.includes(THREE_COLUMNS));
+    // Page review 25 (owner, 8 Dec 2026, layout C): visit history is two columns now; its bill is a tab.
+    assert.ok(
+        invoices.includes('lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]'),
+    );
     assert.ok(
         page.includes(
             'xl:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,300px)]',

@@ -11,6 +11,7 @@ import {
     ShieldOff,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
 import {
     Card,
@@ -26,7 +27,7 @@ import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import OperationalSelect from '@/components/ui/select/OperationalSelect.vue';
 import { StatusBadge } from '@/components/ui/status';
-import { formatDateTime } from '@/lib/presentation';
+import { formatDate, formatDateTime } from '@/lib/presentation';
 
 type LinkRow = {
     publicId: string;
@@ -59,9 +60,16 @@ const actionProcessing = ref(false);
 const actionError = ref('');
 const issuedLink = ref<IssuedLink | null>(null);
 const branchOptions = computed(() =>
-    props.branches.map((branch) => ({ value: branch.id, label: branch.name })),
+    branchesWithoutLink.value.map((branch) => ({
+        value: branch.id,
+        label: branch.name,
+    })),
 );
 const copiedPublicId = ref<string | null>(null);
+const rowClass =
+    'flex min-h-11 w-full items-center gap-3 py-2.5 text-left text-sm font-medium hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
+const rowIconClass = 'size-4 shrink-0 text-muted-foreground';
+const rowNoteClass = 'shrink-0 text-xs font-normal text-muted-foreground';
 // Clean Look: one branch at a time. The current link is the active one, otherwise the newest; the list keeps every link
 // of that branch for audit.
 const byBranch = computed(() => {
@@ -95,8 +103,59 @@ const current = computed(
         selectedGroup.value?.links[0] ??
         null,
 );
+// Page review (owner, 7 Dec 2026, layout B with C's bar): days left and how much of the 90 days remain, worked out on
+// the page from the dates the link already has.
+const DAY = 86_400_000;
+const daysLeft = (link: LinkRow) =>
+    link.expiresAt
+        ? Math.max(
+              0,
+              Math.ceil(
+                  (new Date(link.expiresAt).getTime() - Date.now()) / DAY,
+              ),
+          )
+        : null;
+const expiresSoon = (link: LinkRow) =>
+    link.status === 'active' && (daysLeft(link) ?? Infinity) <= 14;
+const remainingPercent = (link: LinkRow) => {
+    if (!link.createdAt || !link.expiresAt) {
+        return 0;
+    }
+
+    const start = new Date(link.createdAt).getTime();
+    const end = new Date(link.expiresAt).getTime();
+
+    return end > start
+        ? Math.min(100, Math.max(0, ((end - Date.now()) / (end - start)) * 100))
+        : 0;
+};
+const daysLeftLabel = (link: LinkRow) => {
+    const days = daysLeft(link);
+
+    return days === null ? '' : days === 1 ? '1 day left' : `${days} days left`;
+};
+// The link with most of its code hidden: enough to tell two posters apart, not enough to use it.
+const maskedUrl = (url: string) => {
+    const [base, code = ''] = url.split('#');
+
+    return `${base}#••••••••${code.slice(-4)}`;
+};
+const groupCurrent = (group: { links: LinkRow[] }) =>
+    group.links.find((link) => link.status === 'active') ?? group.links[0];
+// "Create branch link" only when a branch this person manages has no active link; one active link per branch.
+const branchesWithoutLink = computed(() =>
+    props.branches.filter(
+        (branch) =>
+            !props.links.some(
+                (link) =>
+                    link.status === 'active' &&
+                    link.branch.name === branch.name,
+            ),
+    ),
+);
 const strip = computed(() => ({
     active: props.links.filter((link) => link.status === 'active').length,
+    soon: props.links.filter(expiresSoon).length,
     rotate: props.links.filter(
         (link) => link.status === 'active' && link.requiresRotation,
     ).length,
@@ -272,8 +331,33 @@ const printQr = (link: LinkRow) => {
     <PageFrame width="wide">
         <PageHeader
             title="Check-in QR Links"
-            description="Issue and revoke branch-bound public landing links. No Patient information is staged until staff review and confirmation."
-        />
+            description="One QR per branch. Patients scan it to send their details; nothing becomes a patient or visit until a CA accepts it."
+        >
+            <template #back>
+                <BackLink href="/clinic-management" label="Clinic Management" />
+            </template>
+            <!-- Page review (owner, 7 Dec 2026, counts option B): one quiet line beside the title, not a row of cards. -->
+            <template #actions>
+                <p
+                    class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground lg:pt-2"
+                    aria-label="Summary"
+                    data-testid="qr-strip"
+                >
+                    <span
+                        aria-hidden="true"
+                        class="size-2 rounded-full bg-success"
+                    ></span
+                    >{{ strip.active }} active ·
+                    <span
+                        :class="{
+                            'font-medium text-warning-strong': strip.soon,
+                        }"
+                        >{{ strip.soon }} expiring soon</span
+                    >
+                    · {{ strip.rotate }} to rotate · {{ strip.ended }} ended
+                </p>
+            </template>
+        </PageHeader>
 
         <Card v-if="issuedLink" class="border-transparent bg-info-wash">
             <CardHeader
@@ -327,60 +411,74 @@ const printQr = (link: LinkRow) => {
             </CardContent>
         </Card>
 
-        <section
-            class="flex flex-wrap gap-2"
-            aria-label="Summary"
-            data-testid="qr-strip"
-        >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-[14px] bg-gradient-to-r from-[#007aff] to-[#0a84ff] px-4 py-3 text-sm text-white"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    strip.active
-                }}</span
-                >active</span
-            >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    strip.rotate
-                }}</span
-                >to rotate</span
-            >
-            <span
-                class="inline-flex items-baseline gap-2 rounded-[14px] bg-card px-4 py-3 text-sm shadow-card"
-                ><span class="text-lg font-semibold tabular-nums">{{
-                    strip.ended
-                }}</span
-                >expired or revoked</span
-            >
-        </section>
-
+        <!-- Clean Look demo layout (page review, owner 7 Dec 2026, layout B): branches on the left, the chosen branch's QR
+             with the time left and its history in the middle, what to do with it on the right. -->
         <div
-            class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:items-start"
+            class="grid min-w-0 gap-4 lg:grid-cols-[220px_minmax(0,1fr)] lg:items-start xl:grid-cols-[220px_minmax(0,1fr)_300px]"
         >
-            <div class="grid min-w-0 gap-4">
-                <nav
-                    v-if="byBranch.length > 1"
-                    aria-label="Branches"
-                    class="flex flex-wrap gap-2"
+            <nav
+                v-if="byBranch.length"
+                aria-label="Branches"
+                :class="{ 'max-lg:hidden': byBranch.length < 2 }"
+                class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1 rounded-[14px] bg-card p-3 shadow-card"
+            >
+                <h2 class="px-2 pb-1 text-[15px] font-semibold">Branches</h2>
+                <button
+                    v-for="group in byBranch"
+                    :key="group.code"
+                    type="button"
+                    :aria-pressed="selectedGroup?.code === group.code"
+                    :class="
+                        selectedGroup?.code === group.code
+                            ? 'row-chosen'
+                            : 'hover:bg-muted/50'
+                    "
+                    class="flex min-h-[52px] min-w-0 items-center gap-2 rounded-[10px] px-2.5 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    @click="chosenCode = group.code"
                 >
-                    <button
-                        v-for="group in byBranch"
-                        :key="group.code"
-                        type="button"
-                        :aria-pressed="selectedGroup?.code === group.code"
-                        :class="[
-                            'min-h-11 rounded-full border px-4 text-sm font-medium lg:min-h-9',
-                            selectedGroup?.code === group.code
-                                ? 'bg-accent shadow-card'
-                                : 'bg-card hover:bg-muted/50',
-                        ]"
-                        @click="chosenCode = group.code"
-                    >
-                        {{ group.name }}
-                    </button>
-                </nav>
+                    <span class="min-w-0 flex-1">
+                        <span
+                            class="block"
+                            :class="
+                                selectedGroup?.code === group.code
+                                    ? 'font-semibold'
+                                    : 'font-medium'
+                            "
+                            >{{ group.name }}</span
+                        >
+                        <span
+                            class="block truncate text-xs text-muted-foreground"
+                            :title="groupCurrent(group)?.label"
+                            ><template
+                                v-if="groupCurrent(group)?.status === 'active'"
+                                >{{
+                                    daysLeftLabel(groupCurrent(group)!)
+                                }}
+                                · </template
+                            >{{ groupCurrent(group)?.label }}</span
+                        >
+                    </span>
+                    <!-- A status dot keeps the narrow branch list on one line; the word is read out and shown on the QR card. -->
+                    <span
+                        aria-hidden="true"
+                        :class="
+                            expiresSoon(groupCurrent(group)!)
+                                ? 'bg-warning'
+                                : groupCurrent(group)!.status === 'active'
+                                  ? 'bg-success'
+                                  : 'bg-muted-foreground/50'
+                        "
+                        class="size-2 shrink-0 rounded-full"
+                    ></span
+                    ><span class="sr-only">{{
+                        expiresSoon(groupCurrent(group)!)
+                            ? 'Expires soon'
+                            : statusLabel(groupCurrent(group)!.status)
+                    }}</span>
+                </button>
+            </nav>
 
+            <div class="grid min-w-0 gap-4">
                 <Card v-if="current" :key="current.publicId">
                     <CardContent
                         class="grid gap-5 pt-6 text-sm sm:grid-cols-[13rem_1fr]"
@@ -399,13 +497,57 @@ const printQr = (link: LinkRow) => {
                         <div class="min-w-0 space-y-3">
                             <StatusBadge
                                 status="qr_link"
-                                :label="statusLabel(current.status)"
-                                :tone="statusTone(current.status)"
+                                :label="
+                                    expiresSoon(current)
+                                        ? 'Expires soon'
+                                        : statusLabel(current.status)
+                                "
+                                :tone="
+                                    expiresSoon(current)
+                                        ? 'warning'
+                                        : statusTone(current.status)
+                                "
                             />
                             <h2 class="text-xl font-semibold">
                                 {{ current.branch.name }} · {{ current.label }}
                             </h2>
-                            <p class="text-muted-foreground">
+                            <div
+                                v-if="current.status === 'active'"
+                                data-testid="qr-time-left"
+                            >
+                                <div
+                                    role="progressbar"
+                                    :aria-valuenow="
+                                        Math.round(remainingPercent(current))
+                                    "
+                                    aria-valuemin="0"
+                                    aria-valuemax="100"
+                                    :aria-label="`${daysLeftLabel(current)} of this link`"
+                                    class="h-1.5 overflow-hidden rounded-full bg-muted"
+                                >
+                                    <div
+                                        :class="
+                                            expiresSoon(current)
+                                                ? 'bg-warning'
+                                                : 'bg-success'
+                                        "
+                                        class="h-full rounded-full"
+                                        :style="{
+                                            width: `${remainingPercent(current)}%`,
+                                        }"
+                                    ></div>
+                                </div>
+                                <p class="mt-1.5 text-muted-foreground">
+                                    <span class="font-medium text-foreground">{{
+                                        daysLeftLabel(current)
+                                    }}</span>
+                                    · created
+                                    {{ formatDate(current.createdAt) }} ·
+                                    expires
+                                    {{ formatDate(current.expiresAt) }}
+                                </p>
+                            </div>
+                            <p v-else class="text-muted-foreground">
                                 Created
                                 {{ formatDateTime(current.createdAt) }} ·
                                 expires {{ formatDateTime(current.expiresAt) }}
@@ -414,19 +556,21 @@ const printQr = (link: LinkRow) => {
                                 <p class="text-sm font-medium">
                                     Current active QR
                                 </p>
-                                <p class="text-xs text-muted-foreground">
-                                    Viewing, copying, downloading, or printing
-                                    does not rotate this link.
+                                <p
+                                    class="truncate rounded-[10px] bg-muted px-3 py-2 font-mono text-[12.5px]"
+                                    data-testid="qr-masked-link"
+                                >
+                                    {{ maskedUrl(current.activeQr.url) }}
                                 </p>
                                 <p class="text-xs text-muted-foreground">
-                                    The code travels after the # and never
-                                    reaches server logs. Patients see the form
-                                    in Bahasa Melayu.
+                                    Viewing, copying, downloading, or printing
+                                    does not rotate this link. Patients see the
+                                    form in Bahasa Melayu.
                                 </p>
                             </template>
                             <p
                                 v-else-if="current.requiresRotation"
-                                class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+                                class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
                             >
                                 This older QR cannot be shown again because it
                                 was created before secure storage was added.
@@ -447,51 +591,6 @@ const printQr = (link: LinkRow) => {
                     ></Card
                 >
 
-                <section
-                    v-if="current?.activeQr"
-                    class="grid gap-2 rounded-[14px] bg-card p-4 shadow-card xl:hidden"
-                >
-                    <h2 class="text-base font-semibold">Use this QR</h2>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 justify-between rounded-full px-4"
-                        @click="copyLink(current.activeQr)"
-                        ><span class="inline-flex items-center gap-2"
-                            ><Clipboard class="size-4" />{{
-                                copiedPublicId === current.publicId
-                                    ? 'Copied'
-                                    : 'Copy link'
-                            }}</span
-                        ><span class="text-xs font-normal text-muted-foreground"
-                            >for testing</span
-                        ></Button
-                    ><Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 justify-between rounded-full px-4"
-                        @click="downloadQr(current)"
-                        ><span class="inline-flex items-center gap-2"
-                            ><Download class="size-4" />Download</span
-                        ><span class="text-xs font-normal text-muted-foreground"
-                            >PNG</span
-                        ></Button
-                    ><Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 justify-between rounded-full px-4"
-                        @click="printQr(current)"
-                        ><span class="inline-flex items-center gap-2"
-                            ><Printer class="size-4" />Print</span
-                        ><span class="text-xs font-normal text-muted-foreground"
-                            >A4 poster</span
-                        ></Button
-                    >
-                    <p class="text-xs text-muted-foreground">
-                        Print gives a poster titled "Branch check-in QR" with
-                        the branch name.
-                    </p>
-                </section>
                 <section
                     v-if="selectedGroup"
                     class="grid gap-1 rounded-[14px] bg-card p-4 shadow-card"
@@ -533,81 +632,109 @@ const printQr = (link: LinkRow) => {
                 </section>
             </div>
 
-            <aside class="grid min-w-0 gap-4" aria-label="Use and change">
+            <aside
+                class="grid min-w-0 gap-4 lg:col-start-2 xl:col-start-auto"
+                aria-label="Use and change"
+            >
+                <!-- Page review (owner, 7 Dec 2026, right side option C): settings-style rows with dividers. -->
                 <section
                     v-if="current?.activeQr"
-                    class="grid gap-2 rounded-[14px] bg-card p-4 shadow-card max-xl:hidden"
+                    class="rounded-[14px] bg-card px-4 pt-3.5 pb-2 shadow-card"
+                    data-testid="qr-use-list"
                 >
-                    <h2 class="text-base font-semibold">Use this QR</h2>
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 justify-between rounded-full px-4"
-                        @click="copyLink(current.activeQr)"
-                        ><span class="inline-flex items-center gap-2"
-                            ><Clipboard class="size-4" />{{
-                                copiedPublicId === current.publicId
-                                    ? 'Copied'
-                                    : 'Copy link'
-                            }}</span
-                        ><span class="text-xs font-normal text-muted-foreground"
-                            >for testing</span
-                        ></Button
-                    ><Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 justify-between rounded-full px-4"
-                        @click="downloadQr(current)"
-                        ><span class="inline-flex items-center gap-2"
-                            ><Download class="size-4" />Download</span
-                        ><span class="text-xs font-normal text-muted-foreground"
-                            >PNG</span
-                        ></Button
-                    ><Button
-                        type="button"
-                        variant="secondary"
-                        class="min-h-11 justify-between rounded-full px-4"
-                        @click="printQr(current)"
-                        ><span class="inline-flex items-center gap-2"
-                            ><Printer class="size-4" />Print</span
-                        ><span class="text-xs font-normal text-muted-foreground"
-                            >A4 poster</span
-                        ></Button
-                    >
-                    <p class="text-xs text-muted-foreground">
+                    <h2 class="pb-1 text-base font-semibold">Use this QR</h2>
+                    <div class="divide-y divide-border/70">
+                        <button
+                            type="button"
+                            :class="rowClass"
+                            @click="printQr(current)"
+                        >
+                            <Printer :class="rowIconClass" /><span
+                                class="flex-1"
+                                >Print</span
+                            ><span :class="rowNoteClass">A4 poster ›</span>
+                        </button>
+                        <button
+                            type="button"
+                            :class="rowClass"
+                            @click="downloadQr(current)"
+                        >
+                            <Download :class="rowIconClass" /><span
+                                class="flex-1"
+                                >Download</span
+                            ><span :class="rowNoteClass">SVG ›</span>
+                        </button>
+                        <button
+                            type="button"
+                            :class="rowClass"
+                            @click="copyLink(current.activeQr)"
+                        >
+                            <Clipboard :class="rowIconClass" /><span
+                                class="flex-1"
+                                >{{
+                                    copiedPublicId === current.publicId
+                                        ? 'Copied'
+                                        : 'Copy link'
+                                }}</span
+                            ><span :class="rowNoteClass">for testing ›</span>
+                        </button>
+                        <a
+                            :href="current.activeQr.url"
+                            target="_blank"
+                            rel="noreferrer"
+                            :class="rowClass"
+                            ><ExternalLink :class="rowIconClass" /><span
+                                class="flex-1"
+                                >Open the patient form</span
+                            ><span :class="rowNoteClass">new tab ›</span></a
+                        >
+                    </div>
+                    <p class="pt-1 pb-1.5 text-xs text-muted-foreground">
                         Print gives a poster titled "Branch check-in QR" with
                         the branch name.
                     </p>
                 </section>
                 <section
                     v-if="current?.status === 'active'"
-                    class="grid gap-2 rounded-[14px] bg-card p-4 shadow-card"
+                    class="rounded-[14px] bg-card px-4 pt-3.5 pb-2 shadow-card"
+                    data-testid="qr-change-list"
                 >
-                    <h2 class="text-[15px] font-semibold">Change the link</h2>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 cursor-pointer"
-                        @click="pending = { type: 'rotate', link: current }"
-                        ><RotateCw class="size-4" />Rotate link</Button
-                    >
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Makes a new code at once. Posters with the old QR stop
-                        working, so reprint them.
-                    </p>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        class="min-h-11 cursor-pointer text-destructive"
-                        @click="pending = { type: 'revoke', link: current }"
-                        ><ShieldOff class="size-4" />Revoke link</Button
-                    >
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Stops QR check-in at this branch until a new link is
-                        created. Both ask to confirm.
-                    </p>
+                    <h2 class="pb-1 text-[15px] font-semibold">
+                        Change the link
+                    </h2>
+                    <div class="divide-y divide-border/70">
+                        <button
+                            type="button"
+                            :class="rowClass"
+                            @click="pending = { type: 'rotate', link: current }"
+                        >
+                            <RotateCw :class="rowIconClass" /><span
+                                class="min-w-0 flex-1"
+                                >Rotate link<span
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >Makes a new code at once. Posters with the
+                                    old QR stop working, so reprint them.</span
+                                ></span
+                            ><span :class="rowNoteClass">›</span>
+                        </button>
+                        <button
+                            type="button"
+                            :class="[rowClass, 'text-destructive']"
+                            @click="pending = { type: 'revoke', link: current }"
+                        >
+                            <ShieldOff class="size-4 shrink-0" /><span
+                                class="min-w-0 flex-1"
+                                >Revoke link<span
+                                    class="block text-[12.5px] text-muted-foreground"
+                                    >Stops QR check-in at this branch until a
+                                    new link is created. Both ask to
+                                    confirm.</span
+                                ></span
+                            ><span :class="rowNoteClass">›</span>
+                        </button>
+                    </div>
                 </section>
-                <Card>
+                <Card v-if="branchesWithoutLink.length">
                     <CardHeader
                         ><CardTitle class="text-base"
                             >Create branch link</CardTitle

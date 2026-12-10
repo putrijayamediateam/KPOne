@@ -90,7 +90,8 @@ test('Classic Attendance confirmation keeps its wording', () => {
         'PREVIEW — not issued · Page',
         'Issue replacement',
         'No attendance documents issued.',
-        'Open COPY / print',
+        // Page review 80 (owner, 8 Dec 2026, layout C): 'Open COPY / print' became 'Print copy'.
+        'Print copy',
         'Replace',
         'Void',
         'Previous',

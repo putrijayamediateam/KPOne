@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Form, Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -12,6 +13,33 @@ type Props = {
 };
 
 const props = defineProps<Props>();
+
+// The server's own rules (the passwordrules string), read out as one plain line.
+const rulesLine = computed(() => {
+    const rules = props.passwordRules;
+    const min = /minlength:\s*(\d+)/.exec(rules)?.[1];
+    const needs = [
+        rules.includes('required: upper')
+            ? 'upper and lower case letters'
+            : rules.includes('required: lower')
+              ? 'letters'
+              : null,
+        rules.includes('required: digit') ? 'a number' : null,
+        rules.includes('required: special') ? 'a symbol' : null,
+    ].filter((need): need is string => need !== null);
+    const start = min ? `At least ${min} characters` : '';
+
+    if (needs.length === 0) {
+        return start ? `${start}.` : '';
+    }
+
+    const list =
+        needs.length === 1
+            ? needs[0]
+            : `${needs.slice(0, -1).join(', ')} and ${needs[needs.length - 1]}`;
+
+    return start ? `${start}, with ${list}.` : `Use ${list}.`;
+});
 
 defineOptions({
     layout: {
@@ -33,8 +61,8 @@ defineOptions({
     <div class="space-y-6">
         <Heading
             variant="small"
-            title="Update password"
-            description="Ensure your account is using a long, random password to stay secure"
+            title="Password"
+            description="Use a long password you don't use anywhere else."
         />
 
         <Form
@@ -49,7 +77,7 @@ defineOptions({
                 'current_password',
             ]"
             class="space-y-6"
-            v-slot="{ errors, processing }"
+            v-slot="{ errors, processing, recentlySuccessful }"
         >
             <div class="grid gap-2">
                 <Label for="current_password">Current password</Label>
@@ -72,7 +100,15 @@ defineOptions({
                     autocomplete="new-password"
                     placeholder="New password"
                     :passwordrules="props.passwordRules"
+                    :aria-describedby="rulesLine ? 'password-rules' : undefined"
                 />
+                <p
+                    v-if="rulesLine"
+                    id="password-rules"
+                    class="text-[13px] text-muted-foreground"
+                >
+                    {{ rulesLine }}
+                </p>
                 <InputError :message="errors.password" />
             </div>
 
@@ -96,6 +132,13 @@ defineOptions({
                 >
                     Save
                 </Button>
+                <p
+                    v-if="recentlySuccessful"
+                    class="text-sm text-success"
+                    role="status"
+                >
+                    Saved
+                </p>
             </div>
         </Form>
     </div>

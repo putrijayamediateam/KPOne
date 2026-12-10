@@ -92,6 +92,23 @@ class PaymentMethodClassificationTest extends BillingTestCase
 
     }
 
+    // Page review 34 (owner, 8 Dec 2026): Billing asks Cash or Non-cash first, so each method on the page says which it is.
+    // A method with no classification yet counts as non-cash, the same rule the reports use.
+    public function test_the_billing_page_tells_each_method_whether_it_is_cash(): void
+    {
+        [, $ca, $visit] = $this->finalizedFixture();
+        foreach ([['SYN_CASH', 'Synthetic cash', 'cash'], ['SYN_QR', 'Synthetic QR', 'non_cash'], ['SYN_NEW', 'Synthetic new method', null]] as [$code, $name, $classification]) {
+            (new PaymentMethod)->forceFill(['organisation_id' => $visit->organisation_id, 'code' => $code, 'name' => $name, 'is_active' => true, 'requires_reference' => false, 'classification' => $classification])->save();
+        }
+
+        $methods = collect($this->actingAs($ca)->get(route('billing.show', $visit))->assertOk()->viewData('page')['props']['billing']['methods'])->keyBy('code');
+
+        $this->assertTrue($methods['SYN_CASH']['cash']);
+        $this->assertFalse($methods['SYN_QR']['cash']);
+        $this->assertFalse($methods['SYN_NEW']['cash']);
+        $this->assertSame(['code', 'name', 'requiresReference', 'cash'], array_keys($methods['SYN_QR']));
+    }
+
     private function method(): PaymentMethod
     {
         $method = new PaymentMethod;

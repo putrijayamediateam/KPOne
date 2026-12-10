@@ -204,18 +204,12 @@ test('desktop and mobile header share the daily destination list across page con
     );
 });
 
-test('Main Menu cards and header navigation retain semantic link and focus contracts', () => {
-    const dashboard = read('resources/js/pages/Dashboard.vue');
+// Page review (owner, 8 Dec 2026): the old Main Menu page (Dashboard.vue) was removed; /dashboard now redirects.
+test('header navigation retains semantic link and focus contracts', () => {
     const header = read(
         'resources/js/components/workspace/WorkspaceHeader.vue',
     );
 
-    assert.match(
-        dashboard,
-        /<Link[\s\S]*v-for="destination in group\.destinations"/,
-    );
-    assert.match(dashboard, /cursor-pointer/);
-    assert.match(dashboard, /focus-visible:ring-2/);
     assert.match(header, /href="\/dashboard"/);
     assert.match(header, /aria-label="Open KPOne Main Menu"/);
     assert.match(header, /aria-label="Mobile primary navigation"/);

@@ -15,6 +15,7 @@ use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\VisitDoctorEligibilityService;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
  * AUTO-1 (owner decisions 24 Nov 2026, design note docs/teams/patients-registration/AUTO-1-DESIGN.md): which doctor a
@@ -123,17 +124,13 @@ final class DoctorAssignmentService
         $from = CarbonImmutable::createFromFormat('!Y-m-d', $first->toDateString(), $branch->timezone)->utc();
         $period = [$branch->id => ['start' => $from, 'end' => $from->setTimezone($branch->timezone)->addMonthNoOverflow()->utc()]];
         $users = User::query()->where('organisation_id', $organisationId)->whereIn('id', $ids)->get()->keyBy('id');
-        $waiting = QueueEntry::query()->where('queue_entries.branch_id', $branch->id)->where('queue_entries.status', QueueEntry::STATUS_WAITING)
-            ->join('visits', 'visits.id', '=', 'queue_entries.visit_id')->whereIn('visits.assigned_doctor_user_id', $ids)
-            ->groupBy('visits.assigned_doctor_user_id')->selectRaw('visits.assigned_doctor_user_id as doctor_id, count(*) as n')->pluck('n', 'doctor_id');
+        $status = $this->todayStatus($branch, $users);
         $patients = Visit::query()->where('branch_id', $branch->id)->whereIn('assigned_doctor_user_id', $ids)->where('status', '!=', Visit::STATUS_CANCELLED)
             ->where('registered_at', '>=', $period[$branch->id]['start'])->where('registered_at', '<', $period[$branch->id]['end'])
             ->groupBy('assigned_doctor_user_id')->selectRaw('assigned_doctor_user_id as doctor_id, count(*) as n')->pluck('n', 'doctor_id');
         $targets = SalesTarget::query()->where('organisation_id', $organisationId)->where('branch_id', $branch->id)->whereDate('month', $first->toDateString())
             ->whereIn('doctor_user_id', $ids)->whereNull('cleared_at')->pluck('amount_sen', 'doctor_user_id');
 
-        $needsRoom = $this->rooms->branchHasConsultationRooms($branch);
-        $operationalDate = $this->rooms->operationalDate($branch);
         $rows = [];
         foreach ($ids as $id) {
             $user = $users->get($id);
@@ -144,11 +141,9 @@ final class DoctorAssignmentService
             $sales = $withSales ? InvoiceSalesProjection::netSales($organisationId, $period, $id)['netSen'] : 0;
             $count = (int) ($patients[$id] ?? 0);
             $target = (int) ($targets[$id] ?? 0);
-            $wait = (int) ($waiting[$id] ?? 0);
             $rows[$id] = [
-                'id' => $id, 'name' => (string) $user->name, 'locum' => StaffKind::isLocum($user), 'waiting' => $wait,
-                'room' => ! $needsRoom || $this->rooms->resolve($id, $branch, $operationalDate)['room'] !== null,
-                'free' => $wait === 0 && ! ConsultationLocks::doctorBusy($user),
+                'id' => $id, 'name' => (string) $user->name, 'locum' => StaffKind::isLocum($user),
+                'waiting' => $status[$id]['waiting'], 'room' => $status[$id]['room'], 'free' => $status[$id]['free'],
                 'sales' => $sales, 'percent' => $target > 0 ? $sales * 100 / $target : null,
                 'perPatient' => $count > 0 ? intdiv($sales, $count) : 0,
             ];
@@ -186,6 +181,35 @@ final class DoctorAssignmentService
 
         return ['doctorId' => $doctorId, 'reason' => $reason, 'list' => array_map(
             fn (array $r): array => ['id' => $r['id'], 'name' => $r['name'], 'free' => $r['free'] && $r['room'], 'waiting' => $r['waiting'], 'room' => $r['room']], $ordered)];
+    }
+
+    /**
+     * Each doctor's state right now at this branch: how many wait for them, whether they have a room (when the branch
+     * uses consultation rooms) and whether they are free (nobody waiting and not in a consultation). Never sales.
+     *
+     * @param  Collection<int, User>  $users  keyed by id
+     * @return array<int, array{free: bool, waiting: int, room: bool}>
+     */
+    public function todayStatus(Branch $branch, Collection $users): array
+    {
+        if ($users->isEmpty()) {
+            return [];
+        }
+        $waiting = QueueEntry::query()->where('queue_entries.branch_id', $branch->id)->where('queue_entries.status', QueueEntry::STATUS_WAITING)
+            ->join('visits', 'visits.id', '=', 'queue_entries.visit_id')->whereIn('visits.assigned_doctor_user_id', $users->keys()->all())
+            ->groupBy('visits.assigned_doctor_user_id')->selectRaw('visits.assigned_doctor_user_id as doctor_id, count(*) as n')->pluck('n', 'doctor_id');
+        $needsRoom = $this->rooms->branchHasConsultationRooms($branch);
+        $rooms = $needsRoom ? $this->rooms->resolveMany(array_values(array_map(intval(...), $users->keys()->all())), $branch, $this->rooms->operationalDate($branch)) : [];
+
+        return $users->mapWithKeys(function (User $user, int $id) use ($waiting, $needsRoom, $rooms): array {
+            $wait = (int) ($waiting[$id] ?? 0);
+
+            return [$id => [
+                'waiting' => $wait,
+                'room' => ! $needsRoom || ($rooms[$id]['room'] ?? null) !== null,
+                'free' => $wait === 0 && ! ConsultationLocks::doctorBusy($user),
+            ]];
+        })->all();
     }
 
     /**

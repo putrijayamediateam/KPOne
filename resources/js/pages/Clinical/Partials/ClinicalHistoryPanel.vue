@@ -58,11 +58,13 @@ onBeforeUnmount(() => controller?.abort());
 
 <template>
     <div class="flex min-h-0 flex-col lg:max-h-[calc(100vh-5rem)]">
-        <div class="flex items-center justify-between border-b pb-2">
+        <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): soft cards, no rules or outlines; read only. -->
+        <div class="flex min-h-9 items-center justify-between gap-2">
             <div>
-                <h2 class="font-semibold">Patient History</h2>
-                <p class="text-xs text-muted-foreground">
-                    Read-only previous consultations
+                <h2 class="sr-only">Patient History</h2>
+                <p class="text-[12.5px] text-muted-foreground">
+                    Read-only previous consultations. Open any visit for the
+                    full note.
                 </p>
             </div>
             <Button
@@ -83,37 +85,50 @@ onBeforeUnmount(() => controller?.abort());
             <p
                 v-if="error"
                 role="alert"
-                class="mb-3 rounded-md border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
+                class="mb-3 rounded-2xl bg-warning-wash p-3 text-sm text-warning-strong"
             >
                 {{ error }}
             </p>
 
             <template v-if="!selected">
-                <div v-if="history.length" class="divide-y border-y">
+                <div v-if="history.length" class="grid gap-2">
                     <div
                         v-for="item in history"
                         :key="item.viewUrl"
-                        class="flex items-center gap-3 py-3"
+                        class="flex items-center gap-3 rounded-2xl bg-card-quiet px-4 py-3"
+                        data-testid="history-card"
                     >
                         <div class="min-w-0 flex-1">
-                            <div class="text-sm font-medium">
-                                {{ formatDate(item.startedAt, timeZone) }}
+                            <div
+                                class="flex flex-wrap items-baseline justify-between gap-x-3"
+                            >
+                                <span class="truncate text-sm font-semibold"
+                                    >{{ formatDate(item.startedAt, timeZone)
+                                    }}<template v-if="item.primaryDiagnosis">
+                                        · {{ item.primaryDiagnosis }}</template
+                                    ></span
+                                >
+                                <span
+                                    class="truncate text-xs text-muted-foreground"
+                                    >{{ item.attendingClinician }}</span
+                                >
                             </div>
                             <div class="truncate text-xs text-muted-foreground">
-                                {{ item.branch }} ·
-                                {{ item.attendingClinician }}
-                            </div>
-                            <div
-                                v-if="item.visitReason"
-                                class="truncate text-xs text-muted-foreground"
-                            >
-                                Visit Reason: {{ item.visitReason }}
+                                {{ item.branch
+                                }}<template v-if="item.bloodPressure">
+                                    · BP {{ item.bloodPressure.systolic }}/{{
+                                        item.bloodPressure.diastolic
+                                    }}</template
+                                ><template v-if="item.visitReason">
+                                    · {{ item.visitReason }}</template
+                                >
                             </div>
                         </div>
                         <Button
                             type="button"
                             size="sm"
                             variant="outline"
+                            class="rounded-full"
                             :disabled="loadingUrl !== null"
                             @click="load(item)"
                         >
@@ -129,12 +144,12 @@ onBeforeUnmount(() => controller?.abort());
                     v-else
                     class="py-8 text-center text-sm text-muted-foreground"
                 >
-                    No previous Encounters are available for this Patient.
+                    No previous consultations.
                 </p>
             </template>
 
             <article v-else class="space-y-4 text-sm">
-                <header class="border-b pb-3">
+                <header class="rounded-2xl bg-card-quiet p-4">
                     <div
                         class="flex flex-wrap items-center justify-between gap-2"
                     >
@@ -183,8 +198,8 @@ onBeforeUnmount(() => controller?.abort());
 
                 <section>
                     <h3 class="mb-2 text-[13px] font-semibold">Vitals</h3>
-                    <dl class="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                        <div>
+                    <dl class="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
                             <dt class="text-muted-foreground">
                                 Blood pressure
                             </dt>
@@ -197,13 +212,13 @@ onBeforeUnmount(() => controller?.abort());
                                 }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
                             <dt class="text-muted-foreground">Pulse</dt>
                             <dd>
                                 {{ display(selected.vitals.pulseBpm, ' bpm') }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
                             <dt class="text-muted-foreground">Temperature</dt>
                             <dd>
                                 {{
@@ -214,19 +229,19 @@ onBeforeUnmount(() => controller?.abort());
                                 }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
                             <dt class="text-muted-foreground">SpO₂</dt>
                             <dd>
                                 {{ display(selected.vitals.spo2Percent, '%') }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
                             <dt class="text-muted-foreground">Weight</dt>
                             <dd>
                                 {{ display(selected.vitals.weightKg, ' kg') }}
                             </dd>
                         </div>
-                        <div>
+                        <div class="rounded-xl bg-card-quiet px-3 py-2">
                             <dt class="text-muted-foreground">Height / BMI</dt>
                             <dd>
                                 {{ display(selected.vitals.heightCm, ' cm') }} ·
@@ -241,7 +256,7 @@ onBeforeUnmount(() => controller?.abort());
                         Clinical Note
                     </h3>
                     <p
-                        class="rounded-md bg-card-quiet p-3 leading-relaxed whitespace-pre-wrap"
+                        class="rounded-2xl bg-card-quiet p-4 leading-relaxed whitespace-pre-wrap"
                     >
                         {{
                             selected.encounter.clinicalNote ??
@@ -252,14 +267,11 @@ onBeforeUnmount(() => controller?.abort());
 
                 <section>
                     <h3 class="mb-2 text-[13px] font-semibold">Diagnoses</h3>
-                    <ol
-                        v-if="selected.diagnoses.length"
-                        class="divide-y border-y"
-                    >
+                    <ol v-if="selected.diagnoses.length" class="grid gap-2">
                         <li
                             v-for="(diagnosis, index) in selected.diagnoses"
                             :key="`${index}-${diagnosis.diagnosisText}`"
-                            class="py-2"
+                            class="rounded-xl bg-card-quiet px-3 py-2"
                         >
                             <div class="font-medium">
                                 {{ index + 1 }}. {{ diagnosis.diagnosisText }}

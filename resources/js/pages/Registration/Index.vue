@@ -1,12 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import {
-    ChevronDown,
-    LoaderCircle,
-    Search,
-    SlidersHorizontal,
-    X,
-} from '@lucide/vue';
+import { ChevronDown, Search, SlidersHorizontal, X } from '@lucide/vue';
 import {
     computed,
     nextTick,
@@ -17,15 +11,18 @@ import {
     watch,
 } from 'vue';
 import InputError from '@/components/InputError.vue';
+import DateRangePicker from '@/components/insights/DateRangePicker.vue';
 import PatientBoard from '@/components/patient-board/PatientBoard.vue';
 import VisitCancellationDialog from '@/components/patient-board/VisitCancellationDialog.vue';
 import BranchesTodayPanel from '@/components/registration/BranchesTodayPanel.vue';
 import type { BranchesToday } from '@/components/registration/BranchesTodayPanel.vue';
 import QrIntakeTable from '@/components/registration/QrIntakeTable.vue';
 import { Button } from '@/components/ui/button';
-import { DateField } from '@/components/ui/date-field';
 import { OperationalSelect } from '@/components/ui/select';
+import SlideToggle from '@/components/ui/slide/SlideToggle.vue';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import OperationalTabs from '@/components/ui/tabs/OperationalTabs.vue';
+import { openRow } from '@/composables/useRowLink';
 import { formatDate } from '@/lib/presentation';
 import {
     queuePresentationLabel,
@@ -76,6 +73,8 @@ const props = defineProps<{
         }>;
         history: { total: number; currentPage: number; lastPage: number };
     } | null;
+    /** Drawn blurred behind the Register visit dialog: no polling, nothing to click. */
+    backdrop?: boolean;
 }>();
 const page = usePage();
 
@@ -691,6 +690,10 @@ onMounted(() => {
         return;
     }
 
+    if (props.backdrop) {
+        return;
+    }
+
     // Clean Look rail links open a board tab (?tab=dispensary, ?tab=billing): load that tab's rows at once.
     if (activeTab.value !== 'all' && activeTab.value !== 'qr-intake') {
         void search(1, true);
@@ -719,6 +722,13 @@ onBeforeUnmount(() => {
 const branchScope = ref<'mine' | 'all'>('mine');
 const showAllBranches = computed(
     () => props.branchesToday !== null && branchScope.value === 'all',
+);
+// The patient board itself (not All branches, Online Check-in Requests or a planned tab): the island and the board show.
+const onBoard = computed(
+    () =>
+        !(showAllBranches.value && props.branchesToday) &&
+        !(isQrIntake.value && props.qrIntakes) &&
+        !plannedTab.value,
 );
 let branchesTimer: number | undefined;
 const stopBranchesTimer = () => {
@@ -764,9 +774,11 @@ const permissions = computed<string[]>(
         (page as { props?: { auth?: { permissions?: string[] } | null } }).props
             ?.auth?.permissions ?? [],
 );
+// Owner, 7 Dec 2026: the CA may close the helpful information to give the board the full width.
+// Redesign round 2 (owner, 9 Dec 2026, layout B): the board opens with the helpful information folded away.
+const showPanel = ref(false);
 const can = (...names: string[]) =>
     names.some((name) => permissions.value.includes(name));
-const showPanel = ref(true);
 // Demo right panel: each card folds with its chevron; "Good to know" starts folded.
 const foldedCards = ref<string[]>(['know']);
 const isCardOpen = (key: string) => !foldedCards.value.includes(key);
@@ -794,11 +806,72 @@ const doctorCounts = computed<Record<string, number> | null>(() => {
         return counts;
     }, {});
 });
-// More's badge also counts Coverage, which now sits inside More.
+// The Filters badge counts every choice inside Filters, the doctor included.
 const moreFilterCount = computed(
-    () => advancedFilterCount.value + (form.coverage_type ? 1 : 0),
+    () =>
+        advancedFilterCount.value +
+        (form.coverage_type ? 1 : 0) +
+        (form.doctor_id !== '' ? 1 : 0),
 );
-// The tab counts follow every filter, so "Today at a glance" shows only while the board is unfiltered for today.
+// Page review (owner, 7 Dec 2026, layout C): the filters apply at once, like the doctor pills.
+const filterGroups = [
+    { key: 'coverage_type', label: 'Coverage', options: coverageOptions },
+    { key: 'priority', label: 'Urgency', options: urgencyOptions },
+    { key: 'visit_type', label: 'Visit type', options: visitTypeOptions },
+] as const;
+const chooseFilter = (
+    key: 'coverage_type' | 'priority' | 'visit_type',
+    value: string,
+) => {
+    form[key] = value;
+    void search(1);
+};
+const chooseDates = (range: { from: string; to: string }) => {
+    form.date_from = range.from;
+    form.date_to = range.to;
+    void search(1);
+};
+// Steps one day back or forward, never past the branch's today; UTC arithmetic keeps the day exact.
+const shiftDay = (days: number) => {
+    const day = new Date(`${form.date_from}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + days);
+    const next = day.toISOString().slice(0, 10);
+
+    if (next > today) {
+        return;
+    }
+
+    chooseDates({ from: next, to: next });
+};
+const backToToday = () => chooseDates({ from: today, to: today });
+const dayLabel = computed(() =>
+    form.date_from === today ? 'Today' : registrationDateLabel.value,
+);
+const initials = (name: string) => {
+    const words = name
+        .replace(/^dr\.?\s+/i, '')
+        .split(/\s+/)
+        .filter(Boolean);
+
+    return `${words[0]?.[0] ?? ''}${words.length > 1 ? (words.at(-1)?.[0] ?? '') : ''}`.toUpperCase();
+};
+// The filters in use, in words, so the CA sees at once why the board is short.
+const activeFilters = computed(() =>
+    [
+        props.options.doctors.find(
+            (doctor) => String(doctor.id) === String(form.doctor_id),
+        )?.name,
+        ...filterGroups.map(
+            (group) =>
+                group.options.find(
+                    (option) =>
+                        option.value && option.value === form[group.key],
+                )?.label,
+        ),
+        isCustomDateFilter.value ? registrationDateLabel.value : undefined,
+    ].filter((word): word is string => !!word),
+);
+// The tab counts follow every filter, so the island shows its counts only while the board is unfiltered for today.
 const unfiltered = computed(
     () =>
         !form.patient_query &&
@@ -809,10 +882,37 @@ const unfiltered = computed(
         form.date_from === today &&
         form.date_to === today,
 );
-const glance = computed(() =>
-    statusTabs.value
-        .filter((tab) => tab.value !== 'all' && tab.count !== undefined)
-        .map((tab) => ({ label: tab.label, count: tab.count as number })),
+// Redesign round 2 (owner, 9 Dec 2026, layout B): the counter's day in one light island above the board. Today's
+// counts only (they follow the filters, like the status pills), each a shortcut to its status tab.
+const islandStats = computed(() =>
+    (
+        [
+            {
+                tab: 'waiting',
+                label: 'Waiting',
+                count: tabCounts.value?.waiting,
+            },
+            {
+                tab: 'serving',
+                label: 'With doctors',
+                count: tabCounts.value?.serving,
+            },
+            {
+                tab: 'dispensary',
+                label: 'At dispensary',
+                count: tabCounts.value?.dispensary,
+            },
+            {
+                tab: 'billing',
+                label: 'To bill',
+                count: tabCounts.value?.billing,
+            },
+        ] as const
+    ).filter(
+        (item) =>
+            item.count !== undefined &&
+            statusTabs.value.some((tab) => tab.value === item.tab),
+    ),
 );
 const waitingLongest = computed(() =>
     boardRows.value
@@ -850,7 +950,7 @@ const relatedPages = computed(() =>
 </script>
 
 <template>
-    <Head title="Patient Registration" />
+    <Head v-if="!backdrop" title="Patient Registration" />
     <main
         class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
@@ -868,6 +968,7 @@ const relatedPages = computed(() =>
                     aria-label="Branch view"
                     class="inline-flex gap-0.5 rounded-full bg-muted p-[3px]"
                 >
+                    <SlidingPill />
                     <button
                         v-for="option in [
                             { value: 'mine', label: 'My branch' },
@@ -890,28 +991,95 @@ const relatedPages = computed(() =>
                 <span class="text-[13px] text-muted-foreground">
                     {{ options.branch.name }} · {{ headerDateLabel }}
                 </span>
-                <Button v-if="canCreate" as-child class="ml-auto shrink-0"
+                <Button
+                    v-if="canCreate && !onBoard && !(isQrIntake && qrIntakes)"
+                    as-child
+                    class="ml-auto shrink-0"
                     ><Link href="/registration/create"
                         >Register visit</Link
                     ></Button
                 >
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <OperationalTabs
-                    class="min-w-0"
-                    variant="pill"
-                    :model-value="isQrIntake ? 'qr-intake' : 'all'"
-                    label="Registration"
-                    :tabs="viewTabs"
-                    @update:model-value="selectView"
-                />
+            <!-- Owner, 7 Dec 2026: Today, Online Check-in Requests and Patients are one pill group, the same as on the
+                 Patients page, so the white pill slides between all three (into Patients and back across the page). -->
+            <nav
+                aria-label="Registration"
+                class="flex flex-wrap items-center gap-1.5"
+            >
+                <SlidingPill remember="registration-views" />
+                <button
+                    v-for="tab in viewTabs"
+                    :key="tab.value"
+                    type="button"
+                    :data-tab="tab.value"
+                    class="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13.5px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[34px]"
+                    :class="
+                        (isQrIntake ? 'qr-intake' : 'all') === tab.value
+                            ? 'bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04),0_2px_8px_rgba(0,0,0,0.03)]'
+                            : 'text-muted-foreground hover:text-foreground'
+                    "
+                    :aria-current="
+                        (isQrIntake ? 'qr-intake' : 'all') === tab.value
+                            ? 'page'
+                            : undefined
+                    "
+                    @click="selectView(tab.value)"
+                >
+                    {{ tab.label
+                    }}<span
+                        v-if="tab.count !== undefined && tab.count !== null"
+                        class="ml-1.5 rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ tab.count }}</span
+                    >
+                </button>
                 <Link
                     v-if="can('patients.search.organisation')"
                     href="/patients"
                     class="inline-flex min-h-11 items-center rounded-full px-3.5 text-[13.5px] font-medium text-muted-foreground hover:text-foreground lg:min-h-[34px]"
                     >Patients</Link
                 >
-            </div>
+                <!-- Redesign round 2 (owner, 9 Dec 2026, layout B): the counter's dark island (the same look as the doctor's queue) at the right end of the view tabs,
+                     where Register visit used to sit, so the row is full and the board starts higher. -->
+                <div
+                    v-if="onBoard"
+                    data-testid="registration-island"
+                    class="ml-auto flex max-w-full flex-wrap items-center gap-x-1 gap-y-1 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-2 text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 sm:min-h-11 dark:bg-[#2c2c2e]"
+                >
+                    <template v-if="unfiltered">
+                        <button
+                            v-for="item in islandStats"
+                            :key="item.tab"
+                            type="button"
+                            class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2.5 text-[13px] transition-colors hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none lg:min-h-9"
+                            :class="item.count ? 'text-white' : 'text-white/60'"
+                            @click="selectOperationalTab(item.tab)"
+                        >
+                            <span class="text-white/60">{{ item.label }}</span>
+                            <span
+                                class="font-semibold tabular-nums"
+                                :class="item.count ? 'text-[#64b5ff]' : ''"
+                                >{{ item.count }}</span
+                            >
+                        </button>
+                    </template>
+                    <span v-else class="px-2.5 text-[13px] text-white/60"
+                        >Filtered board · counts follow the filters</span
+                    >
+                    <Button
+                        v-if="canCreate"
+                        as-child
+                        class="ml-1 min-h-11 rounded-full lg:min-h-9"
+                        ><Link href="/registration/create"
+                            >Register visit</Link
+                        ></Button
+                    >
+                </div>
+                <div
+                    v-else-if="isQrIntake && qrIntakes"
+                    id="registration-qr-island"
+                    class="ml-auto flex max-w-full max-sm:w-full"
+                ></div>
+            </nav>
         </header>
 
         <BranchesTodayPanel
@@ -924,6 +1092,7 @@ const relatedPages = computed(() =>
             :branch="qrIntakes.branch"
             :items="qrIntakes.items"
             :history="qrIntakes.history"
+            :can-create="canCreate"
             @history-page-change="changeQrHistoryPage"
         />
 
@@ -946,32 +1115,122 @@ const relatedPages = computed(() =>
 
         <div v-else class="flex flex-wrap items-start gap-4">
             <div class="flex min-w-0 flex-[999_1_640px] flex-col gap-3">
-                <!-- Search, doctor chips and the helpful-info switch; the less used filters sit under More. -->
-                <form class="flex flex-col gap-3" @submit.prevent="search(1)">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <label
-                            class="relative min-w-0 flex-[1_1_280px] sm:max-w-[360px]"
-                        >
-                            <span class="sr-only">Search patients</span>
-                            <Search
-                                class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-                            />
-                            <input
-                                id="registration-board-search"
-                                v-model="form.patient_query"
-                                type="search"
-                                autocomplete="off"
-                                @compositionstart="searchComposing = true"
-                                @compositionend="searchComposing = false"
-                                class="h-9 w-full rounded-[10px] border border-input bg-card pr-3 pl-9 text-[14px] transition-colors outline-none hover:border-foreground/25 focus:ring-2 focus:ring-ring max-lg:h-11"
-                                placeholder="Patient name or exact Patient No."
-                            />
-                        </label>
-                        <!-- Phones: the Doctor list with Apply, as before; larger screens: chips that apply at once. -->
-                        <div
-                            class="flex w-full items-center gap-2 sm:w-auto lg:hidden"
-                        >
-                            <div class="min-w-0 flex-1 sm:w-56">
+                <!-- Page review (owner, 7 Dec 2026, layout C): one soft card holds the search, the day, the doctors, the
+                     filters and the status pills. Every choice is a sliding pill and applies at once. -->
+                <div
+                    class="flex flex-col gap-3 rounded-2xl bg-card p-3 shadow-card dark:ring-1 dark:ring-white/10"
+                >
+                    <form
+                        class="flex flex-col gap-3"
+                        @submit.prevent="search(1)"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <label class="relative min-w-0 flex-[1_1_280px]">
+                                <span class="sr-only">Search patients</span>
+                                <Search
+                                    class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                                />
+                                <input
+                                    id="registration-board-search"
+                                    v-model="form.patient_query"
+                                    type="search"
+                                    autocomplete="off"
+                                    @compositionstart="searchComposing = true"
+                                    @compositionend="searchComposing = false"
+                                    class="h-10 w-full rounded-xl border border-input bg-card pr-3 pl-9 text-[14px] transition-colors outline-none hover:border-foreground/25 focus:ring-2 focus:ring-ring max-lg:h-11"
+                                    placeholder="Patient name or exact Patient No."
+                                />
+                            </label>
+                            <div
+                                role="group"
+                                aria-label="Day"
+                                class="flex items-center gap-0.5"
+                            >
+                                <template
+                                    v-if="form.date_from === form.date_to"
+                                >
+                                    <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        class="rounded-full max-lg:size-11"
+                                        aria-label="Previous day"
+                                        :disabled="loading"
+                                        @click="shiftDay(-1)"
+                                        ><ChevronDown class="size-4 rotate-90"
+                                    /></Button>
+                                    <span
+                                        class="min-w-24 px-1 text-center text-[13.5px] font-semibold"
+                                        >{{ dayLabel }}</span
+                                    >
+                                    <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        class="rounded-full max-lg:size-11"
+                                        aria-label="Next day"
+                                        :disabled="
+                                            loading || form.date_from >= today
+                                        "
+                                        @click="shiftDay(1)"
+                                        ><ChevronDown class="size-4 -rotate-90"
+                                    /></Button>
+                                </template>
+                                <template v-else>
+                                    <span
+                                        class="px-2 text-[13.5px] font-semibold"
+                                        >{{ registrationDateLabel }}</span
+                                    >
+                                    <Button
+                                        type="button"
+                                        size="icon"
+                                        variant="ghost"
+                                        class="rounded-full max-lg:size-11"
+                                        aria-label="Back to today"
+                                        @click="backToToday"
+                                        ><X class="size-4"
+                                    /></Button>
+                                </template>
+                            </div>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                class="rounded-full max-lg:min-h-11"
+                                :aria-expanded="
+                                    showMoreFilters ? 'true' : 'false'
+                                "
+                                aria-controls="registration-filters"
+                                @click="showMoreFilters = !showMoreFilters"
+                            >
+                                <SlidersHorizontal class="size-4" /> Filters
+                                <span
+                                    v-if="moreFilterCount"
+                                    class="tabular-nums"
+                                    >· {{ moreFilterCount }}</span
+                                ><ChevronDown
+                                    class="size-3.5 transition-transform"
+                                    :class="showMoreFilters ? 'rotate-180' : ''"
+                                />
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                class="rounded-full max-lg:min-h-11"
+                                :aria-expanded="showPanel ? 'true' : 'false'"
+                                aria-controls="registration-helpful-info"
+                                @click="showPanel = !showPanel"
+                                >{{
+                                    showPanel
+                                        ? 'Hide helpful info'
+                                        : 'Show helpful info'
+                                }}</Button
+                            >
+                        </div>
+                        <!-- Phones: the Doctor list with Apply, as before; larger screens choose the doctor in Filters. -->
+                        <div class="flex w-full items-center gap-2 lg:hidden">
+                            <div class="min-w-0 flex-1 sm:max-w-56">
                                 <OperationalSelect
                                     trigger-class="min-h-11"
                                     v-model="form.doctor_id"
@@ -982,150 +1241,167 @@ const relatedPages = computed(() =>
                             <Button
                                 type="submit"
                                 variant="outline"
-                                class="min-h-11"
                                 :disabled="loading"
+                                class="min-h-11"
                                 >Apply</Button
                             >
                         </div>
-                        <div
-                            role="group"
-                            aria-label="Doctor"
-                            class="hidden flex-wrap items-center gap-1.5 lg:flex"
-                        >
-                            <button
-                                v-for="doctor in [
-                                    { id: '' as const, name: 'All doctors' },
-                                    ...options.doctors,
-                                ]"
-                                :key="doctor.id"
-                                type="button"
-                                class="inline-flex min-h-11 items-center rounded-full border px-3 text-[13px] font-medium transition-colors lg:min-h-8"
-                                :class="
-                                    String(form.doctor_id) === String(doctor.id)
-                                        ? 'border-foreground bg-foreground text-background dark:bg-primary dark:text-primary-foreground'
-                                        : 'border-border bg-card text-foreground hover:bg-muted/60'
-                                "
-                                :aria-pressed="
-                                    String(form.doctor_id) === String(doctor.id)
-                                        ? 'true'
-                                        : 'false'
-                                "
-                                @click="chooseDoctor(doctor.id)"
+                        <SlideToggle>
+                            <div
+                                v-if="showMoreFilters"
+                                id="registration-filters"
+                                class="flex flex-wrap items-center gap-x-5 gap-y-3 border-t pt-3"
                             >
-                                {{ doctor.name
-                                }}<span
-                                    v-if="
-                                        doctor.id !== '' &&
-                                        doctorCounts &&
-                                        doctorCounts[doctor.name]
-                                    "
-                                    class="ml-1 tabular-nums"
-                                    >· {{ doctorCounts[doctor.name] }}</span
+                                <!-- Larger screens: the doctor pills sit first in Filters (owner, 7 Dec 2026); phones keep the Doctor list above. -->
+                                <div
+                                    class="hidden w-full items-center gap-2 lg:flex"
                                 >
-                            </button>
-                        </div>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            class="max-lg:min-h-11"
-                            :aria-expanded="showMoreFilters ? 'true' : 'false'"
-                            @click="showMoreFilters = !showMoreFilters"
-                        >
-                            <SlidersHorizontal class="size-4" /> More
-                            <span v-if="moreFilterCount" class="text-xs">{{
-                                moreFilterCount
-                            }}</span
-                            ><ChevronDown
-                                class="size-3.5"
-                                :class="showMoreFilters ? 'rotate-180' : ''"
-                            />
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            class="ml-auto max-lg:min-h-11"
-                            :aria-expanded="showPanel ? 'true' : 'false'"
-                            aria-controls="registration-helpful-info"
-                            @click="showPanel = !showPanel"
-                            >{{
-                                showPanel
-                                    ? 'Hide helpful info'
-                                    : 'Show helpful info'
-                            }}</Button
-                        >
-                    </div>
-                    <div
-                        v-if="showMoreFilters"
-                        class="flex flex-wrap items-end gap-2 rounded-xl border bg-card p-3 shadow-card"
-                    >
-                        <OperationalSelect
-                            trigger-class="max-lg:min-h-11"
-                            v-model="form.coverage_type"
-                            label="Coverage"
-                            :options="coverageOptions"
-                        />
-                        <OperationalSelect
-                            trigger-class="max-lg:min-h-11"
-                            v-model="form.priority"
-                            label="Urgency"
-                            :options="urgencyOptions"
-                        />
-                        <label
-                            class="grid min-w-40 gap-1 text-xs"
-                            for="registration-visit-type"
-                            >Visit type
-                            <OperationalSelect
-                                trigger-class="max-lg:min-h-11"
-                                id="registration-visit-type"
-                                v-model="form.visit_type"
-                                label="Visit type"
-                                :options="visitTypeOptions"
-                            />
-                        </label>
-                        <label class="grid gap-1 text-xs"
-                            >From<DateField
-                                v-model="form.date_from"
-                                :echo="false"
-                        /></label>
-                        <label class="grid gap-1 text-xs"
-                            >To<DateField v-model="form.date_to" :echo="false"
-                        /></label>
-                        <Button
-                            size="sm"
-                            type="submit"
-                            variant="outline"
-                            :disabled="loading"
-                            ><LoaderCircle
-                                v-if="loading"
-                                class="size-4 animate-spin"
-                            />{{ loading ? 'Applying…' : 'Apply' }}</Button
-                        >
-                        <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            @click="resetFilters"
-                            ><X class="size-4" /> Reset</Button
-                        >
-                    </div>
-                    <InputError :message="error" />
-                </form>
+                                    <span
+                                        class="text-[13px] text-muted-foreground"
+                                        >Doctor</span
+                                    >
+                                    <div
+                                        role="group"
+                                        aria-label="Doctor"
+                                        class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                                    >
+                                        <SlidingPill />
+                                        <button
+                                            v-for="doctor in [
+                                                {
+                                                    id: '' as const,
+                                                    name: 'All doctors',
+                                                },
+                                                ...options.doctors,
+                                            ]"
+                                            :key="doctor.id"
+                                            type="button"
+                                            class="inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground aria-pressed:text-foreground"
+                                            :aria-pressed="
+                                                String(form.doctor_id) ===
+                                                String(doctor.id)
+                                                    ? 'true'
+                                                    : 'false'
+                                            "
+                                            @click="chooseDoctor(doctor.id)"
+                                        >
+                                            <span
+                                                v-if="doctor.id !== ''"
+                                                aria-hidden="true"
+                                                class="grid size-5 place-items-center rounded-full bg-primary/12 text-[10px] font-semibold text-primary"
+                                                >{{
+                                                    initials(doctor.name)
+                                                }}</span
+                                            >{{ doctor.name
+                                            }}<span
+                                                v-if="
+                                                    doctor.id !== '' &&
+                                                    doctorCounts &&
+                                                    doctorCounts[doctor.name]
+                                                "
+                                                class="text-muted-foreground tabular-nums"
+                                                >{{
+                                                    doctorCounts[doctor.name]
+                                                }}</span
+                                            >
+                                        </button>
+                                    </div>
+                                </div>
+                                <div
+                                    v-for="group in filterGroups"
+                                    :key="group.key"
+                                    class="flex items-center gap-2"
+                                >
+                                    <span
+                                        class="text-[13px] text-muted-foreground"
+                                        >{{ group.label }}</span
+                                    >
+                                    <div
+                                        role="group"
+                                        :aria-label="group.label"
+                                        class="relative inline-flex items-center gap-0.5 rounded-full bg-muted p-1"
+                                    >
+                                        <SlidingPill />
+                                        <button
+                                            v-for="option in group.options"
+                                            :key="option.value"
+                                            type="button"
+                                            class="inline-flex min-h-11 items-center rounded-full px-3 text-[13px] text-muted-foreground transition-colors hover:text-foreground aria-pressed:text-foreground lg:min-h-8"
+                                            :aria-pressed="
+                                                form[group.key] === option.value
+                                                    ? 'true'
+                                                    : 'false'
+                                            "
+                                            @click="
+                                                chooseFilter(
+                                                    group.key,
+                                                    option.value,
+                                                )
+                                            "
+                                        >
+                                            {{
+                                                option.value
+                                                    ? option.label
+                                                    : 'All'
+                                            }}
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2">
+                                    <span
+                                        class="text-[13px] text-muted-foreground"
+                                        >Dates</span
+                                    >
+                                    <DateRangePicker
+                                        :from="form.date_from"
+                                        :to="form.date_to"
+                                        :preset-ids="[
+                                            'today',
+                                            'yesterday',
+                                            'last-7-days',
+                                            'last-30-days',
+                                            'this-week',
+                                            'last-week',
+                                            'this-month',
+                                            'last-month',
+                                            'custom',
+                                        ]"
+                                        :max-days="30"
+                                        @change="chooseDates"
+                                    />
+                                </div>
+                            </div>
+                        </SlideToggle>
+                        <InputError :message="error" />
+                    </form>
 
-                <!-- The status pills: the board's existing tabs and server counts. On phones the strip scrolls sideways,
-                     so its right edge fades to show there is more. -->
-                <div
-                    class="min-w-0 max-sm:[mask-image:linear-gradient(to_right,#000_70%,transparent)]"
-                >
-                    <OperationalTabs
-                        class="min-w-0"
-                        variant="segmented"
-                        :model-value="activeTab"
-                        label="Patient board status"
-                        :tabs="statusTabs"
-                        @update:model-value="selectOperationalTab"
-                    />
+                    <!-- The status pills: the board's existing tabs and server counts. On phones the strip scrolls sideways,
+                         so its right edge fades to show there is more. -->
+                    <div
+                        class="min-w-0 border-t pt-3 max-sm:[mask-image:linear-gradient(to_right,#000_70%,transparent)]"
+                    >
+                        <OperationalTabs
+                            class="min-w-0"
+                            variant="segmented"
+                            :model-value="activeTab"
+                            label="Patient board status"
+                            :tabs="statusTabs"
+                            @update:model-value="selectOperationalTab"
+                        />
+                    </div>
+                    <p
+                        v-if="activeFilters.length"
+                        class="px-1 text-[12.5px] text-muted-foreground"
+                    >
+                        Showing {{ activeFilters.join(' · ') }} ·
+                        <button
+                            type="button"
+                            class="font-medium text-primary hover:underline max-lg:min-h-11"
+                            @click="resetFilters"
+                        >
+                            Clear all
+                        </button>
+                    </p>
                 </div>
 
                 <p
@@ -1137,7 +1413,7 @@ const relatedPages = computed(() =>
                 </p>
 
                 <section
-                    class="overflow-hidden rounded-xl border bg-card shadow-card"
+                    class="overflow-hidden rounded-2xl bg-card shadow-card xl:min-h-[calc(100dvh-18.5rem)] dark:ring-1 dark:ring-white/10"
                 >
                     <div
                         class="flex items-center justify-between px-4 py-3 text-[12.5px] text-muted-foreground"
@@ -1214,6 +1490,12 @@ const relatedPages = computed(() =>
                                     v-for="row in triageRows"
                                     :key="row.key"
                                     class="border-b last:border-b-0"
+                                    :class="
+                                        row.triageUrl
+                                            ? 'cursor-pointer hover:bg-muted/40'
+                                            : ''
+                                    "
+                                    @click="openRow($event, row.triageUrl)"
                                 >
                                     <td
                                         class="px-3 py-2 font-semibold tabular-nums"
@@ -1269,6 +1551,12 @@ const relatedPages = computed(() =>
                                 v-for="row in triageRows"
                                 :key="row.key"
                                 class="flex items-center gap-3 px-3 py-3"
+                                :class="
+                                    row.triageUrl
+                                        ? 'cursor-pointer hover:bg-muted/40'
+                                        : ''
+                                "
+                                @click="openRow($event, row.triageUrl)"
                             >
                                 <span
                                     class="w-14 shrink-0 font-semibold tabular-nums"
@@ -1341,154 +1629,135 @@ const relatedPages = computed(() =>
             </div>
 
             <!-- CL3: helpful information beside the board (demo right panel), from data already on the page. -->
-            <aside
-                v-if="showPanel"
-                id="registration-helpful-info"
-                aria-label="Helpful information"
-                class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-3 lg:max-w-[320px]"
-            >
-                <section
-                    v-if="unfiltered && glance.length"
-                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
+            <Transition name="helpful-panel">
+                <aside
+                    v-if="showPanel"
+                    id="registration-helpful-info"
+                    aria-label="Helpful information"
+                    class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-3 lg:max-w-[320px]"
                 >
-                    <h2 class="text-[13.5px] font-semibold">
-                        <button
-                            type="button"
-                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
-                            :aria-expanded="
-                                isCardOpen('glance') ? 'true' : 'false'
-                            "
-                            @click="toggleCard('glance')"
-                        >
-                            <span
-                                >Today at a glance
-                                <span class="font-normal text-muted-foreground"
-                                    >· {{ options.branch.name }}</span
-                                ></span
-                            >
-                            <ChevronDown
-                                class="size-4 shrink-0 text-muted-foreground transition-transform"
-                                :class="
-                                    isCardOpen('glance') ? 'rotate-180' : ''
-                                "
-                            />
-                        </button>
-                    </h2>
-                    <dl v-if="isCardOpen('glance')" class="mt-1 text-[13px]">
-                        <div
-                            v-for="item in glance"
-                            :key="item.label"
-                            class="flex min-h-9 items-center justify-between border-t"
-                        >
-                            <dt>{{ item.label }}</dt>
-                            <dd class="font-medium tabular-nums">
-                                {{ item.count }}
-                            </dd>
-                        </div>
-                    </dl>
-                </section>
-                <section
-                    v-if="waitingLongest.length"
-                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
-                >
-                    <h2 class="text-[13.5px] font-semibold">
-                        <button
-                            type="button"
-                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
-                            :aria-expanded="
-                                isCardOpen('longest') ? 'true' : 'false'
-                            "
-                            @click="toggleCard('longest')"
-                        >
-                            <span>Waiting longest</span>
-                            <ChevronDown
-                                class="size-4 shrink-0 text-muted-foreground transition-transform"
-                                :class="
-                                    isCardOpen('longest') ? 'rotate-180' : ''
-                                "
-                            />
-                        </button>
-                    </h2>
-                    <ul v-if="isCardOpen('longest')" class="mt-1 text-[13px]">
-                        <li
-                            v-for="row in waitingLongest"
-                            :key="row.key"
-                            class="flex min-h-9 items-center justify-between gap-3 border-t"
-                        >
-                            <span class="min-w-0 truncate"
-                                >{{ row.queueNumber ?? '—' }}
-                                {{ row.patientName }}</span
-                            >
-                            <span class="shrink-0 tabular-nums">{{
-                                row.durationLabel
-                            }}</span>
-                        </li>
-                    </ul>
-                </section>
-                <section
-                    v-if="relatedPages.length"
-                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
-                >
-                    <h2 class="text-[13.5px] font-semibold">
-                        <button
-                            type="button"
-                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
-                            :aria-expanded="
-                                isCardOpen('related') ? 'true' : 'false'
-                            "
-                            @click="toggleCard('related')"
-                        >
-                            <span>Related pages</span>
-                            <ChevronDown
-                                class="size-4 shrink-0 text-muted-foreground transition-transform"
-                                :class="
-                                    isCardOpen('related') ? 'rotate-180' : ''
-                                "
-                            />
-                        </button>
-                    </h2>
-                    <ul v-if="isCardOpen('related')" class="mt-1 text-[13px]">
-                        <li
-                            v-for="item in relatedPages"
-                            :key="item.href"
-                            class="border-t"
-                        >
-                            <Link
-                                :href="item.href"
-                                class="flex min-h-11 items-center text-info hover:underline lg:min-h-9"
-                                >{{ item.label }}</Link
-                            >
-                        </li>
-                    </ul>
-                </section>
-                <section
-                    class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
-                >
-                    <h2 class="text-[13.5px] font-semibold">
-                        <button
-                            type="button"
-                            class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
-                            :aria-expanded="
-                                isCardOpen('know') ? 'true' : 'false'
-                            "
-                            @click="toggleCard('know')"
-                        >
-                            <span>Good to know</span>
-                            <ChevronDown
-                                class="size-4 shrink-0 text-muted-foreground transition-transform"
-                                :class="isCardOpen('know') ? 'rotate-180' : ''"
-                            />
-                        </button>
-                    </h2>
-                    <p
-                        v-if="isCardOpen('know')"
-                        class="mt-1 text-[13px] text-muted-foreground"
+                    <section
+                        v-if="waitingLongest.length"
+                        class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
                     >
-                        Search before creating a patient. A Panel patient can
-                        wait as "not ready to call" until the Panel confirms.
-                    </p>
-                </section>
-            </aside>
+                        <h2 class="text-[13.5px] font-semibold">
+                            <button
+                                type="button"
+                                class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                                :aria-expanded="
+                                    isCardOpen('longest') ? 'true' : 'false'
+                                "
+                                @click="toggleCard('longest')"
+                            >
+                                <span>Waiting longest</span>
+                                <ChevronDown
+                                    class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                    :class="
+                                        isCardOpen('longest')
+                                            ? 'rotate-180'
+                                            : ''
+                                    "
+                                />
+                            </button>
+                        </h2>
+                        <SlideToggle>
+                            <ul
+                                v-if="isCardOpen('longest')"
+                                class="mt-1 text-[13px]"
+                            >
+                                <li
+                                    v-for="row in waitingLongest"
+                                    :key="row.key"
+                                    class="flex min-h-9 items-center justify-between gap-3 border-t"
+                                >
+                                    <span class="min-w-0 truncate"
+                                        >{{ row.queueNumber ?? '—' }}
+                                        {{ row.patientName }}</span
+                                    >
+                                    <span class="shrink-0 tabular-nums">{{
+                                        row.durationLabel
+                                    }}</span>
+                                </li>
+                            </ul>
+                        </SlideToggle>
+                    </section>
+                    <section
+                        v-if="relatedPages.length"
+                        class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
+                    >
+                        <h2 class="text-[13.5px] font-semibold">
+                            <button
+                                type="button"
+                                class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                                :aria-expanded="
+                                    isCardOpen('related') ? 'true' : 'false'
+                                "
+                                @click="toggleCard('related')"
+                            >
+                                <span>Related pages</span>
+                                <ChevronDown
+                                    class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                    :class="
+                                        isCardOpen('related')
+                                            ? 'rotate-180'
+                                            : ''
+                                    "
+                                />
+                            </button>
+                        </h2>
+                        <SlideToggle>
+                            <ul
+                                v-if="isCardOpen('related')"
+                                class="mt-1 text-[13px]"
+                            >
+                                <li
+                                    v-for="item in relatedPages"
+                                    :key="item.href"
+                                    class="border-t"
+                                >
+                                    <Link
+                                        :href="item.href"
+                                        class="flex min-h-11 items-center text-info hover:underline lg:min-h-9"
+                                        >{{ item.label }}</Link
+                                    >
+                                </li>
+                            </ul>
+                        </SlideToggle>
+                    </section>
+                    <section
+                        class="rounded-[14px] border bg-card px-4 py-2 shadow-card"
+                    >
+                        <h2 class="text-[13.5px] font-semibold">
+                            <button
+                                type="button"
+                                class="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 text-left max-lg:min-h-11"
+                                :aria-expanded="
+                                    isCardOpen('know') ? 'true' : 'false'
+                                "
+                                @click="toggleCard('know')"
+                            >
+                                <span>Good to know</span>
+                                <ChevronDown
+                                    class="size-4 shrink-0 text-muted-foreground transition-transform"
+                                    :class="
+                                        isCardOpen('know') ? 'rotate-180' : ''
+                                    "
+                                />
+                            </button>
+                        </h2>
+                        <SlideToggle>
+                            <p
+                                v-if="isCardOpen('know')"
+                                class="mt-1 text-[13px] text-muted-foreground"
+                            >
+                                Search before creating a patient. A Panel
+                                patient can wait as "not ready to call" until
+                                the Panel confirms.
+                            </p>
+                        </SlideToggle>
+                    </section>
+                </aside>
+            </Transition>
         </div>
 
         <VisitCancellationDialog

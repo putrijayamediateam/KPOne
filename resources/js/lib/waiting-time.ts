@@ -28,3 +28,20 @@ export const waitingToneDescription = (tone: WaitingTone): string | null =>
         amber: `long wait, ${WAITING_AMBER_MINUTES} minutes or more`,
         red: `very long wait, ${WAITING_RED_MINUTES} minutes or more`,
     })[tone];
+
+// A wait read the way people say it: "45 min", "14 h 47 min", "2 days 3 h" (never "887 min").
+export const waitDuration = (minutes: number): string => {
+    if (minutes < 60) {
+        return `${minutes} min`;
+    }
+
+    if (minutes < 1440) {
+        return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+    }
+
+    const days = Math.floor(minutes / 1440);
+    const hours = Math.floor((minutes % 1440) / 60);
+
+    // Same words as the server's SpaceDisplay::duration.
+    return `${days} ${days === 1 ? 'day' : 'days'}${hours > 0 ? ` ${hours} h` : ''}`;
+};

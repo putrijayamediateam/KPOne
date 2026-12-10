@@ -10,7 +10,10 @@ const picker = readFileSync(
     'utf8',
 );
 const registration = readFileSync(
-    new URL('../../resources/js/pages/Registration/Create.vue', import.meta.url),
+    new URL(
+        '../../resources/js/pages/Registration/Create.vue',
+        import.meta.url,
+    ),
     'utf8',
 );
 const jsonClient = readFileSync(
@@ -31,7 +34,10 @@ test('Visit Reason lookup uses fixed JSON requests and cannot submit its parent 
     assert.doesNotMatch(picker, /router\.(get|visit)/);
     assert.match(jsonClient, /headers\.delete\('X-Inertia'\)/);
     assert.match(jsonClient, /Accept', 'application\/json'/);
-    assert.match(picker, /event\.key === 'Enter'[\s\S]{0,80}event\.preventDefault\(\)/);
+    assert.match(
+        picker,
+        /event\.key === 'Enter'[\s\S]{0,80}event\.preventDefault\(\)/,
+    );
     assert.ok((picker.match(/type="button"/g) ?? []).length >= 3);
 });
 

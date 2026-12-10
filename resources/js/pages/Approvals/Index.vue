@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState } from '@/components/ui/state';
-import { StatusBadge } from '@/components/ui/status';
 
 type Item = { reference: string; age: string; href: string };
 type SourceRow = {
@@ -28,7 +27,9 @@ const props = defineProps<{
     }>;
 }>();
 
-// Stage 3: the demo's three-pane inbox, built only from the sections the server already filtered for this person.
+// Page 118 layout C (owner, 8 Dec 2026): every waiting item in one list, grouped by area with a count badge; the chosen
+// item in a blue card with one Open button; the other branches beneath it. Built only from what the server already
+// filtered for this person.
 type Entry = {
     id: string;
     kind: Section['kind'];
@@ -40,19 +41,33 @@ type Entry = {
 const heading = (kind: Section['kind']) =>
     kind === 'approval' ? 'Approvals' : 'Tasks';
 const sum = (rows: SourceRow[]) => rows.reduce((n, row) => n + row.count, 0);
-
-// The left navigation: one entry per area inside each section, with the number waiting.
-const navGroups = computed(() =>
+// A source with no listed items is one row of its own.
+const entriesOf = (kind: Section['kind'], area: Area): Entry[] =>
+    area.sources.flatMap((source): Entry[] =>
+        source.items.length
+            ? source.items.map((item) => ({
+                  id: `${source.key}:${item.reference}`,
+                  kind,
+                  area: area.area,
+                  source,
+                  item,
+              }))
+            : [{ id: source.key, kind, area: area.area, source, item: null }],
+    );
+const groups = computed(() =>
     props.sections.map((section) => ({
         kind: section.kind,
-        entries: section.areas.map((area) => ({
+        areas: section.areas.map((area) => ({
             id: `${section.kind}:${area.area}`,
             area: area.area,
             count: sum(area.sources),
+            entries: entriesOf(section.kind, area),
         })),
     })),
 );
-const navEntries = computed(() => navGroups.value.flatMap((g) => g.entries));
+const allEntries = computed(() =>
+    groups.value.flatMap((group) => group.areas.flatMap((a) => a.entries)),
+);
 const total = computed(() =>
     props.sections.reduce(
         (n, section) =>
@@ -60,69 +75,27 @@ const total = computed(() =>
         0,
     ),
 );
-const kindTotal = (kind: Section['kind']) =>
-    props.sections
-        .filter((section) => section.kind === kind)
-        .reduce(
-            (n, section) =>
-                n + section.areas.reduce((m, area) => m + sum(area.sources), 0),
-            0,
-        );
-const strip = computed(() => [
-    { k: 'Waiting for you', v: total.value },
-    { k: heading('approval'), v: kindTotal('approval') },
-    { k: heading('task'), v: kindTotal('task') },
-]);
+// Section headings only when both approvals and tasks wait.
+const showKinds = computed(() => groups.value.length > 1);
 
-const navId = ref<string | null>(null);
 const entryId = ref<string | null>(null);
-const currentNavId = computed(
-    () =>
-        navEntries.value.find((e) => e.id === navId.value)?.id ??
-        navEntries.value[0]?.id ??
-        null,
-);
-
-// The middle list: every waiting item of the chosen area; a source with no listed items is one row of its own.
-const entries = computed<Entry[]>(() => {
-    const [kind, ...rest] = (currentNavId.value ?? '').split(':');
-    const areaName = rest.join(':');
-    const section = props.sections.find((s) => s.kind === kind);
-    const area = section?.areas.find((a) => a.area === areaName);
-
-    if (!section || !area) {
-        return [];
-    }
-
-    return area.sources.flatMap((source): Entry[] =>
-        source.items.length
-            ? source.items.map((item) => ({
-                  id: `${source.key}:${item.reference}`,
-                  kind: section.kind,
-                  area: area.area,
-                  source,
-                  item,
-              }))
-            : [
-                  {
-                      id: source.key,
-                      kind: section.kind,
-                      area: area.area,
-                      source,
-                      item: null,
-                  },
-              ],
-    );
-});
 const current = computed<Entry | null>(
     () =>
-        entries.value.find((e) => e.id === entryId.value) ??
-        entries.value[0] ??
+        allEntries.value.find((e) => e.id === entryId.value) ??
+        allEntries.value[0] ??
         null,
 );
-const pickNav = (id: string) => {
-    navId.value = id;
-    entryId.value = null;
+const pick = (entry: Entry) => {
+    entryId.value = entry.id;
+
+    // Below 1024 px the chosen item's card sits above the list.
+    if (window.matchMedia?.('(max-width: 1023.98px)').matches) {
+        nextTick(() =>
+            document
+                .getElementById('approval-chosen')
+                ?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }),
+        );
+    }
 };
 const initials = (text: string) =>
     text
@@ -131,12 +104,15 @@ const initials = (text: string) =>
         .slice(0, 2)
         .map((word) => word.charAt(0).toUpperCase())
         .join('');
+const titleOf = (entry: Entry) =>
+    entry.item ? entry.item.reference : entry.source.label;
 const openHref = (entry: Entry) => entry.item?.href ?? entry.source.href;
-// One line: an item says how long it has waited; a group says how many wait and how long the oldest has.
-const waitingText = (entry: Entry) =>
-    entry.item
-        ? entry.item.age
-        : `${entry.source.count} waiting${entry.source.oldest ? `, oldest ${entry.source.oldest}` : ''}`;
+const waitingSince = (entry: Entry) =>
+    entry.item ? entry.item.age : (entry.source.oldest ?? '');
+const capitalised = (text: string) =>
+    text.charAt(0).toUpperCase() + text.slice(1);
+const badge =
+    'rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold tabular-nums text-primary-foreground';
 </script>
 
 <template>
@@ -144,7 +120,7 @@ const waitingText = (entry: Entry) =>
     <PageFrame>
         <PageHeader
             title="Approvals & tasks"
-            :description="`Waiting for you${branch ? ` at ${branch.name}` : ''}. Open an item to decide it on its own page.`"
+            :description="branch?.name ?? ''"
         />
 
         <EmptyState
@@ -155,244 +131,210 @@ const waitingText = (entry: Entry) =>
 
         <div
             v-else
-            class="grid items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_340px]"
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
         >
-            <nav
-                aria-label="Approval types"
-                class="min-w-0 rounded-[14px] border bg-card p-3 shadow-card lg:p-4"
-                data-test="approvals-nav"
+            <section
+                aria-label="Waiting items"
+                class="min-w-0 rounded-2xl bg-card px-4 pt-1 pb-3 shadow-card max-lg:order-2 dark:ring-1 dark:ring-white/5"
+                data-test="approvals-list"
             >
-                <div
-                    class="flex flex-wrap gap-x-4 gap-y-2 lg:flex-col lg:gap-1"
-                >
-                    <section
-                        v-for="group in navGroups"
-                        :key="group.kind"
-                        :aria-labelledby="`appr-${group.kind}`"
-                        class="flex min-w-0 flex-wrap items-center gap-1 lg:flex-col lg:items-stretch"
+                <template v-for="group in groups" :key="group.kind">
+                    <h2
+                        v-if="showKinds"
+                        class="pt-3 text-[13px] text-muted-foreground"
                     >
-                        <h2
-                            :id="`appr-${group.kind}`"
-                            class="px-2 py-1 text-[12.5px] font-semibold text-muted-foreground lg:pt-2"
-                        >
-                            {{ heading(group.kind) }}
-                        </h2>
-                        <button
-                            v-for="entry in group.entries"
-                            :key="entry.id"
-                            type="button"
-                            :aria-pressed="currentNavId === entry.id"
-                            class="flex min-h-11 flex-none items-center justify-between gap-3 rounded-[12px] px-3 text-left text-sm transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                            :class="
-                                currentNavId === entry.id
-                                    ? 'bg-muted font-semibold text-foreground'
-                                    : 'text-foreground'
-                            "
-                            @click="pickNav(entry.id)"
-                        >
-                            <span>{{ entry.area }}</span>
-                            <span
-                                class="rounded-full bg-info-wash px-2 py-0.5 text-[12.5px] font-semibold text-info tabular-nums"
-                                >{{ entry.count }}</span
-                            >
-                        </button>
-                    </section>
-                </div>
-            </nav>
-
-            <main class="flex min-w-0 flex-col gap-4">
-                <dl
-                    class="grid grid-cols-3 gap-2.5 sm:flex sm:flex-wrap"
-                    data-test="approvals-strip"
-                >
+                        {{ heading(group.kind) }}
+                    </h2>
                     <div
-                        v-for="stat in strip"
-                        :key="stat.k"
-                        class="flex flex-col gap-0.5 rounded-[14px] border bg-card px-3 py-2.5 shadow-card sm:flex-row sm:items-baseline sm:gap-2 sm:px-4"
+                        v-for="area in group.areas"
+                        :key="area.id"
+                        :aria-labelledby="`appr-${area.id}`"
+                        role="group"
                     >
-                        <dd
-                            class="order-first text-lg font-semibold tabular-nums"
+                        <h3
+                            :id="`appr-${area.id}`"
+                            class="flex items-center justify-between gap-3 px-2 pt-3 pb-1 text-sm font-semibold"
                         >
-                            {{ stat.v }}
-                        </dd>
-                        <dt class="text-[12.5px] text-muted-foreground">
-                            {{ stat.k }}
-                        </dt>
-                    </div>
-                </dl>
-
-                <section
-                    class="flex flex-col gap-1 rounded-[14px] border bg-card p-3 shadow-card sm:p-4"
-                    aria-label="Waiting items"
-                >
-                    <ul class="flex flex-col gap-0.5">
-                        <li
-                            v-for="entry in entries"
-                            :key="entry.id"
-                            class="flex items-center rounded-[12px] px-1 py-1"
-                            :class="current?.id === entry.id ? 'bg-muted' : ''"
-                        >
-                            <button
-                                type="button"
-                                :aria-pressed="current?.id === entry.id"
-                                class="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-[12px] px-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                @click="entryId = entry.id"
+                            {{ area.area }}
+                            <span :class="badge">{{ area.count }}</span>
+                        </h3>
+                        <ul>
+                            <li
+                                v-for="entry in area.entries"
+                                :key="entry.id"
+                                class="border-t border-border/60 first:border-t-0"
                             >
-                                <span
-                                    class="flex size-9 flex-none items-center justify-center rounded-full bg-muted text-[12.5px] font-semibold"
-                                    aria-hidden="true"
-                                    >{{ initials(entry.source.label) }}</span
+                                <button
+                                    type="button"
+                                    :aria-pressed="current?.id === entry.id"
+                                    class="my-0.5 flex min-h-12 w-full min-w-0 items-center gap-3 rounded-xl px-2 text-left hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    :class="
+                                        current?.id === entry.id
+                                            ? 'row-chosen'
+                                            : ''
+                                    "
+                                    @click="pick(entry)"
                                 >
-                                <span class="min-w-0 flex-1">
                                     <span
-                                        class="block truncate text-sm font-medium"
+                                        class="flex size-8 flex-none items-center justify-center rounded-full bg-muted text-[11.5px] font-semibold"
+                                        aria-hidden="true"
                                         >{{
-                                            entry.item
-                                                ? entry.item.reference
-                                                : entry.source.label
+                                            initials(entry.source.label)
                                         }}</span
                                     >
                                     <span
-                                        class="block truncate text-[12.5px] text-muted-foreground"
-                                        >{{ entry.source.label
-                                        }}<template v-if="branch">
-                                            · {{ branch.name }}</template
-                                        ><template v-if="!entry.item">
-                                            ·
-                                            <span class="tabular-nums">{{
-                                                entry.source.count
-                                            }}</span>
-                                            waiting</template
-                                        ></span
+                                        class="min-w-0 flex-1 truncate text-sm"
                                     >
-                                </span>
-                                <span
-                                    class="flex-none text-[12.5px] whitespace-nowrap text-muted-foreground"
-                                    >{{
-                                        entry.item
-                                            ? entry.item.age
-                                            : entry.source.oldest
-                                    }}</span
-                                >
-                            </button>
-                        </li>
-                        <li
-                            v-if="entries.length === 0"
-                            class="px-3 py-8 text-center text-[13px] text-muted-foreground"
-                        >
-                            Nothing is waiting for you.
-                        </li>
-                    </ul>
-                </section>
-            </main>
+                                        <template v-if="entry.item"
+                                            >{{ entry.source.label }} ·
+                                            <span
+                                                :class="
+                                                    current?.id === entry.id
+                                                        ? 'font-semibold'
+                                                        : 'font-medium'
+                                                "
+                                                >{{
+                                                    entry.item.reference
+                                                }}</span
+                                            ></template
+                                        ><template v-else
+                                            ><span
+                                                :class="
+                                                    current?.id === entry.id
+                                                        ? 'font-semibold'
+                                                        : 'font-medium'
+                                                "
+                                                >{{ entry.source.label }}</span
+                                            >
+                                            <span
+                                                class="text-muted-foreground tabular-nums"
+                                            >
+                                                ·
+                                                {{ entry.source.count }}
+                                                waiting</span
+                                            ></template
+                                        >
+                                    </span>
+                                    <span
+                                        class="flex-none text-[12.5px] whitespace-nowrap text-muted-foreground"
+                                        >{{ waitingSince(entry) }}</span
+                                    >
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+                </template>
+            </section>
 
-            <aside
-                v-if="current"
-                aria-labelledby="appr-detail"
-                class="flex min-w-0 flex-col gap-3 rounded-[14px] border bg-card p-5 shadow-card lg:col-span-2 xl:col-span-1"
-                data-test="approvals-detail"
+            <div
+                class="flex min-w-0 flex-col gap-4 max-lg:contents lg:sticky lg:top-4"
             >
-                <div class="flex items-center gap-3">
-                    <span
-                        class="flex size-11 flex-none items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
-                        aria-hidden="true"
-                        >{{ initials(current.source.label) }}</span
-                    >
-                    <div class="min-w-0">
-                        <StatusBadge
-                            :status="current.kind"
-                            :label="heading(current.kind)"
-                            :tone="
-                                current.kind === 'approval'
-                                    ? 'accent'
-                                    : 'neutral'
-                            "
-                        />
-                        <h2
-                            id="appr-detail"
-                            class="mt-1 text-[17px] font-semibold [overflow-wrap:anywhere]"
-                        >
-                            {{
-                                current.item
-                                    ? current.item.reference
-                                    : current.source.label
-                            }}
-                        </h2>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            {{ current.source.label
-                            }}<template v-if="branch">
-                                · {{ branch.name }}</template
-                            >
-                        </p>
-                    </div>
-                </div>
-                <dl class="flex flex-col text-[13px]">
-                    <div
-                        class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
-                    >
-                        <dt class="text-muted-foreground">Type</dt>
-                        <dd class="text-right font-medium">
-                            {{ current.source.label }}
-                        </dd>
-                    </div>
-                    <div
-                        class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
-                    >
-                        <dt class="text-muted-foreground">Area</dt>
-                        <dd class="text-right font-medium">
-                            {{ current.area }}
-                        </dd>
-                    </div>
-                    <div
-                        class="flex min-h-10 items-center justify-between gap-3 border-b py-1"
-                    >
-                        <dt class="text-muted-foreground">Waiting</dt>
-                        <dd class="text-right font-medium tabular-nums">
-                            {{ waitingText(current) }}
-                        </dd>
-                    </div>
-                </dl>
-                <Button as-child class="self-start"
-                    ><Link
-                        :href="openHref(current)"
-                        :aria-label="`Open ${current.item ? current.item.reference : current.source.label} to decide`"
-                        >Open</Link
-                    ></Button
+                <aside
+                    v-if="current"
+                    id="approval-chosen"
+                    aria-labelledby="appr-detail"
+                    class="flex min-w-0 scroll-mt-4 flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-5 shadow-card max-lg:order-1 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))] dark:ring-1 dark:ring-white/5"
+                    data-test="approvals-detail"
                 >
-            </aside>
+                    <div class="flex items-center gap-3">
+                        <span
+                            class="flex size-11 flex-none items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground"
+                            aria-hidden="true"
+                            >{{ initials(current.source.label) }}</span
+                        >
+                        <div class="min-w-0">
+                            <p class="text-[12.5px] text-muted-foreground">
+                                {{
+                                    current.item
+                                        ? current.source.label
+                                        : heading(current.kind)
+                                }}
+                                · {{ current.area }}
+                            </p>
+                            <h2
+                                id="appr-detail"
+                                class="text-[19px] font-semibold [overflow-wrap:anywhere]"
+                            >
+                                {{ titleOf(current) }}
+                            </h2>
+                        </div>
+                    </div>
+                    <dl class="grid grid-cols-2 gap-2">
+                        <div class="rounded-xl bg-card/70 px-3 py-2">
+                            <dd class="font-semibold">
+                                {{ capitalised(waitingSince(current)) || '—' }}
+                            </dd>
+                            <dt class="text-[12.5px] text-muted-foreground">
+                                Time waiting
+                            </dt>
+                        </div>
+                        <div class="rounded-xl bg-card/70 px-3 py-2">
+                            <dd class="font-semibold tabular-nums">
+                                {{ total }}
+                            </dd>
+                            <dt class="text-[12.5px] text-muted-foreground">
+                                Waiting in all
+                            </dt>
+                        </div>
+                    </dl>
+                    <Button as-child size="lg" class="w-full rounded-full"
+                        ><Link
+                            :href="openHref(current)"
+                            :aria-label="`Open ${titleOf(current)} to decide`"
+                            >Open to decide</Link
+                        ></Button
+                    >
+                </aside>
+
+                <section
+                    v-if="otherBranches.length"
+                    aria-labelledby="appr-other"
+                    class="rounded-2xl bg-card p-4 shadow-card max-lg:order-3 dark:ring-1 dark:ring-white/5"
+                >
+                    <h2
+                        id="appr-other"
+                        class="text-[13px] text-muted-foreground"
+                    >
+                        Also waiting at your other branches
+                    </h2>
+                    <div v-for="line in otherBranches" :key="line.area">
+                        <p
+                            v-if="otherBranches.length > 1"
+                            class="pt-2 text-[13px] font-medium"
+                        >
+                            {{ line.area }}
+                        </p>
+                        <ul>
+                            <li
+                                v-for="b in line.branches"
+                                :key="b.name"
+                                class="flex min-h-10 items-center justify-between gap-3 border-t border-border/60 text-sm first:border-t-0"
+                            >
+                                <span>{{ b.name }}</span>
+                                <span :class="badge">{{ b.count }}</span>
+                            </li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
         </div>
 
         <section
-            v-if="otherBranches.length"
-            aria-labelledby="appr-other"
-            class="space-y-2"
+            v-if="sections.length === 0 && otherBranches.length"
+            aria-labelledby="appr-other-empty"
+            class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
         >
-            <h2
-                id="appr-other"
-                class="text-[15px] font-semibold text-foreground"
-            >
+            <h2 id="appr-other-empty" class="text-[13px] text-muted-foreground">
                 Waiting at your other branches
             </h2>
-            <ul class="space-y-3">
-                <li v-for="line in otherBranches" :key="line.area">
-                    <p class="text-[13px] font-medium text-foreground">
-                        {{ line.area }}
-                    </p>
-                    <ul
-                        class="mt-1 divide-y rounded-[14px] border bg-card shadow-card"
-                    >
-                        <li
-                            v-for="b in line.branches"
-                            :key="b.name"
-                            class="flex min-h-11 items-center justify-between gap-3 px-4 text-sm"
-                        >
-                            <span>{{ b.name }}</span>
-                            <span
-                                class="rounded-full bg-info-wash px-2 py-0.5 text-[12.5px] font-semibold text-info tabular-nums"
-                                >{{ b.count }}</span
-                            >
-                        </li>
-                    </ul>
+            <ul v-for="line in otherBranches" :key="line.area">
+                <li
+                    v-for="b in line.branches"
+                    :key="b.name"
+                    class="flex min-h-10 items-center justify-between gap-3 border-t border-border/60 text-sm first:border-t-0"
+                >
+                    <span>{{ line.area }} · {{ b.name }}</span>
+                    <span :class="badge">{{ b.count }}</span>
                 </li>
             </ul>
         </section>

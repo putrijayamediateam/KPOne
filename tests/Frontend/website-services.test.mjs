@@ -70,7 +70,7 @@ test('Every write is permission-filtered and branch switch clears all loaded sta
         'drafts: {}',
         'onUnmounted(stop)',
         '<template v-else>',
-        'xl:grid-cols-[minmax(0,1fr)_340px]',
+        'xl:grid-cols-[240px_minmax(0,1fr)_320px]',
         'min-w-0',
         'flex-wrap',
         '[overflow-wrap:anywhere]',

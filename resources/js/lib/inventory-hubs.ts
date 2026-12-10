@@ -1,0 +1,226 @@
+/**
+ * Owner, 8 Dec 2026 (inventory page review): the inventory pages form four hubs. Each tab lists the permissions its
+ * route checks (any one of them opens it), so a person sees only the tabs they may open; the server still checks.
+ */
+export type InventoryHub = 'stock' | 'purchasing' | 'safety' | 'catalogue';
+
+export type InventoryHubTab = { key: string; label: string; href: string };
+
+const VIEW = ['inventory.view.branch'];
+
+const HUBS: Record<
+    InventoryHub,
+    { label: string; tabs: Array<InventoryHubTab & { anyOf: string[] }> }
+> = {
+    stock: {
+        label: 'Stock',
+        tabs: [
+            {
+                key: 'list',
+                label: 'Stock list',
+                href: '/inventory',
+                anyOf: VIEW,
+            },
+            {
+                key: 'review',
+                label: 'Stock review',
+                href: '/inventory/stock-review',
+                anyOf: VIEW,
+            },
+            {
+                key: 'health',
+                label: 'Stock health',
+                href: '/inventory/stock-health',
+                anyOf: VIEW,
+            },
+            {
+                key: 'counts',
+                label: 'Counts',
+                href: '/inventory/counts',
+                anyOf: VIEW,
+            },
+            {
+                key: 'writeoffs',
+                label: 'Write-offs',
+                href: '/inventory/writeoffs',
+                anyOf: VIEW,
+            },
+            {
+                key: 'usage',
+                label: 'Treatment usage',
+                href: '/inventory/treatment-usage',
+                anyOf: VIEW,
+            },
+            {
+                key: 'value',
+                label: 'Stock value',
+                href: '/inventory/stock-value',
+                anyOf: ['inventory.valuation.view.organisation'],
+            },
+            {
+                key: 'sales',
+                label: 'Medicine sales',
+                href: '/inventory/medicine-sales',
+                anyOf: ['inventory.medicine_sales.view.organisation'],
+            },
+            {
+                key: 'readiness',
+                label: 'Readiness',
+                href: '/inventory/readiness',
+                anyOf: VIEW,
+            },
+        ],
+    },
+    purchasing: {
+        label: 'Purchasing',
+        tabs: [
+            {
+                key: 'requests',
+                label: 'Purchase requests',
+                href: '/inventory/purchase-requests',
+                anyOf: VIEW,
+            },
+            {
+                key: 'reorder',
+                label: 'Reorder suggestions',
+                href: '/inventory/reorder-suggestions',
+                anyOf: VIEW,
+            },
+            {
+                key: 'rfqs',
+                label: 'Quotes',
+                href: '/inventory/rfqs',
+                anyOf: ['inventory.purchase_orders.create.organisation'],
+            },
+            {
+                key: 'replenishment',
+                label: 'Other branches',
+                href: '/inventory/branch-replenishment',
+                anyOf: VIEW,
+            },
+            {
+                key: 'central',
+                label: 'Central store',
+                href: '/inventory/central-store',
+                anyOf: [
+                    'inventory.warehouse.organisation',
+                    'inventory.references.manage.organisation',
+                ],
+            },
+            {
+                key: 'bills',
+                label: 'Supplier bills',
+                href: '/inventory/supplier-invoices',
+                anyOf: VIEW,
+            },
+            {
+                key: 'returns',
+                label: 'Supplier returns',
+                href: '/inventory/supplier-returns',
+                anyOf: VIEW,
+            },
+            {
+                key: 'terms',
+                label: 'Price list',
+                href: '/inventory/supplier-terms',
+                anyOf: VIEW,
+            },
+            {
+                key: 'costs',
+                label: 'Costs to fill in',
+                href: '/inventory/hand-costs',
+                anyOf: ['inventory.cost.view.organisation'],
+            },
+        ],
+    },
+    safety: {
+        label: 'Safety',
+        tabs: [
+            {
+                key: 'holds',
+                label: 'Batch holds',
+                href: '/inventory/batch-holds',
+                anyOf: VIEW,
+            },
+            {
+                key: 'recalls',
+                label: 'Recalls',
+                href: '/inventory/recalls',
+                anyOf: VIEW,
+            },
+            {
+                key: 'register',
+                label: 'Controlled register',
+                href: '/inventory/controlled-register',
+                anyOf: ['inventory.controlled_register.view.branch'],
+            },
+        ],
+    },
+    catalogue: {
+        label: 'Catalogue',
+        tabs: [
+            {
+                key: 'medicine',
+                label: 'Medicine',
+                href: '/medicines',
+                anyOf: ['medicines.manage.organisation'],
+            },
+            {
+                key: 'service',
+                label: 'Service',
+                href: '/clinical-services',
+                anyOf: ['clinical_services.manage.organisation'],
+            },
+            {
+                key: 'options',
+                label: 'Prescribing options',
+                href: '/inventory-services-settings/medicine-details',
+                anyOf: ['catalogue.settings.manage.organisation'],
+            },
+            {
+                key: 'suppliers',
+                label: 'Suppliers',
+                href: '/inventory-services-settings/suppliers',
+                anyOf: ['catalogue.settings.manage.organisation'],
+            },
+            {
+                key: 'skus',
+                label: 'SKUs',
+                href: '/inventory/skus',
+                anyOf: VIEW,
+            },
+            {
+                key: 'opening',
+                label: 'Opening stock',
+                href: '/inventory/opening-import',
+                anyOf: ['inventory.opening_balance.branch'],
+            },
+        ],
+    },
+};
+
+export const inventoryHubLabel = (hub: InventoryHub): string => HUBS[hub].label;
+
+/** The tabs of one hub that a person holding these permissions may open, in order. */
+export function inventoryHubTabs(
+    hub: InventoryHub,
+    permissions: readonly string[],
+): InventoryHubTab[] {
+    return HUBS[hub].tabs
+        .filter((tab) => tab.anyOf.some((name) => permissions.includes(name)))
+        .map(({ key, label, href }) => ({ key, label, href }));
+}
+
+/** The other hubs this person may open, each linked to its first tab they may open. */
+export function otherInventoryHubs(
+    current: InventoryHub,
+    permissions: readonly string[],
+): Array<{ hub: InventoryHub; label: string; href: string }> {
+    return (Object.keys(HUBS) as InventoryHub[]).flatMap((hub) => {
+        const first = inventoryHubTabs(hub, permissions)[0];
+
+        return hub === current || first === undefined
+            ? []
+            : [{ hub, label: HUBS[hub].label, href: first.href }];
+    });
+}

@@ -50,13 +50,13 @@ const purposeLabel: Record<string, string> = {
 <template>
     <Head title="Online Check-in Requests" />
     <main class="flex flex-1 flex-col gap-6 p-4 md:p-7">
-        <BackLink
-            v-if="canOpenRegistration"
-            href="/registration?tab=qr-intake"
-            label="Registration"
-        />
         <header class="space-y-1">
             <div class="flex items-center gap-2">
+                <BackLink
+                    v-if="canOpenRegistration"
+                    href="/registration?tab=qr-intake"
+                    label="Registration"
+                />
                 <ClipboardCheck class="size-6 text-pink-700" />
                 <h1 class="text-2xl font-semibold tracking-tight">
                     Online Check-in Requests

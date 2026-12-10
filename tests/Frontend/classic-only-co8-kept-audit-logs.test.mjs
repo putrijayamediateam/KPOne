@@ -103,6 +103,15 @@ const compile = (path) => {
                 return { OperationalSelect: stub() };
             }
 
+            // Page review 144/145 (owner OK, 9 Dec 2026): the Staff & access tabs and the page header render as stubs.
+            if (name === '@/components/staff/StaffAccessTabs.vue') {
+                return { __esModule: true, default: stub() };
+            }
+
+            if (name === '@/components/ui/page-header') {
+                return { PageHeader: stub() };
+            }
+
             if (name === '@/components/ui/page-frame') {
                 return { PageFrame: stub() };
             }

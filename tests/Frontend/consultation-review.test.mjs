@@ -34,11 +34,11 @@ test('the page renders nothing editable: no button, input, select, textarea, for
 
 test('the shared banner sits first and Back is its only control', () => {
     const body = template(page);
-    // Owner, 29 Nov 2026: the one shared back button comes first (top-left), then the banner, then the title.
+    // Page review (owner, 7 Dec 2026), back button design C: the banner comes first, then the title with the round back button on its line.
     assert.ok(body.indexOf('<ReadOnlyBanner') < body.indexOf('<PageHeader'));
     assert.match(
         body,
-        /<BackLink\s+:href="visitUrl"\s+label="Back to visit"\s+plain\s+data-testid="review-back"\s*\/>\s*<ReadOnlyBanner\s*\/>/,
+        /<template #back>\s*<BackLink\s+:href="visitUrl"\s+label="Back to visit"\s+plain\s+data-testid="review-back"\s*\/>\s*<\/template>/,
     );
 });
 
@@ -104,4 +104,35 @@ test('orders show labelled fields and withdrawn lines sit in a collapsed group w
     assert.ok(!template(page).includes('<details open'));
     assert.match(page, /No clinical note recorded\./);
     assert.match(page, /Allergy profile on record/);
+});
+
+test('page 22 layout B: patient and readings on the left, the work on the right, the state in a dark island', () => {
+    // Page review (owner, 10 Dec 2026): "Build B".
+    const body = template(page);
+    assert.match(
+        body,
+        /<template #actions>[\s\S]*?data-testid="review-island"[\s\S]*?bg-\[#1c1c1e\][\s\S]*?statusLabel\(review\.status\)[\s\S]*?review\.doctor[\s\S]*?review\.startedAt/,
+    );
+    assert.match(body, /lg:grid-cols-\[minmax\(0,22rem\)_minmax\(0,1fr\)\]/);
+    const aside = body.slice(body.indexOf('<aside'), body.indexOf('</aside>'));
+
+    for (const id of [
+        'review-consultation',
+        'review-allergies',
+        'review-vitals',
+    ]) {
+        assert.ok(aside.includes(`aria-labelledby="${id}"`), id);
+    }
+
+    for (const id of [
+        'review-note',
+        'review-diagnoses',
+        'review-medicines',
+        'review-services',
+    ]) {
+        assert.ok(!aside.includes(`aria-labelledby="${id}"`), id);
+    }
+
+    // soft cards, no boxy outlines
+    assert.ok(!/rounded-md border/.test(body));
 });

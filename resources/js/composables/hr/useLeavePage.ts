@@ -228,10 +228,9 @@ export function useLeavePage(props: LeavePageProps) {
     const tabs = computed(() =>
         props.leave.tabs.map((value) => ({
             value,
-            label:
-                value === 'approvals' && props.leave.approvalCount > 0
-                    ? `Approvals (${props.leave.approvalCount})`
-                    : tabLabels[value],
+            label: tabLabels[value],
+            // Owner rule (8 Dec 2026): a pill's count is a solid blue badge, shown on 0 too.
+            count: value === 'approvals' ? props.leave.approvalCount : null,
         })),
     );
     const statusTone: Record<

@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { BadgeCheck, Plus } from '@lucide/vue';
+import {
+    BadgeCheck,
+    Cake,
+    ChevronRight,
+    House,
+    IdCard,
+    Mail,
+    Phone,
+    Plus,
+    Siren,
+    Users,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
@@ -12,7 +23,11 @@ import WhatsAppLink from '@/components/patient/WhatsAppLink.vue';
 import { Button } from '@/components/ui/button';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
 import { PageFrame } from '@/components/ui/page-frame';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { StatusBadge } from '@/components/ui/status';
+import { OperationalTabs } from '@/components/ui/tabs';
+import { useClearErrorsOnEdit } from '@/composables/useClearErrorsOnEdit';
+import { identifierIssuer } from '@/lib/patient-registration';
 import { formatDate } from '@/lib/presentation';
 import type { PatientDetail, PatientIdentifier } from '@/types';
 
@@ -43,9 +58,12 @@ const props = defineProps<{
         email: string | null;
         fromPatientNumber: string;
     } | null;
+    /** Drawn blurred and inert behind the Register visit popup (page review, 4 Dec 2026). */
+    backdrop?: boolean;
 }>();
 const addOpen = ref(false);
-const showSide = ref(true);
+// Page review (owner, 4 Dec 2026, design B): one profile card on the left, the record's parts in tabs on the right.
+const tab = ref<'visits' | 'identifiers' | 'history'>('visits');
 const initials = computed(() =>
     props.patient.identity.fullName
         .split(/\s+/)
@@ -103,45 +121,93 @@ const guardianLine = computed(() => {
 
     return `${g.full_name}${rel}${g.phone ? ` · ${g.phone}` : ''}`;
 });
+const emergencyLine = computed(() => {
+    const e = props.patient.emergencyContact;
+
+    return e
+        ? `${e.name} (${e.relationship.replaceAll('_', ' ')}) · ${e.phone}`
+        : '—';
+});
+// An empty row offers "+ Add …" to someone who may edit the patient; everyone else sees a dash.
 const detailRows = computed(() => [
-    { label: 'IC', value: currentIdentifier.value?.displayValue ?? '—' },
+    // Page review (owner, 4 Dec 2026): the label follows the identifier type, so a passport is not called IC.
+    {
+        label: currentIdentifier.value?.type === 'passport' ? 'Passport' : 'IC',
+        icon: IdCard,
+        value: currentIdentifier.value?.displayValue ?? '—',
+        add: 'IC or passport',
+    },
     {
         label: 'Date of birth',
+        icon: Cake,
         value: props.patient.identity.dateOfBirth
             ? formatDate(props.patient.identity.dateOfBirth)
-            : 'Not recorded',
+            : '—',
+        add: 'date of birth',
     },
-    { label: 'Phone', value: props.patient.contact.mobilePhone ?? '—' },
-    { label: 'Email', value: props.patient.contact.email ?? '—' },
-    { label: 'Address', value: addressLine.value },
-    { label: 'Guardian', value: guardianLine.value },
-]);
-const statTiles = computed(() => {
-    const list = props.visits ?? null;
-
-    return [
-        { value: list ? String(list.length) : '—', note: 'visits' },
-        {
-            value: list?.length ? formatDate(list[0].registeredAt) : '—',
-            note: 'last visit',
-        },
-        {
-            value: `Since ${new Date(props.patient.administrative.createdAt).getFullYear()}`,
-            note: 'patient',
-        },
-        { value: '—', note: 'branches used' },
-    ];
-});
-// Demo side cards whose data KPOne does not hold on this page render empty rather than disappear.
-const sideCards = [
-    { title: 'Still to collect', body: '—' },
-    { title: 'Panel', body: '—' },
-    { title: 'Problems the doctor noted', body: '—' },
     {
-        title: 'About this page',
-        body: "One patient's record: details, visits newest first and the latest change.",
+        label: 'Phone',
+        icon: Phone,
+        value: props.patient.contact.mobilePhone ?? '—',
+        add: 'phone',
     },
-];
+    {
+        label: 'Email',
+        icon: Mail,
+        value: props.patient.contact.email ?? '—',
+        add: 'email',
+    },
+    {
+        label: 'Address',
+        icon: House,
+        value: addressLine.value,
+        add: 'address',
+    },
+    {
+        label: 'Guardian',
+        icon: Users,
+        value: guardianLine.value,
+        add: 'guardian',
+    },
+    {
+        label: 'Emergency contact',
+        icon: Siren,
+        value: emergencyLine.value,
+        add: 'contact',
+    },
+]);
+// Redesign round 2 (owner, 9 Dec 2026, layout B): the visit count and last visit sit in the title row's island.
+const visitSummary = computed(() => {
+    const list = props.visits;
+
+    if (!list) {
+        return null;
+    }
+
+    const count = list.length === 1 ? '1 visit' : `${list.length} visits`;
+
+    return list.length
+        ? `${count} · last ${formatDate(list[0].registeredAt)}`
+        : count;
+});
+const sinceLabel = computed(
+    () =>
+        `Patient since ${new Date(props.patient.administrative.createdAt).getFullYear()}`,
+);
+const profileTabs = computed(() => [
+    { value: 'visits', label: 'Visits', count: props.visits?.length },
+    {
+        value: 'identifiers',
+        label: 'Identifiers',
+        count: props.patient.identifiers.length,
+    },
+    { value: 'history', label: 'Record history' },
+]);
+// The missing identifier is added on the Identifiers tab, not on the Edit page.
+const addFirstIdentifier = () => {
+    tab.value = 'identifiers';
+    addOpen.value = true;
+};
 const visitTypeLabels: Record<string, string> = {
     consultation: 'Consultation',
     otc: 'Medicine only',
@@ -161,6 +227,26 @@ const identifierForm = useForm({
     issuing_country_code: 'MY',
     value: '',
 });
+useClearErrorsOnEdit(identifierForm);
+const identifierTypeOptions = [
+    { value: 'nric', label: 'Malaysian IC' },
+    { value: 'passport', label: 'Passport' },
+] as const;
+const identifierTypeLabel = (type: string) =>
+    type === 'passport' ? 'Passport' : 'Malaysian IC';
+const setIdentifierType = (type: 'nric' | 'passport') => {
+    identifierForm.identifier_type = type;
+    identifierForm.issuing_country_code = identifierIssuer(
+        type,
+        identifierForm.issuing_country_code,
+    );
+};
+const cancelIdentifier = () => {
+    addOpen.value = false;
+    correcting.value = null;
+    identifierForm.reset();
+    identifierForm.clearErrors();
+};
 const identifierError = () =>
     identifierForm.errors.value ??
     (identifierForm.errors as Record<string, string>).identifiers;
@@ -178,6 +264,7 @@ const submitIdentifier = () => {
         ? patientUrl() + '/identifiers/' + correcting.value.id
         : patientUrl() + '/identifiers';
     const options = {
+        preserveScroll: true,
         onSuccess: () => {
             addOpen.value = false;
             correcting.value = null;
@@ -235,94 +322,142 @@ const formatTime = (value: string) =>
 </script>
 
 <template>
-    <Head :title="patient.patientNumber" />
+    <Head v-if="!backdrop" :title="patient.patientNumber" />
     <PageFrame width="wide">
-        <BackLink v-if="canSearchPatients" href="/patients" label="Patients" />
-        <!-- Clean Look port (demo Patient): title row, then identity card and details | stats and visits | side cards. -->
+        <!-- Page review design B (owner, 4 Dec 2026): title row, then the profile card | tabs for visits, identifiers and record history. -->
         <header class="flex flex-wrap items-center gap-3">
+            <BackLink
+                v-if="canSearchPatients"
+                href="/patients"
+                label="Patients"
+            />
+            <!-- Round 2 B: the patient's name is the title. -->
             <h1
-                class="text-[26px] font-semibold tracking-[-0.02em] text-foreground"
+                class="min-w-0 truncate text-[26px] font-semibold tracking-[-0.02em] text-foreground"
             >
-                Patient
+                {{ patient.identity.fullName }}
             </h1>
-            <span class="text-[13px] text-muted-foreground"
-                >Patients · {{ patient.identity.fullName }} ·
-                {{ patient.patientNumber }}</span
+            <span
+                class="font-mono text-[13px] text-muted-foreground tabular-nums"
+                >{{ patient.patientNumber }}</span
             >
-            <div class="ml-auto flex flex-wrap items-center gap-2">
-                <Button
-                    type="button"
-                    variant="ghost"
-                    class="rounded-full bg-muted text-foreground hover:bg-muted/70"
-                    :aria-expanded="showSide ? 'true' : 'false'"
-                    @click="showSide = !showSide"
-                    >{{
-                        showSide ? 'Hide helpful info' : 'Show helpful info'
-                    }}</Button
+            <!-- Owner, 9 Dec 2026: every island is dark and sits at the right end of the first row under the title. -->
+            <div
+                v-if="visitSummary || patient.can.update || canRegisterVisit"
+                data-testid="patient-island"
+                class="ml-auto flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-[26px] bg-[#1c1c1e] py-1 pr-1 pl-3.5 text-[13px] text-[#f5f5f7] shadow-[0_8px_24px_rgba(0,0,0,0.18)] ring-1 ring-white/10 max-sm:w-full max-sm:justify-between sm:min-h-11 dark:bg-[#2c2c2e]"
+            >
+                <span
+                    v-if="visitSummary"
+                    class="font-medium whitespace-nowrap"
+                    >{{ visitSummary }}</span
                 >
-                <Button
-                    v-if="patient.can.update"
-                    variant="outline"
-                    as-child
-                    class="rounded-full"
-                    ><Link :href="patientUrl() + '/edit'"
-                        >Edit details</Link
-                    ></Button
-                >
-                <Button v-if="canRegisterVisit" as-child class="rounded-full"
-                    ><Link href="/registration/create"
-                        >Register visit</Link
-                    ></Button
-                >
+                <span class="flex items-center gap-1.5">
+                    <Button
+                        v-if="patient.can.update"
+                        as-child
+                        variant="secondary"
+                        class="min-h-11 rounded-full bg-white px-4 text-[#1c1c1e] hover:bg-white/90 lg:min-h-9"
+                        ><Link :href="patientUrl() + '/edit'"
+                            >Edit details</Link
+                        ></Button
+                    >
+                    <Button
+                        v-if="canRegisterVisit"
+                        as-child
+                        class="min-h-11 rounded-full px-4 lg:min-h-9"
+                        ><Link
+                            :href="
+                                '/registration/create?from=patient&patient=' +
+                                encodeURIComponent(patient.patientNumber)
+                            "
+                            >Register visit</Link
+                        ></Button
+                    >
+                </span>
             </div>
         </header>
 
-        <div class="flex flex-wrap items-start gap-5">
-            <div class="flex w-full flex-col gap-4 lg:w-[300px] lg:shrink-0">
+        <div class="grid items-start gap-5 lg:grid-cols-[340px_minmax(0,1fr)]">
+            <div class="flex min-w-0 flex-col gap-4">
                 <section
-                    class="rounded-[20px] bg-gradient-to-br from-[#0a84ff] to-[#0050c8] p-5 text-white"
+                    class="rounded-[14px] bg-card px-5 pt-6 pb-2 shadow-card dark:ring-1 dark:ring-white/10"
                     data-testid="patient-identity-card"
                 >
-                    <span
-                        class="flex size-14 items-center justify-center rounded-full bg-white text-[20px] font-semibold text-[#0050c8]"
-                        aria-hidden="true"
-                        >{{ initials }}</span
-                    >
-                    <h2
-                        class="mt-4 text-[22px] leading-tight font-semibold tracking-[-0.01em]"
-                    >
-                        {{ patient.identity.fullName }}
-                    </h2>
-                    <p class="mt-1 text-[13px] text-white/90">
-                        {{ patient.patientNumber
-                        }}<template v-if="ageLabel"> · {{ ageLabel }}</template>
-                        ·
-                        <span class="capitalize">{{
-                            patient.identity.sex
-                        }}</span
-                        ><template v-if="patient.identity.nationalityCode">
-                            · {{ patient.identity.nationalityCode }}</template
+                    <div class="flex flex-col items-center text-center">
+                        <span
+                            class="flex size-16 items-center justify-center rounded-full bg-primary/10 text-[22px] font-semibold text-primary"
+                            aria-hidden="true"
+                            >{{ initials }}</span
                         >
-                    </p>
-                </section>
-                <section
-                    class="rounded-[14px] border bg-card px-5 py-2 shadow-card"
-                >
-                    <dl class="text-[14px]">
+                        <h2
+                            class="mt-3 text-[20px] leading-tight font-semibold tracking-[-0.01em]"
+                        >
+                            {{ patient.identity.fullName }}
+                        </h2>
+                        <p class="mt-1 text-[13px] text-muted-foreground">
+                            {{ patient.patientNumber
+                            }}<template v-if="ageLabel">
+                                · {{ ageLabel }}</template
+                            >
+                            ·
+                            <span class="capitalize">{{
+                                patient.identity.sex
+                            }}</span
+                            ><template v-if="patient.identity.nationalityCode">
+                                ·
+                                {{ patient.identity.nationalityCode }}</template
+                            >
+                        </p>
+                        <p class="mt-2 text-[12px] text-muted-foreground">
+                            {{ sinceLabel }}
+                        </p>
+                    </div>
+                    <dl class="mt-5 text-[14px]">
                         <div
                             v-for="row in detailRows"
                             :key="row.label"
-                            class="flex min-h-11 items-center justify-between gap-4 border-t first:border-t-0"
+                            class="flex min-h-11 items-center gap-3 border-t py-2"
                         >
-                            <dt class="text-muted-foreground">
+                            <component
+                                :is="row.icon"
+                                class="size-4 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <dt class="shrink-0 text-muted-foreground">
                                 {{ row.label }}
                             </dt>
                             <dd
-                                class="flex min-w-0 items-center gap-2 text-right"
+                                class="ml-auto flex min-w-0 items-center justify-end gap-2 text-right"
                             >
-                                <span class="break-words">{{ row.value }}</span>
+                                <template
+                                    v-if="
+                                        row.value === '—' && patient.can.update
+                                    "
+                                >
+                                    <button
+                                        v-if="row.icon === IdCard"
+                                        type="button"
+                                        class="text-[13px] font-medium text-primary hover:underline"
+                                        @click="addFirstIdentifier"
+                                    >
+                                        + Add {{ row.add }}
+                                    </button>
+                                    <Link
+                                        v-else
+                                        :href="patientUrl() + '/edit'"
+                                        class="text-[13px] font-medium text-primary hover:underline"
+                                        >+ Add {{ row.add }}</Link
+                                    >
+                                </template>
+                                <span v-else class="min-w-0 break-words">{{
+                                    row.value
+                                }}</span>
                                 <WhatsAppLink
-                                    v-if="row.label === 'Phone'"
+                                    v-if="
+                                        row.label === 'Phone' &&
+                                        row.value !== '—'
+                                    "
                                     :can-whatsapp="patient.canWhatsapp"
                                     :route-key="patient.patientNumber"
                                 />
@@ -332,32 +467,26 @@ const formatTime = (value: string) =>
                 </section>
             </div>
 
-            <div class="flex min-w-0 flex-[999_1_420px] flex-col gap-4">
-                <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-                    <div
-                        v-for="tile in statTiles"
-                        :key="tile.note"
-                        class="flex min-w-0 flex-wrap items-baseline gap-x-2 rounded-[14px] border bg-card px-4 py-3 shadow-card"
-                    >
-                        <span
-                            class="text-[20px] font-semibold whitespace-nowrap tabular-nums"
-                            >{{ tile.value }}</span
-                        >
-                        <span class="text-[13px] text-muted-foreground">{{
-                            tile.note
-                        }}</span>
-                    </div>
+            <section
+                class="min-w-0 rounded-[14px] bg-card shadow-card dark:ring-1 dark:ring-white/10"
+            >
+                <div class="px-5 pt-4">
+                    <OperationalTabs
+                        v-model="tab"
+                        :tabs="profileTabs"
+                        label="Patient record"
+                        variant="segmented"
+                    />
                 </div>
-                <section
-                    class="rounded-[14px] border bg-card shadow-card"
+                <div
+                    v-if="tab === 'visits'"
+                    role="tabpanel"
+                    aria-label="Visits"
                     data-testid="patient-visits"
                 >
-                    <div class="flex items-baseline gap-3 px-5 pt-4 pb-2">
-                        <h2 class="text-[17px] font-semibold">Visits</h2>
-                        <span class="text-[13px] text-muted-foreground"
-                            >newest first · this branch</span
-                        >
-                    </div>
+                    <p class="px-5 pt-4 pb-1 text-[13px] text-muted-foreground">
+                        Newest first · this branch
+                    </p>
                     <p
                         v-if="!visits || !visits.length"
                         class="px-5 pb-5 text-sm text-muted-foreground"
@@ -372,202 +501,256 @@ const formatTime = (value: string) =>
                         <li
                             v-for="visit in visits"
                             :key="visit.visitNumber"
-                            class="flex items-center gap-4 border-t py-3 text-[14px] first:border-t-0"
+                            class="border-t first:border-t-0"
                         >
-                            <span
-                                class="w-20 shrink-0 text-[13px] text-muted-foreground tabular-nums"
-                                >{{ formatDate(visit.registeredAt) }}</span
+                            <!-- Round 2 B: the row opens the visit. -->
+                            <Link
+                                :href="`/visits/${visit.visitNumber}`"
+                                class="group -mx-2 flex min-h-11 items-center gap-4 rounded-[10px] px-2 py-3 text-[14px] transition-colors hover:bg-muted/40"
                             >
-                            <span class="min-w-0 flex-1">
-                                <span class="block font-medium">{{
-                                    visitTypeLabels[visit.visitType] ??
-                                    visit.visitType
-                                }}</span>
                                 <span
-                                    class="text-[12.5px] text-muted-foreground"
-                                    >{{ visit.visitNumber }} ·
-                                    {{
-                                        coverageLabels[visit.coverage] ??
-                                        visit.coverage
-                                    }}</span
+                                    class="w-20 shrink-0 text-[13px] text-muted-foreground tabular-nums"
+                                    >{{ formatDate(visit.registeredAt) }}</span
                                 >
-                            </span>
-                            <StatusBadge
-                                :status="visit.status"
-                                :label="
-                                    visitStatusLabels[visit.status] ??
-                                    visit.status
-                                "
-                                :tone="
-                                    visit.status === 'completed'
-                                        ? 'success'
-                                        : visit.status === 'cancelled'
-                                          ? 'danger'
-                                          : 'neutral'
-                                "
-                            />
+                                <span class="min-w-0 flex-1">
+                                    <span class="block font-medium">{{
+                                        visitTypeLabels[visit.visitType] ??
+                                        visit.visitType
+                                    }}</span>
+                                    <span
+                                        class="text-[12.5px] text-muted-foreground"
+                                        >{{ visit.visitNumber }} ·
+                                        {{
+                                            coverageLabels[visit.coverage] ??
+                                            visit.coverage
+                                        }}</span
+                                    >
+                                </span>
+                                <StatusBadge
+                                    :status="visit.status"
+                                    :label="
+                                        visitStatusLabels[visit.status] ??
+                                        visit.status
+                                    "
+                                    :tone="
+                                        visit.status === 'completed'
+                                            ? 'success'
+                                            : visit.status === 'cancelled'
+                                              ? 'danger'
+                                              : 'neutral'
+                                    "
+                                /><ChevronRight
+                                    aria-hidden="true"
+                                    class="size-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5"
+                                />
+                            </Link>
                         </li>
                     </ul>
-                </section>
-            </div>
-
-            <aside
-                v-if="showSide"
-                aria-label="Helpful information"
-                class="flex w-full flex-col gap-3 lg:w-[300px] lg:shrink-0"
-            >
-                <section
-                    v-for="card in sideCards"
-                    :key="card.title"
-                    class="rounded-[14px] border bg-card px-5 py-4 shadow-card"
-                >
-                    <h2 class="text-[15px] font-semibold">{{ card.title }}</h2>
-                    <p class="mt-1 text-[13px] text-muted-foreground">
-                        {{ card.body }}
-                    </p>
-                </section>
-            </aside>
-        </div>
-
-        <section class="rounded-[14px] border bg-card shadow-card">
-            <div
-                class="flex items-start justify-between gap-4 border-b px-5 py-4"
-            >
-                <div>
-                    <h2 class="font-semibold">Identifier history</h2>
-                    <p class="text-sm text-muted-foreground">
-                        Retired values remain reserved and are never
-                        overwritten.
-                    </p>
                 </div>
-                <Button
-                    v-if="patient.can.update"
-                    size="sm"
-                    variant="outline"
-                    @click="addOpen = !addOpen"
-                    ><Plus class="size-4" /> Add first identifier</Button
-                >
-            </div>
-            <form
-                v-if="addOpen"
-                class="grid gap-3 border-b bg-card-quiet p-5 md:grid-cols-[150px_110px_1fr_auto]"
-                @submit.prevent="submitIdentifier"
-            >
-                <select
-                    v-model="identifierForm.identifier_type"
-                    aria-label="Identifier type"
-                    :disabled="!!correcting"
-                    class="h-10 rounded-md border bg-background px-3 text-sm"
-                >
-                    <option value="nric">NRIC</option>
-                    <option value="passport">Passport</option>
-                </select>
-                <input
-                    v-model="identifierForm.issuing_country_code"
-                    :disabled="identifierForm.identifier_type === 'nric'"
-                    maxlength="2"
-                    aria-label="Issuing country"
-                    class="h-10 rounded-md border bg-background px-3 text-sm uppercase"
-                    placeholder="Issuer"
-                />
-                <input
-                    v-model="identifierForm.value"
-                    aria-label="Identifier value"
-                    autocomplete="off"
-                    class="h-10 rounded-md border bg-background px-3 text-sm"
-                    :placeholder="
-                        correcting
-                            ? 'Corrected identifier value'
-                            : 'Identifier value'
-                    "
-                />
-                <Button type="submit" :disabled="identifierForm.processing">{{
-                    correcting ? 'Replace' : 'Add'
-                }}</Button>
-                <InputError
-                    class="md:col-span-4"
-                    :message="identifierError()"
-                />
-            </form>
-            <div class="divide-y">
                 <div
-                    v-for="identifier in patient.identifiers"
-                    :key="identifier.id"
-                    class="flex flex-col justify-between gap-3 px-5 py-4 md:flex-row md:items-center"
+                    v-else-if="tab === 'identifiers'"
+                    role="tabpanel"
+                    aria-label="Identifiers"
                 >
-                    <div>
-                        <div class="flex items-center gap-2 font-medium">
-                            <BadgeCheck
-                                v-if="identifier.isCurrent"
-                                class="size-4 text-success"
-                            />{{ identifier.type.toUpperCase() }} ·
-                            {{ identifier.displayValue }}
-                        </div>
-                        <div class="text-xs text-muted-foreground">
-                            {{ identifier.issuingCountryCode }} ·
-                            {{
-                                identifier.isCurrent
-                                    ? 'Current'
-                                    : 'Retired ' +
-                                      formatTime(identifier.retiredAt!)
-                            }}
-                        </div>
-                    </div>
                     <div
-                        v-if="
-                            patient.can.manageIdentifiers &&
-                            identifier.isCurrent
-                        "
-                        class="flex gap-2"
+                        class="flex items-center justify-between gap-4 border-b px-5 py-3"
                     >
+                        <p class="text-[13px] text-muted-foreground">
+                            Retired values remain reserved and are never
+                            overwritten.
+                        </p>
                         <Button
+                            v-if="patient.can.update"
                             size="sm"
                             variant="outline"
-                            @click="startCorrection(identifier)"
-                            >Correct</Button
-                        ><Button
-                            size="sm"
-                            variant="outline"
-                            @click="retire(identifier)"
-                            >Retire</Button
+                            class="shrink-0"
+                            @click="addOpen = !addOpen"
+                            ><Plus class="size-4" />
+                            {{
+                                patient.identifiers.length
+                                    ? 'Add identifier'
+                                    : 'Add first identifier'
+                            }}</Button
                         >
                     </div>
+                    <!-- Page review (owner, 4 Dec 2026): the same labelled type chips as New patient, and a Cancel. -->
+                    <form
+                        v-if="addOpen"
+                        class="grid gap-3 border-b bg-card-quiet p-5 md:grid-cols-[auto_110px_1fr] md:items-start"
+                        @submit.prevent="submitIdentifier"
+                    >
+                        <div class="grid content-start gap-2">
+                            <span
+                                id="identifier-type-label"
+                                class="text-sm font-medium"
+                                >Identification type</span
+                            >
+                            <div
+                                role="radiogroup"
+                                aria-labelledby="identifier-type-label"
+                                class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                            >
+                                <SlidingPill />
+                                <button
+                                    v-for="option in identifierTypeOptions"
+                                    :key="option.value"
+                                    type="button"
+                                    role="radio"
+                                    :aria-checked="
+                                        identifierForm.identifier_type ===
+                                        option.value
+                                    "
+                                    :disabled="!!correcting"
+                                    :class="
+                                        identifierForm.identifier_type ===
+                                        option.value
+                                            ? 'font-semibold text-foreground'
+                                            : ''
+                                    "
+                                    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-8"
+                                    @click="setIdentifierType(option.value)"
+                                >
+                                    {{ option.label }}
+                                </button>
+                            </div>
+                        </div>
+                        <label class="grid content-start gap-2"
+                            ><span class="text-sm font-medium"
+                                >Issuing country</span
+                            >
+                            <input
+                                v-model="identifierForm.issuing_country_code"
+                                :disabled="
+                                    identifierForm.identifier_type === 'nric'
+                                "
+                                maxlength="2"
+                                aria-label="Issuing country"
+                                class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm uppercase disabled:opacity-60"
+                            />
+                        </label>
+                        <label class="grid content-start gap-2"
+                            ><span class="text-sm font-medium">{{
+                                correcting
+                                    ? 'Corrected IC / Passport number'
+                                    : 'IC / Passport number'
+                            }}</span>
+                            <input
+                                v-model="identifierForm.value"
+                                autocomplete="off"
+                                :aria-invalid="!!identifierError()"
+                                aria-describedby="identifier-error"
+                                class="h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
+                            />
+                            <InputError
+                                id="identifier-error"
+                                :message="identifierError()"
+                            />
+                        </label>
+                        <div class="flex justify-end gap-2 md:col-span-3">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                @click="cancelIdentifier"
+                                >Cancel</Button
+                            >
+                            <Button
+                                type="submit"
+                                :disabled="identifierForm.processing"
+                                >{{ correcting ? 'Replace' : 'Add' }}</Button
+                            >
+                        </div>
+                    </form>
+                    <div class="divide-y">
+                        <div
+                            v-for="identifier in patient.identifiers"
+                            :key="identifier.id"
+                            class="flex flex-col justify-between gap-3 px-5 py-4 md:flex-row md:items-center"
+                        >
+                            <div>
+                                <div
+                                    class="flex items-center gap-2 font-medium"
+                                >
+                                    <BadgeCheck
+                                        v-if="identifier.isCurrent"
+                                        class="size-4 text-success"
+                                    />{{ identifierTypeLabel(identifier.type) }}
+                                    ·
+                                    {{ identifier.displayValue }}
+                                </div>
+                                <div class="text-xs text-muted-foreground">
+                                    {{ identifier.issuingCountryCode }} ·
+                                    {{
+                                        identifier.isCurrent
+                                            ? 'Current'
+                                            : 'Retired ' +
+                                              formatTime(identifier.retiredAt!)
+                                    }}
+                                </div>
+                            </div>
+                            <div
+                                v-if="
+                                    patient.can.manageIdentifiers &&
+                                    identifier.isCurrent
+                                "
+                                class="flex gap-2"
+                            >
+                                <Button
+                                    size="sm"
+                                    variant="outline"
+                                    @click="startCorrection(identifier)"
+                                    >Correct</Button
+                                ><Button
+                                    size="sm"
+                                    variant="outline"
+                                    @click="retire(identifier)"
+                                    >Retire</Button
+                                >
+                            </div>
+                        </div>
+                        <div
+                            v-if="!patient.identifiers.length"
+                            class="p-8 text-center text-sm text-muted-foreground"
+                        >
+                            No identifier history recorded.
+                        </div>
+                    </div>
                 </div>
                 <div
-                    v-if="!patient.identifiers.length"
-                    class="p-8 text-center text-sm text-muted-foreground"
+                    v-else
+                    role="tabpanel"
+                    aria-label="Record history"
+                    class="space-y-4 p-5"
                 >
-                    No identifier history recorded.
-                </div>
-            </div>
-        </section>
-
-        <section class="rounded-[14px] border bg-card shadow-card">
-            <div class="border-b bg-card-quiet px-5 py-4">
-                <h2 class="font-semibold">Administrative metadata</h2>
-            </div>
-            <div class="grid gap-4 p-5 text-sm md:grid-cols-2">
-                <div>
-                    <span class="text-muted-foreground">Created</span>
-                    <div>
-                        {{ formatTime(patient.administrative.createdAt) }}
+                    <div class="grid gap-4 text-sm sm:grid-cols-2">
+                        <div>
+                            <span class="text-muted-foreground">Created</span>
+                            <div>
+                                {{
+                                    formatTime(patient.administrative.createdAt)
+                                }}
+                            </div>
+                        </div>
+                        <div>
+                            <span class="text-muted-foreground"
+                                >Last updated</span
+                            >
+                            <div>
+                                {{
+                                    formatTime(patient.administrative.updatedAt)
+                                }}
+                            </div>
+                        </div>
                     </div>
+                    <PatientChangeHistory v-if="history" :history="history" />
+                    <PatientMergePanel
+                        v-if="merge"
+                        :patient-number="patient.patientNumber"
+                        :merge="merge"
+                    />
                 </div>
-                <div>
-                    <span class="text-muted-foreground">Last updated</span>
-                    <div>
-                        {{ formatTime(patient.administrative.updatedAt) }}
-                    </div>
-                </div>
-            </div>
-        </section>
+            </section>
+        </div>
 
-        <PatientChangeHistory v-if="history" :history="history" />
-        <PatientMergePanel
-            v-if="merge"
-            :patient-number="patient.patientNumber"
-            :merge="merge"
-        />
         <section
             v-if="patient.guardian"
             class="space-y-2 rounded-[14px] border bg-card p-5 shadow-card"

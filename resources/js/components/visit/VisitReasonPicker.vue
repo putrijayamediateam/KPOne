@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, useId, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { JsonRequestError, requestJson } from '@/lib/json-client';
@@ -16,8 +16,12 @@ const props = withDefaults(
         selected: VisitReasonOption[];
         error?: string;
         disabled?: boolean;
+        /** Clean Look Register visit: the catalogue's first reasons as toggle chips, with the search for any other. */
+        chips?: boolean;
+        /** Redesign round 2 (owner, 9 Dec 2026): show only this many quick chips, the rest behind "More"; unset shows all. */
+        chipLimit?: number;
     }>(),
-    { error: '', disabled: false },
+    { error: '', disabled: false, chips: false, chipLimit: undefined },
 );
 const emit = defineEmits<{
     'update:modelValue': [value: string[]];
@@ -134,6 +138,58 @@ watch(query, () => {
 
     timer = setTimeout(search, 150);
 });
+// shortcut: the first 10 active reasons by name (the existing empty search), not the most used; rank by use if staff ask.
+const quickReasons = ref<VisitReasonOption[]>([]);
+onMounted(async () => {
+    if (!props.chips) {
+        return;
+    }
+
+    try {
+        const payload = await requestJson<{ data: VisitReasonOption[] }>(
+            '/visit-reasons',
+        );
+        quickReasons.value = payload.data
+            .filter((item) => item.isActive !== false)
+            .slice(0, 10);
+    } catch {
+        requestError.value = 'Visit Reasons could not be loaded.';
+    }
+});
+// The quick chips plus any chosen reason that is not one of them, so every choice stays visible and removable.
+const chipReasons = computed(() => [
+    ...quickReasons.value,
+    ...props.selected.filter(
+        (reason) =>
+            !quickReasons.value.some(
+                (quick) => quick.publicId === reason.publicId,
+            ),
+    ),
+]);
+const showAllChips = ref(false);
+// A chosen reason always stays visible, even when it is one of the folded quick chips.
+const visibleChips = computed(() => {
+    if (!props.chipLimit || showAllChips.value) {
+        return chipReasons.value;
+    }
+
+    const quick = quickReasons.value.slice(0, props.chipLimit);
+
+    return [
+        ...quick,
+        ...props.selected.filter(
+            (reason) =>
+                !quick.some((item) => item.publicId === reason.publicId),
+        ),
+    ];
+});
+const foldedChipCount = computed(
+    () => chipReasons.value.length - visibleChips.value.length,
+);
+const toggleChip = (reason: VisitReasonOption) =>
+    props.modelValue.includes(reason.publicId)
+        ? remove(reason.publicId)
+        : select(reason);
 onBeforeUnmount(() => {
     if (timer) {
         clearTimeout(timer);
@@ -275,7 +331,49 @@ const onKeydown = (event: KeyboardEvent) => {
 
 <template>
     <div class="grid gap-2">
-        <div v-if="selected.length" class="grid gap-2">
+        <div
+            v-if="chips && chipReasons.length"
+            role="group"
+            aria-label="Visit Reasons"
+            class="flex flex-wrap gap-2"
+        >
+            <button
+                v-for="reason in visibleChips"
+                :key="reason.publicId"
+                type="button"
+                :aria-pressed="modelValue.includes(reason.publicId)"
+                :disabled="
+                    disabled ||
+                    (!modelValue.includes(reason.publicId) &&
+                        selected.length >= 5)
+                "
+                :class="
+                    modelValue.includes(reason.publicId)
+                        ? 'border-primary bg-primary/8 font-semibold text-primary'
+                        : 'border-border bg-card text-foreground hover:bg-muted/50'
+                "
+                class="min-h-10 rounded-[9px] border px-4 text-[13.5px] transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 max-lg:min-h-11"
+                @click="toggleChip(reason)"
+            >
+                {{
+                    modelValue[0] === reason.publicId
+                        ? `Main: ${reason.name}`
+                        : modelValue.includes(reason.publicId)
+                          ? reason.name
+                          : `+ ${reason.name}`
+                }}
+            </button>
+            <button
+                v-if="chipLimit && (foldedChipCount > 0 || showAllChips)"
+                type="button"
+                :aria-expanded="showAllChips"
+                class="min-h-10 rounded-[9px] px-3 text-[13.5px] font-medium text-primary hover:bg-primary/8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none max-lg:min-h-11"
+                @click="showAllChips = !showAllChips"
+            >
+                {{ showAllChips ? 'Fewer' : `More (${foldedChipCount})` }}
+            </button>
+        </div>
+        <div v-if="!chips && selected.length" class="grid gap-2">
             <div
                 v-for="(reason, index) in selected"
                 :key="reason.publicId"
@@ -309,6 +407,20 @@ const onKeydown = (event: KeyboardEvent) => {
             </div>
         </div>
         <div class="relative">
+            <!-- Page review (owner, 7 Dec 2026): a magnifier so the box reads as a search. Inline, as the picker imports no icon set. -->
+            <svg
+                v-if="chips"
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+            >
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-3.5-3.5" />
+            </svg>
             <input
                 v-model="query"
                 type="search"
@@ -322,11 +434,18 @@ const onKeydown = (event: KeyboardEvent) => {
                 :aria-invalid="!!error"
                 :disabled="disabled || selected.length >= 5"
                 maxlength="120"
-                class="h-10 w-full rounded-md border border-input bg-card px-3 text-sm outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 max-lg:h-11"
+                :class="
+                    chips
+                        ? 'rounded-[10px] border-foreground/30 pl-9 text-[13.5px]'
+                        : 'rounded-md text-sm'
+                "
+                class="h-10 w-full border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 max-lg:h-11"
                 :placeholder="
                     selected.length >= 5
                         ? 'Maximum 5 reasons selected'
-                        : 'Search Visit Reasons'
+                        : chips
+                          ? 'More reasons · type to search'
+                          : 'Search Visit Reasons'
                 "
                 @focus="search"
                 @keydown="onKeydown"
@@ -377,7 +496,7 @@ const onKeydown = (event: KeyboardEvent) => {
                 </p>
             </div>
         </div>
-        <p class="text-xs text-muted-foreground">
+        <p v-if="!chips" class="text-xs text-muted-foreground">
             Select up to 5. The first reason is Primary.
         </p>
         <p class="sr-only" role="status" aria-live="polite">

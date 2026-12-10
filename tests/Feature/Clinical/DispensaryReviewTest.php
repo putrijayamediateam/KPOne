@@ -82,6 +82,19 @@ class DispensaryReviewTest extends VisitTestCase
         $this->assertStringNotContainsString($c['f']['visit']->patient->full_name, json_encode($log->metadata, JSON_THROW_ON_ERROR));
     }
 
+    public function test_the_director_opens_a_case_at_a_branch_other_than_the_one_selected_at_the_top(): void
+    {
+        // Page review 4 Dec 2026 (B3): the Director with another branch selected got 404 on this any-branch view.
+        $c = $this->completedCase();
+        $director = $this->directorAtAnotherBranch();
+        $other = Branch::query()->whereKey($director->staffProfile->branchAssignments()->value('branch_id'))->sole();
+        $this->assertNotSame($c['case']->branch_id, $other->id);
+        $this->selectBranch($director, $other);
+
+        $this->get(route('dispensary.review', $c['case']))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Dispensary/Review')->where('review.status', 'completed'));
+    }
+
     public function test_every_open_is_recorded(): void
     {
         $c = $this->completedCase();

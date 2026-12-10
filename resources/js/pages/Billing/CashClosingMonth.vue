@@ -1,14 +1,19 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ChevronLeft, ChevronRight, TriangleAlert } from '@lucide/vue';
+import {
+    ChevronDown,
+    ChevronLeft,
+    ChevronRight,
+    TriangleAlert,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CashClosingStartDate from '@/components/billing/CashClosingStartDate.vue';
 import CollectCloseTabs from '@/components/billing/CollectCloseTabs.vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import { PageHeader } from '@/components/ui/page-header';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTable } from '@/components/ui/table';
 import { myr } from '@/types/billing';
 
 type Status =
@@ -70,9 +75,6 @@ const loading = ref(false);
 const failed = ref(false);
 const lastTried = ref<string | null>(null);
 const failedBy = ref<'http' | 'network'>('network');
-const lastDay = computed(
-    () => view.value.rows.at(-1)?.date ?? view.value.today,
-);
 
 // BIL-6: refunds can make a day's cash below zero, which the shared myr() does not format (same as the daily page).
 const money = (sen: number) => (sen < 0 ? `−${myr(-sen)}` : myr(sen));
@@ -148,6 +150,50 @@ const decidedText = (row: Row) =>
         ? null
         : `${row.decision === 'approved' ? 'Approved' : 'Returned'} by ${row.decidedBy}`;
 
+// Layout C (owner, 8 Dec 2026): newest day first, and the days before the start fold into one line.
+type Entry =
+    { kind: 'day'; row: Row } | { kind: 'before'; first: string; last: string };
+const entries = computed(() =>
+    [...view.value.rows].reverse().reduce<Entry[]>((list, row) => {
+        const previous = list[list.length - 1];
+
+        if (row.status !== 'before_start') {
+            list.push({ kind: 'day', row });
+        } else if (previous?.kind === 'before') {
+            previous.first = row.date;
+        } else {
+            list.push({ kind: 'before', first: row.date, last: row.date });
+        }
+
+        return list;
+    }, []),
+);
+const dayOfMonth = (iso: string) => String(Number(iso.slice(8, 10)));
+const beforeText = (entry: { first: string; last: string }) =>
+    `${entry.first === entry.last ? '' : `${dayOfMonth(entry.first)}–`}${shortDate(entry.last).replace(/^\S+ /, '')} · Not in use yet`;
+
+const opened = ref(new Set<string>());
+const isOpen = (date: string) => opened.value.has(date);
+const toggle = (date: string) => {
+    const next = new Set(opened.value);
+
+    if (!next.delete(date)) {
+        next.add(date);
+    }
+
+    opened.value = next;
+};
+
+const helpTips = computed(() => [
+    ...(view.value.summary.countsShown === 0 ? ['No counts this month.'] : []),
+    'Totals of the counts shown; days not counted add nothing.',
+    ...(view.value.isCurrentMonth
+        ? [
+              'A day counted today waits for approval until the day ends; then it can be approved.',
+          ]
+        : []),
+]);
+
 const startsInFuture = computed(
     () =>
         view.value.startsOn !== null && view.value.startsOn > view.value.today,
@@ -190,75 +236,172 @@ const goTo = (month: string | null) => {
 
 <template>
     <Head title="Monthly cash closing" />
-    <!-- CL3 (demo CashClosing): from xl the month bar and the month summary sit side by side above the full-width days.
-         main is the grid (placed by child selectors) so nothing nests deeper. -->
-    <main
-        class="grid w-full items-start gap-4 px-4 py-6 md:px-6 lg:px-8 xl:grid-cols-[minmax(0,320px)_minmax(0,1fr)] xl:[&>*:not([data-testid=month-nav]):not([data-testid=month-summary])]:col-span-2 xl:[&>[data-testid=month-nav]]:col-start-1 xl:[&>[data-testid=month-nav]]:row-start-4 xl:[&>[data-testid=month-summary]]:col-start-2 xl:[&>[data-testid=month-summary]]:row-start-4"
-    >
-        <PageHeader
-            title="Monthly cash closing"
-            :description="`${view.branch} · One row per day. Open a day to count or approve.`"
-        >
-            <template #actions>
-                <ActionLink
-                    :href="`/cash-closings?date=${lastDay}`"
-                    variant="outline"
-                >
-                    Daily view
-                </ActionLink>
-            </template>
-        </PageHeader>
+    <main class="w-full space-y-4 px-4 py-6 md:px-6 lg:px-8">
+        <!-- Owner, 8 Dec 2026: the four collect-and-close pages share one header; the pill names the page. -->
+        <PageHeader title="Collect and close" :description="view.branch" />
 
         <CollectCloseTabs current="month" />
+
+        <!-- Layout C (owner, 8 Dec 2026): the month switcher, the money and the day counts in one blue card. -->
+        <section
+            class="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+            aria-labelledby="month-title"
+            data-testid="month-hero"
+        >
+            <nav
+                aria-label="Month"
+                data-testid="month-nav"
+                class="flex items-center gap-1"
+            >
+                <button
+                    type="button"
+                    class="inline-flex size-11 items-center justify-center rounded-full bg-card/70 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-40 lg:size-9"
+                    :aria-disabled="
+                        view.previousMonth === null || loading
+                            ? 'true'
+                            : undefined
+                    "
+                    data-testid="month-previous"
+                    @click="goTo(view.previousMonth)"
+                >
+                    <ChevronLeft class="size-4" aria-hidden="true" />
+                    <span class="sr-only">Previous month</span>
+                </button>
+                <h2
+                    id="month-title"
+                    class="min-w-36 px-2 text-center text-lg font-semibold"
+                    data-testid="month-title"
+                >
+                    {{ monthTitle }}
+                </h2>
+                <button
+                    type="button"
+                    class="inline-flex size-11 items-center justify-center rounded-full bg-card/70 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:opacity-40 lg:size-9"
+                    :aria-disabled="
+                        view.nextMonth === null || loading ? 'true' : undefined
+                    "
+                    :title="
+                        view.nextMonth === null
+                            ? 'This is the current month'
+                            : undefined
+                    "
+                    data-testid="month-next"
+                    @click="goTo(view.nextMonth)"
+                >
+                    <ChevronRight class="size-4" aria-hidden="true" />
+                    <span class="sr-only"
+                        >Next month<span v-if="view.nextMonth === null"
+                            >, this is the current month</span
+                        ></span
+                    >
+                </button>
+            </nav>
+
+            <!-- contents: the money and the tiles take part in the card's own wrap. -->
+            <div
+                v-if="!view.beforeStart"
+                class="contents"
+                data-testid="month-summary"
+            >
+                <dl
+                    class="ms-auto flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm"
+                    :aria-label="
+                        view.isCurrentMonth
+                            ? 'So far this month'
+                            : 'Month summary'
+                    "
+                >
+                    <div class="flex items-baseline gap-1.5">
+                        <dt class="text-muted-foreground">Counted</dt>
+                        <dd
+                            class="text-lg font-semibold tabular-nums"
+                            data-testid="summary-counted"
+                        >
+                            {{
+                                view.summary.countsShown === 0
+                                    ? '—'
+                                    : money(view.summary.countedSen)
+                            }}
+                        </dd>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <dt class="text-muted-foreground">Expected</dt>
+                        <dd
+                            class="font-medium tabular-nums"
+                            data-testid="summary-expected"
+                        >
+                            {{
+                                view.summary.countsShown === 0
+                                    ? '—'
+                                    : money(view.summary.expectedSen)
+                            }}
+                        </dd>
+                    </div>
+                    <div class="flex items-baseline gap-1.5">
+                        <dt class="sr-only">Difference</dt>
+                        <dd
+                            class="font-semibold tabular-nums"
+                            :class="
+                                view.summary.countsShown > 0 &&
+                                view.summary.differenceSen !== 0
+                                    ? 'text-warning-strong'
+                                    : 'text-success'
+                            "
+                            data-testid="summary-difference"
+                        >
+                            {{
+                                view.summary.countsShown === 0
+                                    ? '—'
+                                    : signed(view.summary.differenceSen)
+                            }}
+                        </dd>
+                    </div>
+                </dl>
+                <dl class="grid basis-full grid-cols-2 gap-2 md:grid-cols-4">
+                    <div
+                        v-for="tile in [
+                            {
+                                label: 'Waiting for approval',
+                                value: view.summary.waiting,
+                                id: 'summary-waiting',
+                            },
+                            {
+                                label: 'Returned',
+                                value: view.summary.returned,
+                                id: 'summary-returned',
+                            },
+                            {
+                                label: 'Approved',
+                                value: view.summary.approved,
+                                id: 'summary-approved',
+                            },
+                            {
+                                label: 'Not counted',
+                                value: view.summary.notCounted,
+                                id: 'summary-not-counted',
+                            },
+                        ]"
+                        :key="tile.id"
+                        class="flex flex-row-reverse items-baseline justify-end gap-2 rounded-xl bg-card/70 px-3 py-2"
+                    >
+                        <dt class="text-xs text-muted-foreground">
+                            {{ tile.label }}
+                        </dt>
+                        <dd
+                            class="text-lg font-semibold tabular-nums"
+                            :data-testid="tile.id"
+                        >
+                            {{ tile.value }}
+                        </dd>
+                    </div>
+                </dl>
+            </div>
+        </section>
 
         <CashClosingStartDate
             :start-date="view.startDate"
             :month="view.month"
         />
-
-        <nav
-            aria-label="Month"
-            data-testid="month-nav"
-            class="flex items-center justify-between gap-2 rounded-xl border bg-card p-2"
-        >
-            <button
-                type="button"
-                class="inline-flex min-h-11 items-center gap-1 rounded-md px-3 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
-                :aria-disabled="
-                    view.previousMonth === null || loading ? 'true' : undefined
-                "
-                data-testid="month-previous"
-                @click="goTo(view.previousMonth)"
-            >
-                <ChevronLeft class="size-4" aria-hidden="true" />
-                <span>Previous<span class="max-sm:sr-only"> month</span></span>
-            </button>
-            <h2 class="text-base font-semibold" data-testid="month-title">
-                {{ monthTitle }}
-            </h2>
-            <button
-                type="button"
-                class="inline-flex min-h-11 items-center gap-1 rounded-md px-3 text-sm font-medium hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent"
-                :aria-disabled="
-                    view.nextMonth === null || loading ? 'true' : undefined
-                "
-                :title="
-                    view.nextMonth === null
-                        ? 'This is the current month'
-                        : undefined
-                "
-                data-testid="month-next"
-                @click="goTo(view.nextMonth)"
-            >
-                <span
-                    >Next<span class="max-sm:sr-only"> month</span
-                    ><span v-if="view.nextMonth === null" class="sr-only"
-                        >, this is the current month</span
-                    ></span
-                >
-                <ChevronRight class="size-4" aria-hidden="true" />
-            </button>
-        </nav>
 
         <ErrorState
             v-if="failed"
@@ -295,205 +438,174 @@ const goTo = (month: string | null) => {
             data-testid="month-empty"
         />
 
-        <section
-            v-if="!view.beforeStart"
-            class="space-y-3"
-            aria-labelledby="month-summary-title"
-            data-testid="month-summary"
-        >
-            <h3 id="month-summary-title" class="text-sm font-semibold">
-                {{
-                    view.isCurrentMonth ? 'So far this month' : 'Month summary'
-                }}
-            </h3>
-            <div class="grid grid-cols-2 gap-3 md:grid-cols-4">
-                <div class="rounded-xl border bg-card p-3">
-                    <p class="text-xs text-muted-foreground">Not counted</p>
-                    <p
-                        class="mt-1 text-2xl font-semibold tabular-nums"
-                        data-testid="summary-not-counted"
-                    >
-                        {{ view.summary.notCounted }}
-                    </p>
-                </div>
-                <div class="rounded-xl border bg-card p-3">
-                    <p class="text-xs text-muted-foreground">
-                        Waiting for approval
-                    </p>
-                    <p
-                        class="mt-1 text-2xl font-semibold tabular-nums"
-                        data-testid="summary-waiting"
-                    >
-                        {{ view.summary.waiting }}
-                    </p>
-                </div>
-                <div class="rounded-xl border bg-card p-3">
-                    <p class="text-xs text-muted-foreground">Returned</p>
-                    <p
-                        class="mt-1 text-2xl font-semibold tabular-nums"
-                        data-testid="summary-returned"
-                    >
-                        {{ view.summary.returned }}
-                    </p>
-                </div>
-                <div class="rounded-xl border bg-card p-3">
-                    <p class="text-xs text-muted-foreground">Approved</p>
-                    <p
-                        class="mt-1 text-2xl font-semibold tabular-nums"
-                        data-testid="summary-approved"
-                    >
-                        {{ view.summary.approved }}
-                    </p>
-                </div>
-            </div>
-            <dl
-                class="grid grid-cols-3 gap-3 rounded-xl border bg-card p-3 text-sm md:grid-cols-4"
-            >
-                <div class="hidden self-center md:block">
-                    <dt class="text-xs text-muted-foreground">Money</dt>
-                    <dd class="text-xs text-muted-foreground">
-                        From the counts shown
-                    </dd>
-                </div>
-                <div class="text-right">
-                    <dt class="text-xs text-muted-foreground">Counted</dt>
-                    <dd
-                        class="font-semibold tabular-nums"
-                        data-testid="summary-counted"
-                    >
-                        {{
-                            view.summary.countsShown === 0
-                                ? '—'
-                                : money(view.summary.countedSen)
-                        }}
-                    </dd>
-                </div>
-                <div class="text-right">
-                    <dt class="text-xs text-muted-foreground">Expected</dt>
-                    <dd
-                        class="font-semibold tabular-nums"
-                        data-testid="summary-expected"
-                    >
-                        {{
-                            view.summary.countsShown === 0
-                                ? '—'
-                                : money(view.summary.expectedSen)
-                        }}
-                    </dd>
-                </div>
-                <div class="text-right">
-                    <dt class="text-xs text-muted-foreground">Difference</dt>
-                    <dd
-                        class="font-semibold tabular-nums"
-                        data-testid="summary-difference"
-                    >
-                        {{
-                            view.summary.countsShown === 0
-                                ? '—'
-                                : signed(view.summary.differenceSen)
-                        }}
-                    </dd>
-                </div>
-            </dl>
-            <p class="text-xs text-muted-foreground">
-                <template v-if="view.summary.countsShown === 0"
-                    >No counts this month.
-                </template>
-                Totals of the counts shown; days not counted add nothing.
-                <template v-if="view.isCurrentMonth">
-                    Today is still open: its cash is in the money totals but not
-                    in the day counts above until the day ends.</template
-                >
-            </p>
-        </section>
-
         <p
-            v-if="!view.beforeStart && !view.hasClosings"
+            v-else-if="!view.hasClosings"
             class="text-sm text-muted-foreground"
             data-testid="month-no-counts"
         >
             No cash counts in {{ monthTitle }}.
         </p>
 
+        <!-- Desktop: one line per day; ▾ opens the expected amount, the difference, the decision and any flag. -->
         <div v-if="!view.beforeStart" class="hidden lg:block">
-            <OperationalTable
-                :label="`Cash closings, ${monthTitle}`"
-                :columns="9"
-                :loading="loading"
-                min-width="0"
+            <ul
+                class="rounded-2xl bg-card px-5 py-2 shadow-card transition-opacity dark:ring-1 dark:ring-white/5"
+                :class="loading ? 'opacity-60' : ''"
+                :aria-busy="loading"
+                :aria-label="`Cash closings, ${monthTitle}`"
+                data-testid="month-list"
             >
-                <template #head>
-                    <tr>
-                        <th scope="col">Date</th>
-                        <th scope="col">Status</th>
-                        <th scope="col" class="text-right">Counted</th>
-                        <th scope="col" class="text-right">Expected</th>
-                        <th scope="col" class="text-right">Difference</th>
-                        <th scope="col">Counted by</th>
-                        <th scope="col">Approved or returned by</th>
-                        <th scope="col">Flags</th>
-                        <th scope="col">
-                            <span class="sr-only">Open day</span>
-                        </th>
-                    </tr>
-                </template>
-                <template #body>
-                    <tr
-                        v-for="row in view.rows"
-                        :key="row.date"
-                        :data-testid="`month-row-${row.date}`"
+                <template
+                    v-for="entry in entries"
+                    :key="entry.kind === 'day' ? entry.row.date : entry.first"
+                >
+                    <li
+                        v-if="entry.kind === 'before'"
+                        class="border-t py-3 pl-3 text-sm text-muted-foreground first:border-t-0"
+                        data-testid="month-before-start"
                     >
-                        <th
-                            scope="row"
-                            class="font-medium whitespace-nowrap"
+                        {{ beforeText(entry) }}
+                    </li>
+                    <li
+                        v-else
+                        class="border-t first:border-t-0"
+                        :data-testid="`month-row-${entry.row.date}`"
+                    >
+                        <div
+                            class="grid min-h-12 cursor-pointer grid-cols-[7rem_minmax(0,13rem)_minmax(0,1fr)_minmax(0,14rem)_auto_2rem] items-center gap-3 border-l-4 pl-2 text-sm"
                             :class="
-                                row.flags.length
+                                entry.row.flags.length
                                     ? 'border-l-4 border-l-warning'
                                     : 'border-l-4 border-l-transparent'
                             "
+                            @click="toggle(entry.row.date)"
                         >
-                            {{ shortDate(row.date) }}
-                        </th>
-                        <td>
-                            <StatusBadge
-                                :status="row.status"
-                                :label="statusInfo[row.status].label"
-                                :tone="statusInfo[row.status].tone"
-                            />
-                            <p
-                                v-if="row.status === 'open'"
-                                class="mt-0.5 text-xs text-muted-foreground"
+                            <span class="font-medium whitespace-nowrap">{{
+                                shortDate(entry.row.date)
+                            }}</span>
+                            <span class="flex flex-wrap items-center gap-x-2">
+                                <StatusBadge
+                                    :status="entry.row.status"
+                                    :label="statusInfo[entry.row.status].label"
+                                    :tone="statusInfo[entry.row.status].tone"
+                                />
+                                <span
+                                    v-if="entry.row.status === 'open'"
+                                    class="text-xs text-muted-foreground"
+                                    >Day not ended.</span
+                                >
+                                <TriangleAlert
+                                    v-if="changed(entry.row)"
+                                    class="size-3.5 text-warning-strong"
+                                    aria-hidden="true"
+                                />
+                                <span v-if="changed(entry.row)" class="sr-only"
+                                    >Changed after approval</span
+                                >
+                            </span>
+                            <span class="truncate text-muted-foreground">{{
+                                entry.row.countedBy
+                                    ? `Counted by ${entry.row.countedBy}`
+                                    : '—'
+                            }}</span>
+                            <span
+                                class="text-right whitespace-nowrap tabular-nums"
                             >
-                                Day not ended.
-                            </p>
-                        </td>
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{
-                                row.countedCashSen === null
-                                    ? '—'
-                                    : money(row.countedCashSen)
-                            }}
-                        </td>
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{
-                                row.expectedCashSen === null
-                                    ? '—'
-                                    : money(row.expectedCashSen)
-                            }}
-                        </td>
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{
-                                row.differenceSen === null
-                                    ? '—'
-                                    : signed(row.differenceSen)
-                            }}
-                        </td>
-                        <td class="xl:min-w-36">{{ row.countedBy ?? '—' }}</td>
-                        <td class="xl:min-w-36">{{ row.decidedBy ?? '—' }}</td>
-                        <td class="w-40 xl:w-auto xl:max-w-56">
+                                <template
+                                    v-if="entry.row.countedCashSen !== null"
+                                >
+                                    <span class="font-semibold">{{
+                                        money(entry.row.countedCashSen)
+                                    }}</span>
+                                    <span
+                                        v-if="entry.row.differenceSen !== null"
+                                        class="text-muted-foreground"
+                                    >
+                                        ·
+                                        {{
+                                            signed(entry.row.differenceSen)
+                                        }}</span
+                                    >
+                                </template>
+                                <span v-else class="text-muted-foreground"
+                                    >—</span
+                                >
+                            </span>
+                            <ActionLink
+                                :href="dayHref(entry.row)"
+                                variant="secondary"
+                                :aria-label="`Open day, ${longDate(entry.row.date)}`"
+                                @click.stop
+                                >Open day</ActionLink
+                            >
+                            <button
+                                type="button"
+                                class="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                :aria-expanded="isOpen(entry.row.date)"
+                                :aria-label="`Details, ${longDate(entry.row.date)}`"
+                                @click.stop="toggle(entry.row.date)"
+                            >
+                                <ChevronDown
+                                    class="size-4 transition-transform motion-reduce:transition-none"
+                                    :class="
+                                        isOpen(entry.row.date)
+                                            ? 'rotate-180'
+                                            : ''
+                                    "
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        </div>
+                        <dl
+                            v-if="isOpen(entry.row.date)"
+                            class="mb-3 ml-3 grid grid-cols-4 gap-3 rounded-xl bg-muted/50 px-4 py-3 text-sm"
+                            data-testid="month-day-details"
+                        >
+                            <div>
+                                <dt class="text-xs text-muted-foreground">
+                                    Counted
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{
+                                        entry.row.countedCashSen === null
+                                            ? '—'
+                                            : money(entry.row.countedCashSen)
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-muted-foreground">
+                                    Expected
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{
+                                        entry.row.expectedCashSen === null
+                                            ? '—'
+                                            : money(entry.row.expectedCashSen)
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-muted-foreground">
+                                    Difference
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{
+                                        entry.row.differenceSen === null
+                                            ? '—'
+                                            : signed(entry.row.differenceSen)
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-muted-foreground">
+                                    Approved or returned by
+                                </dt>
+                                <dd>{{ entry.row.decidedBy ?? '—' }}</dd>
+                            </div>
                             <p
-                                v-if="changed(row)"
-                                class="flex items-start gap-1 text-xs font-medium text-warning-strong"
+                                v-if="changed(entry.row)"
+                                class="col-span-4 flex items-start gap-1 text-xs font-medium text-warning-strong"
                             >
                                 <TriangleAlert
                                     class="mt-0.5 size-3.5 shrink-0"
@@ -501,118 +613,126 @@ const goTo = (month: string | null) => {
                                 />
                                 <span>{{ changedText }}</span>
                             </p>
-                            <span v-else class="text-muted-foreground">—</span>
-                        </td>
-                        <td class="text-right whitespace-nowrap">
-                            <Link
-                                :href="dayHref(row)"
-                                class="font-medium text-brand-strong underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                                :aria-label="`Open day, ${longDate(row.date)}`"
-                                >Open day</Link
-                            >
-                        </td>
-                    </tr>
+                        </dl>
+                    </li>
                 </template>
-            </OperationalTable>
+            </ul>
         </div>
 
+        <!-- Phone and tablet: one soft card per day, the whole card opens the day. -->
         <ul
             v-if="!view.beforeStart"
             class="space-y-2 lg:hidden"
             :aria-busy="loading"
             :aria-label="`Cash closings, ${monthTitle}`"
         >
-            <li v-for="row in view.rows" :key="row.date">
-                <Link
-                    :href="dayHref(row)"
-                    class="block min-h-11 rounded-xl border bg-card p-3 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                    :class="
-                        row.flags.length
-                            ? 'border-l-4 border-l-warning pl-[9px]'
-                            : ''
-                    "
-                    :data-testid="`month-card-${row.date}`"
+            <template
+                v-for="entry in entries"
+                :key="entry.kind === 'day' ? entry.row.date : entry.first"
+            >
+                <li
+                    v-if="entry.kind === 'before'"
+                    class="px-1 py-2 text-sm text-muted-foreground"
                 >
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="font-medium">{{
-                            shortDate(row.date)
-                        }}</span>
-                        <StatusBadge
-                            :status="row.status"
-                            :label="statusInfo[row.status].label"
-                            :tone="statusInfo[row.status].tone"
-                        />
-                    </div>
-                    <p
-                        v-if="row.status === 'open'"
-                        class="mt-0.5 text-right text-xs text-muted-foreground"
+                    {{ beforeText(entry) }}
+                </li>
+                <li v-else>
+                    <Link
+                        :href="dayHref(entry.row)"
+                        class="block min-h-11 rounded-2xl bg-card p-3 shadow-card focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:ring-1 dark:ring-white/5"
+                        :class="
+                            entry.row.flags.length
+                                ? 'border-l-4 border-l-warning pl-[9px]'
+                                : ''
+                        "
+                        :data-testid="`month-card-${entry.row.date}`"
                     >
-                        Day not ended.
-                    </p>
-                    <dl class="mt-2 grid grid-cols-3 gap-2 text-sm">
-                        <div>
-                            <dt class="text-xs text-muted-foreground">
-                                Counted
-                            </dt>
-                            <dd class="tabular-nums">
-                                {{
-                                    row.countedCashSen === null
-                                        ? '—'
-                                        : money(row.countedCashSen)
-                                }}
-                            </dd>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-medium">{{
+                                shortDate(entry.row.date)
+                            }}</span>
+                            <StatusBadge
+                                :status="entry.row.status"
+                                :label="statusInfo[entry.row.status].label"
+                                :tone="statusInfo[entry.row.status].tone"
+                            />
                         </div>
-                        <div>
-                            <dt class="text-xs text-muted-foreground">
-                                Expected
-                            </dt>
-                            <dd class="tabular-nums">
-                                {{
-                                    row.expectedCashSen === null
-                                        ? '—'
-                                        : money(row.expectedCashSen)
-                                }}
-                            </dd>
-                        </div>
-                        <div>
-                            <dt class="text-xs text-muted-foreground">
-                                Difference
-                            </dt>
-                            <dd class="tabular-nums">
-                                {{
-                                    row.differenceSen === null
-                                        ? '—'
-                                        : signed(row.differenceSen)
-                                }}
-                            </dd>
-                        </div>
-                    </dl>
-                    <p
-                        v-if="row.countedBy"
-                        class="mt-2 text-xs text-muted-foreground"
-                    >
-                        Counted by {{ row.countedBy
-                        }}<template v-if="decidedText(row)">
-                            · {{ decidedText(row) }}</template
+                        <p
+                            v-if="entry.row.status === 'open'"
+                            class="mt-0.5 text-right text-xs text-muted-foreground"
                         >
-                    </p>
-                    <p
-                        v-if="changed(row)"
-                        class="mt-2 flex items-start gap-1 text-xs font-medium text-warning-strong"
-                    >
-                        <TriangleAlert
-                            class="mt-0.5 size-3.5 shrink-0"
-                            aria-hidden="true"
-                        />
-                        <span>{{ changedText }}</span>
-                    </p>
-                    <p
-                        class="mt-2 text-right text-sm font-medium text-brand-strong"
-                    >
-                        Open day <span aria-hidden="true">›</span>
-                    </p>
-                </Link>
-            </li>
+                            Day not ended.
+                        </p>
+                        <dl class="mt-2 grid grid-cols-3 gap-2 text-sm">
+                            <div>
+                                <dt class="text-xs text-muted-foreground">
+                                    Counted
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{
+                                        entry.row.countedCashSen === null
+                                            ? '—'
+                                            : money(entry.row.countedCashSen)
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-muted-foreground">
+                                    Expected
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{
+                                        entry.row.expectedCashSen === null
+                                            ? '—'
+                                            : money(entry.row.expectedCashSen)
+                                    }}
+                                </dd>
+                            </div>
+                            <div>
+                                <dt class="text-xs text-muted-foreground">
+                                    Difference
+                                </dt>
+                                <dd class="tabular-nums">
+                                    {{
+                                        entry.row.differenceSen === null
+                                            ? '—'
+                                            : signed(entry.row.differenceSen)
+                                    }}
+                                </dd>
+                            </div>
+                        </dl>
+                        <p
+                            v-if="entry.row.countedBy"
+                            class="mt-2 text-xs text-muted-foreground"
+                        >
+                            Counted by {{ entry.row.countedBy
+                            }}<template v-if="decidedText(entry.row)">
+                                · {{ decidedText(entry.row) }}</template
+                            >
+                        </p>
+                        <p
+                            v-if="changed(entry.row)"
+                            class="mt-2 flex items-start gap-1 text-xs font-medium text-warning-strong"
+                        >
+                            <TriangleAlert
+                                class="mt-0.5 size-3.5 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span>{{ changedText }}</span>
+                        </p>
+                        <p
+                            class="mt-2 text-right text-sm font-medium text-brand-strong"
+                        >
+                            Open day <span aria-hidden="true">›</span>
+                        </p>
+                    </Link>
+                </li>
+            </template>
         </ul>
+
+        <HelpfulInfo
+            about="Each day's cash count for the month, newest first. Open a day to count or approve it."
+            :tips="helpTips"
+        />
     </main>
 </template>

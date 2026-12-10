@@ -7,6 +7,8 @@ import BackLink from '@/components/BackLink.vue';
  */
 import ReadOnlyBanner from '@/components/ReadOnlyBanner.vue';
 import { PageHeader } from '@/components/ui/page-header';
+import { EmptyState } from '@/components/ui/state';
+import { StatusBadge } from '@/components/ui/status';
 import { myr } from '@/types/billing';
 
 type Line = {
@@ -73,200 +75,241 @@ const statusLabel = (totals: Totals): string =>
 <template>
     <Head title="Bill (read only)" />
     <main class="grid w-full gap-4 px-4 py-6">
-        <BackLink :href="backUrl" label="Back" data-testid="review-back" />
         <ReadOnlyBanner />
 
         <PageHeader
             title="Bill"
             :description="`${review.patient.name} · ${review.patient.patientNumber} · ${review.visit.number}`"
+        >
+            <template #back>
+                <BackLink
+                    :href="backUrl"
+                    label="Back"
+                    data-testid="review-back"
+                />
+            </template>
+        </PageHeader>
+
+        <EmptyState
+            v-if="!review.invoice"
+            title="Not finalised yet."
+            description="The bill shows here once the counter finalises it."
+            data-testid="review-no-invoice"
         />
 
-        <p
-            v-if="!review.invoice"
-            class="rounded-md border p-4 text-sm text-muted-foreground dark:border-foreground/20"
-            data-testid="review-no-invoice"
+        <!-- Page review 42 (owner, 9 Dec 2026, layout B): items and payments on the left, the blue total card on the right. -->
+        <div
+            v-else
+            class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]"
         >
-            Not finalised yet. The bill shows here once the counter finalises
-            it.
-        </p>
-
-        <template v-else>
             <section
-                class="grid gap-1 rounded-md border p-4 text-sm dark:border-foreground/20"
+                class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm max-lg:order-first lg:sticky lg:top-4 lg:col-start-2 lg:row-start-1 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
                 aria-labelledby="review-invoice"
+                data-testid="review-summary"
             >
-                <h2 id="review-invoice" class="font-semibold">
-                    Invoice {{ review.invoice.number }}
-                </h2>
-                <p class="text-muted-foreground" data-testid="review-status">
-                    {{
-                        review.invoice.status === 'voided'
-                            ? 'Void'
-                            : review.invoice.totals
-                              ? statusLabel(review.invoice.totals)
-                              : 'Finalised'
-                    }}
-                    <template v-if="review.invoice.finalizedAt">
-                        · Finalised {{ review.invoice.finalizedAt }}</template
+                <div>
+                    <h2
+                        id="review-invoice"
+                        class="text-[13px] font-normal text-muted-foreground"
                     >
-                </p>
-            </section>
-
-            <section
-                v-if="review.invoice.lines.length"
-                class="rounded-md border text-sm dark:border-foreground/20"
-                aria-labelledby="review-lines"
-            >
-                <h2 id="review-lines" class="px-4 pt-4 font-semibold">Items</h2>
-                <ul class="divide-y dark:divide-foreground/10">
-                    <li
-                        v-for="(line, index) in review.invoice.lines"
-                        :key="index"
-                        class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-2"
-                    >
-                        <span class="min-w-0 flex-1">{{ line.name }}</span>
-                        <span class="text-muted-foreground tabular-nums"
-                            >{{ quantity(line.quantity) }} ×
-                            {{ myr(line.unitPriceSen) }}</span
+                        Invoice {{ review.invoice.number }}
+                        <template v-if="review.invoice.finalizedAt">
+                            · Finalised
+                            {{ review.invoice.finalizedAt }}</template
                         >
-                        <span
-                            class="w-28 text-right font-medium whitespace-nowrap tabular-nums"
-                            >{{ myr(line.totalSen) }}</span
+                    </h2>
+                    <p
+                        v-if="review.invoice.totals"
+                        class="text-[30px] leading-tight font-bold tracking-[-0.03em] tabular-nums"
+                    >
+                        {{ myr(review.invoice.totals.totalSen) }}
+                    </p>
+                    <p
+                        class="font-medium text-primary"
+                        data-testid="review-status"
+                    >
+                        {{
+                            review.invoice.status === 'voided'
+                                ? 'Void'
+                                : review.invoice.totals
+                                  ? statusLabel(review.invoice.totals)
+                                  : 'Finalised'
+                        }}
+                    </p>
+                </div>
+                <dl
+                    v-if="review.invoice.totals"
+                    class="rounded-xl bg-card/70 px-3 py-1.5"
+                    data-testid="review-totals"
+                >
+                    <div
+                        v-if="adjusted(review.invoice.totals)"
+                        class="flex justify-between gap-4 border-t py-1.5 first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt class="text-muted-foreground">Items</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.subtotalSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="review.invoice.totals.adjustmentSen !== 0"
+                        class="flex justify-between gap-4 border-t py-1.5 first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt class="text-muted-foreground">
+                            {{
+                                review.invoice.totals.adjustmentSen < 0
+                                    ? 'Discount'
+                                    : 'Surcharge'
+                            }}
+                        </dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.adjustmentSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="review.invoice.totals.panelAdjustmentSen !== 0"
+                        class="flex justify-between gap-4 border-t py-1.5 first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt class="text-muted-foreground">
+                            Panel claim adjustment
+                        </dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.panelAdjustmentSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="review.invoice.totals.refundCreditSen !== 0"
+                        class="flex justify-between gap-4 border-t py-1.5 first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt class="text-muted-foreground">Refunded</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(-review.invoice.totals.refundCreditSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex justify-between gap-4 border-t py-1.5 font-medium first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt>Total</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.totalSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex justify-between gap-4 border-t py-1.5 first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt class="text-muted-foreground">Paid</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.paidSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="review.invoice.totals.panelSen > 0"
+                        class="flex justify-between gap-4 border-t py-1.5 first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt class="text-muted-foreground">Panel cover</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.panelSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="review.invoice.totals.payLaterSen > 0"
+                        class="flex justify-between gap-4 border-t py-1.5 first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt class="text-muted-foreground">Pay later</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.payLaterSen) }}
+                        </dd>
+                    </div>
+                    <div
+                        class="flex justify-between gap-4 border-t py-1.5 font-semibold first:border-t-0 dark:border-foreground/10"
+                    >
+                        <dt>Due now</dt>
+                        <dd class="tabular-nums">
+                            {{ myr(review.invoice.totals.dueNowSen) }}
+                        </dd>
+                    </div>
+                </dl>
+            </section>
+
+            <div class="grid min-w-0 gap-4 lg:col-start-1 lg:row-start-1">
+                <section
+                    v-if="review.invoice.lines.length"
+                    class="rounded-2xl bg-card px-4 py-3 text-sm shadow-card dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="review-lines"
+                >
+                    <h2
+                        id="review-lines"
+                        class="text-[13px] font-medium text-muted-foreground"
+                    >
+                        Items
+                    </h2>
+                    <ul class="mt-1">
+                        <li
+                            v-for="(line, index) in review.invoice.lines"
+                            :key="index"
+                            class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t py-2 first:border-t-0 dark:border-foreground/10"
                         >
-                    </li>
-                </ul>
-            </section>
-
-            <section
-                v-if="review.invoice.totals"
-                class="grid gap-1 rounded-md border p-4 text-sm dark:border-foreground/20"
-                aria-labelledby="review-totals"
-                data-testid="review-totals"
-            >
-                <h2 id="review-totals" class="mb-1 font-semibold">Totals</h2>
-                <div
-                    v-if="adjusted(review.invoice.totals)"
-                    class="flex justify-between gap-4"
-                >
-                    <span class="text-muted-foreground">Items</span>
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.subtotalSen)
-                    }}</span>
-                </div>
-                <div
-                    v-if="review.invoice.totals.adjustmentSen !== 0"
-                    class="flex justify-between gap-4"
-                >
-                    <span class="text-muted-foreground">{{
-                        review.invoice.totals.adjustmentSen < 0
-                            ? 'Discount'
-                            : 'Surcharge'
-                    }}</span>
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.adjustmentSen)
-                    }}</span>
-                </div>
-                <div
-                    v-if="review.invoice.totals.panelAdjustmentSen !== 0"
-                    class="flex justify-between gap-4"
-                >
-                    <span class="text-muted-foreground"
-                        >Panel claim adjustment</span
-                    >
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.panelAdjustmentSen)
-                    }}</span>
-                </div>
-                <div
-                    v-if="review.invoice.totals.refundCreditSen !== 0"
-                    class="flex justify-between gap-4"
-                >
-                    <span class="text-muted-foreground">Refunded</span>
-                    <span class="tabular-nums">{{
-                        myr(-review.invoice.totals.refundCreditSen)
-                    }}</span>
-                </div>
-                <div class="flex justify-between gap-4 font-medium">
-                    <span>Total</span>
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.totalSen)
-                    }}</span>
-                </div>
-                <div class="flex justify-between gap-4">
-                    <span class="text-muted-foreground">Paid</span>
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.paidSen)
-                    }}</span>
-                </div>
-                <div
-                    v-if="review.invoice.totals.panelSen > 0"
-                    class="flex justify-between gap-4"
-                >
-                    <span class="text-muted-foreground">Panel cover</span>
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.panelSen)
-                    }}</span>
-                </div>
-                <div
-                    v-if="review.invoice.totals.payLaterSen > 0"
-                    class="flex justify-between gap-4"
-                >
-                    <span class="text-muted-foreground">Pay later</span>
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.payLaterSen)
-                    }}</span>
-                </div>
-                <div class="flex justify-between gap-4 font-medium">
-                    <span>Due now</span>
-                    <span class="tabular-nums">{{
-                        myr(review.invoice.totals.dueNowSen)
-                    }}</span>
-                </div>
-            </section>
-
-            <section
-                v-if="review.invoice.payments.length"
-                class="rounded-md border text-sm dark:border-foreground/20"
-                aria-labelledby="review-payments"
-            >
-                <h2 id="review-payments" class="px-4 pt-4 font-semibold">
-                    Payments
-                </h2>
-                <ul class="divide-y dark:divide-foreground/10">
-                    <li
-                        v-for="(payment, index) in review.invoice.payments"
-                        :key="index"
-                        class="grid gap-1 px-4 py-2 sm:grid-cols-[1fr_auto] sm:items-baseline"
-                        data-testid="review-payment"
-                    >
-                        <span class="min-w-0">
-                            {{ payment.receivedAt }} · {{ payment.method }}
-                            <span class="text-muted-foreground"
-                                >· {{ payment.recordedBy }}</span
+                            <span class="min-w-0 flex-1 max-sm:basis-full">{{
+                                line.name
+                            }}</span>
+                            <span class="text-muted-foreground tabular-nums"
+                                >{{ quantity(line.quantity) }} ×
+                                {{ myr(line.unitPriceSen) }}</span
                             >
-                            <!-- Daniel: a reversed receipt reads apart from live ones, so nobody adds it up. -->
                             <span
-                                v-if="payment.status === 'reversed'"
-                                class="ml-2 inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
-                                data-testid="review-payment-reversed"
-                                ><span
-                                    class="size-1.5 rounded-full bg-muted-foreground"
-                                    aria-hidden="true"
-                                />Reversed</span
+                                class="w-24 text-right font-medium whitespace-nowrap tabular-nums"
+                                >{{ myr(line.totalSen) }}</span
                             >
-                        </span>
-                        <span
-                            class="whitespace-nowrap tabular-nums sm:text-right"
-                            :class="
-                                payment.status === 'reversed'
-                                    ? 'text-muted-foreground line-through'
-                                    : 'font-medium'
-                            "
-                            >{{ myr(payment.amountSen) }}</span
+                        </li>
+                    </ul>
+                </section>
+
+                <section
+                    v-if="review.invoice.payments.length"
+                    class="rounded-2xl bg-card px-4 py-3 text-sm shadow-card dark:ring-1 dark:ring-white/5"
+                    aria-labelledby="review-payments"
+                >
+                    <h2
+                        id="review-payments"
+                        class="text-[13px] font-medium text-muted-foreground"
+                    >
+                        Payments
+                    </h2>
+                    <ul class="mt-1">
+                        <li
+                            v-for="(payment, index) in review.invoice.payments"
+                            :key="index"
+                            class="grid gap-1 border-t py-2 first:border-t-0 sm:grid-cols-[1fr_auto] sm:items-baseline dark:border-foreground/10"
+                            data-testid="review-payment"
                         >
-                    </li>
-                </ul>
-            </section>
-        </template>
+                            <span class="min-w-0">
+                                {{ payment.receivedAt }} · {{ payment.method }}
+                                <span class="text-muted-foreground"
+                                    >· {{ payment.recordedBy }}</span
+                                >
+                                <!-- Daniel: a reversed receipt reads apart from live ones, so nobody adds it up. -->
+                                <StatusBadge
+                                    v-if="payment.status === 'reversed'"
+                                    status="reversed"
+                                    label="Reversed"
+                                    tone="neutral"
+                                    class="ml-2"
+                                    data-testid="review-payment-reversed"
+                                />
+                            </span>
+                            <span
+                                class="whitespace-nowrap tabular-nums sm:text-right"
+                                :class="
+                                    payment.status === 'reversed'
+                                        ? 'text-muted-foreground line-through'
+                                        : 'font-medium'
+                                "
+                                >{{ myr(payment.amountSen) }}</span
+                            >
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </div>
     </main>
 </template>

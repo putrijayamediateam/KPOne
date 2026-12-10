@@ -143,11 +143,15 @@ test('status page card cannot be widened by a truncated branch address on a phon
 });
 
 test('staff review makes conversion explicit and keeps duplicate candidates internal', () => {
-    assert.ok(review.includes('Duplicate resolution'));
+    // Page review 13 (owner, 7 Dec 2026, layout A): the duplicate step is "Patient record" in the Accept panel.
+    assert.ok(review.includes('Patient record'));
     assert.ok(review.includes('duplicateCandidates'));
-    assert.match(review, /Accept and add to\s+Queue/);
-    assert.match(review, /creates the\s+Visit and Queue Entry/);
-    assert.ok(review.includes('Correction required'));
+    assert.match(review, /Accept and add to\s+queue/);
+    assert.match(
+        review,
+        /creates or matches\s+the patient, the visit and the queue entry in one step/,
+    );
+    assert.match(review, /Ask the patient to fix\s+the form/);
 });
 
 test('QR coverage stays patient-reported until the CA separately confirms it', () => {
@@ -174,17 +178,17 @@ test('QR coverage stays patient-reported until the CA separately confirms it', (
     assert.doesNotMatch(guardianStep, /form\.coverage_type/);
     assert.match(coverageStep, /:disabled=/);
     assert.match(coverageStep, /!form\.coverage_type/);
-    const patientInformation = review
-        .split('Patient information')[1]
-        .split('Duplicate resolution')[0];
-    const visitAndQueue = review
-        .split('Visit and Queue')[1]
-        .split('Controlled alternatives')[0];
-    assert.ok(patientInformation);
-    assert.ok(visitAndQueue);
-    assert.ok(patientInformation.includes('Patient-reported coverage'));
-    assert.ok(patientInformation.includes('CA coverage verification'));
-    assert.ok(patientInformation.includes('coverage_verified'));
+    // Page review 13 (owner, 7 Dec 2026, layout A): the patient's own answer is in the Visit part on the left; the
+    // CA's check is the Payment check in the Accept panel; Visit and queue stays free of coverage.
+    const section = (from, to) =>
+        review.split(`id="${from}"`)[1].split(`id="${to}"`)[0];
+    const visitDetails = section('review-visit', 'review-paying');
+    const paymentCheck = section('review-paying', 'review-record');
+    const visitAndQueue = section('review-queue', 'review-alternatives');
+    assert.ok(visitDetails.includes('Patient-reported coverage'));
+    assert.doesNotMatch(visitDetails, /coverage_verified/);
+    assert.ok(paymentCheck.includes('Verified coverage'));
+    assert.ok(paymentCheck.includes('coverage_verified'));
     assert.doesNotMatch(visitAndQueue, /coverage|member reference|Panel/i);
     assert.doesNotMatch(
         review,
@@ -244,6 +248,11 @@ test('registration navigation and visit controls remain operationally compact', 
         assert.match(source, /OperationalSelect/);
     }
 
-    assert.match(registrationCreate, /class="h-9 rounded-sm px-3/);
+    // Clean Look port (owner, 4 Dec 2026): compact choice chips, 40 px on desktop.
+    // Owner, 7 Dec 2026: every pill choice slides (SlidingPill).
+    assert.match(
+        registrationCreate,
+        /const choiceClass = [^;]*min-h-11 [^;]*rounded-full[^;]*lg:min-h-8/,
+    );
     assert.match(operationalSelect, /class="min-w-0 w-full"/);
 });

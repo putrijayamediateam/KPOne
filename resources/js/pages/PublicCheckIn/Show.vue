@@ -3,14 +3,24 @@ import { Head } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     ArrowRight,
-    Building2,
+    Camera,
+    Check,
     CheckCircle2,
+    ClipboardList,
     Clock3,
+    IdCard,
     LoaderCircle,
     Pencil,
+    Pill,
+    Plus,
+    QrCode,
     ShieldCheck,
+    Stethoscope,
+    Ticket,
+    UserCheck,
     UserRound,
     UsersRound,
+    Wallet,
 } from '@lucide/vue';
 import {
     computed,
@@ -22,9 +32,12 @@ import {
 } from 'vue';
 import RegistrationContactFields from '@/components/patient/RegistrationContactFields.vue';
 import { DateField } from '@/components/ui/date-field';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { knownMinor } from '@/lib/guardian-contact';
+import { nricDetails } from '@/lib/patient-registration';
 import {
     SESSION_WARNING_SECONDS,
+    PURPOSE_LABELS,
     formatCountdown,
     localToday,
     intakeSubmission,
@@ -68,7 +81,7 @@ const form = reactive({
     submission_type: 'patient',
     full_name: '',
     date_of_birth: '',
-    sex: 'unknown',
+    sex: '',
     nationality_code: 'MY',
     email: '',
     address_line_1: '',
@@ -122,6 +135,154 @@ const contactErrors = computed(() =>
         Object.entries(errors.value).map(([key, value]) => [key, value[0]]),
     ),
 );
+// Page review (owner, 7 Dec 2026): an old or revoked QR shows a plain "no longer active" card, not a start button.
+const linkInactive = computed(() => !session.value && !loading.value);
+// Optional e-mail and address stay folded until asked for; they open when required, filled in or marked wrong.
+const showContact = ref(false);
+const contactFields = [
+    'email',
+    'address_line_1',
+    'address_line_2',
+    'city',
+    'state',
+    'postcode',
+] as const;
+const contactOpen = computed(
+    () =>
+        showContact.value ||
+        !!requirements.value?.requireEmail ||
+        !!requirements.value?.requireAddress ||
+        contactFields.some(
+            (field) => form[field] !== '' || errors.value[field],
+        ),
+);
+const nextStepLabel = computed(
+    () =>
+        [
+            '',
+            'Seterusnya: maklumat pesakit',
+            'Seterusnya: maklumat penjaga',
+            'Seterusnya: bayaran',
+            'Seterusnya: semak dan hantar',
+            'Langkah terakhir',
+        ][step.value] ?? '',
+);
+// Owner, 7 Dec 2026: a Malaysian IC number fills the birth date and gender, as on Register. A value the patient chose
+// is never overwritten; one filled from an earlier IC follows the IC when it changes.
+const icFilled = ref<{ dateOfBirth: string; sex: string } | null>(null);
+const filledFromIc = computed(
+    () =>
+        icFilled.value !== null &&
+        form.identifier_type === 'nric' &&
+        (form.date_of_birth === icFilled.value.dateOfBirth ||
+            form.sex === icFilled.value.sex),
+);
+watch(
+    () => [form.identifier_type, form.identifier_value],
+    ([type, value]) => {
+        const details =
+            type === 'nric'
+                ? nricDetails(
+                      value,
+                      new Intl.DateTimeFormat('en-CA', {
+                          timeZone: 'Asia/Kuala_Lumpur',
+                      }).format(new Date()),
+                  )
+                : null;
+
+        if (!details) {
+            return;
+        }
+
+        const previous = icFilled.value;
+
+        if (
+            form.date_of_birth === '' ||
+            form.date_of_birth === previous?.dateOfBirth
+        ) {
+            form.date_of_birth = details.dateOfBirth;
+        }
+
+        if (form.sex === '' || form.sex === previous?.sex) {
+            form.sex = details.sex;
+        }
+
+        icFilled.value = details;
+    },
+);
+// Owner, 7 Dec 2026: scan the IC or type it, like a bank or Shopee sign-up. The photo is read on the phone only
+// (lib/mykad-scan), never uploaded or kept; only what it read lands in the fields, for the patient to check.
+const scanState = ref<
+    'idle' | 'reading' | 'filled' | 'partial' | 'failed' | 'badPhoto'
+>('idle');
+const scanProgress = ref(0);
+async function scanIc(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const photo = input.files?.[0];
+    input.value = '';
+
+    if (!photo || scanState.value === 'reading') {
+        return;
+    }
+
+    scanState.value = 'reading';
+    scanProgress.value = 0;
+
+    try {
+        const { scanMyKad } = await import('@/lib/mykad-scan');
+        const reading = await scanMyKad(photo, (percent) => {
+            scanProgress.value = percent;
+        });
+
+        if (!reading.identifierValue && !reading.fullName) {
+            scanState.value = 'failed';
+
+            return;
+        }
+
+        form.identifier_type = 'nric';
+        form.identifier_issuing_country_code = 'MY';
+
+        if (reading.identifierValue) {
+            form.identifier_value = reading.identifierValue;
+        }
+
+        if (reading.fullName) {
+            form.full_name = reading.fullName;
+        }
+
+        if (reading.citizen) {
+            form.nationality_code = 'MY';
+        }
+
+        if (collectContactDetails.value && reading.addressLine1) {
+            form.address_line_1 = reading.addressLine1;
+            form.address_line_2 = reading.addressLine2 ?? '';
+            form.postcode = reading.postcode ?? '';
+            form.city = reading.city ?? '';
+            form.state = reading.state ?? '';
+        }
+
+        scanState.value = reading.identifierValue ? 'filled' : 'partial';
+    } catch (error) {
+        scanState.value =
+            error instanceof Error && error.name === 'PhotoNotOpened'
+                ? 'badPhoto'
+                : 'failed';
+    }
+}
+const purposeOptions = Object.entries(PURPOSE_LABELS).map(([value, label]) => ({
+    value,
+    label,
+}));
+// Quick answers that fill the free-text "Sejak bila?" box; the patient can still type their own.
+const durationChips = [
+    'Hari ini',
+    'Sejak semalam',
+    '2–3 hari',
+    'Seminggu',
+    'Lebih seminggu',
+];
 const summaryRows = computed(() =>
     reviewRows(form, panelOptions.value, collectContactDetails.value),
 );
@@ -341,10 +502,13 @@ watch(
     },
 );
 onMounted(() => {
+    document.documentElement.classList.add('kp-patient');
     void exchangeFragment();
     clock = window.setInterval(() => (now.value = new Date()), 1_000);
 });
 onBeforeUnmount(() => {
+    document.documentElement.classList.remove('kp-patient');
+
     if (clock) {
         window.clearInterval(clock);
     }
@@ -355,33 +519,38 @@ onBeforeUnmount(() => {
     <Head :title="`Daftar di ${branchName}`"
         ><meta name="referrer" content="no-referrer"
     /></Head>
+    <!-- Page review (owner, 7 Dec 2026, option C): light page, pink band behind the header and white cards with shadows;
+         kp-patient also goes on <html> while this page is open. -->
     <main
-        class="mx-auto min-h-svh max-w-xl px-4 py-5 sm:px-6 sm:py-8"
+        class="kp-patient mx-auto min-h-svh max-w-xl px-4 py-5 sm:px-6 sm:py-8"
         lang="ms"
     >
-        <section class="overflow-hidden">
-            <div class="space-y-3 py-1">
-                <header class="flex items-center gap-3">
+        <section class="overflow-x-clip">
+            <div class="space-y-4 py-1">
+                <header class="flex items-center gap-3 pb-1 text-white">
                     <img
                         src="/kp-mark.png"
-                        :alt="clinicName"
-                        class="size-11 object-contain"
+                        alt=""
+                        class="size-11 rounded-2xl bg-white object-contain p-1.5 shadow-[var(--shadow-tile)]"
                     />
                     <div class="min-w-0">
-                        <p class="text-sm font-semibold text-foreground">
-                            KPOne · Klinik Putrijaya
+                        <p class="text-base font-bold">
+                            {{ clinicName }}
                         </p>
-                        <p class="truncate text-sm text-muted-foreground">
-                            {{ branchName }}
+                        <p v-if="branch" class="truncate text-sm font-medium">
+                            Cawangan {{ branch.name }}
                         </p>
                     </div>
                 </header>
                 <div
-                    v-if="generalError || validationSummary.length"
+                    v-if="
+                        (generalError && !linkInactive) ||
+                        validationSummary.length
+                    "
                     tabindex="-1"
                     role="alert"
                     aria-live="assertive"
-                    class="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+                    class="rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive"
                 >
                     <p class="font-semibold">
                         {{ generalError || 'Sila semak maklumat berikut.' }}
@@ -397,65 +566,117 @@ onBeforeUnmount(() => {
                 </div>
 
                 <template v-if="step === 0">
-                    <div class="space-y-4">
-                        <div
-                            class="grid size-12 place-items-center rounded-2xl bg-muted text-primary"
-                        >
-                            <Building2 class="size-6" aria-hidden="true" />
-                        </div>
-                        <div>
-                            <p
-                                class="text-sm font-medium text-muted-foreground"
-                            >
-                                Pendaftaran mudah alih
-                            </p>
-                            <h1
-                                class="mt-1 text-3xl font-semibold tracking-tight"
-                            >
-                                Daftar untuk lawatan anda
-                            </h1>
-                            <p class="mt-3 leading-7 text-muted-foreground">
-                                Isi maklumat pesakit atau penjaga. Nombor queue
-                                hanya akan diberi selepas staf klinik membuat
-                                semakan.
-                            </p>
-                        </div>
-                    </div>
+                    <!-- An old, revoked or broken QR: say so plainly instead of offering a start button (page review B7, 4 Dec 2026). -->
                     <div
-                        class="flex items-start gap-3 rounded-[14px] border bg-card-quiet p-4 text-sm text-foreground"
+                        v-if="linkInactive"
+                        class="kp-step-card text-center"
+                        role="alert"
+                        data-testid="qr-inactive"
                     >
-                        <ShieldCheck
-                            class="mt-0.5 size-5 shrink-0 text-primary"
-                        />
-                        <p>
-                            Maklumat disimpan secara terlindung selama 30 hari.
-                            <a href="#privacy" class="font-medium underline"
-                                >Baca notis privasi</a
-                            >.
-                        </p>
+                        <div
+                            class="mx-auto grid size-14 place-items-center rounded-full border border-border"
+                        >
+                            <QrCode class="size-6" aria-hidden="true" />
+                        </div>
+                        <div class="space-y-2">
+                            <h1 class="text-2xl font-bold tracking-tight">
+                                Kod QR ini sudah tidak aktif
+                            </h1>
+                            <p class="leading-7 text-muted-foreground">
+                                Imbas kod QR baharu di kaunter, atau minta
+                                bantuan staf untuk mendaftar.
+                            </p>
+                        </div>
                     </div>
-                    <p
-                        class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm font-medium text-amber-950"
-                    >
-                        Jika anda mengalami sesak nafas teruk, sakit dada,
-                        pengsan atau pendarahan banyak, sila terus maklumkan
-                        staff di kaunter.
-                    </p>
-                    <button
-                        type="button"
-                        class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 py-3 font-semibold text-primary-foreground focus-visible:ring-4 focus-visible:ring-ring/40 disabled:opacity-60"
-                        :disabled="loading"
-                        @click="begin"
-                    >
-                        <LoaderCircle
-                            v-if="loading"
-                            class="size-5 animate-spin"
-                        />{{ loading ? 'Memulakan…' : 'Mula Daftar'
-                        }}<ArrowRight v-if="!loading" class="size-5" />
-                    </button>
+                    <template v-else>
+                        <!-- Option C: the welcome sits in a white card over the pink band, never on the band itself. -->
+                        <div class="kp-step-card">
+                            <div class="space-y-2">
+                                <h1
+                                    class="text-[28px] leading-tight font-bold tracking-tight"
+                                >
+                                    Daftar untuk lawatan anda
+                                </h1>
+                                <p class="leading-7 text-muted-foreground">
+                                    Isi maklumat pesakit atau penjaga. Nombor
+                                    giliran hanya akan diberi selepas staf
+                                    klinik membuat semakan.
+                                </p>
+                            </div>
+                            <ol
+                                class="divide-y divide-border rounded-2xl bg-card-quiet"
+                                aria-label="Cara pendaftaran"
+                            >
+                                <li class="flex items-center gap-3 px-4 py-3.5">
+                                    <ClipboardList
+                                        class="size-5 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    /><span class="text-sm"
+                                        >Isi maklumat pesakit di telefon
+                                        ini</span
+                                    >
+                                </li>
+                                <li class="flex items-center gap-3 px-4 py-3.5">
+                                    <UserCheck
+                                        class="size-5 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    /><span class="text-sm"
+                                        >Staf kaunter menyemak maklumat
+                                        anda</span
+                                    >
+                                </li>
+                                <li class="flex items-center gap-3 px-4 py-3.5">
+                                    <Ticket
+                                        class="size-5 shrink-0 text-muted-foreground"
+                                        aria-hidden="true"
+                                    /><span class="text-sm"
+                                        >Nombor giliran dipaparkan di telefon
+                                        ini</span
+                                    >
+                                </li>
+                            </ol>
+                        </div>
+                        <div
+                            class="flex items-start gap-3 rounded-2xl border border-border/60 bg-card p-4 text-sm shadow-[var(--shadow-tile)]"
+                        >
+                            <ShieldCheck
+                                class="mt-0.5 size-5 shrink-0 text-muted-foreground"
+                                aria-hidden="true"
+                            />
+                            <p>
+                                Maklumat disimpan secara terlindung selama 30
+                                hari.
+                                <a
+                                    href="#privacy"
+                                    class="font-medium underline underline-offset-4"
+                                    >Baca notis privasi</a
+                                >.
+                            </p>
+                        </div>
+                        <p
+                            class="rounded-2xl border border-warning/40 bg-warning-wash p-4 text-sm text-warning"
+                        >
+                            Jika anda mengalami sesak nafas teruk, sakit dada,
+                            pengsan atau pendarahan banyak, sila terus maklumkan
+                            staf di kaunter.
+                        </p>
+                        <button
+                            v-if="session || loading"
+                            type="button"
+                            class="kp-cta w-full"
+                            :disabled="loading"
+                            @click="begin"
+                        >
+                            <LoaderCircle
+                                v-if="loading"
+                                class="size-5 animate-spin"
+                            />{{ loading ? 'Memulakan…' : 'Mula Daftar'
+                            }}<ArrowRight v-if="!loading" class="size-5" />
+                        </button>
+                    </template>
                     <div
                         id="privacy"
-                        class="rounded-[14px] bg-card-quiet p-4 text-xs leading-5 text-muted-foreground"
+                        class="rounded-[14px] p-1 text-xs leading-5 text-muted-foreground"
                     >
                         <p class="font-semibold">Notis privasi — draf UAT</p>
                         <p class="mt-1">
@@ -475,28 +696,81 @@ onBeforeUnmount(() => {
                 </template>
 
                 <template v-else
-                    ><div
-                        class="flex items-center justify-between text-xs font-medium text-muted-foreground"
-                    >
-                        <span>Langkah {{ step }} daripada 5</span
-                        ><span
+                    ><div class="flex items-center gap-3">
+                        <div
+                            class="relative grid size-11 shrink-0 place-items-center"
+                            role="img"
+                            :aria-label="`Langkah ${step} daripada 5`"
+                        >
+                            <svg
+                                viewBox="0 0 44 44"
+                                class="absolute inset-0 -rotate-90"
+                                aria-hidden="true"
+                            >
+                                <circle
+                                    cx="22"
+                                    cy="22"
+                                    r="19"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="3"
+                                    class="text-white/30"
+                                />
+                                <circle
+                                    cx="22"
+                                    cy="22"
+                                    r="19"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    stroke-width="3"
+                                    stroke-linecap="round"
+                                    class="text-white transition-all"
+                                    :stroke-dasharray="`${step * 23.88} 119.4`"
+                                />
+                            </svg>
+                            <span
+                                class="text-xs font-bold text-white tabular-nums"
+                                >{{ step }}/5</span
+                            >
+                        </div>
+                        <div class="min-w-0 flex-1 text-white">
+                            <p class="text-sm font-bold whitespace-nowrap">
+                                Langkah {{ step }} daripada 5
+                            </p>
+                            <p class="truncate text-xs">
+                                {{ nextStepLabel }}
+                            </p>
+                        </div>
+                        <span
                             v-if="session"
-                            class="flex items-center gap-1"
+                            class="flex shrink-0 items-center gap-2 rounded-2xl border px-2.5 py-1.5"
                             :class="
                                 sessionWarning || sessionLapsed
-                                    ? 'font-semibold text-amber-700'
-                                    : ''
+                                    ? 'border-white bg-white text-warning'
+                                    : 'border-white/30 bg-white/15 text-white'
                             "
                             role="timer"
                             :aria-label="`Masa sesi berbaki ${formatCountdown(sessionSecondsLeft)}`"
-                            ><Clock3 class="size-3.5" aria-hidden="true" />{{
-                                formatCountdown(sessionSecondsLeft)
-                            }}</span
+                            ><Clock3 class="size-4" aria-hidden="true" /><span
+                                class="grid leading-tight"
+                                ><span class="text-[10px]">Masa berbaki</span
+                                ><span
+                                    class="text-sm font-bold tabular-nums"
+                                    :class="
+                                        sessionWarning || sessionLapsed
+                                            ? 'text-warning'
+                                            : ''
+                                    "
+                                    >{{
+                                        formatCountdown(sessionSecondsLeft)
+                                    }}</span
+                                ></span
+                            ></span
                         >
                     </div>
                     <p
                         v-if="sessionWarning"
-                        class="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+                        class="rounded-xl border border-warning/40 bg-warning-wash p-3 text-sm text-warning"
                         role="status"
                     >
                         Sesi pendaftaran akan tamat tidak lama lagi. Sila
@@ -504,23 +778,18 @@ onBeforeUnmount(() => {
                     </p>
                     <p
                         v-if="sessionLapsed"
-                        class="rounded-2xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
+                        class="rounded-xl border border-warning/40 bg-warning-wash p-3 text-sm text-warning"
                         role="status"
                     >
                         Masa sesi mungkin telah tamat. Anda masih boleh cuba
                         menghantar; jika gagal, sila imbas semula kod QR atau
                         hadir ke kaunter.
-                    </p>
-                    <div class="h-2 overflow-hidden rounded-full bg-zinc-100">
-                        <div
-                            class="h-full rounded-full bg-primary transition-all"
-                            :style="{ width: `${step * 20}%` }"
-                        ></div></div
-                ></template>
+                    </p></template
+                >
 
                 <section v-if="step === 1" class="kp-step-card">
                     <div>
-                        <h1 class="text-2xl font-semibold">
+                        <h1 class="text-2xl font-bold tracking-tight">
                             Siapa yang mengisi borang?
                         </h1>
                         <p class="mt-1 text-sm text-muted-foreground">
@@ -532,134 +801,323 @@ onBeforeUnmount(() => {
                         <button
                             type="button"
                             :aria-pressed="form.submission_type === 'patient'"
-                            class="flex min-h-20 items-center gap-4 rounded-2xl border p-4 text-left focus-visible:ring-4 focus-visible:ring-ring/40"
-                            :class="
-                                form.submission_type === 'patient'
-                                    ? 'border-primary bg-primary/10'
-                                    : ''
-                            "
+                            class="kp-option"
                             @click="form.submission_type = 'patient'"
                         >
-                            <UserRound class="size-7 text-primary" /><span
-                                ><strong>Saya pesakit</strong><br /><span
-                                    class="text-sm text-muted-foreground"
+                            <UserRound
+                                class="size-6 shrink-0"
+                                aria-hidden="true"
+                            /><span class="min-w-0 flex-1"
+                                ><strong class="font-semibold"
+                                    >Saya pesakit</strong
+                                ><span
+                                    class="block text-sm text-muted-foreground"
                                     >Saya mengisi maklumat sendiri</span
                                 ></span
-                            >
+                            ><Check
+                                v-if="form.submission_type === 'patient'"
+                                class="size-5 shrink-0"
+                                aria-hidden="true"
+                            />
                         </button>
                         <button
                             type="button"
                             :aria-pressed="form.submission_type === 'guardian'"
-                            class="flex min-h-20 items-center gap-4 rounded-2xl border p-4 text-left focus-visible:ring-4 focus-visible:ring-ring/40"
-                            :class="
-                                form.submission_type === 'guardian'
-                                    ? 'border-primary bg-primary/10'
-                                    : ''
-                            "
+                            class="kp-option"
                             @click="form.submission_type = 'guardian'"
                         >
-                            <UsersRound class="size-7 text-primary" /><span
-                                ><strong>Saya penjaga</strong><br /><span
-                                    class="text-sm text-muted-foreground"
+                            <UsersRound
+                                class="size-6 shrink-0"
+                                aria-hidden="true"
+                            /><span class="min-w-0 flex-1"
+                                ><strong class="font-semibold"
+                                    >Saya penjaga</strong
+                                ><span
+                                    class="block text-sm text-muted-foreground"
                                     >Saya diberi kuasa untuk membantu
                                     pesakit</span
                                 ></span
-                            >
+                            ><Check
+                                v-if="form.submission_type === 'guardian'"
+                                class="size-5 shrink-0"
+                                aria-hidden="true"
+                            />
                         </button>
                     </div>
                     <p
                         v-if="errorFor('submission_type')"
-                        class="text-sm text-red-700"
+                        class="text-sm text-destructive"
                         role="alert"
                     >
                         {{ errorFor('submission_type') }}
                     </p>
-                    <button
-                        type="button"
-                        class="flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground"
-                        @click="next"
-                    >
-                        Seterusnya <ArrowRight class="size-5" />
-                    </button>
+                    <div class="kp-step-actions">
+                        <button type="button" class="kp-cta" @click="next">
+                            Seterusnya <ArrowRight class="size-5" />
+                        </button>
+                    </div>
                 </section>
 
                 <section v-if="step === 2" class="kp-step-card">
                     <div>
-                        <h1 class="text-2xl font-semibold">Maklumat pesakit</h1>
+                        <h1 class="text-2xl font-bold tracking-tight">
+                            Maklumat pesakit
+                        </h1>
                         <p class="mt-1 text-sm text-muted-foreground">
                             Semua medan bertanda * diperlukan.
                         </p>
                     </div>
-                    <div class="grid gap-4">
-                        <label class="grid gap-1.5" for="full-name"
-                            ><span class="text-sm font-medium"
-                                >Nama penuh *</span
+                    <div class="grid gap-3">
+                        <h2 class="flex items-center gap-2 text-sm font-medium">
+                            <span
+                                class="grid size-6 place-items-center rounded-full bg-card-quiet text-xs"
+                                aria-hidden="true"
+                                >1</span
+                            >Tentang pesakit
+                        </h2>
+                        <label
+                            class="kp-option items-center gap-3"
+                            :class="
+                                scanState === 'reading'
+                                    ? 'pointer-events-none opacity-70'
+                                    : ''
+                            "
+                            data-testid="scan-ic"
+                            ><input
+                                type="file"
+                                accept="image/*"
+                                capture="environment"
+                                class="sr-only"
+                                :disabled="scanState === 'reading'"
+                                @change="scanIc"
+                            /><span
+                                class="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+                                aria-hidden="true"
+                                ><LoaderCircle
+                                    v-if="scanState === 'reading'"
+                                    class="size-5 animate-spin" /><Camera
+                                    v-else
+                                    class="size-5" /></span
+                            ><span class="grid min-w-0 gap-0.5"
+                                ><span class="font-medium"
+                                    >Imbas IC (MyKad)</span
+                                ><span class="text-sm text-muted-foreground"
+                                    >Ambil gambar bahagian depan IC. Nama dan
+                                    nombor IC diisi untuk anda.</span
+                                ></span
+                            ></label
+                        >
+                        <p
+                            class="text-sm"
+                            role="status"
+                            aria-live="polite"
+                            :class="
+                                scanState === 'failed' ||
+                                scanState === 'badPhoto'
+                                    ? 'text-destructive'
+                                    : scanState === 'filled'
+                                      ? 'text-success'
+                                      : scanState === 'partial'
+                                        ? 'text-warning'
+                                        : 'text-muted-foreground'
+                            "
+                        >
+                            <template v-if="scanState === 'reading'"
+                                >Membaca IC… {{ scanProgress }}%</template
+                            ><template v-else-if="scanState === 'filled'"
+                                >Maklumat daripada IC telah diisi. Sila semak
+                                setiap ruangan.</template
+                            ><template v-else-if="scanState === 'failed'"
+                                >IC tidak dapat dibaca. Cuba lagi di tempat
+                                terang tanpa silau, atau isi sendiri.</template
+                            ><template v-else-if="scanState === 'partial'"
+                                >Nama telah diisi, tetapi nombor IC tidak dapat
+                                dibaca. Sila taip nombor IC.</template
+                            ><template v-else-if="scanState === 'badPhoto'"
+                                >Gambar ini tidak dapat dibuka. Sila ambil
+                                gambar baharu dengan kamera.</template
+                            ><template v-else
+                                >Gambar dibaca dalam telefon ini sahaja. Ia
+                                tidak dihantar atau disimpan.</template
+                            >
+                        </p>
+                        <div
+                            class="flex items-center gap-3 text-xs text-muted-foreground"
+                            aria-hidden="true"
+                        >
+                            <span class="h-px flex-1 bg-border" />atau isi
+                            sendiri<span class="h-px flex-1 bg-border" />
+                        </div>
+                        <!-- Owner, 7 Dec 2026: name, IC and phone first, as on Register; the IC fills the birth date and gender. -->
+                        <label
+                            class="kp-fl-wrap relative grid gap-1.5"
+                            for="full-name"
                             ><input
                                 id="full-name"
                                 v-model="form.full_name"
                                 autocomplete="name"
-                                class="min-h-12 rounded-xl border px-3"
+                                placeholder=" "
+                                class="kp-fl"
                                 :aria-invalid="!!errorFor('full_name')"
-                            /><span
+                            /><span class="kp-fl-label">Nama penuh *</span
+                            ><span
                                 v-if="errorFor('full_name')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{ errorFor('full_name') }}</span
                             ></label
                         >
+                        <fieldset class="grid gap-2">
+                            <div
+                                class="flex items-center justify-between gap-3"
+                            >
+                                <legend class="text-sm font-medium">
+                                    Pengenalan *
+                                </legend>
+                                <div
+                                    class="kp-seg"
+                                    role="radiogroup"
+                                    aria-label="Jenis pengenalan"
+                                >
+                                    <SlidingPill />
+                                    <label class="kp-seg-item"
+                                        ><input
+                                            v-model="form.identifier_type"
+                                            type="radio"
+                                            value="nric"
+                                            class="sr-only"
+                                        />No. IC</label
+                                    ><label class="kp-seg-item"
+                                        ><input
+                                            v-model="form.identifier_type"
+                                            type="radio"
+                                            value="passport"
+                                            class="sr-only"
+                                        />Pasport</label
+                                    >
+                                </div>
+                            </div>
+                            <label class="kp-fl-wrap relative grid gap-1.5"
+                                ><input
+                                    v-model="form.identifier_value"
+                                    autocomplete="off"
+                                    :inputmode="
+                                        form.identifier_type === 'nric'
+                                            ? 'numeric'
+                                            : 'text'
+                                    "
+                                    placeholder=" "
+                                    class="kp-fl"
+                                    aria-label="Nombor pengenalan"
+                                    :aria-invalid="
+                                        !!errorFor('identifier_value')
+                                    "
+                                /><span class="kp-fl-label">{{
+                                    form.identifier_type === 'nric'
+                                        ? 'Nombor IC, contoh 900101-14-5678'
+                                        : 'Nombor pasport'
+                                }}</span></label
+                            >
+                            <label
+                                v-if="form.identifier_type === 'passport'"
+                                class="relative grid gap-1.5"
+                                ><input
+                                    v-model="
+                                        form.identifier_issuing_country_code
+                                    "
+                                    maxlength="2"
+                                    aria-label="Negara pengeluar pasport"
+                                    class="kp-fl uppercase"
+                                    placeholder="MY"
+                                /><span class="kp-fl-label"
+                                    >Negara pengeluar pasport</span
+                                ></label
+                            ><span
+                                v-if="errorFor('identifier_value')"
+                                class="text-sm text-destructive"
+                                role="alert"
+                                >{{ errorFor('identifier_value') }}</span
+                            >
+                        </fieldset>
+                        <label
+                            class="kp-fl-wrap relative grid gap-1.5"
+                            for="phone"
+                            ><input
+                                id="phone"
+                                v-model="form.mobile_phone"
+                                type="tel"
+                                inputmode="tel"
+                                autocomplete="tel"
+                                placeholder=" "
+                                class="kp-fl"
+                                :aria-invalid="!!errorFor('mobile_phone')"
+                            /><span class="kp-fl-label">{{
+                                knownMinor(form.date_of_birth)
+                                    ? 'Nombor telefon anak (pilihan)'
+                                    : 'Nombor telefon pesakit *'
+                            }}</span
+                            ><span
+                                v-if="errorFor('mobile_phone')"
+                                class="text-sm text-destructive"
+                                role="alert"
+                                >{{ errorFor('mobile_phone') }}</span
+                            ></label
+                        >
                         <div class="grid grid-cols-2 items-start gap-3">
                             <label
-                                class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5"
+                                class="relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5"
                                 for="dob"
-                                ><span class="text-sm font-medium"
-                                    >Tarikh lahir *</span
                                 ><DateField
                                     id="dob"
                                     v-model="form.date_of_birth"
                                     :aria-invalid="!!errorFor('date_of_birth')"
                                     locale="ms"
                                     look="patient"
-                                /><span
+                                /><span class="kp-fl-label">Tarikh lahir *</span
+                                ><span
                                     v-if="errorFor('date_of_birth')"
-                                    class="text-sm text-red-700"
+                                    class="text-sm text-destructive"
                                     role="alert"
                                     >{{ errorFor('date_of_birth') }}</span
                                 ></label
                             ><label
-                                class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5"
+                                class="relative grid min-w-0 grid-cols-[minmax(0,1fr)] gap-1.5"
                                 for="sex"
-                                ><span class="text-sm font-medium"
-                                    >Jantina *</span
                                 ><select
                                     id="sex"
                                     v-model="form.sex"
-                                    class="min-h-12 rounded-xl border px-3"
+                                    class="kp-fl"
+                                    :aria-invalid="!!errorFor('sex')"
                                 >
+                                    <option value="" disabled>Pilih</option>
                                     <option value="female">Perempuan</option>
                                     <option value="male">Lelaki</option>
                                     <option value="indeterminate">
                                         Tidak ditentukan
                                     </option>
-                                    <option value="unknown">Tidak pasti</option>
-                                </select></label
+                                    <option value="unknown">
+                                        Tidak pasti
+                                    </option></select
+                                ><span class="kp-fl-label">Jantina *</span
+                                ><span
+                                    v-if="errorFor('sex')"
+                                    class="text-sm text-destructive"
+                                    role="alert"
+                                    >{{ errorFor('sex') }}</span
+                                ></label
                             >
                         </div>
-                        <RegistrationContactFields
-                            v-if="collectContactDetails"
-                            :model="form"
-                            :require-email="requirements?.requireEmail"
-                            :require-address="requirements?.requireAddress"
-                            :errors="contactErrors"
-                            public-form
-                            id-prefix="public-contact"
-                        />
-                        <label class="grid gap-1.5" for="nationality"
-                            ><span class="text-sm font-medium"
-                                >Kod negara kewarganegaraan{{
-                                    requirements?.requireNationality
-                                        ? ' *'
-                                        : ' (pilihan)'
-                                }}</span
+                        <p
+                            v-if="filledFromIc"
+                            class="flex items-center gap-2 text-xs text-success"
+                            role="status"
+                        >
+                            <CheckCircle2
+                                class="size-4"
+                                aria-hidden="true"
+                            />Diisi daripada nombor IC. Sila semak.
+                        </p>
+                        <label class="relative grid gap-1.5" for="nationality"
                             ><input
                                 id="nationality"
                                 v-model="form.nationality_code"
@@ -667,174 +1125,207 @@ onBeforeUnmount(() => {
                                 :aria-invalid="!!errorFor('nationality_code')"
                                 maxlength="2"
                                 placeholder="MY"
-                                class="min-h-12 rounded-xl border px-3 uppercase"
-                            /><span
+                                class="kp-fl uppercase"
+                            /><span class="kp-fl-label"
+                                >Kewarganegaraan{{
+                                    requirements?.requireNationality
+                                        ? ' *'
+                                        : ' (pilihan)'
+                                }}</span
+                            ><span
                                 v-if="errorFor('nationality_code')"
                                 role="alert"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 >{{ errorFor('nationality_code') }}</span
                             ></label
                         >
-                        <label class="grid gap-1.5" for="phone"
-                            ><span class="text-sm font-medium">{{
-                                knownMinor(form.date_of_birth)
-                                    ? 'Nombor telefon anak (pilihan)'
-                                    : 'Nombor telefon pesakit *'
-                            }}</span
-                            ><input
-                                id="phone"
-                                v-model="form.mobile_phone"
-                                type="tel"
-                                inputmode="tel"
-                                autocomplete="tel"
-                                class="min-h-12 rounded-xl border px-3"
-                                :aria-invalid="!!errorFor('mobile_phone')"
-                            /><span
-                                v-if="errorFor('mobile_phone')"
-                                class="text-sm text-red-700"
-                                role="alert"
-                                >{{ errorFor('mobile_phone') }}</span
-                            ></label
-                        >
-                        <fieldset class="grid gap-2">
-                            <legend class="text-sm font-medium">
-                                Pengenalan *
-                            </legend>
-                            <div class="grid grid-cols-[8rem_1fr] gap-2">
-                                <select
-                                    v-model="form.identifier_type"
-                                    aria-label="Jenis pengenalan"
-                                    class="min-h-12 rounded-xl border px-3"
-                                >
-                                    <option value="nric">No. IC</option>
-                                    <option value="passport">
-                                        Passport
-                                    </option></select
-                                ><input
-                                    v-model="form.identifier_value"
-                                    autocomplete="off"
-                                    class="min-h-12 min-w-0 rounded-xl border px-3"
-                                    aria-label="Nombor pengenalan"
-                                    :aria-invalid="
-                                        !!errorFor('identifier_value')
-                                    "
-                                />
-                            </div>
-                            <input
-                                v-if="form.identifier_type === 'passport'"
-                                v-model="form.identifier_issuing_country_code"
-                                maxlength="2"
-                                aria-label="Kod negara pengeluar passport"
-                                class="min-h-12 rounded-xl border px-3 uppercase"
-                                placeholder="Kod negara, contoh MY"
-                            /><span
-                                v-if="errorFor('identifier_value')"
-                                class="text-sm text-red-700"
-                                role="alert"
-                                >{{ errorFor('identifier_value') }}</span
+                        <template v-if="collectContactDetails">
+                            <RegistrationContactFields
+                                v-if="contactOpen"
+                                :model="form"
+                                :require-email="requirements?.requireEmail"
+                                :require-address="requirements?.requireAddress"
+                                :errors="contactErrors"
+                                public-form
+                                id-prefix="public-contact"
+                            />
+                            <button
+                                v-else
+                                type="button"
+                                class="flex min-h-12 items-center gap-2 rounded-[10px] border border-dashed border-border px-4 text-sm font-medium"
+                                @click="showContact = true"
                             >
-                        </fieldset>
+                                <Plus class="size-4" aria-hidden="true" />Tambah
+                                e-mel dan alamat (pilihan)
+                            </button>
+                        </template>
+                    </div>
+                    <div class="grid gap-3">
+                        <h2 class="flex items-center gap-2 text-sm font-medium">
+                            <span
+                                class="grid size-6 place-items-center rounded-full bg-card-quiet text-xs"
+                                aria-hidden="true"
+                                >2</span
+                            >Lawatan hari ini
+                        </h2>
                         <fieldset class="grid gap-2" data-testid="visit-kind">
-                            <legend class="text-sm font-medium">
+                            <legend class="sr-only">
                                 Apa yang anda perlukan hari ini? *
                             </legend>
-                            <label
-                                class="flex min-h-12 items-center gap-3 rounded-xl border px-3"
-                                ><input
-                                    v-model="form.visit_kind"
-                                    type="radio"
-                                    value="consultation"
-                                />Jumpa doktor</label
+                            <div class="grid grid-cols-2 gap-3">
+                                <label
+                                    class="kp-option flex-col items-start gap-2"
+                                    ><input
+                                        v-model="form.visit_kind"
+                                        type="radio"
+                                        value="consultation"
+                                        class="sr-only"
+                                    /><Stethoscope
+                                        class="size-5 shrink-0"
+                                        aria-hidden="true"
+                                    /><span class="min-w-0"
+                                        ><span class="block font-semibold"
+                                            >Jumpa doktor</span
+                                        ><span
+                                            class="block text-xs text-muted-foreground"
+                                            >Pemeriksaan dan rawatan</span
+                                        ></span
+                                    ></label
+                                >
+                                <label
+                                    class="kp-option flex-col items-start gap-2"
+                                    ><input
+                                        v-model="form.visit_kind"
+                                        type="radio"
+                                        value="otc"
+                                        class="sr-only"
+                                    /><Pill
+                                        class="size-5 shrink-0"
+                                        aria-hidden="true"
+                                    /><span class="min-w-0"
+                                        ><span class="block font-semibold"
+                                            >Beli ubat sahaja</span
+                                        ><span
+                                            class="block text-xs text-muted-foreground"
+                                            >Terus ke farmasi</span
+                                        ></span
+                                    ></label
+                                >
+                            </div>
+                        </fieldset>
+                        <fieldset
+                            v-if="form.visit_kind !== 'otc'"
+                            id="visit-purpose"
+                            class="grid gap-2"
+                            :aria-invalid="!!errorFor('visit_purpose')"
+                        >
+                            <legend
+                                class="mb-1.5 text-sm text-muted-foreground"
                             >
-                            <label
-                                class="flex min-h-12 items-center gap-3 rounded-xl border px-3"
-                                ><input
-                                    v-model="form.visit_kind"
-                                    type="radio"
-                                    value="otc"
-                                />Beli ubat sahaja</label
+                                Tujuan lawatan *
+                            </legend>
+                            <div class="flex flex-wrap gap-2">
+                                <label
+                                    v-for="purpose in purposeOptions"
+                                    :key="purpose.value"
+                                    class="kp-chip"
+                                    ><input
+                                        v-model="form.visit_purpose"
+                                        type="radio"
+                                        name="visit-purpose"
+                                        :value="purpose.value"
+                                        class="sr-only"
+                                    />{{ purpose.label }}</label
+                                >
+                            </div>
+                            <span
+                                v-if="errorFor('visit_purpose')"
+                                class="text-sm text-destructive"
+                                role="alert"
+                                >{{ errorFor('visit_purpose') }}</span
                             >
                         </fieldset>
                         <label
-                            v-if="form.visit_kind !== 'otc'"
-                            class="grid gap-1.5"
-                            for="visit-purpose"
-                            ><span class="text-sm font-medium"
-                                >Tujuan lawatan *</span
-                            ><select
-                                id="visit-purpose"
-                                v-model="form.visit_purpose"
-                                class="min-h-12 rounded-xl border px-3"
-                                :aria-invalid="!!errorFor('visit_purpose')"
-                            >
-                                <option value="" disabled>Pilih tujuan</option>
-                                <option value="doctor_illness">
-                                    Jumpa doktor / sakit
-                                </option>
-                                <option value="pregnancy_check">
-                                    Pemeriksaan kehamilan
-                                </option>
-                                <option value="scan">Scan</option>
-                                <option value="vaccination">Vaksin</option>
-                                <option value="medical_checkup">
-                                    Medical check-up
-                                </option>
-                                <option value="procedure">Prosedur</option>
-                                <option value="other">Lain-lain</option></select
-                            ><span
-                                v-if="errorFor('visit_purpose')"
-                                class="text-sm text-red-700"
-                                role="alert"
-                                >{{ errorFor('visit_purpose') }}</span
-                            ></label
+                            class="relative grid gap-1.5"
+                            for="chief-complaint"
                         >
-                        <label class="grid gap-1.5" for="chief-complaint"
-                            ><span class="text-sm font-medium">{{
-                                form.visit_kind === 'otc'
-                                    ? 'Ubat apa yang anda perlukan? (pilihan)'
-                                    : 'Apa masalah atau tujuan utama anda datang hari ini? *'
-                            }}</span
-                            ><textarea
+                            <textarea
                                 id="chief-complaint"
                                 v-model="form.chief_complaint"
                                 rows="3"
                                 maxlength="500"
-                                class="rounded-xl border px-3 py-3"
+                                class="kp-fl h-auto min-h-28 pt-7"
                                 placeholder="Contoh: Demam dan batuk sejak semalam."
                                 :aria-invalid="!!errorFor('chief_complaint')"
                             ></textarea
+                            ><span class="kp-fl-label">{{
+                                form.visit_kind === 'otc'
+                                    ? 'Ubat yang diperlukan (pilihan)'
+                                    : 'Masalah atau tujuan utama hari ini *'
+                            }}</span
                             ><span
                                 v-if="errorFor('chief_complaint')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{ errorFor('chief_complaint') }}</span
                             ></label
                         >
-                        <label
+                        <div
                             v-if="form.visit_kind !== 'otc'"
-                            class="grid gap-1.5"
-                            for="complaint-duration"
-                            ><span class="text-sm font-medium"
-                                >Sejak bila? (pilihan)</span
-                            ><input
-                                id="complaint-duration"
-                                v-model="form.complaint_duration"
-                                maxlength="120"
-                                class="min-h-12 rounded-xl border px-3"
-                                placeholder="Contoh: Sejak semalam"
-                                :aria-invalid="!!errorFor('complaint_duration')"
-                            /><span
+                            class="grid gap-2"
+                        >
+                            <label
+                                class="relative grid gap-1.5"
+                                for="complaint-duration"
+                                ><input
+                                    id="complaint-duration"
+                                    v-model="form.complaint_duration"
+                                    maxlength="120"
+                                    class="kp-fl"
+                                    placeholder="Contoh: Sejak semalam"
+                                    :aria-invalid="
+                                        !!errorFor('complaint_duration')
+                                    "
+                                /><span class="kp-fl-label"
+                                    >Sejak bila? (pilihan)</span
+                                ></label
+                            >
+                            <div
+                                class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
+                                role="group"
+                                aria-label="Pilihan cepat sejak bila"
+                            >
+                                <SlidingPill />
+                                <button
+                                    v-for="since in durationChips"
+                                    :key="since"
+                                    type="button"
+                                    class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                                    :aria-pressed="
+                                        form.complaint_duration === since
+                                    "
+                                    :class="
+                                        form.complaint_duration === since
+                                            ? 'font-semibold text-foreground'
+                                            : ''
+                                    "
+                                    @click="form.complaint_duration = since"
+                                >
+                                    {{ since }}
+                                </button>
+                            </div>
+                            <span
                                 v-if="errorFor('complaint_duration')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{ errorFor('complaint_duration') }}</span
-                            ></label
-                        >
+                            >
+                        </div>
                     </div>
-                    <div class="flex gap-3">
+                    <div class="kp-step-actions">
                         <button
                             type="button"
-                            class="min-h-12 rounded-xl border px-4"
+                            class="kp-back"
                             @click="back"
                             aria-label="Kembali"
                         >
@@ -842,11 +1333,7 @@ onBeforeUnmount(() => {
                                 class="size-5"
                                 aria-hidden="true"
                             /></button
-                        ><button
-                            type="button"
-                            class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
-                            @click="next"
-                        >
+                        ><button type="button" class="kp-cta" @click="next">
                             Seterusnya <ArrowRight class="size-5" />
                         </button>
                     </div>
@@ -854,7 +1341,9 @@ onBeforeUnmount(() => {
 
                 <section v-if="step === 3" class="kp-step-card">
                     <div>
-                        <h1 class="text-2xl font-semibold">Maklumat penjaga</h1>
+                        <h1 class="text-2xl font-bold tracking-tight">
+                            Maklumat penjaga
+                        </h1>
                         <p class="mt-1 text-sm text-muted-foreground">
                             {{
                                 form.submission_type === 'guardian'
@@ -867,26 +1356,26 @@ onBeforeUnmount(() => {
                         v-if="form.submission_type === 'guardian'"
                         class="grid gap-4"
                     >
-                        <label class="grid gap-1.5"
-                            ><span class="text-sm font-medium"
-                                >Nama penjaga *</span
+                        <label class="kp-fl-wrap relative grid gap-1.5"
+                            ><span class="kp-fl-label">Nama penjaga *</span
                             ><input
                                 v-model="form.guardian_name"
                                 autocomplete="name"
-                                class="min-h-12 rounded-xl border px-3"
+                                placeholder=" "
+                                class="kp-fl"
                                 :aria-invalid="!!errorFor('guardian_name')"
                             /><span
                                 v-if="errorFor('guardian_name')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{ errorFor('guardian_name') }}</span
                             ></label
                         >
-                        <label class="grid gap-1.5"
-                            ><span class="text-sm font-medium">Hubungan *</span
+                        <label class="kp-fl-wrap relative grid gap-1.5"
+                            ><span class="kp-fl-label">Hubungan *</span
                             ><select
                                 v-model="form.guardian_relationship"
-                                class="min-h-12 rounded-xl border px-3"
+                                class="kp-fl"
                                 :aria-invalid="
                                     !!errorFor('guardian_relationship')
                                 "
@@ -909,58 +1398,60 @@ onBeforeUnmount(() => {
                                 <option value="other">Lain-lain</option></select
                             ><span
                                 v-if="errorFor('guardian_relationship')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{ errorFor('guardian_relationship') }}</span
                             ></label
                         >
-                        <label class="grid gap-1.5"
-                            ><span class="text-sm font-medium"
+                        <label class="kp-fl-wrap relative grid gap-1.5"
+                            ><span class="kp-fl-label"
                                 >Nombor telefon penjaga *</span
                             ><input
                                 v-model="form.guardian_contact_number"
                                 type="tel"
                                 inputmode="tel"
                                 autocomplete="tel"
-                                class="min-h-12 rounded-xl border px-3"
+                                placeholder=" "
+                                class="kp-fl"
                                 :aria-invalid="
                                     !!errorFor('guardian_contact_number')
                                 "
                             /><span
                                 v-if="errorFor('guardian_contact_number')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{ errorFor('guardian_contact_number') }}</span
                             ></label
                         >
-                        <label
-                            class="flex items-start gap-3 rounded-2xl border p-4 text-sm"
+                        <label class="kp-option items-start text-sm"
                             ><input
                                 v-model="form.guardian_attestation"
                                 type="checkbox"
-                                class="mt-1 size-5"
+                                class="mt-0.5 size-5 shrink-0 accent-[#c92a62]"
                             /><span
                                 >Saya mengesahkan bahawa saya diberi kuasa untuk
                                 menghantar maklumat pesakit ini.</span
                             ></label
                         ><span
                             v-if="errorFor('guardian_attestation')"
-                            class="text-sm text-red-700"
+                            class="text-sm text-destructive"
                             role="alert"
                             >{{ errorFor('guardian_attestation') }}</span
                         >
                     </div>
                     <div
                         v-else
-                        class="flex items-center gap-3 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800"
+                        class="flex items-center gap-3 rounded-xl border border-success/30 bg-success-wash p-4 text-sm text-success"
                     >
-                        <CheckCircle2 class="size-5" />Teruskan ke maklumat
-                        perlindungan.
+                        <CheckCircle2
+                            class="size-5"
+                            aria-hidden="true"
+                        />Teruskan ke maklumat perlindungan.
                     </div>
-                    <div class="flex gap-3">
+                    <div class="kp-step-actions">
                         <button
                             type="button"
-                            class="min-h-12 rounded-xl border px-4"
+                            class="kp-back"
                             @click="back"
                             aria-label="Kembali"
                         >
@@ -968,11 +1459,7 @@ onBeforeUnmount(() => {
                                 class="size-5"
                                 aria-hidden="true"
                             /></button
-                        ><button
-                            type="button"
-                            class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground"
-                            @click="next"
-                        >
+                        ><button type="button" class="kp-cta" @click="next">
                             Seterusnya <ArrowRight class="size-5" />
                         </button>
                     </div>
@@ -980,7 +1467,7 @@ onBeforeUnmount(() => {
 
                 <section v-if="step === 4" class="kp-step-card">
                     <div>
-                        <h1 class="text-2xl font-semibold">
+                        <h1 class="text-2xl font-bold tracking-tight">
                             Maklumat perlindungan
                         </h1>
                         <p class="mt-1 text-sm text-muted-foreground">
@@ -988,32 +1475,54 @@ onBeforeUnmount(() => {
                             oleh staf sebelum pendaftaran.
                         </p>
                     </div>
-                    <label class="grid gap-1.5" for="coverage-type"
-                        ><span class="text-sm font-medium">Jenis bayaran *</span
-                        ><select
-                            id="coverage-type"
-                            v-model="form.coverage_type"
-                            class="min-h-12 rounded-xl border px-3"
-                            :aria-invalid="!!errorFor('coverage_type')"
-                        >
-                            <option value="" disabled>Pilih satu</option>
-                            <option value="self_pay">Bayar sendiri</option>
-                            <option value="panel">Panel</option>
-                        </select>
+                    <fieldset id="coverage-type" class="grid gap-2">
+                        <legend class="mb-1.5 text-sm font-medium">
+                            Jenis bayaran *
+                        </legend>
+                        <div class="grid grid-cols-2 gap-3">
+                            <label class="kp-option"
+                                ><input
+                                    v-model="form.coverage_type"
+                                    type="radio"
+                                    value="self_pay"
+                                    class="sr-only"
+                                /><Wallet
+                                    class="size-5 shrink-0"
+                                    aria-hidden="true"
+                                /><span class="font-semibold"
+                                    >Bayar sendiri</span
+                                ></label
+                            >
+                            <label class="kp-option"
+                                ><input
+                                    v-model="form.coverage_type"
+                                    type="radio"
+                                    value="panel"
+                                    class="sr-only"
+                                /><IdCard
+                                    class="size-5 shrink-0"
+                                    aria-hidden="true"
+                                /><span class="font-semibold"
+                                    >Panel</span
+                                ></label
+                            >
+                        </div>
                         <span
                             v-if="errorFor('coverage_type')"
-                            class="text-sm text-red-700"
+                            class="text-sm text-destructive"
                             role="alert"
                             >{{ errorFor('coverage_type') }}</span
-                        ></label
-                    >
+                        >
+                    </fieldset>
                     <template v-if="form.coverage_type === 'panel'">
-                        <label class="grid gap-1.5" for="panel-id"
-                            ><span class="text-sm font-medium">Panel *</span
+                        <label
+                            class="kp-fl-wrap relative grid gap-1.5"
+                            for="panel-id"
+                            ><span class="kp-fl-label">Panel *</span
                             ><select
                                 id="panel-id"
                                 v-model="form.panel_id"
-                                class="min-h-12 rounded-xl border px-3"
+                                class="kp-fl"
                                 :aria-invalid="!!errorFor('panel_id')"
                             >
                                 <option value="" disabled>Pilih panel</option>
@@ -1027,35 +1536,36 @@ onBeforeUnmount(() => {
                             </select>
                             <span
                                 v-if="panelOptions.length === 0"
-                                class="text-sm text-amber-700"
+                                class="text-sm text-warning"
                                 >Tiada panel tersedia. Sila maklumkan kepada
                                 staf di kaunter.</span
                             >
                             <span
                                 v-if="errorFor('panel_id')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{ errorFor('panel_id') }}</span
                             ></label
                         >
                         <label
-                            class="grid gap-1.5"
+                            class="kp-fl-wrap relative grid gap-1.5"
                             for="coverage-member-reference"
-                            ><span class="text-sm font-medium"
+                            ><span class="kp-fl-label"
                                 >Nombor ahli panel (jika ada)</span
                             ><input
                                 id="coverage-member-reference"
                                 v-model="form.coverage_member_reference"
                                 maxlength="100"
                                 autocomplete="off"
-                                class="min-h-12 rounded-xl border px-3"
+                                placeholder=" "
+                                class="kp-fl"
                                 :aria-invalid="
                                     !!errorFor('coverage_member_reference')
                                 "
                             />
                             <span
                                 v-if="errorFor('coverage_member_reference')"
-                                class="text-sm text-red-700"
+                                class="text-sm text-destructive"
                                 role="alert"
                                 >{{
                                     errorFor('coverage_member_reference')
@@ -1063,10 +1573,10 @@ onBeforeUnmount(() => {
                             ></label
                         >
                     </template>
-                    <div class="flex gap-3">
+                    <div class="kp-step-actions">
                         <button
                             type="button"
-                            class="min-h-12 rounded-xl border px-4"
+                            class="kp-back"
                             @click="back"
                             aria-label="Kembali"
                         >
@@ -1076,7 +1586,7 @@ onBeforeUnmount(() => {
                             /></button
                         ><button
                             type="button"
-                            class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
+                            class="kp-cta"
                             :disabled="
                                 !form.coverage_type ||
                                 (form.coverage_type === 'panel' &&
@@ -1095,17 +1605,17 @@ onBeforeUnmount(() => {
                     @submit.prevent="submit"
                 >
                     <div>
-                        <h1 class="text-2xl font-semibold">
+                        <h1 class="text-2xl font-bold tracking-tight">
                             Persetujuan & hantar
                         </h1>
                         <p class="mt-1 text-sm text-muted-foreground">
                             Staf akan menyemak maklumat sekali sebelum
-                            pendaftaran dan queue dicipta.
+                            pendaftaran dan nombor giliran diberi.
                         </p>
                     </div>
                     <section
                         aria-labelledby="review-heading"
-                        class="rounded-2xl border p-4"
+                        class="rounded-xl border px-4 pt-4 pb-1"
                     >
                         <h2 id="review-heading" class="font-semibold">
                             Semak maklumat anda
@@ -1113,11 +1623,11 @@ onBeforeUnmount(() => {
                         <p class="mt-1 text-sm text-muted-foreground">
                             Pastikan semua maklumat betul sebelum dihantar.
                         </p>
-                        <dl class="mt-3 divide-y text-sm">
+                        <dl class="mt-3 divide-y divide-border text-sm">
                             <div
                                 v-for="row in summaryRows"
                                 :key="row.label"
-                                class="flex items-start justify-between gap-3 py-2"
+                                class="flex items-start justify-between gap-3 py-2.5"
                             >
                                 <div class="min-w-0">
                                     <dt class="text-muted-foreground">
@@ -1129,7 +1639,7 @@ onBeforeUnmount(() => {
                                 </div>
                                 <button
                                     type="button"
-                                    class="flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 text-primary focus-visible:ring-4 focus-visible:ring-ring/40"
+                                    class="flex min-h-10 shrink-0 items-center gap-1 rounded-lg px-2 font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                                     :aria-label="`Ubah ${row.label}`"
                                     @click="goTo(row.step)"
                                 >
@@ -1142,9 +1652,11 @@ onBeforeUnmount(() => {
                         </dl>
                     </section>
                     <div
-                        class="rounded-[14px] border bg-card-quiet p-4 text-sm leading-6"
+                        class="rounded-xl bg-card-quiet p-4 text-sm leading-6 text-muted-foreground"
                     >
-                        <p class="font-semibold">Notis privasi — draf UAT</p>
+                        <p class="font-semibold text-foreground">
+                            Notis privasi — draf UAT
+                        </p>
                         <p>
                             Versi {{ privacyVersion }}. Teks ini masih
                             memerlukan kelulusan privasi/undang-undang.
@@ -1158,12 +1670,11 @@ onBeforeUnmount(() => {
                             >
                         </p>
                     </div>
-                    <label
-                        class="flex items-start gap-3 rounded-2xl border p-4 text-sm"
+                    <label class="kp-option items-start text-sm"
                         ><input
                             v-model="form.consent_confirmed"
                             type="checkbox"
-                            class="mt-1 size-5"
+                            class="mt-0.5 size-5 shrink-0 accent-[#c92a62]"
                         /><span
                             >Saya bersetuju maklumat ini digunakan untuk
                             pendaftaran lawatan di {{ branchName }}.</span
@@ -1171,14 +1682,14 @@ onBeforeUnmount(() => {
                     >
                     <span
                         v-if="errorFor('consent_confirmed')"
-                        class="text-sm text-red-700"
+                        class="text-sm text-destructive"
                         role="alert"
                         >{{ errorFor('consent_confirmed') }}</span
                     >
-                    <div class="flex gap-3">
+                    <div class="kp-step-actions">
                         <button
                             type="button"
-                            class="min-h-12 rounded-xl border px-4"
+                            class="kp-back"
                             @click="back"
                             aria-label="Kembali"
                         >
@@ -1188,7 +1699,7 @@ onBeforeUnmount(() => {
                             /></button
                         ><button
                             type="submit"
-                            class="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-full bg-primary px-5 font-semibold text-primary-foreground disabled:opacity-60"
+                            class="kp-cta"
                             :disabled="submitting"
                         >
                             <LoaderCircle

@@ -15,7 +15,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
     SheetContent,
@@ -31,8 +30,18 @@ import type {
     FridgeTabData,
     ReadingView,
 } from './fridgeTypes';
+import {
+    panelBand,
+    panelBandWarn,
+    panelContent,
+    panelFoot,
+    panelForm,
+    panelGroup,
+    panelLabel,
+} from './panel';
+import PanelPills from './PanelPills.vue';
 
-defineProps<{ fridge: FridgeTabData; setUpHint: boolean }>();
+const props = defineProps<{ fridge: FridgeTabData; setUpHint: boolean }>();
 const page = usePage();
 const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
@@ -136,6 +145,32 @@ const review = reactive({
     key: '',
     processing: false,
 });
+// The panel bands name the reading being acted on: its fridge, number and time.
+const readingFridge = (r: ReadingView) =>
+    props.fridge.fridges.find((f) =>
+        [...f.alerts, ...f.recent].some((x) => x.id === r.id),
+    ) ?? null;
+const readingTitle = (r: ReadingView) => {
+    const f = readingFridge(r);
+
+    return `${f ? `${f.name} · ` : ''}${r.temp} °C`;
+};
+const readingLine = (r: ReadingView) => {
+    const f = readingFridge(r);
+
+    return [
+        f ? when(r.takenAt, f.timezone) : null,
+        `allowed ${r.rangeMin} to ${r.rangeMax} °C`,
+        r.outOfRange ? 'out of range' : null,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+};
+const actionLabel = computed(
+    () =>
+        props.fridge.actions.find((a) => a.value === review.action)?.label ??
+        '',
+);
 const openReview = (r: ReadingView) =>
     Object.assign(review, {
         open: true,
@@ -543,11 +578,8 @@ const sendMistake = () => {
             :open="reading.open"
             @update:open="(v: boolean) => (reading.open = v)"
         >
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="reading-sheet"
-            >
-                <SheetHeader>
+            <SheetContent :class="panelContent" data-test="reading-sheet">
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle
                         >Add a reading{{
                             reading.fridge ? ` for ${reading.fridge.name}` : ''
@@ -556,14 +588,11 @@ const sendMistake = () => {
                     <SheetDescription>
                         The time is saved automatically. Type the numbers from
                         the fridge display.
-                        <template v-if="reading.fridge"
-                            >Allowed {{ reading.fridge.min }} to
-                            {{ reading.fridge.max }} °C.</template
-                        >
                     </SheetDescription>
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="reading-form"
+                    :class="panelForm"
                     @submit.prevent="sendReading"
                 >
                     <ErrorState
@@ -571,18 +600,20 @@ const sendMistake = () => {
                         :message="errors.compliance"
                     />
                     <InputError :message="errors.fridge_id" />
-                    <div class="grid gap-1.5">
-                        <Label for="reading-temp">Temperature now (°C) *</Label>
-                        <Input
-                            id="reading-temp"
-                            v-model="reading.temp"
-                            inputmode="decimal"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors.temp"
-                        />
+                    <!-- The reading as it will be saved; amber when it is outside the allowed range. -->
+                    <div
+                        v-if="reading.fridge"
+                        :class="outside ? panelBandWarn : panelBand"
+                        aria-live="polite"
+                        data-test="reading-preview"
+                    >
+                        <p class="text-base font-semibold tabular-nums">
+                            {{ reading.fridge.name }} ·
+                            {{ reading.temp.trim() || '—' }} °C
+                        </p>
                         <p
                             v-if="outside"
-                            class="flex items-start gap-1.5 text-xs text-warning-strong"
+                            class="flex items-start gap-1.5 text-[12.5px] text-white"
                             role="status"
                             data-test="outside-range"
                         >
@@ -595,59 +626,102 @@ const sendMistake = () => {
                                 alert.</span
                             >
                         </p>
-                        <InputError :message="errors.temp" />
+                        <p v-else class="text-[12.5px] text-white/85">
+                            Allowed {{ reading.fridge.min }} to
+                            {{ reading.fridge.max }} °C
+                        </p>
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label for="reading-low"
-                            >Lowest since the last reading (°C)</Label
-                        >
-                        <Input
-                            id="reading-low"
-                            v-model="reading.low"
-                            inputmode="decimal"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors.low"
-                        />
-                        <InputError :message="errors.low" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="reading-high"
-                            >Highest since the last reading (°C)</Label
-                        >
-                        <Input
-                            id="reading-high"
-                            v-model="reading.high"
-                            inputmode="decimal"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors.high"
-                        />
-                        <InputError :message="errors.high" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="reading-reason"
-                            ><span id="reading-reason-label"
-                                >Reason, if there is one</span
+                    <div
+                        class="flex flex-col items-center gap-1 rounded-[18px] bg-muted/50 px-3 py-3 focus-within:ring-2 focus-within:ring-ring"
+                    >
+                        <Label for="reading-temp"
+                            ><span class="text-[12.5px] text-muted-foreground"
+                                >Temperature now (°C) *</span
                             ></Label
                         >
-                        <OperationalSelect
-                            id="reading-reason"
-                            v-model="reading.reason"
-                            labelledby="reading-reason-label"
-                            trigger-class="max-lg:h-11"
-                            label="Reason"
-                            placeholder="None"
-                            :options="fridge.reasons"
-                            :invalid="!!errors.reason"
+                        <input
+                            id="reading-temp"
+                            v-model="reading.temp"
+                            inputmode="decimal"
+                            placeholder="0.0"
+                            class="w-full min-w-0 border-0 bg-transparent p-0 text-center text-[34px] leading-tight font-semibold tabular-nums shadow-none outline-none focus-visible:ring-0 dark:bg-transparent"
+                            :aria-invalid="!!errors.temp"
                         />
-                        <InputError :message="errors.reason" />
+                        <InputError :message="errors.temp" />
                     </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div
+                            class="flex flex-col items-center gap-1 rounded-[18px] bg-muted/50 px-3 py-3 focus-within:ring-2 focus-within:ring-ring"
+                        >
+                            <Label for="reading-low"
+                                ><span
+                                    class="text-center text-[12.5px] text-muted-foreground"
+                                    >Lowest since the last reading (°C)</span
+                                ></Label
+                            >
+                            <input
+                                id="reading-low"
+                                v-model="reading.low"
+                                inputmode="decimal"
+                                placeholder="—"
+                                class="w-full min-w-0 border-0 bg-transparent p-0 text-center text-2xl font-semibold tabular-nums shadow-none outline-none focus-visible:ring-0 dark:bg-transparent"
+                                :aria-invalid="!!errors.low"
+                            />
+                            <InputError :message="errors.low" />
+                        </div>
+                        <div
+                            class="flex flex-col items-center gap-1 rounded-[18px] bg-muted/50 px-3 py-3 focus-within:ring-2 focus-within:ring-ring"
+                        >
+                            <Label for="reading-high"
+                                ><span
+                                    class="text-center text-[12.5px] text-muted-foreground"
+                                    >Highest since the last reading (°C)</span
+                                ></Label
+                            >
+                            <input
+                                id="reading-high"
+                                v-model="reading.high"
+                                inputmode="decimal"
+                                placeholder="—"
+                                class="w-full min-w-0 border-0 bg-transparent p-0 text-center text-2xl font-semibold tabular-nums shadow-none outline-none focus-visible:ring-0 dark:bg-transparent"
+                                :aria-invalid="!!errors.high"
+                            />
+                            <InputError :message="errors.high" />
+                        </div>
+                    </div>
+                    <section :class="panelGroup">
+                        <div class="grid gap-1.5">
+                            <p id="reading-reason-label" :class="panelLabel">
+                                Reason, if there is one
+                            </p>
+                            <PanelPills
+                                v-model="reading.reason"
+                                :options="[
+                                    { value: '', label: 'None' },
+                                    ...fridge.reasons,
+                                ]"
+                                labelledby="reading-reason-label"
+                            />
+                            <InputError :message="errors.reason" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="reading.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
+                        form="reading-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="reading.processing"
                         >Save reading</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
 
@@ -656,11 +730,8 @@ const sendMistake = () => {
             :open="review.open"
             @update:open="(v: boolean) => (review.open = v)"
         >
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="review-sheet"
-            >
-                <SheetHeader>
+            <SheetContent :class="panelContent" data-test="review-sheet">
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>Record the action taken</SheetTitle>
                     <SheetDescription>
                         What was done about this reading. The reading itself is
@@ -669,53 +740,80 @@ const sendMistake = () => {
                     </SheetDescription>
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="review-form"
+                    :class="panelForm"
                     @submit.prevent="sendReview"
                 >
                     <ErrorState
                         v-if="errors.compliance"
                         :message="errors.compliance"
                     />
-                    <div class="grid gap-1.5">
-                        <Label for="review-action"
-                            ><span id="review-action-label"
-                                >What was done *</span
-                            ></Label
-                        >
-                        <OperationalSelect
-                            id="review-action"
-                            v-model="review.action"
-                            labelledby="review-action-label"
-                            trigger-class="max-lg:h-11"
-                            label="What was done"
-                            placeholder="Choose"
-                            :options="fridge.actions"
-                            :invalid="!!errors.action"
-                        />
-                        <InputError :message="errors.action" />
+                    <div
+                        v-if="review.reading"
+                        :class="panelBand"
+                        aria-live="polite"
+                        data-test="review-preview"
+                    >
+                        <p class="text-base font-semibold tabular-nums">
+                            {{ readingTitle(review.reading) }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ readingLine(review.reading) }}
+                        </p>
+                        <p v-if="actionLabel" class="mt-1 flex">
+                            <span
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >{{ actionLabel }}</span
+                            >
+                        </p>
                     </div>
-                    <div class="grid gap-1.5">
-                        <Label for="review-note"
-                            >Note{{
-                                review.action === 'other' ? ' *' : ' (optional)'
-                            }}</Label
-                        >
-                        <Input
-                            id="review-note"
-                            v-model="review.note"
-                            maxlength="200"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors.note"
-                        />
-                        <InputError :message="errors.note" />
-                    </div>
+                    <section :class="panelGroup">
+                        <div class="grid gap-1.5">
+                            <p id="review-action-label" :class="panelLabel">
+                                What was done *
+                            </p>
+                            <PanelPills
+                                v-model="review.action"
+                                :options="fridge.actions"
+                                labelledby="review-action-label"
+                            />
+                            <InputError :message="errors.action" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="review-note"
+                                >Note{{
+                                    review.action === 'other'
+                                        ? ' *'
+                                        : ' (optional)'
+                                }}</Label
+                            >
+                            <Input
+                                id="review-note"
+                                v-model="review.note"
+                                maxlength="200"
+                                class="max-lg:h-11"
+                                :aria-invalid="!!errors.note"
+                            />
+                            <InputError :message="errors.note" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="review.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
+                        form="review-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="review.processing"
                         >Save action</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
 
@@ -725,10 +823,10 @@ const sendMistake = () => {
             @update:open="(v: boolean) => (mistake.open = v)"
         >
             <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
+                :class="panelContent"
                 data-test="reading-mistake-sheet"
             >
-                <SheetHeader>
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>Mark entered in error</SheetTitle>
                     <SheetDescription
                         >The reading stays in the record. It no longer counts
@@ -736,38 +834,59 @@ const sendMistake = () => {
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="reading-mistake-form"
+                    :class="panelForm"
                     @submit.prevent="sendMistake"
                 >
                     <ErrorState
                         v-if="errors.compliance"
                         :message="errors.compliance"
                     />
-                    <div class="grid gap-1.5">
-                        <Label for="reading-mistake-reason"
-                            ><span id="reading-mistake-reason-label"
-                                >Reason *</span
-                            ></Label
-                        >
-                        <OperationalSelect
-                            id="reading-mistake-reason"
-                            v-model="mistake.reason"
-                            labelledby="reading-mistake-reason-label"
-                            trigger-class="max-lg:h-11"
-                            label="Reason"
-                            placeholder="Choose"
-                            :options="fridge.correctionReasons"
-                            :invalid="!!errors.reason"
-                        />
-                        <InputError :message="errors.reason" />
+                    <div
+                        v-if="mistake.reading"
+                        :class="panelBand"
+                        data-test="reading-mistake-preview"
+                    >
+                        <p class="text-base font-semibold tabular-nums">
+                            {{ readingTitle(mistake.reading) }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ readingLine(mistake.reading) }}
+                        </p>
                     </div>
+                    <section :class="panelGroup">
+                        <div class="grid gap-1.5">
+                            <p
+                                id="reading-mistake-reason-label"
+                                :class="panelLabel"
+                            >
+                                Reason *
+                            </p>
+                            <PanelPills
+                                v-model="mistake.reason"
+                                :options="fridge.correctionReasons"
+                                labelledby="reading-mistake-reason-label"
+                            />
+                            <InputError :message="errors.reason" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="mistake.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="mistake.processing"
+                        form="reading-mistake-form"
+                        class="min-h-11 flex-[2]"
+                        :disabled="mistake.processing || !mistake.reason"
                         >Mark entered in error</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
     </section>

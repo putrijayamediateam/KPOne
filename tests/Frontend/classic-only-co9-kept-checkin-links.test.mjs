@@ -47,7 +47,8 @@ test('Classic Check-in QR Links sends its requests: URLs, methods, body, partial
 test('Classic Check-in QR Links keeps every wording string', () => {
     for (const text of [
         'Check-in QR Links',
-        'Issue and revoke branch-bound public landing links. No Patient information is staged until staff review and confirmation.',
+        // Page review (owner, 7 Dec 2026): the intro in plain words; changed assertion listed for the owner's OK.
+        'One QR per branch. Patients scan it to send their details; nothing becomes a patient or visit until a CA accepts it.',
         'Active QR ready',
         'The link is encrypted at rest and remains available to authorised staff after refresh.',
         'Branch public patient intake QR code',

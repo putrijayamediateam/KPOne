@@ -177,7 +177,9 @@ class ClinicManagementTest extends VisitTestCase
         $actor->givePermissionTo('dashboard.view.own');
         $this->selectBranch($actor);
         $this->get('/clinic-management')->assertForbidden();
-        $this->get('/dashboard')->assertInertia(fn (Assert $page) => $page->where('workspace.navigation.clinicManagement', false));
+        // Page review (owner, 8 Dec 2026): with no Clinic Management page, the old /dashboard address sends the person home.
+        $this->get('/dashboard')->assertRedirectToRoute('my-day');
+        $this->get('/my-day')->assertInertia(fn (Assert $page) => $page->where('workspace.navigation.clinicManagement', false));
     }
 
     public function test_ca_supervisor_sees_queue_display_settings_but_no_longer_the_catalogues_or_pricing(): void

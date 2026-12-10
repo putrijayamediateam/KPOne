@@ -77,7 +77,7 @@ const statusTone = (status: string) =>
         <section class="flex flex-col gap-1.5">
             <h3 class="text-[13px] font-semibold">What happened</h3>
             <p
-                class="max-w-[70ch] break-words whitespace-pre-wrap text-[#3a3a3c]"
+                class="max-w-[70ch] break-words whitespace-pre-wrap text-[#3a3a3c] dark:text-foreground"
             >
                 {{ report.description ?? 'This text cannot be read.' }}
             </p>

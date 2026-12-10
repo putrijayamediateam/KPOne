@@ -52,9 +52,9 @@ test('every fixed light fill has a dark variant beside it', () => {
 
 test('the dark "inverse" buttons turn primary blue in dark mode instead of white', () => {
     for (const path of [
-        'pages/HR/Dashboard.vue',
-        'pages/Inventory/StockValue.vue',
-        'pages/Reports/BranchReport.vue',
+        // HR/Dashboard left this list on 2026-12-08 (page review, layout C): its roster button is white on the blue card.
+        // Reports/BranchReport left this list on 2026-12-09 (owner approved, Reports hub layout A): Run report is the normal blue button.
+        // Inventory/StockValue left this list on 2026-12-09 (owner approved): the journal download button is the normal blue button, like Run report.
     ]) {
         assert.match(
             readFileSync(join(root, path), 'utf8'),

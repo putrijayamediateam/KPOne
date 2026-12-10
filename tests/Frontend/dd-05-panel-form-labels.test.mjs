@@ -4,6 +4,7 @@ import test from 'node:test';
 
 // DD-05: every control on the Panel form (Add or Edit panel in Panel Setup) has a visible label. The address
 // fields keep their accessible names; Frequency and Day use the shared select and Time uses the shared time field.
+// Page review 116 (owner, 9 Dec 2026): the labels take the 13px medium label style; the visible-label checks follow it.
 const form = readFileSync(
     new URL('../../resources/js/pages/PanelSettings/Form.vue', import.meta.url),
     'utf8',
@@ -19,7 +20,7 @@ test('each address field sits inside a visible label and keeps its accessible na
         ['country', 'Country'],
     ]) {
         const block = new RegExp(
-            `<label class="grid gap-1 text-xs">\\s*${label}\\s*<Input\\s+v-model="form\\.${field}"[^>]*aria-label="${label}"`,
+            `<label\\s+class="grid min-w-0 gap-1 text-\\[13px\\] font-medium(?: sm:col-span-2)?"\\s*>\\s*${label}\\s*<Input\\s+v-model="form\\.${field}"[^>]*aria-label="${label}"`,
         );
         assert.match(form, block, `${label} has a visible label`);
         assert.match(form, new RegExp(`form\\.errors\\.${field}`));
@@ -34,7 +35,7 @@ test('Frequency, Time and Day each sit inside a visible label (native controls k
         assert.match(
             form,
             new RegExp(
-                `<label class="grid content-start gap-1">\\s*${label}\\s*<(select|Input)\\b[\\s\\S]*?aria-label="${label}"`,
+                `<label\\s+class="grid min-w-0 content-start gap-1 text-\\[13px\\] font-medium"\\s*>\\s*${label}\\s*<(select|Input)\\b[\\s\\S]*?aria-label="${label}"`,
             ),
             `${label} has a visible label`,
         );

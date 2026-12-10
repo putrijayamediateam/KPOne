@@ -28,13 +28,23 @@ const linkedService = () => {
         'A service that is no longer listed'
     );
 };
+// A typed calendar date (yyyy-mm-dd) reads "8 Dec 2026", as lib/presentation's formatDate does. A local copy, because
+// the preview test renders this file on its own; any other value is shown as saved.
+const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+const formatDate = (value: string) => {
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+
+    return match
+        ? `${Number(match[3])} ${months[Number(match[2]) - 1] ?? match[2]} ${match[1]}`
+        : value;
+};
 const label = (key: string) =>
     key.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
 </script>
 <template>
     <section
         aria-label="Saved draft preview"
-        class="min-w-0 space-y-4 rounded-[14px] border bg-card p-5 [overflow-wrap:anywhere]"
+        class="min-w-0 space-y-4 rounded-2xl bg-card p-4 [overflow-wrap:anywhere] shadow-card sm:p-5 dark:ring-1 dark:ring-white/5"
     >
         <h2 class="font-semibold">
             Saved draft preview · {{ revision.language.toUpperCase() }} ·
@@ -109,7 +119,13 @@ const label = (key: string) =>
                     <dt class="text-xs font-medium text-muted-foreground">
                         {{ label(key) }}
                     </dt>
-                    <dd>{{ revision.content[key] }}</dd>
+                    <dd>
+                        {{
+                            key === 'location_note'
+                                ? revision.content[key]
+                                : formatDate(String(revision.content[key]))
+                        }}
+                    </dd>
                 </div>
             </template>
             <div v-if="type === 'faq'">

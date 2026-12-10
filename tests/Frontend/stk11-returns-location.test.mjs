@@ -46,7 +46,7 @@ test('the movement filter offers Patient Return', () => {
     const index = read('resources/js/pages/Inventory/Index.vue');
     assert.match(
         index,
-        /\{ value: 'dispensary_return', label: 'Patient Return' \}/,
+        /\{ value: 'dispensary_return', label: 'Patient return' \}/,
     );
     // The server labels location types (InventoryDirectoryService::label), so the filter shows "Patient Returns".
 });

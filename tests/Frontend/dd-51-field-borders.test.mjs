@@ -23,8 +23,9 @@ const ratio = (a, b) => {
 
 test('DD-51: field borders reach 3:1 against the surfaces they sit on, light and dark', () => {
     const light = css.match(/--input:\s*(#[0-9a-f]{6});/gi);
-    assert.equal(light.length, 2);
-    const [lightBorder, darkBorder] = light.map(
+    // Page review (7 Dec 2026): the third is the patient QR pages' light brand theme (option C).
+    assert.equal(light.length, 3);
+    const [lightBorder, darkBorder, patientBorder] = light.map(
         (line) => line.match(/#[0-9a-f]{6}/i)[0],
     );
 
@@ -39,6 +40,14 @@ test('DD-51: field borders reach 3:1 against the surfaces they sit on, light and
         ratio(darkBorder, '#0a0a0a') >= 3,
         `${darkBorder} on the dark page is ${ratio(darkBorder, '#0a0a0a').toFixed(2)}`,
     );
+
+    // The patient form card, its filled-field fill and the page behind it.
+    for (const surface of ['#ffffff', '#f6f0ee', '#f8f4f2']) {
+        assert.ok(
+            ratio(patientBorder, surface) >= 3,
+            `${patientBorder} on ${surface} is ${ratio(patientBorder, surface).toFixed(2)}`,
+        );
+    }
 });
 
 test('DD-51: dark field fills use their own token, so darkening the border leaves them as they were', () => {

@@ -62,6 +62,26 @@ class VisitHistoryTest extends BillingTestCase
                 ->where('history.canSeeFinancial', true));
     }
 
+    public function test_the_timeline_gives_branch_clock_times_and_whole_minutes_in_clinic(): void
+    {
+        // Page review 25 (owner, 8 Dec 2026). Hand-checked: registered 01:02 UTC (9:02 AM in Kuala Lumpur), seen
+        // 18 min 40 s later, completed at 01:41:30 UTC: waited 18, seen to done 21, 39 minutes in all.
+        [$visit, $ca] = $this->completedVisit();
+        $base = CarbonImmutable::parse('2026-12-08 01:02:00', 'UTC');
+        DB::table('visits')->where('id', $visit->id)->update(['registered_at' => $base, 'completed_at' => $base->addSeconds(2370)]);
+        DB::table('clinical_encounters')->where('visit_id', $visit->id)->update(['started_at' => $base->addSeconds(1120)]);
+
+        $this->actingAs($ca)->get(route('visits.history', $visit))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('history.visit.timeline', [
+                'registered' => '9:02 AM',
+                'seen' => '9:20 AM',
+                'completed' => '9:41 AM',
+                'waitedMinutes' => 18,
+                'seenToDoneMinutes' => 21,
+                'totalMinutes' => 39,
+            ]));
+    }
+
     public function test_the_age_counts_the_full_year_on_the_birthday_morning(): void
     {
         // Hand-checked example: at 07:00 in Kuala Lumpur on 30 Nov 2026 a patient born 30 Nov 1988 is 38 years old.

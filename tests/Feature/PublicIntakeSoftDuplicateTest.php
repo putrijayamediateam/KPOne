@@ -60,8 +60,45 @@ class PublicIntakeSoftDuplicateTest extends VisitTestCase
                 ->has('intake.duplicateCandidates', 1)
                 ->where('intake.duplicateCandidates.0.patientNumber', $existing->patient_number)
                 ->where('intake.duplicateCandidates.0.fullName', 'Synthetic Soft Match')
+                // A soft match is never marked as the same IC or passport, so the page does not pick it.
+                ->where('intake.duplicateCandidates.0.exactIdentifier', false)
                 ->where('intake.duplicateCandidates.0.maskedPhone', fn ($value) => is_string($value) && ! str_contains($value, '0123456722'))
                 ->missing('intake.duplicateCandidates.0.mobilePhone'));
+    }
+
+    public function test_the_same_ic_or_passport_is_listed_first_and_marked_so_the_page_can_pick_it(): void
+    {
+        $passport = 'SYNEXACT'.Str::upper(Str::random(6));
+        $reviewer = $this->actor('ca');
+        $this->selectBranch($reviewer);
+        $soft = app(PatientAdministrationService::class)->create($reviewer, [
+            'full_name' => 'Synthetic Exact Person',
+            'sex' => 'unknown',
+            'date_of_birth' => '1991-03-03',
+            'mobile_phone' => '+60123456755',
+            'phone_country' => 'MY',
+            'identifiers' => [['identifier_type' => 'passport', 'issuing_country_code' => 'MY', 'value' => 'SYNOTHER'.Str::upper(Str::random(6))]],
+            'expected_branch_id' => $this->branch->id,
+        ]);
+        $exact = app(PatientAdministrationService::class)->create($reviewer, [
+            'full_name' => 'Synthetic Other Name',
+            'sex' => 'unknown',
+            'date_of_birth' => '1970-05-05',
+            'mobile_phone' => '+60123456766',
+            'phone_country' => 'MY',
+            'identifiers' => [['identifier_type' => 'passport', 'issuing_country_code' => 'MY', 'value' => $passport]],
+            'expected_branch_id' => $this->branch->id,
+        ]);
+        $intake = $this->submittedIntake('Synthetic Exact Person', '1991-03-03', '+60123456744', $passport);
+
+        $this->actingAs($reviewer)->get(route('registration-review.show', $intake->public_id))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('intake.duplicateCandidates', 2)
+                ->where('intake.duplicateCandidates.0.patientNumber', $exact->patient_number)
+                ->where('intake.duplicateCandidates.0.exactIdentifier', true)
+                ->where('intake.duplicateCandidates.1.patientNumber', $soft->patient_number)
+                ->where('intake.duplicateCandidates.1.exactIdentifier', false));
     }
 
     public function test_no_soft_match_lists_no_candidate(): void
@@ -75,7 +112,7 @@ class PublicIntakeSoftDuplicateTest extends VisitTestCase
             ->assertInertia(fn (Assert $page) => $page->has('intake.duplicateCandidates', 0));
     }
 
-    private function submittedIntake(string $name, string $dateOfBirth, string $phone): PublicPatientIntake
+    private function submittedIntake(string $name, string $dateOfBirth, string $phone, ?string $passport = null): PublicPatientIntake
     {
         $director = $this->actor('director');
         $issued = app(PublicCheckInLinkService::class)->issue($director, $this->branch, 'Soft duplicate test');
@@ -97,7 +134,7 @@ class PublicIntakeSoftDuplicateTest extends VisitTestCase
             'mobile_phone' => $phone,
             'phone_country' => 'MY',
             'identifier_type' => 'passport',
-            'identifier_value' => 'SYNSI'.Str::upper(Str::random(8)),
+            'identifier_value' => $passport ?? 'SYNSI'.Str::upper(Str::random(8)),
             'identifier_issuing_country_code' => 'MY',
             'visit_purpose' => 'doctor_illness',
             'chief_complaint' => 'Synthetic cough',

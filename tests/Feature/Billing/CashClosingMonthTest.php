@@ -51,7 +51,7 @@ class CashClosingMonthTest extends ClinicalTestCase
         $this->countDay('2026-11-01', '0.00', null);
         $this->countDay('2026-11-02', '5.00', 'Synthetic: RM 5.00 over');
         $this->countDay('2026-11-03', '0.00', null);
-        $this->countDay('2026-11-05', '0.00', null); // Today: counted, but the day has not ended.
+        $this->countDay('2026-11-05', '0.00', null); // Today: counted, so it waits for approval although the day has not ended (B5).
         $this->selectBranch($finance);
         $this->decide('2026-11-01', 'approved');
         $this->decide('2026-11-03', 'returned', 'Synthetic: count again');
@@ -82,9 +82,9 @@ class CashClosingMonthTest extends ClinicalTestCase
             ->where('cashClosingMonth.rows.3.date', '2026-11-04')->where('cashClosingMonth.rows.3.status', 'not_counted')
             ->where('cashClosingMonth.rows.3.countedCashSen', null)->where('cashClosingMonth.rows.3.countedBy', null)
             ->where('cashClosingMonth.rows.3.flags', ['no_count'])
-            ->where('cashClosingMonth.rows.4.date', '2026-11-05')->where('cashClosingMonth.rows.4.status', 'open')
+            ->where('cashClosingMonth.rows.4.date', '2026-11-05')->where('cashClosingMonth.rows.4.status', 'waiting')
             ->where('cashClosingMonth.rows.4.countedCashSen', 0)->where('cashClosingMonth.rows.4.flags', [])
-            ->where('cashClosingMonth.summary', ['approved' => 1, 'waiting' => 1, 'returned' => 1, 'notCounted' => 1,
+            ->where('cashClosingMonth.summary', ['approved' => 1, 'waiting' => 2, 'returned' => 1, 'notCounted' => 1,
                 'countedSen' => 500, 'expectedSen' => 0, 'differenceSen' => 500, 'countsShown' => 4]));
 
         // Read only: nothing changes by opening the month.
@@ -148,7 +148,7 @@ class CashClosingMonthTest extends ClinicalTestCase
             ->where('cashClosingMonth.month', '2000-01')->where('cashClosingMonth.previousMonth', null));
     }
 
-    public function test_a_recount_after_a_return_shows_the_new_count_and_today_stays_open_even_when_returned(): void
+    public function test_a_recount_after_a_return_shows_the_new_count_and_a_returned_today_shows_returned(): void
     {
         $ca = $this->actor('ca');
         $supervisor = $this->actor('ca_supervisor');
@@ -172,11 +172,11 @@ class CashClosingMonthTest extends ClinicalTestCase
             ->where('cashClosingMonth.rows.1.decision', null)->where('cashClosingMonth.rows.1.flags', ['not_approved'])
             ->where('cashClosingMonth.rows.2.status', 'approved')->where('cashClosingMonth.rows.2.countedCashSen', 100)
             ->where('cashClosingMonth.rows.2.decision', 'approved')->where('cashClosingMonth.rows.2.flags', [])
-            ->where('cashClosingMonth.rows.4.status', 'open')->where('cashClosingMonth.rows.4.decision', 'returned')
+            ->where('cashClosingMonth.rows.4.status', 'returned')->where('cashClosingMonth.rows.4.decision', 'returned')
             ->where('cashClosingMonth.rows.4.flags', [])
             ->where('cashClosingMonth.rows.0.status', 'before_start')->where('cashClosingMonth.rows.0.flags', [])
             ->where('cashClosingMonth.rows.3.status', 'not_counted')
-            ->where('cashClosingMonth.summary', ['approved' => 1, 'waiting' => 1, 'returned' => 0, 'notCounted' => 1,
+            ->where('cashClosingMonth.summary', ['approved' => 1, 'waiting' => 1, 'returned' => 1, 'notCounted' => 1,
                 'countedSen' => 300, 'expectedSen' => 0, 'differenceSen' => 300, 'countsShown' => 3]));
     }
 

@@ -63,10 +63,11 @@ export function useDisciplinePage(props: DisciplinePageProps) {
     );
     const failure = computed(() => errors.value.case ?? errors.value.records);
     const tabs = computed(() => [
-        { value: 'open', label: `Open (${props.discipline.counts.open})` },
+        { value: 'open', label: 'Open', count: props.discipline.counts.open },
         {
             value: 'closed',
-            label: `Closed (${props.discipline.counts.closed})`,
+            label: 'Closed',
+            count: props.discipline.counts.closed,
         },
     ]);
     const selectTab = (value: string | number) =>

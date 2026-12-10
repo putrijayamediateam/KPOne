@@ -11,14 +11,12 @@ const section = read(
 
 test('DSP-7b: the Returns to check list is read only and links each row to its case', () => {
     assert.match(page, /<PageHeader title="Returns to check"/);
-    assert.match(
-        page,
-        /This list\s+does not check anything\. You cannot check a return you recorded\./,
-    );
+    // Page review 31 (owner, 8 Dec 2026: fewer words): the list note is gone; the button says where checking happens.
+    assert.match(page, /'Open case to check'/);
     assert.match(page, /`\$\{row\.caseUrl\}#medicine-returns`/);
     assert.match(
         page,
-        /Open case for \$\{row\.medicine\}, \$\{row\.visitNumber\}/,
+        /Open case for \$\{selected\.medicine\}, \$\{selected\.visitNumber\}/,
     );
     assert.match(page, /title="No returns waiting"/);
     assert.match(page, /<StatusBadge status="waiting_check" \/>/);
@@ -34,13 +32,13 @@ test('DSP-7b: the Returns to check list is read only and links each row to its c
     assert.match(section, /id="medicine-returns"/);
 });
 
-test('DSP-7b: a table from 768 px and cards with a 44 px Open case button below it', () => {
-    assert.match(page, /<div class="hidden md:block">/);
+test('DSP-7b: one list and a 44 px Open case button on the chosen return', () => {
+    // Page review 31 (C): one list at every width; the chosen return's card holds the 44 px Open case button.
     assert.match(
         page,
-        /class="space-y-3 md:hidden" aria-label="Returns to check"/,
+        /<ul class="flex flex-col gap-2" aria-label="Returns to check">/,
     );
-    assert.match(page, /class="min-h-11 w-full justify-center"/);
+    assert.match(page, /class="mt-4 min-h-11 w-full justify-center"/);
     assert.doesNotMatch(
         page,
         /row\.note|note_encrypted/,

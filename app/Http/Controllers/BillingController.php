@@ -189,6 +189,8 @@ class BillingController extends Controller
             'history' => [route('visits.history', $visit, absolute: false), 'Back to visit'],
             default => [route('billing.show', $visit, absolute: false), 'Back to billing'],
         };
+        // Page review 36: the document tabs keep the same way back.
+        $data['issued']['from'] = in_array($from, ['payments', 'invoice', 'history'], true) ? $from : 'billing';
 
         return Inertia::render('Billing/Print', $data);
     }

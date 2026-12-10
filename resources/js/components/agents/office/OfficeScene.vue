@@ -346,7 +346,7 @@ const shelf = (gx: number, gy: number) => {
                 tone: [
                     '#0d9488',
                     '#38bdf8',
-                    '#f472b6',
+                    '#60a5fa',
                     '#facc15',
                     '#a78bfa',
                     '#34d399',
@@ -505,7 +505,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
                 stroke="#0ea5e9"
                 stroke-width="1.6"
             />
-            <path d="M4 14 L40 14" stroke="#f43f5e" stroke-width="1.6" />
+            <path d="M4 14 L40 14" stroke="#6366f1" stroke-width="1.6" />
             <path d="M4 24 L30 24" stroke="#22c55e" stroke-width="1.6" />
             <circle cx="62" cy="22" r="2" fill="#f59e0b" />
             <circle cx="68" cy="22" r="2" fill="#0ea5e9" />
@@ -946,24 +946,27 @@ const inboxCount = computed(() => props.feed.pendingProposals);
 
 <style scoped>
 .office-scene {
-    --office-sky-a: #bae6fd;
+    /* Layout C, aurora glass (owner, 9 Dec 2026): pale glass walls, a faint blue floor grid, glowing blue signs; no pink. */
+    --office-sky-a: #bfdbfe;
     --office-sky-b: #e0f2fe;
-    --office-wall-left: #dbeafe;
-    --office-wall-right: #eff6ff;
-    --office-trim: #93c5fd;
-    --office-skirting: #cbd5e1;
-    --office-floor-a: #e2e8f0;
-    --office-floor-b: #d7dee8;
-    --office-desk-top: #f8fafc;
-    --office-desk-left: #cbd5e1;
-    --office-desk-right: #94a3b8;
+    --office-wall-left: #e3edff;
+    --office-wall-right: #f1f6ff;
+    --office-trim: #60a5fa;
+    --office-skirting: #dbe4f3;
+    --office-floor-a: #eef2fa;
+    --office-floor-b: #e7edf8;
+    --office-grid: rgb(59 130 246 / 0.14);
+    --office-glow: rgb(37 99 235 / 0.55);
+    --office-desk-top: #ffffff;
+    --office-desk-left: #dbe4f3;
+    --office-desk-right: #bfcde3;
     --office-chair: #475569;
     --office-tag: #ffffff;
     --office-tag-border: #e2e8f0;
     --office-text: #0f172a;
-    --office-muted: #be185d;
+    --office-muted: #1d4ed8;
     --office-bubble: #ffffff;
-    --office-focus: #db2777;
+    --office-focus: #2563eb;
     font-family: inherit;
 }
 
@@ -975,15 +978,20 @@ const inboxCount = computed(() => props.feed.pendingProposals);
 }
 .trim {
     fill: var(--office-trim);
+    filter: drop-shadow(0 0 3px var(--office-glow));
 }
 .skirting {
     fill: var(--office-skirting);
 }
 .floor-a {
     fill: var(--office-floor-a);
+    stroke: var(--office-grid);
+    stroke-width: 0.6;
 }
 .floor-b {
     fill: var(--office-floor-b);
+    stroke: var(--office-grid);
+    stroke-width: 0.6;
 }
 .window-frame {
     fill: #f8fafc;
@@ -996,7 +1004,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
 }
 .clock-face {
     fill: #ffffff;
-    stroke: #db2777;
+    stroke: #2563eb;
     stroke-width: 2;
 }
 .clock-hand {
@@ -1004,7 +1012,7 @@ const inboxCount = computed(() => props.feed.pendingProposals);
     stroke-linecap: round;
 }
 .clock-pin {
-    fill: #db2777;
+    fill: #2563eb;
 }
 .board-frame {
     fill: #94a3b8;
@@ -1013,7 +1021,8 @@ const inboxCount = computed(() => props.feed.pendingProposals);
     fill: #ffffff;
 }
 .wall-sign {
-    fill: #db2777;
+    fill: #2563eb;
+    filter: drop-shadow(0 0 5px var(--office-glow));
 }
 .wall-sign-text {
     fill: #ffffff;
@@ -1025,16 +1034,16 @@ const inboxCount = computed(() => props.feed.pendingProposals);
     opacity: 0.55;
 }
 .rug-leadership {
-    fill: #fbcfe8;
+    fill: #bfdbfe;
 }
 .rug-clinic-operations {
-    fill: #99f6e4;
+    fill: #a5f3fc;
 }
 .rug-it-digital {
     fill: #c7d2fe;
 }
 .rug-meeting {
-    fill: #fde68a;
+    fill: #ddd6fe;
     opacity: 0.4;
 }
 .desk-top,
@@ -1064,7 +1073,8 @@ const inboxCount = computed(() => props.feed.pendingProposals);
     fill: #94a3b8;
 }
 .laptop-lid {
-    fill: #475569;
+    fill: #1e3a8a;
+    filter: drop-shadow(0 0 2px rgb(59 130 246 / 0.55));
 }
 .laptop-lid.glow {
     fill: #64748b;
@@ -1080,13 +1090,13 @@ const inboxCount = computed(() => props.feed.pendingProposals);
     fill: #e2e8f0;
 }
 .mug {
-    fill: #db2777;
+    fill: #2563eb;
 }
 .mug-top {
     fill: #7c2d12;
 }
 .mug-handle {
-    stroke: #db2777;
+    stroke: #2563eb;
 }
 .steam {
     stroke: #94a3b8;
@@ -1278,13 +1288,15 @@ const inboxCount = computed(() => props.feed.pendingProposals);
 /* Dark mode, limited to the office drawing by its class so no rule reaches the rest of the page. */
 .dark .office-scene.office-scene {
     --office-sky-a: #1e3a8a;
-    --office-sky-b: #312e81;
-    --office-wall-left: #1e293b;
-    --office-wall-right: #273449;
-    --office-trim: #be185d;
-    --office-skirting: #0f172a;
-    --office-floor-a: #334155;
-    --office-floor-b: #2b3748;
+    --office-sky-b: #172554;
+    --office-wall-left: #16213a;
+    --office-wall-right: #1b2846;
+    --office-trim: #3b82f6;
+    --office-skirting: #0b1224;
+    --office-floor-a: #1c2740;
+    --office-floor-b: #18223a;
+    --office-grid: rgb(56 189 248 / 0.18);
+    --office-glow: rgb(59 130 246 / 0.75);
     --office-desk-top: #64748b;
     --office-desk-left: #475569;
     --office-desk-right: #334155;
@@ -1292,9 +1304,9 @@ const inboxCount = computed(() => props.feed.pendingProposals);
     --office-tag: #0f172a;
     --office-tag-border: #475569;
     --office-text: #f8fafc;
-    --office-muted: #f9a8d4;
+    --office-muted: #93c5fd;
     --office-bubble: #1e293b;
-    --office-focus: #f472b6;
+    --office-focus: #60a5fa;
 }
 .dark .office-scene .window-frame {
     fill: #475569;

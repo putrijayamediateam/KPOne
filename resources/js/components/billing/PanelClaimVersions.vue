@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
+import { openRow } from '@/composables/useRowLink';
 import type { PanelAdjustmentClaim } from '@/types/billing';
 import { myr } from '@/types/billing';
 
@@ -75,6 +76,13 @@ const viewUrl = (version: number) =>
                     v-for="(version, index) in claim.versions"
                     :key="version.version"
                     class="flex flex-wrap items-center justify-between gap-2"
+                    :class="index > 0 && 'cursor-pointer hover:bg-muted/40'"
+                    @click="
+                        openRow(
+                            $event,
+                            index > 0 ? viewUrl(version.version) : null,
+                        )
+                    "
                 >
                     <span
                         >Version {{ version.version }} ·

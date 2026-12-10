@@ -3,6 +3,7 @@
 // Patient details. Read only. Never shows a relative's conditions, allergies, diagnoses, medicines, triage, contact or
 // payment details, and never counts relatives the viewer may not see.
 import { Users } from '@lucide/vue';
+import { openRow } from '@/composables/useRowLink';
 import type { FamilyWaiting } from '@/types/clinical';
 
 defineProps<{ family: FamilyWaiting }>();
@@ -37,7 +38,8 @@ defineProps<{ family: FamilyWaiting }>();
             <li
                 v-for="row in family.rows"
                 :key="row.patientNumber"
-                class="flex items-center justify-between gap-3 py-2"
+                class="-mx-2 flex cursor-pointer items-center justify-between gap-3 rounded-xl px-2 py-2 hover:bg-muted/40"
+                @click="openRow($event, row.url)"
             >
                 <span class="min-w-0">
                     <a

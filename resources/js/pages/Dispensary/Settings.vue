@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
+import { ArrowRight } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
@@ -24,6 +26,20 @@ const props = defineProps<{
 const busy = ref(false);
 const errors = ref<Record<string, string>>({});
 const on = computed(() => props.settings.doctorCheckRequired);
+// Page review 33 (owner, 8 Dec 2026, B): where the doctor's check sits between the CA and billing.
+const steps = computed(() => [
+    {
+        key: 'ca',
+        label: 'CA prepares',
+        sub: on.value ? '' : 'Stock comes out here',
+    },
+    {
+        key: 'doctor',
+        label: 'Doctor verifies',
+        sub: on.value ? 'Stock comes out here' : 'Skipped while off',
+    },
+    { key: 'billing', label: 'Billing', sub: '' },
+]);
 
 const toggle = () => {
     busy.value = true;
@@ -48,34 +64,26 @@ const toggle = () => {
 <template>
     <Head title="Dispensary settings" />
     <PageFrame width="narrow">
-        <PageHeader
-            title="Dispensary settings"
-            :description="`${branch.name} · These settings apply to this branch only.`"
-        />
-        <div class="rounded-xl border bg-card text-sm shadow-card">
-            <section
-                class="flex flex-col gap-3 p-4 sm:min-h-19 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:px-5"
-                data-testid="doctor-check-setting"
-            >
+        <PageHeader title="Dispensary settings" :description="branch.name">
+            <template #back>
+                <BackLink
+                    href="/clinic-management"
+                    label="Clinic management"
+                    data-testid="dispensary-settings-back"
+                />
+            </template>
+        </PageHeader>
+        <!-- Page review 33 (B): one blue card with the switch and the path a consultation case takes. -->
+        <section
+            class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))] dark:ring-1 dark:ring-white/5"
+            data-testid="doctor-check-setting"
+        >
+            <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <h2 id="doctor-check-label" class="font-semibold">
+                    <h2 class="text-base font-semibold">Doctor's check</h2>
+                    <p id="doctor-check-label" class="text-muted-foreground">
                         Doctor checks prepared medicine before payment
-                    </h2>
-                    <p
-                        id="doctor-check-help"
-                        class="mt-0.5 text-muted-foreground"
-                    >
-                        When on, the CA sends each consultation case to the
-                        attending doctor, who verifies it before the visit goes
-                        to billing. Stock is taken out when the doctor verifies.
-                        OTC visits are not affected.
                     </p>
-                    <InputError
-                        :message="
-                            errors.doctor_check_required ??
-                            errors.expected_branch_id
-                        "
-                    />
                 </div>
                 <div class="flex shrink-0 items-center gap-2">
                     <button
@@ -108,41 +116,80 @@ const toggle = () => {
                         on ? 'On' : 'Off'
                     }}</span>
                 </div>
-            </section>
-            <!-- CL3 (demo DispensarySettings): who last changed the switch, from the setting row. -->
-            <dl
-                class="flex min-h-13 items-center justify-between gap-3 border-t px-4 sm:px-5"
-                data-testid="doctor-check-last-changed"
+            </div>
+            <InputError
+                :message="
+                    errors.doctor_check_required ?? errors.expected_branch_id
+                "
+            />
+            <ol
+                class="mt-4 grid items-center gap-2 sm:grid-cols-[1fr_auto_1fr_auto_1fr]"
+                aria-label="What happens to a consultation case"
+                data-testid="doctor-check-flow"
             >
-                <dt
-                    class="shrink-0 text-[12.5px] whitespace-nowrap text-muted-foreground"
-                >
-                    Last changed
-                </dt>
-                <dd class="text-right">
-                    <!-- CL3 (Daniel): the person first, then the time. -->
-                    <template v-if="settings.lastChanged"
-                        ><template v-if="settings.lastChanged.by"
-                            ><span class="font-medium">{{
-                                settings.lastChanged.by
-                            }}</span>
-                            ·
-                        </template>
-                        <span class="whitespace-nowrap">{{
-                            settings.lastChanged.at
-                        }}</span></template
+                <template v-for="(step, index) in steps" :key="step.key">
+                    <li
+                        class="rounded-xl px-3 py-2.5 text-center transition-[opacity,box-shadow]"
+                        :class="[
+                            step.key === 'doctor' && on
+                                ? 'bg-card font-semibold ring-2 ring-primary'
+                                : 'bg-card/70 dark:bg-white/5',
+                            step.key === 'doctor' && !on && 'opacity-60',
+                        ]"
                     >
-                    <template v-else>Not changed yet</template>
-                </dd>
-            </dl>
-        </div>
-        <div
-            class="-mt-2 rounded-xl border border-dashed p-3.5 text-[12.5px] text-muted-foreground"
-            data-testid="doctor-check-who"
+                        <span class="block">{{ step.label }}</span>
+                        <span
+                            v-if="step.sub"
+                            class="block text-xs font-normal text-muted-foreground"
+                            >{{ step.sub }}</span
+                        >
+                    </li>
+                    <ArrowRight
+                        v-if="index < steps.length - 1"
+                        class="mx-auto size-4 rotate-90 text-muted-foreground sm:rotate-0"
+                        aria-hidden="true"
+                    />
+                </template>
+            </ol>
+            <p
+                id="doctor-check-help"
+                class="mt-3 text-xs text-muted-foreground"
+            >
+                Consultation visits only. OTC visits go straight to billing.
+            </p>
+        </section>
+        <!-- CL3 (demo DispensarySettings): who last changed the switch. -->
+        <dl
+            class="flex min-h-13 items-center justify-between gap-3 rounded-2xl bg-card px-4 text-sm shadow-card sm:px-5 dark:ring-1 dark:ring-white/5"
+            data-testid="doctor-check-last-changed"
         >
-            Who can change it: the Director, and the CA Supervisor for their own
-            branch. Each change is recorded in the audit log. A case already
-            waiting for the doctor stays waiting if the switch is turned off.
-        </div>
+            <dt
+                class="shrink-0 text-[12.5px] whitespace-nowrap text-muted-foreground"
+            >
+                Last changed
+            </dt>
+            <dd class="text-right">
+                <!-- CL3 (Daniel): the person first, then the time. -->
+                <template v-if="settings.lastChanged"
+                    ><template v-if="settings.lastChanged.by"
+                        ><span class="font-medium">{{
+                            settings.lastChanged.by
+                        }}</span>
+                        ·
+                    </template>
+                    <span class="whitespace-nowrap">{{
+                        settings.lastChanged.at
+                    }}</span></template
+                >
+                <template v-else>Not changed yet</template>
+            </dd>
+        </dl>
+        <!-- Owner (7 Dec 2026): no "who can change this" list on settings screens; keep the one fact staff need. -->
+        <p
+            class="-mt-2 text-[12.5px] text-muted-foreground"
+            data-testid="doctor-check-note"
+        >
+            Turning it off doesn't release cases already waiting for the doctor.
+        </p>
     </PageFrame>
 </template>

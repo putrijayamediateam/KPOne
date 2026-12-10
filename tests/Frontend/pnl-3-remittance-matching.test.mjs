@@ -23,13 +23,16 @@ test('The page is reached by the new narrow permission from Panel Claims and Pan
         /Route::post\('panel-remittances', \[PanelRemittancesController::class, 'store'\]\)->middleware\('throttle:20,1'\)/,
     );
 
-    for (const source of [claims, invoices]) {
-        assert.match(source, /v-if="(work\.)?can\.recordRemittances"/);
-        assert.match(
-            source,
-            /<Link href="\/panel-remittances">Record Panel payment<\/Link>/,
-        );
-    }
+    // Page review 8 Dec 2026 (owner: two Panel hubs): Panel claims reaches the page through the hub tab, shown
+    // only with the same permission the route checks.
+    assert.match(claims, /<PanelHubTabs hub="claims" current="claims" \/>/);
+    assert.match(
+        read('resources/js/components/panel/PanelHubTabs.vue'),
+        /href: '\/panel-remittances',\s*show: has\('panel\.remittances\.record\.branch'\)/,
+    );
+
+    // Panel invoices reaches it through the same hub tab.
+    assert.match(invoices, /<PanelHubTabs hub="claims" current="invoices" \/>/);
 
     const holders = [
         ...billing.matchAll(/'([a-z_]+)' => \[([^\]]*)\]/g),

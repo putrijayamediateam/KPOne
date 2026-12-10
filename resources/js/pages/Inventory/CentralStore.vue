@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
+import { Info, Search } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
-import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
-import { ActionLink } from '@/components/ui/action-link';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { PageHeader } from '@/components/ui/page-header';
@@ -15,10 +16,11 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
-import { OperationalTable } from '@/components/ui/table';
 import { OperationalTabs } from '@/components/ui/tabs';
+import { quantityWithUnit } from '@/lib/inventory-words';
 import { formatDate } from '@/lib/presentation';
 import { trimQuantity } from '@/lib/supplier-terms';
 
@@ -120,13 +122,32 @@ const tabs = computed(() => [
     },
     {
         value: 'requests',
-        label: 'Requests to the store',
+        label: 'Requests',
         count: requestCount.value,
     },
 ]);
 
-const quantity = (value: string, unit: string) =>
-    `${trimQuantity(value)} ${unit}`;
+// Page 50: the notes for each view sit behind "About this view".
+const aboutOpen = ref(false);
+const storeNames = computed(() =>
+    props.store.stores.map((s) => s.name).join(', '),
+);
+const aboutText = computed(() => {
+    if (props.store.filters.tab === 'branches') {
+        return "Each branch's usable stock against its reorder level, so the store sees who is short before they ask.";
+    }
+
+    if (props.store.filters.tab === 'requests') {
+        return 'Approve, send and receive stay on the Transfers tab of the Inventory page. A request shows there for its own branch (its 50 newest requests), so switch to that branch to act on it. Requests from a branch that is no longer active are listed under Other branches.';
+    }
+
+    return `Usable stock only. Recalled, expired or quarantined stock is shown apart. A batch held at a branch still counts as usable here, because branch holds don't apply at the store. Cover is at the branches' combined use over the last ${props.store.lookBackDays} days.`;
+});
+
+// Page 50 (owner pick B): "388 tablets", not "388 tablet".
+const quantity = (value: string, unit: string) => quantityWithUnit(value, unit);
+const firstLower = (text: string) =>
+    text.charAt(0).toLowerCase() + text.slice(1);
 
 // Cover in words with its tone: less than 1 week destructive, 1 to 2 weeks warning, never colour alone.
 const coverWords = (row: StoreRow): string => {
@@ -162,7 +183,7 @@ const statusTone: Record<RequestRow['status'], Tone> = {
 const levelWords = (cell: BranchCell, unit: string): string =>
     cell.level === null
         ? `${quantity(cell.usable, unit)} · no level`
-        : `${trimQuantity(cell.usable)} of ${trimQuantity(cell.level)}`;
+        : `${trimQuantity(cell.usable)} of level ${trimQuantity(cell.level)}`;
 
 // The request-day sheet: one setting, weekday radios only (revision 2 drops the cut-off time).
 const sheetOpen = ref(false);
@@ -212,246 +233,209 @@ const saveDay = () =>
 <template>
     <Head title="Central store" />
     <main class="flex w-full flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <BackLink href="/inventory" label="Inventory" />
-        <PageHeader title="Central store">
-            <template #description>
-                <span data-testid="central-store-request-day"
+        <!-- Page 50 (owner pick C, 8 Dec 2026): the Central store tab of the Purchasing hub. -->
+        <PageHeader title="Purchasing">
+            <template #actions>
+                <InventoryHubLinks current="purchasing" />
+            </template>
+        </PageHeader>
+        <InventoryHubTabs hub="purchasing" current="central" />
+
+        <!-- Page 50 (owner pick B, 9 Dec 2026): one slim blue card holds the request day, this week per branch, the
+             view pills, the search and About; each view is one line a row. -->
+        <section
+            class="flex flex-col gap-2 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-2.5 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="This week"
+            data-testid="central-store-hero"
+        >
+            <div
+                class="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-1 text-[12.5px]"
+            >
+                <span v-if="storeNames" class="text-muted-foreground"
+                    >{{ storeNames }} ·</span
+                >
+                <span
+                    class="text-[13px] font-semibold"
+                    data-testid="central-store-request-day"
                     >Request day: {{ store.requestDay.name }}</span
                 >
-                <span v-if="store.stores.length">
-                    · {{ store.stores.map((s) => s.name).join(', ') }}</span
-                >
-                <span class="block"
-                    >Stock only: no patient details and no cost. Nothing is
-                    approved, sent or received on this page.</span
-                >
-            </template>
-            <template v-if="store.canChangeDay" #actions>
                 <Button
+                    v-if="store.canChangeDay"
                     type="button"
                     variant="outline"
-                    class="min-h-11 rounded-full lg:min-h-9"
+                    class="min-h-11 rounded-full bg-card px-3 lg:min-h-7"
                     data-testid="central-store-change-day"
                     @click="openSheet"
                     >Change</Button
                 >
-            </template>
-        </PageHeader>
-
+                <template v-if="store.thisWeek.length">
+                    <span class="text-muted-foreground max-sm:w-full"
+                        ><span class="max-sm:hidden">· </span
+                        >{{ store.thisWeek[0].weekOf }}:</span
+                    >
+                    <ul class="contents" aria-label="Store requests this week">
+                        <li
+                            v-for="(card, index) in store.thisWeek"
+                            :key="card.branchId"
+                            class="inline-flex items-center gap-1.5 max-sm:w-full"
+                            data-testid="central-store-week-card"
+                        >
+                            <span
+                                v-if="index > 0"
+                                class="text-muted-foreground max-sm:hidden"
+                                aria-hidden="true"
+                                >·</span
+                            >
+                            <span
+                                class="size-2 shrink-0 rounded-full"
+                                :class="
+                                    card.tone === 'success'
+                                        ? 'bg-success'
+                                        : card.tone === 'warning'
+                                          ? 'bg-warning'
+                                          : 'bg-muted-foreground/50'
+                                "
+                                aria-hidden="true"
+                            />
+                            <span
+                                ><span class="font-medium">{{
+                                    card.branch
+                                }}</span>
+                                {{ firstLower(weekWords(card))
+                                }}<template v-if="card.rejected"
+                                    >; its latest request was rejected, it can
+                                    send another</template
+                                ></span
+                            >
+                        </li>
+                    </ul>
+                </template>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <OperationalTabs
+                    :model-value="store.filters.tab"
+                    :tabs="tabs"
+                    label="Central store views"
+                    variant="pill"
+                    wrap
+                    @update:model-value="(tab) => visit({ tab })"
+                />
+                <form
+                    v-if="store.filters.tab !== 'requests'"
+                    class="relative min-w-[14rem] flex-1"
+                    role="search"
+                    @submit.prevent="visit()"
+                >
+                    <label class="sr-only" for="central-store-search"
+                        >Search medicine or SKU</label
+                    >
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <Input
+                        id="central-store-search"
+                        v-model="q"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Search medicine or SKU"
+                        class="h-11 rounded-full bg-background pl-10 lg:h-8"
+                    />
+                    <Button type="submit" class="sr-only">Search</Button>
+                </form>
+                <button
+                    type="button"
+                    class="ms-auto inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[12.5px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
+                    :aria-expanded="aboutOpen"
+                    aria-controls="central-store-about"
+                    @click="aboutOpen = !aboutOpen"
+                >
+                    <Info class="size-4" aria-hidden="true" />
+                    {{ aboutOpen ? 'Hide' : 'About this view' }}
+                </button>
+            </div>
+            <section
+                v-show="aboutOpen"
+                id="central-store-about"
+                class="flex flex-col gap-2 rounded-xl bg-card/70 px-4 py-3 text-[12.5px]"
+                aria-label="About this view"
+                data-testid="central-store-about"
+            >
+                <p class="leading-relaxed">{{ aboutText }}</p>
+                <p class="text-muted-foreground">
+                    Stock only: no patient details and no cost. Nothing is
+                    approved, sent or received on this page.
+                </p>
+            </section>
+        </section>
         <EmptyState
-            v-if="!store.stores.length"
+            v-if="store.filters.tab === 'store' && !store.stores.length"
             title="No central store yet"
             description="The central store is a stock location with no branch. Set one up in Stock setup."
         />
-
-        <!-- Daniel: "This week" first, one card per branch, in the branch's own time. -->
+        <!-- Store stock: one line a medicine, cover on the right. -->
         <section
-            aria-labelledby="central-store-week"
-            class="flex flex-col gap-3 rounded-[14px] border bg-card p-4 shadow-card"
-        >
-            <h2 id="central-store-week" class="text-base font-semibold">
-                This week
-            </h2>
-            <ul
-                class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                aria-label="Store requests this week"
-            >
-                <li
-                    v-for="card in store.thisWeek"
-                    :key="card.branchId"
-                    class="min-w-0 space-y-2 rounded-[10px] bg-card-quiet p-3.5"
-                    data-testid="central-store-week-card"
-                >
-                    <div
-                        class="flex flex-wrap items-baseline justify-between gap-2"
-                    >
-                        <h3 class="font-semibold">{{ card.branch }}</h3>
-                        <span class="text-[12.5px] text-muted-foreground">{{
-                            card.weekOf
-                        }}</span>
-                    </div>
-                    <StatusBadge
-                        :status="card.sent ? 'sent' : 'not_sent'"
-                        :tone="card.tone"
-                        :label="weekWords(card)"
-                        dot
-                    />
-                    <p
-                        v-if="card.rejected"
-                        class="text-[12.5px] text-muted-foreground"
-                    >
-                        Its latest request was rejected. The branch can send
-                        another.
-                    </p>
-                </li>
-            </ul>
-        </section>
-
-        <OperationalTabs
-            :model-value="store.filters.tab"
-            :tabs="tabs"
-            label="Central store views"
-            variant="segmented"
-            wrap
-            @update:model-value="(tab) => visit({ tab })"
-        />
-
-        <form
-            v-if="store.filters.tab !== 'requests'"
-            class="flex flex-wrap items-end gap-2"
-            role="search"
-            @submit.prevent="visit()"
-        >
-            <label
-                class="grid min-w-0 basis-full gap-1 text-sm sm:flex-1 sm:basis-auto"
-                >Search SKU or item
-                <Input v-model="q" maxlength="100" class="h-11 lg:h-9" />
-            </label>
-            <Button
-                type="submit"
-                variant="outline"
-                class="h-11 rounded-full lg:h-9"
-                >Search</Button
-            >
-        </form>
-
-        <!-- Store stock -->
-        <section
-            v-if="store.filters.tab === 'store'"
+            v-if="store.filters.tab === 'store' && store.stores.length"
             aria-label="Store stock"
-            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+            class="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-2 shadow-card dark:ring-1 dark:ring-white/5"
         >
-            <p class="text-[13px] text-muted-foreground">
-                Usable stock only. Recalled, expired or quarantined stock is
-                shown apart. A batch held at a branch still counts as usable
-                here, because branch holds don't apply at the store. Cover is at
-                the branches' combined use over the last
-                {{ store.lookBackDays }} days.
-            </p>
-            <div class="hidden lg:block">
-                <OperationalTable
-                    label="Store stock"
-                    :columns="5"
-                    :empty="store.storeStock.rows.length === 0"
-                    empty-message="The store holds no stock."
-                    min-width="760px"
-                    fit
-                >
-                    <template #head>
-                        <tr>
-                            <th scope="col">Item</th>
-                            <th scope="col" class="text-right">Usable</th>
-                            <th scope="col" class="text-right">
-                                Held or expired
-                            </th>
-                            <th scope="col">Nearest expiry</th>
-                            <th scope="col">Cover</th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
-                            v-for="row in store.storeStock.rows"
-                            :key="row.skuCode"
-                        >
-                            <td>
-                                <span class="block font-medium break-words">{{
-                                    row.itemName
-                                }}</span>
-                                <span
-                                    class="block text-[12.5px] text-muted-foreground"
-                                    >{{ row.skuCode }}</span
-                                >
-                            </td>
-                            <td class="text-right tabular-nums">
-                                {{ quantity(row.usable, row.stockUnit) }}
-                                <span
-                                    v-if="row.locations.length > 1"
-                                    class="block text-xs text-muted-foreground"
-                                    >{{
-                                        row.locations
-                                            .map(
-                                                (l) =>
-                                                    `${l.name} ${trimQuantity(l.usable)}`,
-                                            )
-                                            .join(' · ')
-                                    }}</span
-                                >
-                            </td>
-                            <td class="text-right tabular-nums">
-                                {{ quantity(row.notUsable, row.stockUnit) }}
-                            </td>
-                            <td class="tabular-nums">
-                                {{
-                                    row.nearestExpiry
-                                        ? formatDate(row.nearestExpiry)
-                                        : '—'
-                                }}
-                            </td>
-                            <td>
-                                <StatusBadge
-                                    status="cover"
-                                    :tone="row.coverTone"
-                                    :label="coverWords(row)"
-                                    dot
-                                />
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
-            </div>
-            <ul class="space-y-3 lg:hidden" aria-label="Store stock">
+            <ul class="text-sm" aria-label="Store stock">
                 <li
                     v-if="store.storeStock.rows.length === 0"
-                    class="text-sm text-muted-foreground"
+                    class="px-1 py-2 text-muted-foreground"
                 >
                     The store holds no stock.
                 </li>
                 <li
                     v-for="row in store.storeStock.rows"
                     :key="row.skuCode"
-                    class="space-y-2 rounded-[10px] bg-card-quiet p-3.5"
+                    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/60 px-1 py-2.5 last:border-b-0"
                 >
-                    <p class="font-medium break-words">
-                        {{ row.skuCode }} · {{ row.itemName }}
-                    </p>
+                    <div class="min-w-0">
+                        <p class="break-words">
+                            <span class="font-medium">{{ row.itemName }}</span
+                            ><span
+                                class="ml-1.5 text-xs text-muted-foreground"
+                                >{{ row.skuCode }}</span
+                            >
+                        </p>
+                        <p
+                            class="text-[13px] text-muted-foreground tabular-nums"
+                        >
+                            {{ quantity(row.usable, row.stockUnit) }}
+                            usable<template v-if="row.notUsable !== '0.000'">
+                                ·
+                                {{ quantity(row.notUsable, row.stockUnit) }}
+                                held or expired</template
+                            >
+                            ·
+                            {{
+                                row.nearestExpiry
+                                    ? `expires ${formatDate(row.nearestExpiry)}`
+                                    : 'no expiry date'
+                            }}<template v-if="row.locations.length > 1">
+                                ·
+                                {{
+                                    row.locations
+                                        .map(
+                                            (l) =>
+                                                `${l.name} ${trimQuantity(l.usable)}`,
+                                        )
+                                        .join(' · ')
+                                }}</template
+                            >
+                        </p>
+                    </div>
                     <StatusBadge
                         status="cover"
                         :tone="row.coverTone"
                         :label="coverWords(row)"
                         dot
                     />
-                    <dl class="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-                        <dt class="text-muted-foreground">Usable</dt>
-                        <dd class="tabular-nums">
-                            {{ quantity(row.usable, row.stockUnit) }}
-                        </dd>
-                        <dt class="text-muted-foreground">Held or expired</dt>
-                        <dd class="tabular-nums">
-                            {{ quantity(row.notUsable, row.stockUnit) }}
-                        </dd>
-                        <dt class="text-muted-foreground">Nearest expiry</dt>
-                        <dd class="tabular-nums">
-                            {{
-                                row.nearestExpiry
-                                    ? formatDate(row.nearestExpiry)
-                                    : '—'
-                            }}
-                        </dd>
-                        <template v-if="row.locations.length > 1">
-                            <template v-for="l in row.locations" :key="l.name">
-                                <dt class="text-muted-foreground">
-                                    {{ l.name }}
-                                </dt>
-                                <dd class="tabular-nums">
-                                    {{ quantity(l.usable, row.stockUnit) }}
-                                </dd>
-                            </template>
-                        </template>
-                    </dl>
                 </li>
             </ul>
             <CompactPagination
-                v-if="store.storeStock.total > 0"
+                v-if="store.storeStock.lastPage > 1"
                 :current-page="store.storeStock.page"
                 :last-page="store.storeStock.lastPage"
                 :total="store.storeStock.total"
@@ -459,109 +443,62 @@ const saveDay = () =>
             />
         </section>
 
-        <!-- Branch stock: a matrix from 1024 px, one card per SKU below; short anywhere first. -->
+        <!-- Branch stock: one line a medicine, each branch against its level; short anywhere first. -->
         <section
             v-if="store.filters.tab === 'branches'"
             aria-label="Branch stock"
-            class="space-y-3 rounded-[14px] border bg-card p-4 shadow-card"
+            class="flex flex-col gap-2 rounded-2xl bg-card px-3.5 py-2 shadow-card dark:ring-1 dark:ring-white/5"
         >
-            <p class="text-[13px] text-muted-foreground">
-                Each branch's usable stock against its reorder level, so the
-                store sees who is short before they ask.
-            </p>
-            <div class="hidden lg:block">
-                <OperationalTable
-                    label="Branch stock"
-                    :columns="1 + store.branchStock.branches.length"
-                    :empty="store.branchStock.rows.length === 0"
-                    empty-message="No stock or reorder levels to show."
-                    min-width="640px"
-                    fit
-                >
-                    <template #head>
-                        <tr>
-                            <th scope="col">Item</th>
-                            <th
-                                v-for="branch in store.branchStock.branches"
-                                :key="branch.id"
-                                scope="col"
-                                class="text-right"
-                            >
-                                {{ branch.name }}
-                            </th>
-                        </tr>
-                    </template>
-                    <template #body>
-                        <tr
-                            v-for="row in store.branchStock.rows"
-                            :key="row.skuCode"
-                        >
-                            <td>
-                                <span class="block font-medium break-words">{{
-                                    row.itemName
-                                }}</span>
-                                <span
-                                    class="block text-[12.5px] text-muted-foreground"
-                                    >{{ row.skuCode }}</span
-                                >
-                            </td>
-                            <td
-                                v-for="cell in row.branches"
-                                :key="cell.branchId"
-                                class="text-right tabular-nums"
-                            >
-                                <span class="block">{{
-                                    levelWords(cell, row.stockUnit)
-                                }}</span>
-                                <StatusBadge
-                                    v-if="cell.below"
-                                    status="below_level"
-                                    tone="warning"
-                                    label="Below level"
-                                    dot
-                                />
-                            </td>
-                        </tr>
-                    </template>
-                </OperationalTable>
-            </div>
-            <ul class="space-y-3 lg:hidden" aria-label="Branch stock">
+            <ul class="text-sm" aria-label="Branch stock">
                 <li
                     v-if="store.branchStock.rows.length === 0"
-                    class="text-sm text-muted-foreground"
+                    class="px-1 py-2 text-muted-foreground"
                 >
                     No stock or reorder levels to show.
                 </li>
                 <li
                     v-for="row in store.branchStock.rows"
                     :key="row.skuCode"
-                    class="space-y-2 rounded-[10px] bg-card-quiet p-3.5"
+                    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border/60 px-1 py-2.5 last:border-b-0"
                 >
-                    <p class="font-medium break-words">
-                        {{ row.skuCode }} · {{ row.itemName }}
-                    </p>
-                    <ul class="space-y-1 text-sm">
-                        <li
-                            v-for="cell in row.branches"
-                            :key="cell.branchId"
-                            class="flex flex-wrap items-center justify-between gap-2"
+                    <div class="min-w-0">
+                        <p class="break-words">
+                            <span class="font-medium">{{ row.itemName }}</span
+                            ><span
+                                class="ml-1.5 text-xs text-muted-foreground"
+                                >{{ row.skuCode }}</span
+                            >
+                        </p>
+                        <p
+                            class="text-[13px] text-muted-foreground tabular-nums"
                         >
-                            <span>{{ cell.branch }}</span>
-                            <span class="flex items-center gap-2 tabular-nums"
-                                >{{ levelWords(cell, row.stockUnit) }}
-                                <StatusBadge
-                                    v-if="cell.below"
-                                    status="below_level"
-                                    tone="warning"
-                                    label="Below level"
-                                    dot
-                            /></span>
-                        </li>
-                    </ul>
+                            <template
+                                v-for="(cell, index) in row.branches"
+                                :key="cell.branchId"
+                                ><template v-if="index > 0"> · </template
+                                ><span
+                                    :class="
+                                        cell.below
+                                            ? 'font-medium text-warning-strong'
+                                            : ''
+                                    "
+                                    >{{ cell.branch }}
+                                    {{ levelWords(cell, row.stockUnit) }}</span
+                                ></template
+                            >
+                        </p>
+                    </div>
+                    <StatusBadge
+                        v-if="row.shortAnywhere"
+                        status="below_level"
+                        tone="warning"
+                        label="Below level"
+                        dot
+                    />
                 </li>
             </ul>
             <CompactPagination
-                v-if="store.branchStock.total > 0"
+                v-if="store.branchStock.lastPage > 1"
                 :current-page="store.branchStock.page"
                 :last-page="store.branchStock.lastPage"
                 :total="store.branchStock.total"
@@ -569,21 +506,15 @@ const saveDay = () =>
             />
         </section>
 
-        <!-- Requests to the store: grouped by branch, oldest first, links only. -->
+        <!-- Requests to the store: grouped by branch, oldest first; the whole row opens the request. -->
         <section
             v-if="store.filters.tab === 'requests'"
             aria-label="Requests to the store"
-            class="space-y-4 rounded-[14px] border bg-card p-4 shadow-card"
+            class="flex flex-col gap-3 rounded-2xl bg-card px-3.5 py-3 shadow-card dark:ring-1 dark:ring-white/5"
         >
-            <p class="text-[13px] text-muted-foreground">
-                Approve, send and receive stay on the Inventory page. A request
-                shows there for its own branch (its 50 newest requests), so
-                switch to that branch to act on it. Requests from a branch that
-                is no longer active are listed under Other branches.
-            </p>
             <p
                 v-if="store.requests.length === 0"
-                class="text-sm text-muted-foreground"
+                class="px-1 text-sm text-muted-foreground"
             >
                 No open requests to the store.
             </p>
@@ -591,46 +522,43 @@ const saveDay = () =>
                 v-for="group in store.requests"
                 :key="group.branch"
                 :aria-label="`Requests from ${group.branch}`"
-                class="space-y-2"
             >
-                <h3 class="font-medium">{{ group.branch }}</h3>
-                <ul class="space-y-2">
+                <h3 class="px-1 font-medium">{{ group.branch }}</h3>
+                <ul class="text-sm">
                     <li
                         v-for="row in group.rows"
                         :key="row.publicId"
-                        class="flex flex-wrap items-center justify-between gap-3 rounded-[10px] bg-card-quiet p-3"
+                        class="border-b border-border/60 last:border-b-0"
                         data-testid="central-store-request"
                     >
-                        <div class="min-w-0 space-y-1">
-                            <p class="flex flex-wrap items-center gap-2">
-                                <span class="font-medium">{{
+                        <Link
+                            :href="row.href"
+                            class="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg px-1 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >
+                            <span class="min-w-0"
+                                ><span class="font-medium">{{
                                     row.number
                                 }}</span>
-                                <StatusBadge
-                                    :status="row.status"
-                                    :tone="statusTone[row.status]"
-                                    :label="statusWords[row.status]"
-                                />
-                            </p>
-                            <p class="text-sm text-muted-foreground">
-                                {{ row.requestedOn }} · {{ row.from }} to
-                                {{ row.to }} · {{ row.lineCount }}
-                                {{ row.lineCount === 1 ? 'line' : 'lines' }}
-                            </p>
-                        </div>
-                        <ActionLink
-                            :href="row.href"
-                            variant="outline"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            :aria-label="`Open ${row.number}`"
-                            >Open</ActionLink
-                        >
+                                <span class="text-muted-foreground">
+                                    · {{ row.requestedOn }} · {{ row.from }} to
+                                    {{ row.to }} · {{ row.lineCount }}
+                                    {{
+                                        row.lineCount === 1 ? 'line' : 'lines'
+                                    }}</span
+                                ></span
+                            >
+                            <StatusBadge
+                                :status="row.status"
+                                :tone="statusTone[row.status]"
+                                :label="statusWords[row.status]"
+                            />
+                        </Link>
                     </li>
                 </ul>
             </section>
             <p
                 v-if="store.requestsMore > 0"
-                class="text-sm text-muted-foreground"
+                class="px-1 text-sm text-muted-foreground"
                 data-testid="central-store-requests-more"
             >
                 Showing the 100 oldest open requests, and
@@ -640,10 +568,10 @@ const saveDay = () =>
 
         <Sheet v-model:open="sheetOpen">
             <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
+                class="w-full gap-0 overflow-y-auto sm:max-w-md"
                 data-testid="central-store-day-sheet"
             >
-                <SheetHeader>
+                <SheetHeader class="px-4 pt-5 pr-12 pb-3">
                     <SheetTitle>Store request day</SheetTitle>
                     <SheetDescription
                         >This only reminds and warns. It never blocks a
@@ -651,39 +579,85 @@ const saveDay = () =>
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-1 flex-col gap-4 px-4 pb-4"
+                    id="central-store-day-form"
+                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
                     @submit.prevent="saveDay"
                 >
-                    <fieldset class="flex flex-col gap-1">
-                        <legend class="mb-1 text-sm font-medium">
+                    <!-- What the chosen day means; follows the pills, saved only on Save. -->
+                    <div
+                        class="flex flex-col gap-0.5 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                        aria-live="polite"
+                        data-testid="central-store-day-preview"
+                    >
+                        <p class="text-base font-semibold">
+                            Requests every
+                            {{
+                                days.find((day) => day.value === form.weekday)
+                                    ?.label
+                            }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            Store requesters get a reminder that day
+                        </p>
+                        <p class="mt-1 flex flex-wrap gap-1.5">
+                            <span
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >Requests on other days show a warning</span
+                            >
+                            <span
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >Never blocks</span
+                            >
+                        </p>
+                    </div>
+                    <fieldset
+                        class="flex min-w-0 flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
+                    >
+                        <legend class="sr-only">Request day</legend>
+                        <h3 class="text-sm font-semibold" aria-hidden="true">
                             Request day
-                        </legend>
-                        <label
-                            v-for="day in days"
-                            :key="day.value"
-                            class="flex min-h-11 cursor-pointer items-center gap-3 rounded-md px-2 hover:bg-muted"
+                        </h3>
+                        <div
+                            class="relative grid grid-cols-4 rounded-[18px] bg-muted p-[3px]"
+                            data-testid="central-store-day-pills"
                         >
-                            <input
-                                v-model="form.weekday"
-                                type="radio"
-                                name="request_weekday"
-                                class="size-4"
-                                :value="day.value"
-                            />
-                            <span class="text-sm">{{ day.label }}</span>
-                        </label>
+                            <SlidingPill />
+                            <label
+                                v-for="day in days"
+                                :key="day.value"
+                                class="flex min-h-11 cursor-pointer items-center justify-center rounded-full px-1 text-center text-sm text-muted-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-card has-focus-visible:ring-2 has-focus-visible:ring-ring sm:min-h-9"
+                                ><input
+                                    v-model="form.weekday"
+                                    type="radio"
+                                    name="request_weekday"
+                                    class="sr-only"
+                                    :value="day.value"
+                                />{{ day.label }}</label
+                            >
+                        </div>
                         <InputError :message="errors.request_weekday" />
                     </fieldset>
                     <InputError :message="generalError" />
-                    <div class="mt-auto flex justify-end">
-                        <Button
-                            type="submit"
-                            class="min-h-11 rounded-full lg:min-h-9"
-                            :disabled="saving"
-                            >Save</Button
-                        >
-                    </div>
                 </form>
+                <div
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    data-testid="central-store-day-foot"
+                >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        :disabled="saving"
+                        @click="sheetOpen = false"
+                        >Cancel</Button
+                    ><Button
+                        type="submit"
+                        form="central-store-day-form"
+                        class="min-h-11 flex-[2]"
+                        :disabled="saving"
+                        >Save</Button
+                    >
+                </div>
             </SheetContent>
         </Sheet>
     </main>

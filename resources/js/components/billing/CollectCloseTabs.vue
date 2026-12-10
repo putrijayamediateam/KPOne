@@ -1,19 +1,20 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 
 /**
- * Clean Look (demo Billing "Collect and close"): one underline tab strip that links the four collect-and-close
+ * Clean Look (demo Billing "Collect and close"): one sliding pill group that links the four collect-and-close
  * pages. A tab shows only for a person who may open that page (the same permissions the routes check); each page
  * keeps its own forms, data and server calls.
  */
 type TabKey = 'bills' | 'cash' | 'month' | 'terminal';
 
+// Owner, 8 Dec 2026: no count and no bold on the chosen pill, so the bar has the same width on all four pages and
+// the pill slides between the same places.
 defineProps<{
     current: TabKey;
     label?: string;
-    /** A count for the first tab, passed only by a page that already has it. */
-    billsCount?: number;
 }>();
 
 const page = usePage();
@@ -58,7 +59,7 @@ const tabs = computed(() =>
     ].filter((tab) => tab.show),
 );
 
-// One row that scrolls sideways; the right edge fades while more tabs are hidden there (as OperationalTabs).
+// One row that scrolls sideways on a phone; the right edge fades while more tabs are hidden there.
 const nav = ref<HTMLElement | null>(null);
 const moreRight = ref(false);
 const updateFade = () => {
@@ -71,6 +72,18 @@ const updateFade = () => {
 };
 let resizeObserver: ResizeObserver | undefined;
 onMounted(() => {
+    // On a phone the bar scrolls: centre the chosen pill before the sliding pill measures it, so it is in view and
+    // slides in from where it was on the page before.
+    const chosen = nav.value?.querySelector<HTMLElement>(
+        '[aria-current="page"]',
+    );
+
+    if (nav.value && chosen) {
+        nav.value.scrollLeft =
+            chosen.offsetLeft -
+            (nav.value.clientWidth - chosen.offsetWidth) / 2;
+    }
+
     void nextTick(updateFade);
     nav.value?.addEventListener?.('scroll', updateFade, { passive: true });
 
@@ -86,34 +99,34 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+    <!-- Owner, 8 Dec 2026 (page 39, "Instant pills"): the four pages read as one page. The tabs are one sliding pill
+         group, and each loads on hover (Inertia prefetch), so a click switches at once; every page keeps its own
+         address, forms and permissions. -->
     <nav
         v-if="tabs.length > 1"
         ref="nav"
         :aria-label="label ?? 'Collect and close'"
-        class="flex min-w-0 flex-nowrap gap-x-5 overflow-x-auto border-b"
+        class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
         :class="
             moreRight &&
             '[mask-image:linear-gradient(to_right,#000_calc(100%-4rem),transparent)]'
         "
         data-testid="collect-close-tabs"
     >
+        <SlidingPill remember="collect-close" />
         <Link
             v-for="tab in tabs"
             :key="tab.key"
             :href="tab.href"
+            prefetch
             :aria-current="tab.key === current ? 'page' : undefined"
-            class="-mb-px inline-flex min-h-11 shrink-0 items-center border-b-2 px-0.5 text-[13.5px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[38px]"
+            class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
             :class="
                 tab.key === current
-                    ? 'border-accent-blue font-semibold text-foreground'
-                    : 'border-transparent font-medium text-muted-foreground hover:text-foreground'
+                    ? 'bg-card text-foreground shadow-card'
+                    : 'text-muted-foreground hover:text-foreground'
             "
-            >{{ tab.label
-            }}<span
-                v-if="tab.key === 'bills' && billsCount !== undefined"
-                class="ml-1.5 text-xs text-muted-foreground tabular-nums"
-                >{{ billsCount }}</span
-            ></Link
+            >{{ tab.label }}</Link
         >
     </nav>
 </template>

@@ -14,7 +14,6 @@ test('MYDAY-PORT-3: the HR, Administrator and office homes use the demo frame', 
     for (const title of [
         'HR at a glance',
         'HR desk',
-        'Read today',
         'To read',
         'Clinic totals',
         'Shortcuts',

@@ -356,7 +356,7 @@ onBeforeUnmount(() => {
             class="mt-2"
         />
         <p v-else-if="ready" class="mt-2 text-xs text-muted-foreground">
-            Uses the existing patient recipient presentation.
+            Printed with the patient's own details.
         </p>
         <p v-else role="status" class="mt-2 text-xs text-muted-foreground">
             {{ error || 'Loading Bill to…' }}

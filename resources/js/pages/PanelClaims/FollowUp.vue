@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { ChevronDown } from '@lucide/vue';
+import { computed, ref, watch } from 'vue';
+import PanelHubTabs from '@/components/panel/PanelHubTabs.vue';
 import { Button } from '@/components/ui/button';
-import { PageHeader } from '@/components/ui/page-header';
 import { CompactPagination } from '@/components/ui/pagination';
-import { OperationalSelect } from '@/components/ui/select';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
+import { StatusBadge } from '@/components/ui/status';
+import { openRow } from '@/composables/useRowLink';
 import { myr } from '@/types/billing';
 
 type FollowUpClaim = {
@@ -37,22 +40,52 @@ const props = defineProps<{
     };
 }>();
 
-const panelOptions = computed(() => [
-    { value: '', label: 'All Panels' },
-    ...props.panels.map((panel) => ({
-        value: panel.code,
-        label: `${panel.name} (after ${panel.followUpDays} ${panel.followUpDays === 1 ? 'day' : 'days'})`,
-    })),
-]);
-const go = (panel: string, page = 1) =>
+// Owner picked C (page review, 8 Dec 2026). The list comes longest wait first, so the first row of page 1 is the
+// longest wait of all; other pages do not show that tile.
+const longestWait = computed(() =>
+    props.claims.currentPage === 1 ? props.claims.data[0] : undefined,
+);
+const followUpRange = computed(() => {
+    const panels = props.filters.panel
+        ? props.panels.filter((panel) => panel.code === props.filters.panel)
+        : props.panels;
+    const days = panels.map((panel) => panel.followUpDays);
+
+    if (days.length === 0) {
+        return '';
+    }
+
+    const low = Math.min(...days);
+    const high = Math.max(...days);
+
+    return low === high ? `${low}` : `${low} to ${high}`;
+});
+const dayWord = (count: number) => (count === 1 ? 'day' : 'days');
+// The bar is the whole wait: the Panel's follow-up days in grey, the time past them in red.
+const limitShare = (claim: FollowUpClaim) =>
+    Math.min(
+        100,
+        Math.round(
+            (claim.followUpDays / Math.max(claim.daysSinceAction, 1)) * 100,
+        ),
+    );
+// The pill moves on the click, before the list comes back; the page keeps its state so the pill slides.
+const chosenPanel = ref(props.filters.panel);
+watch(
+    () => props.filters.panel,
+    (value) => (chosenPanel.value = value),
+);
+const go = (panel: string, page = 1) => {
+    chosenPanel.value = panel;
     router.get(
         '/panel-claims/follow-up',
         {
             ...(panel ? { panel } : {}),
             ...(page > 1 ? { page } : {}),
         },
-        { preserveScroll: true, replace: true },
+        { preserveState: true, preserveScroll: true, replace: true },
     );
+};
 </script>
 
 <template>
@@ -60,122 +93,210 @@ const go = (panel: string, page = 1) =>
     <main
         class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
     >
-        <PageHeader
-            title="Follow-up list"
-            :description="`${branch.name} · Open Panel claims with no new action for longer than their Panel's follow-up days. Follow them up on the Panel's portal.`"
-        />
-        <div class="flex flex-wrap items-end gap-3">
-            <Button as-child variant="outline" size="sm">
-                <Link href="/panel-claims">Back to Panel Claims</Link>
-            </Button>
-            <div class="grid min-w-0 gap-1 text-xs">
-                <span id="followup-panel-label">Panel</span>
-                <OperationalSelect
-                    :model-value="filters.panel"
-                    :options="panelOptions"
-                    label="Panel"
-                    labelledby="followup-panel-label"
-                    trigger-class="min-w-56"
-                    @update:model-value="(value) => go(String(value))"
-                />
-            </div>
-        </div>
-        <div class="flex flex-wrap gap-2.5">
-            <div
-                class="flex min-h-11 flex-[0_1_220px] items-baseline gap-2 rounded-[18px] bg-[linear-gradient(120deg,#e0457f,#c2185b_45%,#7a2bd1)] px-4 py-2.5 text-white"
+        <!-- Same header as the other Panel claims hub pages, so the tab bar stays in one place. -->
+        <header>
+            <h1
+                class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
             >
-                <span class="text-lg font-semibold tracking-[-0.02em]">{{
-                    claims.total
-                }}</span>
-                <span class="text-[12.5px] opacity-85"
-                    >{{ claims.total === 1 ? 'claim' : 'claims' }} to follow
-                    up</span
+                Panel claims
+            </h1>
+            <p class="mt-0.5 text-[13px] text-muted-foreground">
+                {{ branch.name }}
+            </p>
+        </header>
+        <PanelHubTabs hub="claims" current="follow-up" />
+
+        <section
+            aria-label="Follow-up figures"
+            class="flex flex-col gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 lg:flex-row lg:items-center dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))] dark:ring-1 dark:ring-white/5"
+            data-testid="follow-up-hero"
+        >
+            <dl class="contents">
+                <div class="min-w-52">
+                    <dt class="text-[13px] font-medium text-primary">
+                        Claims to follow up
+                    </dt>
+                    <dd
+                        class="text-[26px] font-semibold tracking-[-0.02em] tabular-nums"
+                    >
+                        {{ claims.total }}
+                    </dd>
+                </div>
+                <div
+                    class="grid flex-1 grid-cols-2 gap-2 lg:max-w-md"
+                    data-testid="follow-up-strip"
                 >
+                    <div
+                        v-if="longestWait"
+                        class="flex flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2.5"
+                    >
+                        <dt class="text-[12.5px] text-muted-foreground">
+                            Longest wait
+                        </dt>
+                        <dd
+                            class="text-[17px] font-semibold text-destructive tabular-nums"
+                        >
+                            {{ longestWait.daysSinceAction }}
+                            {{ dayWord(longestWait.daysSinceAction) }}
+                        </dd>
+                    </div>
+                    <div
+                        v-if="followUpRange"
+                        class="flex flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2.5"
+                    >
+                        <dt class="text-[12.5px] text-muted-foreground">
+                            Follow up after
+                        </dt>
+                        <dd class="text-[17px] font-semibold tabular-nums">
+                            {{ followUpRange }} days
+                        </dd>
+                    </div>
+                </div>
+            </dl>
+            <p
+                class="text-[12.5px] text-muted-foreground lg:ml-auto lg:max-w-64"
+            >
+                Follow them up on each Panel's portal, then note it on the
+                claim.
+            </p>
+        </section>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <div
+                role="group"
+                aria-label="Panel"
+                class="flex w-fit max-w-full min-w-0 [scrollbar-width:none] flex-nowrap gap-0.5 overflow-x-auto rounded-full bg-muted p-[3px]"
+            >
+                <SlidingPill />
+                <button
+                    v-for="option in [
+                        { value: '', label: 'All Panels' },
+                        ...panels.map((panel) => ({
+                            value: panel.code,
+                            label: `${panel.name} · ${panel.followUpDays} ${dayWord(panel.followUpDays)}`,
+                        })),
+                    ]"
+                    :key="option.value"
+                    type="button"
+                    :aria-pressed="chosenPanel === option.value"
+                    class="inline-flex min-h-11 shrink-0 items-center rounded-full px-4 text-[13.5px] font-medium whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :class="
+                        chosenPanel === option.value
+                            ? 'bg-card text-foreground shadow-card'
+                            : 'text-muted-foreground hover:text-foreground'
+                    "
+                    @click="go(option.value)"
+                >
+                    {{ option.label }}
+                </button>
             </div>
+            <details
+                class="group text-[12.5px] text-muted-foreground lg:ml-auto"
+            >
+                <summary
+                    class="flex min-h-11 cursor-pointer list-none items-center gap-1 lg:min-h-9"
+                >
+                    <ChevronDown
+                        aria-hidden="true"
+                        class="size-4 -rotate-90 transition-transform group-open:rotate-0"
+                    />
+                    What counts as an action
+                </summary>
+                <ul class="max-w-md list-disc space-y-0.5 pb-2 pl-5">
+                    <li>
+                        An action is a submission, query, decision, amount
+                        change, note, payment or photo.
+                    </li>
+                    <li>Paid and rejected claims are not listed.</li>
+                    <li>Claims not yet submitted are on the Overdue tab.</li>
+                    <li>Change a Panel's follow-up days in Panel Setup.</li>
+                </ul>
+            </details>
         </div>
-        <p class="text-sm text-muted-foreground">
-            An action is a submission, query, decision, amount change, note,
-            payment or photo. Paid and rejected claims are not listed. Change a
-            Panel's follow-up days in Panel Setup.
-        </p>
-        <p class="text-sm text-muted-foreground">
-            Claims not yet submitted are on the Overdue tab.
-        </p>
 
         <p
             v-if="claims.data.length === 0"
-            class="rounded-[26px] border border-dashed p-10 text-center text-sm text-muted-foreground"
+            class="rounded-2xl bg-card p-10 text-center text-sm text-muted-foreground shadow-card dark:ring-1 dark:ring-white/5"
             data-testid="follow-up-empty"
         >
             No claim needs a follow-up right now.
         </p>
         <section
             v-else
-            class="rounded-[26px] bg-card p-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
+            class="rounded-2xl bg-card px-4 py-1.5 shadow-card dark:ring-1 dark:ring-white/5"
         >
-            <div class="mx-2 mb-2 flex flex-wrap items-baseline gap-2.5 pt-1">
-                <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                    {{ filters.panel === '' ? 'All Panels' : filters.panel }} ·
-                    {{ claims.total }} to follow up
-                </h2>
-                <span class="text-[12.5px] text-muted-foreground"
-                    >longest without action first · read only</span
-                >
-            </div>
-            <ul class="flex flex-col" aria-label="Claims to follow up">
+            <h2 class="sr-only">Claims to follow up, longest wait first</h2>
+            <ul
+                class="divide-y divide-border/60"
+                aria-label="Claims to follow up"
+            >
                 <li
                     v-for="claim in claims.data"
                     :key="claim.publicId"
-                    class="grid gap-2 rounded-[14px] px-3 py-2.5 text-sm hover:bg-muted/50 md:min-h-14 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto_auto] md:items-center"
+                    class="grid cursor-pointer gap-3 py-3 text-sm hover:bg-muted/40 md:grid-cols-[minmax(0,2fr)_minmax(0,1.6fr)_12rem_auto] md:items-center"
+                    data-testid="follow-up-row"
+                    @click="openRow($event, claim.showUrl)"
                 >
                     <div class="min-w-0">
-                        <Link
-                            :href="claim.showUrl"
-                            class="font-medium underline-offset-2 hover:underline"
+                        <p class="font-medium wrap-anywhere">
+                            {{ claim.patientName }}
+                        </p>
+                        <p
+                            class="text-[12.5px] wrap-anywhere text-muted-foreground"
                         >
                             Claim {{ claim.claimNo
                             }}<template v-if="claim.supplementaryTo">
                                 · Supplementary to
                                 {{ claim.supplementaryTo }}</template
                             >
-                        </Link>
-                        <span class="font-mono text-xs text-muted-foreground">
-                            · {{ claim.invoiceNumber }}</span
-                        >
-                        <p class="wrap-anywhere">
-                            {{ claim.patientName }} · {{ claim.panelName }}
-                        </p>
-                        <p class="text-xs text-muted-foreground">
-                            {{ claim.status }} · {{ claim.amountLabel }}
+                            · {{ claim.invoiceNumber }} ·
+                            {{ claim.panelName }} · {{ claim.amountLabel }}
                             {{ myr(claim.amountSen) }}
                         </p>
                     </div>
-                    <div class="min-w-0">
-                        <p class="font-medium">{{ claim.lastAction }}</p>
-                        <p class="text-xs wrap-anywhere text-muted-foreground">
-                            {{ claim.lastActionDate }}
-                            <template v-if="claim.lastActionBy">
-                                · by {{ claim.lastActionBy }}</template
+                    <div
+                        class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+                    >
+                        <StatusBadge :status="claim.status" />
+                        <span
+                            class="text-[12.5px] wrap-anywhere text-muted-foreground"
+                            >{{ claim.lastAction }} · {{ claim.lastActionDate
+                            }}<template v-if="claim.lastActionBy">
+                                · {{ claim.lastActionBy }}</template
+                            ></span
+                        >
+                    </div>
+                    <div>
+                        <p
+                            class="flex items-baseline justify-between gap-2 tabular-nums"
+                        >
+                            <span class="font-medium text-destructive"
+                                >{{ claim.daysSinceAction }}
+                                {{ dayWord(claim.daysSinceAction) }}, no
+                                action</span
+                            >
+                            <span class="text-[12px] text-muted-foreground"
+                                >limit {{ claim.followUpDays }}</span
                             >
                         </p>
-                    </div>
-                    <p
-                        class="font-medium text-destructive tabular-nums md:text-right"
-                    >
-                        {{ claim.daysSinceAction }}
-                        {{ claim.daysSinceAction === 1 ? 'day' : 'days' }}, no
-                        action
-                        <span
-                            class="block text-xs font-normal text-muted-foreground"
+                        <div
+                            aria-hidden="true"
+                            class="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-destructive"
                         >
-                            Follow up after {{ claim.followUpDays }}
-                            {{ claim.followUpDays === 1 ? 'day' : 'days' }}
-                        </span>
-                    </p>
+                            <span
+                                class="h-full bg-muted"
+                                :style="{ width: `${limitShare(claim)}%` }"
+                            />
+                        </div>
+                        <span class="sr-only"
+                            >Follow up after {{ claim.followUpDays }}
+                            {{ dayWord(claim.followUpDays) }}</span
+                        >
+                    </div>
                     <Button
                         as-child
-                        variant="secondary"
-                        class="min-h-11 rounded-full px-4"
+                        variant="outline"
+                        class="min-h-11 rounded-full px-4 lg:min-h-9"
                     >
                         <Link
                             :href="claim.showUrl"

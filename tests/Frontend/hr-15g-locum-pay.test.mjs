@@ -102,7 +102,7 @@ test('the statement is a table from 768 px and cards below it; amounts use tabul
     assert.match(view, /class="flex flex-col gap-3 md:hidden"/);
     assert.match(
         view,
-        /hidden overflow-x-auto rounded-xl border bg-card md:block/,
+        /hidden overflow-x-auto rounded-\[18px\] bg-muted\/50 md:block/,
     );
     assert.match(view, /<caption class="sr-only">/);
     assert.match(view, /tabular-nums/);

@@ -18,7 +18,6 @@ const controller = readFileSync(
 test('Consultation settings replicates diagnosis list, batch add and disabled later modules', () => {
     for (const label of [
         'Consultation settings',
-        'Registration settings',
         'Panel Setup',
         'Clinical modules',
         'Antenatal record (Buku Pink)',
@@ -35,6 +34,8 @@ test('Consultation settings replicates diagnosis list, batch add and disabled la
     }
 
     assert.match(page, /\['all', 'active', 'archived'\]/);
+    // Page review (owner OK, 9 Dec 2026): Registration settings is reached through the shared clinic settings tabs.
+    assert.match(page, /<ClinicSettingsTabs current="consultation" \/>/);
     // The later modules stay off and disabled: the older hand-made switch or the shared Switch with :model-value="false" disabled.
     assert.match(
         page,

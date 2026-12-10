@@ -6,6 +6,8 @@ import HomeCardView from '@/components/spaces/HomeCardView.vue';
 import type { HomeCard } from '@/components/spaces/HomeCardView.vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
 import { useClockShortcut } from '@/composables/useClockShortcut';
+import { openRow } from '@/composables/useRowLink';
+import { waitDuration } from '@/lib/waiting-time';
 
 // CL3 CA home (owner, 29 Nov 2026: "look exactly like the demo"): the Clinic Assistant's My day, a 1:1 port of the demo's
 // HomeCA. Every figure comes from the server (each behind its own board's permission and the active branch); a part the
@@ -227,7 +229,7 @@ const pill = computed(() => {
         return {
             label: 'Clock out',
             cls: 'is-in',
-            note: `${props.ring?.clockedInLabel ?? 'Clocked in'} · server time`,
+            note: props.ring?.clockedInLabel ?? 'Clocked in',
         };
     }
 
@@ -242,7 +244,7 @@ const pill = computed(() => {
     return {
         label: 'Clock in',
         cls: 'is-out',
-        note: `Records the server time for ${place.value}`,
+        note: '',
     };
 });
 const canPress = computed(
@@ -330,7 +332,9 @@ const tiles = computed(() => {
         {
             k: 'Dispensary',
             v: ds ? ds.count : NA,
-            sub: ds ? `${ds.inProgress} being prepared` : NA_TEXT,
+            sub: ds
+                ? `${Math.max(ds.count - ds.inProgress, 0)} waiting · ${ds.inProgress} being prepared`
+                : NA_TEXT,
             dot: '#af52de',
             pulse: false,
             warn: false,
@@ -414,12 +418,15 @@ const nextRows = computed(() => {
             tagCls: kind.cls,
             title: t.title,
             sub: t.notReady ? `Not ready to call · ${t.notReady}` : t.detail,
+            // A held row's minutes only mark "held too long" (the server sends 30), so it says so instead of a time.
             chip:
-                t.minutes > 0
-                    ? `${t.minutes} min`
-                    : t.kind === 'payment'
-                      ? 'Bill'
-                      : 'New',
+                t.kind === 'held' && t.minutes > 0
+                    ? 'Held too long'
+                    : t.minutes > 0
+                      ? waitDuration(t.minutes)
+                      : t.kind === 'payment'
+                        ? 'Bill'
+                        : 'New',
             chipCls:
                 t.tone === 'red'
                     ? 'is-bad'
@@ -459,13 +466,20 @@ const week = computed(() => {
 
         return {
             iso,
-            dow: ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'][i],
+            dow: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i],
             dn: String(d.getUTCDate()),
             word: row?.word ?? (iso > todayIso ? 'Not yet' : 'Off'),
             today: iso === todayIso,
             worked: !!worked,
         };
     });
+});
+const workedText = computed(() => {
+    const count = week.value.filter((d) => d.worked).length;
+
+    return count === 0
+        ? 'No days worked yet'
+        : `${count} ${count === 1 ? 'day' : 'days'} worked this week`;
 });
 const leaveRows = computed(() =>
     props.leave && 'rows' in props.leave ? props.leave.rows : [],
@@ -496,7 +510,9 @@ const leaveRows = computed(() =>
                             class="kpca-pill"
                             :class="pill.cls"
                             :aria-disabled="!canPress"
-                            aria-describedby="kpca-clk-note"
+                            :aria-describedby="
+                                pill.note ? 'kpca-clk-note' : undefined
+                            "
                             data-test="ca-clock"
                             @click="canPress && press()"
                         >
@@ -504,9 +520,12 @@ const leaveRows = computed(() =>
                                 pill.label
                             }}
                         </button>
-                        <span id="kpca-clk-note" class="kpca-note">{{
-                            pill.note
-                        }}</span>
+                        <span
+                            v-if="pill.note"
+                            id="kpca-clk-note"
+                            class="kpca-note"
+                            >{{ pill.note }}</span
+                        >
                     </div>
                 </div>
                 <p v-if="ring?.refusal" class="kpca-note">{{ ring.refusal }}</p>
@@ -518,7 +537,7 @@ const leaveRows = computed(() =>
                         </div>
                     </div>
                 </div>
-                <div class="kpca-shift">
+                <div v-if="shift" class="kpca-shift">
                     <div
                         class="kpca-bar"
                         role="progressbar"
@@ -618,11 +637,6 @@ const leaveRows = computed(() =>
                     </div>
                 </div>
                 <MyRoutine :routine="routine" variant="ca" />
-                <span class="kpca-foot"
-                    >Your own checklist from My day. Add to my routine or Edit
-                    list changes only your list; a removed item can be restored.
-                    Each tick is saved with the time.</span
-                >
             </section>
 
             <template v-if="!custom">
@@ -634,9 +648,10 @@ const leaveRows = computed(() =>
                     <div class="kpca-head">
                         <h2 id="kpca-now">Right now at {{ place }}</h2>
                         <span class="kpca-sub"
-                            ><span class="kpca-live" aria-hidden="true" />Live ·
-                            refreshes every 10 seconds, like the Registration
-                            board</span
+                            ><span
+                                class="kpca-live"
+                                aria-hidden="true"
+                            />Live</span
                         >
                         <Link
                             v-if="now?.boardHref"
@@ -677,9 +692,6 @@ const leaveRows = computed(() =>
                     <div class="kpca-wait">
                         <div class="kpca-wait-head">
                             <h3>Waiting, longest first</h3>
-                            <span class="kpca-hint"
-                                >Amber from 30 minutes, red from 60</span
-                            >
                             <button
                                 v-if="waitRows.length > 3"
                                 type="button"
@@ -719,7 +731,7 @@ const leaveRows = computed(() =>
                                 <span
                                     class="kpca-chip"
                                     :class="chipTone(w.minutes)"
-                                    >Waiting {{ w.minutes }} min</span
+                                    >Waiting {{ waitDuration(w.minutes) }}</span
                                 >
                             </Link>
                             <p v-if="!waitRows.length" class="kpca-empty">
@@ -746,7 +758,8 @@ const leaveRows = computed(() =>
                         <div
                             v-for="r in nextRows"
                             :key="r.key"
-                            class="kpca-row"
+                            class="kpca-row cursor-pointer hover:bg-muted/40"
+                            @click="openRow($event, r.href)"
                         >
                             <span
                                 class="kpca-tag"
@@ -774,10 +787,6 @@ const leaveRows = computed(() =>
                         All clear for now. New work shows here as it arrives on
                         the boards.
                     </p>
-                    <span class="kpca-foot"
-                        >The button opens the right board. A row clears by
-                        itself once the work is saved there.</span
-                    >
                 </section>
             </template>
             <HomeCardView
@@ -808,10 +817,7 @@ const leaveRows = computed(() =>
                 >
                     <div class="kpca-head">
                         <h2 id="kpca-wk">My week</h2>
-                        <span class="kpca-sub"
-                            >{{ week.filter((d) => d.worked).length }} days
-                            worked this week</span
-                        >
+                        <span class="kpca-sub">{{ workedText }}</span>
                         <Link
                             v-if="rosterHref"
                             :href="rosterHref"
@@ -974,11 +980,6 @@ const leaveRows = computed(() =>
                         </div>
                     </div>
                     <MyRoutine :routine="routine" variant="ca" />
-                    <span class="kpca-foot"
-                        >Your own checklist from My day. Add to my routine or
-                        Edit list changes only your list; a removed item can be
-                        restored. Each tick is saved with the time.</span
-                    >
                 </section>
             </div>
         </div>

@@ -10,32 +10,35 @@ const read = (path) =>
 const page = read(
     'resources/js/pages/InventoryServicesSettings/MedicineDetails.vue',
 );
-const nav = page.slice(
-    page.indexOf('<nav'),
-    page.indexOf('</nav>', page.indexOf('<nav')),
-);
-
-test('the Prescribing Options settings menu has no Price tier item: the current page and a link to Suppliers', () => {
-    assert.doesNotMatch(nav, /Price tier/);
-    assert.doesNotMatch(nav, /aria-disabled/);
-    assert.match(nav, /aria-current="page"[\s\S]*Prescribing Options/);
-    assert.match(nav, /href="\/inventory-services-settings\/suppliers"/);
-});
-
+// Page review C (owner, 9 Dec 2026): Prescribing Options and Suppliers are tabs of the one Catalogue hub, so the old
+// two-item settings menu is gone; the hub's own tab list is checked for no Price tier instead.
 const suppliers = read(
     'resources/js/pages/InventoryServicesSettings/Suppliers.vue',
 );
-const supplierNav = suppliers.slice(
-    suppliers.indexOf('<nav'),
-    suppliers.indexOf('</nav>', suppliers.indexOf('<nav')),
-);
+const hubs = read('resources/js/lib/inventory-hubs.ts');
+const catalogue = hubs.slice(hubs.indexOf('catalogue: {'));
 
-test('the Suppliers settings menu matches: no Price tier item', () => {
-    assert.doesNotMatch(supplierNav, /Price tier/);
-    assert.doesNotMatch(supplierNav, /aria-disabled/);
+test('Prescribing Options and Suppliers are Catalogue hub tabs with no Price tier item', () => {
+    for (const [source, key] of [
+        [page, 'options'],
+        [suppliers, 'suppliers'],
+    ]) {
+        assert.match(
+            source,
+            new RegExp(`<InventoryHubTabs hub="catalogue" current="${key}" />`),
+        );
+        assert.match(source, /<InventoryHubLinks current="catalogue" \/>/);
+        assert.doesNotMatch(source, /Price tier/);
+        assert.doesNotMatch(
+            source,
+            /aria-label="Inventory and services settings"/,
+        );
+    }
+
+    assert.doesNotMatch(catalogue, /Price tier/);
     assert.match(
-        supplierNav,
-        /href="\/inventory-services-settings\/medicine-details"/,
+        catalogue,
+        /href: '\/inventory-services-settings\/medicine-details'/,
     );
-    assert.match(supplierNav, /aria-current="page"[\s\S]*Suppliers/);
+    assert.match(catalogue, /href: '\/inventory-services-settings\/suppliers'/);
 });

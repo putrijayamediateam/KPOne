@@ -46,7 +46,10 @@ test('approve and return are offered only where the server allows the decision',
     );
 });
 
+// Owner, 8 Dec 2026: the link to the daily cash closing is now its pill in the shared Collect and close bar.
 test('Card Terminal Reconciliation links to the daily cash closing', () => {
-    assert.ok(terminal.includes('href="/cash-closings"'));
-    assert.ok(terminal.includes('Daily cash closing'));
+    assert.match(terminal, /<CollectCloseTabs current="terminal" \/>/);
+    const tabs = read('resources/js/components/billing/CollectCloseTabs.vue');
+    assert.ok(tabs.includes("href: '/cash-closings',"));
+    assert.ok(tabs.includes("label: 'Daily cash closing',"));
 });

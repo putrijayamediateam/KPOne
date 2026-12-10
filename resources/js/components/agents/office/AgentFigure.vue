@@ -74,6 +74,17 @@ const pants = '#334155';
         @keydown.space.prevent="select"
     >
         <ellipse class="shadow" cx="0" cy="0" rx="13" ry="5.5" />
+        <!-- A soft halo on the floor in the agent's light colour; it pulses while the agent works (layout C). -->
+        <ellipse
+            v-if="agent.isEnabled"
+            class="halo"
+            :class="{ 'halo-live': agent.light === 'green' }"
+            cx="0"
+            cy="0"
+            rx="18"
+            ry="7.5"
+            :fill="LIGHT_COLOURS[agent.light]"
+        />
         <ellipse
             v-if="selected"
             class="ring"
@@ -361,6 +372,23 @@ const pants = '#334155';
 }
 .shadow {
     fill: rgb(15 23 42 / 0.18);
+}
+.halo {
+    opacity: 0.35;
+    filter: blur(2px);
+}
+.halo-live {
+    animation: halo-pulse 2.4s ease-in-out infinite;
+}
+@keyframes halo-pulse {
+    50% {
+        opacity: 0.7;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .halo-live {
+        animation: none;
+    }
 }
 .ring {
     stroke: var(--office-focus);

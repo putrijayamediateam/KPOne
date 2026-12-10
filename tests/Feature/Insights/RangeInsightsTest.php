@@ -4,6 +4,7 @@ namespace Tests\Feature\Insights;
 
 use App\Domain\Queue\Models\QueueEntry;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Feature\Billing\BillingTestCase;
 
@@ -105,6 +106,9 @@ class RangeInsightsTest extends BillingTestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('data.report.summary.visits', 1)
+                // The age and gender pyramid: one count per age band and sex, adding up to the patients.
+                ->has('data.report.ageByGender', 6)
+                ->where('data.report.ageByGender', fn (Collection $bands): bool => $bands->flatten()->sum() === 1)
                 ->missing('data.report.patientNames')
                 ->missing('data.report.identifiers'));
     }

@@ -57,7 +57,10 @@ test('the page explains how to settle, how Panel payment works and what is waiti
 test('the entry form is cleared with both amounts and the use-amount-due shortcuts fill them', () => {
     assert.ok(billing.includes("responsibility_amount: '',"));
     assert.match(billing, /onSuccess: \(\) => \{ clearEntry\(\);/);
-    assert.match(billing, /Object.assign\(form, \{ amount: '', responsibility_amount: ''/);
+    assert.match(
+        billing,
+        /Object.assign\(form, \{ amount: '', responsibility_amount: ''/,
+    );
     assert.ok(billing.includes('@click="form.amount = dueNowText"'));
     assert.ok(
         billing.includes('@click="form.responsibility_amount = dueNowText"'),

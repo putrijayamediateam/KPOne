@@ -48,15 +48,12 @@ test('Classic Medical certificates keeps every wording string on this clinical d
     for (const text of [
         'Medical certificates',
         'Issue MC',
-        'Doctor-approved wording.',
-        'Fixed English revision 3.',
-        'Issuance retains pre-signature content only.',
-        'Wet-sign the paper and retain a signed duplicate.',
-        'No signed original or final PDF is archived.',
+        // Page review 23 (owner, 8 Dec 2026): the wording box became one plain line, and the empty state plain words.
+        'Approved wording, English revision 3.',
+        'Wet-sign the printed MC and keep a signed copy.',
         'Verified professional name and MMC registration are required.',
-        'MC evidence saved. Review the document before printing.',
         'Branch changed. Reload this visit before viewing MC history.',
-        'No MC has been issued for this visit. First issue requires Serving, not held, before clinical checkout.',
+        'No MC yet for this visit. You can issue one while the patient is being seen, before checkout.',
         'One first MC may be issued per consultation.',
         'Voiding it closes this MC chain; another MC cannot be issued for this consultation.',
         'View / print copy',
@@ -94,7 +91,7 @@ test('Classic Medical certificates keeps the chain rule and the replace sheet de
         'Voiding it closes this MC chain; another MC cannot be issued for this consultation.',
         'copy is marked VOID.',
         'One first MC may be issued per consultation. The original issuer may replace the current MC.',
-        'First issue requires Serving, not held, before clinical checkout.',
+        'You can issue one while the patient is being seen, before checkout.',
         "change_reason: 'dates_corrected',",
     ]) {
         assert.ok(

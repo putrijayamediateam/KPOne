@@ -72,4 +72,46 @@ class PatientTodayListTest extends VisitTestCase
         $this->selectBranch($panelOfficer);
         $this->assertNull(app(PatientTodayListService::class)->forActor($panelOfficer));
     }
+
+    public function test_the_patients_page_shows_the_same_today_count_as_the_registration_board(): void
+    {
+        // Owner, 4 Dec 2026 (page review): the Today tab keeps its count on the Patients page.
+        $ca = $this->actor('ca');
+        $start = Carbon::now('Asia/Kuala_Lumpur')->setTime(10, 0)->utc();
+        Carbon::setTestNow($start);
+        $this->register($ca, $this->patient($ca, ['full_name' => 'Synthetic Count Patient 1']));
+        $this->register($ca, $this->patient($ca, ['full_name' => 'Synthetic Count Patient 2']));
+
+        $this->selectBranch($ca);
+        $board = $this->get(route('registration.index'))->assertOk()->inertiaProps('visits.tabCounts.all');
+        $this->assertSame(2, $board);
+        $this->get(route('patients.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('Patient/Index')->where('frameCounts.today', 2));
+
+        // A role that cannot review online check-ins gets no count for that tab.
+        $doctor = $this->actor('resident_doctor');
+        $this->assertFalse($doctor->can('public_intakes.review.branch'));
+        $this->selectBranch($doctor);
+        $this->get(route('patients.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('frameCounts.today', 2)->where('frameCounts.onlineCheckIn', null));
+        Carbon::setTestNow();
+    }
+
+    public function test_create_patient_opened_from_register_visit_returns_there_with_the_new_patient(): void
+    {
+        $ca = $this->actor('ca');
+        $this->selectBranch($ca);
+        $attributes = fn (string $name, string $phone, string $nric): array => [
+            'full_name' => $name, 'sex' => 'female', 'date_of_birth' => '1990-01-01', 'mobile_phone' => $phone,
+            'identifiers' => [['identifier_type' => 'nric', 'value' => $nric]], 'duplicate_override' => true,
+            'emergency_contact_name' => 'Synthetic Emergency Contact', 'emergency_contact_relationship' => 'sibling', 'emergency_contact_phone' => '0123456700',
+        ];
+
+        $this->post(route('patients.store'), [...$attributes('Synthetic Return Patient', '0123456701', '900101015551'), 'then_register' => true])
+            ->assertRedirect(route('registration.create', ['patient' => 'KP-00000001']));
+
+        // Without the flag the usual patient page follows.
+        $this->post(route('patients.store'), $attributes('Synthetic Plain Patient', '0123456702', '900101015552'))
+            ->assertRedirect(route('patients.show', 'KP-00000002'));
+    }
 }

@@ -25,6 +25,8 @@ return [
     // A local model behind a laptop: fail fast when it is off, and give one answer time to think.
     'connect_timeout_seconds' => (int) env('AI_CHAT_CONNECT_TIMEOUT', 3),
     'timeout_seconds' => (int) env('AI_CHAT_TIMEOUT', $local ? 45 : 25),
+    // The consultation helper (docs/agents/AI-CONSULTATION-DESIGN.md section 4) gives up sooner: the doctor is waiting.
+    'consultation_timeout_seconds' => 20,
     // One message may run several model rounds; the whole message stops after this many seconds. Kept under the web
     // server's 60-second gateway timeout.
     'deadline_seconds' => (int) env('AI_CHAT_DEADLINE', 55),

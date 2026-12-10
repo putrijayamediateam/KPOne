@@ -19,6 +19,11 @@ export type PatientDetail = {
         nationalityCode: string | null;
     };
     contact: { mobilePhone: string | null; email: string | null };
+    emergencyContact: {
+        name: string;
+        relationship: string;
+        phone: string;
+    } | null;
     address: {
         line1: string | null;
         line2: string | null;
@@ -54,4 +59,8 @@ export type PatientFormValues = {
     city: string;
     state: string;
     country_code: string;
+    emergency_contact_name: string;
+    emergency_contact_relationship: string;
+    emergency_contact_phone: string;
+    emergency_contact_phone_country?: string;
 };

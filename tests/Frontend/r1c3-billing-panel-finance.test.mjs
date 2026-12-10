@@ -30,7 +30,8 @@ test('Panel and Finance work queues compile with operational table and action se
     assert.match(work, /variant="secondary"/);
     assert.doesNotMatch(work, /<a[\s>]/);
     assert.doesNotMatch(work, /underline/);
-    assert.match(work, /panel\.value \? 7 : 11/);
+    // Page 117 layout A (owner, 10 Dec 2026): the table has a column per invoice part, counted from PARTS.
+    assert.match(work, /:columns="columnCount"/);
     assert.match(work, /text-right[^\n]*tabular-nums/);
 });
 

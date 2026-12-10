@@ -127,6 +127,12 @@ class TriageService
                 if ($data['chosen_zone'] === null) {
                     $this->refuse('chosen_zone', 'Confirm the suggested zone or choose another.');
                 }
+                // PostgreSQL refuses a triage time outside the visit (registered at most three days earlier), because the
+                // save time sets the age group. Refuse it here in words, not as a database error (page review 20).
+                $registered = CarbonImmutable::instance($lockedVisit->registered_at);
+                if ($now->lessThan($registered) || $now->greaterThan($registered->addDays(3))) {
+                    $this->refuse('triage', 'This visit was registered more than three days ago, so it can no longer be triaged. Register a new visit for today.');
+                }
                 $ageBand = $this->ageBand($lockedVisit, $branch->timezone, $guideline->child_age_limit_years, $now);
                 $assessment = TriageZoneRules::suggest($readings, $data['red_flag_codes'], $data['yellow_sign_codes'], $ageBand, self::limits($guideline));
                 $suggested = $assessment['zone'];

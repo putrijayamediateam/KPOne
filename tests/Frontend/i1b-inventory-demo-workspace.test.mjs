@@ -50,30 +50,29 @@ test('Inventory workspace exposes three read-only operational views and filters'
     const page = read('resources/js/pages/Inventory/Index.vue');
 
     for (const label of [
-        'Stock Overview',
-        'Batch & Expiry',
+        // Page 44 (owner pick C, 8 Dec 2026): sentence case, and the stock list says Medicine.
+        'Batches and expiry',
         'Movements',
-        'SKU / Item',
         'Medicine',
         'Location',
         'Batch',
         'Expiry',
         'Quantity',
-        'Opening Balance',
-        'Inventory Transfer',
+        'Opening balance',
+        'Inventory transfer',
         'Dispense',
-        'Purchase Receipt',
-        'Transfer Dispatch',
-        'Transfer Receipt',
-        'Stock Count Gain',
-        'Stock Count Loss',
-        'Adjustment In',
-        'Adjustment Out',
+        'Purchase receipt',
+        'Transfer dispatch',
+        'Transfer receipt',
+        'Stock count gain',
+        'Stock count loss',
+        'Adjustment in',
+        'Adjustment out',
     ]) {
         assert.match(page, new RegExp(label.replace('&', '&amp;|&')));
     }
 
-    assert.match(page, /SKU, item or medicine/);
+    assert.match(page, /Search medicine or SKU/);
     assert.match(page, /All branch locations/);
     assert.match(page, /No inventory records/);
     assert.match(page, /<CompactPagination/);

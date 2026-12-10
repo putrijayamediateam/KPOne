@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head } from '@inertiajs/vue3';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import PackIssuedLabel from '@/components/panel/PackIssuedLabel.vue';
 import type { PackIssued } from '@/components/panel/PackIssuedLabel.vue';
 import { Button } from '@/components/ui/button';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { myr } from '@/types/billing';
 import type { PrintLetterhead } from '@/types/letterhead';
 
@@ -100,10 +102,6 @@ const letterheadIncomplete = computed(
         (!props.letterhead.details.phone && !props.letterhead.details.email),
 );
 const single = computed(() => props.pack.claims.length === 1);
-const countLabel = computed(
-    () =>
-        `${props.pack.claimCount} claim${props.pack.claimCount === 1 ? '' : 's'}`,
-);
 const signed = (sen: number) => (sen < 0 ? '−' : '+') + myr(Math.abs(sen));
 // PNL-16: never negative; a claim above the invoice total (claim-only adjustment) shows no balance row.
 const unclaimedSen = (claim: {
@@ -112,113 +110,180 @@ const unclaimedSen = (claim: {
 }) => Math.max(0, claim.invoiceTotalSen - claim.claimAmountSen);
 const quantity = (value: string) => value.replace(/\.?0+$/, '') || '0';
 const print = () => window.print();
+// Page review 110: the page list names each sheet in print order and highlights the one being read.
+const sheets = computed(() => [
+    ...(single.value
+        ? []
+        : [{ id: 'pack-cover', title: 'Cover', note: 'always printed' }]),
+    ...props.pack.claims.map((claim) => ({
+        id: `pack-claim-${claim.publicId}`,
+        title: `Claim ${claim.claimNo}`,
+        note: claim.patientName,
+    })),
+]);
+// shortcut: one sheet per claim; a claim with many items can run onto a second sheet, which this count does not see.
+const sheetCount = computed(() => sheets.value.length);
+const activeSheet = ref(sheets.value[0]?.id ?? '');
+let observer: IntersectionObserver | null = null;
+onMounted(() => {
+    observer = new IntersectionObserver(
+        (entries) => {
+            const seen = entries.find((entry) => entry.isIntersecting);
+
+            if (seen) {
+                activeSheet.value = seen.target.id;
+            }
+        },
+        { rootMargin: '-30% 0px -60% 0px' },
+    );
+    sheets.value.forEach((sheet) => {
+        const element = document.getElementById(sheet.id);
+
+        if (element) {
+            observer?.observe(element);
+        }
+    });
+});
+onBeforeUnmount(() => observer?.disconnect());
 </script>
 
 <template>
     <Head title="Panel claim pack" />
     <div
-        class="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 px-4 py-6 lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] print:block print:max-w-none print:p-0"
+        class="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-4 px-4 py-6 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start print:block print:max-w-none print:p-0"
     >
+        <header class="flex items-start gap-3 lg:col-span-2 print:hidden">
+            <BackLink :href="backUrl" :label="backLabel" />
+            <div class="min-w-0">
+                <h1
+                    id="pack-toolbar-heading"
+                    class="text-[19px] font-semibold tracking-[-0.01em]"
+                >
+                    Claim pack
+                </h1>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ pack.branchName }}
+                </p>
+            </div>
+        </header>
+
+        <!-- Page review 110, layout C (owner, 8 Dec 2026): a blue top card with the Panel, the pack's figures and Print;
+             the numbered page list follows the sheet being read. Only the screen changes; the A4 sheets are untouched. -->
         <section
-            class="flex flex-col gap-3 rounded-[20px] bg-card p-4 text-card-foreground shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:col-span-2 print:hidden"
+            class="grid items-center gap-4 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 lg:col-span-2 lg:grid-cols-[minmax(0,1fr)_auto_auto] dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.24),rgba(0,98,204,0.08))] print:hidden"
             aria-labelledby="pack-toolbar-heading"
             data-testid="pack-toolbar"
         >
-            <div
-                class="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
+            <div class="min-w-0 space-y-1">
+                <h2
+                    class="text-lg font-semibold tracking-[-0.01em] wrap-anywhere"
+                >
+                    {{ pack.panelName }}
+                </h2>
+                <p
+                    v-if="issued"
+                    class="text-sm text-muted-foreground"
+                    data-testid="pack-issued-line"
+                >
+                    Frozen copy:
+                    {{ issued.recordedLabel.toUpperCase() }} (version
+                    {{ issued.version }}){{
+                        issued.printedByYou ? ' by you' : ''
+                    }}
+                    at {{ issued.printedAt }} (branch time). Photos are not
+                    printed. Use A4 paper.
+                </p>
+                <p v-else class="text-sm text-muted-foreground">
+                    Photos are not printed. Use A4 paper. Opening this pack is
+                    recorded. This page is a preview, not an issued copy.
+                </p>
+                <p
+                    v-if="letterheadIncomplete"
+                    role="alert"
+                    class="rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                    data-testid="pack-letterhead-incomplete"
+                >
+                    Clinic letterhead is incomplete. Set it in Business details.
+                </p>
+            </div>
+            <dl
+                aria-label="Pack figures"
+                class="grid grid-cols-3 gap-2"
+                data-testid="pack-figures"
             >
-                <div class="min-w-0">
-                    <h1
-                        id="pack-toolbar-heading"
-                        class="text-[19px] font-semibold tracking-[-0.01em]"
-                    >
-                        Claim pack
-                    </h1>
-                    <p class="text-[13px] text-muted-foreground">
-                        {{ pack.panelName }} · {{ countLabel }} · A4<template
-                            v-if="!single"
-                        >
-                            · cover plus one page per claim</template
-                        >
-                    </p>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2"
+                >
+                    <dt class="text-xs text-muted-foreground">Claims</dt>
+                    <dd class="text-base font-semibold tabular-nums">
+                        {{ pack.claimCount }}
+                    </dd>
                 </div>
                 <div
-                    class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-2"
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2"
                 >
-                    <Button
-                        as-child
-                        variant="secondary"
-                        class="min-h-11 justify-start rounded-full"
-                    >
-                        <Link :href="backUrl">← {{ backLabel }}</Link>
-                    </Button>
-                    <Button
-                        type="button"
-                        class="min-h-11 w-full rounded-full sm:w-auto"
-                        data-testid="pack-print"
-                        @click="print"
-                    >
-                        Print or save as PDF
-                    </Button>
+                    <dt class="text-xs text-muted-foreground">Sheets</dt>
+                    <dd class="text-base font-semibold tabular-nums">
+                        {{ sheetCount }}
+                    </dd>
                 </div>
-            </div>
-            <p
-                v-if="issued"
-                class="text-sm text-muted-foreground"
-                data-testid="pack-issued-line"
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-3 py-2"
+                >
+                    <dt class="text-xs text-muted-foreground">Total claimed</dt>
+                    <dd
+                        class="text-base font-semibold whitespace-nowrap tabular-nums"
+                    >
+                        {{ myr(pack.totalClaimSen) }}
+                    </dd>
+                </div>
+            </dl>
+            <Button
+                type="button"
+                class="min-h-11 w-full rounded-full lg:w-auto"
+                data-testid="pack-print"
+                @click="print"
             >
-                Frozen copy: {{ issued.recordedLabel.toUpperCase() }} (version
-                {{ issued.version }}){{
-                    issued.printedByYou ? ' by you' : ''
-                }}
-                at {{ issued.printedAt }} (branch time). Photos are not printed.
-                Use A4 paper.
-            </p>
-            <p v-else class="text-sm text-muted-foreground">
-                Photos are not printed. Use A4 paper. Opening this pack is
-                recorded. This page is a preview, not an issued copy.
-            </p>
-            <p
-                v-if="letterheadIncomplete"
-                role="alert"
-                class="rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-                data-testid="pack-letterhead-incomplete"
-            >
-                Clinic letterhead is incomplete. Set it in Business details.
-            </p>
+                Print or save as PDF
+            </Button>
         </section>
 
         <nav
-            aria-label="Pages in this pack"
-            class="hidden h-fit flex-col gap-1 rounded-[20px] bg-card p-3 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:flex print:hidden"
+            aria-labelledby="pack-pages-heading"
+            class="hidden flex-col gap-1 rounded-2xl bg-card p-3 shadow-card lg:sticky lg:top-4 lg:flex dark:ring-1 dark:ring-white/5 print:hidden"
+            data-testid="pack-pages"
         >
-            <span
-                class="px-2 pb-1 text-[11px] font-semibold tracking-[0.05em] text-muted-foreground"
-                >PAGES</span
+            <h2
+                id="pack-pages-heading"
+                class="px-2 pb-1 text-[15px] font-semibold"
             >
-            <a
-                v-if="!single"
-                href="#pack-cover"
-                class="flex min-h-11 flex-col justify-center rounded-xl px-2 text-sm hover:bg-accent"
-                ><span class="font-semibold">Cover</span
-                ><span class="text-xs text-muted-foreground"
-                    >always printed</span
-                ></a
-            >
-            <a
-                v-for="(claim, index) in pack.claims"
-                :key="claim.publicId"
-                :href="`#pack-claim-${claim.publicId}`"
-                class="flex min-h-11 flex-col justify-center rounded-xl px-2 text-sm hover:bg-accent"
-                ><span class="font-semibold"
-                    >Page {{ index + (single ? 1 : 2) }}</span
-                ><span class="text-xs text-muted-foreground"
-                    >{{ claim.claimNo }} · {{ claim.patientName }}</span
-                ></a
-            >
+                Pages
+            </h2>
+            <div class="flex flex-col gap-0.5">
+                <SlidingPill pill-class="bg-accent" />
+                <a
+                    v-for="(sheet, index) in sheets"
+                    :key="sheet.id"
+                    :href="`#${sheet.id}`"
+                    :aria-current="
+                        activeSheet === sheet.id ? 'true' : undefined
+                    "
+                    class="flex min-h-11 items-center gap-2.5 rounded-xl px-2 text-sm"
+                    @click="activeSheet = sheet.id"
+                    ><span
+                        class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ index + 1 }}</span
+                    ><span class="flex min-w-0 flex-col"
+                        ><span class="font-semibold">{{ sheet.title }}</span
+                        ><span class="truncate text-xs text-muted-foreground">{{
+                            sheet.note
+                        }}</span></span
+                    ></a
+                >
+            </div>
         </nav>
         <main
-            class="flex min-w-0 flex-col gap-4 rounded-[20px] bg-muted/60 p-3 sm:p-5 print:bg-transparent print:p-0"
+            class="flex min-w-0 flex-col gap-4 rounded-2xl bg-muted/60 p-3 sm:p-5 print:bg-transparent print:p-0"
         >
             <article
                 v-if="!single"
@@ -681,8 +746,15 @@ const print = () => window.print();
     display: flex;
     gap: 0.5rem;
 }
+/* Owner, 9 Dec 2026: the label ("Panel:") stays on one line; only a long value wraps. */
 .pack-facts dt {
+    flex-shrink: 0;
     font-weight: 600;
+    white-space: nowrap;
+}
+.pack-facts dd {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .pack-facts dt::after {
     content: ':';

@@ -663,6 +663,11 @@ class PayrollRunsTest extends VisitTestCase
         $this->selectBranch($this->hr);
         $this->get(route('hr.payslips.show', $payslip->public_id))->assertOk()->assertInertia(fn (Assert $page) => $page->where('payslip.own', false));
         $this->assertSame(2, DB::table('hr_payslip_opens')->count());
+        // The locked run links each person's payslip; opening the run page records no open.
+        $this->get(route('hr.payroll.runs.show', $id))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('run.people', fn ($people): bool => collect($people)->firstWhere('id', $aina->public_id)['payslipId'] === (string) $payslip->public_id
+                && collect($people)->every(fn (array $p): bool => is_string($p['payslipId']))));
+        $this->assertSame(2, DB::table('hr_payslip_opens')->count());
 
         // A payslip never changes, and only a locked run gives one.
         $this->assertRefused('P0001', fn () => DB::table('hr_payslips')->where('id', $payslip->id)->update(['snapshot_hash' => str_repeat('0', 64)]));

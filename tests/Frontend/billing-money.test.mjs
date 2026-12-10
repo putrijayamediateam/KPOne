@@ -10,7 +10,10 @@ const source = readFileSync(
 );
 const javascript = ts.transpileModule(source.replaceAll('export ', ''), {
     // billing.ts now also imports the activity-link type; handle its module marker.
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+    compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        module: ts.ModuleKind.CommonJS,
+    },
 }).outputText;
 const { toSen, myr, outstandingSen } = runInNewContext(
     `${javascript}\n({ toSen, myr, outstandingSen })`,

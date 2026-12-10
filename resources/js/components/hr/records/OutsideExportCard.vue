@@ -14,7 +14,10 @@ const { month, busy, failure, monthError, download } = useOutsideExport();
 </script>
 
 <template>
-    <details class="rounded-xl border bg-card p-4" data-test="outside-export">
+    <details
+        class="rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+        data-test="outside-export"
+    >
         <summary
             class="min-h-11 cursor-pointer content-center text-sm font-semibold lg:min-h-0"
         >

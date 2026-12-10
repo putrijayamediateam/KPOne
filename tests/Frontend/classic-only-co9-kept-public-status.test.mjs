@@ -18,8 +18,9 @@ const template = (s) => s.split('</script>')[1];
 test('Classic QR status keeps every Malay string and the privacy lines, word for word', () => {
     const strings = [
         'Status pendaftaran',
-        'KPOne · Klinik Putrijaya',
-        'Nombor queue anda',
+        // Page review (owner, 7 Dec 2026, option C): the patient sees the clinic name and Malay wording.
+        'Klinik Putrijaya',
+        'Nombor giliran anda',
         'Pesakit di hadapan anda:',
         'Anda seterusnya dalam giliran.',
         'Anggaran masa menunggu: kira-kira',

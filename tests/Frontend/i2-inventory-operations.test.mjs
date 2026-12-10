@@ -142,12 +142,13 @@ test('Inventory Operations uses KPOne controls and server-backed idempotent endp
     );
 
     for (const label of [
-        'Supplier Management',
-        'Purchase Orders & Receiving',
-        'Stock Requests & Transfers',
+        // Page 44 (owner pick C, 8 Dec 2026): sentence case.
+        'Suppliers',
+        'Purchase orders and receiving',
+        'Stock requests and transfers',
         'Stocktake',
-        'Manual Adjustment',
-        'Reorder Visibility',
+        'Manual adjustment',
+        'Reorder levels',
     ]) {
         assert.match(component, new RegExp(label));
     }

@@ -69,13 +69,15 @@ test('All memos: "N of M expected now have read", who hasn\'t as plain text with
     const page = template('page');
     assert.match(
         page,
-        /\{\{\s*memo\.read\s*\}\}\s+of\s+\{\{\s*memo\.expected\s*\}\}\s+expected\s+now\s+have\s+read/,
+        // Layout B (owner, 9 Dec 2026): "N of M read" with a thin bar on the memo card.
+        /\{\{\s*memo\.read\s*\}\}\s+of\s+\{\{\s*memo\.expected\s*\}\}\s+read/,
     );
     // Demo port: the not-yet list is always shown under the memo instead of behind a toggle button.
     assert.match(page, /Who hasn't read yet/);
     assert.match(
         page,
-        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}[Pp]ublished\s+\{\{\s*p\.publishedOn\s*\}\}/,
+        // Layout B (owner, 9 Dec 2026): name, then role · branch; the memo's own publish date is no longer repeated per row.
+        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role/,
     );
     const notYet = page.slice(page.indexOf('data-test="memo-not-yet"'));
     assert.doesNotMatch(

@@ -150,7 +150,10 @@ runInNewContext(transpile(compiled.content), {
 });
 const render = (canWhatsapp, routeKey = 'KP-TEST') =>
     renderToString(
-        createSSRApp({ render: () => h(component.exports.default, { canWhatsapp, routeKey }) }),
+        createSSRApp({
+            render: () =>
+                h(component.exports.default, { canWhatsapp, routeKey }),
+        }),
     );
 test('actual component renders the exact authorised route, privacy attributes, accessible name and disclosure', async () => {
     const html = await render(true);
@@ -167,7 +170,10 @@ test('actual component renders the exact authorised route, privacy attributes, a
     assert.match(html, /#25D366/);
     assert.match(html, /<path/);
     assert.match(html, /M23\.3 8\.7A10\.2 10\.2/);
-    assert.doesNotMatch(descriptor.scriptSetup.content, /MessageCircle|@lucide/);
+    assert.doesNotMatch(
+        descriptor.scriptSetup.content,
+        /MessageCircle|@lucide/,
+    );
     assert.doesNotMatch(html, />WhatsApp|wa\.me/);
     assert.doesNotMatch(html, /\?text=|onclick|<button/);
     assert.match(descriptor.template.content, /min-h-12 min-w-12/);
@@ -214,7 +220,8 @@ test('only already displayed saved values are bound; correction drafts and new p
     const directory = read('resources/js/pages/Patient/Index.vue');
     assert.match(directory, /:can-whatsapp="\s*patient\.canWhatsapp\s*"/);
     assert.match(directory, /:route-key="\s*patient\.patientNumber\s*"/);
-    assert.match(directory, /grid-cols-\[minmax\(0,1fr\)_auto\] md:table-row/);
+    // Page review (owner, 4 Dec 2026): the whole row opens the patient, so the WhatsApp link must stop that click.
+    assert.match(directory, /@click\.stop\s*>[\s\S]{0,200}?<WhatsAppLink/);
 
     for (const path of [
         'pages/Registration/Show.vue',

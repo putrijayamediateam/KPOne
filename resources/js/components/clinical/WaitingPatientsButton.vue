@@ -162,15 +162,15 @@ onBeforeUnmount(() => {
             <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="ghost"
                 data-testid="patients-waiting"
-                class="min-h-11"
+                class="min-h-11 rounded-full bg-muted px-3 text-xs font-medium hover:bg-muted/70 lg:min-h-9 dark:bg-white/10 dark:hover:bg-white/15"
             >
                 <UsersRound class="size-3.5" />
                 {{
                     total == null
                         ? 'Patients waiting'
-                        : `${total} patients waiting`
+                        : `${total} ${total === 1 ? 'patient' : 'patients'} waiting`
                 }}
                 <ChevronDown class="size-3.5" />
             </Button>

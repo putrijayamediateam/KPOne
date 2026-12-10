@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // HR-11c monthly audits and supervisor tasks. A record of what a person typed, not a certification. Nothing is sent: the
 // "last month not audited" line and the open tasks show only when this page is opened. Photos are images only.
-import { router, usePage } from '@inertiajs/vue3';
+import { Link, router, usePage } from '@inertiajs/vue3';
 import { Ellipsis, TriangleAlert } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import FileChooseButton from '@/components/catalogue/FileChooseButton.vue';
@@ -26,7 +26,17 @@ import {
 } from '@/components/ui/sheet';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { openRow } from '@/composables/useRowLink';
 import type { AuditItem, AuditsTabData, TaskRow } from './auditTypes';
+import {
+    panelBand,
+    panelContent,
+    panelFoot,
+    panelForm,
+    panelGroup,
+    panelLabel,
+} from './panel';
+import PanelPills from './PanelPills.vue';
 
 const props = defineProps<{ audits: AuditsTabData }>();
 const page = usePage();
@@ -34,6 +44,12 @@ const errors = computed(
     () => (page.props.errors ?? {}) as Record<string, string | undefined>,
 );
 const base = '/clinic-compliance';
+const auditHref = (audit: string) =>
+    `${base}?tab=audits&audit=${encodeURIComponent(audit)}`;
+// Page review (9 Dec 2026): with the Start card on screen, last month's gaps sit inside it, so the page says it once.
+const missedInStartCard = computed(
+    () => props.audits.canPerform && props.audits.checklistReady,
+);
 const open = (audit?: string) =>
     router.get(base, audit ? { tab: 'audits', audit } : { tab: 'audits' }, {
         preserveScroll: !audit,
@@ -288,7 +304,11 @@ const statusLabel = (s: string) =>
         />
 
         <div
-            v-if="audits.missedLastMonth.length && !audits.selected"
+            v-if="
+                audits.missedLastMonth.length &&
+                !audits.selected &&
+                !missedInStartCard
+            "
             class="flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm text-warning-strong"
             role="status"
             data-test="missed-month"
@@ -574,8 +594,49 @@ const statusLabel = (s: string) =>
                     There is no checklist yet. Ask the Director or Administrator
                     to add it under Settings.
                 </p>
+                <div
+                    v-if="
+                        audits.checklistReady && audits.missedLastMonth.length
+                    "
+                    class="flex flex-col gap-2 rounded-lg bg-warning/10 p-3 text-sm text-warning-strong"
+                    role="status"
+                    data-test="missed-month-start"
+                >
+                    <p class="flex items-start gap-2">
+                        <TriangleAlert
+                            class="mt-0.5 size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        <span
+                            >No submitted audit for last month. Start one in a
+                            click, or choose below.</span
+                        >
+                    </p>
+                    <ul class="flex flex-wrap gap-2">
+                        <li
+                            v-for="m in audits.missedLastMonth"
+                            :key="m.branchId"
+                        >
+                            <Button
+                                v-if="m.canStart"
+                                type="button"
+                                variant="outline"
+                                class="min-h-11 bg-card lg:min-h-9"
+                                :disabled="start.processing"
+                                @click="startFor(m.branchId, 'previous')"
+                                >Start {{ m.branchName }},
+                                {{ m.monthLabel }}</Button
+                            >
+                            <span
+                                v-else
+                                class="inline-flex min-h-11 items-center lg:min-h-9"
+                                >{{ m.branchName }}, {{ m.monthLabel }}</span
+                            >
+                        </li>
+                    </ul>
+                </div>
                 <form
-                    v-else
+                    v-if="audits.checklistReady"
                     class="flex flex-wrap items-end gap-3"
                     @submit.prevent="startAudit"
                 >
@@ -642,12 +703,17 @@ const statusLabel = (s: string) =>
                 <li
                     v-for="a in audits.audits"
                     :key="a.id"
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-card p-4 shadow-card"
+                    class="flex cursor-pointer flex-wrap items-center justify-between gap-3 rounded-[14px] bg-card p-4 shadow-card hover:bg-muted/40"
                     data-test="audit-row"
+                    @click="openRow($event, auditHref(a.id))"
                 >
                     <div class="min-w-0">
                         <p class="text-sm font-semibold break-words">
-                            {{ a.monthLabel }} · {{ a.branchName }}
+                            <Link
+                                :href="auditHref(a.id)"
+                                class="hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                >{{ a.monthLabel }} · {{ a.branchName }}</Link
+                            >
                         </p>
                         <p class="text-xs text-muted-foreground">
                             Started by {{ a.startedBy
@@ -801,11 +867,8 @@ const statusLabel = (s: string) =>
         </ul>
 
         <Sheet :open="done.open" @update:open="(v: boolean) => (done.open = v)">
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="task-done-sheet"
-            >
-                <SheetHeader>
+            <SheetContent :class="panelContent" data-test="task-done-sheet">
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>Mark done</SheetTitle>
                     <SheetDescription
                         >Say briefly what was done. Add photos of the fix from
@@ -814,31 +877,57 @@ const statusLabel = (s: string) =>
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="task-done-form"
+                    :class="panelForm"
                     @submit.prevent="sendDone"
                 >
                     <ErrorState
                         v-if="errors.compliance"
                         :message="errors.compliance"
                     />
-                    <div class="grid gap-1.5">
-                        <Label for="task-note">Note (optional)</Label>
-                        <Input
-                            id="task-note"
-                            v-model="done.note"
-                            maxlength="300"
-                            class="max-lg:h-11"
-                            :aria-invalid="!!errors.note"
-                        />
-                        <InputError :message="errors.note" />
+                    <div
+                        v-if="done.task"
+                        :class="panelBand"
+                        data-test="task-done-preview"
+                    >
+                        <p class="text-base font-semibold">
+                            {{ done.task.itemTitle }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ done.task.branchName }} ·
+                            {{ done.task.monthLabel }} audit
+                        </p>
                     </div>
+                    <section :class="panelGroup">
+                        <div class="grid gap-1.5">
+                            <Label for="task-note">Note (optional)</Label>
+                            <Input
+                                id="task-note"
+                                v-model="done.note"
+                                maxlength="300"
+                                class="max-lg:h-11"
+                                :aria-invalid="!!errors.note"
+                            />
+                            <InputError :message="errors.note" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="done.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
+                        form="task-done-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="done.processing"
                         >Mark done</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
 
@@ -846,49 +935,68 @@ const statusLabel = (s: string) =>
             :open="cancel.open"
             @update:open="(v: boolean) => (cancel.open = v)"
         >
-            <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
-                data-test="task-cancel-sheet"
-            >
-                <SheetHeader>
+            <SheetContent :class="panelContent" data-test="task-cancel-sheet">
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>Cancel task</SheetTitle>
                     <SheetDescription
                         >The task stays in the record.</SheetDescription
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="task-cancel-form"
+                    :class="panelForm"
                     @submit.prevent="sendCancel"
                 >
                     <ErrorState
                         v-if="errors.compliance"
                         :message="errors.compliance"
                     />
-                    <div class="grid gap-1.5">
-                        <Label for="task-cancel-reason"
-                            ><span id="task-cancel-reason-label"
-                                >Reason *</span
-                            ></Label
-                        >
-                        <OperationalSelect
-                            id="task-cancel-reason"
-                            v-model="cancel.reason"
-                            labelledby="task-cancel-reason-label"
-                            trigger-class="max-lg:h-11"
-                            label="Reason"
-                            placeholder="Choose"
-                            :options="audits.cancelReasons"
-                            :invalid="!!errors.reason"
-                        />
-                        <InputError :message="errors.reason" />
+                    <div
+                        v-if="cancel.task"
+                        :class="panelBand"
+                        data-test="task-cancel-preview"
+                    >
+                        <p class="text-base font-semibold">
+                            {{ cancel.task.itemTitle }}
+                        </p>
+                        <p class="text-[12.5px] text-white/85">
+                            {{ cancel.task.branchName }} ·
+                            {{ cancel.task.monthLabel }} audit
+                        </p>
                     </div>
+                    <section :class="panelGroup">
+                        <div class="grid gap-1.5">
+                            <p
+                                id="task-cancel-reason-label"
+                                :class="panelLabel"
+                            >
+                                Reason *
+                            </p>
+                            <PanelPills
+                                v-model="cancel.reason"
+                                :options="audits.cancelReasons"
+                                labelledby="task-cancel-reason-label"
+                            />
+                            <InputError :message="errors.reason" />
+                        </div>
+                    </section>
+                </form>
+                <div :class="panelFoot">
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="cancel.open = false"
+                        >Keep task</Button
+                    >
                     <Button
                         type="submit"
-                        class="min-h-11 lg:min-h-9"
-                        :disabled="cancel.processing"
+                        form="task-cancel-form"
+                        class="min-h-11 flex-[2]"
+                        :disabled="cancel.processing || !cancel.reason"
                         >Cancel task</Button
                     >
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
     </section>

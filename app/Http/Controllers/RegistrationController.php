@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Clinical\Triage\TriagePermissions;
+use App\Domain\Patient\Models\Patient;
 use App\Domain\Patient\Services\PatientGuardianService;
+use App\Domain\Patient\Services\PatientVisitListService;
 use App\Domain\Patient\Services\PublicIntakeReviewService;
 use App\Domain\Patient\Services\RegistrationSettingsService;
+use App\Domain\Queue\Readiness\CallHoldPermissions;
 use App\Domain\Visit\Models\Visit;
 use App\Domain\Visit\Services\RegisterAndQueueService;
 use App\Domain\Visit\Services\VisitDirectoryService;
+use App\Http\Controllers\Concerns\PatientProfileProps;
 use App\Http\Requests\SearchVisitsRequest;
 use App\Http\Requests\StoreVisitRequest;
 use Illuminate\Http\JsonResponse;
@@ -19,6 +23,8 @@ use Inertia\Response;
 
 class RegistrationController extends Controller
 {
+    use PatientProfileProps;
+
     public function index(
         Request $request,
         VisitDirectoryService $directory,
@@ -49,12 +55,19 @@ class RegistrationController extends Controller
     public function create(Request $request, VisitDirectoryService $directory): Response
     {
         $this->authorize('create', Visit::class);
+        // Opened from a Patient profile (?from=patient&patient=KP-…): the popup sits over that profile, not the board.
+        $fromPatient = $request->query('from') === 'patient';
 
         return Inertia::render('Registration/Create', [
             'guardianToday' => app(PatientGuardianService::class)->today($request->user()),
             'options' => $directory->formOptions($request->user()),
             'requirements' => app(RegistrationSettingsService::class)->policy($request->user()->organisation_id),
             'recentPatients' => $directory->recentPatients($request->user()),
+            'canMarkNotReady' => $request->user()->can(CallHoldPermissions::SET) && $request->user()->can('queue.enter.branch'),
+            'board' => $fromPatient ? null : Inertia::defer(fn () => $directory->backdropBoard($request->user())),
+            'profile' => $fromPatient
+                ? Inertia::defer(fn () => $this->patientProfileBackdropProps($request, $request->query('patient')))
+                : null,
         ]);
     }
 
@@ -70,6 +83,22 @@ class RegistrationController extends Controller
         return response()->json(['doctor' => $directory->recommendedDoctor($request->user(), $request->query('patient_number'))]);
     }
 
+    /** Page review (owner, 7 Dec 2026, layout B): the chosen patient's previous visits at this branch, read only. */
+    public function previousVisits(Request $request, PatientVisitListService $visits): JsonResponse
+    {
+        $this->authorize('create', Visit::class);
+        $request->validate(['patient_number' => ['required', 'string', 'max:20']]);
+        $actor = $request->user();
+        $patient = Patient::query()
+            ->where('organisation_id', $actor->organisation_id)
+            ->where('patient_number', $request->query('patient_number'))
+            ->first();
+
+        abort_if(! $patient || $patient->isMergedAway() || ! $actor->can('view', $patient), 404);
+
+        return response()->json($visits->forRegistration($actor, $patient));
+    }
+
     /** Register the Visit and put it on the waiting list in one step, then back to the Registration board. */
     public function store(StoreVisitRequest $request, RegisterAndQueueService $registration): RedirectResponse
     {
@@ -78,6 +107,11 @@ class RegistrationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => $result['queueLabel']
             ? __('Visit :visit registered · :number is waiting', ['visit' => $visit->visit_number, 'number' => $result['queueLabel']])
             : __('Visit registered.')]);
+
+        // Opened from a Patient profile: back to that profile, where the new visit now shows (page review, 4 Dec 2026).
+        if ($result['queueLabel'] && $request->boolean('return_to_patient')) {
+            return to_route('patients.show', $visit->patient);
+        }
 
         return $result['queueLabel'] ? to_route('registration.index') : to_route('visits.show', $visit);
     }

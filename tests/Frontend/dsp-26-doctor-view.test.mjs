@@ -25,10 +25,9 @@ test('DSP-26: the returns section hides the CA instructions for a viewer', () =>
     const returns = read(
         'resources/js/pages/Dispensary/Partials/MedicineReturnsSection.vue',
     );
-    assert.match(
-        returns,
-        /<p v-if="!viewOnly" class="-mt-2 text-sm text-muted-foreground"> Record medicine/,
-    );
+    // Page review 29 (owner, 8 Dec 2026: "too many words"): the "Record medicine…" intro is gone for everyone;
+    // the no-refund note below stays hidden from a viewer.
+    assert.doesNotMatch(returns, /Record medicine the patient brings back/);
     assert.match(returns, /<p v-if="!viewOnly" role="note"/);
     assert.match(completed, /:view-only="dispensary\.viewOnly"/);
 });
@@ -48,7 +47,8 @@ test('DSP-26: the case and Completed pages say "View only" and never "Every view
 test('DSP-26: the case page removes the actions card and CA instructions for a viewer', () => {
     assert.match(
         show,
-        /<section v-if="!dispensary\.viewOnly" class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm" data-testid="dispensary-actions"/,
+        // Page review 27 (owner, 8 Dec 2026, C): the actions sit in one finish card, still never shown to a viewer.
+        /<section v-if="\s*!dispensary\.viewOnly &&[\s\S]*?data-testid="dispensary-finish" > <div v-if="!dispensary\.viewOnly" class="flex flex-col gap-2" data-testid="dispensary-actions"/,
     );
     assert.match(
         show,
@@ -56,7 +56,8 @@ test('DSP-26: the case page removes the actions card and CA instructions for a v
     );
     assert.match(
         show,
-        /<template v-if="!dispensary\.viewOnly"> <dt class="text-muted-foreground">Not saved yet<\/dt>/,
+        // Page review 27 (C): the saved and scanned counts moved to "Ready to complete?", shown only to whoever can update.
+        /<template v-if="dispensary\.can\.update && progressSegments\.length"/,
     );
 });
 

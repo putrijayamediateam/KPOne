@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import { openRow } from '@/composables/useRowLink';
 
 // MYDAY-PORT: one card of the demo's role homes (HomeDoctor, HomeSup, HomeMA, HomeBM, ...), drawn with the CA home's own `kpca-`
 // classes so every role home has the same look. Layout only: each figure, row and link is passed in from a prop the page
@@ -298,7 +299,13 @@ const dotColour: Record<NonNullable<HomeRow['tone']>, string> = {
 
         <!-- Main card: the demo's tagged rows, each with its button. -->
         <div v-else-if="variant === 'main' && rows.length" class="kpca-next">
-            <div v-for="r in rows" :key="r.key" class="kpca-row">
+            <div
+                v-for="r in rows"
+                :key="r.key"
+                class="kpca-row"
+                :class="r.href && 'cursor-pointer hover:bg-muted/40'"
+                @click="openRow($event, r.href)"
+            >
                 <span
                     v-if="r.tag"
                     class="kpca-tag"

@@ -8,6 +8,8 @@ use App\Domain\Patient\Models\Patient;
 use App\Domain\Queue\Models\OtcQueueEntry;
 use App\Domain\Queue\Models\QueueEntry;
 use App\Domain\Queue\QueueNumberFormat;
+use App\Domain\Queue\Readiness\CallHoldPermissions;
+use App\Domain\Queue\Readiness\CallHoldService;
 use App\Domain\Queue\Services\OtcQueueService;
 use App\Domain\Queue\Services\QueueEntryService;
 use App\Domain\Visit\Assignment\DoctorAssignmentService;
@@ -17,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Ramsey\Uuid\Uuid;
 
 /**
  * Register a Visit and put it on the waiting list in ONE transaction (owner decision, 2026-11-18: "always send, later
@@ -40,6 +43,7 @@ class RegisterAndQueueService
         private OtcQueueService $otcQueue,
         private BranchAccessService $branches,
         private DoctorAssignmentService $assignment,
+        private CallHoldService $callHolds,
     ) {}
 
     /**
@@ -55,14 +59,27 @@ class RegisterAndQueueService
         // queue steps) are declared here, not on the nested ones. Lock order is the same as Call In, Call next and a
         // Visit edit (ConsultationLocks): the actor and the chosen doctor first, in ascending id, then the patient,
         // the Visit and the queue entry inside the steps below.
-        return DB::transaction(function () use ($actor, $attributes): array {
+        $notReady = (bool) ($attributes['not_ready'] ?? false);
+        unset($attributes['not_ready']);
+        if ($notReady && (($attributes['visit_type'] ?? null) !== 'consultation' || ! $actor->can(CallHoldPermissions::SET) || ! $actor->can('queue.enter.branch'))) {
+            throw ValidationException::withMessages(['not_ready' => 'Only a consultation you send to waiting can be marked not ready to call.']);
+        }
+
+        return DB::transaction(function () use ($actor, $attributes, $notReady): array {
+            // A replay of an earlier registration returns what it already has; the flag is never set twice.
+            $replay = isset($attributes['idempotency_key']) && Visit::query()->where('organisation_id', $actor->organisation_id)
+                ->where('idempotency_key', $attributes['idempotency_key'])->exists();
             $doctorId = isset($attributes['assigned_doctor_user_id']) ? (int) $attributes['assigned_doctor_user_id'] : null;
             $attributes = $this->assignDoctor($actor, $attributes, $doctorId);
             $doctorId = isset($attributes['assigned_doctor_user_id']) ? (int) $attributes['assigned_doctor_user_id'] : null;
             ConsultationLocks::users($actor->organisation_id, [$actor->id, $doctorId]);
             $visit = $this->registration->register($actor, $attributes);
+            $queueLabel = $this->send($actor, $visit);
+            if ($notReady && ! $replay) {
+                $this->markNotReady($actor, $visit, (string) $attributes['idempotency_key']);
+            }
 
-            return ['visit' => $visit, 'queueLabel' => $this->send($actor, $visit)];
+            return ['visit' => $visit, 'queueLabel' => $queueLabel];
         }, 3);
     }
 
@@ -128,6 +145,21 @@ class RegisterAndQueueService
         $attributes['doctor_reason_code'] = 'ca_override_'.$reason;
 
         return $attributes;
+    }
+
+    /** The flag goes through CallHoldService (its permission, locks, retry record and audit), inside this transaction. */
+    private function markNotReady(User $actor, Visit $visit, string $registrationKey): void
+    {
+        $entry = QueueEntry::query()->where('visit_id', $visit->id)->where('status', QueueEntry::STATUS_WAITING)->first();
+        if (! $entry) {
+            throw ValidationException::withMessages(['not_ready' => 'Only a consultation you send to waiting can be marked not ready to call.']);
+        }
+        $this->callHolds->change($actor, $visit->fresh() ?? $visit, [
+            'expected_branch_id' => $entry->branch_id,
+            'queue_lock_version' => $entry->lock_version,
+            'reason_code' => 'awaiting_panel_confirmation',
+            'idempotency_key' => Uuid::uuid5(Uuid::NAMESPACE_URL, 'kpone:register-not-ready:'.$registrationKey)->toString(),
+        ], false);
     }
 
     private function send(User $actor, Visit $visit): ?string

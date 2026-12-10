@@ -50,7 +50,12 @@ test('Classic Inventory home keeps its route, query keys, tab and filter navigat
     const home = read('resources/js/pages/Inventory/Index.vue');
     const flat = home.replace(/\s+/g, ' ');
 
-    assert.ok(home.includes("'inventory.controlled_register.view.branch'"));
+    // Page 44 (owner, 8 Dec 2026): the register's guard moved with its link into the hub tabs.
+    assert.ok(
+        read('resources/js/lib/inventory-hubs.ts').includes(
+            "'inventory.controlled_register.view.branch'",
+        ),
+    );
     assert.match(
         flat,
         /router\.get\( '\/inventory', \{ tab: props\.inventory\.tab,/,

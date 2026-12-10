@@ -62,7 +62,6 @@ const props = defineProps<{
     home: DirectorHome;
     name: string;
     timezone: string | null;
-    approvals: { total: number; href: string | null } | null;
 }>();
 
 const firstName = computed(
@@ -433,14 +432,10 @@ const shownCards = computed(() =>
                     <div class="dov-cmp">
                         {{ CMP }}: {{ home.visits.previous }}
                     </div>
-                    <div class="dov-busy">
+                    <div v-if="home.visits.usual" class="dov-busy">
                         <div class="dov-between">
                             <span>Busy-ness</span
-                            ><b>{{
-                                home.visits.usual
-                                    ? home.visits.usual.percent + '%'
-                                    : '—'
-                            }}</b>
+                            ><b>{{ home.visits.usual.percent }}%</b>
                         </div>
                         <div aria-hidden="true" class="dov-bar8">
                             <div
@@ -448,11 +443,12 @@ const shownCards = computed(() =>
                                 :style="{ width: Math.min(100, busy) + '%' }"
                             ></div>
                         </div>
-                        <span class="dov-note">{{
-                            home.visits.usual
-                                ? `So far, of a usual weekday (${home.visits.usual.average} patients)`
-                                : 'Shown for Day only'
-                        }}</span>
+                        <span class="dov-note"
+                            >So far, of a usual weekday ({{
+                                home.visits.usual.average
+                            }}
+                            patients)</span
+                        >
                     </div>
                     <div class="dov-push">
                         <button
@@ -842,56 +838,6 @@ const shownCards = computed(() =>
                 </section>
 
                 <!-- Decisions and stock -->
-                <section class="dov-full dov-gap12" aria-labelledby="dov-dec">
-                    <div class="dov-baseline">
-                        <h3 id="dov-dec" class="dov-t16">
-                            Decisions and stock
-                        </h3>
-                        <span class="dov-sub"
-                            >Whole clinic and central store · not changed by the
-                            switches</span
-                        >
-                    </div>
-                    <div class="dov-dgrid">
-                        <Link
-                            v-if="approvals?.href"
-                            :href="approvals.href"
-                            class="dov-card dov-dk"
-                        >
-                            <span class="dov-sub"
-                                >Approvals waiting for you</span
-                            >
-                            <span class="dov-v24 dov-blue">{{
-                                approvals.total
-                            }}</span>
-                            <span class="dov-sub">Open to decide</span>
-                        </Link>
-                        <div v-else class="dov-card dov-dk">
-                            <span class="dov-sub"
-                                >Approvals waiting for you</span
-                            >
-                            <span class="dov-v24 dov-blue">{{
-                                approvals?.total ?? 0
-                            }}</span>
-                            <span class="dov-sub">Open to decide</span>
-                        </div>
-                        <div
-                            v-for="t in [
-                                'Purchase orders to approve',
-                                'Central store items at or below reorder level',
-                                'Stock expiring within 60 days',
-                                'Transfer differences open',
-                            ]"
-                            :key="t"
-                            class="dov-card dov-dk"
-                        >
-                            <span class="dov-sub">{{ t }}</span>
-                            <span class="dov-v24">—</span>
-                            <span class="dov-sub">Not counted here yet</span>
-                        </div>
-                    </div>
-                </section>
-
                 <!-- Insights -->
                 <section
                     class="dov-card dov-full dov-ins"
@@ -1687,26 +1633,6 @@ const shownCards = computed(() =>
     margin-top: 4px;
 }
 .dark .dov-bdet {
-    color: #64a8ff;
-}
-.dov-dgrid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 12px;
-}
-.dov-dk {
-    padding: 16px 18px;
-    gap: 4px;
-}
-.dov-v24 {
-    font-size: 24px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-.dov-blue {
-    color: #0062cc;
-}
-.dark .dov-blue {
     color: #64a8ff;
 }
 .dov-ins {

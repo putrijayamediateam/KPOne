@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
+    ArrowRight,
     CheckCircle2,
     ChevronDown,
     Eye,
@@ -714,6 +715,16 @@ const unsaved = computed(() =>
         (item) => item.status === 'pending' || isDirty(item),
     ),
 );
+// Page review 27 (owner, 8 Dec 2026, C): one segment per line in the "Ready to complete?" bar, green once saved.
+const progressSegments = computed(() => [
+    ...visibleItems.value.map((item) => !unsaved.value.includes(item)),
+    ...visibleServices.value.map(
+        (line) => !unsavedServices.value.includes(line),
+    ),
+]);
+const savedCount = computed(
+    () => progressSegments.value.filter(Boolean).length,
+);
 const showActionError = (errors: Record<string, string>) => {
     actionError.value =
         Object.values(errors)[0] ??
@@ -1365,6 +1376,13 @@ const givenDirectionsText = (item: Item): string => {
         ...changed,
     ].join(' · ');
 };
+// Page review 27 (owner, 8 Dec 2026, inside B): "You give" turns amber when it is not exactly the doctor's order, so a
+// change is the loudest thing on the card. A line the CA added was never ordered, so it always differs.
+const differsFromOrder = (item: Item): boolean =>
+    item.source !== 'doctor' ||
+    givenQuantity(item) !==
+        `${displayQuantity(item.quantityOrdered)} ${item.unit}` ||
+    givenDirectionsText(item) !== 'Same directions';
 // DD-125: a short batch line on the card ("Batch DM-0207 · exp 3 Mar 2027 · 60 tablet on hand"); the full option text
 // stays in the dropdown and its "Selected:" line while editing.
 const batchLine = (item: Item): string | null => {
@@ -1471,7 +1489,17 @@ const patientInitials = computed(() =>
         .join(''),
 );
 // CL3: the "Add" buttons in the card headers bring the existing add form into view and put the cursor in its search.
+// Page review 27 (owner, 8 Dec 2026, C): each add form opens only when its button is pressed (or the case has no
+// medicine yet), so "Add a medicine" and "Add a service" are no longer shown twice.
+const addingMedicine = ref(false);
+const addingService = ref(false);
 const jumpToAdd = async (field: 'medicine-search' | 'service-search') => {
+    if (field === 'medicine-search') {
+        addingMedicine.value = true;
+    } else {
+        addingService.value = true;
+    }
+
     await nextTick();
     const input = document.querySelector<HTMLInputElement>(
         `[data-field="${field}"]`,
@@ -1519,24 +1547,19 @@ const exceptionStatusLabels: Record<string, string> = {
         <!-- DD-25: the page title names the task; the patient card below is the one place that names the patient. -->
         <!-- DSP-26: the Resident Doctor's view-only header; the CA's header below is unchanged. -->
         <!-- CL3 (demo PharmacyCase): the way back to the Dispensary list sits above the title. -->
-        <BackLink
-            v-if="!dispensary.viewOnly"
-            href="/dispensary"
-            label="Dispensary"
-            data-testid="dispensary-back"
-        />
-        <BackLink
-            v-else-if="dispensary.backLink"
-            :href="dispensary.backLink.href"
-            :label="dispensary.backLink.label"
-            data-testid="dispensary-back"
-        />
         <PageHeader
             v-if="dispensary.viewOnly"
             class="mb-4 border-b pb-3"
             title="Dispensing"
             description="The medicine the CA prepared for this visit."
         >
+            <template v-if="dispensary.backLink" #back>
+                <BackLink
+                    :href="dispensary.backLink.href"
+                    :label="dispensary.backLink.label"
+                    data-testid="dispensary-back"
+                />
+            </template>
             <template
                 v-if="visibleItems.length && dispensary.canPreviewLabels"
                 #actions
@@ -1560,6 +1583,14 @@ const exceptionStatusLabels: Record<string, string> = {
             title="Dispensing"
             description="Check each line, save it, then complete."
         >
+            <!-- Page review 27 (owner, 8 Dec 2026): the CA's way back to the Dispensary list, lost in the 7 Dec back-button move. -->
+            <template #back>
+                <BackLink
+                    href="/dispensary"
+                    label="Dispensary"
+                    data-testid="dispensary-back"
+                />
+            </template>
             <template #title-extra>
                 <StatusBadge
                     :status="dispensary.status"
@@ -1689,8 +1720,9 @@ const exceptionStatusLabels: Record<string, string> = {
         >
             <aside class="flex flex-col gap-4" data-testid="dispensary-left">
                 <!-- CL3 (demo PharmacyCase): initials, name and KP number on one row, then the facts as divided rows. -->
+                <!-- Page review 27 (owner, 8 Dec 2026, C): the patient in the blue card, as on Visit history. -->
                 <section
-                    class="rounded-xl border bg-card p-4 text-sm shadow-card"
+                    class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 text-sm shadow-card dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))] dark:ring-1 dark:ring-white/5"
                     aria-label="Patient"
                     data-testid="dispensary-patient"
                 >
@@ -1725,7 +1757,7 @@ const exceptionStatusLabels: Record<string, string> = {
                     </div>
                     <dl class="mt-3 grid text-[13px]">
                         <div
-                            class="flex min-h-9 items-center justify-between gap-3 border-b"
+                            class="flex min-h-9 items-center justify-between gap-3 border-b border-primary/10"
                         >
                             <dt class="text-muted-foreground">Visit</dt>
                             <dd class="font-medium">
@@ -1746,7 +1778,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         </div>
                         <div
                             v-if="dispensary.facts"
-                            class="flex min-h-9 items-center justify-between gap-3 border-t"
+                            class="flex min-h-9 items-center justify-between gap-3 border-t border-primary/10"
                             data-testid="dispensary-pays"
                         >
                             <dt class="text-muted-foreground">Pays</dt>
@@ -1985,7 +2017,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         dispensary.can.update &&
                         (unsaved.length || unsavedServices.length)
                     "
-                    class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/25 bg-warning-wash px-3 py-2 text-sm"
+                    class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning-wash px-3 py-2 text-sm"
                     data-testid="dispensary-unsaved"
                 >
                     <span
@@ -2009,7 +2041,7 @@ const exceptionStatusLabels: Record<string, string> = {
                 <!-- CL3 (demo PharmacyCase): the scan box is the prominent bar above the medicines, with the checked count. -->
                 <div
                     v-if="dispensary.can.update && visibleItems.length"
-                    class="rounded-xl border-2 border-foreground bg-card p-3"
+                    class="rounded-2xl bg-card p-3 shadow-card ring-2 ring-primary/30 dark:ring-primary/40"
                     data-testid="dispensary-scan-bar"
                 >
                     <ScanInput
@@ -2042,7 +2074,7 @@ const exceptionStatusLabels: Record<string, string> = {
                     {{ scanBatchAnnouncement }}
                 </p>
                 <section
-                    class="divide-y rounded-xl border bg-card shadow-card"
+                    class="divide-y divide-border/60 rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     aria-labelledby="dispensary-medicines-heading"
                     data-testid="dispensary-medicines"
                 >
@@ -2067,7 +2099,7 @@ const exceptionStatusLabels: Record<string, string> = {
                     <!-- DSP-CARD-1 (owner's demo, 27 Nov): one card per medicine. The direction line, the doctor's order beside
                          what is given and a short batch line are always shown; the inputs open only while editing the card. -->
                     <article
-                        v-for="item in visibleItems"
+                        v-for="(item, index) in visibleItems"
                         :key="item.publicId"
                         class="flex flex-col gap-3 p-4"
                         :class="isScanChecked(item) && 'bg-success-wash/60'"
@@ -2080,8 +2112,12 @@ const exceptionStatusLabels: Record<string, string> = {
                                 ><Pill class="size-4"
                             /></span>
                             <div class="min-w-0 flex-1">
+                                <!-- Page review 27 (C): the medicines read as a numbered checklist. -->
                                 <h3 class="text-[15px] font-semibold">
-                                    {{ item.name }}
+                                    <span
+                                        class="mr-1 text-muted-foreground tabular-nums"
+                                        >{{ index + 1 }} ·</span
+                                    >{{ item.name }}
                                 </h3>
                                 <p class="text-xs text-muted-foreground">
                                     {{
@@ -2104,6 +2140,19 @@ const exceptionStatusLabels: Record<string, string> = {
                             <div
                                 class="flex max-w-[45%] flex-wrap justify-end gap-1"
                             >
+                                <!-- CL3 (Daniel): an unsaved line carries a dot and the words, not only a fainter Save button.
+                                     Page review 27 (inside B): the mark sits at the top right of the card. -->
+                                <span
+                                    v-if="item.status === 'pending'"
+                                    class="inline-flex items-center gap-1.5 self-start rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium whitespace-nowrap text-warning-strong"
+                                    data-testid="line-unsaved"
+                                >
+                                    <span
+                                        class="size-1.5 rounded-full bg-current"
+                                        aria-hidden="true"
+                                    ></span
+                                    >Not saved yet
+                                </span>
                                 <StatusBadge
                                     v-if="changeLabel(item)"
                                     status="ca_change"
@@ -2122,10 +2171,13 @@ const exceptionStatusLabels: Record<string, string> = {
                                 >
                             </div>
                         </div>
+                        <!-- Page review 27 (inside B): the doctor's order, an arrow, then what is given. -->
                         <div
-                            class="grid gap-2 text-[13px] sm:grid-cols-2 sm:pl-12"
+                            class="grid gap-2 text-[13px] sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:pl-12"
                         >
-                            <div class="rounded-lg bg-card-quiet px-3 py-2">
+                            <div
+                                class="h-full rounded-xl bg-card-quiet px-3 py-2"
+                            >
                                 <p class="text-xs text-muted-foreground">
                                     Doctor ordered
                                 </p>
@@ -2147,13 +2199,30 @@ const exceptionStatusLabels: Record<string, string> = {
                                     Not ordered. Added by CA.
                                 </p>
                             </div>
-                            <div class="rounded-lg border px-3 py-2">
+                            <ArrowRight
+                                class="hidden size-4 text-muted-foreground sm:block"
+                                aria-hidden="true"
+                            />
+                            <div
+                                class="h-full rounded-xl px-3 py-2"
+                                :class="
+                                    differsFromOrder(item)
+                                        ? 'bg-warning-wash text-warning-strong [&_.text-muted-foreground]:text-warning-strong/80'
+                                        : 'bg-card-quiet'
+                                "
+                                data-testid="given-box"
+                            >
                                 <p class="text-xs text-muted-foreground">
                                     {{
                                         dispensary.viewOnly
                                             ? 'CA gives'
                                             : 'You give'
-                                    }}
+                                    }}<span
+                                        v-if="differsFromOrder(item)"
+                                        class="font-medium"
+                                    >
+                                        · differs from the order</span
+                                    >
                                 </p>
                                 <p
                                     class="font-semibold"
@@ -2167,18 +2236,6 @@ const exceptionStatusLabels: Record<string, string> = {
                                     data-testid="given-directions"
                                 >
                                     {{ givenDirectionsText(item) }}
-                                </p>
-                                <!-- CL3 (Daniel): an unsaved line carries a dot and the words, not only a fainter Save button. -->
-                                <p
-                                    v-if="item.status === 'pending'"
-                                    class="inline-flex items-center gap-1.5 self-start rounded-full bg-warning-wash px-2 py-0.5 text-xs font-medium text-warning-strong"
-                                    data-testid="line-unsaved"
-                                >
-                                    <span
-                                        class="size-1.5 rounded-full bg-current"
-                                        aria-hidden="true"
-                                    ></span
-                                    >Not saved yet
                                 </p>
                             </div>
                         </div>
@@ -2213,7 +2270,7 @@ const exceptionStatusLabels: Record<string, string> = {
                             </p>
                             <p
                                 v-else-if="batchLine(item)"
-                                class="text-muted-foreground"
+                                class="inline-flex self-start rounded-full bg-muted px-2.5 py-0.5 text-muted-foreground"
                                 data-testid="batch-line"
                             >
                                 {{ batchLine(item) }}
@@ -2511,9 +2568,10 @@ const exceptionStatusLabels: Record<string, string> = {
                                     forms[item.publicId]
                                 "
                             >
+                                <!-- Page review 27 (inside B): Save is the filled button, at the end of the row. -->
                                 <Button
                                     size="sm"
-                                    variant="outline"
+                                    class="order-last sm:ml-auto"
                                     :disabled="
                                         busy ||
                                         needsAllergyCheck(item) ||
@@ -2655,13 +2713,25 @@ const exceptionStatusLabels: Record<string, string> = {
                 </section>
 
                 <section
-                    v-if="dispensary.can.update"
-                    class="rounded-xl border bg-card p-4 text-sm shadow-card"
+                    v-if="
+                        dispensary.can.update &&
+                        (addingMedicine || !visibleItems.length)
+                    "
+                    class="rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
                     data-testid="add-medicine"
                 >
-                    <h2 class="mb-3 text-[15px] font-semibold">
-                        Add a medicine
-                    </h2>
+                    <div class="mb-3 flex items-center justify-between gap-2">
+                        <h2 class="text-[15px] font-semibold">
+                            Add a medicine
+                        </h2>
+                        <Button
+                            v-if="visibleItems.length"
+                            size="sm"
+                            variant="ghost"
+                            @click="addingMedicine = false"
+                            >Close</Button
+                        >
+                    </div>
                     <div class="flex flex-wrap gap-2">
                         <input
                             v-model="searchTerm"
@@ -3016,7 +3086,7 @@ const exceptionStatusLabels: Record<string, string> = {
                 </section>
                 <section
                     v-if="!isOtc"
-                    class="rounded-xl border bg-card shadow-card"
+                    class="rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     data-testid="dispensary-services"
                 >
                     <!-- CL3 (demo PharmacyCase): the services card header carries its add action too. -->
@@ -3185,13 +3255,23 @@ const exceptionStatusLabels: Record<string, string> = {
                     </div>
 
                     <div
-                        v-if="dispensary.can.update"
-                        class="border-t p-3 text-sm"
+                        v-if="dispensary.can.update && addingService"
+                        class="border-t border-border/60 p-3 text-sm"
                         data-testid="add-service"
                     >
-                        <h3 class="mb-3 text-[15px] font-semibold">
-                            Add a service
-                        </h3>
+                        <div
+                            class="mb-3 flex items-center justify-between gap-2"
+                        >
+                            <h3 class="text-[15px] font-semibold">
+                                Add a service
+                            </h3>
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                @click="addingService = false"
+                                >Close</Button
+                            >
+                        </div>
                         <div class="flex gap-2">
                             <input
                                 v-model="serviceTerm"
@@ -3276,13 +3356,60 @@ const exceptionStatusLabels: Record<string, string> = {
                 </section>
             </div>
             <aside class="flex flex-col gap-4" data-testid="dispensary-right">
+                <!-- Page review 27 (owner, 8 Dec 2026, C): "Ready to complete?" with one segment per line, the one place for
+                     the saved and scanned counts (the separate "Not saved yet" and "Checked by scan" rows are gone). -->
                 <section
-                    class="rounded-xl border bg-card p-4 text-sm"
+                    class="rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
                     data-testid="dispensary-summary"
                 >
-                    <h2 class="mb-3 text-[15px] font-semibold">Summary</h2>
+                    <div class="mb-2 flex items-baseline justify-between gap-2">
+                        <h2 class="text-[15px] font-semibold">
+                            {{
+                                dispensary.can.update
+                                    ? 'Ready to complete?'
+                                    : 'Summary'
+                            }}
+                        </h2>
+                        <span
+                            v-if="
+                                dispensary.can.update && progressSegments.length
+                            "
+                            class="text-[13px] text-muted-foreground tabular-nums"
+                            >{{ savedCount }} /
+                            {{ progressSegments.length }}</span
+                        >
+                    </div>
+                    <template
+                        v-if="dispensary.can.update && progressSegments.length"
+                    >
+                        <div
+                            class="flex gap-1"
+                            aria-hidden="true"
+                            data-testid="dispensary-progress"
+                        >
+                            <span
+                                v-for="(saved, index) in progressSegments"
+                                :key="index"
+                                class="h-1.5 flex-1 rounded-full"
+                                :class="saved ? 'bg-success' : 'bg-warning/40'"
+                            />
+                        </div>
+                        <p
+                            class="mt-2 text-xs text-muted-foreground tabular-nums"
+                        >
+                            Saved {{ savedCount }} of
+                            {{ progressSegments.length }}
+                            <template v-if="scanTotal">
+                                <br />Scanned
+                                <span class="whitespace-nowrap"
+                                    >{{ scanChecked }} of {{ scanTotal }} (not
+                                    saved)</span
+                                ></template
+                            >
+                        </p>
+                    </template>
                     <dl
-                        class="grid grid-cols-[1fr_auto] [&>dd]:flex [&>dd]:min-h-9 [&>dd]:items-center [&>dd]:justify-end [&>dd]:border-t [&>dd]:font-medium [&>dd]:tabular-nums [&>dt]:flex [&>dt]:min-h-9 [&>dt]:items-center [&>dt]:border-t [&>dt]:pr-3"
+                        class="mt-2 grid grid-cols-[1fr_auto] [&>dd]:flex [&>dd]:min-h-9 [&>dd]:items-center [&>dd]:justify-end [&>dd]:border-t [&>dd]:border-border/60 [&>dd]:font-medium [&>dd]:tabular-nums [&>dt]:flex [&>dt]:min-h-9 [&>dt]:items-center [&>dt]:border-t [&>dt]:border-border/60 [&>dt]:pr-3"
                     >
                         <dt class="text-muted-foreground">Medicines</dt>
                         <dd>{{ visibleItems.length }}</dd>
@@ -3290,154 +3417,160 @@ const exceptionStatusLabels: Record<string, string> = {
                             <dt class="text-muted-foreground">Services</dt>
                             <dd>{{ visibleServices.length }}</dd>
                         </template>
-                        <template v-if="!dispensary.viewOnly">
-                            <dt class="text-muted-foreground">Not saved yet</dt>
-                            <dd>
-                                {{ unsaved.length + unsavedServices.length }}
-                            </dd>
-                        </template>
-                        <template v-if="dispensary.can.update && scanTotal">
-                            <dt class="text-muted-foreground">
-                                Checked by scan
-                            </dt>
-                            <dd class="tabular-nums">
-                                {{ scanChecked }} of {{ scanTotal }} (not saved)
-                            </dd>
-                        </template>
                     </dl>
                 </section>
+                <!-- Page review 27 (owner, 8 Dec 2026, C): one finish card holds the patient call, Return to Doctor and the main
+                     action. -->
                 <section
-                    v-if="!dispensary.viewOnly"
-                    class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm"
-                    data-testid="dispensary-actions"
-                    :class="
-                        !dispensary.tvCall?.canCall &&
-                        !dispensary.can.return &&
-                        'hidden'
+                    v-if="
+                        !dispensary.viewOnly &&
+                        (dispensary.tvCall?.canCall ||
+                            dispensary.can.return ||
+                            dispensary.can.start ||
+                            dispensary.can.complete)
                     "
+                    class="flex flex-col gap-3 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
+                    data-testid="dispensary-finish"
                 >
-                    <!-- CL3 (Hakim): with Start and Complete below it, the card hides when it has nothing to offer. -->
-                    <h2 class="text-[17px] font-semibold tracking-[-0.01em]">
-                        Patient
-                    </h2>
-                    <!-- CL3 (demo PharmacyCase): the latest call of this patient to the dispensary on the TV. -->
-                    <p
-                        v-if="dispensary.facts?.lastCall"
-                        class="text-xs text-muted-foreground"
-                        data-testid="dispensary-last-call"
+                    <div
+                        v-if="!dispensary.viewOnly"
+                        class="flex flex-col gap-2"
+                        data-testid="dispensary-actions"
+                        :class="
+                            !dispensary.tvCall?.canCall &&
+                            !dispensary.can.return &&
+                            'hidden'
+                        "
                     >
-                        Called to the dispensary
-                        {{ dispensary.facts.lastCall.at
-                        }}<template v-if="dispensary.facts.lastCall.room">
-                            ({{ dispensary.facts.lastCall.room }})</template
+                        <!-- CL3 (Hakim): with Start and Complete below it, the card hides when it has nothing to offer. -->
+                        <h2
+                            class="text-[17px] font-semibold tracking-[-0.01em]"
                         >
-                        · on the TV as {{ dispensary.facts.lastCall.number }}
-                    </p>
-                    <OperationalSelect
-                        v-if="
-                            dispensary.tvCall?.canCall &&
-                            dispensary.tvCall.rooms.length > 1
-                        "
-                        v-model="callRoomId"
-                        label="Dispensary room"
-                        placeholder="Choose room"
-                        trigger-class="min-h-9 w-full max-lg:min-h-11"
-                        :options="
-                            dispensary.tvCall.rooms.map((room) => ({
-                                value: room.id,
-                                label: room.name,
-                            }))
-                        "
-                    />
-                    <!-- CL3: after a call the same action reads "Call again", as on the Queue board and the consultation (Q-7: staff screens are English). -->
-                    <Button
-                        v-if="
-                            dispensary.tvCall?.canCall &&
-                            dispensary.facts?.lastCall
-                        "
-                        variant="outline"
-                        size="sm"
-                        :disabled="
-                            busy ||
-                            (dispensary.tvCall.rooms.length > 1 &&
-                                callRoomId === '')
-                        "
-                        data-testid="dispensary-call"
-                        @click="callPatient"
-                        ><Megaphone class="size-4" />Call again</Button
-                    >
-                    <Button
-                        v-else-if="dispensary.tvCall?.canCall"
-                        variant="outline"
-                        size="sm"
-                        class="rounded-full border-0 bg-muted hover:bg-muted/70"
-                        :disabled="
-                            busy ||
-                            (dispensary.tvCall.rooms.length > 1 &&
-                                callRoomId === '')
-                        "
-                        data-testid="dispensary-call"
-                        @click="callPatient"
-                        ><Megaphone class="size-4" />Call patient</Button
-                    >
-                    <p
-                        v-if="dispensary.tvCall?.canCall && waitingForCheck"
-                        class="text-xs text-muted-foreground"
-                        data-testid="doctor-check-call-help"
-                    >
-                        Do not hand over the medicine until the doctor has
-                        checked it.
-                    </p>
-                    <Button
-                        v-if="dispensary.can.return"
-                        variant="outline"
-                        class="rounded-full border-0 bg-muted hover:bg-muted/70"
-                        :disabled="busy"
-                        @click="caseAction('return-to-doctor')"
-                        ><RotateCcw class="size-4" />Return to Doctor</Button
-                    >
-                </section>
-                <!-- CL3 (demo PharmacyCase): Start or Complete is the one filled button, on its own below the actions card. -->
-                <!-- CL3 (Daniel): below 640 px the main action is a bar fixed to the bottom of the screen, as on Register Visit;
+                            Patient
+                        </h2>
+                        <!-- CL3 (demo PharmacyCase): the latest call of this patient to the dispensary on the TV. -->
+                        <p
+                            v-if="dispensary.facts?.lastCall"
+                            class="text-xs text-muted-foreground"
+                            data-testid="dispensary-last-call"
+                        >
+                            Called to the dispensary
+                            {{ dispensary.facts.lastCall.at
+                            }}<template v-if="dispensary.facts.lastCall.room">
+                                ({{ dispensary.facts.lastCall.room }})</template
+                            >
+                            · on the TV as
+                            {{ dispensary.facts.lastCall.number }}
+                        </p>
+                        <OperationalSelect
+                            v-if="
+                                dispensary.tvCall?.canCall &&
+                                dispensary.tvCall.rooms.length > 1
+                            "
+                            v-model="callRoomId"
+                            label="Dispensary room"
+                            placeholder="Choose room"
+                            trigger-class="min-h-9 w-full max-lg:min-h-11"
+                            :options="
+                                dispensary.tvCall.rooms.map((room) => ({
+                                    value: room.id,
+                                    label: room.name,
+                                }))
+                            "
+                        />
+                        <!-- CL3: after a call the same action reads "Call again", as on the Queue board and the consultation (Q-7: staff screens are English). -->
+                        <Button
+                            v-if="
+                                dispensary.tvCall?.canCall &&
+                                dispensary.facts?.lastCall
+                            "
+                            variant="outline"
+                            size="sm"
+                            :disabled="
+                                busy ||
+                                (dispensary.tvCall.rooms.length > 1 &&
+                                    callRoomId === '')
+                            "
+                            data-testid="dispensary-call"
+                            @click="callPatient"
+                            ><Megaphone class="size-4" />Call again</Button
+                        >
+                        <Button
+                            v-else-if="dispensary.tvCall?.canCall"
+                            variant="outline"
+                            size="sm"
+                            class="rounded-full border-0 bg-muted hover:bg-muted/70"
+                            :disabled="
+                                busy ||
+                                (dispensary.tvCall.rooms.length > 1 &&
+                                    callRoomId === '')
+                            "
+                            data-testid="dispensary-call"
+                            @click="callPatient"
+                            ><Megaphone class="size-4" />Call patient</Button
+                        >
+                        <p
+                            v-if="dispensary.tvCall?.canCall && waitingForCheck"
+                            class="text-xs text-muted-foreground"
+                            data-testid="doctor-check-call-help"
+                        >
+                            Do not hand over the medicine until the doctor has
+                            checked it.
+                        </p>
+                        <Button
+                            v-if="dispensary.can.return"
+                            variant="outline"
+                            class="rounded-full border-0 bg-muted hover:bg-muted/70"
+                            :disabled="busy"
+                            @click="caseAction('return-to-doctor')"
+                            ><RotateCcw class="size-4" />Return to
+                            Doctor</Button
+                        >
+                    </div>
+                    <!-- CL3 (demo PharmacyCase): Start or Complete is the one filled button, on its own below the actions card. -->
+                    <!-- CL3 (Daniel): below 640 px the main action is a bar fixed to the bottom of the screen, as on Register Visit;
                      same button, state and reason. The spacer keeps the end of the page clear of it. -->
-                <div
-                    v-if="dispensary.can.start || dispensary.can.complete"
-                    class="flex flex-col gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:bg-card max-sm:p-3 max-sm:shadow-pop"
-                    data-testid="dispensary-primary"
-                >
-                    <Button
-                        v-if="dispensary.can.start"
-                        class="w-full"
-                        :disabled="busy"
-                        @click="caseAction('start')"
-                        >Start Dispensing</Button
+                    <div
+                        v-if="dispensary.can.start || dispensary.can.complete"
+                        class="flex flex-col gap-2 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:z-20 max-sm:border-t max-sm:bg-card max-sm:p-3 max-sm:shadow-pop"
+                        data-testid="dispensary-primary"
                     >
-                    <Button
-                        v-if="dispensary.can.complete"
-                        class="min-h-[52px] w-full rounded-full text-[15px] font-semibold"
-                        :variant="confirming ? 'outline' : 'default'"
-                        :disabled="
-                            busy ||
-                            unsaved.length > 0 ||
-                            unsavedServices.length > 0 ||
-                            (isOtc && !otcAllergyConfirmed)
-                        "
-                        data-testid="dispensary-complete-open"
-                        @click="confirming = true"
-                        ><CheckCircle2 class="size-4" />{{
-                            checkRequired
-                                ? 'Send to doctor for check'
-                                : 'Complete Dispensary'
-                        }}</Button
-                    >
-                    <p
-                        v-if="dispensary.can.complete && completeBlockedReason"
-                        class="w-full text-xs text-muted-foreground"
-                        data-testid="dispensary-complete-blocked-reason"
-                    >
-                        {{ completeBlockedReason }}
-                    </p>
-                </div>
+                        <Button
+                            v-if="dispensary.can.start"
+                            class="w-full"
+                            :disabled="busy"
+                            @click="caseAction('start')"
+                            >Start Dispensing</Button
+                        >
+                        <Button
+                            v-if="dispensary.can.complete"
+                            class="min-h-[52px] w-full rounded-full text-[15px] font-semibold"
+                            :variant="confirming ? 'outline' : 'default'"
+                            :disabled="
+                                busy ||
+                                unsaved.length > 0 ||
+                                unsavedServices.length > 0 ||
+                                (isOtc && !otcAllergyConfirmed)
+                            "
+                            data-testid="dispensary-complete-open"
+                            @click="confirming = true"
+                            ><CheckCircle2 class="size-4" />{{
+                                checkRequired
+                                    ? 'Send to doctor for check'
+                                    : 'Complete Dispensary'
+                            }}</Button
+                        >
+                        <p
+                            v-if="
+                                dispensary.can.complete && completeBlockedReason
+                            "
+                            class="w-full text-xs text-muted-foreground"
+                            data-testid="dispensary-complete-blocked-reason"
+                        >
+                            {{ completeBlockedReason }}
+                        </p>
+                    </div>
+                </section>
                 <section
                     v-if="confirming && dispensary.can.complete"
                     class="rounded-xl border border-info/25 bg-info-wash p-4 text-sm"
@@ -3485,7 +3618,7 @@ const exceptionStatusLabels: Record<string, string> = {
                 <!-- DSP-23, owner answer 13 = B: a CA Supervisor who did not prepare the case may check instead. -->
                 <section
                     v-if="dispensary.doctorCheck?.canCheck"
-                    class="flex flex-col gap-2 rounded-xl border bg-card p-4 text-sm"
+                    class="flex flex-col gap-2 rounded-2xl bg-card p-4 text-sm shadow-card dark:ring-1 dark:ring-white/5"
                     data-testid="doctor-check-supervisor"
                 >
                     <h2 class="text-[15px] font-semibold">
@@ -3519,7 +3652,7 @@ const exceptionStatusLabels: Record<string, string> = {
                 >
                     <details
                         open
-                        class="group rounded-xl border bg-card shadow-card"
+                        class="group rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     >
                         <summary
                             class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold"
@@ -3537,7 +3670,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         </p>
                     </details>
                     <details
-                        class="group rounded-xl border bg-card shadow-card"
+                        class="group rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     >
                         <summary
                             class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold"
@@ -3575,7 +3708,7 @@ const exceptionStatusLabels: Record<string, string> = {
                         </ul>
                     </details>
                     <details
-                        class="group rounded-xl border bg-card shadow-card"
+                        class="group rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white/5"
                     >
                         <summary
                             class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-4 font-semibold"

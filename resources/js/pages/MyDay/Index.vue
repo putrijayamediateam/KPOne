@@ -627,10 +627,13 @@ const directorCards = computed(() => {
         hrefLabel: 'View all',
         rows: (props.desk?.sources ?? []).map((src) => ({
             key: src.area + src.label,
-            tag: src.area.slice(0, 3).toUpperCase(),
+            tag:
+                src.area === 'Money'
+                    ? 'RM'
+                    : src.area.slice(0, 3).toUpperCase(),
             tagCls: 'is-blue',
             title: src.label,
-            sub: `${src.count} waiting${src.oldest ? ` · oldest ${src.oldest}` : ''}`,
+            sub: `${src.count} waiting${src.oldest ? ` · ${src.oldest}` : ''}`,
             btn: 'Review',
             href: src.href,
         })),
@@ -666,7 +669,7 @@ const directorCards = computed(() => {
         h?.credentialsDue && {
             key: 'cred',
             title: 'Credentials due',
-            sub: `${h.credentialsDue.count} renewals`,
+            sub: `${h.credentialsDue.count} ${h.credentialsDue.count === 1 ? 'renewal' : 'renewals'}`,
             tone: h.credentialsDue.count > 0 ? ('amber' as const) : undefined,
             href: h.credentialsDue.href,
         },
@@ -764,14 +767,6 @@ const greetingText = computed(() =>
                 v-if="directorHome"
                 :home="directorHome"
                 :name="page.props.auth.user?.name ?? ''"
-                :approvals="
-                    desk
-                        ? {
-                              total: desk.total,
-                              href: desk.sources[0]?.href ?? null,
-                          }
-                        : null
-                "
                 :timezone="today.time?.timezone ?? null"
             />
             <div
@@ -1015,8 +1010,10 @@ const greetingText = computed(() =>
             </template>
 
             <template v-if="!supervisorHome">
+                <!-- The Director sees these approvals once, as "Needs your approval" in the lower row. -->
                 <section
                     v-if="desk"
+                    v-show="!directorHome"
                     class="space-card shadow-card"
                     :class="{ 'day-desk-first': moneyHome }"
                     aria-labelledby="day-desk"

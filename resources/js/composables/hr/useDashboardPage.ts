@@ -68,6 +68,13 @@ export type DashboardPageProps = {
         staffCost: StaffCost | null;
         /** HR-21: work permits that expire soon or have expired (credential managers only; null otherwise). */
         workPermits: number | null;
+        /** Page review 2026-12-08: "Needs attention" counts; null when this viewer may not act on that kind. */
+        attention: {
+            corrections: number | null;
+            overtime: number | null;
+            sops: number | null;
+            accountsToConfirm: number | null;
+        };
         branches: BranchCard[];
     };
 };

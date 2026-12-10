@@ -43,17 +43,20 @@ test('Classic Panel Claims list keeps its routes, query keys and payloads', () =
         assert.ok(classic.includes(key), `Classic has ${key}`);
     }
 
+    // Page review 8 Dec 2026 (owner: two Panel hubs): the links moved from header buttons to the hub tabs.
+    assert.ok(
+        classic.includes('<PanelHubTabs hub="claims" current="claims" />'),
+    );
+    const hub = read('resources/js/components/panel/PanelHubTabs.vue');
+
     for (const link of ['/panel-claims/follow-up', '/panel-remittances']) {
-        assert.ok(classic.includes(link), `Classic links ${link}`);
+        assert.ok(hub.includes(link), `The Panel claims hub links ${link}`);
     }
 });
 
 test('Classic Panel Claims list keeps its wording', () => {
     const strings = [
-        'Panel Claims',
-        'Create claims for manual submission and track Panel decisions and remittances.',
-        'Follow-up list',
-        'Record Panel payment',
+        'Panel claims',
         'Claim status',
         'Visit type',
         'Invoice number',
@@ -85,7 +88,6 @@ test('Classic Panel Claims list keeps its wording', () => {
         'Only claims of ${packPanel.value} can be added to this pack',
         'the most for one batch. Create these claims first, then select more.',
         'the most for one pack. Print these first, then select more.',
-        'Create claim opens',
         'Prints a cover page and one A4 page per claim',
         'pack-panel-rule',
         'bulk-claim-bar',
@@ -100,9 +102,8 @@ test('Classic Panel Claims list keeps its wording', () => {
         );
     }
 
-    for (const label of ['Submissions', 'Payouts']) {
-        assert.ok(classic.includes(`aria-label="${label}"`));
-    }
+    // Page review 8 Dec 2026 (owner picked C): the Submissions and Payouts strips became one figures card.
+    assert.ok(classic.includes('aria-label="Panel claim figures"'));
 });
 
 test('claim status chips and the row menus', () => {

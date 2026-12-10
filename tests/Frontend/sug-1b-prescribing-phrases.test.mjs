@@ -37,11 +37,20 @@ test('The phrases page names every action and keeps one label size', () => {
         /:aria-label="`\$\{phrase\.active \? 'Archive' : 'Restore'\} \$\{phrase\.labelEn\}`"/,
     );
     assert.match(phrases, /Add phrase/);
-    assert.match(phrases, /aria-current="page"/);
+    // Page review (owner OK, 9 Dec 2026): the shared clinic settings tabs mark this page as the current one.
+    assert.match(phrases, /<ClinicSettingsTabs current="phrases" \/>/);
 });
 
 test('Consultation settings links to the phrases page, and the review page approves phrases too', () => {
-    assert.match(settings, /href="\/consultation-settings\/phrases"/);
+    // Page review (owner OK, 9 Dec 2026): the link now comes from the shared clinic settings tabs.
+    assert.match(settings, /<ClinicSettingsTabs current="consultation" \/>/);
+    assert.match(
+        readFileSync(
+            'resources/js/components/settings/ClinicSettingsTabs.vue',
+            'utf8',
+        ),
+        /href: '\/consultation-settings\/phrases'/,
+    );
     assert.match(review, /approve\(phrase, 'phrases'\)/);
     assert.match(review, /approve\(draft, 'diagnoses'\)/);
     assert.match(review, /phrase\.enteredLabel/);

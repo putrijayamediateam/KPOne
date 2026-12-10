@@ -176,7 +176,12 @@ test('catalogue filters have connected labels and the lists follow the list widt
             source,
             /<CatalogueAddMenu\s+current="(medicine|service)"\s+@add="openCreate"/,
         );
-        assert.match(source, /<CatalogueTabs current="(medicine|service)" \/>/);
+        // Page review C (owner, 9 Dec 2026): Medicine and Service sit in the one Catalogue hub, with the same header and tab row as SKUs.
+        assert.match(
+            source,
+            /<InventoryHubTabs hub="catalogue" current="(medicine|service)" \/>/,
+        );
+        assert.match(source, /<InventoryHubLinks current="catalogue" \/>/);
     }
 });
 

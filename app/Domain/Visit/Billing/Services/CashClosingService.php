@@ -316,9 +316,10 @@ final class CashClosingService
             $approvedClosing = $dayClosings->first(fn (CashClosing $c): bool => $c->decision?->decision === 'approved');
             $shown = $approvedClosing ?? $latest;
             $ended = $day->lessThan($today); // dayEnded()'s rule, from the one clock reading above.
-            $status = $approvedClosing !== null ? 'approved' : (! $ended ? 'open' : ($latest === null
-                ? ($startsOn === null || $day->lessThan($startsOn) ? 'before_start' : 'not_counted')
-                : ($latest->decision === null ? 'waiting' : 'returned')));
+            // B5 (owner, 8 Dec 2026): a counted day shows its real status even before it ends; only an uncounted today is open.
+            $status = $approvedClosing !== null ? 'approved' : ($latest !== null
+                ? ($latest->decision === null ? 'waiting' : 'returned')
+                : (! $ended ? 'open' : ($startsOn === null || $day->lessThan($startsOn) ? 'before_start' : 'not_counted')));
             $changed = false;
             if ($approvedClosing !== null) {
                 $expected = $this->expected($branch, $day);
@@ -326,7 +327,8 @@ final class CashClosingService
             }
             $flags = array_values(array_filter([
                 $status === 'not_counted' ? 'no_count' : null,
-                in_array($status, ['waiting', 'returned'], true) ? 'not_approved' : null,
+                // Today cannot be approved until it ends, so it is not flagged as unapproved yet.
+                $ended && in_array($status, ['waiting', 'returned'], true) ? 'not_approved' : null,
                 $changed ? 'changed_after_approval' : null,
             ]));
             $key = ['approved' => 'approved', 'waiting' => 'waiting', 'returned' => 'returned', 'not_counted' => 'notCounted'][$status] ?? null;
@@ -383,7 +385,7 @@ final class CashClosingService
 
     /**
      * BIL-31 (design note 2.4): one branch-day's close status, read only, by the month view's own rule: approved,
-     * waiting, returned, not_counted, before_start (never due) or open (the day has not ended). For the overview, which
+     * waiting, returned, not_counted, before_start (never due) or open (not counted and the day has not ended). For the overview, which
      * lists every branch; page() and month() stay on the viewer's active branch.
      */
     public function status(Branch $branch, CarbonImmutable $date): string
@@ -394,12 +396,13 @@ final class CashClosingService
         if ($closings->contains(fn (CashClosing $c): bool => $c->decision?->decision === 'approved')) {
             return 'approved';
         }
-        if (! $this->dayEnded($branch, $day)) {
-            return 'open';
-        }
+        // B5 (owner, 8 Dec 2026): the month view's rule; a counted day shows its real status even before it ends.
         $latest = $closings->first();
         if ($latest !== null) {
             return $latest->decision === null ? 'waiting' : 'returned';
+        }
+        if (! $this->dayEnded($branch, $day)) {
+            return 'open';
         }
         $setStart = $this->startDate($branch);
         $firstCount = $setStart === null ? CashClosing::query()->where('organisation_id', $branch->organisation_id)->where('branch_id', $branch->id)->min('business_date') : null;

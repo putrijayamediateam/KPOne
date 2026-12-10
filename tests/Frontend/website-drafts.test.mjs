@@ -2,21 +2,35 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { parse, compileTemplate } from '@vue/compiler-sfc';
-const read = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const read = (path) =>
+    readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const profile = read('resources/js/pages/Website/Profiles.vue');
 const media = read('resources/js/pages/Website/Media.vue');
 const preview = read('resources/js/pages/Website/DraftPreview.vue');
 test('Website forms and escaped saved preview compile without HTML or outbound actions', () => {
     for (const source of [profile, media, preview]) {
-        assert.deepEqual(compileTemplate({ id: 'website', source: parse(source).descriptor.template.content, filename: 'Website.vue' }).errors, []);
-        assert.doesNotMatch(source, /v-html|fetch\(|axios|window\.open|https:\/\/|iframe|markdown|publish\(/);
+        assert.deepEqual(
+            compileTemplate({
+                id: 'website',
+                source: parse(source).descriptor.template.content,
+                filename: 'Website.vue',
+            }).errors,
+            [],
+        );
+        assert.doesNotMatch(
+            source,
+            /v-html|fetch\(|axios|window\.open|https:\/\/|iframe|markdown|publish\(/,
+        );
         assert.match(source, /Nothing is public yet/);
     }
 
     assert.match(preview, /revision\.content\[key\]/);
     assert.match(preview, /Saved draft preview/);
     assert.match(profile, /profile\.canManage/);
-    assert.match(profile, /:disabled="!profile.canManage \|\| form.processing"/);
+    assert.match(
+        profile,
+        /:disabled="!profile.canManage \|\| form.processing"/,
+    );
 });
 test('Branch switch hides loaded content, clears profile text, hours, hero, contact blocks and upload file', () => {
     for (const source of [profile, media]) {
@@ -54,6 +68,9 @@ test('Website hub icon and destinations remain permission-filtered without publi
     assert.match(nav, /\$add\('Website', 'website'/);
     assert.match(nav, /website.content.view.organisation/);
     assert.match(nav, /website.assets.manage.organisation/);
-    assert.match(read('resources/js/pages/ClinicManagement/Index.vue'), /website: Globe/);
+    assert.match(
+        read('resources/js/pages/ClinicManagement/Index.vue'),
+        /website: Globe/,
+    );
     assert.doesNotMatch(nav, /website\.publish|website\.requests/);
 });

@@ -136,7 +136,7 @@ class RegistrationSettingsTest extends VisitTestCase
             $this->assertArrayHasKey('date_of_birth', $e->errors());
         }
         $data = ['full_name' => 'Synthetic Required Patient', 'date_of_birth' => '1990-01-01', 'sex' => 'unknown', 'nationality_code' => 'SG', 'mobile_phone' => '+60123456789',
-            'identifiers' => [['identifier_type' => 'passport', 'issuing_country_code' => 'SG', 'value' => 'SYN-SET04-HTTP']], 'duplicate_override' => true];
+            'identifiers' => [['identifier_type' => 'passport', 'issuing_country_code' => 'SG', 'value' => 'SYN-SET04-HTTP']], 'duplicate_override' => true, 'emergency_contact_name' => 'Synthetic Emergency Contact', 'emergency_contact_relationship' => 'sibling', 'emergency_contact_phone' => '0123456700'];
         $this->post('/patients', array_replace($data, ['nationality_code' => '']))->assertSessionHasErrors('nationality_code');
         $this->post('/patients', $data)->assertSessionHasNoErrors();
         app(PatientAdministrationService::class)->update($legacy, ['full_name' => $legacy->full_name, 'sex' => 'unknown', 'lock_version' => $legacy->lock_version, 'mobile_phone' => $legacy->mobile_phone], $ca);

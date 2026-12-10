@@ -66,8 +66,10 @@ test('All SOPs: "N of M acknowledged", who hasn\'t as plain text with no red or 
     );
     assert.match(
         page,
-        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role[\s\S]{0,500}[Pp]ublished\s+\{\{\s*p\.publishedOn\s*\}\}/,
+        /\{\{\s*p\.name\s*\}\}\s*<\/span\s*>[\s\S]{0,200}\{\{\s*p\.role/,
     );
+    // Page review 94 (owner, 9 Dec 2026): the date is the same on every row, so the list drops it.
+    assert.doesNotMatch(page, /\bp\.publishedOn/);
     assert.doesNotMatch(source.page, /danger|text-red|bg-red|destructive/);
 
     // Demo port: the publish form is a card in the right column and Publish SOP is the one filled button of the HR view.

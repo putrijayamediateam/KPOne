@@ -73,7 +73,10 @@ test('every server state, reason and history action has a readable label', () =>
 
 test('action buttons follow server flags and each submission carries a retry key and version', () => {
     for (const flag of ['canDecide', 'canDispatch', 'canCredit', 'canCancel']) {
-        assert.match(page, new RegExp(`v-if="(?:row|currentReturn)\\.${flag}"`));
+        assert.match(
+            page,
+            new RegExp(`v-if="(?:row|currentReturn)\\.${flag}"`),
+        );
     }
 
     assert.match(page, /form\.retry_key = crypto\.randomUUID\(\)/);
@@ -83,6 +86,11 @@ test('action buttons follow server flags and each submission carries a retry key
     assert.doesNotMatch(page, /v-html/);
 });
 
+// Page 44 (owner, 8 Dec 2026): a tab of the Purchasing hub, reached from the Stock page's hub links.
 test('the Inventory page links to supplier returns', () => {
-    assert.match(index, /href="\/inventory\/supplier-returns"/);
+    assert.match(index, /<InventoryHubLinks current="stock" \/>/);
+    assert.match(
+        read('resources/js/lib/inventory-hubs.ts'),
+        /href: '\/inventory\/supplier-returns'/,
+    );
 });

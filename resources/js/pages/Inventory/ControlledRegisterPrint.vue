@@ -110,7 +110,7 @@ const print = async () => {
         class="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-4 px-4 py-6 print:max-w-none print:p-0"
     >
         <section
-            class="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground print:hidden"
+            class="flex flex-col gap-3 rounded-2xl bg-card p-4 text-card-foreground shadow-card dark:ring-1 dark:ring-white/5 print:hidden"
             aria-labelledby="cd-toolbar-heading"
         >
             <h2 id="cd-toolbar-heading" class="sr-only">Register print</h2>
@@ -125,7 +125,7 @@ const print = async () => {
                 </Button>
                 <Button
                     type="button"
-                    class="min-h-11 w-full sm:w-auto"
+                    class="min-h-11 w-full rounded-full sm:w-auto"
                     data-testid="cd-print-button"
                     :disabled="busy"
                     @click="print"

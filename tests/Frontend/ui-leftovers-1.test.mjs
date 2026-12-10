@@ -46,8 +46,13 @@ const renderBillingLimits = (panelLimitSen) => {
     runInNewContext(transpile(code), {
         exports: component.exports,
         require: (name) => {
+            // Page review 120 (9 Dec 2026): the page now sets its title and opens a row from anywhere (stubs only).
             if (name === '@inertiajs/vue3') {
-                return { router: { post() {} } };
+                return { Head: stub, router: { post() {} } };
+            }
+
+            if (name === '@/composables/useRowLink') {
+                return { openRow: () => undefined };
             }
 
             if (name === '@/types/billing') {

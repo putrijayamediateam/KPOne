@@ -2,7 +2,6 @@
 
 namespace App\Domain\DepartmentSpace;
 
-use App\Domain\Access\ClinicManagementNavigation;
 use App\Domain\Access\PermissionCatalogue;
 use App\Domain\Approvals\ApprovalSources;
 use App\Models\User;
@@ -14,7 +13,7 @@ use App\Models\User;
  */
 final class AccountMenuLinks
 {
-    public function __construct(private DepartmentSpaceNavigation $spaces, private ApprovalSources $approvals, private ClinicManagementNavigation $management) {}
+    public function __construct(private DepartmentSpaceNavigation $spaces, private ApprovalSources $approvals) {}
 
     /**
      * `spaces`: Classic only (CO-1, 19 Nov 2026), the account menu's Spaces row, shown to everyone who can enter at least
@@ -30,11 +29,8 @@ final class AccountMenuLinks
         if ($human) {
             $links[] = ['title' => 'My day', 'href' => route('my-day', absolute: false)];
         }
-        // Owner, 30 Nov 2026: one name, "Clinic Management". Someone with hub pages already gets that row below the links, so the old
-        // "Main menu" row is only kept (under the same name) for someone who has no hub page but may open the old page.
-        if ($human && $actor->can('dashboard.view.own') && ! $this->management->hasDestinations($actor)) {
-            $links[] = ['title' => 'Clinic Management', 'href' => route('dashboard', absolute: false)];
-        }
+        // Owner, 30 Nov 2026: one name, "Clinic Management"; someone with hub pages gets that row below the links. The old page for
+        // someone without a hub page was removed in the page review (owner, 8 Dec 2026), so that row is gone.
         // Owner, 29 Nov 2026: the department spaces (Me included) are no longer linked; My day replaces them.
         $keys = array_column($this->spaces->spaces($actor), 'key');
         // APPR-1a: only for someone who can decide something; the number sits on the account button, not on this row.

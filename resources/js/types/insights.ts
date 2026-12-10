@@ -160,6 +160,8 @@ export type InsightsRangeReport =
           };
           age: Record<string, number>;
           gender: Record<string, number>;
+          // Age band, then sex (male, female, other/unknown): counts for the age and gender pyramid.
+          ageByGender: Record<string, Record<string, number>>;
           visitFrequency: Record<string, number>;
           walkInVsAppointment: null;
       };

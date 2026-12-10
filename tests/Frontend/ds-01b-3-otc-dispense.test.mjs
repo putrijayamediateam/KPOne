@@ -37,7 +37,7 @@ test('the OTC Dispensary page records the patient allergy statement before Compl
 test('the OTC page hides the doctor-only services panel', () => {
     assert.match(
         show,
-        /v-if="!isOtc"\s+class="rounded-xl border bg-card shadow-card"\s+data-testid="dispensary-services"/,
+        /v-if="!isOtc"\s+class="rounded-2xl bg-card shadow-card dark:ring-1 dark:ring-white\/5"\s+data-testid="dispensary-services"/,
     );
 });
 

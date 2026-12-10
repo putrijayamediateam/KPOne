@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import { Button } from '@/components/ui/button';
+import { StatusBadge } from '@/components/ui/status';
 import { trimQuantity } from '@/lib/supplier-terms';
 import type { PrintLetterhead } from '@/types/letterhead';
 
@@ -102,6 +104,12 @@ const printPage = computed(() =>
             : 'po-not-approved',
 );
 const print = () => window.print();
+// Page 61 (owner pick B, 9 Dec 2026): the blue card names the order on screen; the sheet below is unchanged.
+const lineCount = computed(() =>
+    props.order.lines.length === 1
+        ? '1 line'
+        : `${props.order.lines.length} lines`,
+);
 </script>
 
 <template>
@@ -109,29 +117,94 @@ const print = () => window.print();
     <div
         class="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 px-4 py-6 print:max-w-none print:p-0"
     >
+        <header class="flex items-start gap-3 print:hidden">
+            <BackLink href="/inventory" label="Inventory" />
+            <div class="min-w-0">
+                <p class="text-[19px] font-semibold tracking-[-0.01em]">
+                    Purchase order print
+                </p>
+                <p class="text-[13px] text-muted-foreground">
+                    {{ order.deliverTo.branch }}
+                </p>
+            </div>
+        </header>
+
         <section
-            class="flex flex-col gap-3 rounded-xl border bg-card p-3 text-card-foreground print:hidden"
+            class="grid gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))] print:hidden"
             aria-labelledby="po-toolbar-heading"
+            data-testid="po-toolbar"
         >
-            <h2 id="po-toolbar-heading" class="sr-only">
-                Purchase order print
-            </h2>
             <div
-                class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
             >
-                <Button as-child variant="ghost" class="min-h-11 justify-start">
-                    <Link href="/inventory">← Inventory</Link>
-                </Button>
+                <div class="min-w-0 space-y-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2
+                            id="po-toolbar-heading"
+                            class="text-lg font-semibold tracking-[-0.01em] wrap-anywhere tabular-nums"
+                        >
+                            {{ order.number }}
+                        </h2>
+                        <StatusBadge
+                            :status="order.isOrder ? 'approved' : order.status"
+                            :label="order.isOrder ? 'Approved' : 'Not an order'"
+                            :tone="order.isOrder ? 'success' : 'warning'"
+                            data-testid="po-state"
+                        />
+                    </div>
+                    <p class="text-sm wrap-anywhere text-muted-foreground">
+                        {{ order.supplier.name }} · deliver to
+                        {{ order.deliverTo.location }}
+                    </p>
+                </div>
                 <Button
                     type="button"
-                    class="min-h-11 w-full sm:w-auto"
+                    class="min-h-11 w-full rounded-full px-[22px] font-semibold sm:w-auto lg:min-h-9"
                     data-testid="po-print"
                     @click="print"
                 >
                     Print or save as PDF
                 </Button>
             </div>
-            <p class="text-sm text-muted-foreground">
+            <dl
+                aria-label="Order figures"
+                class="grid grid-cols-3 gap-2"
+                data-testid="po-figures"
+            >
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-2.5 py-2 sm:px-3"
+                >
+                    <dt class="text-xs text-muted-foreground">Items</dt>
+                    <dd class="text-sm font-semibold tabular-nums sm:text-base">
+                        {{ lineCount }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-2.5 py-2 sm:px-3"
+                >
+                    <dt class="text-xs text-muted-foreground">Order date</dt>
+                    <dd class="text-sm font-semibold tabular-nums sm:text-base">
+                        {{ order.orderDate ?? '—' }}
+                    </dd>
+                </div>
+                <div
+                    class="flex min-w-0 flex-col-reverse justify-end rounded-xl bg-card/70 px-2.5 py-2 sm:px-3"
+                >
+                    <dt class="text-xs text-muted-foreground">
+                        {{ order.isOrder ? 'Approved by' : 'Prepared by' }}
+                    </dt>
+                    <dd
+                        class="text-sm font-semibold wrap-anywhere sm:text-base"
+                    >
+                        {{
+                            (order.isOrder
+                                ? order.approvedBy
+                                : order.preparedBy) ?? '—'
+                        }}
+                    </dd>
+                </div>
+            </dl>
+            <p class="text-[12.5px] text-muted-foreground">
                 Use A4 paper. This shows the order as saved now, and opening it
                 is recorded.
             </p>

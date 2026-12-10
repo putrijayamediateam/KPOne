@@ -141,9 +141,10 @@ test('settings expose rooms, content and posters, and the doctor chooses a room 
         'Upload poster',
         'forceFormData: true',
         'lock_version',
-        'Do\n                not upload anything that identifies a patient.',
+        'Do not upload anything that identifies a patient.',
     ]) {
-        assert.ok(settings.includes(expected), expected);
+        // Line breaks follow Prettier's wrapping, so compare the words only.
+        assert.ok(settings.replace(/\s+/g, ' ').includes(expected), expected);
     }
 
     assert.ok(!settings.includes('v-html'));

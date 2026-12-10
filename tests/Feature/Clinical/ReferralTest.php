@@ -36,7 +36,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Billing\BillingTestCase;
 use Tests\Support\OtcDispensaryFixtures;
@@ -71,6 +73,34 @@ class ReferralTest extends BillingTestCase
         $preview = app(ReferralService::class)->preview($doctor, $visit, $command);
 
         return [...$command, 'review_token' => $preview['reviewToken']];
+    }
+
+    public function test_the_consultation_carries_only_the_current_referral_and_only_for_a_viewer_who_may_print_it(): void
+    {
+        // Page review 20 (owner, 8 Dec 2026): a one-click print on the consultation's Documents tab, like Print MC.
+        [$doctor, , $visit] = $this->ready();
+        $service = app(ReferralService::class);
+        $page = fn () => $this->actingAs($doctor)->get("/visits/{$visit->visit_number}/encounter")->assertOk();
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentReferral', null));
+
+        $first = $service->act($doctor, $visit, $this->reviewed($doctor, $visit, $this->command($doctor, $visit)));
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentReferral', ['id' => $first, 'number' => DB::table('referral_documents')->find($first)->number]));
+
+        $second = $service->act($doctor, $visit, $this->reviewed($doctor, $visit, $this->command($doctor, $visit, ['action' => 'replace', 'document_id' => $first, 'lock_version' => 1, 'change_reason' => 'details_corrected'])));
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentReferral.id', $second));
+        $this->get(route('referrals.show', [$visit, $second]))->assertOk();
+
+        Role::findByName('resident_doctor')->revokePermissionTo('referrals.print.own');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $doctor->refresh();
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentReferral', null));
+
+        Role::findByName('resident_doctor')->givePermissionTo('referrals.print.own');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $doctor->refresh();
+        $doc = $service->history($doctor, $visit, 1)['documents'][0];
+        $service->act($doctor, $visit, ['expected_branch_id' => $visit->branch_id, 'action' => 'void', 'document_id' => $second, 'lock_version' => 2, 'source_token' => $doc['voidToken'], 'idempotency_key' => (string) Str::uuid(), 'change_reason' => 'entered_in_error']);
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentReferral', null));
     }
 
     private function denied(callable $call, string $field): void

@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { PageHeader } from '@/components/ui/page-header';
 
 type PanelDetail = {
     id: number;
@@ -38,6 +38,22 @@ type PanelDetail = {
 
 const props = defineProps<{ panel: PanelDetail | null }>();
 const editing = props.panel !== null;
+const page = usePage();
+// Under the title: the Panel being edited, or (adding) the active branch, as every page shows it.
+const subline = computed(() =>
+    props.panel
+        ? `${props.panel.name} · ${props.panel.code}`
+        : (page.props.branchContext?.active?.name ?? ''),
+);
+// Two-option choice pills built on native radios (keyboard and screen readers keep the radio behaviour).
+const choiceTrack =
+    'inline-grid w-fit max-w-full auto-cols-fr grid-flow-col gap-0.5 rounded-full bg-muted p-0.75';
+const choice =
+    'inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full px-3.5 text-center text-[13px] leading-tight font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:bg-card has-checked:font-semibold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:ring-2 has-focus-visible:ring-ring lg:min-h-8';
+const selectClass =
+    'h-9 w-full rounded-full border border-input bg-card px-3 text-sm font-normal shadow-xs focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/40 focus-visible:outline-none';
+const visitLimitHelp =
+    'Optional. Used for warnings only: it never blocks a visit, a bill or a claim. Leave it empty for no limit.';
 
 const form = useForm({
     code: props.panel?.code ?? '',
@@ -141,406 +157,519 @@ const submit = () => {
 <template>
     <Head :title="editing ? 'Edit panel' : 'Add panel'" />
     <form
-        class="flex w-full flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
+        class="flex w-full flex-1 flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6"
         @submit.prevent="submit"
     >
-        <PageHeader :title="editing ? 'Edit panel' : 'Add panel'">
-            <template #actions>
-                <Button
-                    variant="secondary"
-                    as-child
-                    class="min-h-11 min-w-11 rounded-full"
+        <!-- Page review 116, layout B (owner, 9 Dec 2026): the standard back button, who the Panel is on the left,
+             how its claims work on the right, and one Cancel · Save bar that stays in view. -->
+        <header class="flex items-start gap-3">
+            <BackLink href="/checkout-settings" label="Panel setup" />
+            <div class="min-w-0">
+                <h1
+                    class="text-[19px] font-semibold tracking-[-0.01em] text-foreground"
                 >
-                    <Link href="/checkout-settings" aria-label="Back">←</Link>
-                </Button>
-                <Button
-                    variant="outline"
-                    as-child
-                    class="min-h-11 rounded-full"
+                    {{ editing ? 'Edit panel' : 'Add panel' }}
+                </h1>
+                <p
+                    v-if="subline"
+                    class="mt-0.5 truncate text-[13px] text-muted-foreground"
                 >
-                    <Link href="/checkout-settings">Cancel</Link>
-                </Button>
-                <Button
-                    type="submit"
-                    class="min-h-11 rounded-full max-sm:hidden"
-                    :disabled="form.processing"
-                    >Save</Button
-                >
-            </template>
-        </PageHeader>
+                    {{ subline }}
+                </p>
+            </div>
+        </header>
         <InputError :message="(form.errors as Record<string, string>).panel" />
 
-        <div class="grid gap-6 lg:grid-cols-[1fr_1fr_1fr]">
-            <section
-                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)] lg:col-span-1"
-            >
-                <div>
-                    <h2 class="text-sm font-semibold">Panel information</h2>
-                    <p class="text-xs text-muted-foreground">
-                        Fill in panel information below.
-                    </p>
-                </div>
-                <fieldset class="grid gap-2 text-sm">
-                    <legend class="mb-1 text-xs font-medium">Panel type</legend>
-                    <label class="flex items-center gap-2">
-                        <input
-                            v-model="form.panel_type"
-                            type="radio"
-                            value="tpa"
-                        />
-                        Third Party Administrator
-                    </label>
-                    <label class="flex items-center gap-2">
-                        <input
-                            v-model="form.panel_type"
-                            type="radio"
-                            value="direct_company"
-                        />
-                        Direct company
-                    </label>
-                    <InputError :message="form.errors.panel_type" />
-                </fieldset>
-                <label class="grid gap-1 text-xs">
-                    SSM number (company registration number, 12 digits)
-                    <Input
-                        v-model="form.company_registration_number"
-                        inputmode="numeric"
-                        maxlength="12"
-                        placeholder="e.g. 202201234567"
-                    />
-                    <InputError
-                        :message="form.errors.company_registration_number"
-                    />
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Company name
-                    <Input v-model="form.company_name" maxlength="255" />
-                    <InputError :message="form.errors.company_name" />
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Panel name
-                    <Input v-model="form.name" maxlength="255" required />
-                    <InputError :message="form.errors.name" />
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Panel code
-                    <Input
-                        v-model="form.code"
-                        maxlength="80"
-                        :disabled="editing"
-                        required
-                    />
-                    <span v-if="editing" class="text-muted-foreground">
-                        The code identifies the Panel on records and cannot be
-                        changed.
-                    </span>
-                    <InputError :message="form.errors.code" />
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Person in charge
-                    <Input v-model="form.person_in_charge" maxlength="255" />
-                    <InputError :message="form.errors.person_in_charge" />
-                </label>
-            </section>
-
-            <section
-                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-            >
-                <div>
-                    <h2 class="text-sm font-semibold">Contact and address</h2>
-                    <p class="text-xs text-muted-foreground">
-                        How to reach the Panel.
-                    </p>
-                </div>
-                <label class="grid gap-1 text-xs">
-                    Phone number
-                    <Input v-model="form.phone" maxlength="32" />
-                    <InputError :message="form.errors.phone" />
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Email
-                    <Input v-model="form.email" type="email" maxlength="255" />
-                    <InputError :message="form.errors.email" />
-                </label>
-                <fieldset class="grid gap-2 text-xs">
-                    <legend class="mb-1 font-medium">Address</legend>
-                    <label class="grid gap-1 text-xs">
-                        Address line 1
-                        <Input
-                            v-model="form.address_line_1"
-                            maxlength="255"
-                            aria-label="Address line 1"
-                        />
-                        <InputError :message="form.errors.address_line_1" />
-                    </label>
-                    <label class="grid gap-1 text-xs">
-                        Address line 2
-                        <Input
-                            v-model="form.address_line_2"
-                            maxlength="255"
-                            aria-label="Address line 2"
-                        />
-                        <InputError :message="form.errors.address_line_2" />
-                    </label>
-                    <label class="grid gap-1 text-xs">
-                        Postcode
-                        <Input
-                            v-model="form.postcode"
-                            maxlength="16"
-                            aria-label="Postcode"
-                        />
-                        <InputError :message="form.errors.postcode" />
-                    </label>
-                    <label class="grid gap-1 text-xs">
-                        City
-                        <Input
-                            v-model="form.city"
-                            maxlength="100"
-                            aria-label="City"
-                        />
-                        <InputError :message="form.errors.city" />
-                    </label>
-                    <label class="grid gap-1 text-xs">
-                        State
-                        <Input
-                            v-model="form.state"
-                            maxlength="100"
-                            aria-label="State"
-                        />
-                        <InputError :message="form.errors.state" />
-                    </label>
-                    <label class="grid gap-1 text-xs">
-                        Country
-                        <Input
-                            v-model="form.country"
-                            maxlength="100"
-                            aria-label="Country"
-                        />
-                        <InputError :message="form.errors.country" />
-                    </label>
-                </fieldset>
-            </section>
-
-            <section
-                class="grid content-start gap-4 rounded-[26px] bg-card p-5 shadow-[0_1px_2px_rgba(17,17,26,0.05),0_0_0_1px_rgba(17,17,26,0.04)]"
-            >
-                <div>
-                    <h2 class="text-sm font-semibold">Panel verification</h2>
-                    <p class="text-xs text-muted-foreground">
-                        Provide a link for users to review panel information.
-                    </p>
-                </div>
-                <fieldset class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-                    <label class="flex items-center gap-2">
-                        <input
-                            v-model="form.verification_mode"
-                            type="radio"
-                            value="url"
-                        />
-                        URL to panel platform
-                    </label>
-                    <label class="flex items-center gap-2">
-                        <input
-                            v-model="form.verification_mode"
-                            type="radio"
-                            value="remark"
-                        />
-                        Manual remark
-                    </label>
-                </fieldset>
-                <label
-                    v-if="form.verification_mode === 'url'"
-                    class="grid gap-1 text-xs"
+        <div class="grid items-start gap-4 lg:grid-cols-2">
+            <div class="grid min-w-0 gap-4">
+                <section
+                    class="grid content-start gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 >
-                    Verification link
-                    <Input
-                        v-model="form.verification_url"
-                        type="url"
-                        maxlength="500"
-                        placeholder="https://"
-                    />
-                    <InputError :message="form.errors.verification_url" />
-                </label>
-                <label v-else class="grid gap-1 text-xs">
-                    Manual remark
-                    <Input
-                        v-model="form.verification_remark"
-                        maxlength="500"
-                        placeholder="e.g. Call the hotline to verify"
-                    />
-                    <span class="text-muted-foreground">
-                        {{ form.verification_remark.length }} / 500
-                    </span>
-                    <InputError :message="form.errors.verification_remark" />
-                </label>
-
-                <div>
-                    <h2 class="text-sm font-semibold">Panel rule</h2>
-                    <p class="text-xs text-muted-foreground">
-                        Set the operational terms for this panel.
-                    </p>
-                </div>
-                <fieldset class="grid gap-2 text-xs">
-                    <legend class="mb-1 font-medium">
-                        Claim submission due date
-                    </legend>
-                    <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-                        <label class="flex items-center gap-2">
-                            <input
-                                type="radio"
-                                :checked="!scheduled"
-                                @change="setScheduled(false)"
+                    <h2 class="text-base font-semibold">Panel information</h2>
+                    <fieldset class="grid gap-1">
+                        <legend class="mb-1 text-[13px] font-medium">
+                            Panel type
+                        </legend>
+                        <div :class="choiceTrack">
+                            <label :class="choice">
+                                <input
+                                    v-model="form.panel_type"
+                                    type="radio"
+                                    name="panel_type"
+                                    value="tpa"
+                                    class="sr-only"
+                                />
+                                Third Party Administrator
+                            </label>
+                            <label :class="choice">
+                                <input
+                                    v-model="form.panel_type"
+                                    type="radio"
+                                    name="panel_type"
+                                    value="direct_company"
+                                    class="sr-only"
+                                />
+                                Direct company
+                            </label>
+                        </div>
+                        <InputError :message="form.errors.panel_type" />
+                    </fieldset>
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            Panel name
+                            <Input
+                                v-model="form.name"
+                                maxlength="255"
+                                required
                             />
-                            Days after the visit
+                            <InputError :message="form.errors.name" />
                         </label>
                         <label
-                            class="flex items-center gap-2 whitespace-nowrap"
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                            <input
-                                type="radio"
-                                :checked="scheduled"
-                                @change="setScheduled(true)"
-                            />
-                            Daily, weekly or monthly
-                        </label>
-                    </div>
-                    <span
-                        v-if="!scheduled"
-                        class="flex items-center gap-2 text-sm"
-                    >
-                        Submit
-                        <Input
-                            v-model.number="form.claim_due_days"
-                            aria-label="Claim due days after the visit"
-                            type="number"
-                            min="0"
-                            max="365"
-                            class="w-24"
-                        />
-                        days after the visit
-                    </span>
-                    <InputError :message="form.errors.claim_due_days" />
-                    <div v-if="scheduled" class="grid gap-3 text-xs">
-                        <label class="grid content-start gap-1">
-                            Frequency
-                            <select
-                                v-model="form.claim_due_rule"
-                                class="h-9 rounded-md border bg-background px-2 text-sm"
-                                aria-label="Frequency"
-                                @change="form.claim_due_offset = ''"
-                            >
-                                <option value="daily">Daily</option>
-                                <option value="weekly">Weekly</option>
-                                <option value="monthly">Monthly</option>
-                            </select>
-                        </label>
-                        <label class="grid content-start gap-1">
-                            Time
+                            Panel code
                             <Input
-                                v-model="form.claim_due_time"
-                                type="time"
-                                aria-label="Time"
+                                v-model="form.code"
+                                maxlength="80"
+                                :disabled="editing"
+                                required
                             />
-                            <span class="text-muted-foreground"
-                                >Submit by this time.</span
+                            <span
+                                v-if="editing"
+                                class="text-xs font-normal text-muted-foreground"
                             >
+                                The code identifies the Panel on records and
+                                cannot be changed.
+                            </span>
+                            <InputError :message="form.errors.code" />
                         </label>
-                        <label class="grid content-start gap-1">
-                            Day
-                            <select
-                                v-model="form.claim_due_offset"
-                                class="h-9 rounded-md border bg-background px-2 text-sm"
-                                aria-label="Day"
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            Company name
+                            <Input
+                                v-model="form.company_name"
+                                maxlength="255"
+                            />
+                            <InputError :message="form.errors.company_name" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            SSM number
+                            <Input
+                                v-model="form.company_registration_number"
+                                inputmode="numeric"
+                                maxlength="12"
+                                placeholder="202201234567"
+                            />
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
                             >
-                                <option value="" disabled>Select day</option>
-                                <template
-                                    v-if="form.claim_due_rule === 'daily'"
-                                >
-                                    <option :value="0">Same day</option>
-                                    <option :value="1">Next day</option>
-                                    <option :value="2">2 days after</option>
-                                    <option :value="3">3 days after</option>
-                                </template>
-                                <template
-                                    v-else-if="form.claim_due_rule === 'weekly'"
-                                >
-                                    <option
-                                        v-for="(name, index) in weekdays"
-                                        :key="name"
-                                        :value="index + 1"
-                                    >
-                                        Next {{ name }}
-                                    </option>
-                                </template>
-                                <template v-else>
-                                    <option
-                                        v-for="day in monthDays"
-                                        :key="day.value"
-                                        :value="day.value"
-                                    >
-                                        {{ day.label }}
-                                    </option>
-                                </template>
-                            </select>
+                                Company registration number, 12 digits.
+                            </span>
+                            <InputError
+                                :message="
+                                    form.errors.company_registration_number
+                                "
+                            />
                         </label>
                     </div>
-                    <InputError :message="form.errors.claim_due_time" />
-                    <InputError :message="form.errors.claim_due_offset" />
-                </fieldset>
-                <label class="grid gap-1 text-xs">
-                    <span class="text-sm leading-snug">
-                        Follow up a claim after
+                    <label class="grid min-w-0 gap-1 text-[13px] font-medium">
+                        Person in charge
                         <Input
-                            v-model.number="form.claim_follow_up_days"
-                            type="number"
-                            min="1"
-                            max="365"
-                            class="mx-1 my-0.5 inline-block w-24 align-middle"
-                            aria-label="Follow-up days"
+                            v-model="form.person_in_charge"
+                            maxlength="255"
                         />
-                        <span class="whitespace-nowrap"
-                            >days with no new action</span
+                        <InputError :message="form.errors.person_in_charge" />
+                    </label>
+                </section>
+
+                <section
+                    class="grid content-start gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                >
+                    <div>
+                        <h2 class="text-base font-semibold">
+                            Contact and address
+                        </h2>
+                        <p class="text-sm text-muted-foreground">
+                            How to reach the Panel.
+                        </p>
+                    </div>
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
                         >
-                    </span>
-                    <span class="text-muted-foreground">
-                        A claim of this Panel appears on the Follow-up list once
-                        this many days pass without a query, decision, payment,
-                        note or photo.
-                    </span>
-                    <InputError :message="form.errors.claim_follow_up_days" />
-                </label>
-                <label class="grid gap-1 text-xs">
-                    Limit per visit (RM)
-                    <Input
-                        v-model="form.visit_limit"
-                        inputmode="decimal"
-                        maxlength="20"
-                        class="w-40"
-                        placeholder="No limit"
-                    />
-                    <span class="text-muted-foreground">
-                        Optional. Used for warnings only: it never blocks a
-                        visit, a bill or a claim. Leave it empty for no limit.
-                    </span>
-                    <InputError :message="form.errors.visit_limit" />
-                </label>
-                <p class="text-xs text-muted-foreground">
-                    Prices: a Panel uses the default Panel price book unless it
-                    has its own. Manage them in Pricing.
-                </p>
-                <label class="grid gap-1 text-xs">
-                    TIN (tax number) for e-invoice
-                    <Input
-                        v-model="form.income_tax_number"
-                        maxlength="20"
-                        placeholder="Example: C1234567"
-                    />
-                    <InputError :message="form.errors.income_tax_number" />
-                </label>
-            </section>
+                            Phone number
+                            <Input v-model="form.phone" maxlength="32" />
+                            <InputError :message="form.errors.phone" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            Email
+                            <Input
+                                v-model="form.email"
+                                type="email"
+                                maxlength="255"
+                            />
+                            <InputError :message="form.errors.email" />
+                        </label>
+                    </div>
+                    <fieldset class="grid items-start gap-3 sm:grid-cols-2">
+                        <legend class="mb-1 text-[13px] font-semibold">
+                            Address
+                        </legend>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium sm:col-span-2"
+                        >
+                            Address line 1
+                            <Input
+                                v-model="form.address_line_1"
+                                maxlength="255"
+                                aria-label="Address line 1"
+                            />
+                            <InputError :message="form.errors.address_line_1" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium sm:col-span-2"
+                        >
+                            Address line 2
+                            <Input
+                                v-model="form.address_line_2"
+                                maxlength="255"
+                                aria-label="Address line 2"
+                            />
+                            <InputError :message="form.errors.address_line_2" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            Postcode
+                            <Input
+                                v-model="form.postcode"
+                                maxlength="16"
+                                aria-label="Postcode"
+                            />
+                            <InputError :message="form.errors.postcode" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            City
+                            <Input
+                                v-model="form.city"
+                                maxlength="100"
+                                aria-label="City"
+                            />
+                            <InputError :message="form.errors.city" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            State
+                            <Input
+                                v-model="form.state"
+                                maxlength="100"
+                                aria-label="State"
+                            />
+                            <InputError :message="form.errors.state" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            Country
+                            <Input
+                                v-model="form.country"
+                                maxlength="100"
+                                aria-label="Country"
+                            />
+                            <InputError :message="form.errors.country" />
+                        </label>
+                    </fieldset>
+                </section>
+            </div>
+
+            <div class="grid min-w-0 gap-4">
+                <section
+                    class="grid content-start gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                >
+                    <div>
+                        <h2 class="text-base font-semibold">
+                            Panel verification
+                        </h2>
+                        <p class="text-sm text-muted-foreground">
+                            Provide a link for users to review panel
+                            information.
+                        </p>
+                    </div>
+                    <fieldset>
+                        <legend class="sr-only">How to verify</legend>
+                        <div :class="choiceTrack">
+                            <label :class="choice">
+                                <input
+                                    v-model="form.verification_mode"
+                                    type="radio"
+                                    name="verification_mode"
+                                    value="url"
+                                    class="sr-only"
+                                />
+                                URL to panel platform
+                            </label>
+                            <label :class="choice">
+                                <input
+                                    v-model="form.verification_mode"
+                                    type="radio"
+                                    name="verification_mode"
+                                    value="remark"
+                                    class="sr-only"
+                                />
+                                Manual remark
+                            </label>
+                        </div>
+                    </fieldset>
+                    <label
+                        v-if="form.verification_mode === 'url'"
+                        class="grid min-w-0 gap-1 text-[13px] font-medium"
+                    >
+                        Verification link
+                        <Input
+                            v-model="form.verification_url"
+                            type="url"
+                            maxlength="500"
+                            placeholder="https://"
+                        />
+                        <InputError :message="form.errors.verification_url" />
+                    </label>
+                    <label
+                        v-else
+                        class="grid min-w-0 gap-1 text-[13px] font-medium"
+                    >
+                        Manual remark
+                        <Input
+                            v-model="form.verification_remark"
+                            maxlength="500"
+                            placeholder="Call the hotline to verify"
+                        />
+                        <span
+                            class="text-xs font-normal text-muted-foreground tabular-nums"
+                        >
+                            {{ form.verification_remark.length }} / 500
+                        </span>
+                        <InputError
+                            :message="form.errors.verification_remark"
+                        />
+                    </label>
+                </section>
+
+                <section
+                    class="grid content-start gap-3 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
+                >
+                    <div>
+                        <h2 class="text-base font-semibold">Claim rules</h2>
+                        <p class="text-sm text-muted-foreground">
+                            Set the operational terms for this panel.
+                        </p>
+                    </div>
+                    <fieldset class="grid gap-2">
+                        <legend class="mb-1 text-[13px] font-medium">
+                            Claim submission due date
+                        </legend>
+                        <div :class="choiceTrack">
+                            <label :class="choice">
+                                <input
+                                    type="radio"
+                                    name="claim_due_mode"
+                                    class="sr-only"
+                                    :checked="!scheduled"
+                                    @change="setScheduled(false)"
+                                />
+                                Days after the visit
+                            </label>
+                            <label :class="choice">
+                                <input
+                                    type="radio"
+                                    name="claim_due_mode"
+                                    class="sr-only"
+                                    :checked="scheduled"
+                                    @change="setScheduled(true)"
+                                />
+                                Daily, weekly or monthly
+                            </label>
+                        </div>
+                        <span
+                            v-if="!scheduled"
+                            class="flex items-center gap-2 text-sm"
+                        >
+                            Submit
+                            <Input
+                                v-model.number="form.claim_due_days"
+                                aria-label="Claim due days after the visit"
+                                type="number"
+                                min="0"
+                                max="365"
+                                class="w-24"
+                            />
+                            days after the visit
+                        </span>
+                        <InputError :message="form.errors.claim_due_days" />
+                        <div
+                            v-if="scheduled"
+                            class="grid items-start gap-3 sm:grid-cols-3"
+                        >
+                            <label
+                                class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
+                            >
+                                Frequency
+                                <select
+                                    v-model="form.claim_due_rule"
+                                    :class="selectClass"
+                                    aria-label="Frequency"
+                                    @change="form.claim_due_offset = ''"
+                                >
+                                    <option value="daily">Daily</option>
+                                    <option value="weekly">Weekly</option>
+                                    <option value="monthly">Monthly</option>
+                                </select>
+                            </label>
+                            <label
+                                class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
+                            >
+                                Time
+                                <Input
+                                    v-model="form.claim_due_time"
+                                    type="time"
+                                    aria-label="Time"
+                                />
+                                <span
+                                    class="text-xs font-normal text-muted-foreground"
+                                    >Submit by this time.</span
+                                >
+                            </label>
+                            <label
+                                class="grid min-w-0 content-start gap-1 text-[13px] font-medium"
+                            >
+                                Day
+                                <select
+                                    v-model="form.claim_due_offset"
+                                    :class="selectClass"
+                                    aria-label="Day"
+                                >
+                                    <option value="" disabled>
+                                        Select day
+                                    </option>
+                                    <template
+                                        v-if="form.claim_due_rule === 'daily'"
+                                    >
+                                        <option :value="0">Same day</option>
+                                        <option :value="1">Next day</option>
+                                        <option :value="2">2 days after</option>
+                                        <option :value="3">3 days after</option>
+                                    </template>
+                                    <template
+                                        v-else-if="
+                                            form.claim_due_rule === 'weekly'
+                                        "
+                                    >
+                                        <option
+                                            v-for="(name, index) in weekdays"
+                                            :key="name"
+                                            :value="index + 1"
+                                        >
+                                            Next {{ name }}
+                                        </option>
+                                    </template>
+                                    <template v-else>
+                                        <option
+                                            v-for="day in monthDays"
+                                            :key="day.value"
+                                            :value="day.value"
+                                        >
+                                            {{ day.label }}
+                                        </option>
+                                    </template>
+                                </select>
+                            </label>
+                        </div>
+                        <InputError :message="form.errors.claim_due_time" />
+                        <InputError :message="form.errors.claim_due_offset" />
+                    </fieldset>
+                    <label class="grid min-w-0 gap-1">
+                        <span class="text-sm leading-snug">
+                            Follow up a claim after
+                            <Input
+                                v-model.number="form.claim_follow_up_days"
+                                type="number"
+                                min="1"
+                                max="365"
+                                class="mx-1 my-0.5 inline-block w-24 align-middle"
+                                aria-label="Follow-up days"
+                            />
+                            <span class="whitespace-nowrap"
+                                >days with no new action</span
+                            >
+                        </span>
+                        <span class="text-xs text-muted-foreground">
+                            A claim of this Panel appears on the Follow-up list
+                            once this many days pass without a query, decision,
+                            payment, note or photo.
+                        </span>
+                        <InputError
+                            :message="form.errors.claim_follow_up_days"
+                        />
+                    </label>
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            Limit per visit (RM)
+                            <Input
+                                v-model="form.visit_limit"
+                                inputmode="decimal"
+                                maxlength="20"
+                                placeholder="No limit"
+                            />
+                            <span
+                                class="text-xs font-normal text-muted-foreground"
+                            >
+                                {{ visitLimitHelp }}
+                            </span>
+                            <InputError :message="form.errors.visit_limit" />
+                        </label>
+                        <label
+                            class="grid min-w-0 gap-1 text-[13px] font-medium"
+                        >
+                            TIN (tax number) for e-invoice
+                            <Input
+                                v-model="form.income_tax_number"
+                                maxlength="20"
+                                placeholder="C1234567"
+                            />
+                            <InputError
+                                :message="form.errors.income_tax_number"
+                            />
+                        </label>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        Prices: a Panel uses the default Panel price book unless
+                        it has its own. Manage them in Price changes.
+                    </p>
+                </section>
+            </div>
         </div>
-        <div class="sm:hidden">
-            <Button type="submit" class="w-full" :disabled="form.processing"
+
+        <div
+            class="sticky bottom-3 z-10 flex justify-end gap-2 rounded-full bg-card/95 p-2 shadow-card backdrop-blur dark:ring-1 dark:ring-white/5"
+        >
+            <Button variant="outline" as-child class="rounded-full px-[22px]">
+                <Link href="/checkout-settings">Cancel</Link>
+            </Button>
+            <Button
+                type="submit"
+                class="rounded-full px-[22px] font-semibold"
+                :disabled="form.processing"
                 >Save</Button
             >
         </div>

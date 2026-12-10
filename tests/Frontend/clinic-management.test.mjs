@@ -96,7 +96,7 @@ test('Clinic Management and Business details coexist in Main Menu with independe
     );
 });
 
-test('Unoccupied grid cells use the card surface with visible card borders and no placeholder destinations', () => {
+test('Unoccupied grid cells use the card surface with soft page cards and no placeholder destinations', () => {
     const template = parse(source).descriptor.template.content;
     const grid = template.match(
         /<div\s+class="([^"]+)"\s+data-testid="clinic-management-cards"/,
@@ -105,6 +105,11 @@ test('Unoccupied grid cells use the card surface with visible card borders and n
     assert.match(grid[1], /\bbg-card\b/);
     assert.doesNotMatch(grid[1], /\bbg-border\b|\bbg-muted\b/);
     assert.match(template, /v-for="\(group, index\) in groups"/);
-    assert.match(template, /ring-1 ring-border/);
+    // Page review (owner, 10 Dec 2026, pick C): page cards are soft tiles with no outline.
+    assert.match(
+        template,
+        /bg-muted\/50 px-3\.5 py-3 transition-colors hover:bg-muted/,
+    );
+    assert.doesNotMatch(template, /ring-1 ring-border/);
     assert.doesNotMatch(template, /placeholder|empty-cell|aria-disabled/);
 });

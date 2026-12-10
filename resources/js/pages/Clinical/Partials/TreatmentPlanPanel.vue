@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useForm } from '@inertiajs/vue3';
 import {
+    Activity,
     AlertTriangle,
     ArrowDown,
     ArrowUp,
@@ -9,7 +10,7 @@ import {
     Plus,
     Search,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -40,7 +41,7 @@ const props = defineProps<{
 }>();
 // Q-14: the Complete button only asks; Clinical/Show.vue decides whether unsaved clinical work needs a choice first, then calls
 // the exposed openComplete(). There is no local way to open the dialog, so the guard cannot be bypassed.
-const emit = defineEmits<{ 'request-complete': [] }>();
+defineEmits<{ 'request-complete': [] }>();
 const sendOpen = ref(false);
 // After the plan is saved the service dispositions are cleared (the services may have changed), so the doctor confirms each again.
 const servicesReset = ref(false);
@@ -379,6 +380,43 @@ watch(
 
 const medicineQuery = ref('');
 const serviceQuery = ref('');
+// Page review 20 (owner, 8 Dec 2026, tab layout C): the searches open from "Add medicine" and "Add service" and close
+// once a row is added, so the tab shows the plan, not two empty search boxes.
+const addingMedicine = ref(false);
+const addingService = ref(false);
+const medicineInput = ref<HTMLInputElement | null>(null);
+const serviceInput = ref<HTMLInputElement | null>(null);
+const openSearch = (kind: 'medicines' | 'services') => {
+    const adding = kind === 'medicines' ? addingMedicine : addingService;
+    adding.value = !adding.value;
+
+    if (!adding.value) {
+        (kind === 'medicines' ? medicineResults : serviceResults).value = [];
+
+        return;
+    }
+
+    void nextTick(() =>
+        (kind === 'medicines' ? medicineInput : serviceInput).value?.focus(),
+    );
+};
+// The directions read as one sentence: "1 tablet, Three times daily, 5 days, Oral".
+const directions = (item: {
+    dosage: string;
+    frequency: string;
+    duration: string;
+    route: string;
+    administration_instruction: string;
+}) =>
+    [
+        item.dosage,
+        item.frequency,
+        item.duration,
+        item.route,
+        item.administration_instruction,
+    ]
+        .filter(Boolean)
+        .join(', ');
 const medicineResults = ref<MedicineSearch[]>([]);
 const serviceResults = ref<ServiceSearch[]>([]);
 const searchingMedicine = ref(false);
@@ -533,6 +571,7 @@ const addMedicine = (item: MedicineSearch) => {
 
     medicineResults.value = [];
     medicineQuery.value = '';
+    addingMedicine.value = false;
 };
 const syncMedicine = (item: MedicineFormRow) => {
     item.dosage = composeAmountUnit(item.dosage_composer);
@@ -610,6 +649,7 @@ const addService = (item: ServiceSearch) => {
     });
     serviceResults.value = [];
     serviceQuery.value = '';
+    addingService.value = false;
 };
 // OH-06c: also called (with callbacks) from Show.vue's "Save and hold" guard
 // via the exposed `saveForHold`, so a dirty treatment plan draft is never
@@ -683,6 +723,16 @@ const save = (onSuccess?: () => void, onError?: (message: string) => void) => {
 // directly without unwrapping.
 defineExpose({
     isDirty: () => form.isDirty,
+    // Iris slice 2: a suggested catalogue medicine goes through the same add, and only once allergies are reviewed.
+    addSuggestedMedicine: (item: MedicineSearch): boolean => {
+        if (!medicineSearchOpen.value) {
+            return false;
+        }
+
+        addMedicine(item);
+
+        return true;
+    },
     discardDraft: () => {
         form.reset();
         form.clearErrors();
@@ -716,33 +766,68 @@ defineExpose({
 </script>
 
 <template>
+    <!-- Page review 20: the plan sits in the Consultation work card's tab, so it draws no card of its own. -->
     <section
-        class="flex min-w-0 flex-col rounded-[14px] border bg-card shadow-card"
+        class="flex min-w-0 flex-col"
         data-testid="consultation-treatment-plan"
     >
         <div
-            class="max-h-[calc(100dvh-15rem)] min-h-0 flex-1 space-y-4 overflow-y-auto p-4"
+            class="max-h-[calc(100dvh-15rem)] min-h-0 flex-1 space-y-4 overflow-y-auto p-1"
         >
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
+            <!-- Page review 20 (owner, 8 Dec 2026, tab layout C): one summary line and a tinted status, no outlined chip. -->
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <div class="min-w-0 flex-1">
                     <h2
-                        class="font-semibold"
+                        class="sr-only"
                         title="Clinical orders only. Dispensary fulfilment follows Complete Consultation. Billing is outside this workspace."
                     >
                         Treatment Plan
                     </h2>
+                    <p
+                        class="text-[12.5px] text-muted-foreground"
+                        data-testid="treatment-plan-summary"
+                    >
+                        {{ form.medicines.length }}
+                        {{
+                            form.medicines.length === 1
+                                ? 'medicine'
+                                : 'medicines'
+                        }}
+                        · {{ form.services.length }}
+                        {{
+                            form.services.length === 1 ? 'service' : 'services'
+                        }}. Clinical orders only; the dispensary and billing
+                        follow Complete consultation.
+                    </p>
                 </div>
-                <span class="rounded border px-2 py-1 text-xs">{{
-                    plan.status === 'ready_for_dispensing'
-                        ? 'Sent to Dispensary'
-                        : 'In progress'
-                }}</span>
+                <span
+                    class="rounded-full px-2.5 py-1 text-xs font-medium"
+                    :class="
+                        plan.status === 'ready_for_dispensing'
+                            ? 'bg-success-wash text-success'
+                            : 'bg-primary/10 text-primary'
+                    "
+                    >{{
+                        plan.status === 'ready_for_dispensing'
+                            ? 'Sent to Dispensary'
+                            : 'In progress'
+                    }}</span
+                >
+                <Button
+                    type="button"
+                    class="rounded-full"
+                    :aria-expanded="addingMedicine"
+                    data-testid="add-medicine"
+                    @click="openSearch('medicines')"
+                >
+                    <Plus class="size-4" /> Add medicine
+                </Button>
             </div>
 
             <div
                 v-if="recordDrifted"
                 role="alert"
-                class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-warning/25 bg-warning-wash p-3 text-sm text-warning-strong"
+                class="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-warning-wash p-3 text-sm text-warning-strong"
             >
                 <span class="flex items-start gap-2">
                     <AlertTriangle class="mt-0.5 size-4 shrink-0" />
@@ -762,7 +847,7 @@ defineExpose({
             <div
                 v-if="!allergyReady"
                 role="status"
-                class="rounded-md border border-warning/25 bg-warning-wash px-3 py-2 text-sm text-warning-strong"
+                class="rounded-2xl bg-warning-wash px-4 py-3 text-sm text-warning-strong"
             >
                 New or changed medicine instructions require a current Allergy
                 Profile review for this consultation. Reordering or withdrawing
@@ -773,10 +858,16 @@ defineExpose({
             </div>
 
             <div class="space-y-2.5">
-                <div class="flex flex-wrap items-end gap-2">
+                <h3 class="sr-only">Medicines</h3>
+                <div
+                    v-if="addingMedicine"
+                    id="medicine-search"
+                    class="flex flex-wrap items-end gap-2 rounded-2xl bg-primary/5 p-3"
+                >
                     <label class="min-w-0 flex-1 text-sm">
                         Find medicine
                         <input
+                            ref="medicineInput"
                             v-model="medicineQuery"
                             class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground disabled:opacity-70"
                             :disabled="allergiesReadOnly"
@@ -814,7 +905,7 @@ defineExpose({
                 </p>
                 <div
                     v-if="medicineResults.length"
-                    class="divide-y rounded-md border"
+                    class="divide-y overflow-hidden rounded-2xl bg-card-quiet"
                 >
                     <button
                         v-for="item in medicineResults"
@@ -840,16 +931,26 @@ defineExpose({
                     <div
                         class="flex flex-wrap items-center justify-between gap-1"
                     >
-                        <div class="min-w-[12rem] flex-1 text-sm font-semibold">
-                            <span class="break-words">{{
-                                item.display_name
-                            }}</span>
-                            <span class="ml-1 font-normal text-muted-foreground"
-                                >· {{ item.code
-                                }}<template v-if="item.strength">
-                                    · {{ item.strength }}</template
-                                ></span
+                        <div
+                            class="flex min-w-[12rem] flex-1 items-center gap-3 text-sm font-semibold"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="grid size-9 shrink-0 place-items-center rounded-full bg-primary/10 text-[11px] font-bold text-primary"
+                                >Rx</span
                             >
+                            <span class="min-w-0">
+                                <span class="text-[15px] break-words">{{
+                                    item.display_name
+                                }}</span>
+                                <span
+                                    class="ml-1 font-normal text-muted-foreground"
+                                    >· {{ item.code
+                                    }}<template v-if="item.strength">
+                                        · {{ item.strength }}</template
+                                    ></span
+                                >
+                            </span>
                         </div>
                         <div class="flex shrink-0 items-center gap-0.5">
                             <!-- Demo Consultation: the quantity on the right of the row card. -->
@@ -901,30 +1002,10 @@ defineExpose({
                         </div>
                     </div>
                     <p
-                        class="text-xs break-words text-muted-foreground sm:truncate"
-                        :title="
-                            [
-                                item.dosage,
-                                item.frequency,
-                                item.duration,
-                                item.route,
-                                item.administration_instruction,
-                            ]
-                                .filter(Boolean)
-                                .join(' · ')
-                        "
+                        class="text-xs break-words text-muted-foreground sm:truncate sm:pl-12"
+                        :title="directions(item)"
                     >
-                        {{
-                            [
-                                item.dosage,
-                                item.frequency,
-                                item.duration,
-                                item.route,
-                                item.administration_instruction,
-                            ]
-                                .filter(Boolean)
-                                .join(' · ') || 'Instructions not entered'
-                        }}
+                        {{ directions(item) || 'Instructions not entered' }}
                     </p>
                     <p
                         v-if="prefilledOrders[orderKey(item)]"
@@ -1168,10 +1249,30 @@ defineExpose({
                 </p>
             </div>
 
-            <div class="space-y-2.5 border-t pt-3">
-                <div class="flex flex-wrap items-end gap-2">
+            <div class="space-y-2.5 pt-2">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-[15px] font-semibold">
+                        Services and procedures
+                    </h3>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        class="rounded-full text-primary hover:bg-primary/10 hover:text-primary"
+                        :aria-expanded="addingService"
+                        data-testid="add-service"
+                        @click="openSearch('services')"
+                    >
+                        <Plus class="size-4" /> Add service
+                    </Button>
+                </div>
+                <div
+                    v-if="addingService"
+                    id="service-search"
+                    class="flex flex-wrap items-end gap-2 rounded-2xl bg-primary/5 p-3"
+                >
                     <label class="min-w-0 flex-1 text-sm"
                         >Find service / procedure<input
+                            ref="serviceInput"
                             v-model="serviceQuery"
                             class="mt-1 h-9 w-full rounded-md border border-input bg-card px-3 outline-none hover:border-foreground/25 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40"
                             autocomplete="off"
@@ -1191,7 +1292,7 @@ defineExpose({
                 </div>
                 <div
                     v-if="serviceResults.length"
-                    class="divide-y rounded-md border"
+                    class="divide-y overflow-hidden rounded-2xl bg-card-quiet"
                 >
                     <button
                         v-for="item in serviceResults"
@@ -1214,14 +1315,24 @@ defineExpose({
                     <div
                         class="flex flex-wrap items-center justify-between gap-1"
                     >
-                        <div class="text-sm font-medium">
-                            {{ item.display_name }}
-                            <div
-                                class="text-xs font-normal text-muted-foreground"
-                            >
-                                {{ item.code }} · {{ item.quantity_ordered }}
-                                {{ item.unit }}
-                            </div>
+                        <div
+                            class="flex min-w-0 items-center gap-3 text-sm font-medium"
+                        >
+                            <span
+                                aria-hidden="true"
+                                class="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground"
+                                ><Activity class="size-4"
+                            /></span>
+                            <span class="min-w-0">
+                                {{ item.display_name }}
+                                <span
+                                    class="block text-xs font-normal text-muted-foreground"
+                                >
+                                    {{ item.code }} ·
+                                    {{ item.quantity_ordered }}
+                                    {{ item.unit }}
+                                </span>
+                            </span>
                         </div>
                         <div class="flex items-center justify-end gap-0.5">
                             <Button
@@ -1299,11 +1410,17 @@ defineExpose({
             </div>
         </div>
         <div
-            class="sticky bottom-0 z-10 shrink-0 space-y-2 border-t bg-card p-4"
+            class="sticky bottom-0 z-10 shrink-0 space-y-2 border-t bg-card px-1 pt-3 pb-1"
             data-testid="consultation-treatment-actions"
         >
             <p class="text-xs font-medium">
-                Total / {{ form.medicines.length + form.services.length }} items
+                {{ form.medicines.length + form.services.length }}
+                {{
+                    form.medicines.length + form.services.length === 1
+                        ? 'item'
+                        : 'items'
+                }}
+                in the plan
             </p>
             <InputError :message="formError" />
             <p
@@ -1321,13 +1438,7 @@ defineExpose({
                     @click="reopenCheckout"
                     >Reopen consultation</Button
                 >
-                <Button
-                    v-if="plan.canCompleteConsultation"
-                    type="button"
-                    variant="outline"
-                    @click="emit('request-complete')"
-                    >Complete Consultation</Button
-                >
+                <!-- Page review 20 (owner, 8 Dec 2026): Complete consultation is one button, in the page's finish bar. -->
                 <Button
                     type="button"
                     :variant="

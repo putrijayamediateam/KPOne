@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { Head, usePage } from '@inertiajs/vue3';
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { ArrowLeft } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
+import HelpfulInfo from '@/components/billing/HelpfulInfo.vue';
 import { Button } from '@/components/ui/button';
 
 const props = defineProps<{
@@ -49,6 +51,24 @@ const shownPrintLog = computed(() =>
         : (props.labelPrintLog ?? []).slice(0, PRINT_LOG_SHOWN),
 );
 const page = usePage();
+// Layout B (owner, 9 Dec 2026): back to the case this preview came from.
+const dispensingUrl = computed(
+    () => page.url.match(/^\/dispensary\/[^/?#]+/)?.[0] ?? '/dispensary',
+);
+// Q2 (9 Dec 2026): the branch address is too long; the label keeps blocking and says where the shorter one is set.
+const addressBlocked = computed(() =>
+    props.labels.blocked.some((item) =>
+        item.errors.some((message) => message.startsWith('Address:')),
+    ),
+);
+const helpAbout =
+    'A preview of the medicine labels from the saved dispensing record, at true size when printed.';
+const helpTips = [
+    'Saved fulfilment data only. Unsaved workspace edits are not included.',
+    'Printing does not confirm dispensing or change stock.',
+    'This is the live record, so a reprint may differ from an earlier label. Discard superseded paper labels after an edit.',
+    'Printing from the browser menu is not logged.',
+];
 const batchNotes = computed(() => props.labelBatchNotes ?? []);
 const reprinted = ref<string[]>([...(props.labelReprints ?? [])]);
 watch(
@@ -150,218 +170,295 @@ const printLabels = async () => {
             '--label-height': labels.pageSize.height + 'mm',
         }"
     >
-        <header class="print-toolbar">
-            <h1>Medicine label preview</h1>
-            <p v-if="!canPrint" data-testid="label-view-only">
-                View only. Printing is done by the CA.
-            </p>
-            <p v-if="canPrint">
-                Label size {{ labels.pageSize.width }} ×
-                {{ labels.pageSize.height }} mm. Print at 100%, browser
-                headers/footers off.
-            </p>
-            <p v-if="canPrint">
-                Saved fulfilment data only. Unsaved workspace edits are not
-                included. Printing does not confirm dispensing or change stock.
-                Discard superseded paper labels after an edit.
-            </p>
-            <p v-if="!changed && !retired">
-                Generated {{ labels.date }}. Live record; a reprint may differ
-                from an earlier label. {{ labels.excludedCount }} pending,
-                removed or zero-quantity lines excluded.
-            </p>
-            <p v-if="changed || retired" role="alert">
-                Reload this visit to review the current authorised record.
-            </p>
-            <p v-if="error" role="alert">{{ error }}</p>
-            <p
-                v-if="canPrint && !changed && !retired && reprintCount"
-                aria-live="polite"
-                data-testid="label-reprint-note"
+        <!-- Layout B (owner, 9 Dec 2026): the label on the left, Print and the cards beside it. Screen only. -->
+        <div class="label-layout" data-testid="label-layout">
+            <Link
+                :href="dispensingUrl"
+                class="print-toolbar back-link inline-flex items-center gap-1.5 text-sm font-medium text-primary"
+                data-testid="label-back"
             >
-                {{
-                    labels.items.length === 1
-                        ? 'This label was printed before. It will print marked REPRINT.'
-                        : reprintCount === 1
-                          ? '1 of these labels was printed before. It will print marked REPRINT.'
-                          : `${reprintCount} of these labels were printed before. They will print marked REPRINT.`
-                }}
-            </p>
-            <Button
-                v-if="canPrint"
-                :disabled="
-                    busy ||
-                    changed ||
-                    retired ||
-                    labels.blocked.length > 0 ||
-                    !labels.items.length
-                "
-                @click="printLabels"
-                >{{
-                    busy ? 'Checking saved record…' : 'Print current labels'
-                }}</Button
-            >
-        </header>
-        <template v-if="!changed && !retired">
-            <section
-                v-if="batchNotes.length"
-                class="print-toolbar"
-                aria-label="Expiry"
-                data-testid="label-batch-notes"
-            >
-                <p>
-                    The expiry is printed only when exactly one batch was used
-                    for a medicine; otherwise the label shows "EXP: -".
-                </p>
-                <ul>
-                    <li v-for="note in batchNotes" :key="note.previewUrl">
-                        <strong>{{ note.name }}</strong
-                        >: {{ note.note }}
-                    </li>
-                </ul>
-            </section>
-            <section
-                v-if="labels.blocked.length"
-                class="print-toolbar grid gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-3"
-                aria-label="Blocked labels"
-                role="alert"
-            >
-                <h2 class="font-semibold text-destructive">
-                    Printing blocked — no labels in this selection will print
-                </h2>
-                <article v-for="(item, i) in labels.blocked" :key="i">
-                    <strong>{{ item.name }}</strong>
-                    <ul>
-                        <li v-for="message in item.errors" :key="message">
-                            {{ message }}
-                        </li>
-                    </ul>
-                </article>
-                <p>
-                    Review the saved fields in Dispensary. Do not shorten
-                    clinical directions merely to fit a label. Nothing is
-                    truncated or split into continuation pages.
-                </p>
-            </section>
-            <section
-                v-if="labels.blocked.length && labels.items.length"
-                class="print-toolbar"
-                aria-label="Individually printable labels"
-            >
-                <h2>Other medicines can print individually</h2>
-                <p>
-                    The blocked medicines above will not be included. Open and
-                    review each eligible label separately.
-                </p>
-                <ul>
-                    <li v-for="item in labels.items" :key="item.previewUrl">
-                        <a :href="item.previewUrl" class="underline"
-                            >Preview and print: {{ item.name }}</a
+                <ArrowLeft class="size-4" aria-hidden="true" />
+                Back to dispensing
+            </Link>
+            <div class="label-pane" data-testid="label-pane">
+                <header class="print-toolbar pane-head">
+                    <h1>
+                        Medicine label preview
+                        <span class="meta"
+                            >· {{ labels.patient.name
+                            }}<template v-if="labels.items.length">
+                                · {{ labels.items.length }}
+                                {{
+                                    labels.items.length === 1
+                                        ? 'label'
+                                        : 'labels'
+                                }}</template
+                            ></span
                         >
-                    </li>
-                </ul>
-            </section>
-            <section v-if="!labels.blocked.length" aria-label="Medicine labels">
-                <article
-                    v-for="(item, i) in labels.items"
-                    :key="i"
-                    class="medicine-label"
-                >
-                    <div class="label-box">
-                        <span
-                            v-if="reprinted.includes(item.previewUrl)"
-                            class="reprint-mark"
-                            data-testid="label-reprint-mark"
-                            >REPRINT</span
-                        >
-                        <p
-                            v-for="(line, n) in item.lines"
-                            :key="n"
-                            class="label-line"
-                            :class="{
-                                'safety-emphasis': item.emphasis.includes(n),
-                                'label-rule': n === item.ruleAfter - 1,
-                                'label-bottom': n === item.lines.length - 1,
-                            }"
-                        >
-                            {{ line }}
-                        </p>
-                    </div>
-                    <p
-                        v-if="item.controlled"
-                        class="controlled-line"
-                        data-testid="label-controlled"
-                    >
-                        {{ item.controlled }}
+                    </h1>
+                    <p v-if="!changed && !retired" class="meta">
+                        Generated {{ labels.date }}.
+                        <template v-if="labels.excludedCount">
+                            {{ labels.excludedCount }} pending, removed or
+                            zero-quantity lines left out.
+                        </template>
                     </p>
-                </article>
-            </section>
-            <!-- CL3 (demo DrugLabel): label limits and the print log, on screen only (print-toolbar hides in print). -->
-            <section
-                v-if="labelLimitsSummary?.length"
-                class="print-toolbar info-card"
-                aria-labelledby="label-limits-title"
-                data-testid="label-limits"
-            >
-                <h2 id="label-limits-title">Label limits</h2>
-                <dl>
-                    <div v-for="limit in labelLimitsSummary" :key="limit.label">
-                        <dt>{{ limit.label }}</dt>
-                        <dd>{{ limit.value }}</dd>
-                    </div>
-                </dl>
-                <p class="muted">
-                    A label over a limit is blocked, never cut or shrunk.
-                </p>
-            </section>
-            <section
-                v-if="canPrint"
-                class="print-toolbar info-card"
-                aria-labelledby="label-log-title"
-                data-testid="label-print-log"
-            >
-                <h2 id="label-log-title">Print log</h2>
-                <p class="muted">
-                    Each press of Print records who printed which line and when.
-                    A line printed before carries REPRINT. Printing from the
-                    browser menu is not logged.
-                </p>
-                <ul v-if="labelPrintLog?.length">
-                    <li v-for="(row, n) in shownPrintLog" :key="n">
-                        <span class="font-medium">{{ row.name }}</span>
-                        <span v-if="row.printNumber > 1" class="reprint-chip"
-                            >REPRINT {{ row.printNumber - 1 }}</span
+                    <p v-if="changed || retired" role="alert">
+                        Reload this visit to review the current authorised
+                        record.
+                    </p>
+                    <p v-if="error" role="alert">{{ error }}</p>
+                </header>
+                <template v-if="!changed && !retired">
+                    <section
+                        v-if="labels.blocked.length"
+                        class="print-toolbar grid gap-2 rounded-xl bg-destructive/5 p-4 dark:bg-destructive/15"
+                        aria-label="Blocked labels"
+                        role="alert"
+                    >
+                        <h2 class="font-semibold text-destructive">
+                            Printing blocked — no labels in this selection will
+                            print
+                        </h2>
+                        <article v-for="(item, i) in labels.blocked" :key="i">
+                            <strong>{{ item.name }}</strong>
+                            <ul>
+                                <li
+                                    v-for="message in item.errors"
+                                    :key="message"
+                                >
+                                    {{ message }}
+                                </li>
+                            </ul>
+                        </article>
+                        <p
+                            v-if="addressBlocked"
+                            data-testid="label-address-hint"
                         >
-                        <span class="muted block"
-                            >{{ row.by ?? 'Someone' }} · {{ row.at }}</span
+                            The clinic address is too long for the label. Set a
+                            shorter "Address on drug labels" in Business
+                            details.
+                        </p>
+                        <p>
+                            Review the saved fields in Dispensary. Do not
+                            shorten clinical directions merely to fit a label.
+                            Nothing is truncated or split into continuation
+                            pages.
+                        </p>
+                    </section>
+                    <section
+                        v-if="batchNotes.length"
+                        class="print-toolbar"
+                        aria-label="Expiry"
+                        data-testid="label-batch-notes"
+                    >
+                        <p>
+                            The expiry is printed only when exactly one batch
+                            was used for a medicine; otherwise the label shows
+                            "EXP: -".
+                        </p>
+                        <ul>
+                            <li
+                                v-for="note in batchNotes"
+                                :key="note.previewUrl"
+                            >
+                                <strong>{{ note.name }}</strong
+                                >: {{ note.note }}
+                            </li>
+                        </ul>
+                    </section>
+                    <section
+                        v-if="labels.blocked.length && labels.items.length"
+                        class="print-toolbar"
+                        aria-label="Individually printable labels"
+                    >
+                        <h2>Other medicines can print individually</h2>
+                        <p>
+                            The blocked medicines above will not be included.
+                            Open and review each eligible label separately.
+                        </p>
+                        <ul>
+                            <li
+                                v-for="item in labels.items"
+                                :key="item.previewUrl"
+                            >
+                                <a :href="item.previewUrl" class="underline"
+                                    >Preview and print: {{ item.name }}</a
+                                >
+                            </li>
+                        </ul>
+                    </section>
+                    <section
+                        v-if="!labels.blocked.length"
+                        aria-label="Medicine labels"
+                    >
+                        <article
+                            v-for="(item, i) in labels.items"
+                            :key="i"
+                            class="medicine-label"
                         >
-                    </li>
-                </ul>
-                <button
-                    v-if="(labelPrintLog?.length ?? 0) > PRINT_LOG_SHOWN"
-                    type="button"
-                    class="show-all"
-                    :aria-expanded="allPrints"
-                    data-testid="label-print-log-toggle"
-                    @click="allPrints = !allPrints"
+                            <div class="label-box">
+                                <span
+                                    v-if="reprinted.includes(item.previewUrl)"
+                                    class="reprint-mark"
+                                    data-testid="label-reprint-mark"
+                                    >REPRINT</span
+                                >
+                                <p
+                                    v-for="(line, n) in item.lines"
+                                    :key="n"
+                                    class="label-line"
+                                    :class="{
+                                        'safety-emphasis':
+                                            item.emphasis.includes(n),
+                                        'label-rule': n === item.ruleAfter - 1,
+                                        'label-bottom':
+                                            n === item.lines.length - 1,
+                                    }"
+                                >
+                                    {{ line }}
+                                </p>
+                            </div>
+                            <p
+                                v-if="item.controlled"
+                                class="controlled-line"
+                                data-testid="label-controlled"
+                            >
+                                {{ item.controlled }}
+                            </p>
+                        </article>
+                    </section>
+                </template>
+            </div>
+            <aside class="print-toolbar label-side" aria-label="Print">
+                <section
+                    class="side-card ready-card bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                    aria-labelledby="label-ready-title"
+                    data-testid="label-ready"
                 >
-                    {{
-                        allPrints
-                            ? 'Show fewer'
-                            : `Show all (${labelPrintLog?.length})`
-                    }}
-                </button>
-                <p v-if="!labelPrintLog?.length" class="muted">
-                    Not printed yet.
-                </p>
-            </section>
-        </template>
+                    <h2 id="label-ready-title">
+                        {{
+                            !canPrint
+                                ? 'Labels'
+                                : labels.blocked.length
+                                  ? 'Cannot print yet'
+                                  : 'Ready to print'
+                        }}
+                    </h2>
+                    <p v-if="!canPrint" data-testid="label-view-only">
+                        View only. Printing is done by the CA.
+                    </p>
+                    <p v-if="canPrint">
+                        Label size {{ labels.pageSize.width }} ×
+                        {{ labels.pageSize.height }} mm. Print at 100%, browser
+                        headers/footers off.
+                    </p>
+                    <p
+                        v-if="canPrint && !changed && !retired && reprintCount"
+                        aria-live="polite"
+                        data-testid="label-reprint-note"
+                    >
+                        {{
+                            labels.items.length === 1
+                                ? 'This label was printed before. It will print marked REPRINT.'
+                                : reprintCount === 1
+                                  ? '1 of these labels was printed before. It will print marked REPRINT.'
+                                  : `${reprintCount} of these labels were printed before. They will print marked REPRINT.`
+                        }}
+                    </p>
+                    <Button
+                        v-if="canPrint"
+                        :disabled="
+                            busy ||
+                            changed ||
+                            retired ||
+                            labels.blocked.length > 0 ||
+                            !labels.items.length
+                        "
+                        class="w-full"
+                        @click="printLabels"
+                        >{{
+                            busy
+                                ? 'Checking saved record…'
+                                : 'Print current labels'
+                        }}</Button
+                    >
+                </section>
+                <template v-if="!changed && !retired">
+                    <!-- CL3 (demo DrugLabel): the print log and label limits, on screen only (print-toolbar hides in print). -->
+                    <section
+                        v-if="canPrint"
+                        class="side-card info-card"
+                        aria-labelledby="label-log-title"
+                        data-testid="label-print-log"
+                    >
+                        <h2 id="label-log-title">Print log</h2>
+                        <ul v-if="labelPrintLog?.length">
+                            <li v-for="(row, n) in shownPrintLog" :key="n">
+                                <span class="font-medium">{{ row.name }}</span>
+                                <span
+                                    v-if="row.printNumber > 1"
+                                    class="reprint-chip"
+                                    >REPRINT {{ row.printNumber - 1 }}</span
+                                >
+                                <span class="muted block"
+                                    >{{ row.by ?? 'Someone' }} ·
+                                    {{ row.at }}</span
+                                >
+                            </li>
+                        </ul>
+                        <button
+                            v-if="
+                                (labelPrintLog?.length ?? 0) > PRINT_LOG_SHOWN
+                            "
+                            type="button"
+                            class="show-all"
+                            :aria-expanded="allPrints"
+                            data-testid="label-print-log-toggle"
+                            @click="allPrints = !allPrints"
+                        >
+                            {{
+                                allPrints
+                                    ? 'Show fewer'
+                                    : `Show all (${labelPrintLog?.length})`
+                            }}
+                        </button>
+                        <p v-if="!labelPrintLog?.length" class="muted">
+                            Not printed yet.
+                        </p>
+                    </section>
+                    <section
+                        v-if="labelLimitsSummary?.length"
+                        class="side-card info-card"
+                        aria-labelledby="label-limits-title"
+                        data-testid="label-limits"
+                    >
+                        <h2 id="label-limits-title">Label limits</h2>
+                        <dl>
+                            <div
+                                v-for="limit in labelLimitsSummary"
+                                :key="limit.label"
+                            >
+                                <dt>{{ limit.label }}</dt>
+                                <dd>{{ limit.value }}</dd>
+                            </div>
+                        </dl>
+                        <p class="muted">
+                            A label over a limit is blocked, never cut or
+                            shrunk.
+                        </p>
+                    </section>
+                </template>
+                <HelpfulInfo :about="helpAbout" :tips="helpTips" />
+            </aside>
+        </div>
     </main>
 </template>
 
 <style scoped>
-/* CL3: the screen-only info cards under the labels; the card look itself comes from the .print-toolbar screen rule. */
-.info-card h2 {
+/* CL3: the screen-only info cards beside the labels. */
+.info-card h2,
+.ready-card h2 {
     margin: 0 0 6px;
     font-size: 15px;
     font-weight: 600;
@@ -421,8 +518,6 @@ const printLabels = async () => {
     padding: 16px;
 }
 .print-toolbar {
-    max-width: 680px;
-    margin: 0 auto 20px;
     font-size: 14px;
 }
 /* DSP-8, DD-24: phone and tablet tap target of at least 44 px (design guide, section 12); screen only. */
@@ -515,31 +610,83 @@ const printLabels = async () => {
     text-align: center;
     white-space: nowrap;
 }
-/* CL3 (Clean Look Stage 3): on screen only, the instructions, expiry notes and blocked messages sit in cards on the
-   page background, like the other Dispensary pages. Print hides them, and the label itself is unchanged. The blocked
-   alert is left as it was. */
+/* Layout B (owner, 9 Dec 2026): on screen only, a soft card holds the labels and the Print card, print log, limits and
+   helpful info sit beside it from 1024 px. Print hides everything but the labels, and the label itself is unchanged. */
 @media screen {
     .label-preview {
         background: var(--background);
     }
-    /* The blocked-labels alert keeps its own red border and wash. */
-    .print-toolbar:not([role='alert']) {
+    .label-layout {
+        display: grid;
+        gap: 16px;
+        max-width: 1240px;
+        margin: 0 auto;
+    }
+    .label-pane,
+    .side-card {
         box-sizing: border-box;
         padding: 16px 20px;
-        border: 1px solid var(--border);
-        border-radius: var(--radius);
-        background: var(--card);
+        border-radius: 16px;
         box-shadow: var(--shadow-card);
     }
-    .print-toolbar h1 {
+    .label-pane {
+        display: grid;
+        align-content: start;
+        gap: 16px;
+        background: var(--card);
+    }
+    .info-card {
+        background-color: var(--card);
+    }
+    :global(.dark) .label-pane,
+    :global(.dark) .side-card {
+        box-shadow:
+            var(--shadow-card),
+            0 0 0 1px rgb(255 255 255 / 0.05);
+    }
+    .label-side {
+        display: grid;
+        align-content: start;
+        gap: 16px;
+    }
+    .pane-head h1 {
+        margin: 0;
         font-size: 20px;
         letter-spacing: -0.01em;
     }
+    .pane-head .meta {
+        color: var(--muted-foreground);
+        font-size: 14px;
+        font-weight: 400;
+        letter-spacing: 0;
+    }
+    .pane-head p {
+        margin: 4px 0 0;
+    }
+    .ready-card p {
+        margin: 0 0 10px;
+    }
 }
-/* The screen preview scales the true-size label to fit a phone; printing is always 100%. */
+@media screen and (min-width: 1024px) {
+    .label-layout {
+        grid-template-columns: minmax(0, 1fr) 22rem;
+        align-items: start;
+    }
+    .back-link {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+}
+/* The screen preview scales the true-size label to fit a phone inside its card; printing is always 100%. */
 @media screen and (max-width: 420px) {
+    .label-preview {
+        padding: 8px;
+    }
+    .label-pane {
+        padding: 12px;
+    }
     .medicine-label {
-        zoom: 0.9;
+        zoom: 0.85;
     }
 }
 /* On a wide screen the preview shows the label at 150% so staff can read it; printing is always 100%. */
@@ -551,6 +698,10 @@ const printLabels = async () => {
 @media print {
     .print-toolbar {
         display: none;
+    }
+    .label-layout,
+    .label-pane {
+        display: block;
     }
     .label-preview {
         min-height: 0;

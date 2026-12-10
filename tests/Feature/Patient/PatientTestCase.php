@@ -51,6 +51,9 @@ abstract class PatientTestCase extends TestCase
             'city' => 'Kuala Lumpur',
             'state' => 'Kuala Lumpur',
             'country_code' => 'MY',
+            'emergency_contact_name' => 'Synthetic Emergency Contact',
+            'emergency_contact_relationship' => 'sibling',
+            'emergency_contact_phone' => '0123456700',
             'duplicate_override' => true,
             ...$overrides,
         ];

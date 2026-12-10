@@ -429,9 +429,9 @@ class StaffAdministrationTest extends TestCase
         $actor = $this->createStaff('director');
         $subject = $this->createStaff('ca', [$this->cheras], 'lifecycle.staff@kpone.test');
 
-        $this->actingAs($subject)->get(route('dashboard'))->assertOk();
+        $this->actingAs($subject)->get(route('profile.edit'))->assertOk();
         app(StaffAdministrationService::class)->setActive($subject, false, $actor);
-        $this->get(route('dashboard'))->assertRedirect(route('login'));
+        $this->get(route('profile.edit'))->assertRedirect(route('login'));
         $this->assertGuest();
         $this->post(route('login.store'), ['email' => $subject->email, 'password' => 'password']);
         $this->assertGuest();

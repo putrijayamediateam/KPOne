@@ -3,10 +3,12 @@
 // and Monthly (both). HR-PLAN 13.2 and 13.6, with Daniel's early look folded in. Staff claims are not Panel Claims,
 // and KPOne pays nothing.
 import { Head } from '@inertiajs/vue3';
+import { ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ClaimSheet from '@/components/hr/claims/ClaimSheet.vue';
 import ReceiptList from '@/components/hr/claims/ReceiptList.vue';
 import { paidLine, statusTone } from '@/components/hr/claims/types';
+import HrHubTabs from '@/components/hr/HrHubTabs.vue';
 import InfoDisclosure from '@/components/hr/InfoDisclosure.vue';
 import SyntheticNote from '@/components/hr/records/SyntheticNote.vue';
 import InputError from '@/components/InputError.vue';
@@ -15,6 +17,7 @@ import { DateField, MonthField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import OperationalConfirmDialog from '@/components/ui/OperationalConfirmDialog.vue';
+import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import {
     Sheet,
@@ -23,8 +26,10 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { EmptyState, ErrorState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 
 import { useClaimsPage } from '@/composables/hr/useClaimsPage';
@@ -68,42 +73,121 @@ const tabCount = (value: string): number | null =>
                 ? (props.claims.pay?.claims.length ?? null)
                 : null
         : null;
-// Number tiles above the list: counts of what is on screen only (no new query, no money sum).
-const strip = computed(() => {
+// Page 86 C (owner, 9 Dec 2026): the blue hero shows the open section's headline from the list this page already
+// loaded. Sums are of the rows on screen only; nothing new is asked of the server.
+const claimWords = (n: number) => (n === 1 ? '1 claim' : `${n} claims`);
+const sumSen = (rows: { amountSen: number }[]) =>
+    rows.reduce((total, r) => total + r.amountSen, 0);
+const hero = computed(() => {
+    const c = props.claims;
     const tiles: { label: string; value: string }[] = [];
 
-    if (props.claims.approvals) {
-        const rows = props.claims.approvals.claims;
+    if (c.tab === 'approvals' && c.approvals) {
+        const rows = c.approvals.claims;
 
         tiles.push({
-            label: 'waiting for approval',
-            value: String(rows.length),
-        });
-        tiles.push({
-            label: 'over a limit (warning)',
+            label: 'Over a limit (warning)',
             value: String(rows.filter((r) => r.warnings.length > 0).length),
         });
+
+        return {
+            label: 'Waiting for your approval',
+            value: myr(sumSen(rows)),
+            sub: `${claimWords(rows.length)} · oldest first`,
+            tiles,
+        };
     }
 
-    if (props.claims.pay) {
+    if (c.tab === 'pay' && c.pay) {
+        const approved = c.pay.claims.filter((r) => r.status === 'approved');
+
         tiles.push({
-            label: 'approved, not paid',
+            label: 'Recorded as paid',
             value: String(
-                props.claims.pay.claims.filter((r) => r.status === 'approved')
-                    .length,
+                c.pay.claims.filter((r) => r.status === 'paid').length,
             ),
         });
+
+        return {
+            label: 'Approved, not paid',
+            value: myr(sumSen(approved)),
+            sub: claimWords(approved.length),
+            tiles,
+        };
     }
 
-    return tiles;
+    if (c.tab === 'monthly' && c.monthly) {
+        tiles.push({ label: 'Paid', value: myr(c.monthly.total.paidSen) });
+        tiles.push({
+            label: 'Not paid yet',
+            value: myr(c.monthly.total.unpaidSen),
+        });
+
+        return {
+            label: `Approved and paid · ${c.monthly.monthLabel}`,
+            value: myr(c.monthly.total.totalSen),
+            sub: claimWords(c.monthly.total.claims),
+            tiles,
+        };
+    }
+
+    if (c.tab === 'settings' && c.settings) {
+        const active = c.settings.categories.filter((k) => k.isActive).length;
+
+        tiles.push({
+            label: 'Director level',
+            value:
+                c.settings.directorLevelSen === null
+                    ? 'Not set'
+                    : myr(c.settings.directorLevelSen),
+        });
+
+        return {
+            label: 'Claim categories in use',
+            value: String(active),
+            sub: `${c.settings.categories.length - active} stopped`,
+            tiles,
+        };
+    }
+
+    const mine = c.my ?? [];
+    const waiting = mine.filter((r) => r.status === 'waiting');
+
+    tiles.push({
+        label: 'Approved, not paid',
+        value: String(mine.filter((r) => r.status === 'approved').length),
+    });
+    tiles.push({
+        label: 'Paid',
+        value: String(mine.filter((r) => r.status === 'paid').length),
+    });
+
+    return {
+        label: 'My claims waiting for a decision',
+        value: myr(sumSen(waiting)),
+        sub: claimWords(waiting.length),
+        tiles,
+    };
 });
+// The right column shows only when it has something to show.
+const hasDetail = computed(
+    () =>
+        (props.claims.tab === 'my' && selectedMy.value !== null) ||
+        props.claims.tab === 'approvals' ||
+        (props.claims.tab === 'pay' && selectedPay.value !== null) ||
+        props.claims.tab === 'settings',
+);
+const HERO =
+    'relative flex flex-col gap-5 overflow-clip rounded-[26px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] p-5 text-white shadow-card lg:flex-row lg:items-center lg:gap-6 lg:p-6 dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]';
+const HERO_TILE =
+    'relative flex min-w-0 flex-col rounded-[18px] bg-white/[0.14] px-4 py-3 lg:min-w-40';
 // Classes of the demo's cards, list rows and detail lines.
 const card =
     'rounded-[26px] bg-card p-[18px] shadow-card ring-1 ring-foreground/[0.04]';
 const headRow =
-    'flex gap-3.5 px-2.5 pt-2 pb-1.5 text-[11.5px] font-semibold tracking-[0.04em] text-[#8a8a93] uppercase';
+    'flex gap-3.5 px-2.5 pt-2 pb-1.5 text-xs font-medium text-muted-foreground';
 const rowClass = (on: boolean) =>
-    `flex min-h-14 w-full cursor-pointer items-center gap-3.5 rounded-[14px] px-2.5 py-1.5 text-left hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${on ? 'bg-background' : ''}`;
+    `flex min-h-14 w-full cursor-pointer items-center gap-3.5 rounded-[14px] px-2.5 py-1.5 text-left hover:bg-background focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none ${on ? 'row-chosen' : ''}`;
 const numCell =
     'w-[82px] flex-none text-[13px] text-muted-foreground tabular-nums max-sm:w-16';
 const amtCell =
@@ -145,76 +229,60 @@ const {
     limitWords,
     dialogOpen,
 } = useClaimsPage(props);
+
+// Category panel band: the card staff see in New claim, from the RM amounts typed.
+const rmText = (v: string) => {
+    const n = Number(v);
+
+    return v.trim() !== '' && Number.isFinite(n) && n > 0
+        ? `RM ${n.toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : null;
+};
+const categoryLimitLine = computed(() => {
+    const claim = rmText(categoryForm.perClaim);
+    const month = rmText(categoryForm.monthly);
+
+    return claim ? `${claim} a claim` : month ? `${month} a month` : 'No limit';
+});
+const categoryChips = computed(() => {
+    const claim = rmText(categoryForm.perClaim);
+    const month = rmText(categoryForm.monthly);
+
+    return [
+        categoryForm.needsReceipt ? 'Needs a receipt' : 'A receipt is optional',
+        ...(claim && month ? [`${month} a month`] : []),
+        ...(categoryForm.category && !categoryForm.isActive
+            ? ['Not in use']
+            : []),
+    ];
+});
 </script>
 
 <template>
     <Head title="Staff claims" />
     <div
-        class="flex min-w-0 flex-1 flex-col text-[14px] leading-[1.45]"
+        class="flex min-w-0 flex-1 flex-col gap-4 pt-4 pb-5 text-[14px] leading-[1.45] [&>:not(header)]:mx-5"
         data-test="hr-claims"
     >
-        <header
-            class="flex flex-wrap items-center gap-3 border-b border-foreground/5 bg-background/80 px-7 py-3.5 backdrop-blur max-sm:px-4"
-        >
-            <div class="text-[13px] text-muted-foreground">Human Capital</div>
-            <span aria-hidden="true" class="text-[#c4c4cc]">/</span>
-            <div class="text-[13px] font-semibold">Staff claims</div>
-            <span
-                class="rounded-full bg-warning-wash px-2.5 py-1 text-xs font-semibold text-warning"
-                >KPOne pays nothing.</span
-            >
-            <Button
-                v-if="claims.setUp"
-                class="ml-auto min-h-[38px] bg-foreground px-5 text-[14px] font-semibold text-background hover:bg-foreground/85 max-lg:min-h-11 dark:bg-primary dark:text-primary-foreground dark:hover:bg-primary/90"
-                data-test="claim-new"
-                @click="newClaim"
-                >New claim</Button
-            >
-        </header>
-
-        <div class="flex flex-col gap-1 px-5 pt-3">
-            <h1 class="sr-only">Staff claims</h1>
-            <p class="text-[12.5px] text-muted-foreground">
-                Claim a refund of what you paid for the clinic. Someone else
-                approves it, and HR or Finance records that it was paid. KPOne
-                pays nothing.
-            </p>
-            <SyntheticNote />
-            <p v-if="claims.branch" class="text-[12.5px] text-muted-foreground">
-                {{ claims.branch }}
-            </p>
-        </div>
-
-        <ErrorState
-            v-if="errors.claims && !dialogOpen"
-            class="mx-5 mt-3"
-            :message="errors.claims"
-        />
-
-        <div
-            class="grid items-start gap-4 px-5 pt-3 pb-5 xl:grid-cols-[250px_minmax(0,1fr)_310px]"
-        >
-            <!-- Left: sections -->
-            <aside :class="[card, 'flex flex-col gap-0.5 !p-3']">
-                <h2
-                    class="px-2 pb-2.5 text-[17px] font-semibold tracking-[-0.01em]"
-                >
-                    Staff claims
-                </h2>
+        <PageHeader eyebrow="Human Capital" title="Staff claims" class="mx-5">
+            <template #title-extra>
+                <HrHubTabs hub="pay" current="claims" />
+            </template>
+            <template v-if="tabs.length > 1" #actions>
                 <nav
-                    v-if="tabs.length"
                     aria-label="Staff claim sections"
-                    class="flex flex-col gap-0.5"
+                    class="relative inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-full bg-muted p-1"
                 >
+                    <SlidingPill remember="hr-claims-tabs" />
                     <button
                         v-for="t in tabs"
                         :key="t.value"
                         type="button"
-                        class="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[14px] px-3 text-left text-[14px] font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-8"
                         :class="
                             claims.tab === t.value
-                                ? 'bg-background font-semibold'
-                                : 'text-muted-foreground hover:bg-background'
+                                ? 'font-semibold text-foreground'
+                                : ''
                         "
                         :aria-current="
                             claims.tab === t.value ? 'page' : undefined
@@ -222,47 +290,102 @@ const {
                         :data-test="`claims-tab-${t.value}`"
                         @click="selectTab(t.value)"
                     >
-                        <span class="flex-1">{{ t.label }}</span>
+                        {{ t.label }}
                         <span
                             v-if="tabCount(t.value) !== null"
-                            class="rounded-full px-2 py-0.5 text-[11.5px] font-semibold tabular-nums"
-                            :class="
-                                claims.tab === t.value
-                                    ? 'bg-[#fde7ef] text-brand dark:bg-brand/20'
-                                    : 'bg-background text-muted-foreground'
-                            "
+                            class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
                             >{{ tabCount(t.value) }}</span
                         >
                     </button>
                 </nav>
-                <p class="px-2 pt-3 text-xs text-[#8a8a93]">
-                    The approver is never the claimant. The payer is never the
-                    claimant or the approver.
-                </p>
-            </aside>
-
-            <!-- Middle: counts and the list -->
-            <main class="flex min-w-0 flex-col gap-3.5">
-                <div
-                    v-if="strip.length"
-                    class="flex flex-wrap gap-2.5"
-                    data-test="claims-strip"
-                >
-                    <div
-                        v-for="s in strip"
-                        :key="s.label"
-                        class="flex flex-[1_1_140px] items-baseline gap-2 rounded-[18px] bg-card px-4 py-2.5 shadow-card ring-1 ring-foreground/[0.04]"
+            </template>
+        </PageHeader>
+        <details
+            class="group rounded-[26px] bg-card text-sm shadow-card ring-1 ring-foreground/[0.04]"
+            data-test="claims-about"
+        >
+            <summary
+                class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-[26px] px-4 font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+            >
+                About staff claims
+                <ChevronDown
+                    class="size-4 text-muted-foreground transition-transform group-open:rotate-180"
+                    aria-hidden="true"
+                />
+            </summary>
+            <div class="flex flex-col gap-2 px-4 pb-4">
+                <p class="text-[13px] text-muted-foreground">
+                    Claim a refund of what you paid for the clinic. Someone else
+                    approves it, and HR or Finance records that it was paid.
+                    <span
+                        class="ml-1 inline-flex rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground/80"
+                        >KPOne pays nothing.</span
                     >
-                        <span
-                            class="text-[18px] font-semibold tracking-[-0.02em] whitespace-nowrap tabular-nums"
-                            >{{ s.value }}</span
-                        >
-                        <span class="text-[12.5px] text-muted-foreground">{{
-                            s.label
-                        }}</span>
-                    </div>
-                </div>
+                </p>
+                <p
+                    class="text-[13px] text-muted-foreground"
+                    data-test="claims-rules"
+                >
+                    The approver is never the claimant. The payer is never the
+                    claimant or the approver. Staff claims are separate from
+                    Panel claims and from every clinic-money record.
+                </p>
+                <SyntheticNote />
+            </div>
+        </details>
 
+        <ErrorState
+            v-if="errors.claims && !dialogOpen"
+            :message="errors.claims"
+        />
+
+        <section
+            :class="HERO"
+            aria-label="Claims at a glance"
+            data-test="claims-hero"
+        >
+            <span
+                aria-hidden="true"
+                class="pointer-events-none absolute -top-20 -right-16 size-72 rounded-full bg-white/[0.08]"
+            ></span>
+            <div class="relative flex min-w-0 flex-1 flex-col gap-0.5">
+                <p class="text-[13px] text-white/85">{{ hero.label }}</p>
+                <p
+                    class="text-[34px] leading-tight font-bold tracking-[-0.02em] tabular-nums"
+                >
+                    {{ hero.value }}
+                </p>
+                <p class="text-[13px] text-white/85">{{ hero.sub }}</p>
+            </div>
+            <dl
+                v-if="hero.tiles.length"
+                class="relative grid grid-cols-2 gap-2.5 sm:flex"
+                data-test="claims-strip"
+            >
+                <div v-for="t in hero.tiles" :key="t.label" :class="HERO_TILE">
+                    <dt class="text-xs text-white/85">{{ t.label }}</dt>
+                    <dd
+                        class="text-[17px] font-semibold whitespace-nowrap tabular-nums lg:text-[20px]"
+                    >
+                        {{ t.value }}
+                    </dd>
+                </div>
+            </dl>
+            <Button
+                v-if="claims.setUp"
+                class="relative self-start bg-white px-5 font-semibold text-[#0062cc] hover:bg-white/90 max-lg:min-h-11 lg:self-center"
+                data-test="claim-new"
+                @click="newClaim"
+                >New claim</Button
+            >
+        </section>
+
+        <div
+            class="grid items-start gap-4"
+            :class="hasDetail ? 'xl:grid-cols-[minmax(0,1fr)_340px]' : ''"
+        >
+            <!-- Left: the list of the open section -->
+            <main class="flex min-w-0 flex-col gap-3.5">
                 <!-- My claims -->
                 <section
                     v-if="claims.tab === 'my' && claims.my"
@@ -314,9 +437,14 @@ const {
                         >
                             <span :class="numCell">{{ row.number }}</span>
                             <span class="min-w-0 flex-[1_1_200px]"
-                                ><span class="block font-medium">{{
-                                    row.category
-                                }}</span
+                                ><span
+                                    class="block"
+                                    :class="
+                                        selectedMy?.id === row.id
+                                            ? 'font-semibold'
+                                            : 'font-medium'
+                                    "
+                                    >{{ row.category }}</span
                                 ><span class="text-xs text-[#8a8a93]"
                                     >{{ row.spentOn }} ·
                                     {{
@@ -397,9 +525,14 @@ const {
                                         row.number
                                     }}</span>
                                     <span class="min-w-0 flex-[1_1_200px]"
-                                        ><span class="block font-medium">{{
-                                            row.person
-                                        }}</span
+                                        ><span
+                                            class="block"
+                                            :class="
+                                                selectedApproval?.id === row.id
+                                                    ? 'font-semibold'
+                                                    : 'font-medium'
+                                            "
+                                            >{{ row.person }}</span
                                         ><span class="text-xs text-[#8a8a93]"
                                             >{{ row.category }} ·
                                             {{ row.spentOn }} ·
@@ -473,9 +606,14 @@ const {
                         >
                             <span :class="numCell">{{ row.number }}</span>
                             <span class="min-w-0 flex-[1_1_200px]"
-                                ><span class="block font-medium">{{
-                                    row.person
-                                }}</span
+                                ><span
+                                    class="block"
+                                    :class="
+                                        selectedPay?.id === row.id
+                                            ? 'font-semibold'
+                                            : 'font-medium'
+                                    "
+                                    >{{ row.person }}</span
                                 ><span class="text-xs text-[#8a8a93]"
                                     >{{ row.category }} · {{ row.branch }}</span
                                 ><span class="mt-1 block lg:hidden"
@@ -543,7 +681,7 @@ const {
                         >
                             <thead>
                                 <tr
-                                    class="text-left text-[11.5px] tracking-[0.04em] text-[#8a8a93] uppercase"
+                                    class="text-left text-xs font-medium text-muted-foreground"
                                 >
                                     <th
                                         scope="col"
@@ -748,7 +886,7 @@ const {
             </main>
 
             <!-- Right: the open claim, settings, who decides -->
-            <aside class="flex min-w-0 flex-col gap-3.5">
+            <aside v-if="hasDetail" class="flex min-w-0 flex-col gap-3.5">
                 <!-- My claim detail -->
                 <article
                     v-if="claims.tab === 'my' && selectedMy"
@@ -1152,10 +1290,6 @@ const {
                         </li>
                     </ul>
                 </InfoDisclosure>
-                <p v-else class="px-2 text-xs text-[#8a8a93]">
-                    Staff claims are separate from Panel claims and from every
-                    clinic-money record.
-                </p>
             </aside>
         </div>
 
@@ -1349,26 +1483,57 @@ const {
 
         <Sheet v-model:open="categoryForm.open">
             <SheetContent
-                class="w-full overflow-y-auto sm:max-w-md"
+                class="w-full gap-0 overflow-y-auto sm:max-w-lg"
                 data-test="category-sheet"
             >
-                <SheetHeader>
+                <SheetHeader class="px-4 pt-5 pb-3">
                     <SheetTitle>{{
                         categoryForm.category
                             ? `Change ${categoryForm.category.name}`
                             : 'Add a category'
                     }}</SheetTitle>
-                    <SheetDescription
+                    <SheetDescription class="sr-only"
                         >Saves a new version; earlier versions stay listed.
                         Limits only warn the approver.</SheetDescription
                     >
                 </SheetHeader>
                 <form
-                    class="flex flex-col gap-4 px-4 pb-6"
+                    id="category-form"
+                    class="flex flex-1 flex-col gap-3 px-4 pb-4"
                     @submit.prevent="saveCategory"
                 >
                     <ErrorState v-if="errors.claims" :message="errors.claims" />
-                    <div class="grid gap-1.5">
+                    <!-- Owner picked C (9 Dec): the band previews the card staff see in New claim. -->
+                    <div
+                        class="flex flex-col gap-2 rounded-[20px] bg-[linear-gradient(135deg,#0a84ff_0%,#0062cc_55%,#004a9e_100%)] px-4 py-3.5 text-white dark:bg-[linear-gradient(135deg,#0b4f9c_0%,#073a78_55%,#052a57_100%)]"
+                        data-test="category-band"
+                    >
+                        <p class="text-[12.5px] text-white/85">
+                            Staff see it like this in New claim
+                        </p>
+                        <div
+                            class="flex w-fit max-w-full min-w-40 flex-col rounded-[14px] bg-white/[0.18] px-3 py-2"
+                        >
+                            <span class="truncate text-[13px] font-semibold">{{
+                                categoryForm.name || 'New category'
+                            }}</span>
+                            <span class="text-[11.5px] text-white/85">{{
+                                categoryLimitLine
+                            }}</span>
+                        </div>
+                        <p class="flex flex-wrap gap-1.5">
+                            <span
+                                v-for="c in categoryChips"
+                                :key="c"
+                                class="rounded-full bg-white/[0.18] px-2 py-px text-[11.5px]"
+                                >{{ c }}</span
+                            >
+                        </p>
+                    </div>
+
+                    <section
+                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
+                    >
                         <Label for="category-name">Name *</Label>
                         <Input
                             id="category-name"
@@ -1377,73 +1542,117 @@ const {
                             class="max-lg:h-11"
                         />
                         <InputError :message="errors.name" />
-                    </div>
-                    <label
-                        class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
+                    </section>
+
+                    <section
+                        class="flex flex-col rounded-[18px] bg-muted/50 px-4 py-1.5"
                     >
-                        <input
-                            v-model="categoryForm.needsReceipt"
-                            type="checkbox"
-                            class="size-4"
-                        />
-                        Needs a receipt
-                    </label>
-                    <div class="grid gap-1.5">
-                        <Label for="category-per-claim"
-                            >Limit a claim (optional)</Label
-                        >
                         <div
-                            class="flex w-44 items-stretch overflow-hidden rounded-[10px] border border-input bg-transparent focus-within:ring-2 focus-within:ring-ring dark:bg-field-fill/30"
+                            class="flex min-h-11 items-center justify-between gap-3 py-1"
                         >
-                            <span
-                                class="flex items-center self-stretch rounded-l-md border-r bg-muted px-3 text-sm font-medium text-foreground"
-                                aria-hidden="true"
-                                >RM</span
+                            <Label for="category-needs-receipt"
+                                >Needs a receipt</Label
                             >
-                            <Input
-                                id="category-per-claim"
-                                v-model="categoryForm.perClaim"
-                                inputmode="decimal"
-                                class="border-0 bg-transparent text-right tabular-nums shadow-none focus-visible:ring-0 max-lg:h-11 dark:bg-transparent"
+                            <Switch
+                                id="category-needs-receipt"
+                                :model-value="categoryForm.needsReceipt"
+                                hide-word
+                                @update:model-value="
+                                    (v) => (categoryForm.needsReceipt = v)
+                                "
                             />
                         </div>
-                        <InputError :message="errors.per_claim_limit" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="category-monthly"
-                            >Limit a month for each person (optional)</Label
-                        >
                         <div
-                            class="flex w-44 items-stretch overflow-hidden rounded-[10px] border border-input bg-transparent focus-within:ring-2 focus-within:ring-ring dark:bg-field-fill/30"
+                            v-if="categoryForm.category"
+                            class="flex min-h-11 items-center justify-between gap-3 py-1"
                         >
-                            <span
-                                class="flex items-center self-stretch rounded-l-md border-r bg-muted px-3 text-sm font-medium text-foreground"
-                                aria-hidden="true"
-                                >RM</span
-                            >
-                            <Input
-                                id="category-monthly"
-                                v-model="categoryForm.monthly"
-                                inputmode="decimal"
-                                class="border-0 bg-transparent text-right tabular-nums shadow-none focus-visible:ring-0 max-lg:h-11 dark:bg-transparent"
+                            <span class="flex flex-col">
+                                <Label for="category-in-use">In use</Label>
+                                <span class="text-xs text-muted-foreground"
+                                    >Staff can choose it.</span
+                                >
+                            </span>
+                            <Switch
+                                id="category-in-use"
+                                :model-value="categoryForm.isActive"
+                                hide-word
+                                @update:model-value="
+                                    (v) => (categoryForm.isActive = v)
+                                "
                             />
                         </div>
-                        <InputError :message="errors.monthly_limit" />
-                    </div>
-                    <label
-                        v-if="categoryForm.category"
-                        class="flex min-h-11 items-center gap-2 text-sm lg:min-h-0"
+                    </section>
+
+                    <section
+                        class="flex flex-col gap-1.5 rounded-[18px] bg-muted/50 px-4 py-3"
                     >
-                        <input
-                            v-model="categoryForm.isActive"
-                            type="checkbox"
-                            class="size-4"
-                        />
-                        In use (staff can choose it)
-                    </label>
+                        <div class="grid grid-cols-2 items-end gap-3">
+                            <div class="grid gap-1.5">
+                                <Label for="category-per-claim"
+                                    >Limit a claim</Label
+                                >
+                                <div
+                                    class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
+                                >
+                                    <span
+                                        class="text-sm font-medium text-muted-foreground"
+                                        aria-hidden="true"
+                                        >RM</span
+                                    >
+                                    <Input
+                                        id="category-per-claim"
+                                        v-model="categoryForm.perClaim"
+                                        inputmode="decimal"
+                                        placeholder="No limit"
+                                        class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
+                                    />
+                                </div>
+                                <InputError :message="errors.per_claim_limit" />
+                            </div>
+                            <div class="grid gap-1.5">
+                                <Label for="category-monthly"
+                                    >Limit a month for each person</Label
+                                >
+                                <div
+                                    class="flex items-baseline gap-1.5 rounded-[16px] bg-muted px-3 py-1 focus-within:ring-2 focus-within:ring-ring"
+                                >
+                                    <span
+                                        class="text-sm font-medium text-muted-foreground"
+                                        aria-hidden="true"
+                                        >RM</span
+                                    >
+                                    <Input
+                                        id="category-monthly"
+                                        v-model="categoryForm.monthly"
+                                        inputmode="decimal"
+                                        placeholder="No limit"
+                                        class="h-10 border-0 bg-transparent px-0 text-xl font-bold tabular-nums shadow-none placeholder:text-sm placeholder:font-normal focus-visible:ring-0 md:text-xl dark:bg-transparent"
+                                    />
+                                </div>
+                                <InputError :message="errors.monthly_limit" />
+                            </div>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Optional. Limits only warn the approver. Saves a new
+                            version; earlier versions stay listed.
+                        </p>
+                    </section>
+                </form>
+                <div
+                    class="sticky bottom-0 z-10 mt-auto flex gap-2 border-t bg-background px-4 py-3"
+                    data-test="category-foot"
+                >
+                    <Button
+                        type="button"
+                        variant="secondary"
+                        class="min-h-11 flex-1"
+                        @click="categoryForm.open = false"
+                        >Cancel</Button
+                    >
                     <Button
                         type="submit"
-                        class="max-lg:min-h-11"
+                        form="category-form"
+                        class="min-h-11 flex-[2]"
                         :disabled="categoryForm.processing"
                     >
                         {{
@@ -1454,7 +1663,7 @@ const {
                                   : 'Save category'
                         }}
                     </Button>
-                </form>
+                </div>
             </SheetContent>
         </Sheet>
     </div>

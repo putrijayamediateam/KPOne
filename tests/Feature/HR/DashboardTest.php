@@ -3,6 +3,7 @@
 namespace Tests\Feature\HR;
 
 use App\Domain\Access\ClinicManagementNavigation;
+use App\Domain\HR\Records\Models\BankDetail;
 use App\Domain\HR\Roster\Models\RosterVersion;
 use App\Domain\Organisation\Models\Branch;
 use App\Domain\Organisation\Models\Department;
@@ -413,6 +414,56 @@ class DashboardTest extends VisitTestCase
             $this->assertSame(0, $branch['today']['onLeave']['count']);
             $this->assertSame(0, $branch['month']['attendance']['daysClocked']);
         }
+    }
+
+    public function test_needs_attention_counts_only_what_this_viewer_may_act_on(): void
+    {
+        $hr = $this->actor('hr_manager');
+        $director = $this->actor('director');
+        $person = $this->actor('ca');
+        $other = $this->actor('ca');
+        $org = $hr->organisation_id;
+        $now = now();
+
+        // Corrections: one counts for the HR Manager; one about them and one they proposed never do.
+        foreach ([[$person, $person], [$hr, $person], [$person, $hr]] as [$about, $by]) {
+            DB::table('hr_attendance_corrections')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'user_id' => $about->id, 'branch_id' => $this->branch->id,
+                'kind' => 'add_day', 'proposed_in_at' => '2027-03-05 01:00:00', 'proposed_out_at' => '2027-03-05 09:00:00', 'reason_code' => 'forgot', 'status' => 'pending',
+                'proposed_by_user_id' => $by->id, 'created_at' => $now, 'updated_at' => $now]);
+        }
+
+        // Overtime: one pending request the person asked for counts.
+        $this->clock($person, 'in');
+        $this->at('2027-03-08 12:00');
+        $this->clock($person, 'out');
+        DB::table('hr_overtime_requests')->insert(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'user_id' => $person->id, 'requested_by_user_id' => $person->id,
+            'clock_session_id' => DB::table('hr_clock_sessions')->where('user_id', $person->id)->value('id'), 'branch_id' => $this->branch->id, 'local_date' => self::WEEK,
+            'minutes_requested' => 30, 'reason_code' => 'other', 'day_type' => 'normal', 'status' => 'pending', 'created_at' => $now, 'updated_at' => $now]);
+
+        // Bank: a change the Director entered counts for the HR Manager; one the HR Manager entered and one on their own file do not.
+        foreach ([[$person, $director], [$other, $hr], [$hr, $director]] as [$owner, $by]) {
+            $worker = DB::table('hr_workers')->where('user_id', $owner->id)->value('id') ?? DB::table('hr_workers')->insertGetId(['public_id' => (string) Str::uuid(),
+                'organisation_id' => $org, 'user_id' => $owner->id, 'kind' => 'staff', 'created_by_user_id' => $hr->id, 'created_at' => $now, 'updated_at' => $now]);
+            (new BankDetail)->forceFill(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'worker_id' => $worker, 'bank_name_encrypted' => 'Test Bank',
+                'holder_encrypted' => 'Test Holder', 'account_encrypted' => '0000001234', 'account_last4' => '1234', 'status' => 'waiting', 'entered_by_user_id' => $by->id, 'lock_version' => 1])->save();
+        }
+
+        // SOPs: one active SOP for CAs, acknowledged by one of them.
+        $sop = DB::table('hr_sops')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'current_version' => 1, 'created_by_user_id' => $hr->id, 'created_at' => $now, 'updated_at' => $now]);
+        $version = DB::table('hr_sop_versions')->insertGetId(['public_id' => (string) Str::uuid(), 'organisation_id' => $org, 'sop_id' => $sop, 'version' => 1, 'title' => 'Hand hygiene',
+            'bytes' => 10, 'sha256' => str_repeat('a', 64), 'stored_path' => 'sops/test.pdf', 'published_by_user_id' => $hr->id, 'created_at' => $now]);
+        DB::table('hr_sop_audiences')->insert(['sop_version_id' => $version, 'role' => 'ca']);
+        DB::table('hr_sop_opens')->insert(['organisation_id' => $org, 'sop_version_id' => $version, 'user_id' => $person->id, 'created_at' => $now]);
+        DB::table('hr_sop_acknowledgements')->insert(['organisation_id' => $org, 'sop_version_id' => $version, 'user_id' => $person->id, 'created_at' => $now]);
+        $cas = User::role('ca')->where('organisation_id', $org)->where('is_active', true)->count();
+
+        $this->assertSame(['corrections' => 1, 'overtime' => 1, 'sops' => $cas - 1, 'accountsToConfirm' => 1], $this->dashboard($hr)['attention']);
+        $this->assertSame(3, $this->dashboard($director)['attention']['corrections'], 'The Director neither proposed nor is the subject of any of them.');
+
+        // A viewer who may only manage leave gets no count at all.
+        $leaveOnly = $this->actor('ca');
+        $leaveOnly->givePermissionTo('hr.leave.manage.organisation');
+        $this->assertSame(['corrections' => null, 'overtime' => null, 'sops' => null, 'accountsToConfirm' => null], $this->dashboard($leaveOnly)['attention']);
     }
 
     // --- helpers -------------------------------------------------------------------------------------------------

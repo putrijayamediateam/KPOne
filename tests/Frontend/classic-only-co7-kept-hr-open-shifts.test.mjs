@@ -27,10 +27,12 @@ test('Classic Open shifts takes its requests from useOpenShiftsPage', () => {
 });
 
 test('Classic Open shifts renders its own markup and no V2 part', () => {
+    // Page 77 layout C (owner, 8 Dec 2026): the breadcrumb bar became the shared page title with the Time hub tabs.
     assert.match(
         classic,
-        /<h1 class="text-\[13px\] font-semibold">Open shifts<\/h1>/,
+        /<PageHeader eyebrow="Human Capital" title="Open shifts">/,
     );
+    assert.match(classic, /<HrHubTabs hub="time" current="open-shifts"/);
     assert.doesNotMatch(classic, /V2WorkLayout|V2Dialog/);
 });
 

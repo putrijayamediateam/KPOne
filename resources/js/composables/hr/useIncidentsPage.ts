@@ -89,7 +89,8 @@ export function useIncidentsPage(props: IncidentsPageProps) {
     const tabs = computed(() =>
         props.incidents.tabs.map((value) => ({
             value,
-            label: `${tabLabels[value]} (${props.incidents.counts[value]})`,
+            label: tabLabels[value],
+            count: props.incidents.counts[value],
         })),
     );
     const selectTab = (value: string | number) =>
@@ -192,6 +193,7 @@ export function useIncidentsPage(props: IncidentsPageProps) {
         errors,
         failure,
         tabs,
+        tabLabels,
         selectTab,
         openReport,
         rows,

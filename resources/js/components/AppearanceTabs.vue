@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Monitor, Moon, Sun } from '@lucide/vue';
+import SlidingPill from '@/components/ui/sliding-pill/SlidingPill.vue';
 import { useAppearance } from '@/composables/useAppearance';
 
 const { appearance, updateAppearance } = useAppearance();
@@ -13,6 +14,7 @@ const tabs = [
 
 <template>
     <div class="inline-flex gap-0.5 rounded-full bg-muted p-[3px]">
+        <SlidingPill />
         <button
             v-for="{ value, Icon, label } in tabs"
             :key="value"

@@ -68,14 +68,16 @@ final class PayrollRunPageService
         $workers = Worker::query()->with('user.roles')->whereIn('id', $people->pluck('worker_id')->all())->get()->keyBy('id');
         $lines = DB::table('hr_payroll_lines')->where('run_id', $run->id)->orderBy('position')->get()->groupBy('run_person_id');
         $manual = DB::table('hr_payroll_manual_lines')->where('run_id', $run->id)->orderBy('id')->get()->groupBy('worker_id');
+        // Page 83 (owner, 9 Dec 2026): a locked run links each person's payslip; opening one is still checked and recorded.
+        $payslips = DB::table('hr_payslips')->where('organisation_id', $org)->where('run_id', $run->id)->pluck('public_id', 'worker_id');
         $names = DB::table('users')->whereIn('id', array_filter([$run->prepared_by_user_id, $run->sent_by_user_id, $run->approved_by_user_id, $run->locked_by_user_id]))
             ->pluck('name', 'id');
-        $rows = $people->map(function (\stdClass $p) use ($workers, $lines, $manual): array {
+        $rows = $people->map(function (\stdClass $p) use ($workers, $lines, $manual, $payslips): array {
             $worker = $workers->get($p->worker_id);
             $mtd = $p->mtd_encrypted === null ? null : (int) $this->decrypt((string) $p->mtd_encrypted);
 
             return ['id' => (string) ($worker->public_id ?? ''), 'name' => $worker instanceof Worker ? $worker->name() : 'Staff member', 'role' => $worker instanceof Worker ? $this->roleLabel($worker->user) : '',
-                'totals' => $this->totals($p), 'mtdSen' => $mtd,
+                'totals' => $this->totals($p), 'mtdSen' => $mtd, 'payslipId' => isset($payslips[$p->worker_id]) ? (string) $payslips[$p->worker_id] : null,
                 // HR-7d: a worked-out MTD can still be typed over, so the box shows for it too.
                 'needsMtd' => array_intersect(['mtd_missing', 'mtd_adjustment'], json_decode((string) $p->errors, true) ?: []) !== [] || $mtd !== null
                     || $lines->get($p->id, collect())->contains(fn (\stdClass $l): bool => $l->kind === 'mtd'),

@@ -10,24 +10,33 @@ const daily = read('resources/js/pages/Billing/CashClosings.vue');
 test('the month view is read only and links each day to the daily page', () => {
     assert.doesNotMatch(month, /router\.(post|put|patch|delete)|useForm/);
     assert.ok(month.includes('`/cash-closings?date=${row.date}`'));
-    assert.ok(month.includes('`Open day, ${longDate(row.date)}`'));
+    assert.ok(month.includes('`Open day, ${longDate(entry.row.date)}`'));
     // The phone card's own text (date, status, figures, flags) is its name: one aria-label only, on the desktop link.
     assert.equal(
         (
             month.match(
-                /:aria-label="`Open day, \$\{longDate\(row\.date\)\}`"/g,
+                /:aria-label="`Open day, \$\{longDate\(entry\.row\.date\)\}`"/g,
             ) ?? []
         ).length,
         1,
     );
     assert.ok(month.includes('Open day <span aria-hidden="true">›</span>'));
-    assert.ok(month.includes(':href="`/cash-closings?date=${lastDay}`"'));
-    assert.ok(
-        daily.includes(
-            '`/cash-closings/month?month=${day.businessDate.slice(0, 7)}`',
-        ),
-    );
-    assert.ok(daily.includes('Month view'));
+
+    // Owner, 8 Dec 2026: the Collect and close pills replace the Daily view and Month view header shortcuts.
+    for (const [source, description] of [
+        [month, 'view.branch'],
+        [daily, 'day.branch'],
+    ]) {
+        assert.match(
+            source,
+            new RegExp(
+                `<PageHeader title="Collect and close" :description="${description}" />`,
+            ),
+        );
+    }
+
+    assert.match(daily, /<CollectCloseTabs current="cash" \/>/);
+    assert.match(month, /<CollectCloseTabs current="month" \/>/);
 });
 
 test('the month bar is a labelled nav and the current month cannot go forward', () => {
@@ -38,7 +47,7 @@ test('the month bar is a labelled nav and the current month cannot go forward', 
     );
     assert.match(
         month,
-        /:aria-disabled="\s*view\.previousMonth === null \|\| loading \? 'true' : undefined\s*"/,
+        /:aria-disabled="\s*view\.previousMonth === null \|\| loading\s+\?\s+'true'\s+:\s+undefined\s*"/,
     );
     assert.match(month, /if \(month === null \|\| loading\.value\)/);
 });
@@ -106,7 +115,8 @@ test('empty, loading and error states are shown', () => {
     assert.ok(month.includes('No cash counts in {{ monthTitle }}.'));
     assert.equal((month.match(/v-if="!view\.beforeStart"/g) ?? []).length, 3);
     assert.ok(month.includes("'border-l-4 border-l-transparent'"));
-    assert.ok(month.includes(':loading="loading"'));
+    // Layout C (owner, 8 Dec 2026): the day list replaces the table; both lists say when a month is loading.
+    assert.equal((month.match(/:aria-busy="loading"/g) ?? []).length, 2);
     assert.ok(
         month.includes(':title="`Could not load ${titleOf(lastTried)}`"'),
     );

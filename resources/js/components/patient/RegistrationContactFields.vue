@@ -26,7 +26,7 @@ const labels = {
     city: ['City', 'Bandar'],
     state: ['State', 'Negeri'],
     postcode: ['Postcode', 'Poskod'],
-    country_code: ['Country code', 'Kod negara'],
+    country_code: ['Country code', 'Negara'],
 };
 const limits = {
     email: 255,
@@ -59,6 +59,7 @@ const required = (field: keyof RegistrationContactValues) =>
             :for="`${idPrefix}-${field}`"
             class="grid gap-1.5"
             :class="{
+                'kp-fl-wrap relative': publicForm,
                 'md:col-span-2': [
                     'email',
                     'address_line_1',
@@ -66,7 +67,7 @@ const required = (field: keyof RegistrationContactValues) =>
                 ].includes(field),
             }"
         >
-            <span class="text-sm font-medium"
+            <span :class="publicForm ? 'kp-fl-label' : 'text-sm font-medium'"
                 >{{ labels[field][publicForm ? 1 : 0]
                 }}{{
                     required(field)
@@ -86,10 +87,19 @@ const required = (field: keyof RegistrationContactValues) =>
                 :aria-describedby="
                     errors[field] ? `${idPrefix}-${field}-error` : undefined
                 "
-                :placeholder="field === 'country_code' ? 'MY' : undefined"
+                :placeholder="
+                    field === 'country_code'
+                        ? 'MY'
+                        : publicForm
+                          ? ' '
+                          : undefined
+                "
                 autocomplete="off"
-                class="min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm"
-                :class="publicForm ? 'min-h-12 rounded-xl' : 'h-10'"
+                :class="
+                    publicForm
+                        ? 'kp-fl'
+                        : 'h-10 min-w-0 rounded-[10px] border border-input bg-field-fill px-3 text-sm'
+                "
             />
             <InputError
                 :id="`${idPrefix}-${field}-error`"

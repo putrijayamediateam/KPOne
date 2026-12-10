@@ -129,13 +129,13 @@ export function useRecordsPage(props: RecordsPageProps) {
     const tabs = computed(() =>
         props.records.tabs.map((value) => ({
             value,
-            label:
-                value === 'my'
-                    ? 'My HR details'
-                    : props.records.files &&
-                        props.records.files.attentionCount > 0
-                      ? `Staff files (${props.records.files.attentionCount})`
-                      : 'Staff files',
+            label: value === 'my' ? 'My HR details' : 'Staff files',
+            // Owner rule: a pill's count is a solid blue badge (shown on 0 too); the page draws it. The files list
+            // (and its count) is only sent with the Staff files tab, so no badge shows on My HR details.
+            count:
+                value === 'files' && props.records.files
+                    ? props.records.files.attentionCount
+                    : null,
         })),
     );
     const selectTab = (value: string | number) =>

@@ -116,8 +116,9 @@ test('UX-2 S1-005: the visit history page offers Medical certificates only when 
 
 test('UX-2 keeps the consultation page entry unchanged (an encounter always exists there)', () => {
     const encounter = read('resources/js/pages/Clinical/Show.vue');
+    // Page review 20 (owner, 8 Dec 2026, tab layout C): the entry is the Medical certificates card on the Documents tab.
     const anchor = encounter.match(
-        /<Button\b[^>]*medical_certificates\.view\.own[\s\S]*?<\/Button\s*>/,
+        /<article\b[^>]*medical_certificates\.view\.own[\s\S]*?<\/article\s*>/,
     )?.[0];
 
     assert.ok(anchor);

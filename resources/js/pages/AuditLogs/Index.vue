@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, router, usePage } from '@inertiajs/vue3';
+import { Head, Link, router } from '@inertiajs/vue3';
 import { computed, reactive, ref } from 'vue';
+import StaffAccessTabs from '@/components/staff/StaffAccessTabs.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
 import { Input } from '@/components/ui/input';
 import { PageFrame } from '@/components/ui/page-frame';
+import { PageHeader } from '@/components/ui/page-header';
 import { OperationalSelect } from '@/components/ui/select';
 import { formatAuditEventLabel, formatRoleLabel } from '@/lib/displayLabels';
 
@@ -57,6 +59,12 @@ const branchSelectOptions = computed(() => [
     })),
 ]);
 const hasFilters = computed(() => Object.values(form).some((v) => v !== ''));
+// Page review 145 (coordinator, 9 Dec 2026): on a phone the filters fold behind a Filters button so events show on the
+// first screen; from sm up they stay open.
+const filtersOpen = ref(false);
+const filtersOn = computed(
+    () => Object.values(form).filter((v) => v !== '').length,
+);
 const applyFilters = () =>
     router.get(
         '/audit-logs',
@@ -109,9 +117,6 @@ const dotClass = (event: string) => {
 
     return 'bg-muted-foreground';
 };
-const branchName = computed(
-    () => usePage().props.branchContext?.active?.name ?? null,
-);
 
 const formatTime = (value: string) =>
     new Intl.DateTimeFormat('en-MY', {
@@ -122,95 +127,105 @@ const formatTime = (value: string) =>
 </script>
 
 <template>
-    <Head title="Audit logs" />
+    <Head title="Staff & access" />
     <PageFrame>
-        <header class="min-w-0 space-y-1">
-            <h1
-                class="text-[26px] font-semibold tracking-[-0.02em] text-foreground lg:text-[30px]"
+        <!-- Page review 145 (owner, 9 Dec 2026, layout B): the Staff & access hub. The event count and the filters share
+             one blue panel; the list and the chosen event sit below. Secrets and credentials are never recorded or shown. -->
+        <!-- No description in the header, so the tabs sit at the same height on all four Staff & access pages. -->
+        <PageHeader title="Staff & access" />
+        <StaffAccessTabs current="audit" />
+        <section
+            class="grid min-w-0 gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            data-test="audit-filters-panel"
+        >
+            <div>
+                <h2 class="text-xl font-semibold tabular-nums">
+                    {{ logs.total }} recorded event{{
+                        logs.total === 1 ? '' : 's'
+                    }}
+                </h2>
+                <p class="text-[12.5px] text-muted-foreground">
+                    Append-oriented security and administration history.
+                    Sensitive credentials and token values are never recorded.
+                </p>
+            </div>
+            <button
+                type="button"
+                class="inline-flex min-h-11 items-center justify-center gap-2 justify-self-start rounded-full bg-card px-4 text-[13px] font-semibold text-foreground ring-1 ring-foreground/[0.14] hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:hidden"
+                :aria-expanded="filtersOpen"
+                aria-controls="audit-filter-form"
+                data-test="audit-filters-toggle"
+                @click="filtersOpen = !filtersOpen"
             >
-                Audit logs
-            </h1>
-            <p class="text-[13px] text-muted-foreground">
-                Append-oriented security and administration history.
-            </p>
-            <p
-                v-if="branchName"
-                class="text-[12.5px] text-muted-foreground"
-                data-test="page-branch"
+                {{ filtersOpen ? 'Hide filters' : 'Filters'
+                }}<span
+                    v-if="filtersOn"
+                    class="rounded-full bg-primary px-1.5 py-px text-[11px] font-semibold text-primary-foreground tabular-nums"
+                    >{{ filtersOn }}</span
+                >
+            </button>
+            <form
+                id="audit-filter-form"
+                class="flex flex-wrap items-end gap-3"
+                :class="!filtersOpen && 'max-sm:hidden'"
+                aria-label="Filter audit log"
+                data-test="audit-filters"
+                @submit.prevent="applyFilters"
             >
-                {{ branchName }}
-            </p>
-        </header>
+                <label
+                    class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
+                    >From<DateField v-model="form.from" :echo="false"
+                /></label>
+                <label
+                    class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
+                    >To<DateField v-model="form.to" :echo="false"
+                /></label>
+                <label
+                    class="grid min-w-0 flex-[1_1_200px] gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
+                    >Event starts with
+                    <Input
+                        v-model="form.event"
+                        placeholder="billing."
+                        maxlength="80"
+                        autocomplete="off"
+                /></label>
+                <label
+                    class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full sm:w-28"
+                    >Actor #
+                    <Input
+                        v-model="form.actor"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        autocomplete="off"
+                /></label>
+                <div class="min-w-0 max-sm:w-full sm:w-48">
+                    <OperationalSelect
+                        id="audit-filter-branch"
+                        v-model="form.branch"
+                        label="Branch"
+                        :options="branchSelectOptions"
+                    />
+                </div>
+                <div class="flex gap-2 max-sm:w-full">
+                    <Button type="submit">Apply filters</Button>
+                    <Button
+                        v-if="hasFilters"
+                        type="button"
+                        variant="outline"
+                        @click="clearFilters"
+                        >Clear</Button
+                    >
+                </div>
+            </form>
+        </section>
         <div
             class="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]"
             data-test="audit-workspace"
         >
             <div class="flex min-w-0 flex-col gap-3.5">
-                <form
-                    class="flex flex-wrap items-end gap-3 rounded-[14px] border bg-card p-3.5 shadow-card"
-                    aria-label="Filter audit log"
-                    data-test="audit-filters"
-                    @submit.prevent="applyFilters"
-                >
-                    <label
-                        class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                        >From<DateField v-model="form.from" :echo="false"
-                    /></label>
-                    <label
-                        class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                        >To<DateField v-model="form.to" :echo="false"
-                    /></label>
-                    <label
-                        class="grid min-w-0 flex-[1_1_200px] gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full"
-                        >Event starts with
-                        <Input
-                            v-model="form.event"
-                            placeholder="billing."
-                            maxlength="80"
-                            autocomplete="off"
-                    /></label>
-                    <label
-                        class="grid min-w-0 gap-1.5 text-[13px] font-medium text-muted-foreground max-sm:w-full sm:w-28"
-                        >Actor #
-                        <Input
-                            v-model="form.actor"
-                            inputmode="numeric"
-                            pattern="[0-9]*"
-                            autocomplete="off"
-                    /></label>
-                    <div class="min-w-0 max-sm:w-full sm:w-48">
-                        <OperationalSelect
-                            id="audit-filter-branch"
-                            v-model="form.branch"
-                            label="Branch"
-                            :options="branchSelectOptions"
-                        />
-                    </div>
-                    <div class="flex gap-2 max-sm:w-full">
-                        <Button type="submit">Apply filters</Button>
-                        <Button
-                            v-if="hasFilters"
-                            type="button"
-                            variant="outline"
-                            @click="clearFilters"
-                            >Clear</Button
-                        >
-                    </div>
-                </form>
                 <section
-                    class="min-w-0 rounded-[14px] border bg-card p-3 shadow-card sm:p-3.5"
+                    class="min-w-0 rounded-2xl bg-card p-3 shadow-card sm:p-3.5 dark:ring-1 dark:ring-white/5"
                 >
-                    <div class="px-2.5 pt-1 pb-3">
-                        <h2 class="text-[15px] font-semibold tabular-nums">
-                            {{ logs.total }} recorded event{{
-                                logs.total === 1 ? '' : 's'
-                            }}
-                        </h2>
-                        <p class="text-[12.5px] text-muted-foreground">
-                            Sensitive credentials and token values are never
-                            recorded.
-                        </p>
-                    </div>
                     <div
                         class="hidden gap-3.5 px-2.5 pb-1.5 text-[12.5px] font-semibold text-muted-foreground md:flex"
                         aria-hidden="true"
@@ -232,7 +247,7 @@ const formatTime = (value: string) =>
                             <button
                                 type="button"
                                 :aria-pressed="selected?.id === log.id"
-                                class="grid min-h-12 w-full grid-cols-[10rem_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-[12px] px-2.5 py-2 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:bg-muted md:flex md:items-start md:gap-3.5"
+                                class="grid min-h-12 w-full grid-cols-[10rem_minmax(0,1fr)] gap-x-3 gap-y-1 rounded-[12px] py-2 pr-2.5 pl-4 text-left transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring aria-pressed:row-chosen md:flex md:items-start md:gap-3.5"
                                 @click="selectedId = log.id"
                             >
                                 <span
@@ -246,7 +261,13 @@ const formatTime = (value: string) =>
                                             :class="dotClass(log.event)"
                                             aria-hidden="true"
                                         ></span>
-                                        <span class="text-sm font-medium"
+                                        <span
+                                            class="text-sm"
+                                            :class="
+                                                selected?.id === log.id
+                                                    ? 'font-semibold'
+                                                    : 'font-medium'
+                                            "
                                             >{{
                                                 eventParts(
                                                     log.event,
@@ -331,7 +352,7 @@ const formatTime = (value: string) =>
             <aside class="flex min-w-0 flex-col gap-3.5">
                 <section
                     v-if="selected"
-                    class="flex flex-col gap-2.5 rounded-[14px] border bg-card p-4 shadow-card"
+                    class="flex flex-col gap-2.5 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                     aria-label="Selected event"
                     data-test="audit-detail-panel"
                 >
@@ -402,7 +423,7 @@ const formatTime = (value: string) =>
                     </div>
                 </section>
                 <section
-                    class="flex flex-col gap-2 rounded-[14px] bg-card p-4 shadow-card"
+                    class="flex flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                     aria-labelledby="audit-how"
                     data-test="audit-how"
                 >

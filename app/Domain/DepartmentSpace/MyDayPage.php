@@ -59,10 +59,6 @@ final class MyDayPage
         if ($this->management->hasDestinations($actor)) {
             $shortcuts[] = ['title' => 'Clinic Management', 'href' => route('clinic-management.index', absolute: false)];
         }
-        // One name (owner, 30 Nov 2026): the old page is a shortcut only for someone with no hub page.
-        elseif ($actor->can('dashboard.view.own')) {
-            $shortcuts[] = ['title' => 'Clinic Management', 'href' => route('dashboard', absolute: false)];
-        }
 
         // CL3 (owner, 29 Nov 2026): the Clinic Assistant's My day follows the demo's CA home exactly. Layout choice only; every block
         // below keeps its own permission and branch checks.

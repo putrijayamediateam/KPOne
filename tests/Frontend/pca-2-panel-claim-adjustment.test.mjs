@@ -59,20 +59,15 @@ test('PCA-2: the wording says which button changes the invoice and that the pati
     ]) {
         assert.ok(text.includes(wanted), wanted);
     }
-
 });
 
 test('PCA-2: Classic and Version 2 Billing and claim pages show the panel (a new rule, so both layouts)', () => {
-    for (const [name, src] of [
-        ['Classic Billing', classicBilling],
-    ]) {
+    for (const [name, src] of [['Classic Billing', classicBilling]]) {
         assert.match(src, /<PanelAdjustmentPanel/, name);
         assert.match(src, /billing\.panelAdjustment/, name);
     }
 
-    for (const [name, src] of [
-        ['Classic claim', classicClaim],
-    ]) {
+    for (const [name, src] of [['Classic claim', classicClaim]]) {
         assert.match(src, /<PanelAdjustmentPanel/, name);
         assert.match(src, /<PanelClaimVersions/, name);
     }
@@ -105,7 +100,6 @@ test('PCA-2: a cancelled supplementary claim is explained on its page and under 
 });
 
 test('PCA-2: claim logs name the adjustment events in words on Classic and Version 2', () => {
-
     for (const src of [classicClaim]) {
         assert.match(src, /panel_adjusted: 'Panel amount changed'/);
         assert.match(
@@ -143,7 +137,10 @@ test('PCA-2 (Daniel): a supplementary claim page shows only that claim, one card
             panel.indexOf('</section>'),
     );
     assert.doesNotMatch(panel, /V2MoneyInput|\bv2\?: boolean/);
-    assert.match(panel, /<Label for="panel-adjustment-amount"\s*>Amount \(RM\)<\/Label/);
+    assert.match(
+        panel,
+        /<Label for="panel-adjustment-amount"\s*>Amount \(RM\)<\/Label/,
+    );
     assert.doesNotMatch(classicClaim, /<PanelAdjustmentPanel[^>]*\bv2\b/);
     // Add and Deduct show which one is chosen.
     assert.match(panel, /direction === choice\.value/);

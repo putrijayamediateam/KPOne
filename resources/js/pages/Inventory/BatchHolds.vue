@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Head, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
-import BackLink from '@/components/BackLink.vue';
+import { Info, Search } from '@lucide/vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import InventoryHubLinks from '@/components/inventory/InventoryHubLinks.vue';
+import InventoryHubTabs from '@/components/inventory/InventoryHubTabs.vue';
 import { ActionLink } from '@/components/ui/action-link';
 import {
     Dialog,
@@ -12,6 +14,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { PageHeader } from '@/components/ui/page-header';
+import { openRow } from '@/composables/useRowLink';
 import { formatInventoryReason } from '@/lib/inventory-picker';
 import { formatDate } from '@/lib/presentation';
 type Row = {
@@ -47,6 +50,7 @@ const props = defineProps<{
     };
 }>();
 const query = ref(props.holds.q);
+const aboutOpen = ref(false);
 const open = ref(false);
 const selected = ref<Row | null>(null);
 const action = ref<'place' | 'release'>('place');
@@ -95,6 +99,18 @@ const focused = computed(
         props.holds.rows[0] ??
         null,
 );
+// On a phone the chosen batch's card sits below the list, so bring it into view after a tap.
+const choose = (id: string) => {
+    focusedId.value = id;
+
+    if (!window.matchMedia('(min-width: 1024px)').matches) {
+        nextTick(() =>
+            document
+                .querySelector('[data-testid="selected-batch"]')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+        );
+    }
+};
 const submit = () => {
     if (!selected.value) {
         return;
@@ -124,84 +140,180 @@ watch(
 
 <template>
     <Head title="Batch safety holds" />
-    <main class="w-full space-y-4 px-4 py-4 sm:px-6 lg:px-8 lg:py-6">
-        <BackLink href="/inventory" label="Inventory" />
+    <main class="w-full space-y-4 px-4 py-4 text-sm sm:px-6 lg:px-8 lg:py-6">
         <PageHeader
-            title="Batch safety holds"
-            :description="`${holds.branchName} · A hold applies to this batch at this branch only. Multi-branch recalls need one hold per branch.`"
-        />
-        <!-- CL3 (demo Batch safety holds): one list card with search and paging, the rules in a side panel. -->
-        <div class="flex flex-wrap items-start gap-4">
+            class="text-base"
+            title="Safety"
+            :description="holds.branchName"
+        >
+            <template #actions>
+                <InventoryHubLinks current="safety" />
+            </template>
+        </PageHeader>
+        <InventoryHubTabs hub="safety" current="holds" />
+
+        <section
+            class="flex flex-col gap-3 rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 dark:bg-[linear-gradient(160deg,rgba(10,132,255,0.24),rgba(10,132,255,0.08))]"
+            aria-label="Find batches"
+            data-testid="holds-hero"
+        >
+            <div
+                v-if="holds.counts"
+                class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3"
+                role="radiogroup"
+                aria-label="Show"
+                data-testid="holds-tiles"
+            >
+                <button
+                    v-for="tile in [
+                        {
+                            view: 'all',
+                            label: 'All batches',
+                            count: holds.counts.all,
+                            hint: 'Every batch at this branch',
+                        },
+                        {
+                            view: 'held',
+                            label: 'Held',
+                            count: holds.counts.held,
+                            hint: 'Cannot be allocated or dispensed',
+                        },
+                    ] as const"
+                    :key="tile.view"
+                    type="button"
+                    role="radio"
+                    :aria-checked="(holds.show ?? 'all') === tile.view"
+                    class="flex w-full min-w-0 cursor-pointer flex-col gap-0.5 rounded-xl px-3 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    :class="
+                        (holds.show ?? 'all') === tile.view
+                            ? 'bg-card ring-2 ring-primary/60'
+                            : 'bg-card/70 hover:bg-card'
+                    "
+                    @click="search(1, tile.view)"
+                >
+                    <span
+                        class="flex items-center gap-1.5 font-semibold whitespace-nowrap"
+                        >{{ tile.label
+                        }}<span
+                            class="rounded-full bg-primary px-1.5 text-[11px] leading-[18px] font-semibold text-primary-foreground tabular-nums"
+                            >{{ tile.count }}</span
+                        ></span
+                    >
+                    <span class="truncate text-xs text-muted-foreground">{{
+                        tile.hint
+                    }}</span>
+                </button>
+            </div>
+            <form
+                class="flex flex-wrap items-center gap-2"
+                role="search"
+                @submit.prevent="search()"
+            >
+                <div class="relative min-w-[14rem] flex-1">
+                    <label for="holds-search" class="sr-only"
+                        >Search SKU or batch</label
+                    >
+                    <Search
+                        class="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                    />
+                    <input
+                        id="holds-search"
+                        v-model="query"
+                        type="search"
+                        maxlength="100"
+                        placeholder="Search SKU or batch"
+                        class="h-11 w-full rounded-full border-0 bg-card pr-4 pl-10 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:h-9"
+                    />
+                </div>
+                <button
+                    class="inline-flex min-h-11 items-center justify-center rounded-full bg-card px-4 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    type="submit"
+                >
+                    Search
+                </button>
+                <button
+                    type="button"
+                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[13px] whitespace-nowrap text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                    :aria-expanded="aboutOpen"
+                    aria-controls="holds-about"
+                    @click="aboutOpen = !aboutOpen"
+                >
+                    <Info class="size-4" aria-hidden="true" />
+                    {{ aboutOpen ? 'Hide' : 'About this page' }}
+                </button>
+            </form>
+            <div
+                v-show="aboutOpen"
+                id="holds-about"
+                class="space-y-1 rounded-xl bg-card/70 px-4 py-3 text-[12.5px] text-muted-foreground"
+                data-testid="hub-page-note"
+            >
+                <p>
+                    {{
+                        'A hold applies to this batch at this branch only. Multi-branch recalls need one hold per branch.'
+                    }}
+                </p>
+                <p>
+                    Place: a CA Supervisor, Finance Officer or Director.
+                    Release: a Finance Officer or Director, never the person who
+                    placed the hold.
+                </p>
+                <p>
+                    Held stock cannot be allocated or dispensed. Placing or
+                    releasing a hold changes no quantity and creates no
+                    movement. A different authorised person must release the
+                    hold. No disposal, patient tracing or notifications.
+                </p>
+            </div>
+        </section>
+
+        <!-- Page review 55 (owner pick 9 Dec 2026, layout B): the list beside the chosen batch and its actions. -->
+        <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
             <section
-                class="flex min-w-0 flex-[999_1_640px] flex-col gap-3 rounded-xl bg-card px-4 pt-4 pb-3 shadow-card sm:px-5"
+                class="flex min-w-0 flex-col gap-2 rounded-2xl bg-card p-4 shadow-card dark:ring-1 dark:ring-white/5"
                 aria-label="Batches"
             >
-                <form
-                    class="flex flex-wrap items-end gap-2"
-                    @submit.prevent="search()"
-                >
-                    <label class="min-w-0 flex-1 text-[13px]"
-                        >Search SKU or batch<input
-                            v-model="query"
-                            maxlength="100"
-                            class="mt-1 h-11 w-full rounded-[14px] border-0 bg-muted px-3 lg:h-9"
-                    /></label>
-                    <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                    >
-                        Search
-                    </button>
-                </form>
-                <div
-                    v-if="holds.counts"
-                    class="flex flex-wrap items-center gap-1.5"
-                    role="group"
-                    aria-label="Show"
-                >
-                    <button
-                        v-for="[view, text] in [
-                            ['all', `All batches · ${holds.counts.all}`],
-                            ['held', `Held · ${holds.counts.held}`],
-                        ] as const"
-                        :key="view"
-                        type="button"
-                        :aria-pressed="(holds.show ?? 'all') === view"
-                        class="min-h-11 rounded-full px-3.5 text-[13px] whitespace-nowrap focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-[38px]"
-                        :class="
-                            (holds.show ?? 'all') === view
-                                ? 'bg-card font-semibold text-foreground shadow-[inset_0_0_0_1.5px_var(--foreground)]'
-                                : 'bg-muted text-foreground/80 hover:bg-accent'
-                        "
-                        @click="search(1, view)"
-                    >
-                        {{ text }}
-                    </button>
-                </div>
                 <p class="text-[12.5px] text-muted-foreground">
                     {{ holds.total }}
                     {{ holds.total === 1 ? 'batch' : 'batches' }} · 25 per page.
                     Search includes batches beyond this page.
                 </p>
-                <ul aria-label="Batch holds">
+                <p
+                    v-if="holds.rows.length === 0"
+                    class="rounded-xl bg-muted/50 p-6 text-center text-sm text-muted-foreground"
+                >
+                    No batches match.
+                </p>
+                <ul v-else aria-label="Batch holds" class="divide-y">
                     <li
                         v-for="row in holds.rows"
                         :key="row.public_id"
+                        class="-mx-2 grid min-h-[52px] cursor-pointer grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2.5 py-2.5"
                         :class="
                             focused?.public_id === row.public_id
-                                ? 'rounded-[14px] bg-muted px-3 shadow-[inset_3px_0_0_var(--accent-blue)]'
-                                : 'px-3'
+                                ? 'row-chosen'
+                                : 'hover:bg-muted/40'
                         "
-                        class="flex min-w-0 flex-col gap-2 border-t border-border/60 py-3 sm:flex-row sm:items-center sm:gap-3"
+                        @click="openRow($event, () => choose(row.public_id))"
                     >
-                        <div class="min-w-0 flex-1">
-                            <h2 class="font-medium wrap-anywhere">
+                        <div class="min-w-0">
+                            <h2
+                                class="wrap-anywhere lg:truncate"
+                                :class="
+                                    focused?.public_id === row.public_id
+                                        ? 'font-semibold'
+                                        : 'font-medium'
+                                "
+                            >
                                 <button
                                     type="button"
                                     class="rounded-md text-left hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :title="`${row.sku_code} · ${row.batch_number}`"
                                     :aria-pressed="
                                         focused?.public_id === row.public_id
                                     "
-                                    @click="focusedId = row.public_id"
+                                    @click="choose(row.public_id)"
                                 >
                                     {{ row.sku_code }} · {{ row.batch_number }}
                                 </button>
@@ -217,137 +329,116 @@ watch(
                         </div>
                         <p
                             v-if="row.reason"
-                            class="self-start rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold text-amber-800 sm:self-center dark:text-amber-300"
+                            class="rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-amber-800 dark:text-amber-300"
                         >
                             Held: {{ formatInventoryReason(row.reason) }}
                         </p>
-                        <p
-                            v-else
-                            class="self-start rounded-full bg-muted px-2.5 py-0.5 text-xs whitespace-nowrap text-muted-foreground sm:self-center"
-                        >
-                            No active branch hold
-                        </p>
-                        <div
-                            class="flex shrink-0 flex-wrap items-center gap-2 sm:w-44 sm:justify-end"
-                        >
-                            <button
-                                v-if="row.canPlace"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
-                                @click="show(row, 'place')"
-                            >
-                                Place safety hold
-                            </button>
-                            <button
-                                v-if="row.canRelease"
-                                class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-muted/70 lg:min-h-9"
-                                @click="show(row, 'release')"
-                            >
-                                Release hold
-                            </button>
-                            <p
-                                v-else-if="row.reason"
-                                class="text-xs text-muted-foreground sm:text-right"
-                            >
-                                A different authorised checker is required for
-                                release.
-                            </p>
-                        </div>
                     </li>
                 </ul>
                 <nav
+                    v-if="holds.lastPage > 1"
                     aria-label="Batch hold pages"
                     class="flex items-center gap-3 border-t border-border/60 pt-3"
                 >
                     <button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
-                        :disabled="holds.lastPage <= 1 || holds.page <= 1"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-50 lg:min-h-9"
+                        :disabled="holds.page <= 1"
                         @click="search(holds.page - 1)"
                     >
                         Previous</button
                     ><span class="text-[13px] text-muted-foreground"
                         >{{ holds.page }} / {{ holds.lastPage }}</span
                     ><button
-                        class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent lg:min-h-9"
-                        :disabled="
-                            holds.lastPage <= 1 || holds.page >= holds.lastPage
-                        "
+                        class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-50 lg:min-h-9"
+                        :disabled="holds.page >= holds.lastPage"
                         @click="search(holds.page + 1)"
                     >
                         Next
                     </button>
                 </nav>
             </section>
-            <aside
-                class="flex w-full min-w-0 flex-[1_1_280px] flex-col gap-3.5 lg:max-w-[300px]"
+
+            <section
+                v-if="focused"
+                class="flex min-w-0 flex-col gap-3 rounded-2xl bg-card p-4 shadow-card lg:sticky lg:top-4 dark:ring-1 dark:ring-white/5"
+                aria-labelledby="selected-batch-heading"
+                data-testid="selected-batch"
             >
-                <section
-                    v-if="focused"
-                    class="space-y-2 rounded-xl bg-card px-4 py-[18px] shadow-card"
-                    aria-labelledby="selected-batch-heading"
-                    data-testid="selected-batch"
-                >
+                <div>
+                    <p class="text-xs text-muted-foreground">Selected batch</p>
                     <h2
                         id="selected-batch-heading"
-                        class="text-[15px] font-semibold"
+                        class="text-[15px] font-semibold wrap-anywhere"
                     >
-                        Selected batch
-                    </h2>
-                    <p class="text-[13px] font-medium wrap-anywhere">
                         {{ focused.sku_code }} · {{ focused.batch_number }}
-                    </p>
-                    <p
-                        v-if="focused.reason"
-                        class="inline-block rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
-                    >
-                        Held: {{ formatInventoryReason(focused.reason) }}
-                    </p>
-                    <p v-else class="text-[12.5px] text-muted-foreground">
-                        No active branch hold
-                    </p>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Expiry {{ formatDate(focused.expiry_date) }} ·
-                        {{ label(focused.status) }}.
-                        {{
-                            focused.reason
-                                ? 'Held stock cannot be dispensed.'
-                                : 'Dispensing uses this batch normally.'
-                        }}
-                    </p>
-                    <ul
-                        v-if="focused.history?.length"
-                        class="space-y-1.5 border-t border-border/60 pt-2 text-[12.5px]"
-                        aria-label="Hold history"
-                    >
-                        <li
-                            v-for="(entry, index) in focused.history"
-                            :key="index"
-                        >
-                            <span class="font-medium">{{
-                                entry.action === 'place' ? 'Placed' : 'Released'
-                            }}</span>
-                            · {{ formatInventoryReason(entry.reason) }}
-                            <span class="block text-muted-foreground"
-                                >{{ entry.by }} · {{ entry.at }}</span
-                            >
-                        </li>
-                    </ul>
-                </section>
-                <!-- CL3 (demo "Who can do what"): the PLACE and RELEASE permissions and the different-person rule. -->
-                <section
-                    class="space-y-2 rounded-xl bg-card px-4 py-[18px] shadow-card"
-                    aria-labelledby="holds-who-heading"
-                >
-                    <h2
-                        id="holds-who-heading"
-                        class="text-[15px] font-semibold"
-                    >
-                        Who can do what
                     </h2>
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Place: a CA Supervisor, Finance Officer or Director.
-                        Release: a Finance Officer or Director, never the person
-                        who placed the hold.
+                </div>
+                <p
+                    v-if="focused.reason"
+                    class="self-start rounded-full bg-warning-wash px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
+                >
+                    Held: {{ formatInventoryReason(focused.reason) }}
+                </p>
+                <p v-else class="text-[12.5px] text-muted-foreground">
+                    No active branch hold
+                </p>
+                <p class="text-[12.5px] text-muted-foreground">
+                    Expiry {{ formatDate(focused.expiry_date) }} ·
+                    {{ label(focused.status) }}.
+                    {{
+                        focused.reason
+                            ? 'Held stock cannot be dispensed.'
+                            : 'Dispensing uses this batch normally.'
+                    }}
+                </p>
+                <div
+                    v-if="
+                        focused.canPlace || focused.canRelease || focused.reason
+                    "
+                    class="flex flex-wrap items-center gap-2"
+                    data-testid="selected-batch-actions"
+                >
+                    <button
+                        v-if="focused.canPlace"
+                        type="button"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-[22px] text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        @click="show(focused, 'place')"
+                    >
+                        Place safety hold
+                    </button>
+                    <button
+                        v-if="focused.canRelease"
+                        type="button"
+                        class="inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-[22px] text-sm font-semibold whitespace-nowrap text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-9"
+                        @click="show(focused, 'release')"
+                    >
+                        Release hold
+                    </button>
+                    <p
+                        v-else-if="focused.reason"
+                        class="text-xs text-muted-foreground"
+                    >
+                        A different authorised checker is required for release.
                     </p>
+                </div>
+                <ul
+                    v-if="focused.history?.length"
+                    class="space-y-1.5 border-t border-border/60 pt-3 text-[12.5px]"
+                    aria-label="Hold history"
+                >
+                    <li v-for="(entry, index) in focused.history" :key="index">
+                        <span class="font-medium">{{
+                            entry.action === 'place' ? 'Placed' : 'Released'
+                        }}</span>
+                        · {{ formatInventoryReason(entry.reason) }}
+                        <span class="block text-muted-foreground"
+                            >{{ entry.by }} · {{ entry.at }}</span
+                        >
+                    </li>
+                </ul>
+                <div
+                    class="flex flex-wrap gap-2 border-t border-border/60 pt-3"
+                >
                     <ActionLink
                         href="/inventory/recalls"
                         variant="outline"
@@ -360,16 +451,8 @@ watch(
                         class="min-h-11 rounded-full lg:min-h-9"
                         >Write off stock</ActionLink
                     >
-                </section>
-                <section class="rounded-xl bg-card px-4 py-[18px] shadow-card">
-                    <p class="text-[12.5px] text-muted-foreground">
-                        Held stock cannot be allocated or dispensed. Placing or
-                        releasing a hold changes no quantity and creates no
-                        movement. A different authorised person must release the
-                        hold. No disposal, patient tracing or notifications.
-                    </p>
-                </section>
-            </aside>
+                </div>
+            </section>
         </div>
         <Dialog v-model:open="open"
             ><DialogContent class="max-h-[90dvh] overflow-y-auto"
@@ -411,12 +494,12 @@ watch(
                     <div class="flex flex-wrap justify-end gap-2">
                         <button
                             type="button"
-                            class="inline-flex min-h-11 items-center justify-center rounded-full border-0 bg-muted px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
+                            class="inline-flex min-h-11 items-center justify-center rounded-full border border-input px-4 text-sm font-medium whitespace-nowrap hover:bg-accent lg:min-h-9"
                             @click="open = false"
                         >
                             Cancel</button
                         ><button
-                            class="min-h-11 rounded-md bg-primary px-4 text-primary-foreground"
+                            class="min-h-11 rounded-full bg-primary px-[22px] font-semibold text-primary-foreground lg:min-h-9"
                             :disabled="form.processing"
                         >
                             {{

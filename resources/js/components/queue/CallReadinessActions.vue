@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -21,7 +21,15 @@ const open = ref(false);
 const reason = ref('');
 const error = ref('');
 const busy = ref(false);
+const panelNote = ref('');
 let key = '';
+// Owner, 4 Dec 2026: while clearing the flag the CA records the Panel balance as the visit's Panel note.
+const canNote = computed(
+    () =>
+        !!props.row.callHold?.active &&
+        props.row.can.update &&
+        props.row.coverageLabel !== 'Self-pay',
+);
 const reasons = [
     ['awaiting_panel_confirmation', 'Awaiting Panel confirmation'],
     ['awaiting_patient_details', 'Awaiting patient details'],
@@ -41,7 +49,12 @@ watch(
         error.value = '';
     },
 );
-watch(reason, () => {
+watch(open, (value) => {
+    if (value) {
+        panelNote.value = props.row.panelNote ?? '';
+    }
+});
+watch([reason, panelNote], () => {
     key = '';
 });
 const submit = () => {
@@ -62,6 +75,13 @@ const submit = () => {
     error.value = '';
     const entry = props.row.source as QueueRow;
     let succeeded = false;
+    const note =
+        canNote.value && panelNote.value.trim() !== (props.row.panelNote ?? '')
+            ? {
+                  panel_note: panelNote.value,
+                  visit_lock_version: entry.visitLockVersion,
+              }
+            : {};
     router.visit(
         `/visits/${encodeURIComponent(props.row.visitNumber)}/queue/readiness`,
         {
@@ -73,6 +93,7 @@ const submit = () => {
                     ? {
                           lock_version: props.row.callHold?.lockVersion,
                           call_hold_id: props.row.callHold?.id,
+                          ...note,
                       }
                     : { reason_code: reason.value }),
                 idempotency_key: key,
@@ -133,6 +154,20 @@ const submit = () => {
             <p v-if="row.callHold?.active" class="break-words">
                 {{ row.callHold.reason }}
             </p>
+            <label v-if="canNote" class="grid gap-2"
+                >Panel note (optional)
+                <textarea
+                    v-model="panelNote"
+                    maxlength="500"
+                    rows="3"
+                    placeholder="For example: Balance RM 120 on the Panel portal"
+                    class="w-full rounded-md border bg-background px-3 py-2 text-sm"
+                    data-testid="readiness-panel-note"
+                ></textarea>
+                <span class="text-xs text-muted-foreground"
+                    >The doctor sees this note in the Payment column.</span
+                >
+            </label>
             <label v-else class="grid gap-2"
                 >Reason
                 <select

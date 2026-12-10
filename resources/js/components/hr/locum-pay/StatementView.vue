@@ -23,8 +23,9 @@ const emit = defineEmits<{
     removeCorrection: [item: Correction];
 }>();
 
+// Owner picked C (9 Dec): soft grey rows and rounded buttons, no boxy borders.
 const outline =
-    'inline-flex min-h-11 items-center justify-center rounded-md border border-input bg-card px-3 text-sm font-medium whitespace-nowrap text-foreground shadow-xs hover:border-foreground/25 hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 md:min-h-9 dark:bg-field-fill/30 dark:hover:bg-field-fill/50';
+    'inline-flex min-h-11 items-center justify-center rounded-full bg-muted px-3 text-sm font-medium whitespace-nowrap text-foreground hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50 md:min-h-8';
 // A missing rate is unknown, never RM 0.00 (Daniel, 1).
 const pending = 'Rate missing';
 </script>
@@ -33,7 +34,7 @@ const pending = 'Rate missing';
     <div class="flex flex-col gap-4" data-test="locum-statement">
         <p
             v-if="statement.lines.length === 0"
-            class="rounded-xl border bg-card p-4 text-sm text-muted-foreground"
+            class="rounded-[18px] bg-muted/50 p-4 text-sm text-muted-foreground"
         >
             No approved shifts this month.
         </p>
@@ -47,8 +48,8 @@ const pending = 'Rate missing';
             <li
                 v-for="line in statement.lines"
                 :key="line.shiftId"
-                class="flex flex-col gap-1 rounded-xl border bg-card p-4 text-sm"
-                :class="line.notWorked ? 'border-dashed' : ''"
+                class="flex flex-col gap-1 rounded-[18px] p-4 text-sm"
+                :class="line.notWorked ? 'bg-muted/25' : 'bg-muted/50'"
             >
                 <div class="flex items-baseline justify-between gap-3">
                     <span class="font-medium">{{ line.dateLabel }}</span>
@@ -97,13 +98,13 @@ const pending = 'Rate missing';
         <!-- From 768 px: a table. -->
         <div
             v-if="statement.lines.length > 0"
-            class="hidden overflow-x-auto rounded-xl border bg-card md:block"
+            class="hidden overflow-x-auto rounded-[18px] bg-muted/50 md:block"
         >
             <table class="w-full text-sm" data-test="locum-statement-table">
                 <caption class="sr-only">
                     Shifts this month
                 </caption>
-                <thead class="border-b text-left text-xs text-muted-foreground">
+                <thead class="text-left text-xs text-muted-foreground">
                     <tr>
                         <th scope="col" class="px-3 py-2 font-medium">Date</th>
                         <th scope="col" class="px-3 py-2 font-medium">Time</th>
@@ -124,11 +125,12 @@ const pending = 'Rate missing';
                         </th>
                     </tr>
                 </thead>
-                <tbody class="divide-y">
+                <tbody class="divide-y divide-border/60">
                     <tr
                         v-for="line in statement.lines"
                         :key="line.shiftId"
                         class="align-top"
+                        :class="line.notWorked ? 'text-muted-foreground' : ''"
                     >
                         <td class="px-3 py-2 whitespace-nowrap">
                             {{ line.dateLabel }}
@@ -189,7 +191,9 @@ const pending = 'Rate missing';
             <h3 id="locum-corrections-heading" class="text-sm font-semibold">
                 Corrections
             </h3>
-            <ul class="divide-y rounded-xl border bg-card text-sm">
+            <ul
+                class="divide-y divide-border/60 rounded-[18px] bg-muted/50 text-sm"
+            >
                 <li
                     v-for="(item, i) in statement.corrections"
                     :key="item.id ?? i"

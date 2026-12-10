@@ -33,7 +33,11 @@ test('Reorder suggestions keeps cost and tap targets in line with the design rul
         /Estimated costs are shown only to a Director or Finance Officer\./,
     );
     // Port (demo ReorderSuggestions): the Show select became two pills; each is 44 px below 1024 px.
-    assert.match(page, /min-h-11 cursor-pointer rounded-full px-3\.5/);
-    assert.match(page, /Only rows that need ordering/);
+    // Owner, 7 Dec 2026: every pill choice slides (SlidingPill).
+    assert.match(
+        page,
+        /min-h-11 cursor-pointer items-center justify-center gap-1\.5 rounded-full px-3\.5/,
+    );
+    assert.match(page, /'Need ordering'/);
     assert.match(page, /href="\/inventory\/supplier-terms"/);
 });

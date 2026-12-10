@@ -54,8 +54,18 @@ test('Only the Finance Officer and the Director reach the page', () => {
         service,
         /PERMISSION = 'panel\.claim_payments\.reverse\.branch'/,
     );
-    assert.match(invoices, /v-if="can\.reversePayments"/);
-    assert.match(remittances, /v-if="canReverse"/);
+    // Page review 8 Dec 2026 (owner: two Panel hubs): Panel invoices reaches it through the hub tab, shown
+    // only with the same permission the route checks.
+    assert.match(invoices, /<PanelHubTabs hub="claims" current="invoices" \/>/);
+    assert.match(
+        read('resources/js/components/panel/PanelHubTabs.vue'),
+        /href: '\/panel-payment-corrections',\s*show: has\('panel\.claim_payments\.reverse\.branch'\)/,
+    );
+    // Panel payments reaches it through the same hub tab (its Reverse button above the history went).
+    assert.match(
+        remittances,
+        /<PanelHubTabs hub="claims" current="payments" \/>/,
+    );
 });
 
 test('Reversed payments stay listed, struck through', () => {

@@ -63,7 +63,7 @@ test('Classic drug labels page keeps its print, label markup and DSP-10 label CS
     assert.match(labels, /window\.print\(\);/);
     assert.match(
         labels,
-        /<section v-if="!labels\.blocked\.length" aria-label="Medicine labels">/,
+        /<section\s+v-if="!labels\.blocked\.length"\s+aria-label="Medicine labels"\s*>/, // Layout B (9 Dec 2026): the deeper nesting wraps the tag.
     );
     assert.ok(
         labels.includes(

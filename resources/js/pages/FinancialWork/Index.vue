@@ -7,7 +7,8 @@ import { CompactPagination } from '@/components/ui/pagination';
 import { EmptyState } from '@/components/ui/state';
 import { StatusBadge } from '@/components/ui/status';
 import { OperationalTable } from '@/components/ui/table';
-import { myr, outstandingSen } from '@/types/billing';
+import { openRow } from '@/composables/useRowLink';
+import { myr } from '@/types/billing';
 
 type FinancialState = {
     total: number;
@@ -43,19 +44,28 @@ const props = defineProps<{
 
 const panel = computed(() => props.work.mode === 'panel');
 const title = computed(() =>
-    panel.value ? 'Panel responsibility' : 'Billing Desk',
+    panel.value ? 'Panel responsibility' : 'Billing desk',
 );
 const description = computed(() =>
     panel.value
         ? `${props.work.branch} · Current Panel responsibility reviews`
-        : `${props.work.branch} · Current finalized invoices`,
+        : `${props.work.branch} · ${props.work.total} finalized ${props.work.total === 1 ? 'invoice' : 'invoices'}`,
 );
-// One branch on every row: the page subtitle already names it, so the Branch column is left out.
+// One branch on every row: the page subtitle already names it, so the Branch column is shown only when rows differ.
 const singleBranch = computed(
     () => new Set(props.work.data.map((row) => row.branch)).size <= 1,
 );
+// Page 117 layout A (owner, 10 Dec 2026): one table, a column for each part of the invoice. The amounts are the
+// server's, unchanged; an empty part shows a dash (read out as RM 0.00), in one span so a phone card keeps it on the
+// label's line.
+const PARTS = [
+    { key: 'self_pay', label: 'Received' },
+    { key: 'panel', label: 'Panel' },
+    { key: 'deferred', label: 'Pay later' },
+    { key: 'due_now', label: 'Due now' },
+] as const;
 const columnCount = computed(
-    () => (panel.value ? 7 : 11) - (singleBranch.value ? 1 : 0),
+    () => PARTS.length + 3 + (singleBranch.value ? 0 : 1),
 );
 const turnPage = (page: number) =>
     router.get(panel.value ? '/panel-responsibility' : '/financial-work', {
@@ -67,7 +77,7 @@ const turnPage = (page: number) =>
     <Head :title="title" />
     <main class="w-full space-y-4 px-4 py-6 sm:px-6 lg:px-8">
         <PageHeader :title="title" :description="description">
-            <template #actions>
+            <template v-if="panel" #actions>
                 <ActionLink href="/workspace" variant="secondary">
                     Return to Workspace
                 </ActionLink>
@@ -96,7 +106,7 @@ const turnPage = (page: number) =>
 
         <EmptyState
             v-if="work.data.length === 0"
-            :title="panel ? 'No Panel reviews' : 'No Finance work'"
+            :title="panel ? 'No Panel reviews' : 'No finalized invoices'"
             :description="`No authorized work is currently available in ${work.branch}.`"
         />
 
@@ -184,79 +194,86 @@ const turnPage = (page: number) =>
             v-else
             :label="title"
             :columns="columnCount"
-            :min-width="panel ? '900px' : '1320px'"
+            min-width="900px"
             fit
+            data-testid="billing-desk-list"
         >
             <template #head>
                 <tr>
-                    <th scope="col">Patient / Visit</th>
-                    <th scope="col" data-priority="low">Invoice</th>
+                    <th scope="col">Patient</th>
                     <th v-if="!singleBranch" scope="col" data-priority="low">
                         Branch
                     </th>
-                    <template v-if="panel">
-                        <th scope="col" class="text-right">Responsibility</th>
-                        <th scope="col">Requested</th>
-                    </template>
-                    <template v-else>
-                        <th scope="col" class="text-right">Invoice Total</th>
-                        <th scope="col" class="text-right">Received</th>
-                        <th scope="col" class="text-right">Panel</th>
-                        <th scope="col" class="text-right">Pay Later</th>
-                        <th scope="col" class="text-right">Outstanding</th>
-                        <th scope="col" class="text-right">Due Now</th>
-                    </template>
-                    <th scope="col">Status</th>
-                    <th scope="col" class="text-right">Action</th>
+                    <th
+                        v-for="part in PARTS"
+                        :key="part.key"
+                        scope="col"
+                        class="text-right"
+                    >
+                        {{ part.label }}
+                    </th>
+                    <th scope="col" class="text-right">Total</th>
+                    <th scope="col" class="text-right">
+                        <span class="sr-only">Action</span>
+                    </th>
                 </tr>
             </template>
 
             <template #body>
-                <tr v-for="row in work.data" :key="row.invoiceNumber">
+                <tr
+                    v-for="row in work.data"
+                    :key="row.invoiceNumber"
+                    class="cursor-pointer"
+                    data-testid="billing-desk-row"
+                    @click="openRow($event, row.reviewUrl)"
+                >
                     <td>
-                        <span class="block font-medium text-foreground">
-                            {{ row.patientName }}
-                        </span>
-                        <span class="block text-xs text-muted-foreground">
-                            {{ row.visitNumber }}
-                        </span>
+                        <span class="block font-medium text-foreground">{{
+                            row.patientName
+                        }}</span>
+                        <span class="block text-xs text-muted-foreground"
+                            >{{ row.visitNumber }} ·
+                            <span class="font-mono">{{
+                                row.invoiceNumber
+                            }}</span></span
+                        >
                     </td>
-                    <td class="font-mono text-xs">{{ row.invoiceNumber }}</td>
                     <td v-if="!singleBranch">{{ row.branch }}</td>
-                    <template v-if="panel">
-                        <td class="text-right font-medium tabular-nums">
-                            {{ myr(row.amountSen!) }}
-                        </td>
-                        <td class="whitespace-nowrap">{{ row.requestedAt }}</td>
-                    </template>
-                    <template v-else-if="row.state">
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{ myr(row.state.total) }}
-                        </td>
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{ myr(row.state.self_pay) }}
-                        </td>
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{ myr(row.state.panel) }}
-                        </td>
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{ myr(row.state.deferred) }}
-                        </td>
-                        <td class="text-right whitespace-nowrap tabular-nums">
-                            {{ myr(outstandingSen(row.state)) }}
+                    <template v-if="row.state">
+                        <td
+                            v-for="part in PARTS"
+                            :key="part.key"
+                            class="text-right whitespace-nowrap tabular-nums"
+                            :class="
+                                row.state[part.key] > 0
+                                    ? part.key === 'due_now'
+                                        ? 'font-semibold text-warning-strong'
+                                        : 'text-foreground'
+                                    : 'text-muted-foreground'
+                            "
+                        >
+                            <template v-if="row.state[part.key] > 0">{{
+                                myr(row.state[part.key])
+                            }}</template
+                            ><span v-else
+                                ><span aria-hidden="true">–</span
+                                ><span class="sr-only">{{
+                                    myr(row.state[part.key])
+                                }}</span></span
+                            >
                         </td>
                         <td
                             class="text-right font-semibold whitespace-nowrap tabular-nums"
                         >
-                            {{ myr(row.state.due_now) }}
+                            {{ myr(row.state.total) }}
                         </td>
                     </template>
-                    <td><StatusBadge :status="row.status" /></td>
                     <td class="text-right">
                         <ActionLink
                             :href="row.reviewUrl"
                             variant="secondary"
                             size="sm"
+                            class="min-h-11 rounded-full px-4 lg:min-h-9"
                             :aria-label="`Review ${row.invoiceNumber}`"
                         >
                             Review

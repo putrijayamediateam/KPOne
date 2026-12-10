@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import type { NextBlock } from '@/components/spaces/NextThings.vue';
+import { openRow } from '@/composables/useRowLink';
 
 export type DoctorHome = {
     branchName: string;
@@ -175,7 +176,12 @@ const waitTone = (m: number) =>
             </ul>
             <h3 class="dcards-sub">Waiting for me, longest first</h3>
             <ul v-if="rows.length" class="dcards-rows">
-                <li v-for="w in rows" :key="w.key" class="dcards-row">
+                <li
+                    v-for="w in rows"
+                    :key="w.key"
+                    class="dcards-row cursor-pointer hover:bg-muted/40"
+                    @click="openRow($event, w.href)"
+                >
                     <strong class="dcards-no">{{ w.number }}</strong>
                     <Link :href="w.href" class="dcards-name">{{ w.name }}</Link>
                     <span v-if="w.urgent" class="dcards-chip">Urgent</span>

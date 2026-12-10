@@ -30,10 +30,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\Feature\Billing\BillingTestCase;
+use Tests\Support\SyntheticVisitCompletion;
 
 class MedicalCertificateTest extends BillingTestCase
 {
@@ -110,6 +113,94 @@ class MedicalCertificateTest extends BillingTestCase
             $this->assertStringNotContainsString($raw->number, $json);
         }
         $this->assertSame(1, $encounter->refresh()->lock_version);
+    }
+
+    public function test_the_consultation_carries_only_the_current_mc_and_only_for_a_viewer_who_may_print_it(): void
+    {
+        // Page review 20 (owner, 8 Dec 2026): "Print MC" on the consultation's Documents tab.
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $this->verified($doctor);
+        $page = fn () => $this->actingAs($doctor)->get("/visits/{$visit->visit_number}/encounter")->assertOk();
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentMedicalCertificate', null));
+
+        $first = $this->act($doctor, $visit, $this->command());
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentMedicalCertificate', ['id' => $first, 'number' => DB::table('medical_certificates')->find($first)->number]));
+
+        $replacement = $this->act($doctor, $visit, $this->command(['action' => 'replace', 'document_id' => $first, 'lock_version' => 1, 'change_reason' => 'dates_corrected']));
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentMedicalCertificate.id', $replacement));
+
+        Role::findByName('resident_doctor')->revokePermissionTo('medical_certificates.print.branch');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $doctor->refresh();
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentMedicalCertificate', null));
+
+        Role::findByName('resident_doctor')->givePermissionTo('medical_certificates.print.branch');
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+        $doctor->refresh();
+        $this->act($doctor, $visit, $this->command(['action' => 'void', 'document_id' => $replacement, 'lock_version' => 2, 'change_reason' => 'entered_in_error']));
+        $page()->assertInertia(fn (Assert $p) => $p->where('clinical.visit.currentMedicalCertificate', null));
+    }
+
+    public function test_the_consultation_documents_tab_loads_each_history_on_request_and_an_mc_issued_there_returns_to_the_consultation(): void
+    {
+        // Page review 20 (owner, 8 Dec 2026, build A): the MC and letters are issued inside the consultation.
+        [$doctor, , $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $this->verified($doctor);
+        $this->actingAs($doctor)->get(route('encounters.show', $visit))->assertOk()->assertInertia(fn (Assert $p) => $p
+            ->missing('certificates')->missing('referrals')->missing('attendance')
+            ->reloadOnly('certificates', fn (Assert $r) => $r->where('certificates.canFirstIssue', true)->where('certificates.documents', []))
+            ->reloadOnly('referrals', fn (Assert $r) => $r->where('referrals.canIssue', true)->where('referrals.documents', []))
+            ->reloadOnly('attendance', fn (Assert $r) => $r->where('attendance.canIssue', true)->where('attendance.documents', [])));
+
+        $this->post(route('medical-certificates.store', $visit), $this->command(), ['X-Return-To' => 'consultation'])->assertRedirect(route('encounters.show', $visit));
+        $first = (int) DB::table('medical_certificates')->where('visit_id', $visit->id)->value('id');
+        $this->post(route('medical-certificates.store', $visit), $this->command(['action' => 'replace', 'document_id' => $first, 'lock_version' => 1, 'change_reason' => 'dates_corrected']))
+            ->assertRedirect(route('medical-certificates.index', $visit));
+        $this->assertSame(2, DB::table('medical_certificates')->where('visit_id', $visit->id)->count());
+    }
+
+    public function test_the_visit_history_shows_the_newest_mc_with_its_days_and_audits_each_open(): void
+    {
+        // Page review 25 (owner, 8 Dec 2026): the MC's days and dates on Visit history, each open audited as an MC view.
+        [$doctor, $ca, $visit, $queue] = $this->servingFixture();
+        $this->startEncounter($doctor, $visit, $queue);
+        $this->verified($doctor);
+        $today = now()->setTimezone($this->branch->timezone);
+        $first = $this->act($doctor, $visit, $this->command(['end_date' => $today->addDay()->toDateString()]));
+        $visit = SyntheticVisitCompletion::complete($visit);
+        $number = DB::table('medical_certificates')->find($first)->number;
+        $views = fn (): int => AuditLog::query()->where('event', 'medical_certificate.viewed')->count();
+
+        $this->selectBranch($ca);
+        $before = $views();
+        $this->actingAs($ca)->get(route('visits.history', $visit))->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('history.medicalCertificate', [
+                'number' => $number,
+                'status' => 'current',
+                'days' => 2,
+                'startDate' => $today->toDateString(),
+                'endDate' => $today->addDay()->toDateString(),
+                'printUrl' => route('medical-certificates.show', [$visit, $first]).'?print=1',
+                'listUrl' => route('medical-certificates.index', $visit),
+            ]));
+        $this->assertSame($before + 1, $views());
+
+        // The attending doctor sees it through view.own; a void MC still shows, without a print link.
+        $this->selectBranch($doctor);
+        $this->act($doctor, $visit, $this->command(['action' => 'void', 'document_id' => $first, 'lock_version' => 1, 'change_reason' => 'entered_in_error']));
+        $this->actingAs($doctor)->get(route('visits.history', $visit))->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('history.medicalCertificate.status', 'void')
+                ->where('history.medicalCertificate.printUrl', null));
+
+        // Without an MC view permission nothing is opened and nothing is audited.
+        $director = $this->actor('director');
+        $this->selectBranch($director);
+        $before = $views();
+        $this->actingAs($director)->get(route('visits.history', $visit))->assertOk()
+            ->assertInertia(fn (Assert $p) => $p->where('history.medicalCertificate', null));
+        $this->assertSame($before, $views());
     }
 
     public function test_exact_role_matrix_and_print_access_are_permission_based_and_branch_scoped(): void

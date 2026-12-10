@@ -5,6 +5,7 @@
 import { Link } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { reactive } from 'vue';
+import SlideToggle from '@/components/ui/slide/SlideToggle.vue';
 
 // The Consultation page reuses the panel (demo Consultation): "About this page", and no "Today at a glance" when
 // there is nothing to count.
@@ -52,9 +53,13 @@ const open = reactive<Record<string, boolean>>({
                         :class="open.about ? 'rotate-180' : ''"
                     />
                 </button>
-                <div v-if="open.about" class="px-4 pb-3">
-                    <p class="text-[12.5px] text-foreground/80">{{ note }}</p>
-                </div>
+                <SlideToggle>
+                    <div v-if="open.about" class="px-4 pb-3">
+                        <p class="text-[12.5px] text-foreground/80">
+                            {{ note }}
+                        </p>
+                    </div>
+                </SlideToggle>
             </section>
             <section
                 v-if="glance.length"
@@ -72,18 +77,20 @@ const open = reactive<Record<string, boolean>>({
                         :class="open.today ? 'rotate-180' : ''"
                     />
                 </button>
-                <div v-if="open.today" class="flex flex-col px-4 pb-3">
-                    <div
-                        v-for="item in glance"
-                        :key="item.label"
-                        class="flex min-h-9 items-center gap-2.5 border-t text-[13px]"
-                    >
-                        <span class="min-w-0 flex-1">{{ item.label }}</span>
-                        <span class="text-muted-foreground tabular-nums">{{
-                            item.count
-                        }}</span>
+                <SlideToggle>
+                    <div v-if="open.today" class="flex flex-col px-4 pb-3">
+                        <div
+                            v-for="item in glance"
+                            :key="item.label"
+                            class="flex min-h-9 items-center gap-2.5 border-t text-[13px]"
+                        >
+                            <span class="min-w-0 flex-1">{{ item.label }}</span>
+                            <span class="text-muted-foreground tabular-nums">{{
+                                item.count
+                            }}</span>
+                        </div>
                     </div>
-                </div>
+                </SlideToggle>
             </section>
             <section
                 class="overflow-hidden rounded-[14px] border bg-card shadow-card"
@@ -100,21 +107,23 @@ const open = reactive<Record<string, boolean>>({
                         :class="open.rel ? 'rotate-180' : ''"
                     />
                 </button>
-                <div v-if="open.rel" class="flex flex-col px-4 pb-3">
-                    <p
-                        v-if="related.length === 0"
-                        class="text-[12.5px] text-muted-foreground"
-                    >
-                        —
-                    </p>
-                    <Link
-                        v-for="item in related"
-                        :key="item.href"
-                        :href="item.href"
-                        class="flex min-h-9 items-center gap-2.5 border-t text-[13px] text-primary"
-                        >{{ item.label }}</Link
-                    >
-                </div>
+                <SlideToggle>
+                    <div v-if="open.rel" class="flex flex-col px-4 pb-3">
+                        <p
+                            v-if="related.length === 0"
+                            class="text-[12.5px] text-muted-foreground"
+                        >
+                            —
+                        </p>
+                        <Link
+                            v-for="item in related"
+                            :key="item.href"
+                            :href="item.href"
+                            class="flex min-h-9 items-center gap-2.5 border-t text-[13px] text-primary"
+                            >{{ item.label }}</Link
+                        >
+                    </div>
+                </SlideToggle>
             </section>
             <section
                 class="overflow-hidden rounded-[14px] border bg-card shadow-card"
@@ -131,9 +140,13 @@ const open = reactive<Record<string, boolean>>({
                         :class="open.tips ? 'rotate-180' : ''"
                     />
                 </button>
-                <div v-if="open.tips" class="px-4 pb-3">
-                    <p class="text-[12.5px] text-foreground/80">{{ tip }}</p>
-                </div>
+                <SlideToggle>
+                    <div v-if="open.tips" class="px-4 pb-3">
+                        <p class="text-[12.5px] text-foreground/80">
+                            {{ tip }}
+                        </p>
+                    </div>
+                </SlideToggle>
             </section>
         </aside>
     </div>

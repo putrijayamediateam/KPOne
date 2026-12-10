@@ -7,10 +7,15 @@ const read = (path) =>
 const page = read('resources/js/pages/Inventory/SupplierInvoices.vue');
 const flat = page.replace(/\s+/g, ' ');
 
-test('the Inventory task row links to Supplier invoices', () => {
+// Page 44 (owner, 8 Dec 2026): Supplier bills is a tab of the Purchasing hub, reached from the Stock page's hub links.
+test('the Purchasing hub links to Supplier invoices', () => {
+    assert.match(
+        read('resources/js/lib/inventory-hubs.ts'),
+        /label: 'Supplier bills',\s+href: '\/inventory\/supplier-invoices'/,
+    );
     assert.match(
         read('resources/js/pages/Inventory/Index.vue'),
-        /href="\/inventory\/supplier-invoices"[\s\S]*?>Supplier invoices<\/ActionLink/,
+        /<InventoryHubLinks current="stock" \/>/,
     );
 });
 

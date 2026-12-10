@@ -1,11 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
+import BackLink from '@/components/BackLink.vue';
 import InputError from '@/components/InputError.vue';
+import ClinicSettingsTabs from '@/components/settings/ClinicSettingsTabs.vue';
 import { Button } from '@/components/ui/button';
 import { DateField } from '@/components/ui/date-field';
+import { PageFrame } from '@/components/ui/page-frame';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatusBadge } from '@/components/ui/status';
+import { openRow } from '@/composables/useRowLink';
 
 // TRI-1b: the triage guideline settings (Director, HR Manager). One person enters a version from the signed paper
 // copy; someone else checks it and approves it. KPOne ships no clinical list. Wording and limits only.
@@ -265,6 +269,7 @@ const submitEntry = () => {
             onSuccess: () => {
                 entry.reset();
                 entry.idempotency_key = crypto.randomUUID();
+                section.value = 'draft';
             },
         });
 };
@@ -291,6 +296,7 @@ const approveDraft = () =>
         onSuccess: () => {
             approval.reset();
             approval.idempotency_key = crypto.randomUUID();
+            section.value = 'force';
         },
     });
 const discardDraft = () =>
@@ -299,6 +305,7 @@ const discardDraft = () =>
         preserveScroll: true,
         onSuccess: () => {
             discard.idempotency_key = crypto.randomUUID();
+            section.value = 'force';
         },
     });
 const entryErrors = computed(() => entry.errors as Record<string, string>);
@@ -306,41 +313,195 @@ const firstError = (prefix: string) =>
     Object.entries(entryErrors.value).find(
         ([k]) => k === prefix || k.startsWith(`${prefix}.`),
     )?.[1];
+
+// Page review (owner pick C, 9 Dec 2026): sections on the left, one at a time in the middle, the two-person rule on the
+// right. Only the screen changed: the doctor's wording, the limits and the approval rule are as before.
+type Section = 'force' | 'draft' | 'enter' | 'versions';
+const section = ref<Section>(
+    props.selected ? 'versions' : props.draft ? 'draft' : 'force',
+);
+const sections = computed(() => [
+    { key: 'force' as const, label: 'In force', count: undefined },
+    {
+        key: 'draft' as const,
+        label: 'Waiting for approval',
+        count: props.draft ? 1 : 0,
+    },
+    { key: 'enter' as const, label: 'Enter a new version', count: undefined },
+    {
+        key: 'versions' as const,
+        label: 'Versions',
+        count: props.history.length,
+    },
+]);
+const detailSections = computed(() => {
+    if (section.value === 'force') {
+        return [
+            {
+                id: undefined,
+                title: 'Version in force',
+                detail: props.inForce,
+                empty: 'No version is approved yet, so triage records readings only and suggests no zone.',
+            },
+        ];
+    }
+
+    if (section.value === 'draft') {
+        return [
+            {
+                id: 'draft',
+                title: 'Waiting for approval',
+                detail: props.draft,
+                empty: 'No version is waiting for approval.',
+            },
+        ];
+    }
+
+    if (section.value === 'versions' && props.selected) {
+        return [
+            {
+                id: 'selected',
+                title: statusLabel(props.selected.status),
+                detail: props.selected,
+                empty: null,
+            },
+        ];
+    }
+
+    return [];
+});
+// A replaced or discarded version opens read only; clicking the open one again closes it. The others have no page.
+const versionHref = (v: (typeof props.history)[number]) =>
+    v.status === 'replaced' || v.status === 'discarded'
+        ? props.selected?.id === v.id
+            ? '/triage-guideline'
+            : `/triage-guideline?version=${v.id}`
+        : null;
+const summary = computed(() => props.inForce ?? props.draft);
+const cardClass =
+    'min-w-0 rounded-2xl bg-card p-4 shadow-card sm:p-5 dark:ring-1 dark:ring-white/5';
 </script>
 
 <template>
     <Head title="Triage guideline" />
-    <main
-        class="flex w-full flex-1 flex-col gap-6 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-6"
-    >
+    <PageFrame>
         <PageHeader
             title="Triage guideline"
             description="Red flags, yellow signs and limits from the doctor's signed guideline. One person enters a version; someone else checks it against the signed copy and approves it."
         >
-            <template #actions>
-                <Button
-                    as-child
-                    variant="outline"
-                    size="sm"
-                    class="max-lg:h-11"
-                >
-                    <Link href="/clinic-management"
-                        >Back to Clinic Management</Link
-                    >
-                </Button>
+            <template #back>
+                <BackLink href="/clinic-management" label="Clinic Management" />
             </template>
         </PageHeader>
+        <ClinicSettingsTabs current="triage" />
 
-        <div class="grid items-start gap-5 xl:grid-cols-[260px_minmax(0,1fr)]">
-            <aside
-                aria-label="Versions"
-                class="flex flex-col gap-3 xl:sticky xl:top-4"
+        <div
+            class="grid min-w-0 items-start gap-4 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_320px]"
+        >
+            <nav
+                aria-label="Triage guideline sections"
+                class="flex min-w-0 gap-1 overflow-x-auto rounded-2xl bg-card p-2 shadow-card lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex-col lg:overflow-visible lg:p-3 dark:ring-1 dark:ring-white/5"
             >
+                <button
+                    v-for="item in sections"
+                    :key="item.key"
+                    type="button"
+                    :aria-current="section === item.key ? 'true' : undefined"
+                    :class="[
+                        'flex min-h-11 shrink-0 items-center gap-2.5 rounded-[10px] px-3 text-left text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none lg:min-h-10',
+                        section === item.key
+                            ? 'bg-primary/10 font-semibold text-link'
+                            : 'text-foreground hover:bg-muted',
+                    ]"
+                    @click="section = item.key"
+                >
+                    <span class="flex-1">{{ item.label }}</span>
+                    <span
+                        v-if="item.count !== undefined"
+                        class="min-w-6 rounded-full bg-primary px-2 text-center text-[12.5px] font-semibold text-primary-foreground tabular-nums"
+                        >{{ item.count }}</span
+                    >
+                </button>
+            </nav>
+
+            <div
+                class="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-start-1"
+                :class="section === 'enter' && 'xl:col-end-4'"
+            >
+                <div
+                    v-if="section !== 'enter'"
+                    class="rounded-2xl bg-[linear-gradient(160deg,rgba(0,122,255,0.16),rgba(0,98,204,0.05))] p-4 shadow-card sm:p-5 dark:bg-[linear-gradient(160deg,rgba(0,122,255,0.30),rgba(0,98,204,0.10))]"
+                    data-test="triage-top-card"
+                >
+                    <div
+                        class="flex flex-wrap items-center justify-between gap-3"
+                    >
+                        <p class="text-[17px] font-semibold">
+                            <template v-if="inForce"
+                                >Version {{ inForce.versionNumber }} in
+                                force</template
+                            >
+                            <template v-else>No version in force yet</template>
+                        </p>
+                        <Button
+                            variant="outline"
+                            class="min-h-11 lg:min-h-9"
+                            @click="section = 'enter'"
+                            >Enter a new version</Button
+                        >
+                    </div>
+                    <ul
+                        v-if="summary"
+                        class="mt-3 grid grid-cols-3 gap-3"
+                        aria-label="Guideline summary"
+                    >
+                        <li class="rounded-xl bg-card/70 p-3">
+                            <span
+                                class="block text-xl font-semibold tabular-nums"
+                                >{{ summary.redFlags.length }}</span
+                            >
+                            <span class="text-[13px] text-muted-foreground"
+                                >Red flags</span
+                            >
+                        </li>
+                        <li class="rounded-xl bg-card/70 p-3">
+                            <span
+                                class="block text-xl font-semibold tabular-nums"
+                                >{{ summary.yellowSigns.length }}</span
+                            >
+                            <span class="text-[13px] text-muted-foreground"
+                                >Yellow signs</span
+                            >
+                        </li>
+                        <li class="rounded-xl bg-card/70 p-3">
+                            <span
+                                class="block text-xl font-semibold tabular-nums"
+                                >Under {{ summary.childAgeLimitYears }}</span
+                            >
+                            <span class="text-[13px] text-muted-foreground"
+                                >Child age limit</span
+                            >
+                        </li>
+                    </ul>
+                    <p v-if="draft && section !== 'draft'" class="mt-3 text-sm">
+                        Version {{ draft.versionNumber }} is waiting for
+                        approval.
+                        <button
+                            type="button"
+                            class="font-medium text-link underline"
+                            @click="section = 'draft'"
+                        >
+                            Open it
+                        </button>
+                    </p>
+                </div>
+
                 <section
-                    class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
+                    v-if="section === 'versions'"
+                    :class="cardClass"
                     aria-labelledby="history-heading"
                 >
-                    <h2 id="history-heading" class="text-[15px] font-semibold">
+                    <h2 id="history-heading" class="text-[17px] font-semibold">
                         Versions
                     </h2>
                     <p
@@ -354,6 +515,14 @@ const firstError = (prefix: string) =>
                             v-for="v in history"
                             :key="v.id"
                             class="grid gap-1 py-2.5"
+                            :class="[
+                                versionHref(v) &&
+                                    'cursor-pointer rounded-lg px-2',
+                                selected?.id === v.id
+                                    ? 'row-chosen pl-4'
+                                    : versionHref(v) && 'hover:bg-muted/40',
+                            ]"
+                            @click="openRow($event, versionHref(v))"
                         >
                             <span
                                 class="flex flex-wrap items-center justify-between gap-2"
@@ -363,9 +532,7 @@ const firstError = (prefix: string) =>
                                         v.status === 'discarded'
                                     "
                                     :href="
-                                        selected?.id === v.id
-                                            ? '/triage-guideline'
-                                            : `/triage-guideline?version=${v.id}`
+                                        versionHref(v) ?? '/triage-guideline'
                                     "
                                     preserve-scroll
                                     :aria-current="
@@ -373,7 +540,12 @@ const firstError = (prefix: string) =>
                                             ? 'true'
                                             : undefined
                                     "
-                                    class="font-medium text-link underline"
+                                    class="text-link underline"
+                                    :class="
+                                        selected?.id === v.id
+                                            ? 'font-semibold'
+                                            : 'font-medium'
+                                    "
                                     >Version {{ v.versionNumber }}</Link
                                 ><span v-else class="font-medium"
                                     >Version {{ v.versionNumber }}</span
@@ -394,496 +566,397 @@ const firstError = (prefix: string) =>
                             >
                         </li>
                     </ul>
-                    <Button
-                        as-child
-                        variant="outline"
-                        class="mt-3 h-11 w-full lg:h-9"
-                    >
-                        <a href="#enter-heading">Enter a new version</a>
-                    </Button>
                 </section>
-            </aside>
-            <div
-                class="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_260px] xl:items-start"
-            >
-                <div class="flex min-w-0 flex-col gap-6">
-                    <template
-                        v-for="section in [
-                            {
-                                title: 'Version in force',
-                                detail: inForce,
-                                empty: 'No version is approved yet, so triage records readings only and suggests no zone.',
-                            },
-                            {
-                                id: 'draft',
-                                title: 'Waiting for approval',
-                                detail: draft,
-                                empty: null,
-                            },
-                            {
-                                id: 'selected',
-                                title: selected
-                                    ? statusLabel(selected.status)
-                                    : '',
-                                detail: selected,
-                                empty: null,
-                            },
-                        ]"
-                        :key="section.title"
-                    >
-                        <section
-                            v-if="section.detail || section.empty"
-                            class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
-                            :class="
-                                section.id === 'draft'
-                                    ? 'max-xl:order-first'
-                                    : ''
-                            "
-                            :aria-labelledby="`heading-${section.id}`"
-                        >
-                            <h2
-                                :id="`heading-${section.id}`"
-                                class="flex flex-wrap items-center gap-2 text-[17px] font-semibold"
-                            >
-                                {{ section.title }}
-                                <span
-                                    v-if="section.detail"
-                                    class="text-sm font-normal text-muted-foreground"
-                                    >Version
-                                    {{ section.detail.versionNumber }}</span
-                                >
-                            </h2>
-                            <p
-                                v-if="!section.detail"
-                                class="mt-2 text-sm text-muted-foreground"
-                            >
-                                {{ section.empty }}
-                            </p>
-                            <template v-else>
-                                <dl
-                                    class="mt-4 grid gap-x-6 gap-y-3 rounded-lg bg-card-quiet p-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
-                                >
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Signed by
-                                        </dt>
-                                        <dd>
-                                            {{
-                                                section.detail
-                                                    .approvingDoctorName
-                                            }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Signed on
-                                        </dt>
-                                        <dd>
-                                            {{ section.detail.doctorSignedOn }}
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Child means under
-                                        </dt>
-                                        <dd>
-                                            {{
-                                                section.detail
-                                                    .childAgeLimitYears
-                                            }}
-                                            years
-                                        </dd>
-                                    </div>
-                                    <div>
-                                        <dt
-                                            class="text-xs text-muted-foreground"
-                                        >
-                                            Entered by
-                                        </dt>
-                                        <dd>{{ section.detail.enteredBy }}</dd>
-                                    </div>
-                                </dl>
-                                <div
-                                    v-if="section.detail === draft && changes"
-                                    class="mt-4 rounded-lg border border-info/25 bg-info-wash px-3 py-2.5 text-sm"
-                                    data-testid="guideline-changes"
-                                >
-                                    <h3 class="font-semibold text-info">
-                                        Changes from version
-                                        {{ inForce?.versionNumber }}
-                                    </h3>
-                                    <ul
-                                        v-if="changes.length"
-                                        class="mt-1 list-disc space-y-0.5 pl-5"
-                                    >
-                                        <li v-for="line in changes" :key="line">
-                                            {{ line }}
-                                        </li>
-                                    </ul>
-                                    <p v-else class="mt-1">
-                                        No changes from version
-                                        {{ inForce?.versionNumber }}.
-                                    </p>
-                                </div>
-                                <div class="mt-4 grid gap-4 md:grid-cols-2">
-                                    <div>
-                                        <h3 class="text-[15px] font-semibold">
-                                            Red flags
-                                        </h3>
-                                        <ul
-                                            class="mt-2 flex flex-wrap gap-2 text-[13px]"
-                                        >
-                                            <li
-                                                v-for="flag in section.detail
-                                                    .redFlags"
-                                                :key="flag"
-                                                class="rounded-full bg-destructive/10 px-3 py-1 font-medium text-destructive"
-                                            >
-                                                {{ flag }}
-                                            </li>
-                                        </ul>
-                                    </div>
-                                    <div>
-                                        <h3 class="text-[15px] font-semibold">
-                                            Yellow signs
-                                        </h3>
-                                        <ul
-                                            v-if="
-                                                section.detail.yellowSigns
-                                                    .length
-                                            "
-                                            class="mt-2 flex flex-wrap gap-2 text-[13px]"
-                                        >
-                                            <li
-                                                v-for="sign in section.detail
-                                                    .yellowSigns"
-                                                :key="sign"
-                                                class="rounded-full bg-warning/10 px-3 py-1 font-medium text-warning-strong"
-                                            >
-                                                {{ sign }}
-                                            </li>
-                                        </ul>
-                                        <p
-                                            v-else
-                                            class="mt-1 text-sm text-muted-foreground"
-                                        >
-                                            None
-                                        </p>
-                                    </div>
-                                </div>
-                                <div
-                                    v-for="band in BANDS"
-                                    :key="`view-cards-${band.value}`"
-                                    class="mt-4 space-y-2 md:hidden"
-                                >
-                                    <h3 class="text-[15px] font-semibold">
-                                        {{ band.label }} · limits
-                                    </h3>
-                                    <template v-for="r in readings" :key="r">
-                                        <dl
-                                            v-if="
-                                                showCardRow(
-                                                    section.detail,
-                                                    band.value,
-                                                    r,
-                                                )
-                                            "
-                                            class="rounded-lg border bg-card-quiet p-3 text-sm"
-                                        >
-                                            <dt class="font-medium">
-                                                {{ READING_LABELS[r] }}
-                                            </dt>
-                                            <dd
-                                                class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1"
-                                            >
-                                                <span
-                                                    v-for="c in CARD_COLUMNS"
-                                                    :key="c.label"
-                                                    class="rounded text-xs text-muted-foreground"
-                                                    :class="
-                                                        isChanged(
-                                                            section.detail,
-                                                            band.value,
-                                                            r,
-                                                            c.direction,
-                                                            c.zone,
-                                                        )
-                                                            ? 'bg-info-wash px-1'
-                                                            : ''
-                                                    "
-                                                    >{{ c.label }}:
-                                                    <span
-                                                        class="text-sm text-foreground tabular-nums"
-                                                        >{{
-                                                            limitText(
-                                                                section.detail
-                                                                    .limits,
-                                                                band.value,
-                                                                r,
-                                                                c.direction,
-                                                                c.zone,
-                                                            ) || '—'
-                                                        }}</span
-                                                    ><span
-                                                        v-if="
-                                                            isChanged(
-                                                                section.detail,
-                                                                band.value,
-                                                                r,
-                                                                c.direction,
-                                                                c.zone,
-                                                            )
-                                                        "
-                                                        class="ml-1 font-medium text-info"
-                                                        >changed</span
-                                                    ></span
-                                                >
-                                            </dd>
-                                        </dl>
-                                    </template>
-                                </div>
-                                <div
-                                    v-for="band in BANDS"
-                                    :key="band.value"
-                                    class="mt-4 hidden overflow-x-auto md:block md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none]"
-                                >
-                                    <table
-                                        class="w-full min-w-[520px] overflow-hidden rounded-lg text-sm"
-                                    >
-                                        <caption
-                                            class="mb-2 text-left text-[15px] font-semibold"
-                                        >
-                                            {{
-                                                band.label
-                                            }}
-                                            · limits
-                                        </caption>
-                                        <thead
-                                            class="border-y bg-card-quiet text-left text-[13px] text-muted-foreground"
-                                        >
-                                            <tr>
-                                                <th
-                                                    scope="col"
-                                                    class="px-3 py-2 font-semibold"
-                                                >
-                                                    Reading
-                                                </th>
-                                                <th
-                                                    v-for="c in COLUMNS"
-                                                    :key="c.label"
-                                                    scope="col"
-                                                    class="px-3 py-2 text-right font-semibold"
-                                                >
-                                                    {{ c.label }}
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            <tr
-                                                v-for="r in readings"
-                                                :key="r"
-                                                class="border-b last:border-b-0"
-                                            >
-                                                <th
-                                                    scope="row"
-                                                    class="px-3 py-2.5 text-left font-normal"
-                                                >
-                                                    {{ READING_LABELS[r] }}
-                                                </th>
-                                                <td
-                                                    v-for="c in COLUMNS"
-                                                    :key="c.label"
-                                                    class="px-3 py-2.5 text-right tabular-nums"
-                                                    :class="
-                                                        isChanged(
-                                                            section.detail,
-                                                            band.value,
-                                                            r,
-                                                            c.direction,
-                                                            c.zone,
-                                                        )
-                                                            ? 'bg-info-wash'
-                                                            : ''
-                                                    "
-                                                >
-                                                    <span
-                                                        v-if="
-                                                            limitText(
-                                                                section.detail
-                                                                    .limits,
-                                                                band.value,
-                                                                r,
-                                                                c.direction,
-                                                                c.zone,
-                                                            )
-                                                        "
-                                                        class="inline-block rounded-full px-2.5 py-0.5 text-[13px] font-medium"
-                                                        :class="
-                                                            c.zone === 'red'
-                                                                ? 'bg-destructive/10 text-destructive'
-                                                                : 'bg-warning/10 text-warning-strong'
-                                                        "
-                                                        >{{
-                                                            limitText(
-                                                                section.detail
-                                                                    .limits,
-                                                                band.value,
-                                                                r,
-                                                                c.direction,
-                                                                c.zone,
-                                                            )
-                                                        }}</span
-                                                    ><template v-else
-                                                        >—</template
-                                                    >
-                                                    <span
-                                                        v-if="
-                                                            isChanged(
-                                                                section.detail,
-                                                                band.value,
-                                                                r,
-                                                                c.direction,
-                                                                c.zone,
-                                                            )
-                                                        "
-                                                        class="block text-xs font-medium text-info"
-                                                        >changed</span
-                                                    >
-                                                </td>
-                                            </tr>
-                                        </tbody>
-                                    </table>
-                                </div>
-                                <div
-                                    v-if="section.detail === draft && draft"
-                                    class="mt-5 border-t pt-4"
-                                >
-                                    <p
-                                        v-if="draft.enteredByYou"
-                                        role="status"
-                                        class="text-sm text-muted-foreground"
-                                    >
-                                        You entered this version, so someone
-                                        else must check it against the signed
-                                        copy and approve it.
-                                    </p>
-                                    <form
-                                        v-else
-                                        class="space-y-3"
-                                        @submit.prevent="approveDraft"
-                                    >
-                                        <label
-                                            class="flex min-h-11 items-start gap-3 text-sm lg:min-h-0"
-                                            ><input
-                                                v-model="
-                                                    approval.matches_signed_copy
-                                                "
-                                                type="checkbox"
-                                                class="mt-0.5 size-4 accent-primary"
-                                            />
-                                            <span
-                                                >I have checked every red flag,
-                                                yellow sign and limit against
-                                                the doctor's signed paper copy,
-                                                and they match.</span
-                                            ></label
-                                        >
-                                        <InputError
-                                            :message="
-                                                approval.errors
-                                                    .matches_signed_copy ||
-                                                approval.errors.lock_version
-                                            "
-                                        />
-                                        <Button
-                                            type="submit"
-                                            class="h-auto min-h-11 py-2 text-left whitespace-normal lg:min-h-9"
-                                            :disabled="
-                                                approval.processing ||
-                                                !approval.matches_signed_copy
-                                            "
-                                        >
-                                            Approve version
-                                            {{ draft.versionNumber }}: it
-                                            becomes the guideline in force
-                                        </Button>
-                                    </form>
-                                    <form
-                                        class="mt-3"
-                                        @submit.prevent="discardDraft"
-                                    >
-                                        <Button
-                                            type="submit"
-                                            variant="outline"
-                                            class="h-11 lg:h-9"
-                                            :disabled="discard.processing"
-                                            >Discard this draft</Button
-                                        >
-                                        <InputError
-                                            :message="
-                                                discard.errors.lock_version
-                                            "
-                                        />
-                                    </form>
-                                </div>
-                            </template>
-                        </section>
-                    </template>
-                </div>
-                <aside aria-label="Two-person rule" class="flex flex-col gap-3">
+
+                <template
+                    v-for="section in detailSections"
+                    :key="section.title"
+                >
                     <section
-                        class="rounded-[14px] border bg-card p-4 text-sm shadow-card sm:p-5"
-                        aria-labelledby="two-person-heading"
-                        data-testid="guideline-two-person"
+                        v-if="section.detail || section.empty"
+                        class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
+                        :class="
+                            section.id === 'draft' ? 'max-xl:order-first' : ''
+                        "
+                        :aria-labelledby="`heading-${section.id}`"
                     >
                         <h2
-                            id="two-person-heading"
-                            class="text-[15px] font-semibold"
+                            :id="`heading-${section.id}`"
+                            class="flex flex-wrap items-center gap-2 text-[17px] font-semibold"
                         >
-                            Two-person rule
+                            {{ section.title }}
+                            <span
+                                v-if="section.detail"
+                                class="text-sm font-normal text-muted-foreground"
+                                >Version
+                                {{ section.detail.versionNumber }}</span
+                            >
                         </h2>
-                        <dl class="mt-2 divide-y">
-                            <div v-if="inForceRow" class="grid gap-0.5 py-2">
-                                <dt class="text-muted-foreground">
-                                    Version
-                                    {{ inForceRow.versionNumber }} entered by
-                                </dt>
-                                <dd class="font-medium">
-                                    {{ inForceRow.enteredBy }}
-                                </dd>
-                            </div>
-                            <div v-if="inForceRow" class="grid gap-0.5 py-2">
-                                <dt class="text-muted-foreground">
-                                    Approved by
-                                </dt>
-                                <dd class="font-medium">
-                                    {{ inForceRow.approvedBy ?? '—' }}
-                                </dd>
-                            </div>
-                            <div v-if="draft" class="grid gap-0.5 py-2">
-                                <dt class="text-muted-foreground">
-                                    Version {{ draft.versionNumber }} entered by
-                                </dt>
-                                <dd class="font-medium">
-                                    {{ draft.enteredBy }}
-                                </dd>
-                            </div>
-                        </dl>
-                        <p class="mt-2 text-[12.5px] text-muted-foreground">
-                            The person who entered a version can never approve
-                            it. Approving replaces the version in force; every
-                            version is kept.
+                        <p
+                            v-if="!section.detail"
+                            class="mt-2 text-sm text-muted-foreground"
+                        >
+                            {{ section.empty }}
                         </p>
+                        <template v-else>
+                            <dl
+                                class="mt-4 grid gap-x-6 gap-y-3 rounded-lg bg-card-quiet p-3 text-sm sm:grid-cols-2 lg:grid-cols-4"
+                            >
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
+                                        Signed by
+                                    </dt>
+                                    <dd>
+                                        {{ section.detail.approvingDoctorName }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
+                                        Signed on
+                                    </dt>
+                                    <dd>
+                                        {{ section.detail.doctorSignedOn }}
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
+                                        Child means under
+                                    </dt>
+                                    <dd>
+                                        {{ section.detail.childAgeLimitYears }}
+                                        years
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt class="text-xs text-muted-foreground">
+                                        Entered by
+                                    </dt>
+                                    <dd>{{ section.detail.enteredBy }}</dd>
+                                </div>
+                            </dl>
+                            <div
+                                v-if="section.detail === draft && changes"
+                                class="mt-4 rounded-lg border border-info/25 bg-info-wash px-3 py-2.5 text-sm"
+                                data-testid="guideline-changes"
+                            >
+                                <h3 class="font-semibold text-info">
+                                    Changes from version
+                                    {{ inForce?.versionNumber }}
+                                </h3>
+                                <ul
+                                    v-if="changes.length"
+                                    class="mt-1 list-disc space-y-0.5 pl-5"
+                                >
+                                    <li v-for="line in changes" :key="line">
+                                        {{ line }}
+                                    </li>
+                                </ul>
+                                <p v-else class="mt-1">
+                                    No changes from version
+                                    {{ inForce?.versionNumber }}.
+                                </p>
+                            </div>
+                            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                                <div>
+                                    <h3 class="text-[15px] font-semibold">
+                                        Red flags
+                                    </h3>
+                                    <ul
+                                        class="mt-2 flex flex-wrap gap-2 text-[13px]"
+                                    >
+                                        <li
+                                            v-for="flag in section.detail
+                                                .redFlags"
+                                            :key="flag"
+                                            class="rounded-full bg-destructive/10 px-3 py-1 font-medium text-destructive"
+                                        >
+                                            {{ flag }}
+                                        </li>
+                                    </ul>
+                                </div>
+                                <div>
+                                    <h3 class="text-[15px] font-semibold">
+                                        Yellow signs
+                                    </h3>
+                                    <ul
+                                        v-if="section.detail.yellowSigns.length"
+                                        class="mt-2 flex flex-wrap gap-2 text-[13px]"
+                                    >
+                                        <li
+                                            v-for="sign in section.detail
+                                                .yellowSigns"
+                                            :key="sign"
+                                            class="rounded-full bg-warning/10 px-3 py-1 font-medium text-warning-strong"
+                                        >
+                                            {{ sign }}
+                                        </li>
+                                    </ul>
+                                    <p
+                                        v-else
+                                        class="mt-1 text-sm text-muted-foreground"
+                                    >
+                                        None
+                                    </p>
+                                </div>
+                            </div>
+                            <div
+                                v-for="band in BANDS"
+                                :key="`view-cards-${band.value}`"
+                                class="mt-4 space-y-2 md:hidden"
+                            >
+                                <h3 class="text-[15px] font-semibold">
+                                    {{ band.label }} · limits
+                                </h3>
+                                <template v-for="r in readings" :key="r">
+                                    <dl
+                                        v-if="
+                                            showCardRow(
+                                                section.detail,
+                                                band.value,
+                                                r,
+                                            )
+                                        "
+                                        class="rounded-lg border bg-card-quiet p-3 text-sm"
+                                    >
+                                        <dt class="font-medium">
+                                            {{ READING_LABELS[r] }}
+                                        </dt>
+                                        <dd
+                                            class="mt-1 grid grid-cols-2 gap-x-3 gap-y-1"
+                                        >
+                                            <span
+                                                v-for="c in CARD_COLUMNS"
+                                                :key="c.label"
+                                                class="rounded text-xs text-muted-foreground"
+                                                :class="
+                                                    isChanged(
+                                                        section.detail,
+                                                        band.value,
+                                                        r,
+                                                        c.direction,
+                                                        c.zone,
+                                                    )
+                                                        ? 'bg-info-wash px-1'
+                                                        : ''
+                                                "
+                                                >{{ c.label }}:
+                                                <span
+                                                    class="text-sm text-foreground tabular-nums"
+                                                    >{{
+                                                        limitText(
+                                                            section.detail
+                                                                .limits,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        ) || '—'
+                                                    }}</span
+                                                ><span
+                                                    v-if="
+                                                        isChanged(
+                                                            section.detail,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        )
+                                                    "
+                                                    class="ml-1 font-medium text-info"
+                                                    >changed</span
+                                                ></span
+                                            >
+                                        </dd>
+                                    </dl>
+                                </template>
+                            </div>
+                            <div
+                                v-for="band in BANDS"
+                                :key="band.value"
+                                class="mt-4 hidden overflow-x-auto md:block md:[mask-image:linear-gradient(to_right,black_calc(100%-24px),transparent)] lg:[mask-image:none]"
+                            >
+                                <table
+                                    class="w-full min-w-[520px] overflow-hidden rounded-lg text-sm"
+                                >
+                                    <caption
+                                        class="mb-2 text-left text-[15px] font-semibold"
+                                    >
+                                        {{
+                                            band.label
+                                        }}
+                                        · limits
+                                    </caption>
+                                    <thead
+                                        class="border-y bg-card-quiet text-left text-[13px] text-muted-foreground"
+                                    >
+                                        <tr>
+                                            <th
+                                                scope="col"
+                                                class="px-3 py-2 font-semibold"
+                                            >
+                                                Reading
+                                            </th>
+                                            <th
+                                                v-for="c in COLUMNS"
+                                                :key="c.label"
+                                                scope="col"
+                                                class="px-3 py-2 text-right font-semibold"
+                                            >
+                                                {{ c.label }}
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr
+                                            v-for="r in readings"
+                                            :key="r"
+                                            class="border-b last:border-b-0"
+                                        >
+                                            <th
+                                                scope="row"
+                                                class="px-3 py-2.5 text-left font-normal"
+                                            >
+                                                {{ READING_LABELS[r] }}
+                                            </th>
+                                            <td
+                                                v-for="c in COLUMNS"
+                                                :key="c.label"
+                                                class="px-3 py-2.5 text-right tabular-nums"
+                                                :class="
+                                                    isChanged(
+                                                        section.detail,
+                                                        band.value,
+                                                        r,
+                                                        c.direction,
+                                                        c.zone,
+                                                    )
+                                                        ? 'bg-info-wash'
+                                                        : ''
+                                                "
+                                            >
+                                                <span
+                                                    v-if="
+                                                        limitText(
+                                                            section.detail
+                                                                .limits,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        )
+                                                    "
+                                                    class="inline-block rounded-full px-2.5 py-0.5 text-[13px] font-medium"
+                                                    :class="
+                                                        c.zone === 'red'
+                                                            ? 'bg-destructive/10 text-destructive'
+                                                            : 'bg-warning/10 text-warning-strong'
+                                                    "
+                                                    >{{
+                                                        limitText(
+                                                            section.detail
+                                                                .limits,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        )
+                                                    }}</span
+                                                ><template v-else>—</template>
+                                                <span
+                                                    v-if="
+                                                        isChanged(
+                                                            section.detail,
+                                                            band.value,
+                                                            r,
+                                                            c.direction,
+                                                            c.zone,
+                                                        )
+                                                    "
+                                                    class="block text-xs font-medium text-info"
+                                                    >changed</span
+                                                >
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div
+                                v-if="section.detail === draft && draft"
+                                class="mt-5 border-t pt-4"
+                            >
+                                <p
+                                    v-if="draft.enteredByYou"
+                                    role="status"
+                                    class="text-sm text-muted-foreground"
+                                >
+                                    You entered this version, so someone else
+                                    must check it against the signed copy and
+                                    approve it.
+                                </p>
+                                <form
+                                    v-else
+                                    class="space-y-3"
+                                    @submit.prevent="approveDraft"
+                                >
+                                    <label
+                                        class="flex min-h-11 items-start gap-3 text-sm lg:min-h-0"
+                                        ><input
+                                            v-model="
+                                                approval.matches_signed_copy
+                                            "
+                                            type="checkbox"
+                                            class="mt-0.5 size-4 accent-primary"
+                                        />
+                                        <span
+                                            >I have checked every red flag,
+                                            yellow sign and limit against the
+                                            doctor's signed paper copy, and they
+                                            match.</span
+                                        ></label
+                                    >
+                                    <InputError
+                                        :message="
+                                            approval.errors
+                                                .matches_signed_copy ||
+                                            approval.errors.lock_version
+                                        "
+                                    />
+                                    <Button
+                                        type="submit"
+                                        class="h-auto min-h-11 py-2 text-left whitespace-normal lg:min-h-9"
+                                        :disabled="
+                                            approval.processing ||
+                                            !approval.matches_signed_copy
+                                        "
+                                    >
+                                        Approve version
+                                        {{ draft.versionNumber }}: it becomes
+                                        the guideline in force
+                                    </Button>
+                                </form>
+                                <form
+                                    class="mt-3"
+                                    @submit.prevent="discardDraft"
+                                >
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        class="h-11 lg:h-9"
+                                        :disabled="discard.processing"
+                                        >Discard this draft</Button
+                                    >
+                                    <InputError
+                                        :message="discard.errors.lock_version"
+                                    />
+                                </form>
+                            </div>
+                        </template>
                     </section>
-                </aside>
+                </template>
+
                 <section
-                    class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5 xl:col-span-2"
+                    v-if="section === 'enter'"
+                    class="rounded-[14px] border bg-card p-4 shadow-card sm:p-5"
                     aria-labelledby="enter-heading"
                 >
                     <h2 id="enter-heading" class="text-[17px] font-semibold">
@@ -1156,6 +1229,55 @@ const firstError = (prefix: string) =>
                     </form>
                 </section>
             </div>
+
+            <aside
+                v-if="section !== 'enter'"
+                aria-label="Two-person rule"
+                class="flex min-w-0 flex-col gap-3 lg:col-start-2 xl:col-start-3 xl:row-start-1"
+            >
+                <section
+                    class="rounded-[14px] border bg-card p-4 text-sm shadow-card sm:p-5"
+                    aria-labelledby="two-person-heading"
+                    data-testid="guideline-two-person"
+                >
+                    <h2
+                        id="two-person-heading"
+                        class="text-[15px] font-semibold"
+                    >
+                        Two-person rule
+                    </h2>
+                    <dl class="mt-2 divide-y">
+                        <div v-if="inForceRow" class="grid gap-0.5 py-2">
+                            <dt class="text-muted-foreground">
+                                Version
+                                {{ inForceRow.versionNumber }} entered by
+                            </dt>
+                            <dd class="font-medium">
+                                {{ inForceRow.enteredBy }}
+                            </dd>
+                        </div>
+                        <div v-if="inForceRow" class="grid gap-0.5 py-2">
+                            <dt class="text-muted-foreground">Approved by</dt>
+                            <dd class="font-medium">
+                                {{ inForceRow.approvedBy ?? '—' }}
+                            </dd>
+                        </div>
+                        <div v-if="draft" class="grid gap-0.5 py-2">
+                            <dt class="text-muted-foreground">
+                                Version {{ draft.versionNumber }} entered by
+                            </dt>
+                            <dd class="font-medium">
+                                {{ draft.enteredBy }}
+                            </dd>
+                        </div>
+                    </dl>
+                    <p class="mt-2 text-[12.5px] text-muted-foreground">
+                        The person who entered a version can never approve it.
+                        Approving replaces the version in force; every version
+                        is kept.
+                    </p>
+                </section>
+            </aside>
         </div>
-    </main>
+    </PageFrame>
 </template>

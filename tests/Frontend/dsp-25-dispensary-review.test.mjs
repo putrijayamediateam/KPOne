@@ -37,11 +37,11 @@ test('the shared banner is neutral, sits first, and Back is its only control', (
     assert.match(banner, /bg-muted\/60/);
     assert.ok(!/warning|destructive|amber|red-/.test(banner));
     const body = template(page);
-    // Owner, 29 Nov 2026: the one shared back button comes first (top-left), then the banner, then the title.
+    // Page review (owner, 7 Dec 2026), back button design C: the banner comes first, then the title with the round back button on its line.
     assert.ok(body.indexOf('<ReadOnlyBanner') < body.indexOf('<PageHeader'));
     assert.match(
         body,
-        /<BackLink\s+:href="visitUrl"\s+label="Back to visit"\s+plain\s+data-testid="review-back"\s*\/>\s*<ReadOnlyBanner\s*\/>/,
+        /<template #back>\s*<BackLink\s+:href="visitUrl"\s+label="Back to visit"\s+plain\s+data-testid="review-back"\s*\/>\s*<\/template>/,
     );
 });
 

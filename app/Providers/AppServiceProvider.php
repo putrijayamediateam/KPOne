@@ -39,6 +39,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Route as MatchedRoute;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -158,8 +159,15 @@ class AppServiceProvider extends ServiceProvider
                 ->firstOrFail();
         });
 
-        Route::bind('dispensaryCase', function (string $value): DispensaryCase {
+        Route::bind('dispensaryCase', function (string $value, MatchedRoute $route): DispensaryCase {
             $actor = request()->user();
+
+            // DSP-25: the Director's read-only review opens a case at any branch of the organisation (page review B3, 4 Dec 2026);
+            // DispensaryReviewService::open still checks the permission and the organisation, and records every open.
+            if ($route->getName() === 'dispensary.review') {
+                return DispensaryCase::query()->where('public_id', $value)->where('organisation_id', $actor->organisation_id)->firstOrFail();
+            }
+
             $branch = app(BranchAccessService::class)->activeBranch($actor);
             abort_if($branch === null, 404);
 
